@@ -10,6 +10,7 @@ import { selectedCollection } from '$lib/services/contents/collection';
 import { getEntriesByCollection, selectedEntries } from '$lib/services/contents/collection/entries';
 import { getBulkEditableFields } from '$lib/services/contents/collection/entries/bulk-edit/config';
 import { countQuotaEntries } from '$lib/services/contents/collection/entries/count';
+import { canCreateEntry } from '$lib/services/contents/collection/entries/creation';
 import { isManuallyOrdered } from '$lib/services/contents/collection/entries/reorder/config';
 import { getCollectionFilesByEntry } from '$lib/services/contents/collection/files';
 import { filterNestedEntries, nestedFilterPath } from '$lib/services/contents/collection/nested';
@@ -329,7 +330,7 @@ export const collectionState = createDerivedState(() => {
       quota,
       remaining,
       nearingQuota: remaining > 0 && remaining <= QUOTA_WARNING_THRESHOLD,
-      creationDisabled: !canCreate || readonly || remaining <= 0,
+      creationDisabled: !canCreateEntry(_selectedCollection),
     };
   }
 

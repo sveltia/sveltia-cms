@@ -417,6 +417,13 @@ describe('duplicateEntryDraft()', () => {
     });
   });
 
+  test('keeps the default template from being applied to the duplicate', async () => {
+    vi.mocked(duplicateDraft).mockResolvedValue(/** @type {any} */ ({ id: 'abc', templateId: '' }));
+    expect((await duplicateEntryDraft(createState()))?.path).toBe(
+      '/collections/posts/new?_template=',
+    );
+  });
+
   test('gives nothing when the duplicate isn’t in place', async () => {
     vi.mocked(duplicateDraft).mockResolvedValue(undefined);
     expect(await duplicateEntryDraft(createState())).toBeUndefined();

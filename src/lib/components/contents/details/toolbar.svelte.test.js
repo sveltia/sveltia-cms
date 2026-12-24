@@ -22,6 +22,7 @@ import { copyFromLocaleToast, listItemClipboardToast } from '$lib/services/conte
 import { trackPendingFieldUpdate } from '$lib/services/contents/editor/pending';
 import { entryEditorSettings } from '$lib/services/contents/editor/settings';
 import { sidebarSheetPanel } from '$lib/services/contents/editor/sidebar';
+import { canManageEntryTemplates, saveEntryTemplate } from '$lib/services/contents/templates/save';
 import { deployPollTimedOut } from '$lib/services/deployments';
 import { recheckDeployments } from '$lib/services/deployments/poll';
 import { user } from '$lib/services/user/account.svelte';
@@ -66,6 +67,12 @@ vi.mock('$lib/services/contents/collection/data/delete', () => ({
   deleteEntries: vi.fn(),
 }));
 vi.mock('$lib/services/contents/draft/create/duplicate', () => ({ duplicateDraft: vi.fn() }));
+vi.mock('$lib/services/contents/templates/save', () => ({
+  canManageEntryTemplates: vi.fn(() => false),
+  findEntryTemplateByLabel: vi.fn(),
+  hasUnsavableTemplateAssets: vi.fn(() => false),
+  saveEntryTemplate: vi.fn(),
+}));
 vi.mock('$lib/services/deployments/poll', () => ({
   retainDeployPolling: vi.fn(() => () => {}),
   recheckDeployments: vi.fn(),
@@ -160,6 +167,7 @@ describe('Toolbar', () => {
     copyFromLocaleToast.current = { ...copyFromLocaleToast.current, show: false };
     window.location.hash = '#/collections/posts/new';
     vi.mocked(saveEntry).mockResolvedValue(/** @type {any} */ (helloEntry));
+    vi.mocked(canManageEntryTemplates).mockReturnValue(false);
   });
 
   test('saves a new entry and goes back to the list', async () => {
@@ -519,6 +527,73 @@ describe('Toolbar', () => {
     expect(saveEntry).toHaveBeenCalledOnce();
     // Still editing
     expect(entryDraft.current).toBe(draft);
+  });
+
+  test('opens the Save as Template dialog for a new entry, then returns the focus', async () => {
+    vi.mocked(canManageEntryTemplates).mockReturnValue(true);
+    await renderToolbar();
+    await (await openMenu()).getByRole('menuitem', { name: 'Save as Template…' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Save as Template' });
+
+    await expect.element(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect.element(page.getByRole('button', { name: 'Show Editor Options' })).toHaveFocus();
+  });
+
+  test('locks the controls while saving a template, then returns the focus', async () => {
+    const { promise, resolve } = Promise.withResolvers();
+
+    vi.mocked(canManageEntryTemplates).mockReturnValue(true);
+    vi.mocked(saveEntryTemplate).mockReturnValue(/** @type {any} */ (promise));
+    await renderToolbar();
+    await (await openMenu()).getByRole('menuitem', { name: 'Save as Template…' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Save as Template' });
+    const options = page.getByRole('button', { name: 'Show Editor Options' });
+
+    await dialog.getByRole('textbox', { name: 'Template Name' }).fill('Weekly');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
+    await expect.element(options).toBeDisabled();
+    // The disabled button can’t hold the focus
+    await expect.poll(() => document.activeElement).toBe(document.body);
+
+    resolve(undefined);
+    await expect.element(options).toBeEnabled();
+    await expect.element(options).toHaveFocus();
+    await waitForToastsToHide();
+  });
+
+  test('offers to save an existing entry as a template on a small screen', async () => {
+    vi.mocked(canManageEntryTemplates).mockReturnValue(true);
+    env.isSmallScreen = true;
+    await renderExisting();
+
+    await expect
+      .element((await openMenu()).getByRole('menuitem', { name: 'Save as Template…' }))
+      .toBeEnabled();
+  });
+
+  test.each([
+    ['an index file', { isIndexFile: true }],
+    ['a collection file', { collectionFile: { name: 'about', label: 'About' } }],
+  ])('doesn’t offer to save %s as a template', async (_name, draftProps) => {
+    vi.mocked(canManageEntryTemplates).mockReturnValue(true);
+
+    const { collectionFile } = /** @type {any} */ (draftProps);
+
+    await renderExisting({
+      ...draftProps,
+      ...(collectionFile && {
+        collectionFile: { ...collectionFile, _i18n: getCollection('posts')?._i18n },
+      }),
+    });
+
+    const menu = await openMenu();
+
+    await expect.element(menu.getByRole('menuitem', { name: 'Edit Slug' })).toBeInTheDocument();
+    expect(menu.getByRole('menuitem', { name: 'Save as Template…' }).elements()).toHaveLength(0);
   });
 
   test('duplicates the entry once its assets are copied, then opens the duplicate', async () => {

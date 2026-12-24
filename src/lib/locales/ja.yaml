@@ -1816,6 +1816,47 @@ no_entries_created: このコレクションにはまだエントリーがあり
 create_new_entry: 新しいエントリーを作成
 # “Entry” option label in the create button menu
 entry: エントリー
+# Option in the create button menu to start an entry without a template
+blank_entry: 空のエントリー
+
+# Entry templates: menu item in the editor’s overflow menu to save the open entry as a template
+save_as_template: テンプレートとして保存…
+# Title of the dialog saving an entry as a template
+save_entry_as_template: テンプレートとして保存
+# Accessible name of the text field for the name of a template
+template_name: テンプレート名
+# Description above the text field for the name of a template
+enter_template_name: テンプレートの名前を入力してください。
+# Note shown when a template with the entered name exists
+template_replace_note: この名前のテンプレートはすでに存在します。差し替えられます。
+# Note shown when some files of the entry can’t be part of the template
+template_assets_note: 未保存のファイルや、このエントリーにのみ属するファイルは含まれません。
+# Toast shown after an entry has been saved as a template
+template_saved: テンプレートを保存しました。
+# Error shown when a template couldn’t be saved
+saving_template_failed: テンプレートを保存できませんでした。もう一度お試しください。
+# Option in the create button menu to rename or delete templates
+manage_templates: テンプレートを管理…
+# Title of the dialog listing templates, and the accessible name of the list
+manage_templates_title: テンプレートを管理
+# Text shown in the dialog listing templates when there are none
+no_templates: テンプレートはありません。
+# Validation errors for the name of a template
+template_name_error:
+  empty: 名前を入力してください。
+  duplicate: この名前のテンプレートがほかにあります。
+# Error shown when a template couldn’t be renamed
+renaming_template_failed: テンプレートの名前を変更できませんでした。もう一度お試しください。
+# Title of the dialog confirming the deletion of a template
+delete_template: テンプレートを削除
+# Accessible name of the button deleting a template; {$name} is the template name
+delete_template_x: '{$name} を削除'
+# {$name} is the template name
+confirm_deleting_template: テンプレート「{$name}」を削除してもよろしいですか？
+# Added to `confirm_deleting_template` for the collection’s default template
+confirm_deleting_default_template: これはデフォルトのテンプレートのため、新しいエントリーは空の状態で開始されます。
+# Error shown when a template couldn’t be deleted
+deleting_template_failed: テンプレートを削除できませんでした。もう一度お試しください。
 
 # Special entry types
 # Fallback label for collection index files when no custom label is configured
@@ -2530,6 +2571,9 @@ dimensions: 大きさ
 duration: 再生時間
 # Short heading for a list of entries using the selected asset
 used_in: 使われているエントリー
+# An entry template using the selected asset, shown in the “Used in” list. {$collection} is the
+# collection name and {$template} is the template name
+used_in_entry_template: '{$collection} › {$template}（テンプレート）'
 created_date: 作成日時
 location: 場所
 

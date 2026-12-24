@@ -34,8 +34,16 @@
 
   // @todo Fetch file size and commit info on demand for GitLab
   const { path, size, kind, commitAuthor, commitDate, lastModified } = $derived(asset);
-  const { publicURL, repoBlobURL, dimensions, duration, createdDate, coordinates, usedEntries } =
-    $derived(details.current);
+  const {
+    publicURL,
+    repoBlobURL,
+    dimensions,
+    duration,
+    createdDate,
+    coordinates,
+    usedEntries,
+    usedTemplates,
+  } = $derived(details.current);
   const canPreview = $derived(isMediaKind(kind) || isPDF(path));
 </script>
 
@@ -105,7 +113,7 @@
       {/if}
     </p>
   </section>
-  <UsedEntries entries={usedEntries} />
+  <UsedEntries entries={usedEntries} templates={usedTemplates} />
   {#if coordinates}
     <section>
       <h4>{_('location')}</h4>

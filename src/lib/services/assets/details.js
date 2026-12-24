@@ -2,6 +2,7 @@ import { getAssetBlobURL, getAssetPublicURL } from '$lib/services/assets/info';
 import { isMediaKind } from '$lib/services/assets/kinds';
 import { getAssetReferenceTarget } from '$lib/services/assets/reference-target';
 import { getEntriesByAssets } from '$lib/services/assets/references';
+import { findTemplatesByAssets } from '$lib/services/assets/template-usage';
 import { backend } from '$lib/services/backends';
 import { allEntries } from '$lib/services/contents';
 import { getOrCreateAsync } from '$lib/services/utils/cache';
@@ -11,6 +12,7 @@ import { getPublishedVersion, unpublishedEntries } from '$lib/services/workflow'
 
 /**
  * @import { Asset, AssetDetails, Entry } from '$lib/types/private';
+ * @import { TemplateUsage } from '$lib/services/assets/template-usage';
  */
 
 /**
@@ -81,8 +83,9 @@ const getMediaMetadataOnce = (asset) => {
 /**
  * Get the given asset’s extra info. The media metadata is left out if the file can’t be downloaded.
  * @param {Asset} asset Asset.
- * @returns {Promise<Omit<AssetDetails, 'usedEntries'>>} Details. `usedEntries` is not included
- * because it can be expensive to fetch; use `getAssetUsedEntries` to fetch when needed.
+ * @returns {Promise<Omit<AssetDetails, 'usedEntries' | 'usedTemplates'>>} Details. `usedEntries` is
+ * not included because it can be expensive to fetch; use `getAssetUsedEntries` to fetch when
+ * needed.
  */
 export const getAssetDetails = async (asset) => {
   const { path } = asset;
@@ -134,3 +137,11 @@ export const getAssetUsedEntries = async (asset, { includeDrafts = false } = {})
 
   return entries.filter((entry) => !replaced.has(entry));
 };
+
+/**
+ * Get the list of entry templates using the given asset. Kept apart from
+ * {@link getAssetUsedEntries}, as templates aren’t rewritten when an asset is renamed or moved.
+ * @param {Asset} asset Asset.
+ * @returns {TemplateUsage[]} Templates using the asset.
+ */
+export const getAssetUsedTemplates = (asset) => findTemplatesByAssets([asset])[0];

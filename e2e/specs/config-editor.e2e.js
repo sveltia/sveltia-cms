@@ -132,6 +132,28 @@ test.describe('test backend', () => {
     expect(saved.collections[1]).toMatchObject({ label: 'News', folder: 'content/news' });
   });
 
+  test('chooses the default template of a collection', async ({ cms, page }) => {
+    await cms.start({
+      [CONFIG_PATH]: configText,
+      '.sveltia/templates/posts/review.json': JSON.stringify({ label: 'Review', content: {} }),
+    });
+    await openConfigSection(page);
+
+    await page.getByRole('tab', { name: 'Collections' }).click();
+    await page.getByRole('option', { name: 'Posts' }).click();
+    await page.getByRole('combobox', { name: 'default_template' }).click();
+    await page.getByRole('option', { name: 'Review (review)' }).click();
+
+    const reloaded = page.waitForEvent('load');
+
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await reloaded;
+
+    expect(parse((await cms.readRepo())[CONFIG_PATH]).collections[0].default_template).toBe(
+      'review',
+    );
+  });
+
   test('edits the fields of a collection', async ({ cms, page }) => {
     await cms.start({ [CONFIG_PATH]: configText });
     await openConfigSection(page);

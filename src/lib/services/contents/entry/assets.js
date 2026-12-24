@@ -2,13 +2,14 @@ import { unique } from '@sveltia/utils/array';
 import { getPathInfo } from '@sveltia/utils/file';
 import { escapeRegExp } from '@sveltia/utils/string';
 
-import { getAssetByPath, isRelativePath } from '$lib/services/assets';
+import { getAssetByPath } from '$lib/services/assets';
 import { getOwnedEntryFolderPath } from '$lib/services/assets/entry-folder';
 import { getAssetFolder, getAssetFoldersByPath } from '$lib/services/assets/folders';
 import { revokeBlobURLIfNeeded } from '$lib/services/assets/info';
 import { canCreateThumbnail } from '$lib/services/assets/kinds';
 import { getMediaFieldSource, getMediaFieldURL } from '$lib/services/assets/media-field';
 import { findEntriesByAssets } from '$lib/services/assets/references';
+import { isRelativePath } from '$lib/services/assets/relative-path';
 import { allAssets } from '$lib/services/assets/state';
 import { allEntries } from '$lib/services/contents';
 import { getCollection } from '$lib/services/contents/collection';

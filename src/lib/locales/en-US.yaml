@@ -1904,6 +1904,47 @@ no_entries_created: This collection has no entries yet.
 create_new_entry: Create New Entry
 # “Entry” option label in the create button menu
 entry: Entry
+# Option in the create button menu to start an entry without a template
+blank_entry: Blank Entry
+
+# Entry templates: menu item in the editor’s overflow menu to save the open entry as a template
+save_as_template: Save as Template…
+# Title of the dialog saving an entry as a template
+save_entry_as_template: Save as Template
+# Accessible name of the text field for the name of a template
+template_name: Template Name
+# Description above the text field for the name of a template
+enter_template_name: Enter a name for the template.
+# Note shown when a template with the entered name exists
+template_replace_note: A template with this name already exists. It will be replaced.
+# Note shown when some files of the entry can’t be part of the template
+template_assets_note: Files that haven’t been saved, or that belong to this entry only, won’t be included.
+# Toast shown after an entry has been saved as a template
+template_saved: Template saved.
+# Error shown when a template couldn’t be saved
+saving_template_failed: Couldn’t save the template. Please try again.
+# Option in the create button menu to rename or delete templates
+manage_templates: Manage Templates…
+# Title of the dialog listing templates, and the accessible name of the list
+manage_templates_title: Manage Templates
+# Text shown in the dialog listing templates when there are none
+no_templates: There are no templates.
+# Validation errors for the name of a template
+template_name_error:
+  empty: Enter a name.
+  duplicate: Another template already has this name.
+# Error shown when a template couldn’t be renamed
+renaming_template_failed: Couldn’t rename the template. Please try again.
+# Title of the dialog confirming the deletion of a template
+delete_template: Delete Template
+# Accessible name of the button deleting a template; {$name} is the template name
+delete_template_x: Delete {$name}
+# {$name} is the template name
+confirm_deleting_template: Are you sure you want to delete the template “{$name}”?
+# Added to `confirm_deleting_template` for the collection’s default template
+confirm_deleting_default_template: It’s the default template, so new entries will start blank.
+# Error shown when a template couldn’t be deleted
+deleting_template_failed: Couldn’t delete the template. Please try again.
 
 # Special entry types
 # Fallback label for collection index files when no custom label is configured
@@ -2665,6 +2706,9 @@ dimensions: Dimensions
 duration: Duration
 # Short heading for a list of entries using the selected asset
 used_in: Used in
+# An entry template using the selected asset, shown in the “Used in” list. {$collection} is the
+# collection name and {$template} is the template name
+used_in_entry_template: '{$collection} › {$template} (template)'
 created_date: Created Date
 location: Location
 

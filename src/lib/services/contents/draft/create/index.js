@@ -17,6 +17,10 @@ import { cancelRestoreCheck, restoreBackupIfNeeded } from '$lib/services/content
 import { normalizeContentMap } from '$lib/services/contents/draft/create/normalize';
 import { createProxy } from '$lib/services/contents/draft/create/proxy.svelte';
 import {
+  applyEntryTemplate,
+  getNewEntryTemplate,
+} from '$lib/services/contents/draft/create/template';
+import {
   fillDuplicatedHiddenValues,
   fillUuidValues,
 } from '$lib/services/contents/draft/create/unique-values';
@@ -183,6 +187,9 @@ export const getOriginalPath = ({ collection, originalEntry, initialPath }) => {
  * option enabled, passed through the `path` URL parameter.
  * @param {string} [args.initialSlug] Slug for a new entry, passed through the `_slug` URL
  * parameter. See {@link getInitialSlugs}.
+ * @param {string} [args.templateId] ID of the template a new entry starts with, passed through the
+ * `_template` URL parameter. An empty string means none. Default: the collection’s
+ * `default_template`.
  * @param {boolean} [args.isIndexFile] Whether to edit the collection’s index file.
  * @param {boolean} [args.prefilled] Whether the entry was opened with values given in the URL.
  * This is carried over when the draft is made again, e.g. once the entry is saved. Default: whether
@@ -200,6 +207,7 @@ export const buildDraft = ({
   expanderStates,
   initialPath,
   initialSlug,
+  templateId,
   isIndexFile = isCollectionIndexFile(collection, originalEntry),
   prefilled = originalEntry.id === undefined && Object.keys(dynamicValues ?? {}).length > 0,
   newDraftId = crypto.randomUUID(),
@@ -277,6 +285,12 @@ export const buildDraft = ({
       getFieldArgs: { collectionName, fileName, isIndexFile },
     };
 
+    const template = getNewEntryTemplate({ collection, templateId, isIndexFile });
+
+    if (template) {
+      applyEntryTemplate({ ...fillArgs, template, fields, dynamicValues });
+    }
+
     // Give every UUID field its value up front rather than when its editor is rendered, which may
     // never happen in a long form or in a locale the user doesn’t open
     fillUuidValues(fillArgs);
@@ -339,6 +353,8 @@ export const buildDraft = ({
       pendingEntries: [],
       assetMetadata: {},
       prefilled,
+      // Kept so the same template is used when the draft is opened again from its backup
+      ...(isNew && templateId !== undefined ? { templateId } : {}),
     },
     STATIC_DRAFT_KEYS,
   );
@@ -373,6 +389,7 @@ export const buildDraft = ({
  * option enabled, passed through the `path` URL parameter.
  * @param {string} [args.initialSlug] Slug for a new entry, passed through the `_slug` URL
  * parameter.
+ * @param {string} [args.templateId] ID of the template for a new entry. See {@link buildDraft}.
  * @param {boolean} [args.isIndexFile] Whether to edit the collection’s index file.
  * @param {boolean} [args.prefilled] Whether the entry was opened with values given in the URL. See
  * {@link buildDraft}.

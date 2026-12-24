@@ -23,6 +23,7 @@ import { getEntryEditorPath } from '$lib/services/contents/editor/route';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { getEntrySummary } from '$lib/services/contents/entry/summary';
 import { getEntryFoldersByPath } from '$lib/services/contents/folders';
+import { isEntryTemplatePath } from '$lib/services/contents/templates';
 import { getOrCreate, memoizeOnSources, shareInFlight } from '$lib/services/utils/cache';
 import { canMergePullRequest } from '$lib/services/workflow';
 import { getChangeSetBranchName, truncateSlugBytes } from '$lib/services/workflow/branch';
@@ -370,8 +371,8 @@ const assertSeen = (request) => {
 /**
  * Check that the pull request of a change set can be merged as the CMS has shown it: it goes to
  * the base branch from a branch of the configured repository, its branch points at the commit the
- * CMS has seen, and every file it changes is one the CMS has listed, a regular entry or asset file
- * outside the folder the CMS is served from.
+ * CMS has seen, and every file it changes is one the CMS has listed, a regular entry, asset or
+ * entry template file outside the folder the CMS is served from.
  * @param {WorkflowPullRequest} request Pull request.
  * @param {WorkflowMergeState} state Pull request state read right before the merge.
  * @throws {Error} A `PUBLISH_REFUSED` error when the pull request can’t be merged.
@@ -390,7 +391,9 @@ export const verifyChangeSet = (request, state) => {
    * @returns {boolean} Result.
    */
   const isOffLimits = (path) =>
-    !classifyPath(path.replace(/(^|\/)\.gitkeep$/, '$1placeholder.png')) ||
+    // An entry template saved while the set is open is committed to its branch
+    (!isEntryTemplatePath(path) &&
+      !classifyPath(path.replace(/(^|\/)\.gitkeep$/, '$1placeholder.png'))) ||
     isInCmsFolder(path) ||
     path === privatePath;
 

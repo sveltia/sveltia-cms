@@ -1323,6 +1323,8 @@ describe('createCommitMessage with untrusted values', () => {
     ['deleteMedia', 'Delete “images/skip ci.png”'],
     ['uploadMedia', 'Upload “images/skip ci.png”'],
     ['updateMedia', 'Update “images/skip ci.png”'],
+    ['saveTemplate', 'Save entry template “images/skip ci.png”'],
+    ['deleteTemplate', 'Delete entry template “images/skip ci.png”'],
   ])('should keep a file name from skipping CI (%s)', (commitType, expected) => {
     const message = createCommitMessage([{ path: 'images/[skip ci].png' }], {
       commitType: /** @type {any} */ (commitType),

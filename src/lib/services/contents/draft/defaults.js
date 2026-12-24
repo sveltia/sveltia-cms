@@ -22,6 +22,14 @@ import { localizeDefaultValue } from '$lib/services/contents/i18n/options';
  */
 
 /**
+ * Check if the given key path points to a List field item or a property of one, e.g. `tags.0` or
+ * `tags.0.name`.
+ * @param {string} keyPath Key path.
+ * @returns {boolean} Result.
+ */
+export const isArrayItemKeyPath = (keyPath) => /\.\d+(?:\.|$)/.test(keyPath);
+
+/**
  * Populate the default value for the given field. Check if a dynamic default value is specified,
  * then look for the field configuration’s `default_localized` and `default` properties.
  * @param {PopulateDefaultValueArgs} args Arguments.
@@ -56,7 +64,7 @@ export const populateDefaultValue = ({
   const dynamicValue =
     // Ignore the dynamic value if the key path looks like an array item, e.g. `tags.0` or
     // `tags.0.name`, because lists are complicated to handle
-    Object.hasOwn(dynamicValues, keyPath) && !/\.\d+(?:\.|$)/.test(keyPath)
+    Object.hasOwn(dynamicValues, keyPath) && !isArrayItemKeyPath(keyPath)
       ? dynamicValues[keyPath].trim() || undefined
       : undefined;
 

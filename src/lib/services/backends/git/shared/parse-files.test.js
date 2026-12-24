@@ -10,6 +10,7 @@ import { createFileList } from '$lib/services/backends/process';
 import { cmsConfigVersion } from '$lib/services/config';
 import { allEntries, dataLoaded, entryParseErrors } from '$lib/services/contents';
 import { prepareEntries } from '$lib/services/contents/file/process';
+import { entryTemplateFiles } from '$lib/services/contents/templates';
 
 import {
   applyFileMetadata,
@@ -89,6 +90,8 @@ describe('git/shared/parse-files', () => {
       entryFiles: [],
       assetFiles: [],
       configFiles: [],
+      assetMetadataFiles: [],
+      entryTemplateFiles: [],
       allFiles: [],
     });
 
@@ -295,6 +298,7 @@ describe('git/shared/parse-files', () => {
           assetFiles: [],
           configFiles: [],
           assetMetadataFiles: [metadataFile],
+          entryTemplateFiles: [],
         },
         fetchedFileMap: {
           '.sveltia/media/a.jpg.json': { sha: 'abc', size: 20, text: '{"credit":"Photo by Jane"}' },
@@ -305,6 +309,34 @@ describe('git/shared/parse-files', () => {
         { ...metadataFile, size: 20, text: '{"credit":"Photo by Jane"}', meta: undefined },
       ]);
     });
+
+    it('should complete the entry template files with their fetched text', async () => {
+      vi.mocked(prepareEntries).mockResolvedValue({ entries: [], errors: [] });
+
+      const templateFile = {
+        path: '.sveltia/templates/posts/rfc.json',
+        name: 'rfc.json',
+        sha: 'abc',
+        type: 'entryTemplate',
+      };
+
+      const result = await parseFiles({
+        fileList: {
+          entryFiles: [],
+          assetFiles: [],
+          configFiles: [],
+          assetMetadataFiles: [],
+          entryTemplateFiles: [templateFile],
+        },
+        fetchedFileMap: {
+          '.sveltia/templates/posts/rfc.json': { sha: 'abc', size: 14, text: '{"content":{}}' },
+        },
+      });
+
+      expect(result.templateFiles).toEqual([
+        { ...templateFile, size: 14, text: '{"content":{}}', meta: undefined },
+      ]);
+    });
   });
 
   describe('updateStores', () => {
@@ -313,14 +345,16 @@ describe('git/shared/parse-files', () => {
       const assets = [{ path: 'asset1.jpg' }];
       const configFiles = [{ path: '.gitignore' }];
       const metadataFiles = [{ path: '.sveltia/media/asset1.jpg.json', text: '{}' }];
+      const templateFiles = [{ path: '.sveltia/templates/posts/a.json', text: '{}' }];
       const errors = [new Error('Parse error')];
 
-      updateStores({ entries, assets, configFiles, metadataFiles, errors });
+      updateStores({ entries, assets, configFiles, metadataFiles, templateFiles, errors });
 
       expect(allEntries.current).toEqual(entries);
       expect(allAssets.current).toEqual(assets);
       expect(gitConfigFiles.current).toEqual(configFiles);
       expect(assetMetadataFiles.current).toEqual(metadataFiles);
+      expect(entryTemplateFiles.current).toEqual(templateFiles);
       expect(entryParseErrors.current).toEqual(errors);
       expect(dataLoaded.current).toEqual(true);
     });

@@ -9,6 +9,7 @@ import { deferRejection } from '$lib/services/backends/git/shared/defer';
 import { createFileList, describeFileList } from '$lib/services/backends/process';
 import { allEntries, dataLoaded, entryParseErrors } from '$lib/services/contents';
 import { prepareEntries } from '$lib/services/contents/file/process';
+import { entryTemplateFiles } from '$lib/services/contents/templates';
 import { readCacheEntries, updateCacheEntries } from '$lib/services/utils/database';
 import { getGitHash } from '$lib/services/utils/file';
 import { createDebugLogger } from '$lib/services/utils/logging';
@@ -22,6 +23,7 @@ import { mapConcurrently } from '$lib/services/utils/scheduling';
  * BaseAssetMetadataListItem,
  * BaseConfigListItem,
  * BaseEntryListItem,
+ * BaseEntryTemplateListItem,
  * BaseFileListItem,
  * } from '$lib/types/private';
  */
@@ -140,7 +142,14 @@ export const loadFiles = async (rootDirHandle, { hashCacheDB = null } = {}) => {
   /** @type {Promise<Map<string, AssetHashCacheRecord>>} */
   const cachedHashesPromise = readCacheEntries(hashCacheDB);
   const fileList = createFileList(await getAllFiles(rootDirHandle));
-  const { entryFiles, assetFiles, configFiles, assetMetadataFiles: metadataFiles } = fileList;
+
+  const {
+    entryFiles,
+    assetFiles,
+    configFiles,
+    assetMetadataFiles: metadataFiles,
+    entryTemplateFiles: templateFiles,
+  } = fileList;
 
   log(`Scanned the directory: ${describeFileList(fileList)}`);
 
@@ -180,6 +189,14 @@ export const loadFiles = async (rootDirHandle, { hashCacheDB = null } = {}) => {
 
   log(`Read ${metadataFileItems.length} asset metadata files`);
 
+  const templateFileItems = /** @type {BaseEntryTemplateListItem[]} */ (
+    await mapConcurrently(templateFiles, parseTextFileInfo, {
+      concurrency: FILE_PROCESS_CONCURRENCY,
+    })
+  );
+
+  log(`Read ${templateFileItems.length} entry template files`);
+
   const { entries, errors } = await prepareEntries(entryFileItems);
 
   log(`Parsed ${entries.length} entries (${errors.length} errors)`);
@@ -194,6 +211,7 @@ export const loadFiles = async (rootDirHandle, { hashCacheDB = null } = {}) => {
   allAssets.current = assets;
   gitConfigFiles.current = configFileItems;
   assetMetadataFiles.current = metadataFileItems;
+  entryTemplateFiles.current = templateFileItems;
   entryParseErrors.current = errors;
   dataLoaded.current = true;
 

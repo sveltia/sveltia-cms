@@ -32,13 +32,20 @@ export const getCollectionPath = (collectionName, { dirPath = '' } = {}) =>
  * @param {object} [options] Options.
  * @param {string} [options.dirPath] Folder to create the entry in, in a collection with nested
  * entries, which the path editor picks up from the `path` param, as Decap CMS passes it.
- * @returns {string} Path, e.g. `/collections/posts/new`, followed by `?path={folder}` with a
- * folder.
+ * @param {string} [options.template] ID of the entry template to start with, or an empty string to
+ * start with a blank entry despite the collection’s `default_template`.
+ * @returns {string} Path, e.g. `/collections/posts/new`, followed by `?path={folder}` and/or
+ * `?_template={id}`.
  */
-export const getNewEntryPath = (collectionName, { dirPath = '' } = {}) => {
+export const getNewEntryPath = (collectionName, { dirPath = '', template } = {}) => {
   const path = encodePathSegments(`/collections/${collectionName}/new`);
 
-  return dirPath ? `${path}?path=${encodeFilePath(dirPath)}` : path;
+  const query = [
+    ...(dirPath ? [`path=${encodeFilePath(dirPath)}`] : []),
+    ...(template === undefined ? [] : [`_template=${encodeURIComponent(template)}`]),
+  ].join('&');
+
+  return query ? `${path}?${query}` : path;
 };
 
 /**

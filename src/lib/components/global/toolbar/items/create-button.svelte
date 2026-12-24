@@ -8,7 +8,7 @@
   import { showUploadAssetsDialog } from '$lib/services/assets/view';
   import { isReadonly } from '$lib/services/config/readonly';
   import { getValidCollections } from '$lib/services/contents/collection';
-  import { countQuotaEntries } from '$lib/services/contents/collection/entries/count';
+  import { canCreateEntry } from '$lib/services/contents/collection/entries/creation';
   import { getNewEntryPath } from '$lib/services/contents/editor/route';
 
   /**
@@ -18,25 +18,14 @@
   const entryCollections = $derived(
     /** @type {EntryCollection[]} */ (getValidCollections({ visible: true, type: 'entry' })),
   );
-  // An entry can’t be created where the collection says so, is read-only or has reached its limit,
-  // which the entries only existing in a pull request count toward as well
   const collectionItems = $derived(
     entryCollections.map((collection) => {
-      const {
-        name,
-        label,
-        label_singular: labelSingular,
-        create = true,
-        limit = Infinity,
-      } = collection;
+      const { name, label, label_singular: labelSingular } = collection;
 
       return {
         name,
         label: labelSingular || label || name,
-        disabled:
-          !create ||
-          isReadonly({ collection }) ||
-          (limit < Infinity && countQuotaEntries(name) >= limit),
+        disabled: !canCreateEntry(collection),
       };
     }),
   );

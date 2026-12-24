@@ -179,7 +179,7 @@ const getTitleFromValues = (collection, { currentValues }) => {
  * entry has been deleted.
  */
 const toLocalDraft = (collection, backup) => {
-  const { collectionName, slug: key, timestamp, baseEntry } = backup;
+  const { collectionName, slug: key, timestamp, baseEntry, templateId } = backup;
   const base = { key, collectionName, timestamp };
   const { draftId, subPath = '', pullRequestNumber } = parseBackupKey(key);
 
@@ -187,7 +187,7 @@ const toLocalDraft = (collection, backup) => {
     return {
       ...base,
       title: getTitleFromValues(collection, backup) || _('local_draft.untitled'),
-      path: getNewEntryPath(collectionName),
+      path: getNewEntryPath(collectionName, { template: templateId }),
       state: { draftId },
     };
   }

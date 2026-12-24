@@ -563,6 +563,38 @@ describe('verifyChangeSet()', () => {
     });
   });
 
+  test('accepts entry template files, and nothing else in their folder', () => {
+    /**
+     * Verify a set changing the file at the given path.
+     * @param {string} path File path.
+     * @param {string} [mode] File mode.
+     * @returns {void}
+     */
+    const verify = (path, mode = '100644') =>
+      verifyChangeSet(
+        createRequest({ files: [{ path }] }),
+        createState({ files: [{ path, status: 'added', mode }] }),
+      );
+
+    expect(() => verify('.sveltia/templates/posts/rfc.json')).not.toThrow();
+
+    [
+      '.sveltia/templates/posts/rfc.js',
+      '.sveltia/templates/posts/a/rfc.json',
+      '.sveltia/templates/rfc.json',
+      '.sveltia/templates/posts/.gitattributes',
+    ].forEach((path) => {
+      expect(() => verify(path)).toThrow(PUBLISH_REFUSED);
+    });
+
+    // The CMS folder is still off limits
+    vi.mocked(isInCmsFolder).mockReturnValueOnce(true);
+    expect(() => verify('.sveltia/templates/admin/config.json')).toThrow(PUBLISH_REFUSED);
+
+    // Nor a symbolic link
+    expect(() => verify('.sveltia/templates/posts/rfc.json', '120000')).toThrow(PUBLISH_REFUSED);
+  });
+
   test('refuses a change to the private config file', () => {
     vi.mocked(getPrivateConfigFile).mockReturnValue({ path: 'content/a.md', type: 'text/yaml' });
 

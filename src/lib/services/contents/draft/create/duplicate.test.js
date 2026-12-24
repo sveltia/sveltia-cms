@@ -273,6 +273,18 @@ describe('contents/draft/create/duplicate', () => {
       expect(setCallArg.originalPath).toBeUndefined();
     });
 
+    it('doesn’t take the default template, if the collection has one', async () => {
+      await duplicateDraft(entryDraft);
+      expect(entryDraft.current.templateId).toBeUndefined();
+
+      entryDraft.current = {
+        ...mockEntryDraft,
+        collection: { ...mockEntryDraft.collection, default_template: 'review' },
+      };
+      await duplicateDraft(entryDraft);
+      expect(entryDraft.current.templateId).toBe('');
+    });
+
     it('should remove canonical slug from all locales', async () => {
       const newDraft = /** @type {any} */ (await duplicateDraft(entryDraft));
       const setCallArg = newDraft;

@@ -6,6 +6,7 @@ import { reconcileAssets, reconcileEntries } from '$lib/services/backends/git/sh
 import { mergeEntries, planEntryReparse } from '$lib/services/backends/git/shared/reparse';
 import { allEntries, dataLoaded, entryParseErrors } from '$lib/services/contents';
 import { prepareEntries } from '$lib/services/contents/file/process';
+import { entryTemplateFiles } from '$lib/services/contents/templates';
 
 /**
  * @import {
@@ -14,6 +15,7 @@ import { prepareEntries } from '$lib/services/contents/file/process';
  * BaseAssetMetadataListItem,
  * BaseConfigListItem,
  * BaseEntryListItem,
+ * BaseEntryTemplateListItem,
  * BaseFileList,
  * BaseFileListItem,
  * Entry,
@@ -75,6 +77,7 @@ const getFilePaths = (item) =>
  * @param {Asset[]} args.assets List of asset files.
  * @param {BaseConfigListItem[]} args.configFiles List of Git config files.
  * @param {BaseAssetMetadataListItem[]} [args.metadataFiles] List of asset metadata files.
+ * @param {BaseEntryTemplateListItem[]} [args.templateFiles] List of entry template files.
  * @param {Error[]} [args.errors] List of errors encountered while parsing entries.
  * @param {Set<string>} [args.changedPaths] Paths of the files whose content differs from what was
  * fetched last time. Every file counts as changed if omitted.
@@ -84,6 +87,7 @@ export const updateStores = ({
   assets,
   configFiles,
   metadataFiles = [],
+  templateFiles = [],
   errors = [],
   changedPaths,
 }) => {
@@ -101,6 +105,7 @@ export const updateStores = ({
   });
   gitConfigFiles.current = configFiles;
   assetMetadataFiles.current = metadataFiles;
+  entryTemplateFiles.current = templateFiles;
   entryParseErrors.current = errors;
   dataLoaded.current = true;
 };
@@ -215,11 +220,18 @@ const parseEntryFiles = async ({ entryFiles, changedPaths, parsedFileMap }) => {
  * @param {ParsedFileMap} [args.parsedFileMap] Map to add the content parsed from each entry file
  * to, so it can be cached. A file whose content comes from the cache isn’t added.
  * @returns {Promise<{ entries: Entry[], errors: Error[], assets: Asset[], configFiles:
- * BaseConfigListItem[], metadataFiles: BaseAssetMetadataListItem[] }>} Parsed entries, errors
- * encountered while parsing them, assets, config files and asset metadata files.
+ * BaseConfigListItem[], metadataFiles: BaseAssetMetadataListItem[], templateFiles:
+ * BaseEntryTemplateListItem[] }>} Parsed entries, errors encountered while parsing them, assets,
+ * config files, asset metadata files and entry template files.
  */
 export const parseFiles = async ({
-  fileList: { entryFiles, assetFiles, configFiles, assetMetadataFiles: metadataFileList },
+  fileList: {
+    entryFiles,
+    assetFiles,
+    configFiles,
+    assetMetadataFiles: metadataFileList,
+    entryTemplateFiles: templateFileList,
+  },
   fetchedFileMap,
   changedPaths,
   parsedFileMap,
@@ -247,5 +259,10 @@ export const parseFiles = async ({
       /** @type {BaseAssetMetadataListItem} */ (parseFileInfo({ fileInfo, fetchedFileMap })),
   );
 
-  return { entries, errors, assets, configFiles: configFileItems, metadataFiles };
+  const templateFiles = templateFileList.map(
+    (fileInfo) =>
+      /** @type {BaseEntryTemplateListItem} */ (parseFileInfo({ fileInfo, fetchedFileMap })),
+  );
+
+  return { entries, errors, assets, configFiles: configFileItems, metadataFiles, templateFiles };
 };

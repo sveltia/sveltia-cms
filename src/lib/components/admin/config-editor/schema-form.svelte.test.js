@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import { getRawConfigSchema } from '$lib/services/config/schema/loader';
+import { entryTemplateFiles } from '$lib/services/contents/templates';
 import { dragOnto } from '$lib/test/drag';
 
 import SchemaForm from './schema-form.svelte';
@@ -641,5 +642,30 @@ describe('SchemaForm', () => {
     });
 
     await expect.element(page.getByText('There is nothing to edit here.')).toBeVisible();
+  });
+
+  test('offers the templates of an entry collection for its default template', async () => {
+    vi.mocked(getRawConfigSchema).mockReturnValue({
+      definitions: { EntryCollection: { properties: { default_template: { type: 'string' } } } },
+    });
+
+    entryTemplateFiles.current = /** @type {any[]} */ ([
+      { path: '.sveltia/templates/posts/review.json', text: '{"content":{}}' },
+    ]);
+    onTestFinished(() => {
+      entryTemplateFiles.current = [];
+    });
+
+    /** @type {Record<string, any>} */
+    const target = $state({ name: 'posts', default_template: 'review' });
+
+    await render(SchemaForm, { props: { definitionName: 'EntryCollection', target } });
+
+    const list = page.getByRole('combobox', { name: 'default_template' });
+
+    await expect.element(list).toHaveTextContent('review');
+    await list.click();
+    await page.getByRole('option', { name: 'Default' }).click();
+    await expect.poll(() => target).toEqual({ name: 'posts' });
   });
 });

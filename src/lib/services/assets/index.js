@@ -15,6 +15,7 @@ import {
   selectedAssetFolder,
 } from '$lib/services/assets/folders';
 import { getAssetPathMap } from '$lib/services/assets/lookup';
+import { isRelativePath } from '$lib/services/assets/relative-path';
 import { allAssets, focusedAsset } from '$lib/services/assets/state';
 import {
   focusedSubfolder,
@@ -359,14 +360,6 @@ const getPublicPathRegex = (folder) =>
 
     return new RegExp(`^${normalizedPath}${publicPath ? '(?=\\/|$)' : '$'}`);
   });
-
-/**
- * Check if a path is a relative path. A path starting with `@`, like `@assets/images/...` is a
- * special case, considered as an absolute path.
- * @param {string} path Path to check.
- * @returns {boolean} `true` if the path is relative.
- */
-export const isRelativePath = (path) => !/^[/@]/.test(path);
 
 /**
  * Get an asset by an absolute public path typically stored as an image field value.

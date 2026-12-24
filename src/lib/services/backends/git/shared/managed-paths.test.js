@@ -22,7 +22,7 @@ describe('backends/git/shared/managed-paths', () => {
     setFolders([]);
   });
 
-  test('lists the entry, asset and asset metadata folders, and the files of file collections', () => {
+  test('lists the entry, asset, metadata and template folders, and the files of file collections', () => {
     setFolders(
       [
         { collectionName: 'posts', folderPathMap: { _default: 'content/posts/' } },
@@ -32,7 +32,7 @@ describe('backends/git/shared/managed-paths', () => {
     );
 
     expect(getManagedPaths()).toEqual({
-      dirs: ['.sveltia/media', 'content/posts', 'static/images'],
+      dirs: ['.sveltia/media', '.sveltia/templates', 'content/posts', 'static/images'],
       files: ['data/about.yml'],
     });
   });
@@ -48,7 +48,7 @@ describe('backends/git/shared/managed-paths', () => {
     );
 
     expect(getManagedPaths()).toEqual({
-      dirs: ['.sveltia/media', 'content', 'data', 'static/uploads'],
+      dirs: ['.sveltia/media', '.sveltia/templates', 'content', 'data', 'static/uploads'],
       files: [],
     });
   });
@@ -66,7 +66,7 @@ describe('backends/git/shared/managed-paths', () => {
     );
 
     expect(getManagedPaths()).toEqual({
-      dirs: ['.sveltia/media', 'content', 'content-ja'],
+      dirs: ['.sveltia/media', '.sveltia/templates', 'content', 'content-ja'],
       files: ['site.yml'],
     });
   });
@@ -86,7 +86,7 @@ describe('backends/git/shared/managed-paths', () => {
   });
 
   test('lists nothing without any folder', () => {
-    setFolders([{ collectionName: 'posts' }]);
+    setFolders([{ collectionName: 'pages', fileName: 'about' }]);
 
     expect(getManagedPaths()).toEqual({ dirs: [], files: [] });
   });
@@ -97,6 +97,39 @@ describe('backends/git/shared/managed-paths', () => {
       [{ internalPath: undefined }],
     );
 
-    expect(getManagedPaths()).toEqual({ dirs: ['content/posts'], files: [] });
+    expect(getManagedPaths()).toEqual({
+      dirs: ['.sveltia/templates', 'content/posts'],
+      files: [],
+    });
+  });
+
+  test('leaves out the entry templates folder without an entry collection', () => {
+    setFolders(
+      [
+        {
+          collectionName: 'pages',
+          fileName: 'about',
+          filePathMap: { _default: 'data/about.yml' },
+        },
+      ],
+      [{ internalPath: 'static/images' }],
+    );
+
+    expect(getManagedPaths()).toEqual({
+      dirs: ['.sveltia/media', 'static/images'],
+      files: ['data/about.yml'],
+    });
+  });
+
+  test('lists the entry templates folder for a collection storing all the entries in one file', () => {
+    setFolders(
+      [{ collectionName: 'members', filePathMap: { _default: 'data/members.json' } }],
+      [{ internalPath: undefined }],
+    );
+
+    expect(getManagedPaths()).toEqual({
+      dirs: ['.sveltia/templates'],
+      files: ['data/members.json'],
+    });
   });
 });

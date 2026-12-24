@@ -38,11 +38,24 @@ const DEFAULT_COMMIT_MESSAGES = {
   uploadMedia: 'Upload “{{path}}”',
   updateMedia: 'Update “{{path}}”',
   deleteMedia: 'Delete “{{path}}”',
+  saveTemplate: 'Save entry template “{{path}}”',
+  deleteTemplate: 'Delete entry template “{{path}}”',
   resave: 'Re-save content with the current configuration',
   openAuthoring: '{{message}}',
   // Not one of the `commit_messages` options: the configuration editor is for developers
   updateConfig: 'Update CMS configuration',
 };
+
+/**
+ * Types of the commits that change files other than entries, whose messages name the file.
+ */
+const FILE_COMMIT_TYPES = [
+  'uploadMedia',
+  'updateMedia',
+  'deleteMedia',
+  'saveTemplate',
+  'deleteTemplate',
+];
 
 /**
  * Check if a commit message carries a marker that keeps the connected CI/CD provider from building
@@ -166,7 +179,7 @@ export const createBaseCommitMessage = (
     message = fillTemplateSafely(message, authorValues);
   }
 
-  if (['uploadMedia', 'updateMedia', 'deleteMedia'].includes(commitType)) {
+  if (FILE_COMMIT_TYPES.includes(commitType)) {
     // The path holds a file name, which mustn’t add a line or skip CI
     message = fillTemplateSafely(message, { path: firstPath, ...authorValues });
   }

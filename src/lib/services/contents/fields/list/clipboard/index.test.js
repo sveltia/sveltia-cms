@@ -34,12 +34,6 @@ vi.mock('$lib/services/assets', () => ({
    * @returns {any} Asset.
    */
   getAssetByInternalPath: (path) => mockAllAssets.current.find((asset) => asset.path === path),
-  /**
-   * Check if a path is relative, like the real helper.
-   * @param {string} path Path.
-   * @returns {boolean} Result.
-   */
-  isRelativePath: (path) => !/^[/@]/.test(path),
 }));
 
 vi.mock('$lib/services/assets/info', () => ({

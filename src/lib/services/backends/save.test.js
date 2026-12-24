@@ -10,6 +10,7 @@ import { checkForRemoteChanges, suspendChecksWhile } from '$lib/services/backend
 import { cmsConfig } from '$lib/services/config';
 import { allEntries } from '$lib/services/contents';
 import { combineArrayFileChanges, createArrayFileEntries } from '$lib/services/contents/file/array';
+import { entryTemplateFiles } from '$lib/services/contents/templates';
 import { lastCommitPublishHint, productionSHA } from '$lib/services/deployments';
 import { syncChangeSetRequest } from '$lib/services/workflow/operations';
 import { createMockAssetFolder } from '$lib/test/factories';
@@ -535,6 +536,21 @@ describe('save', () => {
   describe('updateStores', () => {
     beforeEach(() => {
       vi.clearAllMocks();
+    });
+
+    test('should update the entry template files', () => {
+      const path = '.sveltia/templates/posts/rfc.json';
+
+      updateStores({
+        changes: [{ action: 'create', path, data: '{}' }],
+        savedEntries: [],
+        savedAssets: [],
+        files: { [path]: { sha: 'abc' } },
+      });
+      expect(entryTemplateFiles.current).toMatchObject([{ path, sha: 'abc', text: '{}' }]);
+
+      updateStores({ changes: [{ action: 'delete', path }], savedEntries: [], savedAssets: [] });
+      expect(entryTemplateFiles.current).toEqual([]);
     });
 
     test('should update allEntries store by replacing saved entries', () => {

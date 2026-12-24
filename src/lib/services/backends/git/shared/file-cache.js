@@ -53,6 +53,7 @@ export const getFileList = async ({
     last_commit_hash: cachedCommitHash,
     git_config_fetched: gitConfigFetched,
     asset_metadata_fetched: assetMetadataFetched,
+    entry_templates_fetched: entryTemplatesFetched,
   } = Object.fromEntries(metaEntries);
 
   // We need to compare the CMS config hash to support cases where multiple CMS instances with
@@ -61,7 +62,8 @@ export const getFileList = async ({
   // Skip fetching the file list if the cached hash matches the latest. But don’t skip if the file
   // cache is empty; something probably went wrong the last time the files were fetched. Nor if a
   // `*_fetched` flag is missing: the list was cached by an older CMS version, which left out the
-  // Git config files or the asset metadata files, so it has to be fetched again once.
+  // Git config files, the asset metadata files or the entry templates, so it has to be fetched
+  // again once.
   if (
     cachedConfigHash &&
     cachedConfigHash === lastConfigHash &&
@@ -69,6 +71,7 @@ export const getFileList = async ({
     cachedCommitHash === lastCommitHash &&
     gitConfigFetched &&
     assetMetadataFetched &&
+    entryTemplatesFetched &&
     cachedFileEntries.length
   ) {
     const fileList = createFileList(
@@ -130,6 +133,7 @@ export const saveFileListMeta = async ({
       owner: cacheOwner,
       git_config_fetched: true,
       asset_metadata_fetched: true,
+      entry_templates_fetched: true,
     }),
   );
 };

@@ -416,6 +416,16 @@ describe('resolveContentsRoute()', () => {
       });
     });
 
+    test('creates a new entry with the template given as `_template`', () => {
+      visit('/collections/posts/new', { title: 'Hi', _template: '' });
+
+      resolve();
+
+      expect(createDraft).toHaveBeenCalledWith(
+        expect.objectContaining({ dynamicValues: { title: 'Hi' }, templateId: '' }),
+      );
+    });
+
     test('opens an existing entry', () => {
       const entry = /** @type {any} */ ({ subPath: 'hello' });
 

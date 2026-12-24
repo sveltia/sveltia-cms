@@ -7,7 +7,7 @@
 <script>
   import { _ } from '@sveltia/i18n';
 
-  import NameInputDialog from '$lib/components/assets/list/name-input-dialog.svelte';
+  import NameInputDialog from '$lib/components/common/name-input-dialog.svelte';
   import { formatSubfolderName, validateSubfolderName } from '$lib/services/assets/subfolders';
 
   /**

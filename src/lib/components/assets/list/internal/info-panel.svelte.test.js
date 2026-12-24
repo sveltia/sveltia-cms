@@ -7,6 +7,7 @@ import { getAssetDetails, getAssetUsedEntries } from '$lib/services/assets/detai
 import { assetMetadataFiles } from '$lib/services/assets/metadata';
 import { backendName } from '$lib/services/backends';
 import { repository } from '$lib/services/backends/git/github/repository';
+import { entryTemplateFiles } from '$lib/services/contents/templates';
 import { assetRequests } from '$lib/services/workflow/asset-branch';
 import { createMockAsset, createMockImageFile, initTestConfig, setEntries } from '$lib/test/config';
 
@@ -37,7 +38,17 @@ const getSections = (container) =>
 
 describe('InfoPanel', () => {
   beforeAll(async () => {
-    await initTestConfig({ site_url: 'https://example.com' });
+    await initTestConfig({
+      site_url: 'https://example.com',
+      collections: [
+        {
+          name: 'posts',
+          label: 'Posts',
+          folder: 'content/posts',
+          fields: [{ name: 'cover', widget: 'file' }],
+        },
+      ],
+    });
     setEntries([]);
   });
 
@@ -75,6 +86,28 @@ describe('InfoPanel', () => {
 
     await expect.element(link).toHaveAttribute('target', '_blank');
     expect(container.querySelector('img')).toBeNull();
+  });
+
+  test('lists a template using the asset instead of saying it’s unused', async () => {
+    const asset = createMockAsset({
+      name: 'cover.txt',
+      file: new File(['x'], 'cover.txt', { type: 'text/plain' }),
+    });
+
+    entryTemplateFiles.current = [
+      /** @type {any} */ ({
+        path: '.sveltia/templates/posts/news.json',
+        text: JSON.stringify({
+          label: 'News',
+          content: { _default: { cover: '/uploads/cover.txt' } },
+        }),
+      }),
+    ];
+
+    const { container } = await render(InfoPanel, { asset });
+
+    await expect.poll(() => getSections(container)['Used in']).toContain('News');
+    entryTemplateFiles.current = [];
   });
 
   test('shows the modification date of a local file', async () => {

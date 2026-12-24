@@ -3,6 +3,7 @@ import { isAssetMetadataPath, isInAssetMetadataDir } from '$lib/services/assets/
 import { GIT_CONFIG_FILE_REGEX } from '$lib/services/backends/git/shared/config';
 import { isIndexFile } from '$lib/services/contents/file/process';
 import { getEntryFoldersByPath } from '$lib/services/contents/folders';
+import { isEntryTemplatePath, isInEntryTemplatesDir } from '$lib/services/contents/templates';
 
 /**
  * @import {
@@ -10,6 +11,7 @@ import { getEntryFoldersByPath } from '$lib/services/contents/folders';
  * BaseAssetMetadataListItem,
  * BaseConfigListItem,
  * BaseEntryListItem,
+ * BaseEntryTemplateListItem,
  * BaseFileList,
  * BaseFileListItemProps,
  * } from '$lib/types/private';
@@ -30,6 +32,8 @@ export const createFileList = (files) => {
   const configFiles = [];
   /** @type {BaseAssetMetadataListItem[]} */
   const assetMetadataFiles = [];
+  /** @type {BaseEntryTemplateListItem[]} */
+  const entryTemplateFiles = [];
   /**
    * Paths already listed as entries. This runs over every file in the repository, so membership
    * needs to be O(1); scanning `entryFiles` per file would make the initial load O(files²).
@@ -44,6 +48,15 @@ export const createFileList = (files) => {
     if (isInAssetMetadataDir(path)) {
       if (isAssetMetadataPath(path)) {
         assetMetadataFiles.push({ ...fileInfo, type: 'assetMetadata' });
+      }
+
+      return;
+    }
+
+    // Nor is anything in the entry templates folder
+    if (isInEntryTemplatesDir(path)) {
+      if (isEntryTemplatePath(path)) {
+        entryTemplateFiles.push({ ...fileInfo, type: 'entryTemplate' });
       }
 
       return;
@@ -82,13 +95,20 @@ export const createFileList = (files) => {
     }
   });
 
-  const allFiles = [...entryFiles, ...assetFiles, ...configFiles, ...assetMetadataFiles];
+  const allFiles = [
+    ...entryFiles,
+    ...assetFiles,
+    ...configFiles,
+    ...assetMetadataFiles,
+    ...entryTemplateFiles,
+  ];
 
   return {
     entryFiles,
     assetFiles,
     configFiles,
     assetMetadataFiles,
+    entryTemplateFiles,
     allFiles,
     count: allFiles.length,
   };
@@ -96,11 +116,17 @@ export const createFileList = (files) => {
 
 /**
  * Describe a file list for a debug message, e.g. `10 entry files, 2 asset files, 1 config files,
- * 0 asset metadata files`.
- * @param {Pick<BaseFileList, 'entryFiles' | 'assetFiles' | 'configFiles' | 'assetMetadataFiles'>}
- * fileList File list.
+ * 0 asset metadata files, 0 entry template files`.
+ * @param {Omit<BaseFileList, 'allFiles' | 'count'>} fileList File list.
  * @returns {string} Description.
  */
-export const describeFileList = ({ entryFiles, assetFiles, configFiles, assetMetadataFiles }) =>
+export const describeFileList = ({
+  entryFiles,
+  assetFiles,
+  configFiles,
+  assetMetadataFiles,
+  entryTemplateFiles,
+}) =>
   `${entryFiles.length} entry files, ${assetFiles.length} asset files, ` +
-  `${configFiles.length} config files, ${assetMetadataFiles.length} asset metadata files`;
+  `${configFiles.length} config files, ${assetMetadataFiles.length} asset metadata files, ` +
+  `${entryTemplateFiles.length} entry template files`;

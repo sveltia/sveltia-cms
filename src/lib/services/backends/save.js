@@ -14,6 +14,7 @@ import { checkForRemoteChanges, suspendChecksWhile } from '$lib/services/backend
 import { allEntries } from '$lib/services/contents';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { combineArrayFileChanges, createArrayFileEntries } from '$lib/services/contents/file/array';
+import { applyEntryTemplateChanges } from '$lib/services/contents/templates/changes';
 import { productionSHA, setLastCommitPublishHint } from '$lib/services/deployments';
 import { user } from '$lib/services/user/account.svelte';
 import { prefs } from '$lib/services/user/prefs.svelte';
@@ -181,6 +182,7 @@ export const updateStores = ({
   ];
 
   applyAssetMetadataChanges(changes, files);
+  applyEntryTemplateChanges(changes, files);
 };
 
 /**

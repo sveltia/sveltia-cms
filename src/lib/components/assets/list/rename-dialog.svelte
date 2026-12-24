@@ -10,8 +10,8 @@
   import { getPathInfo } from '@sveltia/utils/file';
   import { tick } from 'svelte';
 
-  import NameInputDialog from '$lib/components/assets/list/name-input-dialog.svelte';
   import FileExtensionChangeDialog from '$lib/components/assets/shared/file-extension-change-dialog.svelte';
+  import NameInputDialog from '$lib/components/common/name-input-dialog.svelte';
   import { formatFileName, validateAssetName } from '$lib/services/assets/file-name';
   import { showAssetOverlay } from '$lib/services/assets/view';
   import { isEquivalentFileExtension } from '$lib/services/utils/file';

@@ -215,6 +215,9 @@ describe('getLocalDrafts()', () => {
       path: '/collections/posts/new',
       state: { draftId: 'abc' },
     });
+    expect(getDraft(createBackup('?_draft=abc', { templateId: '' })).path).toBe(
+      '/collections/posts/new?_template=',
+    );
     expect(
       getDraft(createBackup('?_draft=abc', { currentValues: { fr: { title: 'Salut' } } })).title,
     ).toBe('Salut');

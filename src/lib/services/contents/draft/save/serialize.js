@@ -144,6 +144,8 @@ const copyAncestorPlaceholders = (key, unsortedMap, sortedMap) => {
  * @param {boolean} args.isTomlOutput Whether the output it TOML format.
  * @param {boolean} args.omitEmptyOptionalFields Whether to prevent fields with `required: false`
  * and an empty value from being included in the data output.
+ * @param {boolean} [args.keepEmptyValues] Whether to include every empty value, whatever the
+ * fields and options say.
  */
 export const copyProperty = ({
   key,
@@ -153,6 +155,7 @@ export const copyProperty = ({
   sortedMap,
   isTomlOutput,
   omitEmptyOptionalFields,
+  keepEmptyValues = false,
 }) => {
   // Skip internal properties added to list items
   if (INTERNAL_PROP_REGEX.test(key)) {
@@ -198,6 +201,7 @@ export const copyProperty = ({
   // enabled, as a template that only falls back to something else if there’s no value, e.g.
   // `seo.title ?? title`, would use an empty one
   if (
+    !keepEmptyValues &&
     field &&
     (omitEmptyOptionalFields || /** @type {Record<string, any>} */ (field)._omitEmpty) &&
     !isFieldRequired({ fieldConfig: field, locale }) &&
@@ -253,7 +257,8 @@ const isOpaqueField = (field) =>
  * @property {FlattenedEntryContent} unsortedMap Unsorted property map.
  * @property {FlattenedEntryContent} sortedMap Sorted property map.
  * @property {{ locale: InternalLocaleCode, unsortedMap: FlattenedEntryContent, sortedMap:
- * FlattenedEntryContent, isTomlOutput: boolean, omitEmptyOptionalFields: boolean }} copyArgs
+ * FlattenedEntryContent, isTomlOutput: boolean, omitEmptyOptionalFields: boolean,
+ * keepEmptyValues: boolean }} copyArgs
  * Arguments for {@link copyProperty}, without the key and the field.
  */
 
@@ -452,6 +457,7 @@ const copyWildcardField = (ctx, keyPath, field) => {
  * @param {boolean} [args.isIndexFile] Whether the corresponding entry is the collection’s special
  * index file used specifically in Hugo.
  * @param {boolean} [args.isTomlOutput] Whether the output it TOML format.
+ * @param {boolean} [args.keepEmptyValues] See {@link copyProperty}.
  * @returns {RawEntryContent} Unflattened entry content sorted by fields. Output order is: canonical
  * slug → permalink → aliases → order → configured fields → remainder.
  */
@@ -468,6 +474,7 @@ const finalizeContent = ({
   orderKey,
   isIndexFile = false,
   isTomlOutput = false,
+  keepEmptyValues = false,
 }) => {
   /** @type {FlattenedEntryContent} */
   const unsortedMap = toRaw(valueMap);
@@ -478,7 +485,16 @@ const finalizeContent = ({
     cmsConfig.current?.output ?? {};
 
   const getFieldArgs = { collectionName, fileName, valueMap, isIndexFile };
-  const copyArgs = { locale, unsortedMap, sortedMap, isTomlOutput, omitEmptyOptionalFields };
+
+  const copyArgs = {
+    locale,
+    unsortedMap,
+    sortedMap,
+    isTomlOutput,
+    omitEmptyOptionalFields,
+    keepEmptyValues,
+  };
+
   /** @type {FinalizeContext} */
   const ctx = { locale, defaultLocale, getFieldArgs, unsortedMap, sortedMap, copyArgs };
   const keyPathList = createKeyPathList(fields);
@@ -555,9 +571,11 @@ const removeTomlNulls = (value) => {
  * @param {FileFormat} [args.format] Format of the file being saved. In a collection in the
  * `frontmatter` format, it’s the front matter format detected in the existing file, which decides
  * whether dates are written as native TOML dates. Defaults to the configured format.
+ * @param {boolean} [args.keepEmptyValues] Whether to include every empty value, even one that an
+ * entry file leaves out, e.g. with the `omit_empty_optional_fields` output option.
  * @returns {RawEntryContent} Modified and unflattened content.
  */
-export const serializeContent = ({ draft, locale, valueMap, format }) => {
+export const serializeContent = ({ draft, locale, valueMap, format, keepEmptyValues }) => {
   const { collection, collectionName, collectionFile, fields, isIndexFile } = draft;
 
   const {
@@ -584,6 +602,7 @@ export const serializeContent = ({ draft, locale, valueMap, format }) => {
     orderKey: getOrderFieldKey(collection),
     isIndexFile,
     isTomlOutput,
+    keepEmptyValues,
   });
 
   // Store the List fields with the `map_key_field` option as maps

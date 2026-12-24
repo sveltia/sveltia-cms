@@ -17,6 +17,7 @@
   import PropertiesInput from '$lib/components/admin/config-editor/properties-input.svelte';
   // The component renders itself for the options holding an object
   import SchemaForm from '$lib/components/admin/config-editor/schema-form.svelte';
+  import TemplateInput from '$lib/components/admin/config-editor/template-input.svelte';
   import {
     getNestedObject,
     setNestedOptionValue,
@@ -222,6 +223,15 @@
                   setValue(key, value);
                 }
               }
+            />
+          {:else if definitionName === 'EntryCollection' && key === 'default_template'}
+            <TemplateInput
+              {labelId}
+              value={values[key]}
+              collectionName={values.name}
+              onChange={(value) => {
+                setValue(key, value);
+              }}
             />
           {:else}
             <TextInput

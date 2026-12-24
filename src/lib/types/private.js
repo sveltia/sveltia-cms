@@ -1041,7 +1041,7 @@
 /**
  * Git commit type.
  * @typedef {'create' | 'update' | 'delete' | 'uploadMedia' | 'updateMedia' | 'deleteMedia'
- * | 'updateConfig' | 'resave'} CommitType
+ * | 'saveTemplate' | 'deleteTemplate' | 'updateConfig' | 'resave'} CommitType
  */
 
 /**
@@ -1232,9 +1232,25 @@
  */
 
 /**
- * File list item that can be an entry, asset, config or asset metadata file.
+ * Entry template file list item. See {@link EntryTemplate}.
+ * @typedef {BaseFileListItemProps & { type: 'entryTemplate' }} BaseEntryTemplateListItem
+ */
+
+/**
+ * Entry template, which pre-fills a new entry of an entry collection.
+ * @typedef {object} EntryTemplate
+ * @property {string} id File name without extension.
+ * @property {string} collectionName Name of the collection the template is for.
+ * @property {string} label Label. Falls back to the ID.
+ * @property {string} [description] Description.
+ * @property {Record<InternalLocaleCode, RawEntryContent>} content Field values keyed by locale, or
+ * `_default` with i18n disabled, nested as in an entry file.
+ */
+
+/**
+ * File list item that can be an entry, asset, config, asset metadata or entry template file.
  * @typedef {BaseEntryListItem | BaseAssetListItem | BaseConfigListItem |
- * BaseAssetMetadataListItem} BaseFileListItem
+ * BaseAssetMetadataListItem | BaseEntryTemplateListItem} BaseFileListItem
  */
 
 /**
@@ -1243,6 +1259,7 @@
  * @property {BaseAssetListItem[]} assetFiles Asset file list.
  * @property {BaseConfigListItem[]} configFiles Config file list.
  * @property {BaseAssetMetadataListItem[]} assetMetadataFiles Asset metadata file list.
+ * @property {BaseEntryTemplateListItem[]} entryTemplateFiles Entry template file list.
  * @property {BaseFileListItem[]} allFiles All the file list combined.
  * @property {number} count Number of `allFiles`.
  */
@@ -1635,6 +1652,9 @@
  * @property {boolean} [prefilled] Whether the entry was opened with values given in the URL, which
  * anyone can craft, so its preview is always sanitized. It stays so once the entry is saved, as
  * long as the editor is open.
+ * @property {string} [templateId] ID of the template picked for a new entry, or an empty string for
+ * a blank entry. Missing if none has been picked, in which case the collection’s default template
+ * applies.
  * @property {QuickAddHost} [quickAddHost] Entry the pending entries go along with, when this is
  * the draft of an entry being added with a quick-add dialog. Missing from any other draft, which
  * is its own host.
@@ -1686,7 +1706,7 @@
 /**
  * The values of an entry draft that a backup restores, see {@link EntryDraftBackup}.
  * @typedef {Pick<EntryDraftBackup, 'currentLocales' | 'currentSlugs' | 'currentPath' |
- * 'currentValues' | 'files' | 'assetMetadata' | 'prefilled'>} EntryDraftValues
+ * 'currentValues' | 'files' | 'assetMetadata' | 'prefilled' | 'templateId'>} EntryDraftValues
  */
 
 /**
@@ -1713,6 +1733,8 @@
  * saved assets the entry uses, keyed by asset path. Missing from a backup taken before they were
  * introduced.
  * @property {boolean} [prefilled] Whether the entry was opened with values given in the URL. See
+ * {@link EntryDraft}.
+ * @property {string} [templateId] ID of the template picked for a new entry. See
  * {@link EntryDraft}.
  * @property {PendingEntry[]} [pendingEntries] Entries created from a Relation field, to be saved
  * along with the entry. Missing from a backup taken before they were introduced.
@@ -2321,6 +2343,8 @@
  * data.
  * @property {Entry[]} [usedEntries] List of entries using the asset. `undefined` means the
  * information is not yet available.
+ * @property {import('$lib/services/assets/template-usage').TemplateUsage[]} [usedTemplates] List of
+ * entry templates using the asset. Set along with `usedEntries`.
  */
 
 /**

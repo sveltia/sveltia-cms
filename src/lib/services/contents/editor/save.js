@@ -224,6 +224,9 @@ export const duplicateEntryDraft = async (entryDraft) => {
   const draft = await duplicateDraft(entryDraft);
 
   return draft
-    ? { path: getNewEntryPath(collectionName), state: { draftId: draft.id } }
+    ? {
+        path: getNewEntryPath(collectionName, { template: draft.templateId }),
+        state: { draftId: draft.id },
+      }
     : undefined;
 };

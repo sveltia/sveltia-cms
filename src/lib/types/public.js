@@ -2755,6 +2755,9 @@
  * field. An empty array equals `false`.
  * @property {number} [limit] The maximum number of entries that can be created in the collection.
  * Default: `Infinity`.
+ * @property {string} [default_template] ID of the entry template that pre-fills a new entry, which
+ * is the file name without extension of `.sveltia/templates/<collection name>/<id>.json`. Without
+ * it, a new entry is blank unless the user picks a template. Index files don’t use templates.
  * @property {FieldKeyPath | boolean} [aliases_field] Property name used to store URL aliases
  * (redirects) from an entry’s previous paths to its current path. Default: `aliases`, which is what
  * Hugo and Zola support out of the box. When an editor changes an entry’s slug, the entry’s
@@ -2883,6 +2886,10 @@
  * @property {string} [updateMedia] Message to be used when the metadata of existing files, such as
  * the credit or alternative text, is updated. Default: `Update “{{path}}”`.
  * @property {string} [deleteMedia] Message to be used when existing files are deleted.
+ * @property {string} [saveTemplate] Message to be used when an entry template is created, replaced
+ * or renamed. Default: `Save entry template “{{path}}”`.
+ * @property {string} [deleteTemplate] Message to be used when an entry template is deleted.
+ * Default: `Delete entry template “{{path}}”`.
  * @property {string} [resave] Message to be used when all the content is saved again with the
  * current configuration. Default: `Re-save content with the current configuration`.
  * @property {string} [openAuthoring] Message to be used when committed via a forked repository.

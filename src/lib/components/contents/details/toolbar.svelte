@@ -24,6 +24,7 @@
   import EntryRemoval from '$lib/components/contents/details/entry-removal.svelte';
   import PreviewLinkButton from '$lib/components/contents/details/preview-link-button.svelte';
   import SaveConflictDialog from '$lib/components/contents/details/save-conflict-dialog.svelte';
+  import SaveTemplateDialog from '$lib/components/contents/details/save-template-dialog.svelte';
   import EntryStatusMenu from '$lib/components/workflow/entry-status-menu.svelte';
   import PublishEntryButton from '$lib/components/workflow/publish-entry-button.svelte';
   import SaveAndPublishButton from '$lib/components/workflow/save-and-publish-button.svelte';
@@ -58,6 +59,7 @@
   import { getEntrySummary } from '$lib/services/contents/entry/summary';
   import { getLocaleName } from '$lib/services/contents/i18n';
   import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
+  import { canManageEntryTemplates } from '$lib/services/contents/templates/save';
   import { deployPollTimedOut } from '$lib/services/deployments';
   import { recheckDeployments, retainDeployPolling } from '$lib/services/deployments/poll';
   import { env } from '$lib/services/user/env.svelte';
@@ -97,6 +99,9 @@
   let deleting = $state(false);
   /** Whether the entry is being duplicated, which takes a moment when it has assets to copy. */
   let duplicating = $state(false);
+  let showTemplateDialog = $state(false);
+  /** Whether the entry is being saved as a template, which is committed like any other file. */
+  let savingTemplate = $state(false);
   /** @type {MenuButton | undefined} */
   let menuButton = $state();
   /** @type {EntryRemoval | undefined} */
@@ -116,6 +121,10 @@
   const collection = $derived(entryDraft.current?.collection);
   const collectionFile = $derived(entryDraft.current?.collectionFile);
   const originalEntry = $derived(entryDraft.current?.originalEntry);
+  // An index file or a collection file can’t be started from a template
+  const canSaveAsTemplate = $derived(
+    canManageEntryTemplates(collection) && !isIndexFile && !collectionFile,
+  );
   const { defaultLocale } = $derived(getDraftI18nConfig(entryDraft.current));
   const collectionName = $derived(collection?.name);
   const fileName = $derived(collectionFile?.name);
@@ -203,8 +212,9 @@
   const saveControl = createSaveControl({ entryDraft, useWorkflow: isWorkflowUsed });
   const { save } = saveControl;
   // Saving, deleting or duplicating takes a moment and navigates away when it’s done, so the whole
-  // control group is locked meanwhile rather than just the button that started it
-  const busy = $derived(saveControl.saving || deleting || duplicating);
+  // control group is locked meanwhile rather than just the button that started it. Saving a
+  // template locks it too, as that commits a file
+  const busy = $derived(saveControl.saving || deleting || duplicating || savingTemplate);
   const controlsDisabled = $derived(disabled || busy);
   // A workflow draft can also be saved and published in one go, if the publish mode allows it
   // An entry from a contributor’s pull request that has been merged or closed since has nothing
@@ -472,6 +482,18 @@
               }}
             />
           {/if}
+        {/if}
+        {#if canSaveAsTemplate}
+          <MenuItem
+            variant="ghost"
+            disabled={controlsDisabled}
+            label={_('save_as_template')}
+            onclick={() => {
+              showTemplateDialog = true;
+            }}
+          />
+        {/if}
+        {#if !disabled && !isNew}
           {#if removalMenuItems.discard}
             <MenuItem
               variant="ghost"
@@ -518,7 +540,7 @@
         <!-- A small screen lists the sidebar panels above, ending with a separator of their own -->
         <ResetMenuItems
           scope="entry"
-          separator={!env.isSmallScreen || (!disabled && !isNew)}
+          separator={!env.isSmallScreen || (!disabled && !isNew) || canSaveAsTemplate}
           available={{
             revert: modified && !locked,
             restore: resetMenu.availability.restore && !locked,
@@ -568,6 +590,14 @@
     {listItemClipboardToast.current.message}
   </Alert>
 </Toast>
+
+<SaveTemplateDialog
+  bind:open={showTemplateDialog}
+  bind:saving={savingTemplate}
+  onClose={() => {
+    menuButton?.focus();
+  }}
+/>
 
 <ResetDialog
   bind:open={resetMenu.dialogOpen}

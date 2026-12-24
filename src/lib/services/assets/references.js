@@ -2,6 +2,7 @@
 /* eslint-disable no-restricted-syntax */
 
 import { getMediaFieldSource, getRichTextMediaSource } from '$lib/services/assets/media-field';
+import { isRelativePath } from '$lib/services/assets/relative-path';
 import { cmsConfig } from '$lib/services/config';
 import { allEntries } from '$lib/services/contents';
 import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
@@ -399,6 +400,8 @@ const mayReferToTargets = (matcher, content, keyPath, value) => {
  * @param {InternalLocaleCode} args.locale Locale the value is found in.
  * @param {boolean} [args.displayedOnly] Whether to leave out a media URL in a Markdown or HTML body
  * that isn’t displayed, because it’s in a comment or code.
+ * @param {boolean} [args.detached] Whether the entry has no file, so there’s no folder for an
+ * entry-relative path to be relative to.
  * @returns {{ indexes: Set<number>, field?: Field }} Indexes of the targets found, and the field
  * config, unless the field isn’t configured.
  */
@@ -413,6 +416,7 @@ const matchField = ({
   collectionFile,
   locale,
   displayedOnly = false,
+  detached = false,
 }) => {
   /** @type {Set<number>} */
   const indexes = new Set();
@@ -425,8 +429,8 @@ const matchField = ({
 
   const { widget: fieldType = 'string' } = field;
 
-  const resolve = createMediaSourceResolver({
-    entry,
+  const resolveSource = createMediaSourceResolver({
+    entry: detached ? undefined : entry,
     collectionName,
     fileName,
     locale,
@@ -435,6 +439,20 @@ const matchField = ({
     isIndexFile,
     fieldConfig: field,
   });
+
+  /**
+   * Resolve a value, leaving out a relative path guessed to be in an entry-relative folder when
+   * there’s no entry file, as it could be a different file in every entry’s folder.
+   * @param {string} src Field value or media URL.
+   * @returns {MediaFieldSource | undefined} Source.
+   */
+  const resolve = (src) => {
+    const source = resolveSource(src);
+
+    return detached && source?.asset?.folder.entryRelative && isRelativePath(src)
+      ? undefined
+      : source;
+  };
 
   if (MEDIA_FIELD_TYPES.includes(fieldType)) {
     const source = parseMediaSource(value);
@@ -500,12 +518,15 @@ const matchField = ({
  * @param {boolean} [options.displayedOnly] Whether to leave out the media URLs in a body that
  * aren’t displayed, because they’re in a comment or code.
  * @param {(reference: AssetReference) => void} [options.onMatch] Called for each field found.
+ * @param {(entry: Entry) => InternalCollection} [options.getDetachedCollection] Function returning
+ * the collection of each entry, for entries that have no file to tell it from, like entry
+ * templates. Such entries must never be listed or saved.
  * @returns {Entry[][]} Entries holding each target, in the order of the targets, each list in the
  * order given.
  */
 const findAssetReferences = (
   targets,
-  { entries, every = false, displayedOnly = false, onMatch },
+  { entries, every = false, displayedOnly = false, onMatch, getDetachedCollection },
 ) => {
   const matcher = createMatcher(
     targets.map((target) =>
@@ -544,7 +565,14 @@ const findAssetReferences = (
         if (!matcher.resolves && !mayReferToTargets(matcher, content, keyPath, value)) continue;
 
         // Resolved only once a value passes the pre-filter, as most entries have none that does
-        collections ??= getAssociatedCollections(entry).map((collection) => {
+        collections ??= (
+          getDetachedCollection ? [getDetachedCollection(entry)] : getAssociatedCollections(entry)
+        ).map((collection) => {
+          // An entry without a file is neither a collection file nor an index file
+          if (getDetachedCollection) {
+            return { collection, isIndexFile: false, files: [undefined] };
+          }
+
           const collectionFiles = getCollectionFilesByEntry(collection, entry);
 
           return {
@@ -563,6 +591,7 @@ const findAssetReferences = (
             keyPath,
             locale,
             displayedOnly,
+            detached: !!getDetachedCollection,
           };
 
           const matches = files.map((collectionFile) =>
@@ -624,10 +653,14 @@ export const getEntriesByAssetURL = async (
  * @param {AssetReferenceTarget[]} targets Targets.
  * @param {object} [options] Options.
  * @param {Entry[]} [options.entries] Entries to be searched.
+ * @param {(entry: Entry) => InternalCollection} [options.getDetachedCollection] Function returning
+ * the collection of each entry, for entries that have no file, like entry templates.
  * @returns {Entry[][]} Found (and replaced) entries for each target, in the order of the targets.
  */
-export const findEntriesByAssets = (targets, { entries = allEntries.current } = {}) =>
-  findAssetReferences(targets, { entries });
+export const findEntriesByAssets = (
+  targets,
+  { entries = allEntries.current, getDetachedCollection } = {},
+) => findAssetReferences(targets, { entries, getDetachedCollection });
 
 /**
  * Find the entries holding each of the given targets, and replace the references to the targets

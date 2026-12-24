@@ -1,8 +1,9 @@
 <!--
   @component
-  Dialog asking for the name of a file or folder, shared by the Rename Asset dialog and the dialogs
-  naming a subfolder. It shows a description, the input field, an optional note and the validation
-  error, while the caller validates the name and acts on it.
+  Dialog asking for the name of a file, folder or entry template, shared by the Rename Asset dialog,
+  the dialogs naming a subfolder and the dialogs naming an entry template. It shows a description,
+  the input field, optional notes and the validation error, while the caller validates the name and
+  acts on it.
 -->
 <script>
   import { Dialog, TextInput } from '@sveltia/ui';
@@ -24,8 +25,8 @@
    * @property {HTMLInputElement} [element] Input element.
    * @property {string} ariaLabel The `aria-label` attribute on the input field.
    * @property {() => void} [oninput] Called when the user types in the input field.
-   * @property {string} [note] Note shown below the input field, e.g. the name the file will be
-   * saved as.
+   * @property {string | string[]} [note] Note or notes shown below the input field, e.g. the name
+   * the file will be saved as.
    * @property {string} [error] Validation error, shown below the input field, which is then marked
    * as invalid.
    */
@@ -106,7 +107,9 @@
     />
   </div>
   {#if note}
-    <div role="status" class="note">{note}</div>
+    {#each [note].flat() as text (text)}
+      <div role="status" class="note">{text}</div>
+    {/each}
   {/if}
   <div role="none" class="error" id="{componentId}-error">
     {#if error}

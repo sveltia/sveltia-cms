@@ -319,6 +319,7 @@ export const getDraftValues = ({
   files,
   assetMetadata = {},
   prefilled = false,
+  templateId,
 }) => ({
   currentLocales: /** @type {LocaleStateMap} */ (toRaw(currentLocales)),
   currentSlugs: /** @type {LocaleSlugMap} */ (toRaw(currentSlugs)),
@@ -352,6 +353,8 @@ export const getDraftValues = ({
   ),
   // So the preview is still sanitized once the values are restored
   ...(prefilled ? { prefilled } : {}),
+  // So a revert brings back the template the entry was started from, or a blank entry
+  ...(templateId !== undefined ? { templateId } : {}),
   // The metadata edits made to the saved assets the entry uses
   ...(Object.keys(assetMetadata).length
     ? {

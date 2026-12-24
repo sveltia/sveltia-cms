@@ -303,9 +303,11 @@ const resolveEntryRoute = ({
     // The slug can be given as `?_slug=`, which is used where the slug is editable. It’s not a
     // field value, so it’s left out of the dynamic default values either way
     // @see https://github.com/sveltia/sveltia-cms/discussions/938
-    const { _slug: initialSlug } = params;
+    const { _slug: initialSlug, _template: templateId } = params;
 
     delete params._slug;
+    // The entry template can be picked with `?_template=`, an empty one meaning a blank entry
+    delete params._template;
 
     // Both are kept in the history state, so they’re still there after the page is reloaded
     const { index, draftId } = window.history.state ?? {};
@@ -316,6 +318,7 @@ const resolveEntryRoute = ({
       dynamicValues: params,
       initialPath,
       initialSlug,
+      templateId,
       isIndexFile: !!index,
       newDraftId: draftId,
       restoreConfirmed: isRestoreConfirmed(),

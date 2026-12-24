@@ -1,6 +1,6 @@
 import { isObject } from '@sveltia/utils/object';
 
-import { isRelativePath } from '$lib/services/assets';
+import { isRelativePath } from '$lib/services/assets/relative-path';
 import { MEDIA_FIELD_TYPES, RICH_TEXT_FIELD_TYPES } from '$lib/services/contents/fields';
 import { getTypeSubFields, mapSubValues } from '$lib/services/contents/fields/list/subfields';
 import { getTypedKeyPath } from '$lib/services/contents/fields/object/helpers';

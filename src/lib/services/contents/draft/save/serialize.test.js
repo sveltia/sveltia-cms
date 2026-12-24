@@ -98,6 +98,25 @@ describe('Test copyProperty() with a property of an SEO field', () => {
     expect(copy({ required: true, _omitEmpty: true })).toEqual({ 'seo.title': '' });
     expect(copy({ required: false })).toEqual({ 'seo.title': '' });
   });
+
+  test('keeps every empty value if asked to', () => {
+    /** @type {FlattenedEntryContent} */
+    const sortedMap = {};
+
+    isFieldRequired.mockReturnValue(false);
+    copyProperty({
+      key: 'seo.title',
+      field: /** @type {any} */ ({ name: 'title', widget: 'string', _omitEmpty: true }),
+      locale: 'en',
+      unsortedMap: { 'seo.title': '' },
+      sortedMap,
+      isTomlOutput: false,
+      omitEmptyOptionalFields: true,
+      keepEmptyValues: true,
+    });
+
+    expect(sortedMap).toEqual({ 'seo.title': '' });
+  });
 });
 
 describe('Test copyProperty()', () => {

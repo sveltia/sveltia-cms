@@ -659,4 +659,9 @@ describe('getDraftValues()', () => {
     expect(getDraftValues({ ...draft, prefilled: false })).not.toHaveProperty('prefilled');
     expect(getDraftValues({ ...draft, prefilled: true }).prefilled).toBe(true);
   });
+
+  it('keeps the template picked, which is empty for a blank entry', () => {
+    expect(getDraftValues({ files: {}, templateId: '' }).templateId).toBe('');
+    expect(getDraftValues({ files: {} })).not.toHaveProperty('templateId');
+  });
 });

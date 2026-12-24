@@ -11,8 +11,8 @@ import {
 import { showDuplicateToast } from '$lib/services/contents/editor';
 import { getAliasesKey, removeAliases } from '$lib/services/contents/entry/aliases';
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
-import { getAncestorKeyPaths } from '$lib/services/contents/entry/key-paths';
 import { getEntryDisplayLocale } from '$lib/services/contents/entry/paths';
+import { findHiddenField } from '$lib/services/contents/fields/hidden/helpers';
 import { getInitialValue as getInitialUuidValue } from '$lib/services/contents/fields/uuid/helpers';
 import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
 import { isFieldTranslatable } from '$lib/services/contents/i18n/fields';
@@ -25,30 +25,12 @@ import { createState, getSnapshot } from '$lib/services/utils/state.svelte';
  * EntryDraft,
  * FlattenedEntryContent,
  * GetFieldArgs,
+ * InternalEntryCollection,
  * InternalLocaleCode,
  * LocaleContentMap,
  * } from '$lib/types/private';
  * @import { FieldKeyPath, HiddenField, UuidField } from '$lib/types/public';
  */
-
-/**
- * Find the Hidden field the given key path belongs to. A Hidden field takes a value of any shape,
- * and an object or array value is flattened into key paths below the field’s own, like `tags.0`,
- * which no field configuration describes, so look for the field along the key path from the top.
- * @param {GetFieldArgs} args Arguments.
- * @returns {{ fieldConfig: HiddenField, keyPath: FieldKeyPath } | undefined} The field and its key
- * path, or `undefined` if the key path doesn’t belong to a Hidden field.
- */
-const findHiddenField = ({ keyPath, ...getFieldArgs }) => {
-  const result = [...getAncestorKeyPaths(keyPath), keyPath]
-    .map((_keyPath) => ({
-      fieldConfig: getField({ ...getFieldArgs, keyPath: _keyPath }),
-      keyPath: _keyPath,
-    }))
-    .find(({ fieldConfig }) => fieldConfig?.widget === 'hidden');
-
-  return /** @type {{ fieldConfig: HiddenField, keyPath: FieldKeyPath } | undefined} */ (result);
-};
 
 /**
  * Reset the values of a locale that must be unique to each entry: remove the canonical slug, the
@@ -250,6 +232,11 @@ export const createDuplicateDraftState = ({ draft, currentValues, files }) => {
       validities: Object.fromEntries(Object.keys(draft.validities).map((locale) => [locale, {}])),
       slugEditor: getSlugEditorProp({ collection, collectionFile, originalSlugs: {} }),
       interacted: false,
+      // The duplicate isn’t started from a template, not even the default one
+      templateId:
+        /** @type {InternalEntryCollection} */ (collection).default_template === undefined
+          ? undefined
+          : '',
     },
     STATIC_DRAFT_KEYS,
   );

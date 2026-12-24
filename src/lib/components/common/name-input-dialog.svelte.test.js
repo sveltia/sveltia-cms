@@ -153,4 +153,14 @@ describe('NameInputDialog', () => {
     expect(props.onOk).not.toHaveBeenCalled();
     await expect.element(dialog).toBeVisible();
   });
+
+  test('shows each note of a list of them', async () => {
+    await renderDialog({ note: ['First note.', 'Second note.'] });
+
+    const dialog = page.getByRole('dialog', { name: 'Name' });
+
+    await expect.element(dialog.getByText('First note.')).toBeVisible();
+    await expect.element(dialog.getByText('Second note.')).toBeVisible();
+    expect(dialog.getByRole('status').elements()).toHaveLength(2);
+  });
 });

@@ -88,6 +88,7 @@ describe('git/shared/fetch', () => {
       assetFiles: [],
       configFiles: [],
       assetMetadataFiles: [],
+      entryTemplateFiles: [],
       allFiles: [],
     });
 
@@ -127,6 +128,7 @@ describe('git/shared/fetch', () => {
         assetFiles: [],
         configFiles: [],
         assetMetadataFiles: [],
+        entryTemplateFiles: [],
         allFiles: [],
       });
       vi.mocked(createDebugLogger).mockReturnValue(mockLog);
@@ -390,6 +392,7 @@ describe('git/shared/fetch', () => {
         assetFiles: [],
         configFiles: [],
         assetMetadataFiles: [],
+        entryTemplateFiles: [],
         allFiles: [entryFile],
       });
       vi.mocked(prepareEntries).mockImplementation(async () => {
@@ -420,6 +423,7 @@ describe('git/shared/fetch', () => {
         assetFiles: [],
         configFiles: [],
         assetMetadataFiles: [],
+        entryTemplateFiles: [],
         allFiles: [entryFile],
       });
       vi.mocked(prepareEntries).mockImplementation(async () => {
@@ -538,6 +542,7 @@ describe('git/shared/fetch', () => {
         assetFiles: [assetFile],
         configFiles: [],
         assetMetadataFiles: [],
+        entryTemplateFiles: [],
         allFiles: [entryFile, changedFile, assetFile],
       });
       vi.mocked(prepareEntries).mockResolvedValue({
@@ -645,6 +650,7 @@ describe('git/shared/fetch', () => {
           assetFiles: [],
           configFiles: [],
           assetMetadataFiles: [],
+          entryTemplateFiles: [],
           allFiles: [fileA],
         });
         mockCacheDB.entries.mockResolvedValue([]);
@@ -660,6 +666,7 @@ describe('git/shared/fetch', () => {
           assetFiles: [],
           configFiles: [],
           assetMetadataFiles: [],
+          entryTemplateFiles: [],
           allFiles: [fileA, fileB],
         });
         mockCacheDB.entries.mockResolvedValue([
@@ -769,6 +776,7 @@ describe('git/shared/fetch', () => {
         assetFiles: mockAssetFiles,
         configFiles: mockConfigFiles,
         assetMetadataFiles: [],
+        entryTemplateFiles: [],
         allFiles: allFilesArray,
       });
 
@@ -835,6 +843,7 @@ describe('git/shared/fetch', () => {
           assetFiles: [assetFile],
           configFiles: [],
           assetMetadataFiles: [],
+          entryTemplateFiles: [],
           allFiles: [entryFile, assetFile],
         });
         vi.mocked(prepareEntries).mockResolvedValue({ entries: [entry], errors: [] });
@@ -1143,6 +1152,7 @@ describe('git/shared/fetch', () => {
         assetFiles: mockAssetFiles,
         configFiles: mockConfigFiles,
         assetMetadataFiles: [],
+        entryTemplateFiles: [],
         allFiles: allFilesArray,
       });
 
@@ -1180,6 +1190,7 @@ describe('git/shared/fetch', () => {
         assetFiles: [],
         configFiles: [],
         assetMetadataFiles: [],
+        entryTemplateFiles: [],
         allFiles: allFilesArray.map((file) => ({ ...file, meta: { cached: true } })),
       });
 
@@ -1215,6 +1226,7 @@ describe('git/shared/fetch', () => {
         assetFiles: [],
         configFiles: [],
         assetMetadataFiles: [],
+        entryTemplateFiles: [],
         allFiles: allFilesArray,
       });
 
@@ -1258,6 +1270,7 @@ describe('git/shared/fetch', () => {
         assetFiles: [],
         configFiles: [],
         assetMetadataFiles: [],
+        entryTemplateFiles: [],
         allFiles: allFilesArray,
       });
 
@@ -1304,6 +1317,7 @@ describe('git/shared/fetch', () => {
         assetFiles: [],
         configFiles: [],
         assetMetadataFiles: [],
+        entryTemplateFiles: [],
         allFiles: mockEntryFiles.map((file) => ({ ...file })),
       });
 
@@ -1374,6 +1388,7 @@ describe('git/shared/fetch', () => {
         assetFiles: [],
         configFiles: [],
         assetMetadataFiles: [],
+        entryTemplateFiles: [],
         allFiles,
       });
       // The cache holds the previous commit’s version of the file
@@ -1403,6 +1418,7 @@ describe('git/shared/fetch', () => {
         assetFiles: [],
         configFiles: [],
         assetMetadataFiles: [],
+        entryTemplateFiles: [],
         allFiles,
       });
       mockFetchLastCommit.mockResolvedValue({ hash: 'abc123', message: 'Test commit' });
@@ -1427,6 +1443,7 @@ describe('git/shared/fetch', () => {
           owner: expect.any(String),
           git_config_fetched: true,
           asset_metadata_fetched: true,
+          entry_templates_fetched: true,
         }),
       );
     });
@@ -1467,6 +1484,7 @@ describe('git/shared/fetch', () => {
         assetFiles: [],
         configFiles: [],
         assetMetadataFiles: [],
+        entryTemplateFiles: [],
         allFiles: [],
       });
 
@@ -1520,6 +1538,7 @@ describe('git/shared/fetch', () => {
           assetFiles: [],
           configFiles: [],
           assetMetadataFiles: [],
+          entryTemplateFiles: [],
           allFiles,
         });
       });
@@ -1625,6 +1644,7 @@ describe('git/shared/fetch', () => {
           assetFiles: [],
           configFiles: [],
           assetMetadataFiles: [],
+          entryTemplateFiles: [],
           allFiles: [],
         });
 
@@ -1646,6 +1666,7 @@ describe('git/shared/fetch', () => {
           assetFiles: [],
           configFiles: [],
           assetMetadataFiles: [],
+          entryTemplateFiles: [],
           allFiles: [],
         });
         mockCacheDB.deleteEntries.mockRejectedValue(new Error('Delete failed'));
