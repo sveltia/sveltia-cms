@@ -188,9 +188,7 @@ export const getReferencingRelationFields = ({ collectionName, fileName }) =>
       return /** @type {ResolvedRelationField} */ ({
         fieldConfig,
         sourceCollection,
-        sourceCollectionFile: sourceFileName
-          ? getCollectionFile(sourceCollection, sourceFileName)
-          : undefined,
+        sourceCollectionFile: getCollectionFile(sourceCollection, sourceFileName),
         ...resolveRelationKeyPath(collected),
         multiple: !!fieldConfig.multiple,
       });

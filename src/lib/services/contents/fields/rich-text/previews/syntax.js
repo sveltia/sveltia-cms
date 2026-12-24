@@ -179,6 +179,19 @@ export const isWithinRanges = (index, ranges) =>
   ranges.some(([start, end]) => index > start && index < end);
 
 /**
+ * Replace the text in the given ranges, keeping the lines, so it’s not taken for anything else.
+ * @param {string} value Value.
+ * @param {TextRange[]} ranges Ranges, sorted by position.
+ * @returns {string} Text of the same length.
+ */
+export const maskRanges = (value, ranges) =>
+  ranges.reduceRight(
+    (text, [start, end]) =>
+      text.slice(0, start) + text.slice(start, end).replace(/[^\n]/g, 'x') + text.slice(end),
+    value,
+  );
+
+/**
  * Check if the given line starts an HTML block that runs until a blank line.
  * @param {string} line Line.
  * @param {object} [options] Options.

@@ -21,7 +21,7 @@ export const getUnpublishedEntryLabel = (entry) => {
     return entry.slug;
   }
 
-  const collectionFile = fileName ? getCollectionFile(collection, fileName) : undefined;
+  const collectionFile = getCollectionFile(collection, fileName);
 
   return collectionFile
     ? getCollectionFileLabel(collectionFile)

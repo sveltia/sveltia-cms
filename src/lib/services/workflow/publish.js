@@ -3,11 +3,11 @@ import { getAdditions } from '$lib/services/app/additions';
 import { applyMergedAssetMetadata } from '$lib/services/assets/metadata-changes';
 import { getCollection } from '$lib/services/contents/collection';
 import { getCollectionFile } from '$lib/services/contents/collection/files';
-import { planCascadeDelete } from '$lib/services/contents/entry/relations/cascade/delete';
 import { productionSHA } from '$lib/services/deployments';
 import { followMergedCommit } from '$lib/services/deployments/resolve';
 import { shareInFlight } from '$lib/services/utils/cache';
-import { getDeletionSelection, publishingBranches } from '$lib/services/workflow';
+import { publishingBranches } from '$lib/services/workflow';
+import { getDeletionTargets } from '$lib/services/workflow/deletion-targets';
 import { trackDeployingEntry } from '$lib/services/workflow/deploy';
 import { isReviewedExternally } from '$lib/services/workflow/external-review';
 import { checkReviewedHead } from '$lib/services/workflow/merge-checks';
@@ -45,7 +45,7 @@ const getEventHookArgs = (entry) => {
   return {
     entry,
     collection,
-    collectionFile: fileName ? getCollectionFile(collection, fileName) : undefined,
+    collectionFile: getCollectionFile(collection, fileName),
   };
 };
 
@@ -147,11 +147,7 @@ const mergePullRequest = async (workflow, entry, pullRequest) => {
 const getCascadedEntries = (entry, hookArgs) =>
   new Map(
     hookArgs
-      ? planCascadeDelete({
-          collection: hookArgs.collection,
-          collectionFile: hookArgs.collectionFile,
-          entries: getDeletionSelection(entry),
-        }).targets.map(({ entry: target }) => [target.id, target])
+      ? getDeletionTargets(entry, hookArgs).map(({ entry: target }) => [target.id, target])
       : [],
   );
 

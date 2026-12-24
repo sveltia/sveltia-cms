@@ -23,6 +23,7 @@ import {
   hasAnyCondition,
 } from '$lib/services/contents/fields/condition-shape';
 import { isInternalPropKey } from '$lib/services/contents/fields/internal-props';
+import { getFlatSubFields } from '$lib/services/contents/fields/list/subfields';
 import { isPlainObject } from '$lib/services/utils/object';
 
 /**
@@ -103,15 +104,12 @@ const readValues = ({ read, shared }, keyPath) =>
  * @param {FieldKeyPath} keyPath Key path of the object or list item.
  * @returns {Field[] | undefined} Subfields, or `undefined` if the value has no known type.
  */
-const getSubFields = (context, { fields, types, typeKey = 'type' }, keyPath) => {
-  if (!types) {
-    return fields;
-  }
+const getSubFields = (context, fieldConfig, keyPath) => {
+  const { types, typeKey = 'type' } = fieldConfig;
+  // Only read the values when they’re needed, so a reactive caller doesn’t depend on them otherwise
+  const valueMap = types ? readValues(context, `${keyPath}.${typeKey}`) : {};
 
-  const typeKeyPath = `${keyPath}.${typeKey}`;
-  const type = readValues(context, typeKeyPath)[typeKeyPath];
-
-  return types.find((/** @type {any} */ { name }) => name === type)?.fields;
+  return getFlatSubFields(fieldConfig, valueMap, keyPath);
 };
 
 /**

@@ -19,9 +19,10 @@ import { getLocalePath } from '$lib/services/contents/i18n';
 
 /**
  * Get a file in a file/singleton collection by its name.
- * @param {InternalCollection | string} collection Collection or collection name.
- * @param {string} fileName File name.
- * @returns {InternalCollectionFile | undefined} Collection file.
+ * @param {InternalCollection | string | undefined} collection Collection or collection name.
+ * @param {string | undefined} fileName File name.
+ * @returns {InternalCollectionFile | undefined} Collection file, or `undefined` if there’s no such
+ * file, or no collection or file name is given.
  */
 export const getCollectionFile = (collection, fileName) => {
   /** @type {InternalCollection | undefined} */
@@ -30,6 +31,7 @@ export const getCollectionFile = (collection, fileName) => {
   // The file name may come from the URL, so it may be the name of an `Object.prototype` member
   if (
     !_collection ||
+    !fileName ||
     !('_fileMap' in _collection) ||
     !Object.hasOwn(_collection._fileMap, fileName)
   ) {
@@ -55,7 +57,7 @@ export const resolveCollectionAndFile = (collectionName, fileName) => {
     return undefined;
   }
 
-  const collectionFile = fileName ? getCollectionFile(collection, fileName) : undefined;
+  const collectionFile = getCollectionFile(collection, fileName);
 
   if (fileName && !collectionFile) {
     return undefined;

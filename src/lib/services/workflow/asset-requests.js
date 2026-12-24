@@ -34,7 +34,7 @@ import {
   assertListedFiles,
   assertMergeable,
   createRefusal,
-} from '$lib/services/workflow/merge-checks';
+} from '$lib/services/workflow/merge-rules';
 import { getWorkflowService } from '$lib/services/workflow/service';
 import { createPullRequestTitle } from '$lib/services/workflow/title';
 import { applyCommitToFiles } from '$lib/services/workflow/unpublished-store';
@@ -177,7 +177,7 @@ const isListedAsAsset = (path) => {
  * configured branch from a branch of the configured repository, its branch points at the commit the
  * CMS has seen, and every file it changes is one the CMS has listed, a regular file listed as an
  * asset or the metadata of one, outside the folder the CMS is served from. The path and mode checks
- * are the ones made for the assets of an entry; see `merge-checks.js`.
+ * are the ones made for the assets of an entry; see `merge-rules.js`.
  * @param {WorkflowPullRequest} pullRequest Pull request.
  * @param {WorkflowMergeState} state Pull request state read right before the merge.
  * @throws {Error} A `PUBLISH_REFUSED` error when the pull request can’t be merged.

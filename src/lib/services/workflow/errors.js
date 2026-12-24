@@ -3,7 +3,7 @@ import { _ } from '@sveltia/i18n';
 import { getErrorMessage } from '$lib/services/backends/git/shared/errors';
 
 /**
- * @import { PublishRefusal } from '$lib/services/workflow/merge-checks';
+ * @import { PublishRefusal } from '$lib/services/workflow/merge-rules';
  */
 
 /**

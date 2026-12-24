@@ -1,0 +1,78 @@
+import { describe, expect, test } from 'vitest';
+
+import { PUBLISH_REFUSED } from '$lib/services/workflow/errors';
+import { assertListedFiles, assertMergeable } from '$lib/services/workflow/merge-rules';
+
+describe('workflow/merge-rules', () => {
+  describe('assertMergeable', () => {
+    const pullRequest = { headSHA: 'abc' };
+
+    const state = /** @type {any} */ ({
+      headSHA: 'abc',
+      onConfiguredBranches: true,
+      complete: true,
+    });
+
+    test('lets the version shown through', () => {
+      expect(() => assertMergeable(pullRequest, state)).not.toThrow();
+    });
+
+    test.each([
+      ['it goes to another branch', { onConfiguredBranches: false }, 'other_changes'],
+      ['it has too many files to tell', { complete: false }, 'other_changes'],
+      ['the branch has moved on', { headSHA: 'def' }, 'entry_changed'],
+    ])('refuses when %s', (_label, change, reason) => {
+      expect(() => assertMergeable(pullRequest, { ...state, ...change })).toThrow(
+        expect.objectContaining({ message: PUBLISH_REFUSED, cause: { reason, paths: [] } }),
+      );
+    });
+
+    test('refuses a pull request without a head on record', () => {
+      expect(() => assertMergeable({}, { ...state, headSHA: undefined })).toThrow(
+        expect.objectContaining({ cause: { reason: 'entry_changed', paths: [] } }),
+      );
+    });
+  });
+
+  describe('assertListedFiles', () => {
+    const pullRequest = {
+      files: /** @type {any[]} */ (['static/a.png', 'static/b.png'].map((path) => ({ path }))),
+    };
+
+    /**
+     * Build a merge state with the given files.
+     * @param {any[]} files Changed files.
+     * @returns {any} Merge state.
+     */
+    const createState = (files) => ({ files });
+
+    test('lets listed files through, including removals without a mode', () => {
+      const state = createState([
+        { path: 'static/a.png', status: 'added', mode: '100644' },
+        { path: 'static/b.png', status: 'removed' },
+      ]);
+
+      expect(() => assertListedFiles(pullRequest, state, () => false)).not.toThrow();
+    });
+
+    test('refuses unlisted files, unsupported modes and what the caller refuses', () => {
+      const state = createState([
+        { path: 'static/c.png', status: 'removed' },
+        { path: 'static/a.png', status: 'modified', mode: '120000' },
+        { path: 'static/b.png', status: 'modified', mode: '100644' },
+      ]);
+
+      expect(() =>
+        assertListedFiles(pullRequest, state, ({ path }) => path === 'static/b.png'),
+      ).toThrow(
+        expect.objectContaining({
+          message: PUBLISH_REFUSED,
+          cause: {
+            reason: 'other_changes',
+            paths: ['static/c.png', 'static/a.png', 'static/b.png'],
+          },
+        }),
+      );
+    });
+  });
+});

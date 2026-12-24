@@ -398,7 +398,6 @@ describe('assets/view/index', () => {
       const result = getFolderLabelByCollection(folder);
 
       expect(result).toBe('nonexistent › some-file');
-      expect(getCollectionFile).not.toHaveBeenCalled();
     });
 
     it('should return provided label without calling collection functions', async () => {

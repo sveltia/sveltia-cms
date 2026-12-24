@@ -7,11 +7,12 @@ import { getAssetFoldersByPath } from '$lib/services/assets/folders';
 import { getCollection } from '$lib/services/contents/collection';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { getEntryFoldersByPath } from '$lib/services/contents/folders';
+import { getChangedPaths } from '$lib/services/utils/file-changes';
 import { getAssetPathOfFile } from '$lib/services/workflow/asset-branch';
 import { getCollectionPublishModeOptions } from '$lib/services/workflow/stages';
 
 /**
- * @import { AssetFolderInfo, UnpublishedEntry, WorkflowFile } from '$lib/types/private';
+ * @import { AssetFolderInfo, UnpublishedEntry } from '$lib/types/private';
  * @import { Collection } from '$lib/types/public';
  */
 
@@ -23,14 +24,6 @@ import { getCollectionPublishModeOptions } from '$lib/services/workflow/stages';
  */
 export const isExternalReviewCollection = (collection) =>
   getCollectionPublishModeOptions(collection).externalReview;
-
-/**
- * Get the paths of the given files, including those a file is renamed from.
- * @param {WorkflowFile[]} files Files of a pull request.
- * @returns {string[]} Paths.
- */
-export const getChangedPaths = (files) =>
-  files.flatMap(({ path, previousPath }) => (previousPath ? [path, previousPath] : [path]));
 
 /**
  * Get the media folders holding the given asset. They’re matched by path, so an asset that is no

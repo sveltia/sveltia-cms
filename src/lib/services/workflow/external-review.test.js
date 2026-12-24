@@ -6,7 +6,6 @@ import { getCollection } from '$lib/services/contents/collection';
 import { getEntryFoldersByPath } from '$lib/services/contents/folders';
 import {
   getAssetCollectionNames,
-  getChangedPaths,
   getPullRequestMenuURL,
   isExternalReviewCollection,
   isReviewedExternally,
@@ -54,16 +53,6 @@ describe('isExternalReviewCollection()', () => {
     expect(isExternalReviewCollection(undefined)).toBe(false);
     cmsConfig.current = /** @type {any} */ ({ publish_mode: external.publish_mode });
     expect(isExternalReviewCollection(undefined)).toBe(true);
-  });
-});
-
-describe('getChangedPaths()', () => {
-  test('includes the path a file is renamed from', () => {
-    expect(getChangedPaths([{ path: 'a' }, { path: 'c', previousPath: 'b' }])).toEqual([
-      'a',
-      'c',
-      'b',
-    ]);
   });
 });
 

@@ -82,7 +82,7 @@ vi.mock('$lib/services/workflow/asset-list', async (importOriginal) => ({
   publishWorkflowAssets: vi.fn(),
   removeWorkflowAssets: vi.fn(),
 }));
-vi.mock('$lib/services/workflow/merge-checks', async (importOriginal) => ({
+vi.mock('$lib/services/workflow/merge-rules', async (importOriginal) => ({
   ...(await importOriginal()),
   createRefusal: vi.fn((cause) => new Error('publish_refused', { cause })),
   isAssetUpload: vi.fn(

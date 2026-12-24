@@ -185,7 +185,7 @@ export const fillEntryTemplate = ({ template, values, collection, entry, fileNam
       return '';
     }
 
-    const collectionFile = fileName ? getCollectionFile(collection, fileName) : undefined;
+    const collectionFile = getCollectionFile(collection, fileName);
 
     context ??= {
       ...createReplaceContext({

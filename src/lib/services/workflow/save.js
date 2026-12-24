@@ -16,6 +16,7 @@ import { getCommitAuthor } from '$lib/services/backends/save';
 import { findEntryByPaths } from '$lib/services/contents';
 import { resolveCacheDB } from '$lib/services/contents/draft/save/file-changes';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
+import { getChangedPaths } from '$lib/services/utils/file-changes';
 import { getUnpublishedEntryByBranch, getUnpublishedEntryBySlug } from '$lib/services/workflow';
 import { mergeWorkflowAssets, removeWorkflowAssetsAt } from '$lib/services/workflow/asset-list';
 import { getUsedAssetPaths } from '$lib/services/workflow/assets';
@@ -175,9 +176,7 @@ const getReplacedAssetChanges = async ({
   changes,
   slug,
 }) => {
-  const changedPaths = new Set(
-    changes.flatMap(({ path, previousPath }) => (previousPath ? [path, previousPath] : [path])),
-  );
+  const changedPaths = new Set(getChangedPaths(changes));
 
   const files = existingEntry.workflow.pullRequest.files.filter(
     ({ path, deleted }) => !deleted && !changedPaths.has(path),

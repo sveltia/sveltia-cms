@@ -557,7 +557,9 @@ describe('planCascadeDelete()', () => {
       _type: 'file',
       _i18n: { defaultLocale: '_default', allLocales: ['_default'] },
     });
-    getCollectionFile.mockReturnValue({ name: 'general', fields: [], readonly: true });
+    getCollectionFile.mockImplementation((_collection, fileName) =>
+      fileName ? { name: 'general', fields: [], readonly: true } : undefined,
+    );
     registerTagRelation({
       context: { collection: { name: 'config' }, collectionFile: { name: 'general' } },
     });
@@ -728,7 +730,9 @@ describe('planCascadeDelete()', () => {
       _type: 'file',
       _i18n: { defaultLocale: '_default', allLocales: ['_default'] },
     });
-    getCollectionFile.mockReturnValue(settingsFile);
+    getCollectionFile.mockImplementation((_collection, fileName) =>
+      fileName ? settingsFile : undefined,
+    );
     registerTagRelation({
       context: { collection: { name: 'config' }, collectionFile: { name: 'general' } },
     });

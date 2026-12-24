@@ -12,6 +12,7 @@ import {
 import {
   getCodeRanges,
   isWithinRanges,
+  maskRanges,
 } from '$lib/services/contents/fields/rich-text/previews/syntax';
 import { mdxEditorSyntax } from '$lib/services/contents/fields/rich-text/syntaxes/mdx';
 import { findCodeLines } from '$lib/services/contents/resave/code-lines';
@@ -31,19 +32,6 @@ import { findRawLineRanges } from '$lib/services/contents/resave/raw-lines';
  * @import { ResolvedEditorComponentDefinition } from '$lib/types/private';
  * @import { MarkdownField, RichTextField } from '$lib/types/public';
  */
-
-/**
- * Replace the text in the given ranges, keeping the lines, so it’s not taken for anything else.
- * @param {string} value Value.
- * @param {TextRange[]} ranges Ranges, sorted by position.
- * @returns {string} Text of the same length.
- */
-const maskRanges = (value, ranges) =>
-  ranges.reduceRight(
-    (text, [start, end]) =>
-      text.slice(0, start) + text.slice(start, end).replace(/[^\n]/g, 'x') + text.slice(end),
-    value,
-  );
 
 /**
  * Find all the instances of the given components in a Markdown value.

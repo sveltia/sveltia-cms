@@ -74,7 +74,6 @@ describe('git/shared/reparse', () => {
       vi.mocked(getCollection).mockReturnValue(undefined);
 
       expect(canMergeFiles({ collectionName: 'missing', fileName: 'about' })).toBe(false);
-      expect(getCollectionFile).not.toHaveBeenCalled();
     });
 
     test('returns false for a collection without i18n options', () => {

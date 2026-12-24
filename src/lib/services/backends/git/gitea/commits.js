@@ -31,6 +31,7 @@ import { repositoryHead } from '$lib/services/backends/git/shared/head';
 import { getRepositoryPath } from '$lib/services/backends/git/shared/repository';
 import { user } from '$lib/services/user/account.svelte';
 import { getGitHash } from '$lib/services/utils/file';
+import { getChangedPaths } from '$lib/services/utils/file-changes';
 import {
   FILE_READ_CONCURRENCY,
   mapConcurrently,
@@ -169,10 +170,7 @@ export const findLandedCommit = async ({ ex, repoPath, branch, baseHead, message
   const headCommit = await fetchCommit(head, repoPath, { files: true });
   /** @type {string[] | undefined} */
   const changedPaths = headCommit.files?.map((/** @type {any} */ { filename }) => filename);
-
-  const touchedPaths = new Set(
-    changes.flatMap(({ path, previousPath }) => (previousPath ? [path, previousPath] : [path])),
-  );
+  const touchedPaths = new Set(getChangedPaths(changes));
 
   const landed =
     headCommit.parents?.length === 1 &&

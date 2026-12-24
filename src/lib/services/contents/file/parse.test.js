@@ -1881,6 +1881,11 @@ describe('Floats that are whole numbers', () => {
     fileStates.clear();
     _resetUnsafeIntegerSources();
     getCollection = (await import('$lib/services/contents/collection')).getCollection;
+
+    const { getCollectionFile } = await import('$lib/services/contents/collection/files');
+
+    // The files are those of an entry collection
+    vi.mocked(getCollectionFile).mockReturnValue(undefined);
   });
 
   /**

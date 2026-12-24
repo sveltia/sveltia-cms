@@ -25,6 +25,7 @@ import { getEntrySummary } from '$lib/services/contents/entry/summary';
 import { getEntryFoldersByPath } from '$lib/services/contents/folders';
 import { isEntryTemplatePath } from '$lib/services/contents/templates';
 import { getOrCreate, memoizeOnSources, shareInFlight } from '$lib/services/utils/cache';
+import { getChangedPaths } from '$lib/services/utils/file-changes';
 import { canMergePullRequest } from '$lib/services/workflow';
 import { getChangeSetBranchName, truncateSlugBytes } from '$lib/services/workflow/branch';
 import { upsertByBranch } from '$lib/services/workflow/branch-list';
@@ -43,7 +44,6 @@ import { getPublishModeOptions, isWorkflowMode } from '$lib/services/workflow/co
 import { OPEN_AUTHORING_STAGES, WORKFLOW_STAGES } from '$lib/services/workflow/constants';
 import {
   getAssetCollectionNames,
-  getChangedPaths,
   isExternalReviewCollection,
 } from '$lib/services/workflow/external-review';
 import { reloadUnpublishedEntries } from '$lib/services/workflow/load';
@@ -51,7 +51,7 @@ import {
   assertListedFiles,
   assertMergeable,
   createRefusal,
-} from '$lib/services/workflow/merge-checks';
+} from '$lib/services/workflow/merge-rules';
 import { openAuthoring } from '$lib/services/workflow/open-authoring';
 import { getWorkflowService } from '$lib/services/workflow/service';
 import { getWorkflowStages, resolveStage } from '$lib/services/workflow/stages';
@@ -477,9 +477,7 @@ const getHookArgs = (request) => {
       /** @type {Parameters<typeof callEventHooks>[0]} */ ({
         entry,
         collection,
-        collectionFile: folder.fileName
-          ? getCollectionFile(collection, folder.fileName)
-          : undefined,
+        collectionFile: getCollectionFile(collection, folder.fileName),
       }),
     ];
   });

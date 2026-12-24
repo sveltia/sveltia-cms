@@ -9,11 +9,14 @@ import {
   isAssetMetadataPath,
   isInAssetMetadataDir,
 } from '$lib/services/assets/metadata';
-import { getBaseName } from '$lib/services/utils/file';
+import {
+  applyTextFileChanges,
+  createTextFileListItem,
+  getChangedPaths,
+} from '$lib/services/utils/file-changes';
 
 /**
  * @import {
- * BaseAssetMetadataListItem,
  * CommitResults,
  * FileChange,
  * WorkflowChangedFile,
@@ -119,10 +122,7 @@ export const createMetadataMoveChanges = ({ file, leftover, path, text }) => {
  */
 export const getAssetMetadataChanges = (changes, { branchFiles, clearOrphans = false } = {}) => {
   const branchFileMap = new Map((branchFiles ?? []).map((file) => [file.path, file]));
-
-  const touchedPaths = new Set(
-    changes.flatMap(({ path, previousPath }) => (previousPath ? [path, previousPath] : [path])),
-  );
+  const touchedPaths = new Set(getChangedPaths(changes));
 
   // Paths of the assets moved away or deleted, whose metadata files go along with them
   const vacatedPaths = new Set(
@@ -183,22 +183,6 @@ export const getAssetMetadataChanges = (changes, { branchFiles, clearOrphans = f
 };
 
 /**
- * Create an asset metadata file list item.
- * @param {string} path File path.
- * @param {string} sha Git object ID of the file.
- * @param {string} text File text.
- * @returns {BaseAssetMetadataListItem} File.
- */
-const createFileListItem = (path, sha, text) => ({
-  path,
-  name: getBaseName(path),
-  sha,
-  size: new Blob([text]).size,
-  text,
-  type: 'assetMetadata',
-});
-
-/**
  * Update the asset metadata files with the given changes, which have been committed to the
  * configured branch.
  * @param {FileChange[]} changes Committed changes, of which those to the asset metadata files are
@@ -206,27 +190,13 @@ const createFileListItem = (path, sha, text) => ({
  * @param {CommitResults['files']} files Committed files, with their new Git object IDs.
  */
 export const applyAssetMetadataChanges = (changes, files) => {
-  const metadataChanges = changes.filter(({ path }) => isInAssetMetadataDir(path));
-
-  if (!metadataChanges.length) {
-    return;
-  }
-
-  const fileMap = new Map(getAssetMetadataFileMap());
-
-  metadataChanges.forEach(({ action, path, previousPath, data }) => {
-    if (previousPath) {
-      fileMap.delete(previousPath);
-    }
-
-    if (action === 'delete') {
-      fileMap.delete(path);
-    } else if (typeof data === 'string' && isAssetMetadataPath(path)) {
-      fileMap.set(path, createFileListItem(path, files[path]?.sha ?? '', data));
-    }
+  assetMetadataFiles.current = applyTextFileChanges({
+    type: 'assetMetadata',
+    items: assetMetadataFiles.current,
+    isListedPath: isAssetMetadataPath,
+    changes,
+    files,
   });
-
-  assetMetadataFiles.current = [...fileMap.values()];
 };
 
 /**
@@ -268,7 +238,10 @@ export const applyMergedAssetMetadata = (changedFiles, branchFiles) => {
       : undefined;
 
     if (file?.text !== undefined) {
-      fileMap.set(path, createFileListItem(path, file.sha, file.text));
+      fileMap.set(
+        path,
+        createTextFileListItem('assetMetadata', { path, sha: file.sha, text: file.text }),
+      );
     }
   });
 

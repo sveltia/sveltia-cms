@@ -156,6 +156,67 @@ const removeHiddenValue = (values, keyPath, fieldKeyPath) => {
 };
 
 /**
+ * Get what a template can hold of a string value, which may refer to files that have to be left
+ * out: a file yet to be uploaded, or an asset stored with the entry itself.
+ * @param {object} args Arguments.
+ * @param {EntryDraft} args.draft Entry draft.
+ * @param {boolean} args.ownsFolder Result of {@link hasOwnedFolder}.
+ * @param {Field | undefined} args.field Field configuration.
+ * @param {string} args.value Value.
+ * @param {FlattenedEntryContent} args.valueMap Values of the locale.
+ * @param {InternalLocaleCode} args.locale Locale.
+ * @param {FieldKeyPath} args.keyPath Key path of the field.
+ * @returns {string | undefined} The value as is, or the text to replace it with, or `undefined` if
+ * the whole value has to be left out.
+ */
+const getSavableText = ({ draft, ownsFolder, field, value, valueMap, locale, keyPath }) => {
+  const widget = String(field?.widget);
+
+  /**
+   * Check whether a URL in this value refers to a file that has to be left out.
+   * @param {string} url URL.
+   * @returns {boolean} Result.
+   */
+  const isUnsavable = (url) =>
+    url.startsWith('blob:') ||
+    (!EXTERNAL_URL_REGEX.test(url) &&
+      isEntryAsset({ draft, ownsFolder, url, valueMap, locale, keyPath }));
+
+  if (MEDIA_FIELD_TYPES.includes(widget)) {
+    return isUnsavable(value) ? undefined : value;
+  }
+
+  if (RICH_TEXT_FIELD_TYPES.includes(widget)) {
+    return removeRichTextReferences({
+      value,
+      format: getValueFormat(/** @type {MarkdownField | RichTextField} */ (field)),
+      isUnsavable,
+    });
+  }
+
+  return removeBlobURLs(value);
+};
+
+/**
+ * Leave out a media field value referring to a file that can’t be saved. A list item is removed
+ * altogether, and its list has to be compacted afterwards.
+ * @param {FlattenedEntryContent} values Values, modified in place.
+ * @param {Set<FieldKeyPath>} shrunkLists Key paths of the lists with removed items, modified in
+ * place.
+ * @param {FieldKeyPath} keyPath Key path.
+ */
+const leaveOutFile = (values, shrunkLists, keyPath) => {
+  const listKeyPath = keyPath.match(LIST_ITEM_KEY_PATH_REGEX)?.[1];
+
+  if (listKeyPath) {
+    delete values[keyPath];
+    shrunkLists.add(listKeyPath);
+  } else {
+    omitValue(values, keyPath);
+  }
+};
+
+/**
  * Get the values of a locale of the draft that a template can hold.
  * @param {EntryDraft} draft Entry draft, which is left as is.
  * @param {InternalLocaleCode} locale Locale.
@@ -214,53 +275,24 @@ const getTemplateValueMap = (draft, locale) => {
     ) {
       omitValue(values, keyPath);
     } else if (typeof value === 'string' && value) {
-      /**
-       * Check whether a URL in this value refers to a file that has to be left out.
-       * @param {string} url URL.
-       * @returns {boolean} Result.
-       */
-      const isUnsavable = (url) =>
-        url.startsWith('blob:') ||
-        (!EXTERNAL_URL_REGEX.test(url) &&
-          isEntryAsset({
-            draft,
-            ownsFolder,
-            url,
-            valueMap,
-            locale,
-            keyPath,
-          }));
-
-      if (MEDIA_FIELD_TYPES.includes(String(widget))) {
-        if (!isUnsavable(value)) {
-          return;
-        }
-
-        hasUnsavableAssets = true;
-
-        const listKeyPath = keyPath.match(LIST_ITEM_KEY_PATH_REGEX)?.[1];
-
-        if (listKeyPath) {
-          delete values[keyPath];
-          shrunkLists.add(listKeyPath);
-        } else {
-          omitValue(values, keyPath);
-        }
-
-        return;
-      }
-
-      const newValue = RICH_TEXT_FIELD_TYPES.includes(String(widget))
-        ? removeRichTextReferences({
-            value,
-            format: getValueFormat(/** @type {MarkdownField | RichTextField} */ (field)),
-            isUnsavable,
-          })
-        : removeBlobURLs(value);
+      const newValue = getSavableText({
+        draft,
+        ownsFolder,
+        field,
+        value,
+        valueMap,
+        locale,
+        keyPath,
+      });
 
       if (newValue !== value) {
         hasUnsavableAssets = true;
-        values[keyPath] = newValue;
+
+        if (newValue === undefined) {
+          leaveOutFile(values, shrunkLists, keyPath);
+        } else {
+          values[keyPath] = newValue;
+        }
       }
     }
   });

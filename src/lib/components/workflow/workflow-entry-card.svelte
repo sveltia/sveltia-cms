@@ -11,6 +11,7 @@
 
   import PreviewLinkButton from '$lib/components/contents/details/preview-link-button.svelte';
   import EntryThumbnail from '$lib/components/contents/shared/entry-thumbnail.svelte';
+  import CardLayout from '$lib/components/workflow/card-layout.svelte';
   import DeployStatusBadge from '$lib/components/workflow/deploy-status-badge.svelte';
   import ExternalReviewButton from '$lib/components/workflow/external-review-button.svelte';
   import { getAdditions } from '$lib/services/app/additions';
@@ -20,7 +21,6 @@
   import { getCollectionFile } from '$lib/services/contents/collection/files';
   import { getUnpublishedEntryEditorPath } from '$lib/services/contents/editor/route';
   import { deployments, productionSHA } from '$lib/services/deployments';
-  import { formatMonthDay } from '$lib/services/utils/date';
   import { checkPublishedVersion, getPublishAction } from '$lib/services/workflow';
   import { getUnpublishedEntryLabel } from '$lib/services/workflow/board';
   import { getCompanionNotes } from '$lib/services/workflow/board-page';
@@ -63,9 +63,7 @@
   const { collectionName, fileName, status, pullRequest } = $derived(entry.workflow);
   const deletion = $derived(status === 'pending_deletion');
   const collection = $derived(getCollection(collectionName));
-  const collectionFile = $derived(
-    collection && fileName ? getCollectionFile(collection, fileName) : undefined,
-  );
+  const collectionFile = $derived(getCollectionFile(collection, fileName));
   // A read-only entry can be opened and viewed, but not moved through the stages, published or
   // discarded
   const readonly = $derived(isReadonly({ collection, collectionFile }));
@@ -115,23 +113,7 @@
 
 <!-- A pending deletion has no stages to move through, so its card doesn’t drag, and neither does
 a merged or read-only one, or one with no other stage to move to -->
-<div
-  role="listitem"
-  class={['card', { dragging, static: !movable }]}
-  draggable={!busy && movable}
-  ondragstart={(/** @type {DragEvent} */ event) => {
-    if (event.dataTransfer) {
-      event.dataTransfer.effectAllowed = 'move';
-      // Some browsers require data to be set for the drag to start
-      event.dataTransfer.setData('text/plain', pullRequest.branch);
-    }
-
-    onDragStart?.();
-  }}
-  ondragend={() => {
-    onDragEnd?.();
-  }}
->
+<CardLayout {pullRequest} {movable} {busy} {dragging} {onDragStart} {onDragEnd}>
   <button
     type="button"
     class="summary"
@@ -152,101 +134,74 @@ a merged or read-only one, or one with no other stage to move to -->
   {#each companionNotes as note (note)}
     <p class="companions">{note}</p>
   {/each}
-  <footer role="none">
-    <div role="none" class="meta">
-      {#if pullRequest.author?.name}
-        <span role="none" class="author"><bdi>{pullRequest.author.name}</bdi></span>
-      {/if}
-      <span role="none" class="date">
-        {formatMonthDay(pullRequest.updatedDate, appLocale.current)}
-      </span>
-      {#if pullRequest.fork}
-        <span role="none" class="note">{_('workflow.from_fork')}</span>
-      {/if}
-      {#if gone}
-        <span role="none" class="note">{_('workflow.deploying_deletion')}</span>
-      {/if}
-      <DeployStatusBadge state={deployState} />
-      {#if additions && !gone}
-        <additions.ScheduleBadge {entry} />
-      {/if}
-    </div>
-    <div role="none" class="actions">
-      {#if collection && !gone}
-        <!-- A merged change is on the live site, or on its way there, rather than on a preview -->
-        <PreviewLinkButton
-          {entry}
-          {collection}
-          {collectionFile}
-          pullRequest={deploying ? undefined : pullRequest}
-          size="small"
-          iconic
-        />
-      {/if}
-      {#if canDelete}
-        <Button
-          variant="ghost"
-          size="small"
-          iconic
-          disabled={busy}
-          aria-label={deletion
-            ? _('workflow.cancel_deletion')
-            : publishedVersionExists
-              ? _('workflow.discard_changes')
-              : _('delete_entries', { values: { count: 1 } })}
-          onclick={() => {
-            onDelete?.();
-          }}
-        >
-          {#snippet startIcon()}
-            <Icon name={deleteIcon} />
-          {/snippet}
-        </Button>
-      {/if}
-      {#if publishAction === 'publish'}
-        <Button
-          variant="primary"
-          size="small"
-          iconic
-          disabled={busy}
-          aria-label={deletion
-            ? _('delete_entries', { values: { count: 1 } })
-            : _('workflow.publish_entry')}
-          onclick={() => {
-            onPublish?.();
-          }}
-        >
-          {#snippet startIcon()}
-            <Icon name={deletion ? 'delete' : 'publish'} />
-          {/snippet}
-        </Button>
-      {:else if publishAction === 'review'}
-        <ExternalReviewButton {pullRequest} size="small" iconic disabled={busy} />
-      {/if}
-    </div>
-  </footer>
-</div>
+  {#snippet meta()}
+    {#if pullRequest.fork}
+      <span role="none" class="note">{_('workflow.from_fork')}</span>
+    {/if}
+    {#if gone}
+      <span role="none" class="note">{_('workflow.deploying_deletion')}</span>
+    {/if}
+    <DeployStatusBadge state={deployState} />
+    {#if additions && !gone}
+      <additions.ScheduleBadge {entry} />
+    {/if}
+  {/snippet}
+  {#snippet actions()}
+    {#if collection && !gone}
+      <!-- A merged change is on the live site, or on its way there, rather than on a preview -->
+      <PreviewLinkButton
+        {entry}
+        {collection}
+        {collectionFile}
+        pullRequest={deploying ? undefined : pullRequest}
+        size="small"
+        iconic
+      />
+    {/if}
+    {#if canDelete}
+      <Button
+        variant="ghost"
+        size="small"
+        iconic
+        disabled={busy}
+        aria-label={deletion
+          ? _('workflow.cancel_deletion')
+          : publishedVersionExists
+            ? _('workflow.discard_changes')
+            : _('delete_entries', { values: { count: 1 } })}
+        onclick={() => {
+          onDelete?.();
+        }}
+      >
+        {#snippet startIcon()}
+          <Icon name={deleteIcon} />
+        {/snippet}
+      </Button>
+    {/if}
+    {#if publishAction === 'publish'}
+      <Button
+        variant="primary"
+        size="small"
+        iconic
+        disabled={busy}
+        aria-label={deletion
+          ? _('delete_entries', { values: { count: 1 } })
+          : _('workflow.publish_entry')}
+        onclick={() => {
+          onPublish?.();
+        }}
+      >
+        {#snippet startIcon()}
+          <Icon name={deletion ? 'delete' : 'publish'} />
+        {/snippet}
+      </Button>
+    {:else if publishAction === 'review'}
+      <ExternalReviewButton {pullRequest} size="small" iconic disabled={busy} />
+    {/if}
+  {/snippet}
+</CardLayout>
 
 <style>
-  .card {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    border: 1px solid var(--sui-color-border-secondary);
-    border-radius: var(--sui-control-md-border-radius);
-    padding: 8px 12px;
-    background-color: var(--sui-color-background);
-    cursor: grab;
-
-    &.dragging {
-      opacity: 0.5;
-    }
-
-    &.static {
-      cursor: default;
-    }
-  }
-
   .summary {
     display: flex;
     align-items: center;
@@ -290,43 +245,13 @@ a merged or read-only one, or one with no other stage to move to -->
     overflow-wrap: anywhere;
   }
 
-  footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+  .note {
+    flex: none;
+  }
 
-    .meta {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      min-width: 0;
-      color: var(--sui-color-text-secondary);
-      font-size: var(--sui-font-size-sm);
-    }
-
-    /* Let a long user name truncate rather than push the date out of the card */
-    .author {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .date,
-    .note {
-      flex: none;
-    }
-
-    .author + .date::before,
-    .date + .note::before {
-      margin-inline-end: 6px;
-      content: '\00B7'; /* middle dot */
-    }
-
-    .actions {
-      display: flex;
-      flex: none;
-      align-items: center;
-    }
+  /* The date is rendered by the card layout */
+  :global(.date) + .note::before {
+    margin-inline-end: 6px;
+    content: '\00B7'; /* middle dot */
   }
 </style>

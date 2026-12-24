@@ -107,7 +107,7 @@ vi.mock('$lib/services/workflow/stages', async (importOriginal) => ({
   getWorkflowStages: vi.fn(() => ['draft', 'pending_review', 'pending_publish']),
   resolveStage: vi.fn((status) => status),
 }));
-vi.mock('$lib/services/workflow/merge-checks', async (importOriginal) => ({
+vi.mock('$lib/services/workflow/merge-rules', async (importOriginal) => ({
   ...(await importOriginal()),
   createRefusal: vi.fn((cause) => new Error('publish_refused', { cause })),
   isAssetUpload: vi.fn(({ mode }) => mode === '100644'),

@@ -91,7 +91,7 @@ export const getFolderLabelByCollection = ({ label, collectionName, fileName, in
     return collectionLabel;
   }
 
-  const file = collection ? getCollectionFile(collection, fileName) : undefined;
+  const file = getCollectionFile(collection, fileName);
   const fileLabel = file ? getCollectionFileLabel(file) : fileName;
 
   return `${collectionLabel} › ${fileLabel}`;

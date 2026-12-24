@@ -346,9 +346,7 @@ export const parseFrontMatter = (args) => parseFrontMatterBlock(args).content;
  */
 const resolveEntryFile = ({ path, folder: { collectionName, fileName } }) => {
   const collection = getCollection(collectionName);
-
-  const collectionFile =
-    collection && fileName ? getCollectionFile(collection, fileName) : undefined;
+  const collectionFile = getCollectionFile(collection, fileName);
 
   if (!collection) {
     throw new Error('Collection not found');

@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'vitest';
 
-import { getCodeRanges, isWithinHTMLBlock, isWithinRanges, startsHTMLBlock } from './syntax';
+import {
+  getCodeRanges,
+  isWithinHTMLBlock,
+  isWithinRanges,
+  maskRanges,
+  startsHTMLBlock,
+} from './syntax';
 
 /**
  * Get the text of the code ranges in the given Markdown.
@@ -72,6 +78,18 @@ describe('isWithinRanges()', () => {
       ]),
     ).toBe(true);
     expect(isWithinRanges(1, [])).toBe(false);
+  });
+});
+
+describe('maskRanges()', () => {
+  test('masks the text in the ranges, keeping the length and line breaks', () => {
+    expect(
+      maskRanges('ab\ncd ef', [
+        [1, 4],
+        [6, 8],
+      ]),
+    ).toBe('ax\nxd xx');
+    expect(maskRanges('ab', [])).toBe('ab');
   });
 });
 

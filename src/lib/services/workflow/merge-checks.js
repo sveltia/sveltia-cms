@@ -15,15 +15,20 @@ import { getMovedFolders } from '$lib/services/contents/draft/save/asset-move';
 import { getEntryRelativeAssets } from '$lib/services/contents/entry/assets';
 import { buildTargetChanges } from '$lib/services/contents/entry/cascade';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
-import { planCascadeDelete } from '$lib/services/contents/entry/relations/cascade/delete';
 import { collectRenameTargets } from '$lib/services/contents/entry/relations/cascade/update';
-import { getDeletionSelection, getEditedCompanionPaths } from '$lib/services/workflow';
+import { getEditedCompanionPaths } from '$lib/services/workflow';
 import { getEntryAssetVersion } from '$lib/services/workflow/assets';
+import { getDeletionTargets } from '$lib/services/workflow/deletion-targets';
 import {
   getDisplayedAssetPaths,
   getPublishableAssetPaths,
 } from '$lib/services/workflow/displayed-assets';
-import { PUBLISH_REFUSED } from '$lib/services/workflow/errors';
+import {
+  assertMergeable,
+  createRefusal,
+  isAssetUpload,
+  REGULAR_FILE_MODES,
+} from '$lib/services/workflow/merge-rules';
 import { isSVG } from '$lib/services/workflow/publishable-assets';
 import { classifyPath } from '$lib/services/workflow/verify';
 
@@ -39,42 +44,7 @@ import { classifyPath } from '$lib/services/workflow/verify';
  * WorkflowFile,
  * WorkflowMergeState,
  * } from '$lib/types/private';
- */
-
-/**
- * Why publishing an entry was refused.
- * @typedef {object} PublishRefusal
- * @property {'entry_changed' | 'other_changes' | 'svg_images'} reason `entry_changed` when the
- * branch has moved on since the entry was loaded or saved, so what would be merged isn’t what was
- * reviewed; `svg_images` when all the pull request has besides is SVG images it adds or changes,
- * which the entry displays in fields that don’t allow them, along with their metadata files;
- * `other_changes` when the pull request changes something else the CMS doesn’t show for the entry,
- * goes somewhere other than the configured branch, or has too many files to tell.
- * @property {string[]} paths Paths of the files the CMS doesn’t account for, if any.
- */
-
-/**
- * Git file modes of a regular file, executable or not. Anything else — a symbolic link, which a
- * site build would follow to a file outside the content, or a submodule, which brings in another
- * repository — isn’t something the CMS ever commits, and can’t be shown as an entry or an asset.
- */
-const REGULAR_FILE_MODES = ['100644', '100755'];
-
-/**
- * Check whether the given change leaves a file the CMS could have committed as an entry’s asset: a
- * regular file added or changed outside the folder the CMS itself is served from.
- * @param {PathChange} pathChange Path change.
- * @returns {boolean} Result.
- */
-export const isAssetUpload = ({ path, change, mode }) =>
-  change !== 'removed' &&
-  REGULAR_FILE_MODES.includes(/** @type {string} */ (mode)) &&
-  !isInCmsFolder(path);
-
-/**
- * How a pull request touches a single path: a rename touches two, removing one and adding the
- * other.
- * @typedef {{ path: string, change: 'added' | 'modified' | 'removed', mode?: string }} PathChange
+ * @import { PathChange, PublishRefusal } from '$lib/services/workflow/merge-rules';
  */
 
 /**
@@ -142,14 +112,10 @@ const getUpdatedEntry = (entry) => {
  */
 const getReferencingTargets = ({ entry, collection, updatedEntry, deletion }) => {
   const { fileName } = entry.workflow;
-  const collectionFile = fileName ? getCollectionFile(collection, fileName) : undefined;
+  const collectionFile = getCollectionFile(collection, fileName);
 
   return deletion
-    ? planCascadeDelete({
-        collection,
-        collectionFile,
-        entries: getDeletionSelection(entry),
-      }).targets
+    ? getDeletionTargets(entry, { collection, collectionFile })
     : collectRenameTargets({
         collection,
         collectionFile,
@@ -260,6 +226,100 @@ const getMovedAssets = ({ entry, collection, updatedEntry }) => {
 };
 
 /**
+ * What the CMS knows about the assets a pull request may change.
+ * @typedef {object} AssetChangeContext
+ * @property {Set<string>} deletedAssetPaths Assets removed along with a deleted entry.
+ * @property {Set<string>} movedAssetPaths Paths the assets of a moved entry are moved from.
+ * @property {Map<string, string>} movedAssetSHAs Git object ID of each moved asset and metadata
+ * file, keyed by the path it’s moved to.
+ * @property {Set<string>} usedAssetPaths Assets the entry uses that the pull request adds or
+ * changes.
+ * @property {Map<string, WorkflowFile>} branchFiles Files on the branch, keyed by path.
+ */
+
+/**
+ * Check whether the given change to the metadata file of an asset is one the CMS makes along with
+ * the entry. The metadata file of an asset is removed, or moved as is, along with the asset. One
+ * left where a new asset is uploaded is removed as well. An asset the entry uses, which the pull
+ * request uploads, can come with metadata of its own, such as the credit of a stock photo, which
+ * can also be edited or cleared in the entry, e.g. that of a published photo replaced with another
+ * file.
+ * @param {PathChange} pathChange Path change of a metadata file. A file that’s still there after
+ * the merge has to be a regular one, which the caller checks.
+ * @param {AssetChangeContext} context Context.
+ * @returns {boolean} Result.
+ */
+const isExpectedMetadataChange = (
+  { path, change },
+  { deletedAssetPaths, movedAssetPaths, movedAssetSHAs, usedAssetPaths, branchFiles },
+) => {
+  const assetPath = getAssetPathFromMetadataPath(path);
+
+  if (change === 'removed') {
+    return (
+      deletedAssetPaths.has(assetPath) ||
+      movedAssetPaths.has(assetPath) ||
+      usedAssetPaths.has(assetPath)
+    );
+  }
+
+  const sha = movedAssetSHAs.get(path);
+
+  // A moved asset keeps its metadata as published; a file left at its new path may have been
+  // written over with it
+  if (movedAssetSHAs.has(assetPath)) {
+    return sha !== undefined && branchFiles.get(path)?.sha === sha;
+  }
+
+  return usedAssetPaths.has(assetPath);
+};
+
+/**
+ * Check whether the given change to an asset is one the CMS makes along with the entry. Nothing in
+ * the folder the CMS is served from is an asset of an entry, whatever the change.
+ * @param {PathChange} pathChange Path change of an asset.
+ * @param {AssetChangeContext} context Context.
+ * @returns {boolean} Result.
+ */
+const isExpectedAssetChange = (
+  { path, change, mode },
+  { deletedAssetPaths, movedAssetPaths, movedAssetSHAs, usedAssetPaths, branchFiles },
+) => {
+  if (change === 'removed') {
+    return !isInCmsFolder(path) && (deletedAssetPaths.has(path) || movedAssetPaths.has(path));
+  }
+
+  if (!isAssetUpload({ path, change, mode })) {
+    return false;
+  }
+
+  const sha = movedAssetSHAs.get(path);
+
+  return usedAssetPaths.has(path) || (sha !== undefined && branchFiles.get(path)?.sha === sha);
+};
+
+/**
+ * Check whether the given change is one of the rewrites the CMS makes to other entries’ files along
+ * with the entry, exactly as it writes them: see {@link getExpectedRewrites}.
+ * @param {PathChange} pathChange Path change.
+ * @param {object} context Context.
+ * @param {Map<string, string | null>} context.rewrites Expected rewrites.
+ * @param {Map<string, WorkflowFile>} context.branchFiles Files on the branch, keyed by path.
+ * @returns {boolean} Result.
+ */
+const isExpectedRewrite = ({ path, change }, { rewrites, branchFiles }) => {
+  if (!rewrites.has(path)) {
+    return false;
+  }
+
+  const text = rewrites.get(path);
+
+  return change === 'removed'
+    ? text === null
+    : typeof text === 'string' && branchFiles.get(path)?.text === text;
+};
+
+/**
  * Find the changes in a pull request that the CMS doesn’t account for. The board shows an entry
  * and its assets, but publishing merges the whole pull request, so anything else on the branch —
  * code, workflows, configuration, another entry, a file in a media folder — would otherwise go
@@ -342,6 +402,14 @@ export const findUnexpectedChanges = async (entry, files) => {
           .map(({ path }) => path),
       );
 
+  const assetContext = {
+    deletedAssetPaths,
+    movedAssetPaths,
+    movedAssetSHAs,
+    usedAssetPaths,
+    branchFiles,
+  };
+
   /**
    * Check whether the given change is one the CMS makes along with the entry.
    * @param {PathChange & { kind: ReturnType<typeof classifyPath> }} pathChange Path change.
@@ -369,116 +437,20 @@ export const findUnexpectedChanges = async (entry, files) => {
       return false;
     }
 
-    // The metadata file of an asset is removed, or moved as is, along with the asset. One left
-    // where a new asset is uploaded is removed as well. An asset the entry uses, which the pull
-    // request uploads, can come with metadata of its own, such as the credit of a stock photo,
-    // which can also be edited or cleared in the entry, e.g. that of a published photo replaced
-    // with another file
     if (kind.type === 'assetMetadata') {
-      const assetPath = getAssetPathFromMetadataPath(path);
-
-      if (change === 'removed') {
-        return (
-          deletedAssetPaths.has(assetPath) ||
-          movedAssetPaths.has(assetPath) ||
-          usedAssetPaths.has(assetPath)
-        );
-      }
-
-      const sha = movedAssetSHAs.get(path);
-
-      // A moved asset keeps its metadata as published; a file left at its new path may have been
-      // written over with it
-      if (movedAssetSHAs.has(assetPath)) {
-        return sha !== undefined && branchFiles.get(path)?.sha === sha;
-      }
-
-      return usedAssetPaths.has(assetPath);
+      return isExpectedMetadataChange({ path, change, mode }, assetContext);
     }
 
-    // Nothing in the folder the CMS is served from is an asset of an entry, whatever the change
     if (kind.type === 'asset') {
-      if (change === 'removed') {
-        return !isInCmsFolder(path) && (deletedAssetPaths.has(path) || movedAssetPaths.has(path));
-      }
-
-      if (!isAssetUpload({ path, change, mode })) {
-        return false;
-      }
-
-      const sha = movedAssetSHAs.get(path);
-
-      return usedAssetPaths.has(path) || (sha !== undefined && branchFiles.get(path)?.sha === sha);
+      return isExpectedAssetChange({ path, change, mode }, assetContext);
     }
 
-    if (!rewrites.has(path)) {
-      return false;
-    }
-
-    const text = rewrites.get(path);
-
-    return change === 'removed'
-      ? text === null
-      : typeof text === 'string' && branchFiles.get(path)?.text === text;
+    return isExpectedRewrite({ path, change }, { rewrites, branchFiles });
   };
 
   return [
     ...new Set(pathChanges.filter((pathChange) => !isExpected(pathChange)).map(({ path }) => path)),
   ];
-};
-
-/**
- * Create the error thrown when publishing is refused.
- * @param {PublishRefusal} refusal Refusal.
- * @returns {Error} Error.
- */
-export const createRefusal = (refusal) => new Error(PUBLISH_REFUSED, { cause: refusal });
-
-/**
- * Make sure the given pull request can be merged as the CMS has shown it, as far as the pull
- * request itself goes: it goes to the configured branch from a branch of the configured repository,
- * with all its files listed, and its branch points at the commit the CMS has seen.
- * @param {{ headSHA?: string }} pullRequest Pull request.
- * @param {WorkflowMergeState} state Pull request state read right before the merge.
- * @throws {Error} A {@link PUBLISH_REFUSED} error when the pull request can’t be merged.
- */
-export const assertMergeable = ({ headSHA }, state) => {
-  if (!state.onConfiguredBranches || !state.complete) {
-    throw createRefusal({ reason: 'other_changes', paths: [] });
-  }
-
-  if (!headSHA || state.headSHA !== headSHA) {
-    throw createRefusal({ reason: 'entry_changed', paths: [] });
-  }
-};
-
-/**
- * Make sure every file the given pull request changes is one the CMS has listed, isn’t refused by
- * the given rule, and, unless it’s removed, is one the CMS could have uploaded: see
- * {@link isAssetUpload}.
- * @param {{ files: WorkflowFile[] }} pullRequest Pull request.
- * @param {WorkflowMergeState} state Pull request state read right before the merge.
- * @param {(file: WorkflowChangedFile) => boolean} isRefused Whether the caller refuses the file.
- * @throws {Error} A {@link PUBLISH_REFUSED} error listing the files refused.
- */
-export const assertListedFiles = ({ files }, state, isRefused) => {
-  const shown = new Set(files.map(({ path }) => path));
-
-  const paths = state.files
-    .filter((file) => {
-      const { path, status, mode } = file;
-
-      return (
-        !shown.has(path) ||
-        isRefused(file) ||
-        (status !== 'removed' && !isAssetUpload({ path, change: status, mode }))
-      );
-    })
-    .map(({ path }) => path);
-
-  if (paths.length) {
-    throw createRefusal({ reason: 'other_changes', paths });
-  }
 };
 
 /**

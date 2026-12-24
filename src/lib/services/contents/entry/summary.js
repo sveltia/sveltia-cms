@@ -518,7 +518,7 @@ const getEntriesGeneration = () => {
  * template. The label is `undefined` for a regular entry.
  */
 const getOwnSummaryOptions = (collection, entry, fileName) => {
-  const collectionFile = fileName ? getCollectionFile(collection, fileName) : undefined;
+  const collectionFile = getCollectionFile(collection, fileName);
 
   if (collectionFile) {
     return {

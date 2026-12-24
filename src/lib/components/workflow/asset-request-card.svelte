@@ -5,11 +5,11 @@
   status of the pull request, and the buttons publish or discard the files.
 -->
 <script>
-  import { _, locale as appLocale } from '@sveltia/i18n';
+  import { _ } from '@sveltia/i18n';
   import { Button, Icon } from '@sveltia/ui';
 
+  import CardLayout from '$lib/components/workflow/card-layout.svelte';
   import ExternalReviewButton from '$lib/components/workflow/external-review-button.svelte';
-  import { formatMonthDay } from '$lib/services/utils/date';
   import { getBaseName } from '$lib/services/utils/file';
   import { getRequestChanges } from '$lib/services/workflow/asset-branch';
   import { getAssetChangeLabel } from '$lib/services/workflow/asset-dialogs';
@@ -64,23 +64,71 @@
   const reviewable = $derived(canReviewAssetRequestExternally(request));
 </script>
 
-<div
-  role="listitem"
-  data-asset-request
-  class={['card', { dragging, static: !allowed }]}
-  draggable={!busy && allowed}
-  ondragstart={(/** @type {DragEvent} */ event) => {
-    if (event.dataTransfer) {
-      event.dataTransfer.effectAllowed = 'move';
-      // Some browsers require data to be set for the drag to start
-      event.dataTransfer.setData('text/plain', request.branch);
-    }
+{#snippet actionButtons()}
+  {#if allowed}
+    {#if nextStage}
+      <Button
+        variant="ghost"
+        size="small"
+        iconic
+        disabled={busy}
+        aria-label={_('asset_request_move_next', {
+          values: { stage: _(WORKFLOW_STATUS_LABELS[nextStage]) },
+        })}
+        onclick={() => {
+          onMove?.();
+        }}
+      >
+        {#snippet startIcon()}
+          <Icon name="arrow_forward" />
+        {/snippet}
+      </Button>
+    {/if}
+    <Button
+      variant="ghost"
+      size="small"
+      iconic
+      disabled={busy}
+      aria-label={_('discard')}
+      onclick={() => {
+        onDiscard?.();
+      }}
+    >
+      {#snippet startIcon()}
+        <Icon name="delete" />
+      {/snippet}
+    </Button>
+    {#if publishable}
+      <Button
+        variant="primary"
+        size="small"
+        iconic
+        disabled={busy}
+        aria-label={_('publish')}
+        onclick={() => {
+          onPublish?.();
+        }}
+      >
+        {#snippet startIcon()}
+          <Icon name="publish" />
+        {/snippet}
+      </Button>
+    {/if}
+  {/if}
+  {#if reviewable}
+    <ExternalReviewButton pullRequest={request} size="small" iconic disabled={busy} />
+  {/if}
+{/snippet}
 
-    onDragStart?.();
-  }}
-  ondragend={() => {
-    onDragEnd?.();
-  }}
+<CardLayout
+  pullRequest={request}
+  movable={allowed}
+  {busy}
+  {dragging}
+  assetRequest
+  {onDragStart}
+  {onDragEnd}
+  actions={allowed || reviewable ? actionButtons : undefined}
 >
   <span role="none" class="text">
     <span role="none" class="title">
@@ -88,95 +136,9 @@
     </span>
     <span role="none" class="files" title={paths.join('\n')}><bdi>{names.join(', ')}</bdi></span>
   </span>
-  <footer role="none">
-    <div role="none" class="meta">
-      {#if request.author?.name}
-        <span role="none" class="author"><bdi>{request.author.name}</bdi></span>
-      {/if}
-      <span role="none" class="date">
-        {formatMonthDay(request.updatedDate, appLocale.current)}
-      </span>
-    </div>
-    {#if allowed || reviewable}
-      <div role="none" class="actions">
-        {#if allowed}
-          {#if nextStage}
-            <Button
-              variant="ghost"
-              size="small"
-              iconic
-              disabled={busy}
-              aria-label={_('asset_request_move_next', {
-                values: { stage: _(WORKFLOW_STATUS_LABELS[nextStage]) },
-              })}
-              onclick={() => {
-                onMove?.();
-              }}
-            >
-              {#snippet startIcon()}
-                <Icon name="arrow_forward" />
-              {/snippet}
-            </Button>
-          {/if}
-          <Button
-            variant="ghost"
-            size="small"
-            iconic
-            disabled={busy}
-            aria-label={_('discard')}
-            onclick={() => {
-              onDiscard?.();
-            }}
-          >
-            {#snippet startIcon()}
-              <Icon name="delete" />
-            {/snippet}
-          </Button>
-          {#if publishable}
-            <Button
-              variant="primary"
-              size="small"
-              iconic
-              disabled={busy}
-              aria-label={_('publish')}
-              onclick={() => {
-                onPublish?.();
-              }}
-            >
-              {#snippet startIcon()}
-                <Icon name="publish" />
-              {/snippet}
-            </Button>
-          {/if}
-        {/if}
-        {#if reviewable}
-          <ExternalReviewButton pullRequest={request} size="small" iconic disabled={busy} />
-        {/if}
-      </div>
-    {/if}
-  </footer>
-</div>
+</CardLayout>
 
 <style>
-  .card {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    border: 1px solid var(--sui-color-border-secondary);
-    border-radius: var(--sui-control-md-border-radius);
-    padding: 8px 12px;
-    background-color: var(--sui-color-background);
-    cursor: grab;
-
-    &.dragging {
-      opacity: 0.5;
-    }
-
-    &.static {
-      cursor: default;
-    }
-  }
-
   .text {
     display: flex;
     flex-direction: column;
@@ -193,42 +155,5 @@
     font-size: var(--sui-font-size-md);
     line-height: 1.4;
     overflow-wrap: anywhere;
-  }
-
-  footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-
-    .meta {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      min-width: 0;
-      color: var(--sui-color-text-secondary);
-      font-size: var(--sui-font-size-sm);
-    }
-
-    .author {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .date {
-      flex: none;
-    }
-
-    .author + .date::before {
-      margin-inline-end: 6px;
-      content: '\00B7'; /* middle dot */
-    }
-
-    .actions {
-      display: flex;
-      flex: none;
-      align-items: center;
-    }
   }
 </style>

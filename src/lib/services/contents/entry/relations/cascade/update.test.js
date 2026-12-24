@@ -614,7 +614,9 @@ describe('buildCascadeChanges()', () => {
       _type: 'file',
       _i18n: { defaultLocale: '_default', allLocales: ['_default'] },
     });
-    getCollectionFile.mockReturnValue(settingsFile);
+    getCollectionFile.mockImplementation((_collection, fileName) =>
+      fileName ? settingsFile : undefined,
+    );
     registerTagRelation({
       context: { collection: { name: 'config' }, collectionFile: { name: 'general' } },
     });

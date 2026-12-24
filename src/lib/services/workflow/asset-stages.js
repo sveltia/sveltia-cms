@@ -9,10 +9,10 @@ import { allAssets } from '$lib/services/assets/state';
 import { mergeLockedBranch } from '$lib/services/backends/branch-access';
 import { isReadonly } from '$lib/services/config/readonly';
 import { getCollection } from '$lib/services/contents/collection';
+import { getChangedPaths } from '$lib/services/utils/file-changes';
 import { getAssetPathOfFile } from '$lib/services/workflow/asset-branch';
 import {
   getAssetCollectionNames,
-  getChangedPaths,
   isExternalReviewCollection,
 } from '$lib/services/workflow/external-review';
 import {
