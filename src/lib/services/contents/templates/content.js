@@ -14,6 +14,8 @@ import { MEDIA_FIELD_TYPES, RICH_TEXT_FIELD_TYPES } from '$lib/services/contents
 import { getFieldReferenceFolder } from '$lib/services/contents/fields/file/helpers';
 import { findHiddenField } from '$lib/services/contents/fields/hidden/helpers';
 import { isAutoIncrementField } from '$lib/services/contents/fields/number/auto-increment';
+import { getEntryOptions, getRefEntries } from '$lib/services/contents/fields/relation/helpers';
+import { getUnlistedEntries } from '$lib/services/contents/fields/relation/quick-add/host';
 import { getValueFormat } from '$lib/services/contents/fields/rich-text';
 import {
   removeBlobURLs,
@@ -23,12 +25,20 @@ import { getSnapshot } from '$lib/services/utils/state.svelte';
 
 /**
  * @import {
+ * Entry,
  * EntryDraft,
  * FlattenedEntryContent,
  * InternalEntryCollection,
  * InternalLocaleCode,
+ * UnlistedEntry,
  * } from '$lib/types/private';
- * @import { Field, FieldKeyPath, MarkdownField, RichTextField } from '$lib/types/public';
+ * @import {
+ * Field,
+ * FieldKeyPath,
+ * MarkdownField,
+ * RelationField,
+ * RichTextField,
+ * } from '$lib/types/public';
  */
 
 /**
@@ -198,14 +208,58 @@ const getSavableText = ({ draft, ownsFolder, field, value, valueMap, locale, key
 };
 
 /**
- * Leave out a media field value referring to a file that can’t be saved. A list item is removed
+ * Check whether a value of a Relation field refers only to an entry that isn’t saved yet: one added
+ * or renamed in the field’s quick-add dialog, which is saved along with the entry being edited, or
+ * one only in the pull request of that entry. It may never exist for another entry.
+ * @param {object} args Arguments.
+ * @param {EntryDraft} args.draft Entry draft.
+ * @param {RelationField} args.fieldConfig Field configuration.
+ * @param {any} args.value Value.
+ * @returns {boolean} Result.
+ */
+const isUnsavedReference = ({ draft, fieldConfig, value }) => {
+  const { collection: collectionName, file: fileName } = fieldConfig;
+  const pendingEntries = /** @type {UnlistedEntry[]} */ (getUnlistedEntries(draft));
+
+  const unsavedEntries = pendingEntries.filter(
+    (pendingEntry) => pendingEntry.collectionName === collectionName,
+  );
+
+  // Nothing can be added from a field referring to a file
+  if (fileName || !unsavedEntries.length) {
+    return false;
+  }
+
+  const locales = Object.keys(draft.currentValues);
+
+  /**
+   * Check whether the entry goes by the value in any locale.
+   * @param {Entry} refEntry Entry.
+   * @returns {boolean} Result.
+   */
+  const goesByValue = (refEntry) =>
+    locales.some((locale) =>
+      getEntryOptions({ locale, fieldConfig, refEntry, pendingEntries }).some(
+        (option) => option.value === value,
+      ),
+    );
+
+  // A saved entry may go by the same value, e.g. a title
+  return (
+    unsavedEntries.some(({ entry }) => goesByValue(entry)) &&
+    !getRefEntries(fieldConfig).some(goesByValue)
+  );
+};
+
+/**
+ * Leave out a value referring to a file or an entry that can’t be saved. A list item is removed
  * altogether, and its list has to be compacted afterwards.
  * @param {FlattenedEntryContent} values Values, modified in place.
  * @param {Set<FieldKeyPath>} shrunkLists Key paths of the lists with removed items, modified in
  * place.
  * @param {FieldKeyPath} keyPath Key path.
  */
-const leaveOutFile = (values, shrunkLists, keyPath) => {
+const leaveOutValue = (values, shrunkLists, keyPath) => {
   const listKeyPath = keyPath.match(LIST_ITEM_KEY_PATH_REGEX)?.[1];
 
   if (listKeyPath) {
@@ -220,8 +274,8 @@ const leaveOutFile = (values, shrunkLists, keyPath) => {
  * Get the values of a locale of the draft that a template can hold.
  * @param {EntryDraft} draft Entry draft, which is left as is.
  * @param {InternalLocaleCode} locale Locale.
- * @returns {{ values: FlattenedEntryContent, hasUnsavableAssets: boolean }} Flattened values, and
- * whether any file reference has been left out.
+ * @returns {{ values: FlattenedEntryContent, hasUnsavableReferences: boolean }} Flattened values,
+ * and whether any reference to a file or an unsaved entry has been left out.
  */
 const getTemplateValueMap = (draft, locale) => {
   const { collection, collectionName, fields, isIndexFile } = draft;
@@ -240,7 +294,7 @@ const getTemplateValueMap = (draft, locale) => {
   const ownsFolder = hasOwnedFolder(draft);
   /** @type {Set<FieldKeyPath>} */
   const shrunkLists = new Set();
-  let hasUnsavableAssets = false;
+  let hasUnsavableReferences = false;
 
   removeAliases(values, getAliasesKey({ collection, fields }));
 
@@ -274,6 +328,12 @@ const getTemplateValueMap = (draft, locale) => {
         isAutoIncrementField({ fieldConfig: field, collection, isIndexFile, keyPath }))
     ) {
       omitValue(values, keyPath);
+    } else if (
+      widget === 'relation' &&
+      isUnsavedReference({ draft, fieldConfig: /** @type {RelationField} */ (field), value })
+    ) {
+      hasUnsavableReferences = true;
+      leaveOutValue(values, shrunkLists, keyPath);
     } else if (typeof value === 'string' && value) {
       const newValue = getSavableText({
         draft,
@@ -286,10 +346,10 @@ const getTemplateValueMap = (draft, locale) => {
       });
 
       if (newValue !== value) {
-        hasUnsavableAssets = true;
+        hasUnsavableReferences = true;
 
         if (newValue === undefined) {
-          leaveOutFile(values, shrunkLists, keyPath);
+          leaveOutValue(values, shrunkLists, keyPath);
         } else {
           values[keyPath] = newValue;
         }
@@ -301,7 +361,7 @@ const getTemplateValueMap = (draft, locale) => {
     compactList(values, listKeyPath);
   });
 
-  return { values, hasUnsavableAssets };
+  return { values, hasUnsavableReferences };
 };
 
 /**
@@ -313,13 +373,15 @@ const getEnabledLocales = ({ currentValues, currentLocales }) =>
   Object.keys(currentValues).filter((locale) => currentLocales[locale]);
 
 /**
- * Check whether saving the draft as a template would leave out any file reference: a file yet to
- * be uploaded, or an asset stored with the entry itself.
+ * Check whether saving the draft as a template would leave out any reference: to a file yet to be
+ * uploaded, to an asset stored with the entry itself, or to an entry that isn’t saved yet.
  * @param {EntryDraft} draft Entry draft.
  * @returns {boolean} Result.
  */
-export const hasUnsavableTemplateAssets = (draft) =>
-  getEnabledLocales(draft).some((locale) => getTemplateValueMap(draft, locale).hasUnsavableAssets);
+export const hasUnsavableTemplateReferences = (draft) =>
+  getEnabledLocales(draft).some(
+    (locale) => getTemplateValueMap(draft, locale).hasUnsavableReferences,
+  );
 
 /**
  * Get the content of a template made from the draft: the values of each enabled locale, nested as

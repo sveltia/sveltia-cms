@@ -357,7 +357,7 @@ export const buildChunks = ({ resolve }) => ({
                   // The modules taken from the main bundle are only a line or two each, so keep
                   // them together: one used by several chunks would otherwise be a file of its own,
                   // and opening a chunk would take dozens of requests
-                  name: '_shared-modules',
+                  name: 'shared-modules',
                   // eslint-disable-next-line jsdoc/require-jsdoc
                   test: (id) =>
                     id === SHARED_MODULE_LIST_ID || id.startsWith(SHARED_MODULE_ID_PREFIX),

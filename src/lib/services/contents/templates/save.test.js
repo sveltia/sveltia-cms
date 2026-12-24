@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { lockedBranch } from '$lib/services/backends/branch-access';
+import { checkForRemoteChanges } from '$lib/services/backends/refresh';
 import { saveChanges } from '$lib/services/backends/save';
 import { isReadonly } from '$lib/services/config/readonly';
 import { getTemplateContent } from '$lib/services/contents/templates/content';
@@ -18,6 +19,7 @@ import {
 import { entryTemplateFiles, getEntryTemplate } from '.';
 
 vi.mock('$lib/services/backends/branch-access', () => ({ lockedBranch: { current: undefined } }));
+vi.mock('$lib/services/backends/refresh', () => ({ checkForRemoteChanges: vi.fn() }));
 vi.mock('$lib/services/backends/save', () => ({ saveChanges: vi.fn() }));
 vi.mock('$lib/services/config/readonly', () => ({ isReadonly: vi.fn(() => false) }));
 vi.mock('$lib/services/workflow/write-access', () => ({
@@ -25,7 +27,7 @@ vi.mock('$lib/services/workflow/write-access', () => ({
 }));
 vi.mock('$lib/services/contents/templates/content', () => ({
   getTemplateContent: vi.fn(() => ({ _default: { title: 'New', skip: undefined } })),
-  hasUnsavableTemplateAssets: vi.fn(),
+  hasUnsavableTemplateReferences: vi.fn(),
 }));
 
 const DIR = '.sveltia/templates/posts';
@@ -200,5 +202,88 @@ describe('contents/templates/save', () => {
 
     vi.mocked(saveChanges).mockRejectedValueOnce(new Error('nope'));
     await expect(saveEntryTemplate({ draft, label: 'B' })).rejects.toThrow('nope');
+  });
+
+  describe('with someone else’s commits', () => {
+    const theirs = {
+      label: 'RFC',
+      description: 'theirs',
+      content: { _default: { title: 'Theirs' } },
+    };
+
+    /**
+     * Have the next check for remote changes replace the template files.
+     * @param {any[]} files Files.
+     */
+    const pushRemotely = (files) => {
+      vi.mocked(checkForRemoteChanges).mockImplementationOnce(async () => {
+        entryTemplateFiles.current = files;
+      });
+    };
+
+    test('renames the newer version of a template', async () => {
+      const template = getEntryTemplate('posts', 'rfc');
+
+      pushRemotely([{ ...createFile('rfc.json', theirs), sha: 'new' }]);
+      await renameEntryTemplate({ template, label: 'Proposal' });
+
+      expect(getChange().previousSha).toBe('new');
+      expect(JSON.parse(getChange().data)).toEqual({ ...theirs, label: 'Proposal' });
+    });
+
+    test('doesn’t restore a template deleted meanwhile', async () => {
+      const template = getEntryTemplate('posts', 'rfc');
+
+      pushRemotely([]);
+      await expect(renameEntryTemplate({ template, label: 'A' })).rejects.toThrow('exists');
+      expect(saveChanges).not.toHaveBeenCalled();
+    });
+
+    test('replaces the newer version of a template', async () => {
+      pushRemotely([{ ...createFile('rfc.json', theirs), sha: 'new' }]);
+      await saveEntryTemplate({ draft, label: 'RFC' });
+
+      expect(getChange().previousSha).toBe('new');
+      expect(JSON.parse(getChange().data).description).toBe('theirs');
+    });
+
+    test('doesn’t replace a template that has just been added', async () => {
+      pushRemotely([createFile('bug.json', { ...theirs, label: 'Bug' })]);
+      await expect(saveEntryTemplate({ draft, label: 'bug' })).rejects.toThrow('just been added');
+      expect(saveChanges).not.toHaveBeenCalled();
+    });
+
+    test('doesn’t reuse the file name of a template that has just been added', async () => {
+      pushRemotely([createFile('bug.json', { ...theirs, label: 'Other' })]);
+      await saveEntryTemplate({ draft, label: 'bug' });
+
+      expect(getChange().path).toBe(`${DIR}/bug-2.json`);
+    });
+
+    test('creates a template again if it has been deleted meanwhile', async () => {
+      pushRemotely([]);
+      await saveEntryTemplate({ draft, label: 'RFC' });
+
+      expect(getChange()).toMatchObject({ action: 'create', path: `${DIR}/rfc.json` });
+    });
+
+    test('deletes the newer version of a template', async () => {
+      const template = getEntryTemplate('posts', 'rfc');
+
+      pushRemotely([{ ...createFile('rfc.json', theirs), sha: 'new' }]);
+      await deleteEntryTemplate(template);
+
+      expect(getChange().previousSha).toBe('new');
+    });
+
+    test('goes on if the check fails', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      vi.mocked(checkForRemoteChanges).mockRejectedValueOnce(new Error('offline'));
+      await deleteEntryTemplate(getEntryTemplate('posts', 'rfc'));
+
+      expect(error).toHaveBeenCalled();
+      expect(saveChanges).toHaveBeenCalled();
+    });
   });
 });

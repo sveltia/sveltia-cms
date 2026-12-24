@@ -12,7 +12,7 @@ import { getAssetPathOfFile } from '$lib/services/workflow/asset-branch';
 import { getCollectionPublishModeOptions } from '$lib/services/workflow/stages';
 
 /**
- * @import { AssetFolderInfo, UnpublishedEntry } from '$lib/types/private';
+ * @import { AssetFolderInfo, FileChange, UnpublishedEntry } from '$lib/types/private';
  * @import { Collection } from '$lib/types/public';
  */
 
@@ -59,16 +59,15 @@ export const getAssetCollectionNames = (path) =>
   getInnermostAssetFolders(path).map(({ collectionName }) => collectionName);
 
 /**
- * Get the names of the other collections whose media folders hold an asset the pull request of the
- * given entry changes. There’s none for an asset stored alongside the entry: it’s the entry’s own,
- * even if another collection shares the folder with a different filter. The global media folder and
- * the asset collections have no publish mode, so they’re left out.
- * @param {UnpublishedEntry} entry Unpublished entry.
+ * Get the names of the other collections whose media folders hold an asset changed along with the
+ * given entry. There’s none for an asset stored alongside the entry: it’s the entry’s own, even if
+ * another collection shares the folder with a different filter. The global media folder and the
+ * asset collections have no publish mode, so they’re left out.
+ * @param {string | undefined} ownName Name of the entry’s collection.
  * @param {string} path Path of an asset or its metadata file.
  * @returns {string[]} Collection names.
  */
-const getOtherAssetCollectionNames = (entry, path) => {
-  const { collectionName: ownName } = entry.workflow;
+const getOtherAssetCollectionNames = (ownName, path) => {
   const folders = getInnermostAssetFolders(path);
 
   if (folders.some((f) => f.entryRelative && f.collectionName === ownName)) {
@@ -81,24 +80,40 @@ const getOtherAssetCollectionNames = (entry, path) => {
 };
 
 /**
- * Get the names of the collections whose files the pull request of the given entry changes besides
- * its own, e.g. those of the entries referencing it, which a rename or deletion rewrites. A rename
- * rewrites collection files as well, which aren’t among the companions. Collections sharing a
- * folder can’t be told apart by path, so they’re all included. So are the collections whose media
- * folders hold the assets changed; see {@link getOtherAssetCollectionNames}.
- * @param {UnpublishedEntry} entry Unpublished entry.
- * @returns {string[]} Collection names.
+ * Get the names of the collections holding the files changed along with an entry, besides its own
+ * files, e.g. those of the entries referencing it, which a rename or deletion rewrites. A rename
+ * rewrites collection files as well. Collections sharing a folder can’t be told apart by path, so
+ * they’re all included. So are the collections whose media folders hold the assets changed; see
+ * {@link getOtherAssetCollectionNames}.
+ * @param {object} args Arguments.
+ * @param {{ path: string, previousPath?: string }[]} args.files Files of a pull request, or
+ * changes.
+ * @param {string | undefined} args.ownName Name of the entry’s collection.
+ * @param {string[]} args.ownPaths Paths of the entry’s own files, including any previous ones.
+ * @returns {string[]} Collection names, which may repeat.
  */
-const getRewrittenCollectionNames = (entry) => {
-  const ownPaths = getEntryPaths(entry, { includePrevious: true });
-
-  return getChangedPaths(entry.workflow.pullRequest.files)
+const getRewrittenCollectionNames = ({ files, ownName, ownPaths }) =>
+  getChangedPaths(files)
     .filter((path) => !ownPaths.includes(path))
     .flatMap((path) => [
       ...getEntryFoldersByPath(path).map(({ collectionName }) => collectionName),
-      ...getOtherAssetCollectionNames(entry, path),
+      ...getOtherAssetCollectionNames(ownName, path),
     ]);
-};
+
+/**
+ * Get the names of the externally reviewed collections that a commit made along with an entry
+ * changes files in, besides the entry’s own files. Such a commit can’t go straight to the
+ * configured branch, as it would skip their review. See {@link getRewrittenCollectionNames}.
+ * @param {object} args Arguments.
+ * @param {FileChange[]} args.changes Changes to be committed.
+ * @param {string} args.ownName Name of the entry’s collection.
+ * @param {string[]} args.ownPaths Paths of the entry’s own files, including any previous ones.
+ * @returns {string[]} Collection names.
+ */
+export const getExternallyReviewedChanges = ({ changes, ownName, ownPaths }) =>
+  [...new Set(getRewrittenCollectionNames({ files: changes, ownName, ownPaths }))].filter((name) =>
+    isExternalReviewCollection(getCollection(name)),
+  );
 
 /**
  * Check whether the given unpublished entry is reviewed externally: its own collection is, or that
@@ -115,7 +130,11 @@ export const isReviewedExternally = (entry) => {
   return [
     collectionName,
     ...companions.map((companion) => companion.collectionName),
-    ...getRewrittenCollectionNames(entry),
+    ...getRewrittenCollectionNames({
+      files: entry.workflow.pullRequest.files,
+      ownName: collectionName,
+      ownPaths: getEntryPaths(entry, { includePrevious: true }),
+    }),
   ].some((name) => isExternalReviewCollection(getCollection(name)));
 };
 

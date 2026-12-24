@@ -150,6 +150,18 @@ describe('fetchRepositoryFiles() with a change set', () => {
     forkedRepository.current = undefined;
   });
 
+  test('points the repository at a set on record in the fork, as after being offline', async () => {
+    const args = createArgs();
+
+    changeSet.current = { id: 'spring-3f2a9c', branch: forkBranch };
+    await fetchRepositoryFiles(args);
+
+    expect(args.repository.branch).toBe(forkBranch);
+    expect(args.repository.blobBaseURL).toBe(
+      `https://github.com/contributor/site/blob/${forkBranch}`,
+    );
+  });
+
   test('moves the set to the fork before the files are fetched', async () => {
     const args = createArgs();
 

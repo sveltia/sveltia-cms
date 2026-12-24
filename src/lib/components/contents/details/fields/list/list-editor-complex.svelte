@@ -21,6 +21,7 @@
   import ObjectBody from '$lib/components/contents/details/fields/object/object-body.svelte';
   import ObjectHeader from '$lib/components/contents/details/fields/object/object-header.svelte';
   import RemovedItemNotice from '$lib/components/contents/details/fields/object/removed-item-notice.svelte';
+  import { createHiddenFieldCheck } from '$lib/services/contents/draft/conditions';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { getFieldValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
   import {
@@ -310,6 +311,8 @@
       index,
       isIndexFile,
       pendingEntries: getUnlistedEntries(entryDraft.current),
+      // Only depends on the values the conditions read, which can be outside the item
+      isFieldHidden: createHiddenFieldCheck(entryDraft.current, locale),
     });
 
   const sorter = createDragSorter({

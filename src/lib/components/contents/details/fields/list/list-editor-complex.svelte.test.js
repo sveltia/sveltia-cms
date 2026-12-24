@@ -107,6 +107,49 @@ const getStoredItems = (draft, keyPath) => {
 };
 
 describe('ListEditorComplex', () => {
+  test('leaves values hidden by a condition out of an item summary', async () => {
+    const draft = createMockDraft({
+      fields: [
+        { name: 'mode', widget: 'string' },
+        {
+          name: 'links',
+          widget: 'list',
+          summary: '{{fields.label}} {{fields.url}}',
+          fields: [
+            { name: 'label', widget: 'string' },
+            // Refers to a field outside the item
+            { name: 'url', widget: 'string', condition: { field: 'mode', eq: 'on' } },
+          ],
+        },
+      ],
+      values: {
+        _default: { mode: 'off', 'links.0.label': 'Home', 'links.0.url': '/home' },
+      },
+    });
+
+    const { container } = await renderFieldEditor(ListEditorComplex, {
+      fieldConfig: /** @type {any} */ (draft.fields[1]),
+      locale: '_default',
+      props: {},
+      draft,
+    });
+
+    await page
+      .elementLocator(/** @type {HTMLElement} */ (container.querySelector('.item')))
+      .getByRole('button', { name: 'Collapse' })
+      .click();
+
+    /**
+     * Get the item summary.
+     * @returns {string | undefined} Text.
+     */
+    const summary = () => container.querySelector('.item-body .summary')?.textContent?.trim();
+
+    await expect.poll(summary).toBe('Home');
+    draft.currentValues._default.mode = 'on';
+    await expect.poll(summary).toBe('Home /home');
+  });
+
   test('shows an expandable item per entry with the subfield editors', async () => {
     const { draft, container } = await renderEditor(authorsField, {
       'authors.0.name': 'Melvin',

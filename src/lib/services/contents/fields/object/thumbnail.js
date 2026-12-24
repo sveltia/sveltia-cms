@@ -5,6 +5,7 @@ import {
 } from '$lib/services/assets/kinds';
 import { getMediaFieldSource } from '$lib/services/assets/media-field';
 import { stripFieldTagPrefix } from '$lib/services/common/template/utils';
+import { createHiddenFieldCheck } from '$lib/services/contents/draft/conditions';
 import { getField } from '$lib/services/contents/entry/fields';
 import { MEDIA_FIELD_TYPES } from '$lib/services/contents/fields';
 import { getTypedKeyPath } from '$lib/services/contents/fields/object/helpers';
@@ -51,8 +52,11 @@ import { isMultiple } from '$lib/services/integrations/media-libraries/multiple'
  * blob URL the field holds meanwhile.
  * @param {InternalLocaleCode} [args.locale] Locale being edited, which an entry-relative path is
  * relative to. Default: the default locale.
+ * @param {(keyPath: FieldKeyPath) => boolean} [args.isFieldHidden] Function to check whether the
+ * subfield is hidden because of its `condition` option.
  * @returns {MediaFieldSource | undefined} The file to preview, or `undefined` if the option is not
- * set, the subfield is not an Image/File field, it’s empty, or the file has no thumbnail.
+ * set, the subfield is not an Image/File field, it’s hidden or empty, or the file has no
+ * thumbnail.
  */
 export const getObjectThumbnail = ({
   thumbnailFieldName,
@@ -67,6 +71,7 @@ export const getObjectThumbnail = ({
   entry,
   files,
   locale,
+  isFieldHidden,
 }) => {
   if (!thumbnailFieldName) {
     return undefined;
@@ -93,7 +98,7 @@ export const getObjectThumbnail = ({
   const fieldConfig = getField({ ...getFieldArgs, keyPath: fieldKeyPath });
   const { widget: fieldType = 'string' } = fieldConfig ?? {};
 
-  if (!fieldConfig || !MEDIA_FIELD_TYPES.includes(fieldType)) {
+  if (!fieldConfig || !MEDIA_FIELD_TYPES.includes(fieldType) || isFieldHidden?.(fieldKeyPath)) {
     return undefined;
   }
 
@@ -138,7 +143,8 @@ export const getObjectThumbnail = ({
 
 /**
  * Get the thumbnail of a collapsed Object field or List field item in the entry editor, with the
- * collection, entry and files taken from the draft.
+ * collection, entry and files taken from the draft. A subfield hidden by its `condition` option
+ * gives no thumbnail.
  * @param {object} args Arguments.
  * @param {EntryDraft | null | undefined} args.draft Entry draft.
  * @param {string} [args.thumbnailFieldName] The `thumbnail` option.
@@ -163,4 +169,5 @@ export const getDraftObjectThumbnail = ({ draft, typedKeyPath, type, ...args }) 
     isIndexFile: !!draft?.isIndexFile,
     entry: draft?.originalEntry,
     files: draft?.files,
+    isFieldHidden: createHiddenFieldCheck(draft, args.locale),
   });

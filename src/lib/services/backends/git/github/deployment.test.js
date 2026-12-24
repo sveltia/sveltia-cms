@@ -219,6 +219,24 @@ describe('GitHub deployment service', () => {
       expect(result.abc123).toMatchObject({ state: 'pending', productionWaiting: true });
     });
 
+    test('doesn’t take a check run waiting for approval for a build in progress', async () => {
+      respondWith({
+        deployments: {
+          nodes: [{ environment: 'production', latestStatus: { state: 'WAITING' } }],
+        },
+        checkSuites: {
+          nodes: [
+            { checkRuns: { nodes: [{ name: 'deploy', status: 'WAITING', conclusion: null }] } },
+          ],
+        },
+      });
+
+      const result = await fetchDeployments([createMockDeployTarget({ kind: 'production' })]);
+
+      expect(result.abc123).toMatchObject({ state: 'pending', productionWaiting: true });
+      expect(result.abc123).not.toHaveProperty('othersPending');
+    });
+
     test('ignores a superseded deployment', async () => {
       respondWith({
         deployments: {

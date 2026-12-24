@@ -11,6 +11,11 @@ vi.mock('$lib/services/contents/collection', async (importOriginal) => ({
 
 vi.mock('$lib/services/contents/templates', () => ({ getEntryTemplate: vi.fn() }));
 
+vi.mock('$lib/services/contents/collection/entries', async (importOriginal) => ({
+  ...(await importOriginal()),
+  getEntriesByCollection: vi.fn(() => []),
+}));
+
 vi.mock('$lib/services/assets', () => ({ getAssetByPath: vi.fn() }));
 
 vi.mock('$lib/services/assets/folders', async (importOriginal) => ({
@@ -33,8 +38,9 @@ const { getAssetFoldersByPath } = await import('$lib/services/assets/folders');
 const { getFieldReferenceFolder } = await import('$lib/services/contents/fields/file/helpers');
 const { fieldConfigCacheMap } = await import('$lib/services/contents/entry/fields');
 const { buildDraft } = await import('$lib/services/contents/draft/create');
+const { getEntriesByCollection } = await import('$lib/services/contents/collection/entries');
 const { getSnapshot } = await import('$lib/services/utils/state.svelte');
-const { getTemplateContent, hasUnsavableTemplateAssets } = await import('./content');
+const { getTemplateContent, hasUnsavableTemplateReferences } = await import('./content');
 const BLOB = `blob:${window.location.origin}/5a9f4c1e-4a1b-4a8e-9a39-0f6c4f3a2b11`;
 
 /**
@@ -366,7 +372,7 @@ describe('file references', () => {
       },
     });
 
-    expect(hasUnsavableTemplateAssets(draft)).toBe(true);
+    expect(hasUnsavableTemplateReferences(draft)).toBe(true);
     expect(getTemplateContent(draft)._default).toEqual({
       gallery: ['/shared/a.jpg', 'https://example.com/b.jpg'],
       hero: { src: '', photos: [] },
@@ -380,14 +386,14 @@ describe('file references', () => {
     const collection = makeCollection(fields);
     const draft = buildExisting(collection, { _default: { image: 'own.jpg' } });
 
-    expect(hasUnsavableTemplateAssets(draft)).toBe(false);
+    expect(hasUnsavableTemplateReferences(draft)).toBe(false);
     expect(getTemplateContent(draft)._default.image).toBe('own.jpg');
 
     getFieldReferenceFolder.mockReturnValue({ ...relativeFolder, hasTemplateTags: true });
-    expect(hasUnsavableTemplateAssets(draft)).toBe(true);
+    expect(hasUnsavableTemplateReferences(draft)).toBe(true);
 
     getFieldReferenceFolder.mockReturnValue(undefined);
-    expect(hasUnsavableTemplateAssets(draft)).toBe(false);
+    expect(hasUnsavableTemplateReferences(draft)).toBe(false);
   });
 
   it('should go by the path option for a new entry', () => {
@@ -398,10 +404,10 @@ describe('file references', () => {
     const draft = buildDraft({ collection });
 
     draft.currentValues._default.image = 'own.jpg';
-    expect(hasUnsavableTemplateAssets(draft)).toBe(true);
+    expect(hasUnsavableTemplateReferences(draft)).toBe(true);
 
     getAssetByPath.mockReturnValue(undefined);
-    expect(hasUnsavableTemplateAssets(draft)).toBe(false);
+    expect(hasUnsavableTemplateReferences(draft)).toBe(false);
 
     getAssetByPath.mockReturnValue({ path: 'own.jpg' });
 
@@ -409,6 +415,102 @@ describe('file references', () => {
     const sharingDraft = buildDraft({ collection: sharingCollection });
 
     sharingDraft.currentValues._default.image = 'own.jpg';
-    expect(hasUnsavableTemplateAssets(sharingDraft)).toBe(false);
+    expect(hasUnsavableTemplateReferences(sharingDraft)).toBe(false);
+  });
+});
+
+describe('references to unsaved entries', () => {
+  const relation = { widget: 'relation', collection: 'tags', value_field: '{{slug}}' };
+  const tags = { ...makeCollection([{ name: 'title', widget: 'string' }]), name: 'tags' };
+
+  const fields = [
+    { name: 'tag', ...relation },
+    { name: 'tags', multiple: true, ...relation },
+    { name: 'meta', widget: 'object', fields: [{ name: 'tag', ...relation }] },
+    { name: 'items', widget: 'list', fields: [{ name: 'tag', ...relation }] },
+    { name: 'byTitle', ...relation, value_field: 'title' },
+    { name: 'filed', ...relation, file: 'list' },
+    { name: 'note', widget: 'string' },
+  ];
+
+  /**
+   * Make an entry of the `tags` collection.
+   * @param {string} slug Slug.
+   * @param {string} [title] Title.
+   * @returns {any} Entry.
+   */
+  const makeTag = (slug, title = slug) => ({
+    id: slug,
+    slug,
+    subPath: slug,
+    locales: { _default: { slug, path: `tags/${slug}.md`, content: { title } } },
+  });
+
+  /**
+   * Build a draft with the given values and pending tags.
+   * @param {any} values Flattened values keyed by locale.
+   * @param {any[]} pending Entries pending on the draft.
+   * @param {object} [options] Options for the collection.
+   * @returns {any} Draft.
+   */
+  const build = (values, pending, options) => {
+    const collection = makeCollection(fields, options);
+    const draft = buildExisting(collection, values);
+
+    getCollection.mockImplementation((name) => (name === 'tags' ? tags : collection));
+    draft.pendingEntries = pending.map((entry) => ({ collectionName: 'tags', entry }));
+
+    return draft;
+  };
+
+  beforeEach(() => {
+    getEntriesByCollection.mockReturnValue([makeTag('saved', 'Same')]);
+  });
+
+  it('should leave them out, keeping the ones to saved entries', () => {
+    const draft = build(
+      {
+        _default: {
+          tag: 'new',
+          'tags.0': 'new',
+          'tags.1': 'saved',
+          'meta.tag': 'new',
+          'items.0.tag': 'new',
+          'items.1.tag': 'saved',
+          filed: 'new',
+          note: 'new',
+        },
+      },
+      [makeTag('new')],
+    );
+
+    expect(hasUnsavableTemplateReferences(draft)).toBe(true);
+    expect(getTemplateContent(draft)._default).toMatchObject({
+      tags: ['saved'],
+      meta: { tag: '' },
+      items: [{ tag: '' }, { tag: 'saved' }],
+      filed: 'new',
+      note: 'new',
+    });
+  });
+
+  it('should leave them out of every locale', () => {
+    const draft = build({ en: { tag: 'saved' }, ja: { tag: 'new' } }, [makeTag('new')], {
+      locales: ['en', 'ja'],
+    });
+
+    expect(hasUnsavableTemplateReferences(draft)).toBe(true);
+
+    const { en, ja } = getTemplateContent(draft);
+
+    expect(en.tag).toBe('saved');
+    expect(ja).not.toHaveProperty('tag');
+  });
+
+  it('should keep a value that a saved entry also goes by', () => {
+    const draft = build({ _default: { byTitle: 'Same' } }, [makeTag('new', 'Same')]);
+
+    expect(hasUnsavableTemplateReferences(draft)).toBe(false);
+    expect(getTemplateContent(draft)._default.byTitle).toBe('Same');
   });
 });

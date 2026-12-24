@@ -225,6 +225,58 @@ describe('config/schema/errors', () => {
       expect([...collectors.errors][0]).toContain('b');
     });
 
+    test('only takes a `condition` segment for the option where a field has it', () => {
+      /**
+       * Collect the messages for a single violation.
+       * @param {any} raw Raw configuration.
+       * @param {string} instancePath JSON pointer of the violation.
+       * @returns {number} Number of errors.
+       */
+      const count = (raw, instancePath) => {
+        /** @type {any} */
+        const collectors = { errors: new Set(), warnings: new Set() };
+
+        reportSchemaErrors({
+          config: raw,
+          errors: /** @type {any} */ ([
+            { instancePath, keyword: 'type', params: { type: 'boolean' } },
+          ]),
+          collectors,
+        });
+
+        return collectors.errors.size;
+      };
+
+      // Names that just happen to be `condition`
+      const fieldset = [{ name: 'x', widget: 'string', required: 'yes' }];
+      const keyValue = { collections: [{ fields: [{ default: { condition: [] } }] }] };
+
+      expect(count({ fieldsets: { condition: fieldset } }, '/fieldsets/condition/0/required')).toBe(
+        1,
+      );
+      expect(count(keyValue, '/collections/0/fields/0/default/condition')).toBe(1);
+
+      // Conditions of fields, which the parser reports
+      const field = { condition: [] };
+
+      expect(count({ fieldsets: { x: [field] } }, '/fieldsets/x/0/condition')).toBe(0);
+      expect(count({ fieldsets: { condition: [field] } }, '/fieldsets/condition/0/condition')).toBe(
+        0,
+      );
+      expect(
+        count(
+          { collections: [{ fields: [{ field }] }] },
+          '/collections/0/fields/0/field/condition',
+        ),
+      ).toBe(0);
+      expect(
+        count(
+          { collections: [{ fields: [{ types: [{ fields: [field] }] }] }] },
+          '/collections/0/fields/0/types/0/fields/0/condition/0',
+        ),
+      ).toBe(0);
+    });
+
     test('warns about an option the schema doesn’t describe', () => {
       const { errors, warnings } = collect([
         {

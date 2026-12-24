@@ -669,3 +669,76 @@ describe('getTypedSubKeyPath()', () => {
     expect(getTypedSubKeyPath({ typedKeyPath: 'hero', subFieldName: 'title' })).toBe('hero.title');
   });
 });
+
+describe('formatSummary() with hidden fields', () => {
+  const args = {
+    collectionName: 'posts',
+    keyPath: 'metadata',
+    locale: 'en',
+    valueMap: {
+      'metadata.title': 'Hidden title',
+      'metadata.description': 'Shown',
+      'metadata.author': 'Hidden author',
+    },
+    /**
+     * Stand in for the check of the conditions.
+     * @param {string} keyPath Key path.
+     * @returns {boolean} Result.
+     */
+    isFieldHidden: (keyPath) => ['metadata.title', 'metadata.author'].includes(keyPath),
+  };
+
+  test('skips them in the automatic summary', () => {
+    expect(formatSummary(args)).toBe('Shown');
+  });
+
+  test('treats them as missing in template tags', () => {
+    expect(
+      formatSummary({
+        ...args,
+        summaryTemplate:
+          "{{fields.title}}|{{fields.description}}|{{fields.author | default('Nobody')}}",
+      }),
+    ).toBe('|Shown|Nobody');
+  });
+
+  test('leaves out a hidden single subfield', () => {
+    const listArgs = {
+      collectionName: 'posts',
+      keyPath: 'metadata.tags',
+      itemKeyPath: 'metadata.tags.0',
+      locale: 'en',
+      valueMap: { 'metadata.tags.0': 'news' },
+      hasSingleSubField: true,
+    };
+
+    /* eslint-disable jsdoc/require-jsdoc */
+    expect(formatSummary({ ...listArgs, isFieldHidden: () => false })).toBe('news');
+    expect(formatSummary({ ...listArgs, isFieldHidden: () => true })).toBe('');
+    /* eslint-enable jsdoc/require-jsdoc */
+    expect(
+      formatSummary({
+        ...listArgs,
+        summaryTemplate: '{{fields.tag}}',
+        // eslint-disable-next-line jsdoc/require-jsdoc
+        isFieldHidden: () => true,
+      }),
+    ).toBe('');
+  });
+
+  test('gives the key path of an editor component field with its prefix', () => {
+    const isFieldHidden = vi.fn(() => false);
+
+    formatSummary({
+      collectionName: 'posts',
+      componentName: 'image',
+      keyPath: 'body:c1:meta',
+      locale: 'en',
+      valueMap: { 'body:c1:meta.title': 'A' },
+      summaryTemplate: '{{fields.title}}',
+      isFieldHidden,
+    });
+
+    expect(isFieldHidden).toHaveBeenCalledWith('body:c1:meta.title');
+  });
+});

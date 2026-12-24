@@ -133,3 +133,62 @@ describe('isWithinHTMLBlock()', () => {
     expect(isWithinHTMLBlock(markdown, markdown.indexOf('D'))).toBe(true);
   });
 });
+
+describe('getCodeRanges() across blocks', () => {
+  test.each([
+    ['a heading', '## The ` key\nWrite `x` y'],
+    ['a heading after the lone backtick', 'The ` key\n## Write `x` y'],
+    ['a list item', '- type ` to start\n- `x`'],
+    ['a list after a paragraph', 'type `\n- `x`'],
+    ['an ordered list', '1. type `\n2. `x`'],
+    ['an ordered list that interrupts a paragraph', 'type `\n1. `x`'],
+    ['a nested list', '- type `\n    - `x`'],
+    ['an empty list item', '- type `\n-\n  `x`'],
+    ['a table', '| a | b |\n| - | - |\n| ` | t |\n| `x` | y |'],
+    ['cells of a row', '| a | b |\n| - | - |\n| ` | `x` |'],
+    ['a table without outer pipes', 'a ` | b\n--|--\n`x` | y'],
+    ['a row without pipes', '| a |\n| - |\n`\n`x`'],
+    ['a table after a paragraph', 'Text `\n| `x` |\n| - |'],
+    ['a setext heading underline', 'The ` key\n===\n`x`'],
+    ['a short setext heading underline', 'The ` key\n-\n`x`'],
+    ['a thematic break', 'a `\n***\n`x`'],
+    ['a thematic break with CRLF line endings', 'a `\r\n***\r\n`x`'],
+    ['a spaced thematic break', 'a `\n- - -\n`x`'],
+    ['a block quote', 'a `\n> `x`'],
+    ['a nested block quote', '> a `\n> > `x`'],
+    ['a blank quoted line', '> a `\n>\n> `x`'],
+    ['a quote in a list item', '- a `\n  > `x`'],
+    ['an HTML block', 'a `\n<div>\n`x`'],
+    ['a list in a block quote', '> - a `\n> - `x`'],
+    ['the end of a fence in a quote', '> ```\n> `\n> ```\n> `x`'],
+    ['the text after a list', '- a\n\n# H\ntext `\n## `x`'],
+    ['a lone backtick after the code span', '# `x`\na ` b'],
+  ])('doesn’t read a code span across %s', (_name, markdown) => {
+    expect(getCode(markdown)).toContain('`x`');
+  });
+
+  test.each([
+    ['a paragraph', '`a\nb`'],
+    ['an indented line', '`a\n    - b`'],
+    ['a number that can’t interrupt a paragraph', '`a\n2. b`'],
+    ['a list item', '- `a\n  b`'],
+    ['a lazy continuation of a list item', '- `a\nb`'],
+    ['a number within a list item', '- `a\n  2024. b`'],
+    ['a block quote', '> `a\n> b`'],
+    ['a lazy continuation of a quote', '> `a\nb\n> c`'],
+    ['a list item in a quote', '> - `a\n>   b`'],
+    ['a tag that can’t interrupt a paragraph', '`a\n<span>\nb`'],
+    ['a line with a pipe', '`a\nb | c`'],
+  ])('reads a code span across the lines of %s', (_name, markdown) => {
+    expect(getCode(markdown)).toHaveLength(1);
+    expect(getCode(markdown)[0].split('\n').length).toBeGreaterThan(1);
+  });
+
+  test('keeps a fence in a quote as code', () => {
+    expect(getCode('> ```\n> - a\n>\n> # b\n> ```')).toEqual(['```\n> - a\n>\n> # b\n> ```']);
+  });
+
+  test('doesn’t split a cell at an escaped pipe', () => {
+    expect(getCode('| a |\n| - |\n| `b\\|c` |')).toEqual(['`b\\|c`']);
+  });
+});

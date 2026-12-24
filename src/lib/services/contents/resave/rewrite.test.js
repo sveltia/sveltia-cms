@@ -193,6 +193,22 @@ describe('rewriteComponents()', () => {
     expect(rewrite(value, { fieldConfig: { widget: 'markdown', math: true } }).result).toBe(value);
   });
 
+  test('doesn’t read a code span across blocks', () => {
+    register(SHORTCODE);
+
+    [
+      '## The ` key\nWrite `{{< video b a >}}` x',
+      '- type ` to start\n- `{{< video b a >}}`',
+      '| a | b |\n| - | - |\n| ` | t |\n| `{{< video b a >}}` | x |',
+    ].forEach((value) => {
+      expect(rewrite(value).result).toBe(value);
+    });
+
+    const value = '- type `\n  {{< video b a >}}` x';
+
+    expect(rewrite(value).result).toBe(value);
+  });
+
   test('matches an anchored inline pattern at the start of each line’s content', () => {
     register({ ...SHORTCODE, pattern: /^{{< video (.*?) >}}$/ });
 

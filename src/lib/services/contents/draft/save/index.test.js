@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { callEventHooks } from '$lib/services/api/events';
 import { UPDATE_TOAST_DEFAULT_STATE } from '$lib/services/app/update-toast';
 import { collectImagePropertyChanges } from '$lib/services/assets/data/image-properties';
+import { getAssetFoldersByPath } from '$lib/services/assets/folders';
+import { backend } from '$lib/services/backends';
 import { lockedBranch } from '$lib/services/backends/branch-access';
 import { skipCIConfigured } from '$lib/services/backends/git/shared/integration';
 import { checkForRemoteChanges } from '$lib/services/backends/refresh';
@@ -31,6 +33,7 @@ import { buildCascadeChanges } from '$lib/services/contents/entry/relations/casc
 import { getEntrySummary } from '$lib/services/contents/entry/summary';
 import { assignAutoNowValues } from '$lib/services/contents/fields/date-time/auto-now';
 import { assignAutoIncrementValues } from '$lib/services/contents/fields/number/auto-increment';
+import { getEntryFoldersByPath } from '$lib/services/contents/folders';
 import { setLastCommitPublishHint } from '$lib/services/deployments';
 import { NetworkError } from '$lib/services/utils/networking';
 import {
@@ -58,6 +61,14 @@ vi.mock('$lib/services/assets/data/image-properties', async (importOriginal) => 
   collectImagePropertyChanges: vi.fn(async () => ({ changes: [], savingEntries: [] })),
 }));
 vi.mock('$lib/services/backends');
+vi.mock('$lib/services/assets/folders', async (importOriginal) => ({
+  .../** @type {object} */ (await importOriginal()),
+  getAssetFoldersByPath: vi.fn(() => []),
+}));
+vi.mock('$lib/services/contents/folders', async (importOriginal) => ({
+  .../** @type {object} */ (await importOriginal()),
+  getEntryFoldersByPath: vi.fn(() => []),
+}));
 // The partial drafts here have no collection to read the field groups from
 vi.mock('$lib/services/contents/editor/field-groups.svelte');
 vi.mock('$lib/services/backends/git/shared/integration', async () => {
@@ -400,6 +411,106 @@ describe('draft/save/index', () => {
     });
 
     describe('direct publishing', () => {
+      const reviewed = { type: 'editorial_workflow', external_review: true };
+
+      beforeEach(() => {
+        vi.mocked(isWorkflowDraft).mockReturnValue(true);
+        vi.mocked(getEntryFoldersByPath).mockImplementation((path) => {
+          const collectionName = path.split('/')[0];
+
+          return ['posts', 'authors', 'tags'].includes(collectionName) ? [{ collectionName }] : [];
+        });
+        vi.mocked(getAssetFoldersByPath).mockImplementation(() => []);
+        vi.mocked(getCollection).mockImplementation((name) => ({
+          name,
+          label: name.toUpperCase(),
+          ...(name === 'authors' || name === 'tags' ? { publish_mode: reviewed } : {}),
+        }));
+      });
+
+      /**
+       * Have a rename rewrite the given files.
+       * @param {string[]} paths Paths.
+       */
+      const mockCascade = (paths) => {
+        vi.mocked(buildCascadeChanges).mockResolvedValueOnce({
+          changes: paths.map((path) => ({ action: 'update', path, data: '' })),
+          savingEntries: [],
+        });
+      };
+
+      /**
+       * Save and publish, expecting a refusal.
+       * @returns {Promise<string>} Message shown to the user.
+       */
+      const getRefusal = async () => {
+        const error = await saveEntry({ publish: true }).catch((ex) => ex);
+
+        expect(error.message).toBe('saving_failed');
+        expect(saveChanges).not.toHaveBeenCalled();
+        expect(saveWorkflowChanges).not.toHaveBeenCalled();
+        expect(deleteBackup).not.toHaveBeenCalled();
+
+        return error.cause.message;
+      };
+
+      it('should refuse to publish a rename rewriting a reviewed collection', async () => {
+        const spy = vi
+          .spyOn(backend, 'current', 'get')
+          .mockReturnValue({ repository: { label: 'GitHub' } });
+
+        mockCascade(['authors/jane.md']);
+        expect(await getRefusal()).toBe('workflow.publish_changes_reviewed_externally');
+        spy.mockRestore();
+
+        // The plain save still works, going to a pull request
+        vi.mocked(saveWorkflowChanges).mockResolvedValue({ savedEntries: [{}], savedAssets: [] });
+        mockCascade(['authors/jane.md']);
+        await saveEntry();
+
+        expect(saveWorkflowChanges).toHaveBeenCalled();
+      });
+
+      it('should refuse to publish an upload to a reviewed media folder', async () => {
+        vi.mocked(getAssetFoldersByPath).mockImplementation(() => [
+          { collectionName: 'authors', internalPath: 'static/authors' },
+        ]);
+        vi.mocked(createSavingEntryData).mockResolvedValueOnce({
+          savingEntry: { id: 'test-id', slug: 'test-post', locales: {} },
+          changes: [{ action: 'create', path: 'static/authors/a.png' }],
+          savingAssets: [],
+        });
+
+        expect(await getRefusal()).toBe('workflow.publish_changes_reviewed_externally');
+      });
+
+      it('should publish own assets and changes to unreviewed collections', async () => {
+        vi.mocked(getAssetFoldersByPath).mockImplementation((path) =>
+          path.startsWith('posts/')
+            ? [
+                { collectionName: 'posts', internalPath: 'posts', entryRelative: true },
+                { collectionName: 'authors', internalPath: 'posts' },
+              ]
+            : [],
+        );
+        vi.mocked(getEntryFoldersByPath).mockImplementation((path) =>
+          path.endsWith('.md') ? [{ collectionName: 'posts' }] : [],
+        );
+        mockCascade(['posts/test-post/a.png', 'posts/other.md']);
+
+        await saveEntry({ publish: true });
+
+        expect(saveChanges).toHaveBeenCalled();
+      });
+
+      it('should leave an ordinary save without workflow alone', async () => {
+        vi.mocked(isWorkflowDraft).mockReturnValue(false);
+        mockCascade(['authors/jane.md']);
+
+        await saveEntry();
+
+        expect(saveChanges).toHaveBeenCalled();
+      });
       it('should commit a draft without a pull request straight to the branch', async () => {
         vi.mocked(isWorkflowDraft).mockReturnValue(true);
         unpublishedEntries.current = [];

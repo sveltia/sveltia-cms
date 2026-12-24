@@ -3,7 +3,7 @@ import { page, userEvent } from 'vitest/browser';
 
 import {
   findEntryTemplateByLabel,
-  hasUnsavableTemplateAssets,
+  hasUnsavableTemplateReferences,
   saveEntryTemplate,
 } from '$lib/services/contents/templates/save';
 import { createMockDraft, renderWithDraft } from '$lib/test/draft';
@@ -13,7 +13,7 @@ import SaveTemplateDialog from './save-template-dialog.svelte';
 
 vi.mock('$lib/services/contents/templates/save', () => ({
   findEntryTemplateByLabel: vi.fn(),
-  hasUnsavableTemplateAssets: vi.fn(),
+  hasUnsavableTemplateReferences: vi.fn(),
   saveEntryTemplate: vi.fn(),
 }));
 
@@ -36,7 +36,7 @@ const textbox = dialog.getByRole('textbox', { name: 'Template Name' });
 describe('SaveTemplateDialog', () => {
   beforeEach(() => {
     vi.mocked(findEntryTemplateByLabel).mockReturnValue(undefined);
-    vi.mocked(hasUnsavableTemplateAssets).mockReturnValue(false);
+    vi.mocked(hasUnsavableTemplateReferences).mockReturnValue(false);
     vi.mocked(saveEntryTemplate).mockResolvedValue(undefined);
   });
 
@@ -64,7 +64,7 @@ describe('SaveTemplateDialog', () => {
     vi.mocked(findEntryTemplateByLabel).mockImplementation((_name, label) =>
       label === 'Review' ? /** @type {any} */ ({ id: 'review', label }) : undefined,
     );
-    vi.mocked(hasUnsavableTemplateAssets).mockReturnValue(true);
+    vi.mocked(hasUnsavableTemplateReferences).mockReturnValue(true);
     await renderDialog();
 
     await expect.element(dialog.getByText(/won’t be included/)).toBeVisible();

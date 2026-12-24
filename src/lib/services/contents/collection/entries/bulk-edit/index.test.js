@@ -507,6 +507,90 @@ describe('applyBulkEdits() with a condition', () => {
     expect(apply({ display: 'stack' })).toEqual({ display: 'stack' });
     expect(apply({ display: 'grid' })).toEqual({ display: 'grid', columns: 3 });
   });
+
+  test('keeps values whose controlling field is absent and relies on its default', () => {
+    const collection = makeCollection({
+      fields: [
+        { name: 'title' },
+        { name: 'kind', widget: 'select', options: ['link', 'text'], default: 'link' },
+        { name: 'url', condition: { field: 'kind', eq: 'link' } },
+        { name: 'flag', widget: 'boolean', default: true },
+        { name: 'note', condition: { field: 'flag', eq: true } },
+        {
+          name: 'meta',
+          widget: 'object',
+          fields: [
+            { name: 'mode', default: 'a' },
+            { name: 'extra', condition: { field: 'mode', eq: 'a' } },
+          ],
+        },
+        {
+          name: 'items',
+          widget: 'list',
+          fields: [
+            { name: 'mode', default: 'a' },
+            { name: 'extra', condition: { field: 'mode', eq: 'a' } },
+          ],
+        },
+      ],
+    });
+
+    const content = {
+      title: 'A',
+      url: 'https://x',
+      note: 'N',
+      'meta.extra': 'm',
+      'items.0.extra': 'i',
+    };
+
+    const entry = /** @type {any} */ ({
+      id: 'a',
+      slug: 'a',
+      locales: { _default: { slug: 'a', path: 'a.md', content } },
+    });
+
+    const updated = applyBulkEdits({ collection, entry, entryEdits: { title: 'B' } });
+
+    // The defaults the visibility was evaluated with aren’t written
+    expect(updated.locales._default.content).toEqual({ ...content, title: 'B' });
+    expect(entry.locales._default.content).toBe(content);
+    expect(content.title).toBe('A');
+  });
+
+  test('evaluates every locale against its own and the shared values', () => {
+    const collection = makeCollection({
+      fields: [
+        { name: 'title', i18n: true },
+        { name: 'kind', default: 'link' },
+        { name: 'url', i18n: true, condition: { field: 'kind', eq: 'link' } },
+      ],
+      _i18n: {
+        i18nEnabled: true,
+        allLocales: ['en', 'fr'],
+        defaultLocale: 'en',
+        structureMap: {},
+      },
+    });
+
+    const entry = /** @type {any} */ ({
+      id: 'a',
+      slug: 'a',
+      locales: {
+        en: { slug: 'a', path: 'en/a.md', content: { title: 'A', url: 'https://en' } },
+        fr: { slug: 'a', path: 'fr/a.md', content: { title: 'A', url: 'https://fr' } },
+      },
+    });
+
+    const updated = applyBulkEdits({ collection, entry, entryEdits: { title: 'B' } });
+
+    expect(updated.locales.en.content).toEqual({ title: 'B', url: 'https://en' });
+    expect(updated.locales.fr.content).toEqual({ title: 'A', url: 'https://fr' });
+
+    const hidden = applyBulkEdits({ collection, entry, entryEdits: { kind: 'text' } });
+
+    expect(hidden.locales.en.content).toEqual({ title: 'A', kind: 'text' });
+    expect(hidden.locales.fr.content).toEqual({ title: 'A' });
+  });
 });
 
 describe('validateBulkEdits()', () => {

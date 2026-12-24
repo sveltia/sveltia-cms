@@ -260,6 +260,8 @@ export const getFieldDisplayValue = ({
  * `authors.0.`.
  * @param {boolean} [args.plainText] Whether to remove the Markdown syntax and HTML tags from a Rich
  * Text field value.
+ * @param {(keyPath: FieldKeyPath) => boolean} [args.isFieldHidden] Function to check whether a
+ * field is hidden because of its `condition` option, so its value is skipped.
  * @returns {string} Display value of the first visible field that has a non-empty value. If no such
  * field is found, returns an empty string.
  */
@@ -270,6 +272,7 @@ export const getVisibleFieldDisplayValue = ({
   keyPathPrefix,
   getFieldArgs,
   plainText = false,
+  isFieldHidden = undefined,
 }) => {
   // Find the first visible item key path that has a non-empty value. `title` and `name` are
   // preferred, so they’re tried ahead of the map’s own order.
@@ -289,7 +292,7 @@ export const getVisibleFieldDisplayValue = ({
 
     const fieldConfig = getField({ ...getFieldArgs, keyPath: _keyPath });
 
-    return !!fieldConfig && fieldConfig.widget !== 'hidden';
+    return !!fieldConfig && fieldConfig.widget !== 'hidden' && !isFieldHidden?.(_keyPath);
   });
 
   if (visibleItemKeyPath) {

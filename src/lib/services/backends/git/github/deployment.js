@@ -264,7 +264,7 @@ const SOURCES = {
         // A run that hasn’t finished has no conclusion yet, so the status carries the state
         ({ status, conclusion }) =>
           status === 'COMPLETED' ? CHECK_CONCLUSION_MAP[conclusion] : 'pending',
-        ({ name, detailsUrl, summary }) => ({
+        ({ name, status, detailsUrl, summary }) => ({
           name: name ?? '',
           // A URL published in the output is the provider saying where the site went, so it’s taken
           // at face value. The check’s own link is usually a build page, and is trusted only when
@@ -273,6 +273,8 @@ const SOURCES = {
             findURLInSummary(summary, detailsUrl) ??
             (PREVIEW_CHECK_NAME_REGEX.test(name) ? detailsUrl : undefined),
           source: 'check',
+          // An Actions job can be held by a protection rule of its environment
+          waiting: status === 'WAITING',
         }),
       );
     },

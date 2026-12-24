@@ -4,7 +4,11 @@
 
 import { lexer, walkTokens } from 'marked';
 
-import { getLine, getLineStart } from '$lib/services/contents/fields/rich-text/components/lines';
+import {
+  getLine,
+  getLineStart,
+  TABLE_DELIMITER_REGEX,
+} from '$lib/services/contents/fields/rich-text/components/lines';
 import {
   findMathRanges,
   mathChunk,
@@ -68,12 +72,6 @@ const findPreviewRanges = (markdown) => {
       !NO_PLACEHOLDER_PREFIX_REGEX.test(markdown.slice(getLineStart(markdown, start), start)),
   );
 };
-
-/**
- * Regular expression to match the delimiter row of a table, which has at least one pipe.
- */
-const TABLE_DELIMITER_REGEX =
-  /^(?:[ \t]*>)*[ \t]*\|?(?:[ \t]*:?-+:?[ \t]*\|)+(?:[ \t]*:?-+:?)?[ \t]*$/;
 
 /**
  * Check if a line of the given Markdown is in a table.

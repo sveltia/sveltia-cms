@@ -17,7 +17,7 @@
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import {
     findEntryTemplateByLabel,
-    hasUnsavableTemplateAssets,
+    hasUnsavableTemplateReferences,
     saveEntryTemplate,
   } from '$lib/services/contents/templates/save';
 
@@ -53,7 +53,7 @@
   const notes = $derived([
     ...(existingTemplate ? [_('template_replace_note')] : []),
     // Looking for the files takes a moment, so it’s only done while the dialog is open
-    ...(open && entryDraft.current && hasUnsavableTemplateAssets(entryDraft.current)
+    ...(open && entryDraft.current && hasUnsavableTemplateReferences(entryDraft.current)
       ? [_('template_assets_note')]
       : []),
   ]);

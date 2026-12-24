@@ -13,7 +13,7 @@ import { backend } from '$lib/services/backends';
 import { lockedBranch } from '$lib/services/backends/branch-access';
 import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
 import { ensureVerifiedSession } from '$lib/services/backends/offline-session';
-import { checkForRemoteChanges } from '$lib/services/backends/refresh';
+import { tryCheckForRemoteChanges } from '$lib/services/backends/remote-check';
 import { isConfigReadonly, isReadonly, isViewer } from '$lib/services/config/readonly';
 import {
   getCollection,
@@ -369,25 +369,12 @@ export const planResave = async () => {
 };
 
 /**
- * Check the repository for changes, so the plan is made from the content as it is now and someone
- * else’s changes aren’t overwritten. It’s a nicety: if it fails, the backend still has the last
- * word on the commit.
- */
-const refreshContent = async () => {
-  try {
-    await checkForRemoteChanges();
-  } catch (ex) {
-    // eslint-disable-next-line no-console
-    console.error('Failed to check the repository for changes.', ex);
-  }
-};
-
-/**
  * Work out what re-saving all the entries would change, after bringing them up to date.
  * @returns {Promise<ResavePlan>} Plan.
  */
 export const previewResave = async () => {
-  await refreshContent();
+  // The plan is made from the content as it is now, so someone else’s changes aren’t overwritten
+  await tryCheckForRemoteChanges();
 
   return planResave();
 };

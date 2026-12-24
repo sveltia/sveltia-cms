@@ -25,11 +25,15 @@ import { isNumeric } from '$lib/services/utils/number';
  * Value types the schema uses, each with a localized name in `config.error.schema_value_type`.
  */
 const VALUE_TYPES = ['string', 'number', 'integer', 'boolean', 'array', 'object', 'null'];
+
 /**
  * Regular expression matching a JSON pointer into a field’s `condition` option, capturing the
- * pointer to the option.
+ * pointer to the option. The segment before it has to lead to a field, as `condition` can also be a
+ * name, such as that of a fieldset.
  */
-const CONDITION_PATH_REGEX = /^(.*\/condition)(?:\/|$)/;
+const CONDITION_PATH_REGEX =
+  /^(.*\/(?:fields\/\d+|field|fieldsets\/[^/]+\/\d+)\/condition)(?:\/|$)/;
+
 /**
  * Regular expression matching a JSON pointer to an item of the `providers` option for stock photos.
  */

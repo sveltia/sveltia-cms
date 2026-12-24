@@ -219,6 +219,28 @@ describe('buildDraft() with a template', () => {
     });
   });
 
+  it('should apply the items of a paired list with a single primitive subfield', () => {
+    const collection = makeCollection(
+      [
+        {
+          name: 'tags',
+          widget: 'list',
+          i18n: true,
+          field: { name: 'tag', widget: 'string', i18n: 'duplicate_if_empty' },
+        },
+      ],
+      { locales: ['en', 'ja'] },
+    );
+
+    const { originalValues } = build(collection, {
+      en: { tags: ['a', 'b'] },
+      // The third item is one the default locale doesn’t have
+      ja: { tags: ['あ', 'い', 'う'] },
+    });
+
+    expect(originalValues.ja).toEqual({ 'tags.0': 'あ', 'tags.1': 'い' });
+  });
+
   it('should mirror the default locale and leave untranslated fields out', () => {
     const collection = makeCollection(
       [

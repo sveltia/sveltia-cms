@@ -10,7 +10,8 @@ import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
 import { isDeployingCommit } from '$lib/services/backends/git/shared/commits';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
 import { ensureVerifiedSession } from '$lib/services/backends/offline-session';
-import { checkForRemoteChanges, suspendChecksWhile } from '$lib/services/backends/refresh';
+import { suspendChecksWhile } from '$lib/services/backends/refresh';
+import { tryCheckForRemoteChanges } from '$lib/services/backends/remote-check';
 import { allEntries } from '$lib/services/contents';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { combineArrayFileChanges, createArrayFileEntries } from '$lib/services/contents/file/array';
@@ -214,12 +215,7 @@ export const saveChanges = async ({ changes, savingEntries = [], savingAssets = 
   // the user is done, however long that takes. Cancelling it throws, leaving everything as it was
   const commitOptions = await promptCommitMessage(changes, options);
 
-  try {
-    await checkForRemoteChanges();
-  } catch (ex) {
-    // eslint-disable-next-line no-console
-    console.error('Failed to check the repository for changes.', ex);
-  }
+  await tryCheckForRemoteChanges();
 
   /** Whether the commit has landed on top of someone else’s commit the stores don’t reflect. */
   let missedRemoteChanges = false;
@@ -358,10 +354,7 @@ export const saveChanges = async ({ changes, savingEntries = [], savingAssets = 
   if (missedRemoteChanges) {
     // Fetch the commits made in the meantime now rather than on the next scheduled check. It’s not
     // waited for: the save is done, and a failure leaves it to the next check
-    checkForRemoteChanges().catch((ex) => {
-      // eslint-disable-next-line no-console
-      console.error('Failed to check the repository for changes.', ex);
-    });
+    tryCheckForRemoteChanges();
   }
 
   return results;

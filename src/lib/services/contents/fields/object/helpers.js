@@ -4,6 +4,7 @@ import { stripFieldTagPrefix } from '$lib/services/common/template/utils';
 import { parseTransformations } from '$lib/services/common/transformations';
 import { getField } from '$lib/services/contents/entry/fields';
 import { getContentByPrefix } from '$lib/services/contents/entry/key-paths';
+import { transformToString } from '$lib/services/contents/entry/reference';
 import {
   getFieldDisplayValue,
   getVisibleFieldDisplayValue,
@@ -40,6 +41,9 @@ import {
  * @param {UnlistedEntry[]} [args.pendingEntries] Entries not yet among the saved ones, which a
  * Relation field value can refer to.
  * @param {string} [args.componentName] Name of the rich text editor component the field belongs to.
+ * @param {(keyPath: FieldKeyPath) => boolean} [args.isFieldHidden] Function to check whether the
+ * field at a key path, as given in the arguments, is hidden because of its `condition` option. The
+ * value of a hidden field is treated as missing.
  * @returns {string} Formatted summary.
  */
 export const formatSummary = ({
@@ -54,6 +58,7 @@ export const formatSummary = ({
   summaryTemplate,
   hasSingleSubField = false,
   pendingEntries = undefined,
+  isFieldHidden = undefined,
 }) => {
   // The values of an editor component’s fields are stored under the component’s key path prefix,
   // e.g. `body:c1:meta`, while the field definitions are found without it
@@ -73,8 +78,19 @@ export const formatSummary = ({
     pendingEntries,
   };
 
+  /**
+   * Check whether the field at a key path without the component prefix is hidden.
+   * @param {FieldKeyPath} _keyPath Key path.
+   * @returns {boolean} Result.
+   */
+  const isHidden = (_keyPath) => !!isFieldHidden?.(`${prefix}${_keyPath}`);
+
   if (!summaryTemplate) {
     if (hasSingleSubField) {
+      if (isHidden(itemKeyPath)) {
+        return '';
+      }
+
       return getFieldDisplayValue({
         ...getFieldArgs,
         keyPath: itemKeyPath,
@@ -90,6 +106,7 @@ export const formatSummary = ({
       keyPathPrefix: `${itemKeyPath}.`,
       getFieldArgs,
       plainText: true,
+      isFieldHidden: isHidden,
     });
   }
 
@@ -114,18 +131,32 @@ export const formatSummary = ({
       }
     }
 
+    const tagKeyPath = hasSingleSubField
+      ? `${itemKeyPath}${fieldName.slice(ownFieldName.length)}`
+      : `${itemKeyPath}.${fieldName}`;
+
+    const transformations = parsedTransformations
+      ? processNestedTemplates(parsedTransformations, (innerTag) =>
+          getDisplayValue(parseTransformations(innerTag).value),
+        )
+      : undefined;
+
+    // A hidden value isn’t saved, so it’s treated as missing, e.g. for `default()`
+    if (isHidden(tagKeyPath)) {
+      return transformations?.length
+        ? transformToString('', transformations, {
+            fieldConfig: getField({ ...getFieldArgs, keyPath: tagKeyPath }),
+            locale,
+          })
+        : '';
+    }
+
     return getFieldDisplayValue({
       ...getFieldArgs,
-      keyPath: hasSingleSubField
-        ? `${itemKeyPath}${fieldName.slice(ownFieldName.length)}`
-        : `${itemKeyPath}.${fieldName}`,
+      keyPath: tagKeyPath,
       locale,
       plainText: true,
-      transformations: parsedTransformations
-        ? processNestedTemplates(parsedTransformations, (innerTag) =>
-            getDisplayValue(parseTransformations(innerTag).value),
-          )
-        : undefined,
+      transformations,
     });
   };
 

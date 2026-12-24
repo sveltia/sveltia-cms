@@ -15,6 +15,12 @@ export const HEADING_UNDERLINE_REGEX = /^ {0,3}(?:=+|-+)[ \t]*$/;
 export const BLOCK_START_REGEX = /^ *(?:>|`{3}|~{3}|(?:[-*+]|\d{1,9}[.)])(?: |$))/;
 
 /**
+ * Regular expression to match the delimiter row of a table, which has at least one pipe.
+ */
+export const TABLE_DELIMITER_REGEX =
+  /^(?:[ \t]*>)*[ \t]*\|?(?:[ \t]*:?-+:?[ \t]*\|)+(?:[ \t]*:?-+:?)?[ \t]*$/;
+
+/**
  * Regular expression source to match the markers and indentation of the quotes and list items
  * a line is in.
  */

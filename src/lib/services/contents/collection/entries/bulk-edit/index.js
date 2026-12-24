@@ -1,12 +1,13 @@
 import equal from 'fast-deep-equal';
 
-import { checkForRemoteChanges } from '$lib/services/backends/refresh';
+import { tryCheckForRemoteChanges } from '$lib/services/backends/remote-check';
 import { isConfigReadonly } from '$lib/services/config/readonly';
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
 import { findFieldByName } from '$lib/services/contents/collection/entries/bulk-edit/config';
 import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
 import { saveEntryUpdates } from '$lib/services/contents/collection/entries/save';
-import { getVisibleValues } from '$lib/services/contents/draft/conditions';
+import { getDraftConditionContext } from '$lib/services/contents/draft/conditions';
+import { normalizeContentMap } from '$lib/services/contents/draft/create/normalize';
 import { resolveCacheDB } from '$lib/services/contents/draft/save/file-changes';
 import { validateAnyField } from '$lib/services/contents/draft/validate/fields';
 import { getFieldValidationMessages } from '$lib/services/contents/draft/validate/messages';
@@ -19,6 +20,8 @@ import {
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { refreshPermalinks } from '$lib/services/contents/entry/permalink';
 import { isEntryReadonly } from '$lib/services/contents/entry/readonly';
+import { removeHiddenValues } from '$lib/services/contents/fields/condition';
+import { hasAnyCondition } from '$lib/services/contents/fields/condition-shape';
 import { assignAutoNowValues } from '$lib/services/contents/fields/date-time/auto-now';
 import { getLocalizedFieldValue } from '$lib/services/contents/fields/locale';
 import {
@@ -147,6 +150,45 @@ export const countBulkEdits = (edits) =>
   Object.values(edits).reduce((count, entryEdits) => count + Object.keys(entryEdits).length, 0);
 
 /**
+ * Get the content of each locale without the values of the fields hidden by their `condition`
+ * option. The conditions are evaluated as the entry editor would, against normalized copies with
+ * the missing values filled in, e.g. a controlling field relying on its default, while the values
+ * filled in that way aren’t added to the content.
+ * @param {object} args Arguments.
+ * @param {any} args.draft Synthetic draft holding the content as `currentValues`.
+ * @param {string} args.defaultLocale Default locale.
+ * @returns {Record<string, Record<string, any>>} Content of each locale.
+ */
+const getVisibleContentMap = ({ draft, defaultLocale }) => {
+  const { fields, currentValues } = draft;
+
+  if (!hasAnyCondition(fields)) {
+    return currentValues;
+  }
+
+  const normalizedValues = normalizeContentMap({
+    fields,
+    // Copies, as they are normalized in place
+    contentMap: Object.fromEntries(
+      Object.entries(currentValues).map(([locale, content]) => [locale, { ...content }]),
+    ),
+    defaultLocale,
+  });
+
+  const evaluationDraft = { ...draft, currentValues: normalizedValues };
+
+  return Object.fromEntries(
+    Object.entries(currentValues).map(([locale, content]) => [
+      locale,
+      removeHiddenValues({
+        content,
+        ...getDraftConditionContext({ draft: evaluationDraft, locale }),
+      }),
+    ]),
+  );
+};
+
+/**
  * Apply the pending edits to a copy of an entry. A field with the `duplicate` i18n option gets the
  * same value in every locale that has content, localized for each the way the entry editor copies
  * it, e.g. a DateTime field value written in the locale, and one with the `duplicate_if_empty`
@@ -208,14 +250,16 @@ export const applyBulkEdits = ({ collection, entry, entryEdits }) => {
 
   assignAutoNowValues(draft);
 
+  // An edit can hide other fields, whose values aren’t saved
+  const visibleValues = getVisibleContentMap({ draft, defaultLocale });
+
   return {
     ...entry,
     locales: Object.fromEntries(
       Object.entries(entry.locales).map(([locale, localizedEntry]) => [
         locale,
         currentValues[locale]
-          ? // An edit can hide other fields, whose values aren’t saved
-            { ...localizedEntry, content: getVisibleValues(draft, locale) }
+          ? { ...localizedEntry, content: visibleValues[locale] }
           : { ...localizedEntry },
       ]),
     ),
@@ -397,12 +441,7 @@ export const saveBulkEdits = async ({ collection, entries, edits }) => {
 
   // Bring the store up to date first, so the edits are applied to the entries as they are now. The
   // check is a nicety: if it fails, the backend still has the last word on the commit
-  try {
-    await checkForRemoteChanges();
-  } catch (ex) {
-    // eslint-disable-next-line no-console
-    console.error('Failed to check the repository for changes.', ex);
-  }
+  await tryCheckForRemoteChanges();
 
   const { changes, savingEntries } = await buildBulkEditChanges({ collection, entries, edits });
 

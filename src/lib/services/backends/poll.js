@@ -1,5 +1,6 @@
 import { offline, onReconnect } from '$lib/services/app/connectivity';
-import { checkForRemoteChanges, MIN_CHECK_GAP } from '$lib/services/backends/refresh';
+import { MIN_CHECK_GAP } from '$lib/services/backends/refresh';
+import { tryCheckForRemoteChanges } from '$lib/services/backends/remote-check';
 import { WORKFLOW_CHECK_INTERVAL, WORKFLOW_RETURN_GAP } from '$lib/services/workflow/constants';
 import { checkForWorkflowChanges } from '$lib/services/workflow/operations';
 
@@ -37,12 +38,7 @@ const isVisible = () => document.visibilityState === 'visible';
  * loaded within this many milliseconds and the branch hasn’t moved since.
  */
 const check = async ({ maxAge = 0, workflowMaxAge = WORKFLOW_CHECK_INTERVAL } = {}) => {
-  try {
-    await checkForRemoteChanges({ maxAge });
-  } catch (ex) {
-    // eslint-disable-next-line no-console
-    console.error('Failed to check the repository for changes.', ex);
-  }
+  await tryCheckForRemoteChanges({ maxAge });
 
   try {
     await checkForWorkflowChanges({ maxAge: workflowMaxAge });

@@ -58,7 +58,9 @@ const locateChangeSet = async ({ repository, fetchDefaultBranchName, getBaseURLs
   const { id, branch: current } = /** @type {{ id: string, branch: string }} */ (changeSet.current);
   const branch = getChangeSetBranchName(id);
 
-  if (branch === current) {
+  // The set may be on record with the fork’s path while the repository isn’t pointed at it, as when
+  // a session started offline is resumed
+  if (branch === current && repository.branch === branch) {
     return;
   }
 

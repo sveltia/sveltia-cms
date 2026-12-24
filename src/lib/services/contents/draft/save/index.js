@@ -1,18 +1,19 @@
-import { _ } from '@sveltia/i18n';
+import { _, locale as appLocale } from '@sveltia/i18n';
 
 import { callEventHooks } from '$lib/services/api/events';
 import { getAdditions } from '$lib/services/app/additions';
 import { createUpdateToast } from '$lib/services/app/update-toast';
 import { collectImagePropertyChanges } from '$lib/services/assets/data/image-properties';
 import { getImageReplacements } from '$lib/services/assets/data/image-references';
+import { backend } from '$lib/services/backends';
 import { isCommitCancelled } from '$lib/services/backends/commit-prompt';
 import { isPublishingCommit } from '$lib/services/backends/git/shared/integration';
 import { ensureVerifiedSession } from '$lib/services/backends/offline-session';
-import { checkForRemoteChanges } from '$lib/services/backends/refresh';
+import { tryCheckForRemoteChanges } from '$lib/services/backends/remote-check';
 import { saveChanges } from '$lib/services/backends/save';
 import { getReadonlyMessage, isDraftReadonly } from '$lib/services/config/readonly';
 import { allEntries } from '$lib/services/contents';
-import { getCollection } from '$lib/services/contents/collection';
+import { getCollection, getCollectionLabel } from '$lib/services/contents/collection';
 import { contentUpdatesToast } from '$lib/services/contents/collection/data';
 import { buildNestedMoveChanges } from '$lib/services/contents/collection/nested/move';
 import { getDraftAssetMetadataChanges } from '$lib/services/contents/draft/asset-metadata';
@@ -39,9 +40,11 @@ import { isRequiredEnforced } from '$lib/services/contents/draft/validate/requir
 import { validateAndRevealErrors } from '$lib/services/contents/draft/validate/reveal';
 import { getEntryKey } from '$lib/services/contents/entry/entry-key';
 import { clearEntryHistoryCache } from '$lib/services/contents/entry/history';
+import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { buildCascadeChanges } from '$lib/services/contents/entry/relations/cascade/update';
 import { getEntrySummary } from '$lib/services/contents/entry/summary';
 import { compareWithLatest } from '$lib/services/contents/fields/relation/quick-add/host';
+import { getListFormatter } from '$lib/services/contents/i18n';
 import { isNetworkError } from '$lib/services/utils/networking';
 import {
   getUnpublishedEntryByDraft,
@@ -49,6 +52,7 @@ import {
   isWorkflowDraft,
 } from '$lib/services/workflow';
 import { detectWorkflowConflict } from '$lib/services/workflow/conflict';
+import { getExternallyReviewedChanges } from '$lib/services/workflow/external-review';
 import { saveWorkflowChanges } from '$lib/services/workflow/operations';
 
 /**
@@ -223,12 +227,7 @@ const checkPendingEntryConflicts = async (draft, { remoteChecked }) => {
   }
 
   if (!remoteChecked) {
-    try {
-      await checkForRemoteChanges();
-    } catch (ex) {
-      // eslint-disable-next-line no-console
-      console.error('Failed to check the repository for changes.', ex);
-    }
+    await tryCheckForRemoteChanges();
   }
 
   // eslint-disable-next-line no-restricted-syntax
@@ -386,6 +385,51 @@ const collectReplacedImageChanges = async ({
 };
 
 /**
+ * Make sure a commit that publishes the entry straight to the configured branch doesn’t also change
+ * files of a collection reviewed on the Git service with the `external_review` option, e.g. the
+ * entries referencing a renamed entry, which would skip their review. A pull request has the same
+ * check when it’s published.
+ * @param {object} args Arguments.
+ * @param {EntryDraft} args.draft Draft to save.
+ * @param {FileChange[]} args.changes All the file changes of the commit.
+ * @param {Entry} args.savingEntry Entry to save.
+ * @throws {Error} A `saving_failed` error naming the collections.
+ */
+const checkDirectPublish = ({ draft, changes, savingEntry }) => {
+  const { collectionName, originalEntry } = draft;
+
+  const names = getExternallyReviewedChanges({
+    changes,
+    ownName: collectionName,
+    ownPaths: [savingEntry, originalEntry].flatMap((entry) => (entry ? getEntryPaths(entry) : [])),
+  });
+
+  if (!names.length) {
+    return;
+  }
+
+  const collections = getListFormatter(/** @type {string} */ (appLocale.current), {
+    style: 'long',
+  }).format(
+    names.map((name) =>
+      getCollectionLabel(/** @type {InternalCollection} */ (getCollection(name))),
+    ),
+  );
+
+  throw new Error('saving_failed', {
+    cause: new Error(
+      _('workflow.publish_changes_reviewed_externally', {
+        values: {
+          count: names.length,
+          collections,
+          service: backend.current?.repository?.label ?? '',
+        },
+      }),
+    ),
+  });
+};
+
+/**
  * Commit the file changes, to a pull request or the configured branch.
  * @param {object} args Arguments.
  * @param {EntryDraft} args.draft Draft to save.
@@ -540,8 +584,9 @@ const finishSave = async ({ draft, savingEntry, pendingEntries, useWorkflow, ski
  * then committed straight to the configured branch. One with a pull request is still saved to it,
  * as the pull request may hold earlier changes too, and it’s up to the caller to merge it.
  * @returns {Promise<Entry>} Saved entry.
- * @throws {Error} When the entry is read-only, could not be validated or saved, or would overwrite
- * someone else’s change.
+ * @throws {Error} When the entry is read-only, could not be validated or saved, would overwrite
+ * someone else’s change, or is to be published along with changes that have to be reviewed
+ * externally.
  */
 export const saveEntry = async ({
   draft,
@@ -603,6 +648,12 @@ export const saveEntry = async ({
 
   changes.push(...imageChanges);
   otherSavingEntries.push(...imageEntries);
+
+  // Publishing without a pull request commits everything straight to the branch. The ordinary save
+  // of a collection without a workflow is left alone, as it has no pull request to fall back on
+  if (publish && !useWorkflow) {
+    checkDirectPublish({ draft, changes, savingEntry });
+  }
 
   const results = await commitChanges({
     draft,

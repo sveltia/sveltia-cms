@@ -105,6 +105,17 @@ export const isDraftFieldHidden = ({ draft, keyPath, ...args }) => {
 };
 
 /**
+ * Get a function to check whether a field of an entry draft is hidden, for a service that isn’t
+ * given the draft. Called from a `$derived`, the function only depends on the values the conditions
+ * read. See {@link isDraftFieldHidden}.
+ * @param {EntryDraft | null | undefined} draft Entry draft.
+ * @param {InternalLocaleCode} locale Locale.
+ * @returns {(keyPath: FieldKeyPath) => boolean} Function.
+ */
+export const createHiddenFieldCheck = (draft, locale) => (keyPath) =>
+  isDraftFieldHidden({ draft, locale, keyPath, reactive: true });
+
+/**
  * Check whether a field of an entry draft is in a hidden field group. A rich text editor component
  * value goes with the field holding the component.
  * @param {EntryDraft} draft Entry draft.

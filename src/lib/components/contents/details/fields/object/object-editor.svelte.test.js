@@ -124,6 +124,24 @@ describe('ObjectEditor', () => {
     expect(page.getByRole('textbox').elements()).toHaveLength(2);
   });
 
+  test('leaves values hidden by a condition out of the summary', async () => {
+    const { container } = await renderEditor(
+      {
+        name: 'link',
+        widget: 'object',
+        summary: '{{fields.kind}} {{fields.url}}',
+        fields: [
+          { name: 'kind', widget: 'string' },
+          { name: 'url', widget: 'string', condition: { field: 'kind', eq: 'link' } },
+        ],
+      },
+      { 'link.kind': 'text', 'link.url': 'https://x' },
+    );
+
+    await page.getByRole('button', { name: 'Collapse' }).click();
+    await expect.poll(() => container.querySelector('.summary')?.textContent?.trim()).toBe('text');
+  });
+
   test('is labelled by its summary only while one is shown', async () => {
     await renderEditor(authorField, { 'author.name': 'Melvin' });
 

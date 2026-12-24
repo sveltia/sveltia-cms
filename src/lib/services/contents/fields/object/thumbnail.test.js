@@ -468,6 +468,42 @@ describe('getDraftObjectThumbnail()', () => {
     );
   });
 
+  test('leaves out a subfield hidden by its condition', () => {
+    const draft = /** @type {any} */ ({
+      collectionName: 'posts',
+      collection: { _i18n: { defaultLocale: 'en' } },
+      fields: [
+        {
+          name: 'hero',
+          widget: 'object',
+          fields: [
+            { name: 'kind', widget: 'string' },
+            { name: 'image', widget: 'image', condition: { field: 'kind', eq: 'photo' } },
+          ],
+        },
+      ],
+      originalEntry: {},
+      files: {},
+      currentValues: { en: { 'hero.kind': 'text', 'hero.image': '/uploads/photo.png' } },
+    });
+
+    const args = {
+      draft,
+      thumbnailFieldName: 'image',
+      keyPath: 'hero',
+      typedKeyPath: 'hero',
+      locale: 'en',
+    };
+
+    expect(getDraftObjectThumbnail({ ...args, valueMap: draft.currentValues.en })).toBeUndefined();
+
+    draft.currentValues.en['hero.kind'] = 'photo';
+
+    expect(getDraftObjectThumbnail({ ...args, valueMap: draft.currentValues.en })).toEqual({
+      asset: imageAsset,
+    });
+  });
+
   test('finds nothing without a draft', () => {
     expect(
       getDraftObjectThumbnail({

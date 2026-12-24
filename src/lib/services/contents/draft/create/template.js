@@ -259,6 +259,8 @@ export const applyEntryTemplate = ({
               getListItemKeyPaths(keyPath).some(
                 ({ listKeyPath, itemKeyPath }) =>
                   isAlignedList(getFieldArgs, values, listKeyPath) &&
+                  // A primitive item is a value of its own, not an object with keys under it
+                  !Object.hasOwn(defaultContent, itemKeyPath) &&
                   !hasObject(defaultContent, itemKeyPath),
               ))))
       ) {

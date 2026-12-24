@@ -6,6 +6,7 @@ import { getCollection } from '$lib/services/contents/collection';
 import { getEntryFoldersByPath } from '$lib/services/contents/folders';
 import {
   getAssetCollectionNames,
+  getExternallyReviewedChanges,
   getPullRequestMenuURL,
   isExternalReviewCollection,
   isReviewedExternally,
@@ -212,5 +213,43 @@ describe('getPullRequestMenuURL()', () => {
     expect(getPullRequestMenuURL(createEntry('pages'), true)).toBe(url);
     expect(getPullRequestMenuURL(createEntry('posts', { url: undefined }), true)).toBeUndefined();
     expect(getPullRequestMenuURL(createEntry('posts', { closed: true }), true)).toBeUndefined();
+  });
+});
+
+describe('getExternallyReviewedChanges()', () => {
+  beforeEach(() => {
+    vi.mocked(getEntryFoldersByPath).mockImplementation(
+      (path) => /** @type {any} */ ([{ collectionName: path.split('/')[0] }]),
+    );
+  });
+
+  /**
+   * Check the given changes to an entry of the `pages` collection.
+   * @param {any[]} changes Changes.
+   * @returns {string[]} Collection names.
+   */
+  const check = (changes) =>
+    getExternallyReviewedChanges({ changes, ownName: 'pages', ownPaths: ['posts/own.md'] });
+
+  test('lists each externally reviewed collection once, leaving out the own files', () => {
+    expect(
+      check([
+        { action: 'update', path: 'posts/own.md' },
+        { action: 'update', path: 'posts/a.md' },
+        { action: 'delete', path: 'posts/b.md' },
+        { action: 'update', path: 'tags/c.md' },
+      ]),
+    ).toEqual(['posts']);
+  });
+
+  test('includes the path a file is moved from', () => {
+    expect(check([{ action: 'move', path: 'tags/a.md', previousPath: 'posts/a.md' }])).toEqual([
+      'posts',
+    ]);
+  });
+
+  test('finds nothing in the own files or unreviewed collections', () => {
+    expect(check([{ action: 'update', path: 'posts/own.md' }])).toEqual([]);
+    expect(check([{ action: 'update', path: 'tags/a.md' }])).toEqual([]);
   });
 });

@@ -1829,8 +1829,8 @@ template_name: テンプレート名
 enter_template_name: テンプレートの名前を入力してください。
 # Note shown when a template with the entered name exists
 template_replace_note: この名前のテンプレートはすでに存在します。差し替えられます。
-# Note shown when some files of the entry can’t be part of the template
-template_assets_note: 未保存のファイルや、このエントリーにのみ属するファイルは含まれません。
+# Note shown when some files or related entries of the entry can’t be part of the template
+template_assets_note: 未保存のファイルや、このエントリーにのみ属するファイル、未保存のエントリーへの参照は含まれません。
 # Toast shown after an entry has been saved as a template
 template_saved: テンプレートを保存しました。
 # Error shown when a template couldn’t be saved
@@ -3889,6 +3889,10 @@ workflow:
   fork_entry_locked: このエントリーは「{$fork}」から作成された貢献者のプルリクエストに含まれています。貢献者がメンテナーによる編集を許可していないため、ここでは閲覧のみ可能です。
   fork_not_editable: 貢献者がこのプルリクエストのメンテナーによる編集を許可していません。
   fork_entry_gone: 貢献者のプルリクエストがすでに閉じられているため、変更を保存できません。
+  # Error shown in the save error dialog when Save and Publish would also change entries or files of
+  # collections whose changes have to be reviewed on the Git service. `{$collections}` is one
+  # collection name or a list of them
+  publish_changes_reviewed_externally: この変更は「{$collections}」コレクションのエントリーやファイルも更新します。これらは {$service} でのレビューが必要なため、すぐには公開できません。代わりにエントリーをレビュー用に保存してください。
   # Error shown in the save error dialog when an entry can’t be saved for review, because a request
   # the CMS doesn’t show is already open from the branch the entry would be saved to. `{$number}` is
   # the request number, e.g. `#12` on GitHub or `!12` on GitLab. Keep the wording free of Git jargon

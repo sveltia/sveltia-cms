@@ -2,6 +2,7 @@ import { truncate } from '@sveltia/utils/string';
 import equal from 'fast-deep-equal';
 
 import { lockedBranch } from '$lib/services/backends/branch-access';
+import { tryCheckForRemoteChanges } from '$lib/services/backends/remote-check';
 import { saveChanges } from '$lib/services/backends/save';
 import { slugify } from '$lib/services/common/slug';
 import { isReadonly } from '$lib/services/config/readonly';
@@ -24,7 +25,7 @@ import { isContributorRestricted } from '$lib/services/workflow/write-access';
  * } from '$lib/types/private';
  */
 
-export { hasUnsavableTemplateAssets } from '$lib/services/contents/templates/content';
+export { hasUnsavableTemplateReferences } from '$lib/services/contents/templates/content';
 
 /**
  * Maximum number of characters in a template ID, which keeps the file name within the limit of any
@@ -178,7 +179,8 @@ const updateTemplateFile = async ({ path, sha, text }, update) => {
 
 /**
  * Save the entry open in the editor as a template. A template with the same label is replaced,
- * keeping its ID, description and any property the CMS doesn’t know.
+ * keeping its ID, description and any property the CMS doesn’t know. One that someone else has
+ * added since the site data was loaded isn’t, as the user hasn’t been told it would be.
  * @param {object} args Arguments.
  * @param {EntryDraft} args.draft Entry draft.
  * @param {string} args.label Template label.
@@ -187,9 +189,21 @@ const updateTemplateFile = async ({ path, sha, text }, update) => {
 export const saveEntryTemplate = async ({ draft, label }) => {
   const { collectionName } = draft;
   const trimmed = trimLabel(label);
-  const existing = findEntryTemplateByLabel(collectionName, trimmed);
+  // Looked up before the check too, as that’s what the user has been told about
+  const known = findEntryTemplateByLabel(collectionName, trimmed);
   // Parsed and written as JSON, so it compares equal with the data of an unchanged file
   const content = JSON.parse(JSON.stringify(getTemplateContent(draft)));
+
+  // Bring the template files up to date first, so a colleague’s commit isn’t reverted with the file
+  // as it was when the site data was loaded
+  await tryCheckForRemoteChanges();
+
+  const existing = findEntryTemplateByLabel(collectionName, trimmed);
+
+  if (existing && !known) {
+    // The dialog now notes that the template is replaced, so the user can try again
+    throw new Error(`An entry template labeled “${trimmed}” has just been added.`);
+  }
 
   if (existing) {
     await updateTemplateFile(getTemplateFile(existing), (data) => ({
@@ -224,6 +238,9 @@ export const renameEntryTemplate = async ({ template, label }) => {
     return;
   }
 
+  // See `saveEntryTemplate()`
+  await tryCheckForRemoteChanges();
+  // Throws if the template has been deleted meanwhile, so it isn’t brought back
   await updateTemplateFile(getTemplateFile(template), (data) => ({ ...data, label: trimmed }));
 };
 
@@ -233,6 +250,9 @@ export const renameEntryTemplate = async ({ template, label }) => {
  * @returns {Promise<void>}
  */
 export const deleteEntryTemplate = async (template) => {
+  // See `saveEntryTemplate()`
+  await tryCheckForRemoteChanges();
+
   const { path, sha } = getTemplateFile(template);
 
   await commitTemplateChanges([{ action: 'delete', path, previousSha: sha }], 'deleteTemplate');

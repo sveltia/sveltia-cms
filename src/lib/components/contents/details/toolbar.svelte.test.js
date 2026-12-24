@@ -70,7 +70,7 @@ vi.mock('$lib/services/contents/draft/create/duplicate', () => ({ duplicateDraft
 vi.mock('$lib/services/contents/templates/save', () => ({
   canManageEntryTemplates: vi.fn(() => false),
   findEntryTemplateByLabel: vi.fn(),
-  hasUnsavableTemplateAssets: vi.fn(() => false),
+  hasUnsavableTemplateReferences: vi.fn(() => false),
   saveEntryTemplate: vi.fn(),
 }));
 vi.mock('$lib/services/deployments/poll', () => ({

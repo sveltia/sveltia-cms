@@ -1,4 +1,5 @@
-import { checkForRemoteChanges, MIN_CHECK_GAP } from '$lib/services/backends/refresh';
+import { MIN_CHECK_GAP } from '$lib/services/backends/refresh';
+import { tryCheckForRemoteChanges } from '$lib/services/backends/remote-check';
 import { isDraftModified } from '$lib/services/contents/draft';
 import { cancelBackup } from '$lib/services/contents/draft/backup';
 import { getBackupSlug } from '$lib/services/contents/draft/backup/keys';
@@ -61,12 +62,7 @@ export const refreshOpenedDraft = async (entryDraft) => {
     return;
   }
 
-  try {
-    await checkForRemoteChanges({ maxAge: MIN_CHECK_GAP });
-  } catch (ex) {
-    // eslint-disable-next-line no-console
-    console.error('Failed to check the repository for changes.', ex);
-
+  if (!(await tryCheckForRemoteChanges({ maxAge: MIN_CHECK_GAP }))) {
     return;
   }
 

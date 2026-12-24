@@ -1,7 +1,7 @@
 import equal from 'fast-deep-equal';
 
 import { createStaleCheck, repositoryHead } from '$lib/services/backends/git/shared/head';
-import { checkForRemoteChanges } from '$lib/services/backends/refresh';
+import { tryCheckForRemoteChanges } from '$lib/services/backends/remote-check';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { runConcurrently } from '$lib/services/utils/scheduling';
 import {
@@ -296,12 +296,7 @@ const reload = async (workflow) => {
     setBranches.some((branch) => !allRequests.some((r) => r.branch === branch)) ||
     hasGoneAssetRequest(pullRequests, requestsBefore)
   ) {
-    try {
-      await checkForRemoteChanges();
-    } catch (ex) {
-      // eslint-disable-next-line no-console
-      console.error('Failed to check the repository for changes.', ex);
-    }
+    await tryCheckForRemoteChanges();
 
     if (isStale()) {
       return false;

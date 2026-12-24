@@ -151,10 +151,12 @@ export const toUpstreamBranchName = (branch, fork) => {
  * inserted, so the sites of a monorepo don’t share a branch for collections of the same name, nor
  * list each other’s unpublished entries.
  * @param {string} [mark] Reserved mark the base branch segment starts with.
+ * @param {RepositoryPath} [fork] Fork whose path goes in the prefix. Default: the signed-in
+ * contributor’s fork with Open Authoring.
  * @returns {string} Branch name prefix, e.g. `cms/`, `cms/contributor/repo/` or
  * `cms/apps/blog/`.
  */
-const getBranchPrefix = (mark) => joinPrefix(getRootDir(), undefined, mark);
+const getBranchPrefix = (mark, fork) => joinPrefix(getRootDir(), fork, mark);
 
 /**
  * Get the prefix shared by every Editorial Workflow branch the CMS may have to read, which leaves
@@ -365,12 +367,14 @@ export const isEntryBranch = ({ branch, collectionName, slug }) => {
 /**
  * Get the branch name of the change set with the given ID.
  * @param {string} id Change set ID.
+ * @param {RepositoryPath} [fork] Fork holding the set. Default: the signed-in contributor’s fork
+ * with Open Authoring.
  * @returns {string} Branch name, e.g. `cms/=changes/spring-launch-3f2a9c`.
  */
-export const getChangeSetBranchName = (id) => {
+export const getChangeSetBranchName = (id, fork) => {
   const mark = LEGACY_CHANGE_SET_ID_REGEX.test(id) ? LEGACY_RESERVED_MARK : RESERVED_MARK;
 
-  return `${getBranchPrefix(mark)}${mark}changes/${encodeSlug(id)}`;
+  return `${getBranchPrefix(mark, fork)}${mark}changes/${encodeSlug(id)}`;
 };
 
 /**
