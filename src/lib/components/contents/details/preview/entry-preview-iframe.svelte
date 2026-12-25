@@ -21,6 +21,10 @@
     rememberSelection,
   } from '$lib/services/contents/editor/fields';
   import { buildPreviewFrameHTML } from '$lib/services/contents/editor/preview-frame';
+  import {
+    getPreviewFrameFieldStyles,
+    observeComponentStyles,
+  } from '$lib/services/contents/editor/preview-frame-styles';
   import { getCanonicalLocale, getDirection } from '$lib/services/contents/i18n';
 
   /**
@@ -88,12 +92,15 @@
    * field previews rendered by `children` read it from there.
    */
   const mountPlaceholder = () => {
-    const target = iframe?.contentDocument?.body;
+    const contentDocument = iframe?.contentDocument;
+    const target = contentDocument?.body;
 
     /* v8 ignore next 3 -- the frame has just loaded, so it’s there */
-    if (!target) {
+    if (!contentDocument || !target) {
       return;
     }
+
+    observeComponentStyles(contentDocument);
 
     placeholder = mount(Placeholder, {
       target,
@@ -192,7 +199,17 @@
     }
 
     const mountComponent = reactComponent ? mountReactComponent : mountPlaceholder;
-    const html = buildPreviewFrameHTML({ lang, dir, styleURLs, origin: window.location.origin });
+
+    const html = buildPreviewFrameHTML({
+      lang,
+      dir,
+      styleURLs,
+      // A custom preview template looks the way its author has made it, including any built-in
+      // field preview in it, so nothing is added there
+      fieldStyles: reactComponent ? undefined : getPreviewFrameFieldStyles(),
+      origin: window.location.origin,
+    });
+
     const blobURL = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
 
     /**

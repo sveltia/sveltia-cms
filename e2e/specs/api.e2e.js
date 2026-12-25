@@ -832,6 +832,122 @@ test.describe('CMS.registerPreviewStyle()', () => {
   });
 });
 
+test.describe('CMS.registerPreviewStyle() and the built-in field previews', () => {
+  test.use({
+    config: {
+      ...BASE_CONFIG,
+      collections: [
+        {
+          ...BASE_CONFIG.collections[0],
+          fields: [
+            { name: 'title', label: 'Title' },
+            {
+              name: 'author',
+              label: 'Author',
+              widget: 'object',
+              fields: [{ name: 'name', label: 'Name' }],
+            },
+            {
+              name: 'links',
+              label: 'Links',
+              widget: 'list',
+              types: [{ name: 'page', label: 'Page', fields: [{ name: 'url', label: 'URL' }] }],
+            },
+            { name: 'meta', label: 'Meta', widget: 'keyvalue' },
+          ],
+        },
+      ],
+    },
+  });
+
+  /**
+   * Open an entry with the given preview style.
+   * @param {object} args Arguments.
+   * @param {import('../fixtures/test.js').CMS} args.cms CMS.
+   * @param {Page} args.page Page.
+   * @param {string} args.css CSS code to register.
+   * @returns {Promise<import('@playwright/test').FrameLocator>} Preview frame.
+   */
+  const openStyledEntry = async ({ cms, page, css }) => {
+    await addScripts(page, {
+      after: `CMS.registerPreviewStyle(${JSON.stringify(css)}, { raw: true });`,
+    });
+    await cms.open();
+    await cms.seed({
+      'content/posts/styled.md': [
+        '---',
+        'title: Styled',
+        'author:',
+        '  name: Melvin',
+        'links:',
+        '  - type: page',
+        '    url: about',
+        'meta:',
+        '  color: red',
+        '---',
+        '',
+      ].join('\n'),
+    });
+    await cms.signIn();
+    await page.getByRole('row', { name: /Styled/ }).click();
+
+    return page.getByRole('group', { name: 'Preview Content' }).frameLocator('iframe');
+  };
+
+  test('keeps their look in the frame, in the colors of the site', async ({ cms, page }) => {
+    // The site has a light design whatever the theme of the CMS is
+    await page.emulateMedia({ colorScheme: 'dark' });
+
+    const frame = await openStyledEntry({ cms, page, css: 'body { color: rgb(0, 0, 0); }' });
+    const title = frame.locator('[data-key-path="title"]');
+    const box = frame.locator('[data-key-path="author"] .subsection');
+    const header = frame.locator('[data-key-path="links"] .header');
+    const table = frame.locator('[data-key-path="meta"] table');
+
+    await expect(title.locator('p')).toHaveCSS('font-size', '25px');
+    await expect(title.locator('p')).toHaveCSS('font-weight', '700');
+    await expect(title.locator('h4')).toHaveCSS('font-size', '13px');
+    await expect(title.locator('h4')).toHaveCSS('color', 'color(srgb 0 0 0 / 0.75)');
+    await expect(box).toHaveCSS('border-top-width', '2px');
+    await expect(box).toHaveCSS('border-top-style', 'solid');
+    await expect(box).toHaveCSS('border-top-color', 'color(srgb 0 0 0 / 0.2)');
+    await expect(box).toHaveCSS('border-top-left-radius', '4px');
+    await expect(header).toHaveCSS('font-size', '13px');
+    await expect(header).toHaveCSS('background-color', /^color\(srgb 0 0 0 \/ 0\.15/);
+    await expect(table.locator('td').first()).toHaveCSS('padding-left', '8px');
+    await expect(table.locator('td').first()).toHaveCSS('border-top-width', '1px');
+    await expect(table.locator('th').first()).toHaveCSS('font-weight', '400');
+  });
+
+  test('lets the site override them with simple rules', async ({ cms, page }) => {
+    const frame = await openStyledEntry({
+      cms,
+      page,
+      css: `
+        h4 { color: rgb(200, 0, 0); font-size: 20px; }
+        p { font-weight: 300; }
+        [data-key-path='title'] p { font-size: 40px; }
+        div { border: 5px dotted rgb(0, 0, 200); border-radius: 0; }
+        @layer site { td { padding: 20px; } }
+        th { background-color: rgb(0, 200, 0); }
+      `,
+    });
+
+    const title = frame.locator('[data-key-path="title"]');
+    const box = frame.locator('[data-key-path="author"] .subsection');
+    const table = frame.locator('[data-key-path="meta"] table');
+
+    await expect(title.locator('h4')).toHaveCSS('color', 'rgb(200, 0, 0)');
+    await expect(title.locator('h4')).toHaveCSS('font-size', '20px');
+    await expect(title.locator('p')).toHaveCSS('font-weight', '300');
+    await expect(title.locator('p')).toHaveCSS('font-size', '40px');
+    await expect(box).toHaveCSS('border-top', '5px dotted rgb(0, 0, 200)');
+    await expect(box).toHaveCSS('border-top-left-radius', '0px');
+    await expect(table.locator('td').first()).toHaveCSS('padding-left', '20px');
+    await expect(table.locator('th').first()).toHaveCSS('background-color', 'rgb(0, 200, 0)');
+  });
+});
+
 test.describe('CMS.registerPreviewStyle() with a collection or file', () => {
   test.use({
     config: {

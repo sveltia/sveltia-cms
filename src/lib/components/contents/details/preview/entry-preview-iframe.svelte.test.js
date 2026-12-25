@@ -63,6 +63,53 @@ describe('EntryPreviewIframe', () => {
     ).toEqual(['https://example.com/a.css', 'https://example.com/b.css']);
   });
 
+  test('adds the styles for the field previews, but not for a React component', async () => {
+    const styleURLs = ['https://example.com/a.css'];
+
+    const { container } = await renderWithDraft(EntryPreviewIframe, {
+      draft: createMockDraft(),
+      props: { locale: 'en', styleURLs, children },
+    });
+
+    /**
+     * Get a color token in the frame.
+     * @param {HTMLElement} root Element holding the frame.
+     * @returns {string} Value.
+     */
+    const getToken = (root) => {
+      const doc = /** @type {Document} */ (getDocument(root));
+      const { defaultView } = /** @type {{ defaultView: Window }} */ (doc);
+
+      return defaultView
+        .getComputedStyle(doc.documentElement)
+        .getPropertyValue('--sui-color-text-secondary');
+    };
+
+    await expect
+      .poll(() => getDocument(container)?.querySelector('.preview-content')?.textContent)
+      .toBe('Hello');
+    expect(getToken(container)).toContain('currentColor');
+
+    const { container: templateContainer } = await renderWithDraft(EntryPreviewIframe, {
+      draft: createMockDraft(),
+      props: {
+        locale: 'en',
+        styleURLs,
+        /**
+         * A component.
+         * @returns {any} React element.
+         */
+        reactComponent: () => createElement('p', { className: 'greeting' }, 'Hello'),
+        reactProps: {},
+      },
+    });
+
+    await expect
+      .poll(() => getDocument(templateContainer)?.querySelector('.greeting')?.textContent)
+      .toBe('Hello');
+    expect(getToken(templateContainer)).toBe('');
+  });
+
   test('reports the frame once its content has been mounted', async () => {
     const onLoad = vi.fn();
 

@@ -4,8 +4,8 @@ import { customPreviewTemplateRegistry } from '$lib/services/api/registries';
 import {
   buildPreviewFrameHTML,
   getPreviewTemplate,
-  PREVIEW_FRAME_HINT_STYLES,
 } from '$lib/services/contents/editor/preview-frame';
+import { PREVIEW_FRAME_HINT_STYLES } from '$lib/services/contents/editor/preview-frame-styles';
 
 afterEach(() => {
   customPreviewTemplateRegistry.clear();
@@ -56,6 +56,15 @@ describe('buildPreviewFrameHTML()', () => {
       ':where([data-key-path]) {\n  transition: background-color 200ms;',
     );
     expect(PREVIEW_FRAME_HINT_STYLES).toContain(':where([data-key-path]:focus-visible)');
+  });
+
+  test('adds the styles for the field previews before the stylesheets when given', () => {
+    const args = { styleURLs: ['/a.css'], origin: 'http://localhost' };
+    const html = buildPreviewFrameHTML({ ...args, fieldStyles: '@layer a { p { margin: 0; } }' });
+
+    expect(html).toContain('<style>@layer a { p { margin: 0; } }</style>');
+    expect(html.indexOf('@layer a')).toBeLessThan(html.indexOf('<link'));
+    expect(buildPreviewFrameHTML(args).match(/<style>/g)).toHaveLength(1);
   });
 
   test('leaves out the language and direction when not given', () => {
