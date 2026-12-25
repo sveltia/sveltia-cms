@@ -2,7 +2,7 @@ import { expectNoViolations } from '../../fixtures/axe.js';
 import { MONOLINGUAL_CONFIG, MONOLINGUAL_FILES } from '../../fixtures/configs/monolingual.js';
 import { createPNG } from '../../fixtures/files.js';
 import { expect, test } from '../../fixtures/test.js';
-import { openCollection, openEntry } from '../../fixtures/ui.js';
+import { getSearchResults, openCollection, openEntry } from '../../fixtures/ui.js';
 import { getBottomNavigation, PHONE, signIn } from '../mobile/helpers.js';
 
 /**
@@ -69,9 +69,7 @@ const openAccountDialog = async (cms, page, name) => {
 
       test('has no violations in the search results', async ({ page }) => {
         await page.getByRole('searchbox', { name: 'Search for contents…' }).fill('First');
-        await expect(
-          page.getByRole('main').getByRole('grid', { name: 'Entries' }).getByRole('row'),
-        ).toHaveText([/Posts.*First Light/]);
+        await expect(getSearchResults(page)).toHaveText([/Posts.*First Light/]);
         await expectNoViolations(page);
       });
 

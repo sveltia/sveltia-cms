@@ -1279,6 +1279,10 @@ back_to_parent_folder: Back to Parent Folder
 search_results: Search Results
 search_in: Search In
 all_contents: All Contents
+# Heading of the search results outside the collection the search has started from
+other_collections: Other Collections
+# Heading of the search results outside the asset folder the search has started from
+other_folders: Other Folders
 search_all_contents: Search All Contents
 search_all_assets: Search All Assets
 searching_in_x: Searching in {$target}.

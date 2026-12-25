@@ -3,6 +3,7 @@ import { createPNG } from '../../fixtures/files.js';
 import { expect, test } from '../../fixtures/test.js';
 import {
   chooseFiles,
+  getSearchResults,
   listedAssets,
   openEntry,
   openFolder,
@@ -167,7 +168,7 @@ test('shows the credit and source of an asset, and finds it by its credit', asyn
 
   await page.getByRole('searchbox', { name: 'Search for assets…' }).fill('jane');
 
-  const results = page.getByRole('main').getByRole('grid', { name: 'Assets' }).getByRole('row');
+  const results = getSearchResults(page, 'Assets');
 
   await expect(results).toHaveCount(1);
   await expect(results.first()).toHaveAccessibleName(/sunset\.png Photo by Jane/);
@@ -312,7 +313,7 @@ test.describe('with tags', () => {
 
     await page.getByRole('searchbox', { name: 'Search for assets…' }).fill('sky');
 
-    const results = page.getByRole('main').getByRole('grid', { name: 'Assets' }).getByRole('row');
+    const results = getSearchResults(page, 'Assets');
 
     await expect(results).toHaveCount(1);
     await expect(results.first()).toHaveAccessibleName(/sunset\.png sky$/);
@@ -416,7 +417,7 @@ test.describe('with custom properties', () => {
 
     await page.getByRole('searchbox', { name: 'Search for assets…' }).fill('okinawa');
 
-    const results = page.getByRole('main').getByRole('grid', { name: 'Assets' }).getByRole('row');
+    const results = getSearchResults(page, 'Assets');
 
     await expect(results).toHaveCount(1);
     await expect(results.first()).toHaveAccessibleName(/sunset\.png Okinawa$/);

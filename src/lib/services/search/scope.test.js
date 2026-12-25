@@ -13,7 +13,7 @@ import { searchMode, searchScope } from '$lib/services/search';
 import {
   ALL_SCOPE_KEY,
   findSearchScopeOption,
-  getDefaultSearchScope,
+  getSearchOriginScope,
   getSearchScopeOptions,
   searchScopeOptions,
   selectedSearchScopeOption,
@@ -125,34 +125,34 @@ describe('selectedSearchScopeOption', () => {
   });
 });
 
-describe('getDefaultSearchScope', () => {
+describe('getSearchOriginScope', () => {
   test('takes the selected collection', () => {
     selectedCollection.current = /** @type {any} */ ({ name: 'pages' });
-    expect(getDefaultSearchScope('contents')).toEqual({ collectionName: 'pages' });
+    expect(getSearchOriginScope('contents')).toEqual({ collectionName: 'pages' });
   });
 
   test('takes all contents without a selected collection', () => {
-    expect(getDefaultSearchScope('contents')).toEqual({});
+    expect(getSearchOriginScope('contents')).toEqual({});
   });
 
   test('takes the selected asset folder', () => {
     selectedAssetFolder.current = pages;
-    expect(getDefaultSearchScope('assets')).toEqual({ folderPath: 'static/shared', folder: pages });
+    expect(getSearchOriginScope('assets')).toEqual({ folderPath: 'static/shared', folder: pages });
   });
 
   test('takes all assets for All Assets or an external location', () => {
-    expect(getDefaultSearchScope('assets')).toEqual({});
+    expect(getSearchOriginScope('assets')).toEqual({});
 
     selectedAssetFolder.current = allFolder;
-    expect(getDefaultSearchScope('assets')).toEqual({});
+    expect(getSearchOriginScope('assets')).toEqual({});
 
     selectedAssetFolder.current = pages;
     selectedCloudService.current = /** @type {any} */ ({});
-    expect(getDefaultSearchScope('assets')).toEqual({});
+    expect(getSearchOriginScope('assets')).toEqual({});
   });
 
   test('takes all assets if there is no folder at all', () => {
     vi.mocked(getListedAssetFolders).mockReturnValue([]);
-    expect(getDefaultSearchScope('assets')).toEqual({});
+    expect(getSearchOriginScope('assets')).toEqual({});
   });
 });

@@ -1281,6 +1281,10 @@ search_results: Search Results
 search_in: Search In
 # Dropdown option to search every collection
 all_contents: All Contents
+# Heading of the search results outside the collection the search has started from
+other_collections: Other Collections
+# Heading of the search results outside the asset folder the search has started from
+other_folders: Other Folders
 # Buttons shown when nothing matches in the collection or folder being searched
 search_all_contents: Search All Contents
 search_all_assets: Search All Assets

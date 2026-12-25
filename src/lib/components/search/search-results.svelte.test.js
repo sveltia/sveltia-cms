@@ -3,7 +3,7 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import { announcedPageStatus } from '$lib/services/app/navigation';
-import { searchMode, searchScope, searchTerms } from '$lib/services/search';
+import { searchMode, searchOrigin, searchScope, searchTerms } from '$lib/services/search';
 import { env } from '$lib/services/user/env.svelte';
 import {
   createMockAsset,
@@ -23,6 +23,7 @@ describe('SearchResults', () => {
   beforeEach(() => {
     env.isSmallScreen = false;
     searchScope.current = {};
+    searchOrigin.current = { scope: {} };
     window.location.hash = '#/search/hello';
     setEntries([
       createMockEntry({ slug: 'hello-world', content: { _default: { title: 'Hello, world!' } } }),
@@ -111,6 +112,51 @@ describe('SearchResults', () => {
     await expect.poll(() => searchScope.current).toEqual({});
     expect(window.location.hash).toBe('#/search/nothing');
     await expect.element(select).toMatchTextContent('All Contents');
+  });
+
+  test('lists the results of the collection the search started from first', async () => {
+    searchMode.current = 'contents';
+    searchTerms.current = 'hello';
+    searchOrigin.current = { scope: { collectionName: 'posts' } };
+
+    await render(SearchResults, {});
+
+    const grid = page.getByRole('grid', { name: 'Entries' });
+    const group = grid.getByRole('rowgroup', { name: '\u2068Posts\u2069 Collection' });
+
+    await expect.element(group).toMatchTextContent('Hello, world!');
+    // There is no other result, so no other group
+    expect(grid.getByRole('rowgroup').elements()).toHaveLength(1);
+    await expect.element(grid).toHaveAttribute('aria-rowcount', '1');
+  });
+
+  test('ignores an origin left by a search of the other type', async () => {
+    searchMode.current = 'assets';
+    searchTerms.current = 'photo';
+    setAssets([createMockAsset({ name: 'photo.png' })]);
+    searchOrigin.current = { scope: { collectionName: 'posts' } };
+
+    await render(SearchResults, {});
+
+    const grid = page.getByRole('grid', { name: 'Assets' });
+
+    await expect.element(grid).toHaveAttribute('aria-rowcount', '1');
+    expect(grid.getByRole('columnheader').elements()).toHaveLength(0);
+  });
+
+  test('lists the assets outside the folder the search started from separately', async () => {
+    searchMode.current = 'assets';
+    searchTerms.current = 'photo';
+    setAssets([createMockAsset({ name: 'photo.png' })]);
+    searchOrigin.current = { scope: { folderPath: 'static/uploads' } };
+
+    await render(SearchResults, {});
+
+    const grid = page.getByRole('grid', { name: 'Assets' });
+
+    await expect
+      .element(grid.getByRole('rowgroup', { name: 'Global Assets' }))
+      .toMatchTextContent('photo.png');
   });
 
   test('offers to search all assets when a folder has no match', async () => {

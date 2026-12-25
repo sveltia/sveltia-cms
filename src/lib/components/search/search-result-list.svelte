@@ -1,11 +1,11 @@
 <!--
   @component
-  List of search results, shared by entries and assets: a grid of the matching items, or an empty
-  state when nothing matches the search terms.
+  List of search results, shared by entries and assets: a grid of the matching items, which can be
+  in collapsible groups, or an empty state when nothing matches the search terms.
 -->
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Button, EmptyState, Group, InfiniteScroll } from '@sveltia/ui';
+  import { Button, EmptyState, GridBody, Group, InfiniteScroll } from '@sveltia/ui';
 
   import ListingGrid from '$lib/components/common/listing-grid.svelte';
   import { announcedPageStatus } from '$lib/services/app/navigation';
@@ -15,11 +15,13 @@
 
   /**
    * @import { Snippet } from 'svelte';
+   * @import { SearchResultGroup } from '$lib/services/search/groups';
    */
 
   /**
    * @typedef {object} Props
-   * @property {any[]} items Matching items.
+   * @property {SearchResultGroup<any>[]} groups Matching items, in groups that have at least one.
+   * @property {number} count Number of matching items. An item can be in more than one group.
    * @property {string} itemKey Property of an item that identifies it in the list.
    * @property {string} label Name of the result type, used as the accessible name of the group
    * and the grid.
@@ -32,8 +34,16 @@
    */
 
   /** @type {Props} */
-  let { items, itemKey, label, emptyMessage, statusMessageKey, renderItem, searchAllLabel } =
-    $props();
+  let {
+    groups,
+    count,
+    itemKey,
+    label,
+    emptyMessage,
+    statusMessageKey,
+    renderItem,
+    searchAllLabel,
+  } = $props();
 
   const scopeKey = $derived(selectedSearchScopeOption.current?.key);
   const scoped = $derived(!!scopeKey && scopeKey !== ALL_SCOPE_KEY);
@@ -44,7 +54,7 @@
     const status = _(statusMessageKey, {
       values: {
         terms: searchTerms.current,
-        count: items.length,
+        count,
       },
     });
 
@@ -57,10 +67,14 @@
 
 <Group ariaLabel={label}>
   <div role="none">
-    {#if items.length}
-      <ListingGrid viewType="list" aria-label={label} aria-rowcount={items.length}>
+    {#if count}
+      <ListingGrid viewType="list" aria-label={label} aria-rowcount={count}>
         {#key `${scopeKey}\n${searchTerms.current}`}
-          <InfiniteScroll {items} {itemKey} {renderItem} />
+          {#each groups as group (group.key)}
+            <GridBody label={group.label} collapsible={!!group.label}>
+              <InfiniteScroll items={group.items} {itemKey} {renderItem} />
+            </GridBody>
+          {/each}
         {/key}
       </ListingGrid>
     {:else if searchTerms.current}

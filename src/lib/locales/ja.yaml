@@ -1252,6 +1252,8 @@ back_to_parent_folder: 親フォルダーへ戻る
 search_results: 検索結果
 search_in: 検索対象
 all_contents: すべてのコンテンツ
+other_collections: その他のコレクション
+other_folders: その他のフォルダー
 search_all_contents: すべてのコンテンツを検索
 search_all_assets: すべてのアセットを検索
 searching_in_x: 検索対象は{$target}です。

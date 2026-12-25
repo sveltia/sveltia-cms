@@ -9,6 +9,7 @@
   import { searchMode, searchTerms } from '$lib/services/search';
   import { assetSearchResults } from '$lib/services/search/assets';
   import { entrySearchResults } from '$lib/services/search/entries';
+  import { assetSearchResultGroups, entrySearchResultGroups } from '$lib/services/search/groups';
   import { searchScopeOptions } from '$lib/services/search/scope';
   import { env } from '$lib/services/user/env.svelte';
 
@@ -34,7 +35,8 @@
   <div role="none" class="results">
     {#if searchMode.current === 'contents'}
       <SearchResultList
-        items={entrySearchResults.current}
+        groups={entrySearchResultGroups.current}
+        count={entrySearchResults.current.length}
         itemKey="id"
         label={_('entries')}
         emptyMessage={_('no_entries_found')}
@@ -48,7 +50,8 @@
     {/if}
     {#if searchMode.current === 'assets'}
       <SearchResultList
-        items={assetSearchResults.current}
+        groups={assetSearchResultGroups.current}
+        count={assetSearchResults.current.length}
         itemKey="path"
         label={_('assets')}
         emptyMessage={_('no_files_found')}
