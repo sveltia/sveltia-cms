@@ -13,6 +13,7 @@ import {
   getWildcardKeyPathPattern,
   hasChildKeyPaths,
   hasKeyPath,
+  isInRemovedObject,
   isKeyPathWithin,
   ITEM_INDEX_SUFFIX_REGEX,
 } from '$lib/services/contents/entry/key-paths';
@@ -200,6 +201,19 @@ describe('getAncestorKeyPaths()', () => {
 
   test('returns nothing for a top-level key path', () => {
     expect(getAncestorKeyPaths('title')).toEqual([]);
+  });
+});
+
+describe('isInRemovedObject()', () => {
+  test('returns whether any ancestor is held as `null`', () => {
+    expect(isInRemovedObject({ seo: null }, 'seo.title')).toBe(true);
+    expect(isInRemovedObject({ 'seo.image': null }, 'seo.image.meta.alt')).toBe(true);
+  });
+
+  test('ignores the value at the key path itself and objects that are there', () => {
+    expect(isInRemovedObject({ seo: null }, 'seo')).toBe(false);
+    expect(isInRemovedObject({ 'seo.title': 'Title' }, 'seo.title')).toBe(false);
+    expect(isInRemovedObject({}, 'seo.title')).toBe(false);
   });
 });
 

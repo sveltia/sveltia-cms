@@ -15,6 +15,7 @@
     Toolbar,
     TruncatedText,
   } from '@sveltia/ui';
+  import { onMount } from 'svelte';
 
   import BackButton from '$lib/components/common/page-toolbar/back-button.svelte';
   import ResetDialog from '$lib/components/contents/details/editor/reset-dialog.svelte';
@@ -99,6 +100,8 @@
   let deleting = $state(false);
   /** Whether the entry is being duplicated, which takes a moment when it has assets to copy. */
   let duplicating = $state(false);
+  /** Aborted once the editor is closed, so a duplicate still being made doesn’t open. */
+  const duplicateController = new AbortController();
   let showTemplateDialog = $state(false);
   /** Whether the entry is being saved as a template, which is committed like any other file. */
   let savingTemplate = $state(false);
@@ -297,6 +300,10 @@
   // background turns the preview link live without the user reloading. The release function is
   // returned synchronously; awaiting anything first would lose the handle and leak the hold
   $effect(() => retainDeployPolling());
+
+  onMount(() => () => {
+    duplicateController.abort();
+  });
 </script>
 
 {#snippet overflowButtons()}
@@ -467,7 +474,9 @@
                 duplicating = true;
 
                 // The URL is updated only once the duplicate is in place
-                const duplicate = await duplicateEntryDraft(entryDraft);
+                const duplicate = await duplicateEntryDraft(entryDraft, {
+                  signal: duplicateController.signal,
+                });
 
                 duplicating = false;
 

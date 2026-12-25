@@ -1,7 +1,11 @@
 import { isObject } from '@sveltia/utils/object';
 import { untrack } from 'svelte';
 
-import { getKeysByPrefix, isKeyPathWithin } from '$lib/services/contents/entry/key-paths';
+import {
+  getAncestorKeyPaths,
+  getKeysByPrefix,
+  isKeyPathWithin,
+} from '$lib/services/contents/entry/key-paths';
 import { flattenKeys, isPlainObject, unflattenMap } from '$lib/services/utils/object';
 
 /**
@@ -148,6 +152,31 @@ const isSameValue = (a, b) =>
   (isPlaceholder(a) &&
     isPlaceholder(b) &&
     ((Array.isArray(a) && Array.isArray(b)) || (isPlainObject(a) && isPlainObject(b))));
+
+/**
+ * Copy the value stored at the given key path along with everything below it.
+ * @param {FlattenedEntryContent} valueMap Flattened entry content.
+ * @param {FieldKeyPath} keyPath Key path of the field.
+ * @returns {FlattenedEntryContent} Clones of the values, keyed by key path. Empty if there is none.
+ */
+export const pickSubtree = (valueMap, keyPath) =>
+  structuredClone(
+    Object.fromEntries(Object.entries(valueMap).filter(([key]) => isKeyPathWithin(key, keyPath))),
+  );
+
+/**
+ * Drop the `null` held by the optional objects the given key path is in, which aren’t added, so a
+ * value can be stored at the key path. The map is modified in place.
+ * @param {FlattenedEntryContent} valueMap Flattened entry content.
+ * @param {FieldKeyPath} keyPath Key path of the field.
+ */
+export const deleteNullAncestors = (valueMap, keyPath) => {
+  getAncestorKeyPaths(keyPath).forEach((ancestor) => {
+    if (valueMap[ancestor] === null) {
+      delete valueMap[ancestor];
+    }
+  });
+};
 
 /**
  * Replace the non-primitive value stored at the given key path. The existing subtree is dropped

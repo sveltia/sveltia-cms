@@ -14,6 +14,7 @@ import {
 import { getSlugOptions, hasLocalizedSlugs } from '$lib/services/contents/collection/slug';
 import { revokeDraftFileURLs, STATIC_DRAFT_KEYS } from '$lib/services/contents/draft';
 import { cancelRestoreCheck, restoreBackupIfNeeded } from '$lib/services/contents/draft/backup';
+import { applyProviderValues } from '$lib/services/contents/draft/create/default-values';
 import { normalizeContentMap } from '$lib/services/contents/draft/create/normalize';
 import { createProxy } from '$lib/services/contents/draft/create/proxy.svelte';
 import {
@@ -43,6 +44,7 @@ import { isPendingDeletion } from '$lib/services/workflow';
  * LocaleExpanderMap,
  * LocaleSlugMap,
  * } from '$lib/types/private';
+ * @import { ProviderValues } from '$lib/services/contents/draft/create/default-value-providers';
  * @import { EditorOptions } from '$lib/types/public';
  */
 
@@ -196,6 +198,8 @@ export const getOriginalPath = ({ collection, originalEntry, initialPath }) => {
  * there are any `dynamicValues` for a new entry.
  * @param {string} [args.newDraftId] ID for the draft of a new entry. Given when the user comes back
  * to a draft started earlier, as its backup is stored under the ID.
+ * @param {ProviderValues} [args.providerValues] Values returned by the default value providers for
+ * a new entry. See `runDefaultValueProviders()`.
  * @returns {EntryDraft} Entry draft.
  */
 export const buildDraft = ({
@@ -211,6 +215,7 @@ export const buildDraft = ({
   isIndexFile = isCollectionIndexFile(collection, originalEntry),
   prefilled = originalEntry.id === undefined && Object.keys(dynamicValues ?? {}).length > 0,
   newDraftId = crypto.randomUUID(),
+  providerValues,
 }) => {
   const collectionName = collection.name;
   const fileName = collectionFile?.name;
@@ -278,6 +283,9 @@ export const buildDraft = ({
     ),
   );
 
+  /** @type {LocaleContentMap | undefined} */
+  let defaultValues;
+
   if (isNew) {
     const fillArgs = {
       contentMap: originalValues,
@@ -287,8 +295,19 @@ export const buildDraft = ({
 
     const template = getNewEntryTemplate({ collection, templateId, isIndexFile });
 
-    if (template) {
-      applyEntryTemplate({ ...fillArgs, template, fields, dynamicValues });
+    const templateValues = template
+      ? applyEntryTemplate({ ...fillArgs, template, fields, dynamicValues })
+      : undefined;
+
+    if (providerValues) {
+      defaultValues = applyProviderValues({
+        ...fillArgs,
+        providerValues,
+        fields,
+        locales: allLocales,
+        templateValues,
+        dynamicValues,
+      });
     }
 
     // Give every UUID field its value up front rather than when its editor is rendered, which may
@@ -355,6 +374,8 @@ export const buildDraft = ({
       prefilled,
       // Kept so the same template is used when the draft is opened again from its backup
       ...(isNew && templateId !== undefined ? { templateId } : {}),
+      // Kept for enabling a locale and restoring a default value
+      ...(defaultValues ? { defaultValues } : {}),
     },
     STATIC_DRAFT_KEYS,
   );
@@ -394,6 +415,7 @@ export const buildDraft = ({
  * @param {boolean} [args.prefilled] Whether the entry was opened with values given in the URL. See
  * {@link buildDraft}.
  * @param {string} [args.newDraftId] ID for the draft of a new entry. See {@link buildDraft}.
+ * @param {ProviderValues} [args.providerValues] See {@link buildDraft}.
  * @param {boolean} [args.restoreConfirmed] Whether to restore the backup of the draft, if any,
  * without asking, because the user has opened it from a list of drafts.
  * @returns {EntryDraft} Created draft.

@@ -5,6 +5,7 @@ import { getCollection } from '$lib/services/contents/collection';
 import { isDraftModified } from '$lib/services/contents/draft';
 import { restoreBackup } from '$lib/services/contents/draft/backup/restore';
 import { buildDraft } from '$lib/services/contents/draft/create';
+import { runDefaultValueProviders } from '$lib/services/contents/draft/create/default-value-providers';
 import { getReferencedPendingEntrySet } from '$lib/services/contents/draft/pending-entries';
 import { compareEntries } from '$lib/services/contents/draft/save/conflict';
 import { getField } from '$lib/services/contents/entry/fields';
@@ -77,6 +78,10 @@ vi.mock('$lib/services/contents/draft/backup/restore', () => ({
 
 vi.mock('$lib/services/contents/draft/create', () => ({
   buildDraft: vi.fn(() => ({ id: 'built' })),
+}));
+
+vi.mock('$lib/services/contents/draft/create/default-value-providers', () => ({
+  runDefaultValueProviders: vi.fn(),
 }));
 
 vi.mock('$lib/services/contents/entry/summary', () => ({
@@ -700,6 +705,22 @@ describe('buildQuickAddDraft', () => {
   beforeEach(() => {
     allEntries.current = [];
     vi.mocked(compareEntries).mockReturnValue(undefined);
+  });
+
+  it('gives a new entry the values of the default value providers', async () => {
+    const { signal } = new AbortController();
+    const providerValues = { _default: { title: 'P' } };
+
+    vi.mocked(runDefaultValueProviders).mockResolvedValueOnce(providerValues);
+
+    await buildQuickAddDraft({
+      collection,
+      parentDraft: /** @type {EntryDraft} */ (createParentDraft()),
+      signal,
+    });
+
+    expect(runDefaultValueProviders).toHaveBeenCalledWith({ collection, signal });
+    expect(buildDraft).toHaveBeenLastCalledWith({ collection, initialPath: '', providerValues });
   });
 
   it('builds a new entry at the root of the collection folder', async () => {

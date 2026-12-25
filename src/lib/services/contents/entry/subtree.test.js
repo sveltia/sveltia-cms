@@ -1,11 +1,13 @@
 import { describe, expect, test, vi } from 'vitest';
 
 import {
+  deleteNullAncestors,
   deleteSubtree,
   getMemoizedSubtree,
   getSubtree,
   getSubtreeEntries,
   isPlaceholder,
+  pickSubtree,
   setSubtree,
 } from '$lib/services/contents/entry/subtree';
 
@@ -277,5 +279,26 @@ describe('setSubtree() with the value already stored', () => {
   test('should add the placeholder a loaded entry doesn’t have', () => {
     expect(isWritten({ 'geo.x': 1 }, { x: 1 })).toBe(true);
     expect(isWritten({ geo: {}, 'geo.x': 1 }, { x: 1 })).toBe(false);
+  });
+});
+
+describe('pickSubtree()', () => {
+  test('should copy the value and everything below it', () => {
+    const items = {};
+    const valueMap = { tag: 'a', tags: items, 'tags.0': 'b', title: 'c' };
+    const result = pickSubtree(valueMap, 'tags');
+
+    expect(result).toEqual({ tags: {}, 'tags.0': 'b' });
+    expect(result.tags).not.toBe(items);
+    expect(pickSubtree(valueMap, 'other')).toEqual({});
+  });
+});
+
+describe('deleteNullAncestors()', () => {
+  test('should drop only the null objects above the key path', () => {
+    const valueMap = { a: null, 'a.b': null, 'a.b.c': null, d: null };
+
+    deleteNullAncestors(valueMap, 'a.b.c');
+    expect(valueMap).toEqual({ 'a.b.c': null, d: null });
   });
 });

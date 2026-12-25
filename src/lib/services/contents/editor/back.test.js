@@ -1,12 +1,15 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { goBack } from '$lib/services/app/navigation';
-import { getCollection } from '$lib/services/contents/collection';
+import { getCollection, selectedCollection } from '$lib/services/contents/collection';
 import { hasNestedEntries, nestedFilterPath } from '$lib/services/contents/collection/nested';
 import { goBackFromEntryEditor } from '$lib/services/contents/editor/back';
 
 vi.mock('$lib/services/app/navigation', () => ({ goBack: vi.fn() }));
-vi.mock('$lib/services/contents/collection', () => ({ getCollection: vi.fn() }));
+vi.mock('$lib/services/contents/collection', () => ({
+  getCollection: vi.fn(),
+  selectedCollection: { current: undefined },
+}));
 vi.mock('$lib/services/contents/collection/nested', () => ({
   hasNestedEntries: vi.fn(),
   nestedFilterPath: { current: '' },
@@ -37,6 +40,15 @@ describe('goBackFromEntryEditor()', () => {
 
     goBackFromEntryEditor('_singletons');
     expect(goBack).toHaveBeenLastCalledWith('/collections', { returnTo: expect.any(Function) });
+  });
+
+  test('goes back to the selected collection while there is no draft', () => {
+    vi.mocked(hasNestedEntries).mockReturnValue(false);
+    selectedCollection.current = /** @type {any} */ ({ name: 'posts' });
+    goBackFromEntryEditor(undefined);
+    selectedCollection.current = undefined;
+
+    expect(goBack).toHaveBeenCalledWith('/collections/posts', { returnTo: expect.any(Function) });
   });
 
   test('looks no collection up without a name', () => {

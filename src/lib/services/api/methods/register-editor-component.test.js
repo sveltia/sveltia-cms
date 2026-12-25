@@ -32,6 +32,30 @@ describe('CMS.registerEditorComponent()', () => {
     expect(() => registerEditorComponent(validDefinition)).not.toThrow();
   });
 
+  test('rejects a function given as a default value of a field, however nested', () => {
+    const bad = { name: 'a', default: () => '' };
+
+    [
+      [[bad], 'definition.fields.a.default'],
+      [[{ name: 'o', fields: [bad] }], 'definition.fields.o.fields.a.default'],
+      [[{ name: 'l', field: bad }], 'definition.fields.l.field.a.default'],
+      [[{ name: 't', types: [{ name: 'x', fields: [bad] }] }], 'fields.t.types.x.fields.a.default'],
+    ].forEach(([fields, path]) => {
+      expect(() =>
+        registerEditorComponent(/** @type {any} */ ({ ...validDefinition, fields })),
+      ).toThrow(/** @type {string} */ (path));
+    });
+
+    expect(() =>
+      registerEditorComponent(
+        /** @type {any} */ ({
+          ...validDefinition,
+          fields: [null, { name: 't', types: [{ name: 'x' }], default: 'ok' }],
+        }),
+      ),
+    ).not.toThrow();
+  });
+
   test('normalizes the template tags of a field-based component', () => {
     const definition = {
       ...validDefinition,

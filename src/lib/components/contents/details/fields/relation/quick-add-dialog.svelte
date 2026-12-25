@@ -110,6 +110,10 @@
   let previousEntry = $state.raw(/** @type {Entry | undefined} */ (undefined));
   /** Incremented each time a draft is started, so a draft started earlier can tell it’s stale. */
   let draftCount = 0;
+  /** Aborts the default value providers running for a draft that is no longer wanted. */
+  let draftController = new AbortController();
+  /** Whether a draft is being started, which the default value providers can hold up. */
+  let starting = $state(false);
 
   /* v8 ignore start -- the app locale is always set once the UI strings are loaded */
   // `appLocale.current` is a key, because `getCollectionLabel` can return a localized label
@@ -137,18 +141,22 @@
    */
   const startDraft = async () => {
     draftCount += 1;
+    draftController.abort();
+    draftController = new AbortController();
 
     const count = draftCount;
     const editingEntry = entry;
 
     previousEntry = editingEntry;
     changedSince = false;
+    starting = true;
 
     // The dialog is only opened from a field editor while the draft is there
     const { draft, changedSince: changedSinceEdited } = await buildQuickAddDraft({
       collection,
       parentDraft: /** @type {EntryDraft} */ (parentDraft.current),
       entry: editingEntry,
+      signal: draftController.signal,
     });
 
     // The dialog may have been closed, or opened again for another entry, in the meantime
@@ -158,6 +166,7 @@
       return;
     }
 
+    starting = false;
     entryDraft.current = draft;
     pane.current = { mode: 'edit', locale: defaultLocale };
     changedSince = changedSinceEdited;
@@ -175,6 +184,8 @@
 
     // A draft still being started is not to be shown
     draftCount += 1;
+    draftController.abort();
+    starting = false;
     entryDraft.current = undefined;
     pane.current = null;
     previousEntry = undefined;
@@ -259,7 +270,10 @@
   $effect(() => {
     if (open) {
       untrack(() => {
-        startDraft().catch(reportError);
+        startDraft().catch((ex) => {
+          starting = false;
+          reportError(ex);
+        });
       });
     }
   });
@@ -319,6 +333,8 @@
           <EntryEditor {locale} />
         {/if}
       </div>
+    {:else if starting}
+      <div role="status">{_('loading_entries', { values: { count: 1 } })}</div>
     {/if}
   </div>
   {#snippet footer()}
@@ -326,7 +342,7 @@
     <Button
       variant="primary"
       label={_(editing ? 'update' : 'add')}
-      disabled={adding}
+      disabled={adding || !entryDraft.current}
       onclick={() => {
         add();
       }}

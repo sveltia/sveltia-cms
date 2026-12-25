@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import { cleanup } from 'vitest-browser-svelte';
 
 import { getConversationCount } from '$lib/services/additions/conversation.svelte';
 import { entryLocks, getLockKey } from '$lib/services/additions/locks.svelte';
@@ -616,6 +617,24 @@ describe('Toolbar', () => {
     resolve(draft);
     await expect.poll(() => window.location.hash).toBe('#/collections/posts/new');
     await expect.element(options).toBeEnabled();
+  });
+
+  test('calls off the duplication when the editor is closed', async () => {
+    const { promise, resolve } = Promise.withResolvers();
+
+    vi.mocked(duplicateDraft).mockReturnValue(/** @type {any} */ (promise));
+
+    await renderExisting();
+
+    await (await openMenu()).getByRole('menuitem', { name: 'Duplicate Entry' }).click();
+    await vi.waitFor(() => expect(duplicateDraft).toHaveBeenCalledOnce());
+
+    const { signal } = /** @type {any} */ (vi.mocked(duplicateDraft).mock.calls[0][1]);
+
+    expect(signal.aborted).toBe(false);
+    await cleanup();
+    expect(signal.aborted).toBe(true);
+    resolve(undefined);
   });
 
   test('stays put when the editor is left while duplicating', async () => {

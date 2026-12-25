@@ -2,9 +2,13 @@ import { isObject, toRaw } from '@sveltia/utils/object';
 
 import { hasTemplateTags } from '$lib/services/common/template/tags';
 import { suspendAutoDuplication } from '$lib/services/contents/draft';
+import {
+  applyDefaultValues,
+  isSameVariableType,
+} from '$lib/services/contents/draft/create/default-values';
 import { createProxy, getListItemMatcher } from '$lib/services/contents/draft/create/proxy.svelte';
 import { getRenewedUniqueValue } from '$lib/services/contents/draft/create/unique-values';
-import { getDefaultValues } from '$lib/services/contents/draft/defaults';
+import { getDefaultValues, isArrayItemKeyPath } from '$lib/services/contents/draft/defaults';
 import { getAliasesKey, removeAliases } from '$lib/services/contents/entry/aliases';
 import {
   getDraftFieldArgs,
@@ -17,7 +21,9 @@ import {
   getTopLevelKey,
   hasKeyPath,
 } from '$lib/services/contents/entry/key-paths';
+import { deleteSubtree, pickSubtree } from '$lib/services/contents/entry/subtree';
 import { TEXT_FIELD_TYPES } from '$lib/services/contents/fields';
+import { findHiddenField } from '$lib/services/contents/fields/hidden/helpers';
 import { getDuplicateKeysFieldKeyPaths } from '$lib/services/contents/fields/key-value/duplicate-keys';
 import { getPairsFromContent, setPairs } from '$lib/services/contents/fields/key-value/pairs';
 import { getLocalizedFieldValue } from '$lib/services/contents/fields/locale';
@@ -465,6 +471,51 @@ export const copyDefaultLocaleValues = ({ draft, content, targetLanguage, keyPat
 };
 
 /**
+ * Give the translatable Hidden fields of a locale being enabled the values the default value
+ * providers gave for it, in place of the ones copied from the default locale. The user can’t see
+ * or change them, just like a Hidden field whose default value is a template.
+ * @param {object} args Arguments.
+ * @param {EntryDraft} args.draft Entry draft.
+ * @param {InternalLocaleCode} args.locale Locale.
+ * @param {FlattenedEntryContent} args.content Content of the locale, modified in place.
+ * @returns {FlattenedEntryContent} The same content.
+ */
+const applyProvidedHiddenValues = ({ draft, locale, content }) => {
+  const provided = draft.defaultValues?.[locale] ?? {};
+  const getFieldArgs = getDraftFieldArgs(draft, { valueMap: content });
+  /** @type {Set<FieldKeyPath>} */
+  const hiddenKeyPaths = new Set();
+
+  Object.keys(provided).forEach((keyPath) => {
+    const hidden = findHiddenField({ ...getFieldArgs, keyPath });
+
+    // The items of a list are the default locale’s, which the user can have changed
+    if (
+      hidden &&
+      isFieldTranslatable(hidden.fieldConfig.i18n) &&
+      !isArrayItemKeyPath(hidden.keyPath) &&
+      // The user can have removed the object the field is in
+      getAncestorKeyPaths(hidden.keyPath).every(
+        (ancestor) => content[ancestor] !== null && hasKeyPath(content, ancestor),
+      ) &&
+      isSameVariableType({
+        getFieldArgs: { ...getFieldArgs, keyPath: hidden.keyPath },
+        defaultValues: provided,
+      })
+    ) {
+      hiddenKeyPaths.add(hidden.keyPath);
+    }
+  });
+
+  hiddenKeyPaths.forEach((hiddenKeyPath) => {
+    deleteSubtree(content, hiddenKeyPath);
+    Object.assign(content, pickSubtree(provided, hiddenKeyPath));
+  });
+
+  return content;
+};
+
+/**
  * Enable or disable the given locale’s content output for the entry draft.
  * @param {object} args Arguments.
  * @param {EntryDraft} args.draft Entry draft.
@@ -482,12 +533,27 @@ export const toggleLocale = ({ draft, locale }) => {
   if (enabled && !currentValues[locale]) {
     const newContent = getDefaultValues({ fields, locale, defaultLocale });
 
+    if (draft.defaultValues?.[locale]) {
+      applyDefaultValues({
+        content: newContent,
+        defaultValues: draft.defaultValues[locale],
+        fields,
+        locale,
+        defaultLocale,
+        getFieldArgs: getDraftFieldArgs(draft),
+      });
+    }
+
     draft.originalValues[locale] = newContent;
 
     currentValues[locale] = createProxy({
       draft,
       locale,
-      target: copyDefaultLocaleValues({ draft, content: newContent, targetLanguage: locale }),
+      target: applyProvidedHiddenValues({
+        draft,
+        locale,
+        content: copyDefaultLocaleValues({ draft, content: newContent, targetLanguage: locale }),
+      }),
     });
 
     return;

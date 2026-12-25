@@ -27,6 +27,10 @@
   import { workflowDataReady } from '$lib/services/workflow';
 
   /**
+   * @import { PendingDraft } from '$lib/services/contents/navigation';
+   */
+
+  /**
    * Draft open in the content editor overlay, if any.
    */
   const entryDraft = new EntryDraftState();
@@ -42,23 +46,52 @@
   let awaitingDrafts = $state(false);
   /** @type {string | undefined} */
   let editorLocale = $state();
+  /** Whether a new draft is waiting for the default value providers. */
+  let loadingDraft = $state(false);
+  /** @type {PendingDraft | undefined} */
+  let pendingDraft;
 
   const MainContent = $derived(
     'files' in (selectedCollection.current ?? {}) ? FileList : EntryList,
   );
 
   /**
+   * Abort the default value providers running for a new draft, if any.
+   */
+  const abortPendingDraft = () => {
+    pendingDraft?.abort();
+    pendingDraft = undefined;
+    loadingDraft = false;
+  };
+
+  /**
    * Navigate to the content list or content details page given the URL hash.
    */
   const navigate = () => {
-    ({ isIndexPage, isSearchPage, notFoundKey, awaitingDrafts, editorLocale } =
-      resolveContentsRoute({ entryDraft }));
+    abortPendingDraft();
+
+    const route = resolveContentsRoute({ entryDraft });
+
+    ({ isIndexPage, isSearchPage, notFoundKey, awaitingDrafts, editorLocale } = route);
+
+    const pending = route.pendingDraft;
+
+    pendingDraft = pending;
+    loadingDraft = !!pending;
+
+    pending?.ready.then((ready) => {
+      if (ready && pendingDraft === pending) {
+        pendingDraft = undefined;
+        loadingDraft = false;
+      }
+    });
   };
 
   onMount(() => {
     navigate();
 
     return () => {
+      abortPendingDraft();
       showContentOverlay.current = false;
     };
   });
@@ -67,6 +100,7 @@
     () => showContentOverlay.current,
     () => {
       if (!showContentOverlay.current) {
+        abortPendingDraft();
         // The draft is kept once the editor is closed, so its backup can be looked up. There is no
         // draft before an entry has been opened
         showBackupToastIfNeeded(entryDraft.current);
@@ -139,7 +173,7 @@
 </PageContainer>
 
 {#if showContentOverlay.current}
-  <ContentDetailsOverlay {entryDraft} {editorLocale} loading={awaitingDrafts} />
+  <ContentDetailsOverlay {entryDraft} {editorLocale} loading={awaitingDrafts || loadingDraft} />
 {/if}
 
 <!-- Outside the overlay, so the toast can tell the user about the backup once it’s closed -->

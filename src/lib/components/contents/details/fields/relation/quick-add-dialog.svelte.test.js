@@ -1,6 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
+import { defaultValueProviderRegistry } from '$lib/services/api/registries';
 import { allEntries } from '$lib/services/contents';
 import { getCollection } from '$lib/services/contents/collection';
 import { restoreBackup } from '$lib/services/contents/draft/backup/restore';
@@ -498,6 +499,34 @@ describe('QuickAddDialog', () => {
           .first(),
       )
       .toHaveValue('');
+  });
+
+  test('waits for the default value providers', async () => {
+    const { promise, resolve } = Promise.withResolvers();
+
+    onTestFinished(() => {
+      defaultValueProviderRegistry.clear();
+    });
+    defaultValueProviderRegistry.add({
+      collection: 'tags',
+      getValues: vi.fn(() => /** @type {any} */ (promise)),
+    });
+
+    await expect.poll(() => document.querySelector('[role="dialog"]')).toBeNull();
+    // `renderDialog()` waits for an input, which isn’t there yet
+    await renderWithDraft(QuickAddDialog, {
+      draft: createMockDraft({ fields: [fieldConfig] }),
+      props: { open: true, collection: getCollection('tags'), fieldConfig, onAdd: vi.fn() },
+    });
+
+    const dialog = page.getByRole('dialog', { name: /Creating.*Tag/ });
+
+    await expect.element(dialog.getByText('Loading entry…')).toBeVisible();
+    await expect.element(dialog.getByRole('button', { name: 'Add' })).toBeDisabled();
+    resolve({ title: 'Provided' });
+    await expect.element(dialog.getByRole('textbox', { name: 'Title' })).toHaveValue('Provided');
+    await expect.element(dialog.getByRole('button', { name: 'Add' })).toBeEnabled();
+    await expect.element(dialog.getByText('Loading entry…')).not.toBeInTheDocument();
   });
 
   test('edits a new entry of the collection and adds it to the parent draft', async () => {

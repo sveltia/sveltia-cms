@@ -3,6 +3,7 @@ import { getCollection } from '$lib/services/contents/collection';
 import { isDraftModified } from '$lib/services/contents/draft';
 import { restoreBackup } from '$lib/services/contents/draft/backup/restore';
 import { buildDraft } from '$lib/services/contents/draft/create';
+import { runDefaultValueProviders } from '$lib/services/contents/draft/create/default-value-providers';
 import {
   getPendingEntriesByCollection,
   isRelationFieldOf,
@@ -97,19 +98,30 @@ export const getEditTarget = ({ parentDraft, entry }) => {
  * @param {InternalEntryCollection} args.collection Collection of the entry.
  * @param {EntryDraft} args.parentDraft Draft the dialog is opened from.
  * @param {Entry} [args.entry] Entry to edit. `undefined` for a new entry.
+ * @param {AbortSignal} [args.signal] Signal aborted once the draft is no longer needed, passed to
+ * the default value providers.
  * @returns {Promise<{ draft: EntryDraft, changedSince: boolean }>} Draft, and whether the entry has
  * been changed by someone else since it was edited.
  */
-export const buildQuickAddDraft = async ({ collection, parentDraft, entry }) => {
+export const buildQuickAddDraft = async ({
+  collection,
+  parentDraft,
+  entry,
+  signal = new AbortController().signal,
+}) => {
   const parentPendingEntries = parentDraft.pendingEntries;
   const { pendingEntry, baseEntry, changedSince } = getEditTarget({ parentDraft, entry });
+
+  const providerValues = baseEntry
+    ? undefined
+    : await runDefaultValueProviders({ collection, signal });
 
   // A new entry starts at the root of the collection folder. The default is the folder being
   // browsed, which belongs to the parent entry’s collection. The entry kept on the parent draft is
   // a `$state` proxy, which the draft can’t clone
   const draft = baseEntry
     ? buildDraft({ collection, originalEntry: getSnapshot(baseEntry) })
-    : buildDraft({ collection, initialPath: '' });
+    : buildDraft({ collection, initialPath: '', providerValues });
 
   if (pendingEntry?.source) {
     // A new entry keeps its ID, so it takes the place of its earlier version when added again

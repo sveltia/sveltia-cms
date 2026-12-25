@@ -65,6 +65,16 @@ export const getAncestorKeyPaths = (keyPath) => {
 };
 
 /**
+ * Check whether any optional object the given key path is in has been removed, which is stored as
+ * `null`, so the content has no place for the field.
+ * @param {FlattenedEntryContent} valueMap Flattened entry content.
+ * @param {FieldKeyPath} keyPath Key path.
+ * @returns {boolean} Result.
+ */
+export const isInRemovedObject = (valueMap, keyPath) =>
+  getAncestorKeyPaths(keyPath).some((ancestor) => valueMap[ancestor] === null);
+
+/**
  * Get the list items the given key path belongs to, from the outermost one: each numeric segment
  * after the first is taken as the index of an item, e.g. `blocks.1` of the `blocks` list and
  * `blocks.1.images.0` of the `blocks.1.images` list for `blocks.1.images.0.alt`. The key path

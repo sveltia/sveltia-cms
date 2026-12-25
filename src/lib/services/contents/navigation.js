@@ -21,7 +21,10 @@ import {
 } from '$lib/services/contents/collection/nested';
 import { isSingletonCollection } from '$lib/services/contents/collection/predicates';
 import { listedEntries } from '$lib/services/contents/collection/view';
+import { revokeDraftFileURLs } from '$lib/services/contents/draft';
+import { cancelRestoreCheck } from '$lib/services/contents/draft/backup';
 import { createDraft } from '$lib/services/contents/draft/create';
+import { runDefaultValueProviders } from '$lib/services/contents/draft/create/default-value-providers';
 import { refreshOpenedDraft } from '$lib/services/contents/draft/reload';
 import { showContentOverlay } from '$lib/services/contents/editor';
 import { getCollectionPath, parseContentsPath } from '$lib/services/contents/editor/route';
@@ -40,8 +43,10 @@ import {
 
 /**
  * @import { EntryDraftState } from '$lib/services/contents/draft/state.svelte';
+ * @import { ProviderValues } from '$lib/services/contents/draft/create/default-value-providers';
  * @import { ContentsRoute } from '$lib/services/contents/editor/route';
  * @import {
+ * Entry,
  * InternalCollection,
  * InternalCollectionFile,
  * } from '$lib/types/private';
@@ -60,6 +65,16 @@ import {
  * again once they are.
  * @property {string} [editorLocale] Locale to open the editor in, given in the URL params, e.g.
  * `?_locale=fr`.
+ * @property {PendingDraft} [pendingDraft] Set while the default value providers of a new entry are
+ * running, before the draft is created.
+ */
+
+/**
+ * New draft that waits for the default value providers.
+ * @typedef {object} PendingDraft
+ * @property {Promise<boolean>} ready Resolves once the draft has been created, to `true`, or to
+ * `false` if it never will be, as the run has been aborted.
+ * @property {() => void} abort Abort the run, so the draft is not created.
  */
 
 /**
@@ -204,6 +219,65 @@ const resolveListingRoute = ({
 const isRestoreConfirmed = () => !!window.history.state?.restoreDraft;
 
 /**
+ * Create the draft of a new entry. If any default value provider applies, the draft is created once
+ * the providers are done, unless the user has left the page in the meantime, and the editor is left
+ * without a draft until then.
+ * @param {object} args Arguments.
+ * @param {ContentsRouteState} args.state Initial page state.
+ * @param {EntryDraftState} args.entryDraft Draft open in the content editor overlay.
+ * @param {InternalCollection} args.collection Collection of the entry.
+ * @param {InternalCollectionFile} [args.collectionFile] Collection file.
+ * @param {(providerValues?: ProviderValues) => void} args.open Create the draft.
+ * @returns {ContentsRouteState} What the page shows.
+ */
+const openNewDraft = ({ state, entryDraft, collection, collectionFile, open }) => {
+  const controller = new AbortController();
+  const { signal } = controller;
+  const run = runDefaultValueProviders({ collection, collectionFile, signal });
+
+  if (!run) {
+    open();
+
+    return state;
+  }
+
+  const { hash } = window.location;
+
+  // The previous draft must not be shown or edited meanwhile
+  revokeDraftFileURLs(entryDraft.current);
+  cancelRestoreCheck();
+  entryDraft.current = undefined;
+  announcedPageStatus.current = _('loading_entries', { values: { count: 1 } });
+
+  const ready = run
+    .then((providerValues) => {
+      // The URL can change before the page has handled it
+      if (signal.aborted || window.location.hash !== hash) {
+        return false;
+      }
+
+      open(providerValues);
+
+      return true;
+    })
+    .catch((ex) => {
+      // eslint-disable-next-line no-console
+      console.error(ex);
+
+      return true;
+    });
+
+  /**
+   * Abort the run, so the draft is not created.
+   */
+  const abort = () => {
+    controller.abort();
+  };
+
+  return { ...state, pendingDraft: { ready, abort } };
+};
+
+/**
  * Resolve an editor route of a file/singleton collection, which only has
  * `/collections/{name}/entries/{file}`.
  * @param {CollectionRouteArgs & { fileMap: Record<string, InternalCollectionFile> }} args
@@ -257,19 +331,35 @@ const resolveFileRoute = ({
         ),
       };
 
-  createDraft({
-    entryDraft,
-    collection,
-    collectionFile,
-    originalEntry,
-    restoreConfirmed: isRestoreConfirmed(),
-  });
-  // Not awaited: the draft is shown right away, and made again if the entry has changed
-  refreshOpenedDraft(entryDraft);
+  const restoreConfirmed = isRestoreConfirmed();
 
-  announcedPageStatus.current = _(`edit_${collection._type}_announcement`, {
-    values: { collection: collectionLabel, file: getCollectionFileLabel(collectionFile) },
-  });
+  /**
+   * Create the draft of the file.
+   * @param {ProviderValues} [providerValues] Values of the default value providers.
+   */
+  const open = (providerValues) => {
+    createDraft({
+      entryDraft,
+      collection,
+      collectionFile,
+      originalEntry,
+      restoreConfirmed,
+      providerValues,
+    });
+    // Not awaited: the draft is shown right away, and made again if the entry has changed
+    refreshOpenedDraft(entryDraft);
+
+    announcedPageStatus.current = _(`edit_${collection._type}_announcement`, {
+      values: { collection: collectionLabel, file: getCollectionFileLabel(collectionFile) },
+    });
+  };
+
+  // Only a file not created yet gets default values from the providers
+  if (/** @type {Partial<Entry>} */ (originalEntry).id === undefined) {
+    return openNewDraft({ state, entryDraft, collection, collectionFile, open });
+  }
+
+  open();
 
   return state;
 };
@@ -311,29 +401,43 @@ const resolveEntryRoute = ({
 
     // Both are kept in the history state, so they’re still there after the page is reloaded
     const { index, draftId } = window.history.state ?? {};
+    const restoreConfirmed = isRestoreConfirmed();
 
-    const draft = createDraft({
-      entryDraft,
-      collection,
-      dynamicValues: params,
-      initialPath,
-      initialSlug,
-      templateId,
-      isIndexFile: !!index,
-      newDraftId: draftId,
-      restoreConfirmed: isRestoreConfirmed(),
-    });
+    // The folder being browsed can change while the default values are provided
+    const folderPath = getMetaPathConfig(collection)
+      ? (initialPath ?? nestedFilterPath.current)
+      : undefined;
 
-    if (draft.id !== draftId) {
-      // Find the draft’s own backup again when the page is reloaded or returned to
-      window.history.replaceState({ ...window.history.state, draftId: draft.id }, '');
-    }
+    /**
+     * Create the draft of the new entry.
+     * @param {ProviderValues} [providerValues] Values of the default value providers.
+     */
+    const open = (providerValues) => {
+      const draft = createDraft({
+        entryDraft,
+        collection,
+        dynamicValues: params,
+        initialPath: folderPath,
+        initialSlug,
+        templateId,
+        isIndexFile: !!index,
+        newDraftId: draftId,
+        restoreConfirmed,
+        providerValues,
+      });
 
-    announcedPageStatus.current = _('create_entry_announcement', {
-      values: { collection: collectionLabel },
-    });
+      // Another history entry may be current by now
+      if (draft.id !== draftId && window.history.state?.draftId === draftId) {
+        // Find the draft’s own backup again when the page is reloaded or returned to
+        window.history.replaceState({ ...window.history.state, draftId: draft.id }, '');
+      }
 
-    return state;
+      announcedPageStatus.current = _('create_entry_announcement', {
+        values: { collection: collectionLabel },
+      });
+    };
+
+    return openNewDraft({ state, entryDraft, collection, open });
   }
 
   if (view === 'entry') {

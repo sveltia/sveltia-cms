@@ -22,7 +22,10 @@ import {
   isNestedFolder,
   nestedFilterPath,
 } from '$lib/services/contents/collection/nested';
+import { revokeDraftFileURLs } from '$lib/services/contents/draft';
+import { cancelRestoreCheck } from '$lib/services/contents/draft/backup';
 import { createDraft } from '$lib/services/contents/draft/create';
+import { runDefaultValueProviders } from '$lib/services/contents/draft/create/default-value-providers';
 import { refreshOpenedDraft } from '$lib/services/contents/draft/reload';
 import { showContentOverlay } from '$lib/services/contents/editor';
 import { getEntrySummary } from '$lib/services/contents/entry/summary';
@@ -69,7 +72,12 @@ vi.mock('$lib/services/contents/collection/nested', () => ({
 }));
 
 vi.mock('$lib/services/contents/collection/view', () => ({ listedEntries: { current: [] } }));
+vi.mock('$lib/services/contents/draft', () => ({ revokeDraftFileURLs: vi.fn() }));
+vi.mock('$lib/services/contents/draft/backup', () => ({ cancelRestoreCheck: vi.fn() }));
 vi.mock('$lib/services/contents/draft/create', () => ({ createDraft: vi.fn() }));
+vi.mock('$lib/services/contents/draft/create/default-value-providers', () => ({
+  runDefaultValueProviders: vi.fn(),
+}));
 vi.mock('$lib/services/contents/draft/reload', () => ({ refreshOpenedDraft: vi.fn() }));
 vi.mock('$lib/services/contents/editor', () => ({ showContentOverlay: { current: false } }));
 vi.mock('$lib/services/contents/entry/summary', () => ({ getEntrySummary: vi.fn() }));
@@ -152,6 +160,7 @@ beforeEach(() => {
   vi.mocked(isNestedFolder).mockReturnValue(true);
   vi.mocked(getEntriesByCollection).mockReturnValue([]);
   vi.mocked(isSearchRoute).mockReturnValue(false);
+  vi.mocked(runDefaultValueProviders).mockReturnValue(undefined);
   window.history.replaceState(null, '');
 });
 
@@ -625,5 +634,120 @@ describe('resolveContentsRoute()', () => {
       expect(entryDraft.current).toBeUndefined();
       expect(announcedPageStatus.current).toBe('file_not_found');
     });
+  });
+});
+
+describe('a new draft with default value providers', () => {
+  /** @type {PromiseWithResolvers<any>} */
+  let run;
+
+  beforeEach(() => {
+    run = Promise.withResolvers();
+    vi.mocked(runDefaultValueProviders).mockReturnValue(run.promise);
+    entryDraft.current = { id: 'previous' };
+    visit('/collections/posts/new', { title: 'Hi' });
+    window.location.hash = '#/collections/posts/new?title=Hi';
+  });
+
+  test('is created once the providers are done', async () => {
+    window.history.replaceState({ draftId: 'kept' }, '');
+
+    const { pendingDraft } = resolve();
+
+    expect(entryDraft.current).toBeUndefined();
+    expect(revokeDraftFileURLs).toHaveBeenCalledWith({ id: 'previous' });
+    expect(cancelRestoreCheck).toHaveBeenCalled();
+    expect(announcedPageStatus.current).toBe('loading_entries');
+    expect(createDraft).not.toHaveBeenCalled();
+
+    run.resolve({ _default: { title: 'P' } });
+
+    await expect(pendingDraft?.ready).resolves.toBe(true);
+    expect(createDraft).toHaveBeenCalledWith(
+      expect.objectContaining({
+        dynamicValues: { title: 'Hi' },
+        newDraftId: 'kept',
+        providerValues: { _default: { title: 'P' } },
+      }),
+    );
+    expect(announcedPageStatus.current).toBe('create_entry_announcement');
+  });
+
+  test('starts a nested entry in the folder browsed when it was asked for', async () => {
+    vi.mocked(getMetaPathConfig).mockReturnValue(/** @type {any} */ ({}));
+    selectedCollection.current = posts;
+    nestedFilterPath.current = 'guides';
+
+    const { pendingDraft } = resolve();
+
+    nestedFilterPath.current = 'other';
+    run.resolve({});
+    await pendingDraft?.ready;
+
+    expect(createDraft).toHaveBeenCalledWith(expect.objectContaining({ initialPath: 'guides' }));
+  });
+
+  test('keeps the new draft ID in the history state', async () => {
+    const { pendingDraft } = resolve();
+
+    run.resolve({});
+    await pendingDraft?.ready;
+
+    expect(window.history.state).toEqual({ draftId: 'new-id' });
+  });
+
+  test('is never created once aborted', async () => {
+    const { pendingDraft } = resolve();
+    const [[{ signal }]] = vi.mocked(runDefaultValueProviders).mock.calls;
+
+    pendingDraft?.abort();
+    expect(signal.aborted).toBe(true);
+    run.resolve({});
+
+    await expect(pendingDraft?.ready).resolves.toBe(false);
+    expect(createDraft).not.toHaveBeenCalled();
+    expect(window.history.state).toBeNull();
+  });
+
+  test('is never created once the URL has changed', async () => {
+    const { pendingDraft } = resolve();
+
+    window.location.hash = '#/collections/posts';
+    run.resolve({});
+
+    await expect(pendingDraft?.ready).resolves.toBe(false);
+    expect(createDraft).not.toHaveBeenCalled();
+  });
+
+  test('logs a failure to create the draft', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    vi.mocked(createDraft).mockImplementation(() => {
+      throw new Error('broken');
+    });
+
+    const { pendingDraft } = resolve();
+
+    run.resolve({});
+
+    await expect(pendingDraft?.ready).resolves.toBe(true);
+    expect(error).toHaveBeenCalled();
+  });
+
+  test('is used for a file that doesn’t exist yet, not for one that does', async () => {
+    visit('/collections/settings/entries/general');
+
+    const { pendingDraft } = resolve();
+
+    run.resolve({});
+    await pendingDraft?.ready;
+
+    expect(createDraft).toHaveBeenLastCalledWith(
+      expect.objectContaining({ collectionFile: general, providerValues: {} }),
+    );
+
+    vi.mocked(getCollectionFileEntry).mockReturnValue(/** @type {any} */ ({ id: 'x' }));
+
+    expect(resolve().pendingDraft).toBeUndefined();
   });
 });

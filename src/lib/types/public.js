@@ -4216,6 +4216,51 @@
  */
 
 /**
+ * Entry given to a default value provider by `getEntries()`, as a plain copy.
+ * @typedef {object} CustomDefaultValueProviderEntry
+ * @property {string} slug Entry slug, or the file name in a file/singleton collection.
+ * @property {RawEntryContent} data Content in the default locale.
+ * @property {Record<LocaleCode, { data: RawEntryContent }>} i18n Content of the other locales.
+ */
+
+/**
+ * Arguments passed to a default value provider registered with
+ * `CMS.registerDefaultValueProvider()`.
+ * @typedef {object} CustomDefaultValueProviderArgs
+ * @property {LocaleCode} locale Locale the values are for.
+ * @property {LocaleCode} defaultLocale Default locale.
+ * @property {string} collection Collection name.
+ * @property {string | undefined} file File name, or `undefined` for an entry collection.
+ * @property {{ login: string, name: string, email: string }} user Signed-in user. A property is an
+ * empty string if unknown.
+ * @property {(collectionName: string) => Promise<CustomDefaultValueProviderEntry[]>} getEntries
+ * Function that resolves to the entries of a collection. It rejects if the collection doesn’t
+ * exist.
+ * @property {AbortSignal} signal Aborted once the result is no longer needed, e.g. because the user
+ * has left the editor.
+ */
+
+/**
+ * Result of a default value provider: an object mapping dotted field key paths to values, or
+ * `undefined` or `null` for none. `undefined` values are ignored.
+ * @typedef {undefined | null | Record<FieldKeyPath, any>} CustomDefaultValueProviderResult
+ */
+
+/**
+ * Default value provider registered with `CMS.registerDefaultValueProvider()`.
+ * @typedef {object} CustomDefaultValueProvider
+ * @property {string} [collection] Name of the collection whose new entries get the values, or
+ * `_singletons` for the singleton collection. Default: all collections.
+ * @property {string} [file] Name of the file in the file/singleton collection given with the
+ * `collection` option. Default: all files in the collection.
+ * @property {(args: CustomDefaultValueProviderArgs) => CustomDefaultValueProviderResult |
+ * Promise<CustomDefaultValueProviderResult>} getValues Function that returns the values, called for
+ * each locale when a new entry is created. An error thrown, or a rejected promise, is logged, and
+ * the provider is skipped.
+ * @see https://sveltiacms.app/docs/api/default-values
+ */
+
+/**
  * Asset data returned by the API.
  * @typedef {object} ApiAsset
  * @property {string} url Asset URL. It’s initially the public path unless the asset’s blob URL is

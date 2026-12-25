@@ -1683,6 +1683,9 @@
  * @property {string} [templateId] ID of the template picked for a new entry, or an empty string for
  * a blank entry. Missing if none has been picked, in which case the collection’s default template
  * applies.
+ * @property {LocaleContentMap} [defaultValues] Values the default value providers give a new entry,
+ * for every locale, flattened. They’re applied when a locale is enabled or a default value is
+ * restored. Not kept in the backup of the draft.
  * @property {QuickAddHost} [quickAddHost] Entry the pending entries go along with, when this is
  * the draft of an entry being added with a quick-add dialog. Missing from any other draft, which
  * is its own host.

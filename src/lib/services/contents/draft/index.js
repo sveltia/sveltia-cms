@@ -14,13 +14,19 @@ import { isPairOrderModified } from '$lib/services/contents/fields/key-value/ord
 export const INTERNAL_PROP_REGEX = new RegExp(`\\.${INTERNAL_PROP_PREFIX}\\w+$`);
 
 /**
- * Draft properties holding the collection configuration and the entry being edited, which are fixed
- * for the lifetime of a draft. Every function building a draft hands these to `createState()` as
- * static keys, so that all the drafts opened for one collection hand out the very same objects
- * rather than a reactive proxy each.
+ * Draft properties holding the collection configuration, the entry being edited and the default
+ * values, which are fixed for the lifetime of a draft. Every function building a draft hands these
+ * to `createState()` as static keys, so that all the drafts opened for one collection hand out the
+ * very same objects rather than a reactive proxy each.
  * @see https://github.com/sveltia/sveltia-cms/issues/1006
  */
-export const STATIC_DRAFT_KEYS = ['collection', 'collectionFile', 'fields', 'originalEntry'];
+export const STATIC_DRAFT_KEYS = [
+  'collection',
+  'collectionFile',
+  'defaultValues',
+  'fields',
+  'originalEntry',
+];
 
 /**
  * @import {

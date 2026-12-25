@@ -97,6 +97,40 @@ const validateDelimiters = (definition) => {
 };
 
 /**
+ * Assert that no field of a component has a function as its `default`, which would be stored as the
+ * value of the field. Nested fields are checked as well.
+ * @param {any[]} fields Fields.
+ * @param {string} path Path of the fields in the definition.
+ */
+const assertNoFunctionDefaults = (fields, path) => {
+  fields.filter(isObject).forEach((/** @type {any} */ field) => {
+    const fieldPath = `${path}.${field.name}`;
+
+    assertDefinition(
+      typeof field.default !== 'function',
+      `${fieldPath}.default`,
+      'a value, not a function',
+    );
+
+    if (Array.isArray(field.fields)) {
+      assertNoFunctionDefaults(field.fields, `${fieldPath}.fields`);
+    }
+
+    if (field.field) {
+      assertNoFunctionDefaults([field.field], `${fieldPath}.field`);
+    }
+
+    if (Array.isArray(field.types)) {
+      field.types.filter(isObject).forEach((/** @type {any} */ type) => {
+        if (Array.isArray(type.fields)) {
+          assertNoFunctionDefaults(type.fields, `${fieldPath}.types.${type.name}.fields`);
+        }
+      });
+    }
+  });
+};
+
+/**
  * Validate the options of a field-based component.
  * @param {EditorComponentDefinition | JsxEditorComponentDefinition |
  * TagEditorComponentDefinition} definition Component definition.
@@ -105,6 +139,7 @@ const validateBlockDefinition = (definition) => {
   assertOptionalFunction(definition.toPreview, 'toPreview');
   assertOptionalFunction(definition.onInsert, 'onInsert');
   assertDefinition(Array.isArray(definition.fields), 'fields', 'an array');
+  assertNoFunctionDefaults(definition.fields, 'fields');
 
   if (isTagComponent(definition)) {
     validateTagDefinition(definition);

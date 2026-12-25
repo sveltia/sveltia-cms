@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
+import { defaultValueProviderRegistry } from '$lib/services/api/registries';
 import { announcedPageStatus, mainAreaTitle } from '$lib/services/app/navigation';
 import { backendName } from '$lib/services/backends';
 import { selectedCollection } from '$lib/services/contents/collection';
@@ -228,6 +229,57 @@ describe('ContentsPage', () => {
     await expect.element(page.getByRole('status')).toMatchTextContent('Draft backup saved.');
     await waitForToastsToHide();
     expect(backupToastState.current.saved).toBe(false);
+  });
+
+  test('opens a new entry once the default value providers are done', async () => {
+    const run = Promise.withResolvers();
+
+    defaultValueProviderRegistry.add({
+      getValues: vi.fn(() => /** @type {any} */ (run.promise)),
+    });
+
+    try {
+      window.location.hash = '#/collections/posts/new';
+      await render(ContentsPage);
+
+      const editor = page.getByRole('group', { name: 'Content Editor' });
+
+      await expect.element(editor.getByText('Loading entry…')).toBeVisible();
+      run.resolve({ title: 'Provided' });
+      await expect.element(editor.getByRole('textbox', { name: 'title' })).toHaveValue('Provided');
+    } finally {
+      defaultValueProviderRegistry.clear();
+    }
+  });
+
+  test('never opens a new entry left while the default value providers run', async () => {
+    const run = Promise.withResolvers();
+    /** @type {AbortSignal | undefined} */
+    let signal;
+
+    defaultValueProviderRegistry.add({
+      getValues: vi.fn((args) => {
+        signal = args.signal;
+
+        return /** @type {any} */ (run.promise);
+      }),
+    });
+
+    try {
+      window.location.hash = '#/collections/posts/new';
+      await render(ContentsPage);
+      await expect.element(page.getByText('Loading entry…')).toBeVisible();
+
+      window.location.hash = '#/collections/posts';
+      await expect.poll(() => signal?.aborted).toBe(true);
+      run.resolve({ title: 'Provided' });
+      await expect.poll(() => showContentOverlay.current).toBe(false);
+      await expect
+        .element(page.getByRole('group', { name: 'Content Editor' }))
+        .not.toBeInTheDocument();
+    } finally {
+      defaultValueProviderRegistry.clear();
+    }
   });
 
   test('waits for the drafts before opening a deep link with Editorial Workflow', async () => {

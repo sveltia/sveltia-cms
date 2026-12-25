@@ -14,6 +14,7 @@ import { SvelteMap } from 'svelte/reactivity';
  * EditorSyntax,
  * StringTransformer,
  * CustomValidator,
+ * CustomDefaultValueProvider,
  * } from '$lib/types/public';
  */
 
@@ -97,3 +98,11 @@ export const eventHookRegistry = new Set();
  * @see https://sveltiacms.app/docs/api/validators
  */
 export const validatorRegistry = new Set();
+
+/**
+ * Default value providers registered with the `CMS.registerDefaultValueProvider` API, in the order
+ * of registration.
+ * @type {Set<CustomDefaultValueProvider>}
+ * @see https://sveltiacms.app/docs/api/default-values
+ */
+export const defaultValueProviderRegistry = new Set();
