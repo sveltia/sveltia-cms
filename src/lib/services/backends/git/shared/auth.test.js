@@ -45,11 +45,21 @@ vi.mock('$lib/services/config', () => ({
 
 vi.mock('@sveltia/i18n', () => ({
   /**
-   * Mock translation function.
+   * Mock translation function. Like the real strings, only the messages about the authorization
+   * page quote the reason, and a missing string falls back to the default.
    * @param {string} key Translation key.
+   * @param {{ default?: string, values?: Record<string, any> }} [options] Options.
    * @returns {string} Translated string.
    */
-  _: (key) => `Translated: ${key}`,
+  _: (key, { default: defaultString, values } = {}) => {
+    if (key === 'sign_in_error.access_denied') {
+      return defaultString ?? key;
+    }
+
+    return key.startsWith('sign_in_error.AUTH_REQUEST_')
+      ? `Translated: ${key}: ${values?.reason}`
+      : `Translated: ${key}`;
+  },
 }));
 
 /**
@@ -680,7 +690,19 @@ describe('git/shared/auth', () => {
       await expect(authPromise).rejects.toThrow('Authentication failed');
     });
 
-    it('should handle error response with errorCode', async () => {
+    it.each([
+      {
+        title: 'the localized message for a code of the authenticator, without its error',
+        errorCode: 'AUTH_CODE_REQUEST_FAILED',
+        message: 'Translated: sign_in_error.AUTH_CODE_REQUEST_FAILED',
+      },
+      {
+        // Sveltia CMS Additions sends its own codes along with a localized message
+        title: 'the error itself for an unknown code',
+        errorCode: 'access_denied',
+        message: 'User denied',
+      },
+    ])('should reject with $title', async ({ errorCode, message }) => {
       mockWindow.open.mockReturnValue(mockPopup);
 
       const authURL = 'https://github.com/login/oauth/authorize';
@@ -698,12 +720,12 @@ describe('git/shared/auth', () => {
       });
 
       messageHandler({
-        data: `authorization:github:error:${JSON.stringify({ error: 'User denied', errorCode: 'access_denied' })}`,
+        data: `authorization:github:error:${JSON.stringify({ error: 'User denied', errorCode })}`,
         origin: 'https://github.com',
         source: mockPopup,
       });
 
-      await expect(authPromise).rejects.toThrow();
+      await expect(authPromise).rejects.toMatchObject({ cause: { message } });
     });
   });
 
@@ -1285,7 +1307,7 @@ describe('git/shared/auth', () => {
         `authorization:gitlab:error:${JSON.stringify({
           provider: 'gitlab',
           error: 'The user denied the request',
-          errorCode: 'AUTH_CODE_REQUEST_FAILED',
+          errorCode: 'AUTH_REQUEST_DENIED',
         })}`,
         'https://localhost:3000',
       );
@@ -1313,7 +1335,7 @@ describe('git/shared/auth', () => {
         `authorization:gitea:error:${JSON.stringify({
           provider: 'gitea',
           error: 'server_error',
-          errorCode: 'AUTH_CODE_REQUEST_FAILED',
+          errorCode: 'AUTH_REQUEST_FAILED',
         })}`,
         'https://localhost:3000',
       );
@@ -2343,13 +2365,60 @@ describe('git/shared/auth', () => {
           data: `authorization:gitlab:error:${JSON.stringify({
             provider: 'gitlab',
             error: 'access_denied',
-            errorCode: 'AUTH_CODE_REQUEST_FAILED',
+            errorCode: 'AUTH_REQUEST_DENIED',
           })}`,
         });
         expect(mockWindow.sessionStorage.getItem('sveltia-cms.auth-popup')).toBeNull();
         expect(LocalStorage.delete).toHaveBeenCalledWith('sveltia-cms.auth');
 
         receiver.close();
+      });
+
+      it.each([
+        {
+          title: 'an error with a description',
+          query: 'error=invalid_scope&error_description=The+requested+scope+is+%3Cb%3Einvalid.',
+          message:
+            'Translated: sign_in_error.AUTH_REQUEST_FAILED: The requested scope is <b>invalid.',
+        },
+        {
+          title: 'an error without a description',
+          query: 'error=server_error',
+          message: 'Translated: sign_in_error.AUTH_REQUEST_FAILED: server_error',
+        },
+        {
+          title: 'an error with an empty description',
+          query: 'error=server_error&error_description=',
+          message: 'Translated: sign_in_error.AUTH_REQUEST_FAILED: server_error',
+        },
+        {
+          title: 'a refusal with a description',
+          query: 'error=access_denied&error_description=The+user+denied+the+request.',
+          message: 'Translated: sign_in_error.AUTH_REQUEST_DENIED: The user denied the request.',
+        },
+        {
+          title: 'a refusal without a description',
+          query: 'error=access_denied',
+          message: 'Translated: sign_in_error.AUTH_REQUEST_DENIED: access_denied',
+        },
+      ])('should have the opener show the reason for $title', async ({ query, message }) => {
+        const authPromise = authorize({
+          backendName: 'gitlab',
+          authURL: 'https://localhost:3000/',
+          popup: mockPopup,
+          state: 'test-csrf',
+        });
+
+        mockWindow.opener = null;
+        mockWindow.location.search = `?${query}&state=test-csrf`;
+
+        await Promise.all([
+          expect(authPromise).rejects.toMatchObject({
+            message: 'Authentication failed',
+            cause: { message },
+          }),
+          handleClientSideAuthPopup({ backendName: 'gitlab', apiConfig }),
+        ]);
       });
 
       it('should keep going when session storage is unavailable', async () => {

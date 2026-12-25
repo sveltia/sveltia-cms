@@ -199,6 +199,9 @@ sign_in_error:
   TOKEN_REQUEST_FAILED: Failed to request an access token. Please try again later.
   TOKEN_REFRESH_FAILED: Failed to refresh the access token. Please try again later.
   MALFORMED_RESPONSE: Server responded with malformed data. Please try again later.
+  # Errors the Git host reports when it sends the user back from its authorization page. {$reason} is the untranslated reason it gave, e.g. “The requested scope is invalid, unknown, or malformed.” or an error code like invalid_scope
+  AUTH_REQUEST_DENIED: 'The sign-in was cancelled, or the Git host refused it: {$reason}'
+  AUTH_REQUEST_FAILED: 'The Git host couldn’t authorize the sign-in: {$reason}'
 
 # Backend and repository validation errors
 # Shown when the configured backend or repository is invalid or inaccessible

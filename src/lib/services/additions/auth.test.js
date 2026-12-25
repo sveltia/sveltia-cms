@@ -1,4 +1,3 @@
-import { LocalStorage } from '@sveltia/utils/storage';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { fetchAdditions } from '$lib/services/additions/api';
@@ -28,6 +27,7 @@ import { getAdditionsURL } from '$lib/services/app/additions';
 import { offline } from '$lib/services/app/connectivity';
 import { refreshAccessToken } from '$lib/services/backends/git/shared/api';
 import {
+  clearAuthSecrets,
   handleClientSideAuthPopup,
   initClientSideAuth,
   isAuthPopup,
@@ -37,7 +37,6 @@ import { cmsConfig } from '$lib/services/config';
 import { user } from '$lib/services/user/account.svelte';
 
 vi.mock('@sveltia/i18n', () => ({ _: vi.fn((key) => key) }));
-vi.mock('@sveltia/utils/storage', () => ({ LocalStorage: { delete: vi.fn() } }));
 vi.mock('$lib/services/additions/api', () => ({
   CLIENT_ID: 'sveltia-cms',
   fetchAdditions: vi.fn(),
@@ -51,6 +50,7 @@ vi.mock('$lib/services/backends/git/shared/api-origin', () => ({
   getAPIOrigin: vi.fn(() => 'https://additions.example'),
 }));
 vi.mock('$lib/services/backends/git/shared/auth', () => ({
+  clearAuthSecrets: vi.fn(),
   handleClientSideAuthPopup: vi.fn(),
   initClientSideAuth: vi.fn(),
   isAuthPopup: vi.fn(() => false),
@@ -795,7 +795,7 @@ describe('sign-in through a provider', () => {
     // With the state, which names the channel the error goes over if the popup lost its opener
     location.search = '?error=not_invited&state=s';
     await signInWithAdditions({ auto: true });
-    expect(LocalStorage.delete).toHaveBeenCalledWith('sveltia-cms.auth');
+    expect(clearAuthSecrets).toHaveBeenCalled();
     expect(sendMessage).toHaveBeenCalledWith({
       provider: 'github',
       state: 's',

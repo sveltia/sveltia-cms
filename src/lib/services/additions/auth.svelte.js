@@ -1,5 +1,4 @@
 import { _ } from '@sveltia/i18n';
-import { LocalStorage } from '@sveltia/utils/storage';
 
 import { CLIENT_ID, fetchAdditions, getErrorMessage } from '$lib/services/additions/api';
 import { redeemEmailLink } from '$lib/services/additions/email-link';
@@ -11,6 +10,7 @@ import { compareVersions } from '$lib/services/app/update';
 import { refreshAccessToken } from '$lib/services/backends/git/shared/api';
 import { getAPIOrigin } from '$lib/services/backends/git/shared/api-origin';
 import {
+  clearAuthSecrets,
   handleClientSideAuthPopup,
   initClientSideAuth,
   isAuthPopup,
@@ -250,7 +250,7 @@ const finishProviderSignIn = async () => {
   const errorCode = new URLSearchParams(window.location.search).get('error');
 
   if (errorCode) {
-    await LocalStorage.delete('sveltia-cms.auth');
+    await clearAuthSecrets();
     // The state names the channel the error goes over if the popup has lost its opener
     sendMessage({
       provider: getBackendName(),

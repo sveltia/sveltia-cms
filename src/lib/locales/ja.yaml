@@ -199,6 +199,9 @@ sign_in_error:
   TOKEN_REQUEST_FAILED: アクセストークンを要求できませんでした。後で再度お試しください。
   TOKEN_REFRESH_FAILED: アクセストークンの更新に失敗しました。後で再度お試しください。
   MALFORMED_RESPONSE: サーバーから不正なデータが返されました。後で再度お試しください。
+  # Errors the Git host reports when it sends the user back from its authorization page. {$reason} is the untranslated reason it gave, e.g. “The requested scope is invalid, unknown, or malformed.” or an error code like invalid_scope
+  AUTH_REQUEST_DENIED: 'サインインがキャンセルされたか、Git ホストに拒否されました: {$reason}'
+  AUTH_REQUEST_FAILED: 'Git ホストがサインインを承認できませんでした: {$reason}'
 
 # Backend and repository validation errors
 # Shown when the configured backend or repository is invalid or inaccessible

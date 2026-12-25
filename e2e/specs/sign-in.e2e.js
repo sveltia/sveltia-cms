@@ -86,10 +86,15 @@ const mockAuthenticator = async (page, { state, content = {}, url = AUTHENTICATO
  * `stay` for the page to wait. Like GitLab’s, it’s served with `Cross-Origin-Opener-Policy:
  * same-origin`, which severs the popup from the CMS: the popup comes back without `window.opener`
  * or `window.name`, and the CMS sees it as closed.
+ * @param {Record<string, string>} [args.error] Error parameters to send back instead of a code, as
+ * the authorization page does when the user refuses or the request is invalid.
  * @returns {Promise<{ authorize: URLSearchParams[], token: Record<string, any>[] }>} Requests
  * received so far.
  */
-const mockOAuthProvider = async (page, { authorizeURL, tokenURL, mock, state, signInPage }) => {
+const mockOAuthProvider = async (
+  page,
+  { authorizeURL, tokenURL, mock, state, signInPage, error },
+) => {
   /** @type {{ authorize: URLSearchParams[], token: Record<string, any>[] }} */
   const requests = { authorize: [], token: [] };
   const context = page.context();
@@ -100,7 +105,7 @@ const mockOAuthProvider = async (page, { authorizeURL, tokenURL, mock, state, si
 
     requests.authorize.push(params);
     redirectURL.search = new URLSearchParams({
-      code: 'e2e-code',
+      ...(error ?? { code: 'e2e-code' }),
       state: state ?? /** @type {string} */ (params.get('state')),
     }).toString();
 
@@ -466,6 +471,46 @@ test.describe('GitLab with PKCE', () => {
     await expect(page.getByRole('row', { name: /First Post/ })).toBeVisible();
     await expect.poll(() => popup.isClosed()).toBe(true);
     expect(requests.token).toHaveLength(1);
+  });
+
+  [
+    {
+      title: 'says the sign-in was refused, with the reason GitLab gave',
+      error: {
+        error: 'access_denied',
+        error_description: 'The resource owner or authorization server denied the request.',
+      },
+      message:
+        'The sign-in was cancelled, or the Git host refused it: \u2068The resource owner or authorization server denied the request.\u2069',
+    },
+    {
+      title: 'says why GitLab couldn’t authorize the sign-in, as plain text',
+      error: { error: 'invalid_scope', error_description: 'The **scope** is <b>invalid</b>.' },
+      message:
+        'The Git host couldn’t authorize the sign-in: \u2068The **scope** is <b>invalid</b>.\u2069',
+    },
+  ].forEach(({ title, error, message }) => {
+    test(title, async ({ cms, gitlab, page }) => {
+      const requests = await mockOAuthProvider(page, {
+        authorizeURL: 'https://gitlab.com/oauth/authorize',
+        tokenURL: 'https://gitlab.com/oauth/token',
+        mock: gitlab,
+        error,
+      });
+
+      await cms.open();
+
+      const [popup] = await Promise.all([
+        page.waitForEvent('popup'),
+        page.getByRole('button', { name: /^Sign In with .*GitLab/ }).click(),
+      ]);
+
+      await expect(page.getByRole('alert').filter({ hasText: message })).toBeVisible();
+      await expect.poll(() => popup.isClosed()).toBe(true);
+      // The user can try again
+      await expect(page.getByRole('button', { name: /^Sign In with .*GitLab/ })).toBeVisible();
+      expect(requests.token).toEqual([]);
+    });
   });
 
   test('lets the user cancel a sign-in whose popup was severed', async ({ cms, gitlab, page }) => {

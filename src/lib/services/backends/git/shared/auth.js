@@ -113,7 +113,7 @@ const setAuthPopupState = (state) => {
 /**
  * Remove the temporary secrets of the client-side flow, as the flow is over.
  */
-const clearAuthSecrets = async () => {
+export const clearAuthSecrets = async () => {
   setAuthPopupState();
   await LocalStorage.delete(AUTH_SECRETS_STORAGE_KEY);
 };
@@ -244,7 +244,11 @@ export const authorize = async ({ backendName, authURL, popup, state, detectsPop
           new Error('Authentication failed', {
             cause: new Error(
               result.errorCode
-                ? _(`sign_in_error.${result.errorCode}`, { default: result.error })
+                ? _(`sign_in_error.${result.errorCode}`, {
+                    default: result.error,
+                    // Only the messages about the authorization page quote the reason
+                    values: { reason: result.error },
+                  })
                 : result.error,
             ),
           }),
@@ -537,16 +541,19 @@ export const finishClientSideAuth = async ({ backendName, apiConfig, code, state
   const provider = backendName;
   const redirectURL = `${origin}${pathname}`;
 
+  /**
+   * Send the opener an error that has a localized message.
+   * @param {string} errorCode Error code, which is a key under `sign_in_error`.
+   */
+  const sendError = (errorCode) => {
+    sendMessage({ provider, state, error: _(`sign_in_error.${errorCode}`), errorCode });
+  };
+
   // Remove the temporary secret
   await clearAuthSecrets();
 
   if (!csrfToken || !codeVerifier || state !== csrfToken) {
-    return sendMessage({
-      provider,
-      state,
-      error: _('sign_in_error.CSRF_DETECTED'),
-      errorCode: 'CSRF_DETECTED',
-    });
+    return sendError('CSRF_DETECTED');
   }
 
   let token = '';
@@ -566,23 +573,13 @@ export const finishClientSideAuth = async ({ backendName, apiConfig, code, state
   ).catch(() => undefined);
 
   if (!response) {
-    return sendMessage({
-      provider,
-      state,
-      error: _('sign_in_error.TOKEN_REQUEST_FAILED'),
-      errorCode: 'TOKEN_REQUEST_FAILED',
-    });
+    return sendError('TOKEN_REQUEST_FAILED');
   }
 
   try {
     ({ access_token: token, refresh_token: refreshToken, error } = await response.json());
   } catch {
-    return sendMessage({
-      provider,
-      state,
-      error: _('sign_in_error.MALFORMED_RESPONSE'),
-      errorCode: 'MALFORMED_RESPONSE',
-    });
+    return sendError('MALFORMED_RESPONSE');
   }
 
   return sendMessage({ provider, state, token, refreshToken, error });
@@ -612,14 +609,16 @@ export const handleClientSideAuthPopup = async ({ backendName, apiConfig }) => {
   } else if (error) {
     // The user denied access, or the authorization failed, e.g. `?error=access_denied&state=…`.
     // Report it to the opener, which would otherwise wait forever, instead of showing the
-    // authorization page again, and remove the temporary secret as the flow is over
+    // authorization page again, and remove the temporary secret as the flow is over. The codes are
+    // different from the authenticator’s `AUTH_CODE_REQUEST_FAILED`, which comes with a generic
+    // error, so the message can quote the reason the service gave
     await clearAuthSecrets();
 
     sendMessage({
       provider: backendName,
       state,
       error: errorDescription || error,
-      errorCode: 'AUTH_CODE_REQUEST_FAILED',
+      errorCode: error === 'access_denied' ? 'AUTH_REQUEST_DENIED' : 'AUTH_REQUEST_FAILED',
     });
   } else {
     const { csrfToken, realAuthURL } = (await LocalStorage.get(AUTH_SECRETS_STORAGE_KEY)) ?? {};
