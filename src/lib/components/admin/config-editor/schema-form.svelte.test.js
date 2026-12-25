@@ -142,6 +142,48 @@ describe('SchemaForm', () => {
     ]);
   });
 
+  test('edits the collections of a Relation field, leaving a list with options alone', async () => {
+    vi.mocked(getRawConfigSchema).mockReturnValue({
+      definitions: {
+        RelationField: {
+          properties: {
+            collection: { type: 'string' },
+            file: { type: 'string' },
+            collections: {
+              type: 'array',
+              items: {
+                anyOf: [{ type: 'string' }, { $ref: '#/definitions/RelationFieldCollection' }],
+              },
+            },
+          },
+        },
+        RelationFieldCollection: { type: 'object', properties: {} },
+      },
+    });
+
+    const target = $state(/** @type {Record<string, any>} */ ({ collections: ['posts'] }));
+
+    await render(SchemaForm, { props: { definitionName: 'RelationField', target } });
+
+    const list = page.getByRole('textbox', { name: 'collections' });
+
+    await expect.element(list).toHaveValue('posts');
+    expect(page.getByRole('textbox', { name: 'collection', exact: true }).elements()).toHaveLength(
+      0,
+    );
+
+    await userEvent.fill(list, 'posts\npages');
+    expect(target.collections).toEqual(['posts', 'pages']);
+
+    const withOptions = $state({ collections: ['posts', { collection: 'pages' }] });
+
+    await render(SchemaForm, { props: { definitionName: 'RelationField', target: withOptions } });
+
+    // Only the form above has the input
+    expect(page.getByRole('textbox', { name: 'collections' }).elements()).toHaveLength(1);
+    expect(withOptions.collections).toEqual(['posts', { collection: 'pages' }]);
+  });
+
   test('marks the required options', async () => {
     vi.mocked(getRawConfigSchema).mockReturnValue(SCHEMA);
     await render(SchemaForm, { props: { definitionName: 'Required', target: {} } });

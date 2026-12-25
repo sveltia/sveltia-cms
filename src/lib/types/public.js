@@ -1781,6 +1781,21 @@
  */
 
 /**
+ * One of the collections of a Relation field with the `collections` option.
+ * @typedef {object} RelationFieldCollection
+ * @property {string} collection Referenced collection name. Use `_singletons` for the singleton
+ * collection.
+ * @property {string} [file] Referenced file identifier for a file/singleton collection. Required if
+ * the referenced collection is a file/singleton collection.
+ * @property {FieldKeyPath | string} [value_field] Field name to be stored as the value. See the
+ * field’s `value_field` option.
+ * @property {(FieldKeyPath | string)[]} [display_fields] Name of fields to be displayed.
+ * @property {(FieldKeyPath | string)[]} [search_fields] Name of fields to be searched.
+ * @property {RelationFieldFilterOptions[]} [filters] Entry filter options.
+ * @property {RelationFieldSortOptions} [sort_by] Sort options for the referenced entries.
+ */
+
+/**
  * Relation field properties.
  * @typedef {object} RelationFieldProps
  * @property {'relation'} widget Field type.
@@ -1790,15 +1805,23 @@
  * locales, keyed by locale code. A value given for a locale takes precedence over `default` in that
  * locale. See the
  * [documentation](https://sveltiacms.app/docs/i18n/options#localized-field-options) for details.
- * @property {string} collection Referenced collection name. Use `_singletons` for the singleton
- * collection.
+ * @property {string} [collection] Referenced collection name. Use `_singletons` for the singleton
+ * collection. Either this or `collections` is required.
  * @property {string} [file] Referenced file identifier for a file/singleton collection. Required if
- * the referenced collection is a file/singleton collection.
+ * the referenced collection is a file/singleton collection. It goes with `collection` only.
+ * @property {[string | RelationFieldCollection, ...(string | RelationFieldCollection)[]]}
+ * [collections] Referenced collections, when one field refers to entries of more than one of them.
+ * The options are listed in this order, grouped by collection. A string is short for an object with
+ * the `collection` property. Each item can have its own `value_field`, `display_fields`,
+ * `search_fields`, `filters` and `sort_by`, each replacing the field’s own entirely. If two
+ * collections give the same value, the first one wins.
  * @property {FieldKeyPath | string} [value_field] Field name to be stored as the value, or
  * `{{slug}}` (entry slug). Note that `slug` without braces refers to a field named `slug`. It can
  * contain a locale prefix like `{{locale}}/{{slug}}` if i18n is enabled. A wildcard can be used for
- * a List subfield, like `cities.*.name`. Default: `{{slug}}`. For a collection with the `file`
- * option, whose entry slug is the position in the array, it must refer to a field instead.
+ * a List subfield, like `cities.*.name`. Default: `{{slug}}`, or `{{collection}}/{{slug}}` with the
+ * `collections` option, where `{{collection}}` is the name of the referenced collection. For a
+ * collection with the `file` option, whose entry slug is the position in the array, it must refer
+ * to a field instead.
  * @property {(FieldKeyPath | string)[]} [display_fields] Name of fields to be displayed. It can
  * contain string templates. Default: `value_field` field value or the referenced collection’s
  * `identifier_field`, which is `title` by default.

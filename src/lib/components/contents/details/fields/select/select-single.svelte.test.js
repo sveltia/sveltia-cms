@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import SelectSingle from './select-single.svelte';
@@ -184,5 +184,65 @@ describe('SelectSingle', () => {
     await expect.element(page.getByRole('radiogroup')).toHaveAttribute('aria-readonly', 'true');
     await page.getByRole('radio', { name: 'Banana' }).click({ force: true });
     expect(props.currentValue).toBe('apple');
+  });
+
+  describe('grouped options', () => {
+    const grouped = [
+      { label: 'About', value: 'pages/about', searchValue: 'About', group: 'Pages' },
+      { label: 'Contact', value: 'pages/contact', searchValue: 'Contact', group: 'Pages' },
+      { label: 'News', value: 'posts/news', searchValue: 'News', group: 'Posts' },
+    ];
+
+    test('lists them under their groups, hiding a group without matches', async () => {
+      const props = $state({
+        fieldId: 'link',
+        fieldConfig: { name: 'link', widget: 'select', options: [], dropdown_threshold: 2 },
+        currentValue: '',
+        required: false,
+        options: grouped,
+      });
+
+      await render(SelectSingle, /** @type {any} */ (props));
+      // Enough options for the drop-down to have a filter
+      props.options = [
+        ...grouped,
+        ...['A', 'B', 'C'].map((label) => ({
+          label,
+          value: label,
+          searchValue: label,
+          group: 'Other',
+        })),
+      ];
+      await page.getByRole('combobox').click();
+
+      expect(
+        page.getByRole('group', { name: 'Pages' }).getByRole('option').elements(),
+      ).toHaveLength(2);
+      // The empty option isn’t in any group
+      await expect.element(page.getByRole('option', { name: '(None)' })).toBeVisible();
+
+      await userEvent.type(page.getByRole('searchbox'), 'news');
+
+      await expect.element(page.getByText('Pages', { exact: true })).not.toBeVisible();
+      await expect.element(page.getByText('Posts', { exact: true })).toBeVisible();
+
+      await page.getByRole('option', { name: 'News' }).click();
+      expect(props.currentValue).toBe('posts/news');
+    });
+
+    test('adds the group to the labels of radio buttons', async () => {
+      await render(
+        SelectSingle,
+        /** @type {any} */ ({
+          fieldId: 'link',
+          fieldConfig: { name: 'link', widget: 'select', options: [] },
+          currentValue: '',
+          options: grouped,
+        }),
+      );
+
+      await expect.element(page.getByRole('radio', { name: 'About (Pages)' })).toBeVisible();
+      await expect.element(page.getByRole('radio', { name: 'News (Posts)' })).toBeVisible();
+    });
   });
 });

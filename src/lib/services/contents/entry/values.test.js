@@ -10,7 +10,7 @@ import {
   getVisibleFieldDisplayValue,
 } from '$lib/services/contents/entry/values';
 import { getDateTimeFieldDisplayValue } from '$lib/services/contents/fields/date-time/display';
-import { getReferencedOptionLabel } from '$lib/services/contents/fields/relation/helpers';
+import { getReferencedOptionLabel } from '$lib/services/contents/fields/relation/helpers/field-options';
 import { getComponentDef } from '$lib/services/contents/fields/rich-text/components/definitions';
 import { getOptionLabel } from '$lib/services/contents/fields/select/helpers';
 
@@ -65,7 +65,7 @@ vi.mock('$lib/services/contents/fields/date-time/display', () => ({
   getDateTimeFieldDisplayValue: vi.fn(),
 }));
 
-vi.mock('$lib/services/contents/fields/relation/helpers', () => ({
+vi.mock('$lib/services/contents/fields/relation/helpers/field-options', () => ({
   getReferencedOptionLabel: vi.fn(),
 }));
 

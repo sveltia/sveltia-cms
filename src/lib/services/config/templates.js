@@ -102,6 +102,28 @@ const normalizeCommitMessageTemplates = (target) => {
 };
 
 /**
+ * Normalize the template tags in the options of a Relation field that aren’t plain strings or lists
+ * of them: the filter values, and the options of the items of the `collections` option.
+ * @param {any} field Relation field.
+ */
+const normalizeRelationTemplates = (field) => {
+  const { filters, collections } = field;
+
+  if (Array.isArray(filters)) {
+    filters.forEach((filter) => normalizeOptions(filter, ['values']));
+  }
+
+  if (Array.isArray(collections)) {
+    collections.forEach((item) => {
+      if (isObject(item)) {
+        normalizeOptions(item, FIELD_TEMPLATE_OPTIONS.relation);
+        normalizeRelationTemplates({ filters: /** @type {any} */ (item).filters });
+      }
+    });
+  }
+};
+
+/**
  * Normalize the template tags in the options of the given fields and their subfields, in place.
  * @param {any} fields Field list. Ignored if it’s not an array.
  */
@@ -115,7 +137,7 @@ export const normalizeFieldTemplates = (fields) => {
       return;
     }
 
-    const { widget = 'string', filters, types } = field;
+    const { widget = 'string', types } = field;
 
     normalizeOptions(field, [...FOLDER_OPTIONS, ...(FIELD_TEMPLATE_OPTIONS[widget] ?? [])]);
     normalizeMediaLibraryTemplates(field);
@@ -125,8 +147,8 @@ export const normalizeFieldTemplates = (fields) => {
       types.forEach((type) => normalizeOptions(type, ['summary']));
     }
 
-    if (widget === 'relation' && Array.isArray(filters)) {
-      filters.forEach((filter) => normalizeOptions(filter, ['values']));
+    if (widget === 'relation') {
+      normalizeRelationTemplates(field);
     }
 
     normalizeFieldTemplates(getSubFields(/** @type {Field} */ (field)));

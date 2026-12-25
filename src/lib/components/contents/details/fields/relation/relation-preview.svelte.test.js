@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { getOptions, getRefEntries } from '$lib/services/contents/fields/relation/helpers';
+import { getRefEntries } from '$lib/services/contents/fields/relation/helpers';
+import { getFieldOptions } from '$lib/services/contents/fields/relation/helpers/field-options';
 import { allUnpublishedEntries } from '$lib/services/workflow';
 import { createMockDraft } from '$lib/test/draft';
 import { renderFieldPreview } from '$lib/test/field.svelte';
@@ -12,10 +13,13 @@ import RelationPreview from './relation-preview.svelte';
  * @import { RelationField } from '$lib/types/public';
  */
 
+vi.mock('$lib/services/contents/fields/relation/helpers/field-options', () => ({
+  getFieldOptions: vi.fn(),
+  getReferencedOptionLabel: vi.fn(),
+}));
+
 vi.mock('$lib/services/contents/fields/relation/helpers', () => ({
   getEntryOptions: vi.fn(),
-  getOptions: vi.fn(),
-  getReferencedOptionLabel: vi.fn(),
   getRefEntries: vi.fn(),
   optionCacheMap: new Map(),
 }));
@@ -48,11 +52,23 @@ const renderPreview = async (
     })
   ).container;
 
+/**
+ * Get the entries the preview was last offered for its only target.
+ * @returns {Entry[]} Entries.
+ */
+const getTargetEntries = () => {
+  const [{ fieldConfig: target, getTargetEntries: getEntries }] = /** @type {any} */ (
+    vi.mocked(getFieldOptions).mock.lastCall
+  );
+
+  return getEntries(target);
+};
+
 describe('RelationPreview', () => {
   beforeEach(() => {
     allUnpublishedEntries.current = [];
     vi.mocked(getRefEntries).mockReturnValue(refEntries);
-    vi.mocked(getOptions).mockReturnValue([
+    vi.mocked(getFieldOptions).mockReturnValue([
       { label: 'Melvin Lucas', value: 'melvin-lucas', searchValue: 'Melvin Lucas' },
       { label: 'Elsie Dean', value: 'elsie-dean', searchValue: 'Elsie Dean' },
     ]);
@@ -60,13 +76,14 @@ describe('RelationPreview', () => {
 
   test('shows the label of the referenced entry', async () => {
     expect(await renderPreview('melvin-lucas')).toHaveTextContent('Melvin Lucas');
-    expect(getRefEntries).toHaveBeenCalledWith(fieldConfig);
-    expect(getOptions).toHaveBeenCalledWith({
+    expect(getFieldOptions).toHaveBeenCalledWith({
       locale: 'en',
       fieldConfig,
-      refEntries,
+      getTargetEntries: expect.any(Function),
       pendingEntries: [],
     });
+    expect(getTargetEntries()).toEqual(refEntries);
+    expect(getRefEntries).toHaveBeenCalledWith(fieldConfig);
   });
 
   test('lists the labels of multiple referenced entries in the stored order', async () => {
@@ -106,10 +123,11 @@ describe('RelationPreview', () => {
       },
     );
 
-    expect(getOptions).toHaveBeenCalledWith({
+    expect(getTargetEntries()).toEqual([...refEntries, pendingEntry]);
+    expect(getFieldOptions).toHaveBeenCalledWith({
       locale: 'en',
       fieldConfig,
-      refEntries: [...refEntries, pendingEntry],
+      getTargetEntries: expect.any(Function),
       // Also passed on their own, so a label referring to another pending entry resolves
       pendingEntries: [
         expect.objectContaining({ entry: pendingEntry }),
@@ -163,7 +181,7 @@ describe('RelationPreview', () => {
     );
 
     // The entries pending on the draft come last, so they take the place of an earlier version
-    expect(getOptions).toHaveBeenCalledWith(
+    expect(getFieldOptions).toHaveBeenCalledWith(
       expect.objectContaining({ pendingEntries: [...companions, pendingEntry] }),
     );
   });

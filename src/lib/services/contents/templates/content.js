@@ -15,6 +15,7 @@ import { getFieldReferenceFolder } from '$lib/services/contents/fields/file/help
 import { findHiddenField } from '$lib/services/contents/fields/hidden/helpers';
 import { isAutoIncrementField } from '$lib/services/contents/fields/number/auto-increment';
 import { getEntryOptions, getRefEntries } from '$lib/services/contents/fields/relation/helpers';
+import { getRelationTargets } from '$lib/services/contents/fields/relation/helpers/targets';
 import { getUnlistedEntries } from '$lib/services/contents/fields/relation/quick-add/host';
 import { getValueFormat } from '$lib/services/contents/fields/rich-text';
 import {
@@ -218,36 +219,39 @@ const getSavableText = ({ draft, ownsFolder, field, value, valueMap, locale, key
  * @returns {boolean} Result.
  */
 const isUnsavedReference = ({ draft, fieldConfig, value }) => {
-  const { collection: collectionName, file: fileName } = fieldConfig;
+  const targets = getRelationTargets(fieldConfig);
   const pendingEntries = /** @type {UnlistedEntry[]} */ (getUnlistedEntries(draft));
-
-  const unsavedEntries = pendingEntries.filter(
-    (pendingEntry) => pendingEntry.collectionName === collectionName,
-  );
-
-  // Nothing can be added from a field referring to a file
-  if (fileName || !unsavedEntries.length) {
-    return false;
-  }
-
   const locales = Object.keys(draft.currentValues);
 
   /**
    * Check whether the entry goes by the value in any locale.
+   * @param {RelationField} target Target the entry belongs to.
    * @param {Entry} refEntry Entry.
    * @returns {boolean} Result.
    */
-  const goesByValue = (refEntry) =>
+  const goesByValue = (target, refEntry) =>
     locales.some((locale) =>
-      getEntryOptions({ locale, fieldConfig, refEntry, pendingEntries }).some(
+      getEntryOptions({ locale, fieldConfig: target, refEntry, pendingEntries }).some(
         (option) => option.value === value,
       ),
     );
 
+  // Nothing can be added from a field referring to a file
+  const isUnsaved = targets.some(
+    (target) =>
+      !target.file &&
+      pendingEntries.some(
+        ({ collectionName, entry }) =>
+          collectionName === target.collection && goesByValue(target, entry),
+      ),
+  );
+
   // A saved entry may go by the same value, e.g. a title
   return (
-    unsavedEntries.some(({ entry }) => goesByValue(entry)) &&
-    !getRefEntries(fieldConfig).some(goesByValue)
+    isUnsaved &&
+    !targets.some((target) =>
+      getRefEntries(target).some((refEntry) => goesByValue(target, refEntry)),
+    )
   );
 };
 

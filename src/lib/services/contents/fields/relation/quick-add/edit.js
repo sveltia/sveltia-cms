@@ -11,6 +11,11 @@ import { isEntryEditableAlong } from '$lib/services/contents/entry/editable';
 import { getField } from '$lib/services/contents/entry/fields';
 import { getListItemKeys } from '$lib/services/contents/entry/key-paths';
 import { getEntryOptions } from '$lib/services/contents/fields/relation/helpers';
+import { getValueReplacements } from '$lib/services/contents/fields/relation/helpers/ownership';
+import {
+  getRelationTargets,
+  isMultiCollectionField,
+} from '$lib/services/contents/fields/relation/helpers/targets';
 import { getNestedPendingEntries } from '$lib/services/contents/fields/relation/quick-add/create';
 import {
   canSaveAlongHost,
@@ -20,6 +25,7 @@ import {
   getQuickAddHost,
   getUnlistedEntries,
 } from '$lib/services/contents/fields/relation/quick-add/host';
+import { getRefEntriesWithPending } from '$lib/services/contents/fields/relation/quick-add/offer';
 import { getSnapshot } from '$lib/services/utils/state.svelte';
 import {
   findEditingUnpublishedEntry,
@@ -38,6 +44,7 @@ import { getUnpublishedEntryLabel } from '$lib/services/workflow/board';
  * InternalEntryCollection,
  * InternalLocaleCode,
  * PendingEntry,
+ * RelationFieldTarget,
  * } from '$lib/types/private';
  * @import { FieldKeyPath, RelationField } from '$lib/types/public';
  */
@@ -166,7 +173,18 @@ export const replaceEntryValues = ({
 }) => {
   const pendingEntries = getUnlistedEntries(draft);
   const { collectionName, fileName, isIndexFile } = draft;
-  const refCollectionName = fieldConfig.collection;
+
+  // With the `collections` option, the edited entry, which has been added to the pending ones by
+  // now, tells which of the collections it’s in
+  const refCollectionName = isMultiCollectionField(fieldConfig)
+    ? draft.pendingEntries.find((pendingEntry) => pendingEntry.entry.id === entry.id)
+        ?.collectionName
+    : fieldConfig.collection;
+
+  // Only the values of that collection change
+  if (!refCollectionName) {
+    return;
+  }
 
   /**
    * Get the values to replace in the given locale for the given Relation field, keyed by the values
@@ -176,30 +194,21 @@ export const replaceEntryValues = ({
    * @returns {Map<any, any>} Replacements, which are empty if the values haven’t changed, or can’t
    * be paired, as a list field used in the templates has gained or lost an item.
    */
-  const getReplacements = (locale, config) => {
-    /**
-     * Get the values the given entry goes by in the locale.
-     * @param {Entry} refEntry Entry.
-     * @returns {any[]} Values.
-     */
-    const getValues = (refEntry) =>
-      getEntryOptions({ locale, fieldConfig: config, refEntry, pendingEntries }).map(
-        ({ value }) => value,
-      );
-
-    const oldValues = getValues(previousEntry);
-    const newValues = getValues(entry);
-
-    if (oldValues.length !== newValues.length) {
-      return new Map();
-    }
-
-    return new Map(
-      oldValues
-        .map((value, index) => /** @type {[any, any]} */ ([value, newValues[index]]))
-        .filter(([oldValue, newValue]) => oldValue !== newValue),
-    );
-  };
+  const getReplacements = (locale, config) =>
+    getValueReplacements({
+      fieldConfig: config,
+      collectionName: refCollectionName,
+      locale,
+      previousEntry,
+      entry,
+      pendingEntries,
+      /**
+       * Get the entries a target can refer to.
+       * @param {RelationFieldTarget} target Target.
+       * @returns {Entry[]} Entries.
+       */
+      getTargetEntries: (target) => getRefEntriesWithPending({ draft, fieldConfig: target }),
+    });
 
   /**
    * Replace the values held at the given key paths.
@@ -271,17 +280,17 @@ export const replaceEntryValues = ({
  * was then, or not at all: the edit would then be refused as an unexpected change on publishing, or
  * conflict with the newer version when merged.
  * @param {object} args Arguments.
- * @param {RelationField} args.fieldConfig Field configuration.
+ * @param {RelationField} args.fieldConfig Field configuration. With the `collections` option, the
+ * target the entry belongs to.
  * @param {EntryDraft} args.draft Draft being edited.
  * @param {Entry} args.entry Referenced entry.
  * @returns {boolean} Result.
  * @see https://github.com/sveltia/sveltia-cms/issues/1147
  */
-export const canEditEntry = ({
-  fieldConfig: { collection: collectionName, file },
-  draft,
-  entry,
-}) => {
+export const canEditEntry = ({ fieldConfig, draft, entry }) => {
+  const { file } = fieldConfig;
+  const collectionName = /** @type {string} */ (fieldConfig.collection);
+
   const pendingEntry = getPendingEntriesByCollection(draft, collectionName).find(
     (_pendingEntry) => _pendingEntry.entry.id === entry.id,
   );
@@ -351,14 +360,21 @@ export const canEditEntry = ({
  * @param {EntryDraft} args.draft Draft being edited.
  * @param {InternalLocaleCode} args.locale Locale being edited.
  * @param {RelationField} args.fieldConfig Field configuration.
- * @param {Entry[]} args.refEntries Entries the field can refer to, pending ones included. See
- * {@link getRefEntriesWithPending}.
+ * @param {(target: RelationFieldTarget) => Entry[]} args.getTargetEntries Function returning the
+ * entries a target of the field can refer to, pending ones included.
  * @param {any} args.currentValue Field value: a single value, or a list of values if the field
  * allows multiple values.
- * @returns {{ value: any, label: string, entry: Entry }[]} Selected entries with the value and the
- * label they’re selected by.
+ * @returns {{ value: any, label: string, entry: Entry, target: RelationFieldTarget }[]} Selected
+ * entries with the value and the label they’re selected by, and the target the value belongs to:
+ * the first one that has an entry going by it.
  */
-export const getEditableEntries = ({ draft, locale, fieldConfig, refEntries, currentValue }) => {
+export const getEditableEntries = ({
+  draft,
+  locale,
+  fieldConfig,
+  getTargetEntries,
+  currentValue,
+}) => {
   const values = (Array.isArray(currentValue) ? currentValue : [currentValue]).filter(
     (value) => value !== undefined && value !== null && value !== '',
   );
@@ -371,13 +387,15 @@ export const getEditableEntries = ({ draft, locale, fieldConfig, refEntries, cur
   const valueSet = new Set(values);
 
   // Only the options going by a selected value are kept, grouped by the value
-  const optionsByValue = Map.groupBy(
-    refEntries.flatMap((entry) =>
-      getEntryOptions({ locale, fieldConfig, refEntry: entry, pendingEntries })
-        .filter(({ value }) => valueSet.has(value))
-        .map(({ label, value }) => ({ value, label, entry })),
+  const optionsByTarget = getRelationTargets(fieldConfig).map((target) =>
+    Map.groupBy(
+      getTargetEntries(target).flatMap((entry) =>
+        getEntryOptions({ locale, fieldConfig: target, refEntry: entry, pendingEntries })
+          .filter(({ value }) => valueSet.has(value))
+          .map(({ label, value }) => ({ value, label, entry, target })),
+      ),
+      ({ value }) => value,
     ),
-    ({ value }) => value,
   );
 
   // Two values can go by the same entry, e.g. two items of a list field used as the value, which is
@@ -385,13 +403,14 @@ export const getEditableEntries = ({ draft, locale, fieldConfig, refEntries, cur
   const seenIds = new Set();
 
   return values.flatMap((value) => {
-    const [match, ...others] = optionsByValue.get(value) ?? [];
+    const [match, ...others] =
+      optionsByTarget.find((optionsByValue) => optionsByValue.has(value))?.get(value) ?? [];
 
     if (
       !match ||
       others.some(({ entry }) => entry.id !== match.entry.id) ||
       seenIds.has(match.entry.id) ||
-      !canEditEntry({ fieldConfig, draft, entry: match.entry })
+      !canEditEntry({ fieldConfig: match.target, draft, entry: match.entry })
     ) {
       return [];
     }

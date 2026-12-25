@@ -16,7 +16,7 @@ import {
 import { RICH_TEXT_FIELD_TYPES } from '$lib/services/contents/fields';
 import { getDateTimeFieldDisplayValue } from '$lib/services/contents/fields/date-time/display';
 import { getNumberFormatter, storesNumber } from '$lib/services/contents/fields/number/helpers';
-import { getReferencedOptionLabel } from '$lib/services/contents/fields/relation/helpers';
+import { getReferencedOptionLabel } from '$lib/services/contents/fields/relation/helpers/field-options';
 import { getOptionLabel } from '$lib/services/contents/fields/select/helpers';
 import { getCanonicalLocale, getListFormatter } from '$lib/services/contents/i18n';
 import { getCommitAuthorName } from '$lib/services/utils/commit-author';

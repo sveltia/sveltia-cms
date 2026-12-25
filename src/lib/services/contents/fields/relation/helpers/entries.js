@@ -25,6 +25,7 @@ import { replaceTemplateFields } from '$lib/services/contents/fields/relation/he
  * @typedef {object} ReplacementContext
  * @property {string} slug The slug of the entry.
  * @property {InternalLocaleCode} locale The current locale.
+ * @property {string} [collectionName] Value of the `{{collection}}` tag, if any.
  * @property {(keyPath: FieldKeyPath, _locale?: InternalLocaleCode) => string} getDisplayValue
  * Function to get the display value of a field.
  */
@@ -44,6 +45,7 @@ import { replaceTemplateFields } from '$lib/services/contents/fields/relation/he
  * @property {string} _searchField Normalized search field template.
  * @property {string[]} allFieldNames All field names extracted from templates.
  * @property {boolean} hasListFields Whether any field names include a list wildcard (*).
+ * @property {string} [collectionName] Value of the `{{collection}}` tag, if any.
  */
 
 /**
@@ -111,7 +113,13 @@ export const processEntry = ({
       pendingEntries,
     });
 
-  const context = { slug, locale, getDisplayValue };
+  const context = {
+    slug,
+    locale,
+    collectionName: templates.collectionName,
+    getDisplayValue,
+  };
+
   const fallbackContext = { content, locales, defaultLocale, identifierField };
 
   if (!hasListFields) {

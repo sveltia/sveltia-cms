@@ -3376,6 +3376,13 @@ config:
     seo_invalid_length: '`{$name}` プロパティの `length` オプションは、`[50, 60]` のような最小文字数と最大文字数のリストでなければなりません。'
     # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
     seo_ai_unsupported_property: '`use_ai` オプションは `{$name}` プロパティでは利用できません。`title` または `description` で使用してください。'
+    relation_field_no_collection: 参照には `collection` または `collections` オプションを定義する必要があります。
+    # Don’t localize `collection` and `collections`
+    relation_field_collection_and_collections: '`collection` と `collections` オプションは同時に使用できません。'
+    # Don’t localize `file` and `collections`
+    relation_field_file_with_collections: '`file` オプションは `collections` オプションと一緒には使用できません。代わりに `collections` の項目内で定義してください。'
+    # {$first} and {$second} are collection names, followed by a file name after a slash if any; Don’t localize `value_field` and `collection`
+    relation_field_value_collision: '`{$first}` と `{$second}` コレクションは同じ `value_field` テンプレートを使用しているため、一方のエントリーがもう一方のエントリーと取り違えられる可能性があります。テンプレートに `\{\{collection\}\}` タグまたは個別の接頭辞を追加してください。'
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: 参照されている `{$collection}` コレクションは無効であるか定義されていません。
     relation_field_invalid_collection_file: 参照されている `{$file}` ファイルは無効であるか定義されていません。

@@ -114,13 +114,15 @@ const getRelatedDisplayValue = ({
   plainText,
   getDisplayValue,
 }) => {
-  const { collection: collectionName, file: fileName } = fieldConfig;
-  const collection = getCollection(collectionName);
-
   const item =
-    collection && value !== undefined && value !== null && value !== ''
+    value !== undefined && value !== null && value !== ''
       ? getReferencedItem({ fieldConfig, value, locale, pendingEntries })
       : undefined;
+
+  // With the `collections` option, it’s the collection of the target owning the value
+  const collectionName = item?.target.collection ?? '';
+  const fileName = item?.target.file;
+  const collection = collectionName ? getCollection(collectionName) : undefined;
 
   if (!collection || !item) {
     return transformToString('', transformations, { locale });

@@ -1,6 +1,6 @@
 import { isObject } from '@sveltia/utils/object';
 
-import { getTemplateTags } from '$lib/services/common/template/tags';
+import { getTemplateTags, replaceTemplateTags } from '$lib/services/common/template/tags';
 import { stripFieldTagPrefix } from '$lib/services/common/template/utils';
 import { hasSlugTag } from '$lib/services/config/parser/collections/array-file';
 import { checkMultipleDefault } from '$lib/services/config/parser/utils/defaults';
@@ -12,6 +12,11 @@ import {
 import { addMessage, checkUnsupportedOptions } from '$lib/services/config/parser/utils/validator';
 import { SINGLETONS_COLLECTION_NAME } from '$lib/services/contents/collection/constants';
 import { getOrderFieldKey } from '$lib/services/contents/collection/entries/reorder/config';
+import { normalizeFieldName } from '$lib/services/contents/fields/relation/helpers/field-names';
+import {
+  getRelationTargets,
+  isRelationTarget,
+} from '$lib/services/contents/fields/relation/helpers/targets';
 import { getPublishMode, isWorkflowMode } from '$lib/services/workflow/config';
 
 /**
@@ -20,6 +25,7 @@ import { getPublishMode, isWorkflowMode } from '$lib/services/workflow/config';
  * ConfigParserContext,
  * FieldParserArgs,
  * InternalSingletonCollection,
+ * RelationFieldTarget,
  * UnsupportedOption,
  * } from '$lib/types/private';
  * @import {
@@ -39,6 +45,12 @@ import { getPublishMode, isWorkflowMode } from '$lib/services/workflow/config';
  * @type {string[]}
  */
 const SPECIAL_TEMPLATE_TAGS = ['slug', 'locale'];
+/**
+ * Special template tags of a field with the `collections` option, which also has `{{collection}}`,
+ * the name of the referenced collection.
+ * @type {string[]}
+ */
+const MULTI_SPECIAL_TEMPLATE_TAGS = [...SPECIAL_TEMPLATE_TAGS, 'collection'];
 
 /**
  * Unsupported options for Relation fields.
@@ -78,6 +90,7 @@ const FIELD_REFERENCE_OPTIONS = [
  * @param {Field[]} args.fields Fields defined in the referenced collection or file.
  * @param {string | undefined} args.canonicalSlugKey The canonical slug key of the referenced
  * collection or file, if i18n is enabled. It’s not a field but can be referred to as one.
+ * @param {string[]} args.specialTags Template tags that don’t refer to a field.
  * @param {ConfigParserContext} args.context Context.
  * @param {ConfigParserCollectors} args.collectors Collectors.
  */
@@ -86,16 +99,14 @@ const checkFieldReference = ({
   strKey,
   fields,
   canonicalSlugKey,
+  specialTags,
   context,
   collectors,
 }) => {
   const tags = getTemplateTags(reference).map(({ content }) => content);
-
   // A plain field name like `userId` is equivalent to `{{userId}}`, meaning that `slug` refers to
   // the `slug` field while `{{slug}}` refers to the entry slug
-  const keyPaths = tags.length
-    ? tags.filter((tag) => !SPECIAL_TEMPLATE_TAGS.includes(tag))
-    : [reference];
+  const keyPaths = tags.length ? tags.filter((tag) => !specialTags.includes(tag)) : [reference];
 
   keyPaths.forEach((keyPath) => {
     // The `fields.` prefix is supported for compatibility with other config options
@@ -172,6 +183,10 @@ const checkFieldReferences = ({
     });
   }
 
+  const specialTags = isRelationTarget(fieldConfig)
+    ? MULTI_SPECIAL_TEMPLATE_TAGS
+    : SPECIAL_TEMPLATE_TAGS;
+
   FIELD_REFERENCE_OPTIONS.forEach(({ option, strKey, list }) => {
     const value = /** @type {Record<string, any>} */ (fieldConfig)[option];
 
@@ -183,7 +198,15 @@ const checkFieldReferences = ({
 
     /** @type {any[]} */ (list ? value : [value]).forEach((reference) => {
       if (typeof reference === 'string' && reference) {
-        checkFieldReference({ reference, strKey, fields, canonicalSlugKey, context, collectors });
+        checkFieldReference({
+          reference,
+          strKey,
+          fields,
+          canonicalSlugKey,
+          specialTags,
+          context,
+          collectors,
+        });
       }
     });
   });
@@ -248,25 +271,16 @@ const checkArrayFileWorkflowRelation = ({ collection, context, collectors }) => 
 };
 
 /**
- * Parse and validate a Relation field configuration.
- * @param {FieldParserArgs} args Arguments.
+ * Validate the collection a Relation field refers to, and the options referring to it.
+ * @param {object} args Arguments.
+ * @param {RelationFieldTarget} args.fieldConfig Relation field configuration, or one of the targets
+ * of a field with the `collections` option.
+ * @param {ConfigParserContext} args.context Context.
+ * @param {ConfigParserCollectors} args.collectors Collectors.
  */
-export const parseRelationFieldConfig = (args) => {
-  const { config, context, collectors } = args;
-  const fieldConfig = /** @type {RelationField} */ (config);
-
-  const {
-    collection: collectionName,
-    file: fileName,
-    default: defaultValue,
-    multiple,
-  } = fieldConfig;
-
+const checkTarget = ({ fieldConfig, context, collectors }) => {
+  const { collection: collectionName, file: fileName } = fieldConfig;
   const { cmsConfig } = context;
-
-  // Whether the default matches an entry can only be known once the entries are loaded, but its
-  // shape is known here
-  checkMultipleDefault({ defaultValue, multiple, context, collectors });
 
   const collection =
     collectionName === SINGLETONS_COLLECTION_NAME
@@ -358,9 +372,115 @@ export const parseRelationFieldConfig = (args) => {
       collectors,
     });
   }
+};
+
+/**
+ * Get the name a target is called by in a message: its collection, along with its file.
+ * @param {RelationFieldTarget} target Target.
+ * @returns {string} Name.
+ */
+const getTargetName = ({ collection, file }) => (file ? `${collection}/${file}` : collection);
+
+/**
+ * Warn about collections or files whose entries would be stored as the same values, as they share
+ * the `value_field` template and nothing in it tells them apart: the `{{collection}}` tag does so
+ * for two collections, but not for two files of the same collection. A reference then stands for
+ * the entry of the first of them.
+ * @param {object} args Arguments.
+ * @param {RelationFieldTarget[]} args.targets Targets.
+ * @param {ConfigParserContext} args.context Context.
+ * @param {ConfigParserCollectors} args.collectors Collectors.
+ */
+const checkValueCollisions = ({ targets, context, collectors }) => {
+  /** @type {Map<string, string>} */
+  const names = new Map();
+
+  targets.forEach((target) => {
+    const { value_field: valueField } = target;
+
+    // A value of the wrong type is reported against the JSON schema
+    if (typeof valueField !== 'string') {
+      return;
+    }
+
+    const { collection, file } = target;
+
+    // The slug of the entry of a file is the file name
+    const template = replaceTemplateTags(normalizeFieldName(valueField), (match, tag) => {
+      if (tag === 'collection') {
+        return collection;
+      }
+
+      return tag === 'slug' && file ? file : match;
+    });
+
+    const name = getTargetName(target);
+    const otherName = names.get(template);
+
+    if (otherName === undefined) {
+      names.set(template, name);
+    } else if (otherName !== name) {
+      addMessage({
+        type: 'warning',
+        strKey: 'relation_field_value_collision',
+        context,
+        collectors,
+        values: { first: otherName, second: name },
+      });
+    }
+  });
+};
+
+/**
+ * Parse and validate a Relation field configuration.
+ * @param {FieldParserArgs} args Arguments.
+ */
+export const parseRelationFieldConfig = (args) => {
+  const { config, context, collectors } = args;
+  const fieldConfig = /** @type {RelationField} */ (config);
+
+  const {
+    collection: collectionName,
+    collections,
+    file: fileName,
+    default: defaultValue,
+    multiple,
+  } = fieldConfig;
+
+  // Whether the default matches an entry can only be known once the entries are loaded, but its
+  // shape is known here
+  checkMultipleDefault({ defaultValue, multiple, context, collectors });
+
+  // Exactly one of the `collection` and `collections` options has to be given, and `file` only goes
+  // with the former
+  if (collections !== undefined) {
+    if (collectionName !== undefined) {
+      addMessage({ strKey: 'relation_field_collection_and_collections', context, collectors });
+    }
+
+    if (fileName !== undefined) {
+      addMessage({ strKey: 'relation_field_file_with_collections', context, collectors });
+    }
+  }
+
+  if (collections === undefined && collectionName === undefined) {
+    addMessage({ strKey: 'relation_field_no_collection', context, collectors });
+  } else if (collections !== undefined && !(Array.isArray(collections) && collections.length)) {
+    // A value of the wrong type is reported against the JSON schema as well
+    addMessage({ strKey: 'relation_field_no_collection', context, collectors });
+  } else {
+    const targets = getRelationTargets(fieldConfig);
+
+    targets.forEach((target) => checkTarget({ fieldConfig: target, context, collectors }));
+
+    if (collections !== undefined) {
+      checkValueCollisions({ targets, context, collectors });
+    }
+  }
 
   checkUnsupportedOptions({ ...args, UNSUPPORTED_OPTIONS });
 
-  // Collect relation information for later processing
+  // Collect relation information for later processing. The whole field is collected rather than
+  // each of its targets, as the owner of a stored value can only be told with all of them
   collectors.relationFields.add({ fieldConfig, context });
 };

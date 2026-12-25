@@ -1,11 +1,13 @@
 import { describe, expect, test } from 'vitest';
 
 import {
+  addGroupToLabels,
   getEmptyOptionValue,
   getOptionLabel,
   getOptionValue,
   getOptionValueType,
   getPreviewLabels,
+  groupOptions,
   isOptionValue,
 } from './helpers';
 
@@ -351,5 +353,59 @@ describe('getEmptyOptionValue', () => {
     expect(getEmptyOptionValue(1)).toBeNull();
     expect(getEmptyOptionValue(true)).toBeNull();
     expect(getEmptyOptionValue(null)).toBeNull();
+  });
+});
+
+describe('addGroupToLabels', () => {
+  test('adds the group to the labels that have one', () => {
+    const options = [
+      { label: '(None)', value: '' },
+      { label: 'About', value: 'pages/about', group: 'Pages' },
+    ];
+
+    expect(addGroupToLabels(options)).toEqual([
+      { label: '(None)', value: '' },
+      { label: 'About (Pages)', value: 'pages/about', group: 'Pages' },
+    ]);
+    // The given options aren’t changed
+    expect(options[1].label).toBe('About');
+  });
+
+  test('gives the same list without groups', () => {
+    const options = [{ label: 'Apple', value: 'apple' }];
+
+    expect(addGroupToLabels(options)).toBe(options);
+  });
+});
+
+describe('groupOptions', () => {
+  test('splits the options into runs of the same group, keeping their positions', () => {
+    /** @type {{ value: string, group?: string }[]} */
+    const options = [
+      { value: '' },
+      { value: 'about', group: 'Pages' },
+      { value: 'news', group: 'Pages' },
+      { value: 'post', group: 'Posts' },
+      { value: 'other', group: 'Pages' },
+    ];
+
+    const [none, about, news, post, again] = options;
+
+    expect(groupOptions(options)).toEqual([
+      { group: undefined, items: [{ option: none, index: 0 }] },
+      {
+        group: 'Pages',
+        items: [
+          { option: about, index: 1 },
+          { option: news, index: 2 },
+        ],
+      },
+      { group: 'Posts', items: [{ option: post, index: 3 }] },
+      { group: 'Pages', items: [{ option: again, index: 4 }] },
+    ]);
+  });
+
+  test('gives no run without options', () => {
+    expect(groupOptions([])).toEqual([]);
   });
 });

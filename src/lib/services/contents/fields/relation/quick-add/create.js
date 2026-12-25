@@ -14,7 +14,10 @@ import { assignSaveTimeValues } from '$lib/services/contents/draft/save/save-tim
 import { getCanonicalSlug, getFillSlugOptions, getSlugs } from '$lib/services/contents/draft/slugs';
 import { updateComputedValues } from '$lib/services/contents/draft/update/compute';
 import { updateListFieldForLocales } from '$lib/services/contents/draft/update/list';
-import { getEntryOptions } from '$lib/services/contents/fields/relation/helpers';
+import {
+  getEntryValues,
+  getOwnedValues,
+} from '$lib/services/contents/fields/relation/helpers/ownership';
 import { getUnlistedEntries } from '$lib/services/contents/fields/relation/quick-add/host';
 import { renameIfNeeded } from '$lib/services/utils/file';
 import { getSnapshot } from '$lib/services/utils/state.svelte';
@@ -133,12 +136,13 @@ export const createPendingEntry = async ({ draft, parentDraft, fieldConfig }) =>
   // parent entry has
   const values = unique(
     Object.keys(parentDraft.currentValues).flatMap((locale) =>
-      getEntryOptions({
-        locale,
+      getEntryValues({
         fieldConfig,
-        refEntry: savingEntry,
+        collectionName,
+        locale,
+        entry: savingEntry,
         pendingEntries: getUnlistedEntries(parentDraft, otherPendingEntries),
-      }).map(({ value }) => value),
+      }),
     ),
   );
 
@@ -251,14 +255,22 @@ export const selectPendingEntry = ({
 }) => {
   const { i18n, multiple, max } = fieldConfig;
 
-  // An entry with list fields in its templates can have more than one value; take the first
-  const [value] = getEntryOptions({
-    locale,
+  const args = {
     fieldConfig,
-    refEntry: pendingEntry.entry,
+    collectionName: pendingEntry.collectionName,
+    locale,
     // The same entries as the value the pending entry is saved for is worked out with
     pendingEntries: getUnlistedEntries(draft),
-  }).map((option) => option.value);
+  };
+
+  // An entry with list fields in its templates can have more than one value; take the first. If
+  // they all belong to entries of an earlier collection, the field shows one of those, but the
+  // entry is still selected by the value: it would otherwise be left out of the save, and what the
+  // user has entered lost
+  const [value] = [
+    ...getOwnedValues({ ...args, entries: [pendingEntry.entry] }),
+    ...getEntryValues({ ...args, entry: pendingEntry.entry }),
+  ];
 
   if (value === undefined) {
     return;

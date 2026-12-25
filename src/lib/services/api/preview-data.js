@@ -13,7 +13,11 @@ import { getCollectionFileEntry } from '$lib/services/contents/collection/files'
 import { filterRealValues } from '$lib/services/contents/draft';
 import { getField } from '$lib/services/contents/entry/fields';
 import { ITEM_INDEX_SUFFIX_REGEX } from '$lib/services/contents/entry/key-paths';
-import { getReferencedEntryLookup } from '$lib/services/contents/fields/relation/helpers/lookup';
+import { getReferencedItem } from '$lib/services/contents/fields/relation/helpers/lookup';
+import {
+  getRelationTargets,
+  isMultiCollectionField,
+} from '$lib/services/contents/fields/relation/helpers/targets';
 import { getOrCreate, memoizeOnSource } from '$lib/services/utils/cache';
 import { isNumeric } from '$lib/services/utils/number';
 import { unflattenMap } from '$lib/services/utils/object';
@@ -29,6 +33,7 @@ import { unflattenMap } from '$lib/services/utils/object';
  * FlattenedEntryContent,
  * GetFieldArgs,
  * InternalLocaleCode,
+ * RelationFieldTarget,
  * TypedFieldKeyPath,
  * } from '$lib/types/private';
  * @import {
@@ -289,34 +294,43 @@ export const getMetaData = ({ locale, getFieldArgs }) => {
 
     // Populate metadata for relation fields by looking up referenced entries
     if (field?.widget === 'relation') {
-      const { collection: refCollection, file: refFile } = field;
+      const targets = getRelationTargets(/** @type {RelationField} */ (field));
 
-      const refEntries = (() => {
-        const cacheKey = `${refCollection}:${refFile ?? ''}`;
-        const cache = refEntriesCache.get(cacheKey);
-
-        if (cache) {
-          return cache;
-        }
-
+      /**
+       * Get the entries a target can refer to.
+       * @param {RelationFieldTarget} target Target.
+       * @returns {Entry[]} Entries.
+       */
+      const getTargetEntries = ({ collection: collectionName, file: fileName }) =>
         // The collection’s entry list is used as is, rather than copied, so that it keeps the same
-        // identity across calls and its lookup table in `getReferencedEntryLookup()` can be reused
-        const entries = refFile
-          ? [getCollectionFileEntry(refCollection, refFile)].filter((entry) => !!entry)
-          : getEntriesByCollection(refCollection);
+        // identity across calls and its lookup table in `getReferencedItem()` can be reused
+        getOrCreate(refEntriesCache, `${collectionName}:${fileName ?? ''}`, () =>
+          fileName
+            ? [getCollectionFileEntry(collectionName, fileName)].filter((entry) => !!entry)
+            : getEntriesByCollection(collectionName),
+        );
 
-        refEntriesCache.set(cacheKey, entries);
-
-        return entries;
-      })();
-
-      // The option values are strings, while a value written by hand may be a number, e.g. `1`
-      const refEntry = getReferencedEntryLookup(
-        refEntries,
+      // With the `collections` option, the metadata is nested under the collection of the target
+      // owning the value
+      const item = getReferencedItem({
+        fieldConfig: /** @type {RelationField} */ (field),
+        value,
         locale,
-        /** @type {RelationField} */ (field),
-      ).get(String(value))?.refEntry;
+        getTargetEntries,
+      });
 
+      // A field with the `collection` option has the collection even if nothing is found
+      const refCollection =
+        item?.target.collection ??
+        (isMultiCollectionField(/** @type {RelationField} */ (field))
+          ? undefined
+          : targets[0].collection);
+
+      if (!refCollection) {
+        return;
+      }
+
+      const refEntry = item?.refEntry;
       const defaultLocale = getCollection(refCollection)?._i18n.defaultLocale;
 
       // Fall back to the referenced collection’s default locale, then `_default` (no i18n), the

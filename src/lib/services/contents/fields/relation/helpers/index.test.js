@@ -5,9 +5,9 @@ import {
   getEntryOptions,
   getOptions,
   getRefEntries,
-  getReferencedOptionLabel,
   optionCacheMap,
 } from '$lib/services/contents/fields/relation/helpers';
+import { getReferencedOptionLabel } from '$lib/services/contents/fields/relation/helpers/field-options';
 
 /**
  * @import {

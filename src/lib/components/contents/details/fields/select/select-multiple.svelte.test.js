@@ -151,6 +151,22 @@ describe('SelectMultiple', () => {
     expect(draft.currentValues.ja).toEqual({ 'tags.0': 'ja/a', 'tags.1': 'ja/b' });
   });
 
+  test('adds the group to the labels of checkboxes and tags', async () => {
+    const options = [
+      { label: 'About', value: 'pages/about', searchValue: 'About', group: 'Pages' },
+      { label: 'About', value: 'posts/about', searchValue: 'About', group: 'Posts' },
+    ];
+
+    await renderControl({}, [], { options });
+
+    await expect.element(page.getByRole('checkbox', { name: 'About (Pages)' })).toBeVisible();
+    await expect.element(page.getByRole('checkbox', { name: 'About (Posts)' })).toBeVisible();
+
+    await renderControl({ dropdown_threshold: 1 }, ['posts/about'], { options });
+
+    await expect.element(page.getByText('About (Posts)').last()).toBeVisible();
+  });
+
   test('can be read-only', async () => {
     const draft = await renderControl({ options: ['a', 'b'] }, ['a'], { readonly: true });
 

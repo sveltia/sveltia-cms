@@ -6,6 +6,7 @@ import {
   getPendingEntriesByCollection,
 } from '$lib/services/contents/draft/pending-entries';
 import { getRefEntries } from '$lib/services/contents/fields/relation/helpers';
+import { getRelationTargets } from '$lib/services/contents/fields/relation/helpers/targets';
 import {
   canSaveAlongHost,
   getHostUnpublishedEntry,
@@ -18,6 +19,7 @@ import { getCompanionEntries, getEditedCompanionEntries } from '$lib/services/wo
  * Entry,
  * EntryDraft,
  * InternalEntryCollection,
+ * RelationFieldTarget,
  * } from '$lib/types/private';
  * @import { RelationField } from '$lib/types/public';
  */
@@ -44,6 +46,8 @@ const getHostCompanionEntries = (draft, collectionName) => {
  * created in a hidden collection, whose entries aren’t meant to be edited, in a read-only
  * collection, or in one whose entries can’t be saved along with the host entry: see
  * {@link canSaveAlongHost}.
+ * A field with the `collections` option can create entries in more than one collection, so this is
+ * given one of its targets; see {@link getCreatableTargets}. It gives nothing for the field itself.
  * @param {object} args Arguments.
  * @param {RelationField} args.fieldConfig Field configuration.
  * @param {EntryDraft} args.draft Draft being edited.
@@ -60,7 +64,7 @@ export const getCreatableCollection = ({
     return undefined;
   }
 
-  const collection = getCollection(collectionName);
+  const collection = collectionName ? getCollection(collectionName) : undefined;
 
   if (
     collection?._type !== 'entry' ||
@@ -72,6 +76,33 @@ export const getCreatableCollection = ({
   }
 
   return canSaveAlongHost(getQuickAddHost(draft), collection) ? collection : undefined;
+};
+
+/**
+ * Get the collections a Relation field can have a new entry created in, along with the target of
+ * the field each one is created through, in the order of the targets. A field with the `collection`
+ * option has at most one. A collection listed more than once is offered once, through its first
+ * target. Whether there is room for another entry is up to {@link hasCreationRoom}.
+ * @param {object} args Arguments.
+ * @param {RelationField} args.fieldConfig Field configuration.
+ * @param {EntryDraft} args.draft Draft being edited.
+ * @returns {{ target: RelationFieldTarget, collection: InternalEntryCollection }[]} Targets.
+ */
+export const getCreatableTargets = ({ fieldConfig, draft }) => {
+  /** @type {Set<string>} */
+  const seen = new Set();
+
+  return getRelationTargets(fieldConfig).flatMap((target) => {
+    const collection = getCreatableCollection({ fieldConfig: target, draft });
+
+    if (!collection || seen.has(collection.name)) {
+      return [];
+    }
+
+    seen.add(collection.name);
+
+    return [{ target, collection }];
+  });
 };
 
 /**
@@ -109,15 +140,12 @@ export const hasCreationRoom = ({ collection, draft }) => {
  * before the draft goes away, and the field would offer each of them twice meanwhile.
  * @returns {Entry[]} Entries.
  */
-export const getPendingRefEntries = ({
-  draft,
-  fieldConfig: { collection: collectionName },
-  refEntries,
-}) => {
+export const getPendingRefEntries = ({ draft, fieldConfig, refEntries }) => {
   if (!draft) {
     return [];
   }
 
+  const collectionName = /** @type {string} */ (fieldConfig.collection);
   // A pending entry becomes one riding along in the pull request once the draft is saved, while the
   // editor may stay open on the draft, so each entry is only offered once
   const seenIds = new Set(refEntries.map(({ id }) => id));
@@ -142,22 +170,26 @@ export const getPendingRefEntries = ({
  * collection, are offered and shown along with the saved ones until they’re saved too. An entry
  * edited from such a field is offered as edited, in its own place, including one an earlier save
  * of the host entry has changed in its pull request.
+ *
+ * With the `collections` option, the entries are per target: pass each of the field’s targets in
+ * turn.
  * @param {object} args Arguments.
  * @param {EntryDraft | null | undefined} args.draft Draft being edited.
- * @param {RelationField} args.fieldConfig Field configuration.
+ * @param {RelationField} args.fieldConfig Field configuration, or a target of one.
  * @returns {Entry[]} Entries.
  */
 export const getRefEntriesWithPending = ({ draft, fieldConfig }) => {
   const savedEntries = getRefEntries(fieldConfig);
+  const collectionName = /** @type {string} */ (fieldConfig.collection);
   const hostEntry = draft ? getHostUnpublishedEntry(draft) : undefined;
 
   // An entry edited from the field since is offered as edited, and one changed in the pull request
   // of the host entry by an earlier save as it stands there
   const editedEntries = new Map([
-    ...(hostEntry ? getEditedCompanionEntries(fieldConfig.collection, [hostEntry]) : []).map(
+    ...(hostEntry ? getEditedCompanionEntries(collectionName, [hostEntry]) : []).map(
       (entry) => /** @type {[string, Entry]} */ ([entry.id, entry]),
     ),
-    ...(draft ? getPendingEntriesByCollection(draft, fieldConfig.collection) : [])
+    ...(draft ? getPendingEntriesByCollection(draft, collectionName) : [])
       .filter(({ baseEntry }) => !!baseEntry)
       .map(({ entry }) => /** @type {[string, Entry]} */ ([entry.id, entry])),
   ]);

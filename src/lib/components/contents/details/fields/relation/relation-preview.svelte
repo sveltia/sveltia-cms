@@ -6,10 +6,10 @@
 -->
 <script>
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
-  import { getOptions } from '$lib/services/contents/fields/relation/helpers';
+  import { createTargetEntryGetter } from '$lib/services/contents/fields/relation/editor';
+  import { getFieldOptions } from '$lib/services/contents/fields/relation/helpers/field-options';
   import { getPreviewLabels } from '$lib/services/contents/fields/relation/helpers/preview';
   import { getUnlistedEntries } from '$lib/services/contents/fields/relation/quick-add/host';
-  import { getRefEntriesWithPending } from '$lib/services/contents/fields/relation/quick-add/offer';
   import { getCanonicalLocale, getDirection, getListFormatter } from '$lib/services/contents/i18n';
 
   /**
@@ -30,12 +30,14 @@
 
   const listFormatter = $derived(getListFormatter(locale));
   // The entries created from the editor are shown by their labels, like the saved ones
-  const refEntries = $derived(getRefEntriesWithPending({ draft: entryDraft.current, fieldConfig }));
+  const getTargetEntries = $derived(
+    createTargetEntryGetter({ draft: entryDraft.current, fieldConfig }),
+  );
   const options = $derived(
-    getOptions({
+    getFieldOptions({
       locale,
       fieldConfig,
-      refEntries,
+      getTargetEntries,
       pendingEntries: getUnlistedEntries(entryDraft.current),
     }),
   );

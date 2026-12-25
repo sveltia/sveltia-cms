@@ -3,87 +3,69 @@ import {
   getRefEntries,
   withPendingEntries,
 } from '$lib/services/contents/fields/relation/helpers';
-import { getOptionItemKeyPath } from '$lib/services/contents/fields/relation/helpers/cache';
-import { getOrCreate } from '$lib/services/utils/cache';
+import { buildEntryLookup } from '$lib/services/contents/fields/relation/helpers/entry-lookup';
+import { getRelationTargets } from '$lib/services/contents/fields/relation/helpers/targets';
 
 /**
- * @import { Entry, InternalLocaleCode, UnlistedEntry } from '$lib/types/private';
+ * @import {
+ * Entry,
+ * InternalLocaleCode,
+ * RelationFieldTarget,
+ * UnlistedEntry,
+ * } from '$lib/types/private';
  * @import { RelationField } from '$lib/types/public';
  */
 
 /**
- * @typedef {object} ReferencedItem
- * @property {Entry} refEntry Referenced entry.
- * @property {string} [itemKeyPath] Key path of the list item the value stands for, e.g. `cities.2`,
- * if the `value_field` template refers to a List field.
+ * @typedef {import('$lib/services/contents/fields/relation/helpers/entry-lookup').ReferencedItem &
+ * { target: RelationFieldTarget }} OwnedReferencedItem
  */
-
-/**
- * Cache of {@link getReferencedEntryLookup} results, keyed by the entry list they index, or the
- * only entry of a referenced file, then by the Relation field config, then by locale.
- * @type {WeakMap<Entry | Entry[], WeakMap<RelationField, Map<InternalLocaleCode, Map<any,
- * ReferencedItem>>>>}
- */
-const lookupCache = new WeakMap();
 
 /**
  * Get a lookup table of the given referenced entries by the value a Relation field stores. The
  * values are resolved with the field’s `value_field` template the same way as the field’s options,
  * so a template like `{{locale}}/{{slug}}` or `{{fields.name.first}}` matches the stored values.
- * The table is built once per entry list, field and locale, instead of the list being scanned for
- * every value.
+ * The table is built once per entry list, field and locale.
  * @param {Entry[]} entries Referenced entries.
  * @param {InternalLocaleCode} locale Locale code.
- * @param {RelationField} fieldConfig Relation field config.
- * @returns {Map<any, ReferencedItem>} Items by value. When several entries share a value, the first
- * one is kept.
+ * @param {RelationField} fieldConfig Relation field config, or a target of one.
+ * @returns {ReturnType<typeof buildEntryLookup>} Items by value.
  */
 export const getReferencedEntryLookup = (entries, locale, fieldConfig) =>
-  getOrCreate(
-    getOrCreate(
-      // The list holding the entry of a referenced file is put together on each call
-      getOrCreate(
-        lookupCache,
-        fieldConfig.file && entries.length === 1 ? entries[0] : entries,
-        () => new WeakMap(),
-      ),
-      fieldConfig,
-      () => new Map(),
-    ),
-    locale,
-    () => {
-      /** @type {Map<any, ReferencedItem>} */
-      const lookup = new Map();
-
-      entries.forEach((refEntry) => {
-        // A `value_field` referencing a list field gives one value per list item
-        getEntryOptions({ locale, fieldConfig, refEntry }).forEach((option) => {
-          if (!lookup.has(option.value)) {
-            lookup.set(option.value, { refEntry, itemKeyPath: getOptionItemKeyPath(option) });
-          }
-        });
-      });
-
-      return lookup;
-    },
-  );
+  buildEntryLookup({ entries, locale, fieldConfig, getEntryOptions });
 
 /**
- * Find what a Relation field value refers to.
+ * Find what a Relation field value refers to. With the `collections` option, the value belongs to
+ * the first target that has an entry going by it.
  * @param {object} args Arguments.
  * @param {RelationField} args.fieldConfig Relation field config.
  * @param {any} args.value Stored value.
  * @param {InternalLocaleCode} args.locale Locale code.
  * @param {UnlistedEntry[]} [args.pendingEntries] Entries not yet among the saved ones.
- * @returns {ReferencedItem | undefined} Referenced item, or `undefined` if not found.
+ * @param {(target: RelationFieldTarget) => Entry[]} [args.getTargetEntries] Function returning the
+ * entries a target can refer to, instead of the saved and pending ones.
+ * @returns {OwnedReferencedItem | undefined} Referenced item along with the target owning the
+ * value, or `undefined` if not found.
  */
-export const getReferencedItem = ({ fieldConfig, value, locale, pendingEntries = undefined }) => {
-  const entries = withPendingEntries(
-    getRefEntries(fieldConfig),
-    fieldConfig.collection,
-    pendingEntries,
-  );
-
+export const getReferencedItem = ({
+  fieldConfig,
+  value,
+  locale,
+  pendingEntries = undefined,
+  getTargetEntries = (target) =>
+    withPendingEntries(getRefEntries(target), target.collection, pendingEntries),
+}) => {
   // The option values are strings, while a value written by hand may be a number, e.g. `1`
-  return getReferencedEntryLookup(entries, locale, fieldConfig).get(String(value));
+  const key = String(value);
+
+  // eslint-disable-next-line no-restricted-syntax
+  for (const target of getRelationTargets(fieldConfig)) {
+    const item = getReferencedEntryLookup(getTargetEntries(target), locale, target).get(key);
+
+    if (item) {
+      return { ...item, target };
+    }
+  }
+
+  return undefined;
 };

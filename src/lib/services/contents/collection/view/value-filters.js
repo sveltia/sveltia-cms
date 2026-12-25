@@ -14,8 +14,9 @@ import {
   normalizeMultiValue,
 } from '$lib/services/contents/collection/view/values';
 import { getField } from '$lib/services/contents/entry/fields';
-import { getOptions, getRefEntries } from '$lib/services/contents/fields/relation/helpers';
+import { getRefEntries } from '$lib/services/contents/fields/relation/helpers';
 import { getOptionLabelMap } from '$lib/services/contents/fields/relation/helpers/cache';
+import { getFieldOptions } from '$lib/services/contents/fields/relation/helpers/field-options';
 import { getOptionValue } from '$lib/services/contents/fields/select/helpers';
 import { createDerivedState } from '$lib/services/utils/state.svelte';
 
@@ -145,10 +146,10 @@ const createChoiceResolver = (collection, { fieldConfig }) => {
     const relationFieldConfig = /** @type {RelationField} */ (fieldConfig);
 
     const labelMap = getOptionLabelMap(
-      getOptions({
+      getFieldOptions({
         locale: collection._i18n.defaultLocale,
         fieldConfig: relationFieldConfig,
-        refEntries: getRefEntries(relationFieldConfig),
+        getTargetEntries: getRefEntries,
       }),
     );
 

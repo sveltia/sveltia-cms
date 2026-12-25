@@ -205,6 +205,27 @@ describe('getSchemaInput()', () => {
     ).toBeUndefined();
   });
 
+  test('takes the collections of a Relation field as a list of names', () => {
+    expect(
+      getSchemaInput(
+        {
+          type: 'array',
+          minItems: 1,
+          items: {
+            anyOf: [{ type: 'string' }, { $ref: '#/definitions/RelationFieldCollection' }],
+          },
+        },
+        DEFINITIONS,
+      ),
+    ).toEqual({ kind: 'strings' });
+    expect(
+      getSchemaInput(
+        { type: 'array', items: { anyOf: [{ type: 'string' }, { $ref: '#/definitions/Other' }] } },
+        DEFINITIONS,
+      ),
+    ).toBeUndefined();
+  });
+
   test('tells a list of strings', () => {
     expect(getSchemaInput({ type: 'array', items: { type: 'string' } }, DEFINITIONS)).toEqual({
       kind: 'strings',

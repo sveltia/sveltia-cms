@@ -12,11 +12,52 @@ import {
 import { addMessage } from '$lib/services/config/parser/utils/validator';
 import { SINGLETONS_COLLECTION_NAME } from '$lib/services/contents/collection/constants';
 import { MEDIA_FIELD_TYPES } from '$lib/services/contents/fields';
+import { getRelationTargets } from '$lib/services/contents/fields/relation/helpers/targets';
 
 /**
- * @import { ConfigParserCollectors, ConfigParserContext } from '$lib/types/private';
+ * @import {
+ * ConfigParserCollectors,
+ * ConfigParserContext,
+ * RelationFieldTarget,
+ * } from '$lib/types/private';
  * @import { CmsConfig, Field, FieldKeyPath, RelationField } from '$lib/types/public';
  */
+
+/**
+ * Check whether what’s read from the entry a Relation field refers to is defined.
+ * @param {RelationFieldTarget} target Relation field target.
+ * @param {string} tag What’s read, e.g. `name`.
+ * @param {CmsConfig | undefined} cmsConfig Site configuration, to find the related collection.
+ * @returns {boolean} Result.
+ */
+const hasTargetReference = (target, tag, cmsConfig) => {
+  const { collection: collectionName, file: fileName } = target;
+
+  const collection =
+    collectionName === SINGLETONS_COLLECTION_NAME
+      ? { name: collectionName, files: cmsConfig?.singletons }
+      : cmsConfig?.collections?.find((c) => 'name' in c && c.name === collectionName);
+
+  const file = fileName
+    ? /** @type {any} */ (collection)?.files?.find((/** @type {any} */ f) => f.name === fileName)
+    : undefined;
+
+  const refFields = /** @type {any} */ (fileName ? file : collection)?.fields;
+
+  // A missing collection, file or field list is reported with the Relation field itself
+  if (!collection || !refFields?.length) {
+    return true;
+  }
+
+  const key = stripFieldTagPrefix(tag);
+
+  return (
+    hasField(refFields, key) ||
+    key === getCanonicalSlugKey({ cmsConfig, collection: /** @type {any} */ (collection), file }) ||
+    // eslint-disable-next-line no-use-before-define
+    hasReference(refFields, key, cmsConfig)
+  );
+};
 
 /**
  * Check whether a key path reaching into what a Relation or Select field refers to with `.@`, e.g.
@@ -46,33 +87,9 @@ export const hasReference = (fields, keyPath, cmsConfig) => {
         return true;
       }
 
-      const { collection: collectionName, file: fileName } = /** @type {RelationField} */ (target);
-
-      const collection =
-        collectionName === SINGLETONS_COLLECTION_NAME
-          ? { name: collectionName, files: cmsConfig?.singletons }
-          : cmsConfig?.collections?.find((c) => 'name' in c && c.name === collectionName);
-
-      const file = fileName
-        ? /** @type {any} */ (collection)?.files?.find(
-            (/** @type {any} */ f) => f.name === fileName,
-          )
-        : undefined;
-
-      const refFields = /** @type {any} */ (fileName ? file : collection)?.fields;
-
-      // A missing collection, file or field list is reported with the Relation field itself
-      if (!collection || !refFields?.length) {
-        return true;
-      }
-
-      const key = stripFieldTagPrefix(tag);
-
-      return (
-        hasField(refFields, key) ||
-        key ===
-          getCanonicalSlugKey({ cmsConfig, collection: /** @type {any} */ (collection), file }) ||
-        hasReference(refFields, key, cmsConfig)
+      // With the `collections` option, the field has to be in any of them
+      return getRelationTargets(/** @type {RelationField} */ (target)).some((relationTarget) =>
+        hasTargetReference(relationTarget, tag, cmsConfig),
       );
     });
 

@@ -1,3 +1,8 @@
+import {
+  DEFAULT_MULTI_VALUE_FIELD,
+  isMultiCollectionField,
+} from '$lib/services/contents/fields/relation/helpers/targets';
+
 /**
  * @import { RelationOption } from '$lib/types/private';
  * @import { RelationField } from '$lib/types/public';
@@ -22,6 +27,11 @@ const SLUG_VALUE_FIELDS = ['slug', '{{slug}}', '{{fields.slug}}'];
  */
 export const getPreviewLabels = ({ fieldConfig, currentValue, options }) => {
   const { multiple = false, value_field: valueField = '{{slug}}' } = fieldConfig;
+
+  const isSlugValue =
+    SLUG_VALUE_FIELDS.includes(valueField) ||
+    (isMultiCollectionField(fieldConfig) && valueField === DEFAULT_MULTI_VALUE_FIELD);
+
   const values = multiple ? (currentValue ?? []) : [currentValue];
 
   // A value read from a file may be a number or `null`, while the option values are always strings
@@ -35,6 +45,6 @@ export const getPreviewLabels = ({ fieldConfig, currentValue, options }) => {
         return value;
       }
 
-      return SLUG_VALUE_FIELDS.includes(valueField) ? label : `${label} (${value})`;
+      return isSlugValue ? label : `${label} (${value})`;
     });
 };

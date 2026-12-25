@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { selectedCollection } from '$lib/services/contents/collection';
 import { getField } from '$lib/services/contents/entry/fields';
-import { getOptions, getRefEntries } from '$lib/services/contents/fields/relation/helpers';
+import { getFieldOptions } from '$lib/services/contents/fields/relation/helpers/field-options';
 
 import {
   clearFilters,
@@ -44,9 +44,8 @@ vi.mock('$lib/services/contents/collection/view/values', async (importOriginal) 
   getListedEntryValue: vi.fn(({ entry, key }) => entry.values[key]),
 }));
 
-vi.mock('$lib/services/contents/fields/relation/helpers', () => ({
-  getOptions: vi.fn(() => []),
-  getRefEntries: vi.fn(() => []),
+vi.mock('$lib/services/contents/fields/relation/helpers/field-options', () => ({
+  getFieldOptions: vi.fn(() => []),
 }));
 
 /** @type {Record<string, any>} */
@@ -251,7 +250,7 @@ describe('getValueFilterChoices()', () => {
   });
 
   test('resolves Relation labels once, keeping unresolved values', () => {
-    vi.mocked(getOptions).mockReturnValue(
+    vi.mocked(getFieldOptions).mockReturnValue(
       /** @type {any} */ ([
         { value: '1', label: 'Zed' },
         { value: 'amy', label: 'Amy' },
@@ -272,8 +271,10 @@ describe('getValueFilterChoices()', () => {
       { key: '1', value: 1, label: 'Zed' },
       { key: '', value: null, label: '' },
     ]);
-    expect(getOptions).toHaveBeenCalledTimes(1);
-    expect(getRefEntries).toHaveBeenCalledWith(expect.objectContaining({ collection: 'authors' }));
+    expect(getFieldOptions).toHaveBeenCalledTimes(1);
+    expect(getFieldOptions).toHaveBeenCalledWith(
+      expect.objectContaining({ locale: 'en', fieldConfig: fields.author }),
+    );
   });
 });
 

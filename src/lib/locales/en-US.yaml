@@ -3547,6 +3547,13 @@ config:
     seo_invalid_length: The `length` option of the `{$name}` property must be a list of the minimum and maximum numbers of characters, like `[50, 60]`.
     # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
     seo_ai_unsupported_property: The `use_ai` option isn’t available for the `{$name}` property. Use it with `title` or `description`.
+    relation_field_no_collection: Either the `collection` or `collections` option must be defined for a relation.
+    # Don’t localize `collection` and `collections`
+    relation_field_collection_and_collections: The `collection` and `collections` options can’t be used together.
+    # Don’t localize `file` and `collections`
+    relation_field_file_with_collections: The `file` option can’t be used with the `collections` option. Define it in an item of `collections` instead.
+    # {$first} and {$second} are collection names, followed by a file name after a slash if any; Don’t localize `value_field` and `collection`
+    relation_field_value_collision: The `{$first}` and `{$second}` collections share the same `value_field` template, so an entry of one can be mistaken for an entry of the other. Add the `\{\{collection\}\}` tag or a distinct prefix to it.
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: The referenced `{$collection}` collection is invalid or not defined.
     relation_field_invalid_collection_file: The referenced `{$file}` file is invalid or not defined.

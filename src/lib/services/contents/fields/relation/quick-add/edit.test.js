@@ -561,14 +561,20 @@ describe('getEditableEntries', () => {
 
   it('returns the selected entries that can be edited, by their value and label', () => {
     const draft = createParentDraft();
-    const args = { draft, locale: 'en', fieldConfig, refEntries: [svelte, react] };
+
+    const args = {
+      draft,
+      locale: 'en',
+      fieldConfig,
+      getTargetEntries: vi.fn(() => [svelte, react]),
+    };
 
     expect(getEditableEntries({ ...args, currentValue: 'svelte' })).toEqual([
-      { value: 'svelte', label: 'SVELTE', entry: svelte },
+      { value: 'svelte', label: 'SVELTE', entry: svelte, target: fieldConfig },
     ]);
     expect(getEditableEntries({ ...args, currentValue: ['react', 'svelte', 'vue'] })).toEqual([
-      { value: 'react', label: 'REACT', entry: react },
-      { value: 'svelte', label: 'SVELTE', entry: svelte },
+      { value: 'react', label: 'REACT', entry: react, target: fieldConfig },
+      { value: 'svelte', label: 'SVELTE', entry: svelte, target: fieldConfig },
     ]);
     expect(getEntryOptions).toHaveBeenCalledWith({
       locale: 'en',
@@ -579,7 +585,12 @@ describe('getEditableEntries', () => {
   });
 
   it('returns nothing without a value', () => {
-    const args = { draft: createParentDraft(), locale: 'en', fieldConfig, refEntries: [svelte] };
+    const args = {
+      draft: createParentDraft(),
+      locale: 'en',
+      fieldConfig,
+      getTargetEntries: vi.fn(() => [svelte]),
+    };
 
     [undefined, null, '', []].forEach((currentValue) => {
       expect(getEditableEntries({ ...args, currentValue })).toEqual([]);
@@ -590,10 +601,16 @@ describe('getEditableEntries', () => {
 
   it('leaves out a value matching more than one entry, and an entry that cannot be edited', () => {
     const draft = createParentDraft();
-    const args = { draft, locale: 'en', fieldConfig, refEntries: [svelte, react, other] };
+
+    const args = {
+      draft,
+      locale: 'en',
+      fieldConfig,
+      getTargetEntries: vi.fn(() => [svelte, react, other]),
+    };
 
     expect(getEditableEntries({ ...args, currentValue: ['react', 'svelte'] })).toEqual([
-      { value: 'svelte', label: 'SVELTE', entry: svelte },
+      { value: 'svelte', label: 'SVELTE', entry: svelte, target: fieldConfig },
     ]);
 
     vi.mocked(isWorkflowEnabled).mockReturnValue(true);
@@ -615,10 +632,10 @@ describe('getEditableEntries', () => {
         draft: createParentDraft(),
         locale: 'en',
         fieldConfig,
-        refEntries: [svelte],
+        getTargetEntries: vi.fn(() => [svelte]),
         currentValue: ['svelte-a', 'svelte-b'],
       }),
-    ).toEqual([{ value: 'svelte-a', label: 'svelte a', entry: svelte }]);
+    ).toEqual([{ value: 'svelte-a', label: 'svelte a', entry: svelte, target: fieldConfig }]);
   });
 });
 

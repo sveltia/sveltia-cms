@@ -1,5 +1,6 @@
 import { getVisibleValues, isDraftFieldHidden } from '$lib/services/contents/draft/conditions';
 import { getField } from '$lib/services/contents/entry/fields';
+import { findRelationTargets } from '$lib/services/contents/fields/relation/helpers/targets';
 import { getSnapshot } from '$lib/services/utils/state.svelte';
 
 /**
@@ -20,7 +21,8 @@ import { getSnapshot } from '$lib/services/utils/state.svelte';
  */
 export const isRelationFieldOf = (field, collectionName) =>
   field?.widget === 'relation' &&
-  /** @type {RelationField} */ (field).collection === collectionName;
+  findRelationTargets({ fieldConfig: /** @type {RelationField} */ (field), collectionName })
+    .length > 0;
 
 /**
  * A set of values a pending entry can be referenced from.

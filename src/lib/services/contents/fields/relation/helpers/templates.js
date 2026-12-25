@@ -4,6 +4,10 @@ import { replaceTemplateTags } from '$lib/services/common/template/tags';
 import { stripFieldTagPrefix } from '$lib/services/common/template/utils';
 import { getEntrySummaryFromContent } from '$lib/services/contents/entry/summary';
 import { normalizeFieldName } from '$lib/services/contents/fields/relation/helpers/field-names';
+import {
+  DEFAULT_MULTI_VALUE_FIELD,
+  isRelationTarget,
+} from '$lib/services/contents/fields/relation/helpers/targets';
 
 /**
  * @import { FlattenedEntryContent, InternalLocaleCode, RelationOption } from '$lib/types/private';
@@ -14,6 +18,8 @@ import { normalizeFieldName } from '$lib/services/contents/fields/relation/helpe
  * @typedef {object} ReplacementContext
  * @property {string} slug The slug of the entry.
  * @property {InternalLocaleCode} locale The current locale.
+ * @property {string} [collectionName] Name of the referenced collection, for the `{{collection}}`
+ * tag of a field with the `collections` option. Without it, the tag refers to a field.
  * @property {(keyPath: FieldKeyPath, _locale?: InternalLocaleCode) => string} getDisplayValue
  * Function to get the display value of a field.
  */
@@ -33,6 +39,8 @@ import { normalizeFieldName } from '$lib/services/contents/fields/relation/helpe
  * @property {string} _searchField Normalized search field template.
  * @property {string[]} allFieldNames All field names extracted from templates.
  * @property {boolean} hasListFields Whether any field names include a list wildcard (*).
+ * @property {string} [collectionName] Value of the `{{collection}}` tag, for a target of a field
+ * with the `collections` option.
  */
 
 /**
@@ -71,7 +79,7 @@ export const getFieldReplacement = (
   fallbackContext,
   { stored = false } = {},
 ) => {
-  const { slug, locale, getDisplayValue } = context;
+  const { slug, locale, collectionName, getDisplayValue } = context;
   const { content, locales, defaultLocale } = fallbackContext;
 
   if (fieldName === 'slug') {
@@ -80,6 +88,10 @@ export const getFieldReplacement = (
 
   if (fieldName === 'locale') {
     return locale;
+  }
+
+  if (fieldName === 'collection' && collectionName !== undefined) {
+    return collectionName;
   }
 
   const keyPath = stripFieldTagPrefix(fieldName);
@@ -200,6 +212,11 @@ export const prepareFieldTemplates = (fieldConfig, identifierField) => {
    * @example '{{route}}#{{sections.*.name}}'
    */
   const _valueField = normalizeFieldName(valueField || '{{slug}}');
+  const isTarget = isRelationTarget(fieldConfig);
+
+  // Neither default value is meant to be shown
+  const isDefaultValueField =
+    _valueField === '{{slug}}' || (isTarget && _valueField === DEFAULT_MULTI_VALUE_FIELD);
 
   /**
    * The entry slug isn’t meant to be shown, so the identifier field is shown by default with the
@@ -210,7 +227,7 @@ export const prepareFieldTemplates = (fieldConfig, identifierField) => {
    * @example ['{{twitterHandle}} - {{followerCount}}'] (template)
    */
   const displayFields = fieldConfig.display_fields ?? [
-    _valueField === '{{slug}}' ? `{{${identifierField}}}` : _valueField,
+    isDefaultValueField ? `{{${identifierField}}}` : _valueField,
   ];
 
   /**
@@ -241,5 +258,6 @@ export const prepareFieldTemplates = (fieldConfig, identifierField) => {
     _searchField,
     allFieldNames,
     hasListFields: allFieldNames.some((name) => name.includes('*')),
+    ...(isTarget ? { collectionName: fieldConfig.collection } : {}),
   };
 };

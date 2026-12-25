@@ -25,6 +25,7 @@
   import {
     fromSelectValue,
     getSelectValues,
+    isSupersededOption,
     toLinesValue,
     toSelectValue,
   } from '$lib/services/config/editor/option-values';
@@ -85,6 +86,10 @@
 
   const options = $derived(
     allOptions.filter(({ key, kind, definition }) => {
+      if (isSupersededOption(definitionName, key, values)) {
+        return false;
+      }
+
       // A list the input can’t show, e.g. of objects, is left out
       if (kind === 'strings') {
         return toLinesValue(values[key]) !== undefined;

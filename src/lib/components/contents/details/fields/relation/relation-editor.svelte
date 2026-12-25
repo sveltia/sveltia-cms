@@ -10,25 +10,29 @@
 
   import QuickAddDialog from '$lib/components/contents/details/fields/relation/quick-add-dialog.svelte';
   import SelectEditor from '$lib/components/contents/details/fields/select/select-editor.svelte';
-  import { getCollection, getCollectionLabel } from '$lib/services/contents/collection';
+  import { getCollection } from '$lib/services/contents/collection';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { getEditorEntryValues } from '$lib/services/contents/editor/entry-values';
   import { getFieldEditorContext } from '$lib/services/contents/editor/field-context';
-  import { getOptions } from '$lib/services/contents/fields/relation/helpers';
+  import {
+    createTargetEntryGetter,
+    getCreateChoices,
+    getEditChoices,
+  } from '$lib/services/contents/fields/relation/editor';
+  import { getFieldOptions } from '$lib/services/contents/fields/relation/helpers/field-options';
   import { selectPendingEntry } from '$lib/services/contents/fields/relation/quick-add/create';
   import {
     getEditableEntries,
     replaceEntryValues,
   } from '$lib/services/contents/fields/relation/quick-add/edit';
   import { getUnlistedEntries } from '$lib/services/contents/fields/relation/quick-add/host';
-  import {
-    getCreatableCollection,
-    getRefEntriesWithPending,
-    hasCreationRoom,
-  } from '$lib/services/contents/fields/relation/quick-add/offer';
 
   /**
-   * @import { Entry, FieldEditorProps, InternalEntryCollection } from '$lib/types/private';
+   * @import {
+   * Entry,
+   * FieldEditorProps,
+   * InternalEntryCollection,
+   * } from '$lib/types/private';
    * @import { RelationField, SelectField } from '$lib/types/public';
    */
 
@@ -65,6 +69,11 @@
    */
   let editingEntry = $state.raw();
   /**
+   * Collection the dialog was last opened for.
+   * @type {InternalEntryCollection | undefined}
+   */
+  let openedCollection = $state.raw();
+  /**
    * Whether the dialog has been opened, which keeps it mounted while it closes, even if the field
    * no longer offers to create or edit an entry by then.
    */
@@ -72,15 +81,17 @@
 
   // The entries created from this field, or another one referring to the same collection, are
   // offered along with the saved ones until they’re saved too
-  const refEntries = $derived(getRefEntriesWithPending({ draft: entryDraft.current, fieldConfig }));
+  const getTargetEntries = $derived(
+    createTargetEntryGetter({ draft: entryDraft.current, fieldConfig }),
+  );
   /** @type {SelectField} */
   const selectFieldConfig = $derived({
     ...fieldConfig,
     widget: 'select',
-    options: getOptions({
+    options: getFieldOptions({
       locale,
       fieldConfig,
-      refEntries,
+      getTargetEntries,
       currentLocaleValues: editorEntry.getValues(locale),
       currentSlug: editorEntry.getSlug(locale),
       // A filter can refer to a field that isn’t localized, which only has a value in the default
@@ -96,16 +107,14 @@
       pendingEntries: getUnlistedEntries(entryDraft.current),
     }),
   });
-  const creatableCollection = $derived(
-    readonly || !entryDraft.current
-      ? undefined
-      : getCreatableCollection({ fieldConfig, draft: entryDraft.current }),
+  /* v8 ignore start -- the app locale is always set once the UI strings are loaded */
+  // `appLocale.current` is a key, because `getCollectionLabel` can return a localized label
+  const createChoices = $derived(
+    readonly || !entryDraft.current || !appLocale.current
+      ? []
+      : getCreateChoices({ fieldConfig, draft: entryDraft.current }),
   );
-  const canCreate = $derived(
-    !!creatableCollection &&
-      !!entryDraft.current &&
-      hasCreationRoom({ collection: creatableCollection, draft: entryDraft.current }),
-  );
+  /* v8 ignore stop */
   // The selected entries that can be edited with the dialog
   const editableEntries = $derived(
     readonly || !entryDraft.current
@@ -114,34 +123,43 @@
           draft: entryDraft.current,
           locale,
           fieldConfig,
-          refEntries,
+          getTargetEntries,
           currentValue,
         }),
   );
-  // The collection the dialog creates or edits an entry in. An entry can only be edited in an
-  // entry collection, see `canEditEntry()`
-  const refCollection = $derived(
-    /** @type {InternalEntryCollection} */ (getCollection(fieldConfig.collection)),
-  );
-  // Whether an entry can be created or edited with the dialog. The collection that can have an
-  // entry created in is the referenced one, see `getCreatableCollection()`
-  const hasDialogActions = $derived(!!creatableCollection || !!editableEntries.length);
   /* v8 ignore start -- the app locale is always set once the UI strings are loaded */
-  // `appLocale.current` is a key, because `getCollectionLabel` can return a localized label. Only
-  // read while a button is rendered, which needs the collection
-  const collectionName = $derived(
-    appLocale.current ? getCollectionLabel(refCollection, { useSingular: true }) : '',
+  const editChoices = $derived(
+    appLocale.current ? getEditChoices(editableEntries) : { items: [], name: undefined },
   );
   /* v8 ignore stop */
+  const hasDialogActions = $derived(!!createChoices.length || !!editChoices.items.length);
+  // The collection the dialog creates or edits an entry in. Until it’s opened, one that the field
+  // offers is used, as the dialog needs a collection to be rendered. An entry can only be edited in
+  // an entry collection, see `canEditEntry()`
+  const dialogCollection = $derived(
+    openedCollection ??
+      createChoices[0]?.collection ??
+      /** @type {InternalEntryCollection} */ (getCollection(editChoices.items[0]?.collectionName)),
+  );
 
   /**
    * Open the dialog to create a new entry, or edit the given one.
+   * @param {InternalEntryCollection} collection Collection of the entry.
    * @param {Entry} [entry] Entry to edit.
    */
-  const openDialog = (entry) => {
+  const openDialog = (collection, entry) => {
     dialogOpened = true;
+    openedCollection = collection;
     editingEntry = entry;
     showQuickAddDialog = true;
+  };
+
+  /**
+   * Open the dialog to edit a selected entry.
+   * @param {{ entry: Entry, collectionName: string }} item Entry to edit.
+   */
+  const openEditDialog = ({ entry, collectionName }) => {
+    openDialog(/** @type {InternalEntryCollection} */ (getCollection(collectionName)), entry);
   };
 </script>
 
@@ -160,15 +178,37 @@
   />
   {#if hasDialogActions}
     <div role="none" class="actions">
-      {#if creatableCollection}
+      {#if createChoices.length > 1}
+        <MenuButton variant="tertiary" size="small" label={_('add')}>
+          {#snippet startIcon()}
+            <Icon name="add" />
+          {/snippet}
+          {#snippet endIcon()}{/snippet}
+          {#snippet popup()}
+            <Menu ariaLabel={_('add')}>
+              {#each createChoices as { collection, name, hasRoom } (collection.name)}
+                <MenuItem
+                  label={name}
+                  disabled={!hasRoom}
+                  aria-haspopup="dialog"
+                  onclick={() => {
+                    openDialog(collection);
+                  }}
+                />
+              {/each}
+            </Menu>
+          {/snippet}
+        </MenuButton>
+      {:else if createChoices.length}
+        {const [{ collection, name, hasRoom }] = $derived(createChoices)}
         <Button
           variant="tertiary"
           size="small"
-          label={_('add_x', { values: { name: collectionName } })}
-          disabled={!canCreate}
+          label={_('add_x', { values: { name } })}
+          disabled={!hasRoom}
           aria-haspopup="dialog"
           onclick={() => {
-            openDialog();
+            openDialog(collection);
           }}
         >
           {#snippet startIcon()}
@@ -176,11 +216,11 @@
           {/snippet}
         </Button>
       {/if}
-      {#if fieldConfig.multiple && editableEntries.length}
+      {#if fieldConfig.multiple && editChoices.items.length}
         <MenuButton
           variant="tertiary"
           size="small"
-          label={_('edit_x', { values: { name: collectionName } })}
+          label={editChoices.name ? _('edit_x', { values: { name: editChoices.name } }) : _('edit')}
         >
           {#snippet startIcon()}
             <Icon name="edit" />
@@ -188,27 +228,27 @@
           {#snippet endIcon()}{/snippet}
           {#snippet popup()}
             <Menu ariaLabel={_('relation_field.select_entry_to_edit')}>
-              {#each editableEntries as { label, entry } (entry.id)}
+              {#each editChoices.items as item (item.entry.id)}
                 <MenuItem
-                  {label}
+                  label={item.label}
                   aria-haspopup="dialog"
                   onclick={() => {
-                    openDialog(entry);
+                    openEditDialog(item);
                   }}
                 />
               {/each}
             </Menu>
           {/snippet}
         </MenuButton>
-      {:else if editableEntries.length}
-        {const [{ label, entry }] = $derived(editableEntries)}
+      {:else if editChoices.items.length}
+        {const [item] = $derived(editChoices.items)}
         <Button
           variant="tertiary"
           size="small"
-          label={_('edit_x', { values: { name: label } })}
+          label={_('edit_x', { values: { name: item.label } })}
           aria-haspopup="dialog"
           onclick={() => {
-            openDialog(entry);
+            openEditDialog(item);
           }}
         >
           {#snippet startIcon()}
@@ -221,7 +261,7 @@
   {#if hasDialogActions || dialogOpened}
     <QuickAddDialog
       bind:open={showQuickAddDialog}
-      collection={refCollection}
+      collection={dialogCollection}
       {fieldConfig}
       entry={editingEntry}
       onAdd={(pendingEntry, previousEntry) => {

@@ -40,6 +40,26 @@ describe('getPreviewLabels()', () => {
     ).toEqual([]);
   });
 
+  test('shows only the label for the default value of the `collections` option', () => {
+    const args = {
+      currentValue: 'pages/about',
+      options: [{ label: 'About', value: 'pages/about', searchValue: 'About' }],
+    };
+
+    /** @type {RelationField} */
+    const multiConfig = { name: 'link', widget: 'relation', collections: ['posts', 'pages'] };
+    const valueField = '{{collection}}/{{slug}}';
+
+    expect(getPreviewLabels({ ...args, fieldConfig: multiConfig })).toEqual(['About']);
+    expect(
+      getPreviewLabels({ ...args, fieldConfig: { ...multiConfig, value_field: valueField } }),
+    ).toEqual(['About']);
+    // The tag is a field name with the `collection` option
+    expect(
+      getPreviewLabels({ ...args, fieldConfig: { ...fieldConfig, value_field: valueField } }),
+    ).toEqual(['About (pages/about)']);
+  });
+
   test('shows the label of a value that is the entry slug', () => {
     expect(getPreviewLabels({ fieldConfig, currentValue: 'melvin-lucas', options })).toEqual([
       'Melvin Lucas',

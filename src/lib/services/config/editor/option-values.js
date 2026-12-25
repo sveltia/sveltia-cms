@@ -136,3 +136,18 @@ export const fromChoiceValue = (value) => {
     ? value === 'true'
     : fromSelectValue('string', value);
 };
+
+/**
+ * Check whether an option is superseded by another one the object has, so its input is left out: a
+ * Relation field with the `collections` option has no `collection` or `file` of its own. One that
+ * is set anyway, which is reported as an error, is still shown so it can be removed.
+ * @param {string} definitionName Name of the definition in the JSON schema describing the object.
+ * @param {string} key Option name.
+ * @param {Record<string, any>} values Object being edited.
+ * @returns {boolean} Result.
+ */
+export const isSupersededOption = (definitionName, key, values) =>
+  definitionName === 'RelationField' &&
+  (key === 'collection' || key === 'file') &&
+  values.collections !== undefined &&
+  values[key] === undefined;

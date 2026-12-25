@@ -2706,6 +2706,8 @@
  * @property {string} label Option label.
  * @property {SelectFieldValue} value Option value.
  * @property {string} [searchValue] Option value specifically for filtering.
+ * @property {string} [group] Label of the group the option is listed under, which a Relation field
+ * with the `collections` option has.
  */
 
 /**
@@ -2903,6 +2905,12 @@
  */
 
 /**
+ * A Relation field configuration referring to one collection: a field with the `collection` option,
+ * or one of the targets a field with the `collections` option expands into.
+ * @typedef {RelationField & { collection: string }} RelationFieldTarget
+ */
+
+/**
  * Collected Relation field during config parsing. It will be processed later to enable reverse
  * reference lookups.
  * @typedef {object} CollectedRelationField
@@ -3026,6 +3034,8 @@
  * @property {string} label Option label.
  * @property {any} value Option value.
  * @property {string} searchValue Searchable value.
+ * @property {string} [group] Label of the collection or file the option comes from, in a field with
+ * the `collections` option.
  */
 
 /**

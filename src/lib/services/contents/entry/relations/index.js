@@ -3,18 +3,16 @@ import { getCollection } from '$lib/services/contents/collection';
 import { getCollectionFile } from '$lib/services/contents/collection/files';
 import { getField } from '$lib/services/contents/entry/fields';
 import { getListItemKeys, getWildcardKeyPathPattern } from '$lib/services/contents/entry/key-paths';
-import { getEntryOptions } from '$lib/services/contents/fields/relation/helpers';
+import { findRelationTargets } from '$lib/services/contents/fields/relation/helpers/targets';
 
 /**
  * @import {
  * CollectedRelationField,
  * ConfigParserContext,
- * Entry,
  * FlattenedEntryContent,
- * InternalLocaleCode,
  * ResolvedRelationField,
  * } from '$lib/types/private';
- * @import { FieldKeyPath, ListFieldWithSubField, RelationField } from '$lib/types/public';
+ * @import { FieldKeyPath, ListFieldWithSubField } from '$lib/types/public';
  */
 
 /**
@@ -140,19 +138,6 @@ export const getRelationValues = (args) =>
   getRelationKeyPaths(args).map((key) => args.content[key]);
 
 /**
- * Get the value(s) identifying the given entry in a Relation field, in other words what is stored
- * in the field when the entry is selected. There can be more than one when the field’s
- * `value_field` template references a list field.
- * @param {object} args Arguments.
- * @param {RelationField} args.fieldConfig Relation field config.
- * @param {Entry} args.entry Referenced entry.
- * @param {InternalLocaleCode} args.locale Locale of the entry holding the Relation field.
- * @returns {any[]} Stored values.
- */
-export const getEntryRelationValues = ({ fieldConfig, entry, locale }) =>
-  getEntryOptions({ locale, fieldConfig, refEntry: entry }).map(({ value }) => value);
-
-/**
  * Find every Relation field configured anywhere in the site that points at the given collection —
  * and, for a file/singleton collection, at the given file — resolved down to the collection and key
  * path where its values are stored.
@@ -164,12 +149,12 @@ export const getEntryRelationValues = ({ fieldConfig, entry, locale }) =>
  */
 export const getReferencingRelationFields = ({ collectionName, fileName }) =>
   [...collectors.relationFields]
+    // A Relation field may target one specific file in a file/singleton collection. When it does,
+    // it can only reference the target entry if that’s the very file. A field with the
+    // `collections` option is listed once, however many of its targets match
     .filter(
       ({ fieldConfig }) =>
-        fieldConfig.collection === collectionName &&
-        // A Relation field may target one specific file in a file/singleton collection. When it
-        // does, it can only reference the target entry if that’s the very file
-        !(fileName && fieldConfig.file && fieldConfig.file !== fileName),
+        findRelationTargets({ fieldConfig, collectionName, fileName }).length > 0,
     )
     .map((collected) => {
       const { fieldConfig, context } = collected;
