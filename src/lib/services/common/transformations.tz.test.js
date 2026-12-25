@@ -25,15 +25,18 @@ describe.each(['UTC', 'Asia/Tokyo', 'Pacific/Kiritimati', 'America/Los_Angeles']
      * @param {any} value Value.
      * @param {Partial<DateTimeField>} [config] Field options.
      * @param {string} [zone] `timeZone` argument.
+     * @param {boolean} [forDisplay] Whether the result is to be displayed.
      * @returns {string} Result.
      */
-    const run = (value, config = {}, zone = undefined) => {
+    const run = (value, config = {}, zone = undefined, forDisplay = undefined) => {
       process.env.TZ = timeZone;
 
       return applyDateTransformation(
         value,
         { format, timeZone: zone },
         /** @type {DateTimeField} */ ({ ...fieldConfig, ...config }),
+        undefined,
+        forDisplay,
       );
     };
 
@@ -90,6 +93,14 @@ describe.each(['UTC', 'Asia/Tokyo', 'Pacific/Kiritimati', 'America/Los_Angeles']
       expect(run('2027-03-01 19:30', { output_utc: true, format })).toBe('2027-03-01 19:30');
     });
 
+    test('formats a value stored in UTC in the field’s time zone for display', () => {
+      const config = { output_utc: true, format };
+
+      expect(run('2027-03-01 19:30', config, undefined, true)).toBe('2027-03-01 14:30');
+      expect(run('2027-07-01 18:30', config, undefined, true)).toBe('2027-07-01 14:30');
+      expect(run('2027-03-01 19:30', config, 'utc', true)).toBe('2027-03-01 19:30');
+    });
+
     test('keeps the result of a date-only field and the `utc` argument', () => {
       expect(run('2027-03-01', { time_format: false })).toBe('2027-03-01 00:00');
       expect(run('2027-03-01T14:30:00-05:00', {}, 'utc')).toBe('2027-03-01 19:30');
@@ -108,4 +119,26 @@ test('formats an instant in the browser’s time zone for a local field', () => 
       { name: 'start', widget: 'datetime' },
     ),
   ).toBe('2027-03-02 04:30');
+});
+
+test('formats a value stored in UTC in the browser’s time zone for display', () => {
+  process.env.TZ = 'Asia/Tokyo';
+
+  /**
+   * Run the transformation for display.
+   * @param {string} outputFormat Output format.
+   * @returns {string} Result.
+   */
+  const run = (outputFormat) =>
+    applyDateTransformation(
+      '2027-03-01 19:30',
+      { format: outputFormat },
+      { name: 'start', widget: 'datetime', output_utc: true, format },
+      undefined,
+      true,
+    );
+
+  expect(run(format)).toBe('2027-03-02 04:30');
+  // The output says it’s in UTC
+  expect(run('YYYY-MM-DDTHH:mm:ss[Z]')).toBe('2027-03-01T19:30:00Z');
 });

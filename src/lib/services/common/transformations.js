@@ -12,8 +12,8 @@ import { getFormatLocale } from '$lib/services/contents/fields/date-time/locales
 import {
   formatInLocale,
   getParser,
+  isConvertedFromUTC,
   isInstantValue,
-  isStoredInUTCForPickedZone,
   parseWithFormatFallback,
 } from '$lib/services/contents/fields/date-time/parse';
 import { formatInstantInTimeZone } from '$lib/services/contents/fields/date-time/value';
@@ -278,14 +278,24 @@ export const applyLowerCaseTransformation = (value) => String(value ?? '').toLow
  * falling back to the default parsing if the value doesn’t match the format. With the field’s
  * `localize_format` option, the value is parsed and formatted in the locale the field writes it in.
  * With `input_timezone` set to an IANA time zone, an instant, such as a value with a UTC offset, is
- * formatted in that zone, like the input shows it.
+ * formatted in that zone, like the input shows it. So is a value stored in UTC in a custom format,
+ * in the browser’s time zone if there’s no such option, but only for display; see
+ * `isConvertedFromUTC()`.
  * @param {any} value The input value to be transformed into a date string.
  * @param {DateTimeTransformationArgs} args Transformation arguments.
  * @param {DateTimeField} fieldConfig Field configuration containing date and time settings.
  * @param {InternalLocaleCode} [locale] Locale of the content the value belongs to.
+ * @param {boolean} [forDisplay] Whether the result is to be displayed rather than stored or used in
+ * a URL.
  * @returns {string} The formatted date string if valid, otherwise an empty string.
  */
-export const applyDateTransformation = (value, { format, timeZone }, fieldConfig, locale) => {
+export const applyDateTransformation = (
+  value,
+  { format, timeZone },
+  fieldConfig,
+  locale,
+  forDisplay = false,
+) => {
   const sValue = String(value);
 
   const {
@@ -303,8 +313,9 @@ export const applyDateTransformation = (value, { format, timeZone }, fieldConfig
     (dateOnly && !!sValue.match(DATE_ONLY_REGEX)) ||
     (dateOnly && !!sValue.match(DATE_PART_REGEX));
 
-  // A value stored in UTC for a zone picked next to the date is read as UTC and converted to it
-  const storedInUTC = isStoredInUTCForPickedZone(fieldConfig);
+  // A value stored in UTC is read as UTC and converted to the field’s time zone
+  const storedInUTC =
+    !useUTC && isConvertedFromUTC(fieldConfig, { outputFormat: format, forDisplay });
 
   const date =
     // A value in a format like `X` (Unix timestamp) can come as a number from the front matter
@@ -321,11 +332,16 @@ export const applyDateTransformation = (value, { format, timeZone }, fieldConfig
     return '';
   }
 
+  if (storedInUTC) {
+    // The date can be a UTC instance, which would be formatted in UTC in the browser’s time zone
+    return formatInstantInTimeZone(date.local(), singleCustomTimeZone, format, localeKey);
+  }
+
   if (
     singleCustomTimeZone &&
     !useUTC &&
     !dateOnly &&
-    (storedInUTC || isInstantValue(value, storedFormat, localeKey))
+    isInstantValue(value, storedFormat, localeKey)
   ) {
     return formatInstantInTimeZone(date, singleCustomTimeZone, format, localeKey);
   }
@@ -428,11 +444,19 @@ export const applyCustomTransformation = ({ method, transform, value, customArgs
  * @param {StringTransformation} args.transformation Transformation entry.
  * @param {string} [args.locale] BCP 47 language tag passed to the `slugify` transformation and
  * custom transformations.
+ * @param {boolean} [args.forDisplay] Whether the result is to be displayed rather than stored or
+ * used in a URL. See {@link applyDateTransformation}.
  * @returns {string} Transformed value.
  * @see https://decapcms.org/docs/summary-strings/
  * @see https://sveltiacms.app/docs/string-transformations
  */
-export const applyTransformation = ({ fieldConfig, value, transformation, locale }) => {
+export const applyTransformation = ({
+  fieldConfig,
+  value,
+  transformation,
+  locale,
+  forDisplay = false,
+}) => {
   const { method, args, customArgs } = transformation;
 
   switch (method) {
@@ -453,6 +477,7 @@ export const applyTransformation = ({ fieldConfig, value, transformation, locale
         /** @type {DateTimeTransformationArgs} */ (args),
         /** @type {DateTimeField} */ (fieldConfig ?? {}),
         locale,
+        forDisplay,
       );
     case 'default':
       return applyDefaultTransformation(value, /** @type {DefaultTransformationArgs} */ (args));
@@ -480,11 +505,19 @@ export const applyTransformation = ({ fieldConfig, value, transformation, locale
  * @param {any} args.value Original value.
  * @param {StringTransformation[]} args.transformations Transformation entries.
  * @param {string} [args.locale] BCP 47 language tag passed to the `slugify` transformation.
+ * @param {boolean} [args.forDisplay] Whether the result is to be displayed rather than stored or
+ * used in a URL.
  * @returns {string} Transformed value.
  */
-export const applyTransformations = ({ fieldConfig, value, transformations, locale }) => {
+export const applyTransformations = ({
+  fieldConfig,
+  value,
+  transformations,
+  locale,
+  forDisplay = false,
+}) => {
   transformations.forEach((transformation) => {
-    value = applyTransformation({ fieldConfig, value, transformation, locale });
+    value = applyTransformation({ fieldConfig, value, transformation, locale, forDisplay });
   });
 
   return value;

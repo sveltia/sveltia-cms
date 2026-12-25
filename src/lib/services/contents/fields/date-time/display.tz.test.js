@@ -118,7 +118,7 @@ describe('getDateTimeFieldDisplayValue() with a picked time zone and `output_utc
     );
   });
 
-  test('shows a value as written without a stored zone', () => {
+  test('shows a value in the field’s own time zone without a stored zone', () => {
     const fieldConfig = getZonedFieldConfig(field({ input_timezone: 'America/New_York' }), '');
 
     expect(
@@ -127,7 +127,7 @@ describe('getDateTimeFieldDisplayValue() with a picked time zone and `output_utc
         fieldConfig,
         currentValue: '2027-03-01 19:30',
       }),
-    ).toBe('2027-03-01 19:30');
+    ).toBe('2027-03-01 14:30');
   });
 
   test('shows nothing for a value that can’t be parsed', () => {
@@ -139,17 +139,61 @@ describe('getDateTimeFieldDisplayValue() with a picked time zone and `output_utc
     );
     spy.mockRestore();
   });
+});
 
-  test('leaves a plain DateTime field as it was', () => {
-    const fieldConfig = field({ input_timezone: 'America/New_York', _timeZoneName: undefined });
-
-    expect(
-      getDateTimeFieldDisplayValue({
-        locale: 'en',
-        fieldConfig,
-        currentValue: '2027-03-01 19:30',
+describe('getDateTimeFieldDisplayValue() with `output_utc` and a custom format', () => {
+  /**
+   * Display the stored value of a plain DateTime field.
+   * @param {string} currentValue Stored value.
+   * @param {Record<string, any>} [options] Field options.
+   * @param {Record<string, any>} [args] Other arguments.
+   * @returns {string} Display value.
+   */
+  const show = (currentValue, options = {}, args = {}) =>
+    getDateTimeFieldDisplayValue({
+      locale: 'en',
+      fieldConfig: field({
+        input_timezone: 'America/New_York',
+        _timeZoneName: undefined,
+        ...options,
       }),
-    ).toBe('2027-03-01 19:30');
+      currentValue,
+      ...args,
+    });
+
+  test('shows a value in the time zone of the field', () => {
+    expect(show('2027-03-01 19:30')).toBe('2027-03-01 14:30');
+    // Daylight saving time
+    expect(show('2027-07-01 18:30')).toBe('2027-07-01 14:30');
+    expect(show('2027-03-01 19:30 +00:00', { format: 'YYYY-MM-DD HH:mm Z' })).toBe(
+      '2027-03-01 14:30 -05:00',
+    );
+    // Written before the format was set
+    expect(show('2027-03-01T19:30:00Z')).toBe('2027-03-01 14:30');
+  });
+
+  test('shows a value in the browser’s time zone with a local or no input time zone', () => {
+    expect(show('2027-03-01 19:30', { input_timezone: 'local' })).toBe('2027-03-02 04:30');
+    expect(show('2027-03-01 19:30', { input_timezone: undefined })).toBe('2027-03-02 04:30');
+  });
+
+  test.each([
+    [{ input_timezone: 'utc' }, '2027-03-01 19:30'],
+    [{ output_utc: false }, '2027-03-01 19:30'],
+    [{ format: 'YYYY-MM-DDTHH:mm:ss[Z]' }, '2027-03-01T19:30:00Z'],
+    [{ format: 'YYYY-MM-DD HH:mm [UTC]' }, '2027-03-01 19:30 UTC'],
+    [{ format: 'YYYY-MM-DDTHH:mm[+00:00]' }, '2027-03-01T19:30+00:00'],
+    [{ format: 'YYYY-MM-DD HH:mm:ss +0000' }, '2027-03-01 19:30:00 +0000'],
+    [{ format: 'YYYY-MM-DD HH:mm UTC' }, '2027-03-01 19:30 UTC'],
+    [{ format: 'YYYY-MM-DD', time_format: false }, '2027-03-01'],
+    [{ format: 'HH:mm', date_format: false }, '19:30'],
+    [{ format: 'YYYY-MM-DD' }, '2027-03-01'],
+  ])('shows a value as written: %j', (options, value) => {
+    expect(show(value, options)).toBe(value);
+  });
+
+  test('keeps the stored time if the value isn’t to be displayed', () => {
+    expect(show('2027-03-01 19:30', {}, { forDisplay: false })).toBe('2027-03-01 19:30');
   });
 });
 

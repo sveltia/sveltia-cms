@@ -148,6 +148,7 @@ const combineOptions = ({ locale, targets, entryLists, optionSets, labels }) => 
  * @param {UnlistedEntry[]} [args.pendingEntries] See {@link getOptions}.
  * @param {SharedValues} [args.sharedValues] See {@link getOptions}.
  * @param {(keyPath: string) => boolean} [args.isFieldHidden] See {@link getOptions}.
+ * @param {boolean} [args.forDisplay] See {@link getOptions}.
  * @returns {RelationOption[]} Options. The same array is returned while nothing changes, for a
  * field with the `collections` option as for any other.
  */
@@ -156,6 +157,7 @@ export const getFieldOptions = ({
   fieldConfig,
   pendingEntries = undefined,
   getTargetEntries = (target) => getDefaultTargetEntries(target, pendingEntries),
+  forDisplay = true,
   ...args
 }) => {
   /**
@@ -165,7 +167,7 @@ export const getFieldOptions = ({
    * @returns {RelationOption[]} Options.
    */
   const getTargetOptions = (target, refEntries) =>
-    getOptions({ ...args, locale, fieldConfig: target, refEntries, pendingEntries });
+    getOptions({ ...args, locale, fieldConfig: target, refEntries, pendingEntries, forDisplay });
 
   const targets = getRelationTargets(fieldConfig);
 
@@ -173,7 +175,7 @@ export const getFieldOptions = ({
     return getTargetOptions(targets[0], getTargetEntries(targets[0]));
   }
 
-  const progressKey = `${locale}|${getObjectId(fieldConfig)}`;
+  const progressKey = `${locale}|${getObjectId(fieldConfig)}|${forDisplay}`;
 
   if (combinedOptionsInProgress.has(progressKey)) {
     return [];
@@ -208,6 +210,8 @@ export const getFieldOptions = ({
  * @param {InternalLocaleCode} args.locale Locale.
  * @param {UnlistedEntry[]} [args.pendingEntries] Entries not yet among the saved ones, which the
  * value can refer to.
+ * @param {boolean} [args.forDisplay] Whether the labels are to be displayed rather than stored. See
+ * `getFieldDisplayValue()`.
  * @returns {any | any[]} Resolved field value(s).
  */
 export const getReferencedOptionLabel = ({
@@ -216,9 +220,10 @@ export const getReferencedOptionLabel = ({
   keyPath,
   locale,
   pendingEntries = undefined,
+  forDisplay = true,
 }) => {
   const { multiple } = fieldConfig;
-  const refOptions = getFieldOptions({ locale, fieldConfig, pendingEntries });
+  const refOptions = getFieldOptions({ locale, fieldConfig, pendingEntries, forDisplay });
   const optionLabelMap = getOptionLabelMap(refOptions);
 
   /**

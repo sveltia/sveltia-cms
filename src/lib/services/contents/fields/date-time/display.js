@@ -19,13 +19,14 @@ import { parseDateTimeConfig } from './config.js';
 import { getFormatLocale } from './locales.js';
 import {
   getDate,
+  getStoredValueTimeZone,
   hasOffsetOutsideFormat,
   hasOffsetToken,
-  isStoredInUTCForPickedZone,
+  isConvertedFromUTC,
   isValidDate,
   parseWithFormatFallback,
 } from './parse.js';
-import { formatInFieldTimeZone, formatInstantInTimeZone, formatInTimeZone } from './value.js';
+import { formatInstantInTimeZone, formatInTimeZone } from './value.js';
 
 /**
  * @import { Dayjs } from 'dayjs';
@@ -89,14 +90,73 @@ const isWrittenWithOffset = (value, instant, format, localeKey) =>
   );
 
 /**
+ * Get the display value of a value stored in the custom format of the field.
+ * @param {object} args Arguments.
+ * @param {InternalLocaleCode} args.locale Locale code.
+ * @param {DateTimeField} args.fieldConfig Field configuration.
+ * @param {string} args.format Format of the field.
+ * @param {string} args.currentValue Stored value.
+ * @param {boolean} args.forDisplay See {@link getDateTimeFieldDisplayValue}.
+ * @returns {string} Display value in the same format.
+ */
+const getFormattedDisplayValue = ({ locale, fieldConfig, format, currentValue, forDisplay }) => {
+  const { utc, singleCustomTimeZone } = parseDateTimeConfig(fieldConfig);
+  const localeKey = getFormatLocale(fieldConfig, locale);
+  const storedTimeZone = getStoredValueTimeZone(fieldConfig);
+  const convertedFromUTC = isConvertedFromUTC(fieldConfig, { outputFormat: format, forDisplay });
+
+  // A value with an offset the format can’t hold, like an ISO 8601 value written before the format
+  // was set, is an instant shown in the field’s time zone, and so is a value stored in UTC. Any
+  // other value is shown as written, which is also much faster than converting it
+  if (convertedFromUTC || hasOffsetOutsideFormat(currentValue, format)) {
+    const date = getDate(currentValue, fieldConfig, locale);
+    const timeZone = !convertedFromUTC ? storedTimeZone : utc ? 'UTC' : singleCustomTimeZone;
+
+    return date ? formatInstantInTimeZone(dayjs(date), timeZone, format, localeKey) : '';
+  }
+
+  const parsed = parseWithFormatFallback({
+    value: currentValue,
+    format,
+    parseAsUTC: utc,
+    localeKey,
+  });
+
+  if (!parsed.isValid()) {
+    // eslint-disable-next-line no-console
+    console.error('Invalid Date', currentValue);
+
+    return '';
+  }
+
+  if (!hasOffsetToken(format)) {
+    return parsed.format(format);
+  }
+
+  // Day.js reads a value with an offset, or a Unix timestamp, as an instant in the browser’s time
+  // zone. One written in the format is shown as written; any other, like an ISO 8601 value written
+  // before the format was set, is shown in the field’s time zone, like the input does
+  return isWrittenWithOffset(currentValue, parsed, format, localeKey)
+    ? currentValue
+    : formatInstantInTimeZone(parsed, storedTimeZone, format, localeKey);
+};
+
+/**
  * Get the display value of a DateTime field.
  * @param {object} args Arguments.
  * @param {InternalLocaleCode} args.locale Locale code.
  * @param {DateTimeField} args.fieldConfig Field configuration.
  * @param {string | undefined} args.currentValue Stored value.
+ * @param {boolean} [args.forDisplay] Whether the value is to be displayed rather than stored or
+ * used in a URL. See `isConvertedFromUTC()`.
  * @returns {string} Display value.
  */
-export const getDateTimeFieldDisplayValue = ({ locale, fieldConfig, currentValue }) => {
+export const getDateTimeFieldDisplayValue = ({
+  locale,
+  fieldConfig,
+  currentValue,
+  forDisplay = true,
+}) => {
   const { format, dateOnly, timeOnly, utc, singleCustomTimeZone } =
     parseDateTimeConfig(fieldConfig);
 
@@ -107,57 +167,7 @@ export const getDateTimeFieldDisplayValue = ({ locale, fieldConfig, currentValue
   }
 
   if (format) {
-    const localeKey = getFormatLocale(fieldConfig, locale);
-    // A value with an offset the format can’t hold, like an ISO 8601 value written before the
-    // format was set, is an instant shown in the field’s time zone. Any other value is shown as
-    // written, which is also much faster than converting it to a time zone
-    // A value stored in UTC for a zone picked next to the date is converted to that zone as well
-    const storedInUTC = isStoredInUTCForPickedZone(fieldConfig);
-
-    if (storedInUTC || hasOffsetOutsideFormat(currentValue, format)) {
-      const date = getDate(currentValue, fieldConfig, locale);
-
-      if (!date) {
-        return '';
-      }
-
-      const instant = dayjs(date);
-
-      // `formatInFieldTimeZone()` formats in the zone the value is stored in, which is UTC here
-      return storedInUTC
-        ? formatInstantInTimeZone(
-            instant,
-            /** @type {string} */ (displayTimeZone),
-            format,
-            localeKey,
-          )
-        : formatInFieldTimeZone(instant, format, fieldConfig, localeKey);
-    }
-
-    const parsed = parseWithFormatFallback({
-      value: currentValue,
-      format,
-      parseAsUTC: utc,
-      localeKey,
-    });
-
-    if (parsed.isValid()) {
-      if (!hasOffsetToken(format)) {
-        return parsed.format(format);
-      }
-
-      // Day.js reads a value with an offset, or a Unix timestamp, as an instant in the browser’s
-      // time zone. One written in the format is shown as written; any other, like an ISO 8601 value
-      // written before the format was set, is shown in the field’s time zone, like the input does
-      return isWrittenWithOffset(currentValue, parsed, format, localeKey)
-        ? currentValue
-        : formatInFieldTimeZone(parsed, format, fieldConfig, localeKey);
-    }
-
-    // eslint-disable-next-line no-console
-    console.error('Invalid Date', currentValue);
-
-    return '';
+    return getFormattedDisplayValue({ locale, fieldConfig, format, currentValue, forDisplay });
   }
 
   const date = getDate(currentValue, fieldConfig, locale);

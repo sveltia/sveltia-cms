@@ -94,6 +94,8 @@ const getListDisplayValue = ({ hasSubField, valueMap, keyPath, locale, getItemDi
  * Relation field value can refer to.
  * @param {boolean} [args.plainText] Whether to remove the Markdown syntax and HTML tags from a Rich
  * Text field value, e.g. for a summary.
+ * @param {boolean} [args.forDisplay] Whether the value is to be displayed, which is the default.
+ * The value of a Compute field, which is stored, keeps a date stored in UTC as it is.
  * @returns {string} Resolved display value.
  */
 export const getFieldDisplayValue = ({
@@ -107,6 +109,7 @@ export const getFieldDisplayValue = ({
   isIndexFile = false,
   pendingEntries = undefined,
   plainText = false,
+  forDisplay = true,
 }) => {
   let keyPath = fieldKeyPath;
 
@@ -121,7 +124,12 @@ export const getFieldDisplayValue = ({
       transformations,
       pendingEntries,
       plainText,
-      getDisplayValue: getFieldDisplayValue,
+      /**
+       * Get the display value of a field of the related entry.
+       * @param {Parameters<typeof getFieldDisplayValue>[0]} args Arguments.
+       * @returns {string} Display value.
+       */
+      getDisplayValue: (args) => getFieldDisplayValue({ ...args, forDisplay }),
     });
   }
 
@@ -149,7 +157,7 @@ export const getFieldDisplayValue = ({
     transformations?.length &&
     !getListIndexKeys(valueMap, keyPath).length
   ) {
-    return transformToString('', transformations, { fieldConfig, locale });
+    return transformToString('', transformations, { fieldConfig, locale, forDisplay });
   }
 
   // `ternary` gets the stored value, so `false` and `0` are taken as false rather than as the label
@@ -160,7 +168,7 @@ export const getFieldDisplayValue = ({
     (typeof value !== 'object' || value === null) &&
     transformations?.some(({ method }) => method === 'ternary')
   ) {
-    return transformToString(value, transformations, { fieldConfig, locale });
+    return transformToString(value, transformations, { fieldConfig, locale, forDisplay });
   }
 
   if (fieldConfig?.widget === 'datetime') {
@@ -171,6 +179,7 @@ export const getFieldDisplayValue = ({
         locale,
         fieldConfig: /** @type {DateTimeField} */ (fieldConfig),
         currentValue: value,
+        forDisplay,
       });
     }
   }
@@ -182,6 +191,7 @@ export const getFieldDisplayValue = ({
       keyPath,
       locale,
       pendingEntries,
+      forDisplay,
     });
   }
 
@@ -216,6 +226,7 @@ export const getFieldDisplayValue = ({
           isIndexFile,
           pendingEntries,
           plainText,
+          forDisplay,
         }),
     });
   }
@@ -249,7 +260,13 @@ export const getFieldDisplayValue = ({
 
   if (transformations?.length) {
     // An empty value stored as `null` mustn’t be shown as the text “null”, e.g. by `date`
-    value = applyTransformations({ fieldConfig, value: value ?? '', transformations, locale });
+    value = applyTransformations({
+      fieldConfig,
+      value: value ?? '',
+      transformations,
+      locale,
+      forDisplay,
+    });
   }
 
   // Return an empty string if the value is null or undefined

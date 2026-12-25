@@ -80,12 +80,20 @@ export const parseReference = ({ keyPath, ...args }) => {
  * @param {object} args Arguments.
  * @param {Field} [args.fieldConfig] Configuration of the field holding the value.
  * @param {InternalLocaleCode} args.locale Locale.
+ * @param {boolean} [args.forDisplay] Whether the result is to be displayed. See
+ * `applyTransformations()`.
  * @returns {string} Result.
  */
-export const transformToString = (value, transformations, { fieldConfig, locale }) =>
+export const transformToString = (value, transformations, { fieldConfig, locale, forDisplay }) =>
   String(
     (transformations?.length
-      ? applyTransformations({ fieldConfig, value: value ?? '', transformations, locale })
+      ? applyTransformations({
+          fieldConfig,
+          value: value ?? '',
+          transformations,
+          locale,
+          forDisplay,
+        })
       : value) ?? '',
   );
 

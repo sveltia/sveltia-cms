@@ -481,6 +481,8 @@ const resolveFieldTag = (context, fieldKeyPath, source, transformations) => {
     ...getFieldArgs,
     locale,
     transformations: hasRawValue ? transformations : undefined,
+    // The result is stored
+    forDisplay: false,
   });
 
   const value = Array.isArray(fieldValue) ? listFormatter.format(fieldValue) : String(fieldValue);

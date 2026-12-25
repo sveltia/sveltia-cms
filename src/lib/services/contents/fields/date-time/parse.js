@@ -5,7 +5,7 @@ import dayjsLocalizedFormat from 'dayjs/plugin/localizedFormat';
 import dayjsTimeZone from 'dayjs/plugin/timezone';
 import dayjsUTC from 'dayjs/plugin/utc';
 
-import { parseDateTimeConfig } from './config.js';
+import { isZonePicked, parseDateTimeConfig } from './config.js';
 import { getFormatLocale } from './locales.js';
 
 /**
@@ -127,22 +127,32 @@ export const hasDateAndTime = (format) => {
 };
 
 /**
- * Check whether a custom format with a date and a time but no offset holds a value stored in UTC
- * for a time zone picked next to the date, which has to be converted to that zone, as the zone is
- * shown with it. Without a picked zone, a value in such a format is shown as written.
+ * Match a UTC marker written as text in a Day.js format, e.g. `[Z]`. `UTC` and an offset like
+ * `+0000` have no token in them, so they’re also written as they are without the square brackets.
+ */
+const FORMAT_UTC_MARKER_REGEX = /\[[^\]]*\b(?:Z|GMT)\b[^\]]*]|UTC|[+-]00:?00/;
+
+/**
+ * Check whether a value in a custom format with a date and a time is stored in UTC, and has to be
+ * converted to the time zone of the field to be shown. That’s always the case if the zone was
+ * picked next to the date, as the zone is shown with it. Otherwise, only a value to be displayed is
+ * converted: one used in a Compute field, slug or path keeps the stored time, so what’s already
+ * saved or linked to doesn’t change. It’s also kept if the output says it’s in UTC.
  * @param {DateTimeField} fieldConfig Field configuration.
+ * @param {object} options Options.
+ * @param {string} options.outputFormat Format the value is shown in.
+ * @param {boolean} options.forDisplay Whether the value is to be displayed.
  * @returns {boolean} Result.
  */
-export const isStoredInUTCForPickedZone = (fieldConfig) => {
-  const { format, dateOnly, timeOnly, outputUTC } = parseDateTimeConfig(fieldConfig);
+export const isConvertedFromUTC = (fieldConfig, { outputFormat, forDisplay }) => {
+  const { format, dateOnly, timeOnly, utc, outputUTC } = parseDateTimeConfig(fieldConfig);
+
+  if (!outputUTC || !format || dateOnly || timeOnly || !hasDateAndTime(format)) {
+    return false;
+  }
 
   return (
-    /** @type {Record<string, any>} */ (fieldConfig)._isZonePicked === true &&
-    outputUTC &&
-    !dateOnly &&
-    !timeOnly &&
-    !!format &&
-    hasDateAndTime(format)
+    isZonePicked(fieldConfig) || (forDisplay && !utc && !FORMAT_UTC_MARKER_REGEX.test(outputFormat))
   );
 };
 

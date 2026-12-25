@@ -12,12 +12,8 @@ import { cmsConfig } from '$lib/services/config';
 import { isShowingPreviewLinks } from '$lib/services/config/preview-links';
 import { getEntryFields } from '$lib/services/contents/collection/entries/field-holder';
 import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
-import {
-  findDateTimeField,
-  getDateTimeConfigField,
-  resolveDateTimeValue,
-} from '$lib/services/contents/entry/date-time';
-import { parseDateTimeConfig } from '$lib/services/contents/fields/date-time/config';
+import { findDateTimeField, resolveDateTimeValue } from '$lib/services/contents/entry/date-time';
+import { isZonePicked, parseDateTimeConfig } from '$lib/services/contents/fields/date-time/config';
 import { getDate, isValidDate } from '$lib/services/contents/fields/date-time/parse';
 import { omitLocalePlaceholder } from '$lib/services/contents/i18n/placeholder';
 import { addSharedValues } from '$lib/services/contents/i18n/shared-values';
@@ -78,14 +74,13 @@ export const extractDateTime = ({ dateFieldName, fields, content, locale, inSlug
   }
 
   const { format, dateOnly, utc, outputUTC, singleCustomTimeZone } = parseDateTimeConfig(config);
+
   // Read the parts in the time zone `getDate()` parsed the value in: a date without a custom format
   // is UTC midnight, while one in a custom format is the browser’s midnight, and a date/time is
   // shown in the field’s custom time zone if any, like in the input
   // A time zone picked for the date is the one to show it in, even if it’s stored in UTC
-  const isZonePicked = config !== getDateTimeConfigField(field);
-
   const fieldTimeZone =
-    utc || (outputUTC && !isZonePicked) || (dateOnly && !format)
+    utc || (outputUTC && !isZonePicked(config)) || (dateOnly && !format)
       ? 'UTC'
       : dateOnly
         ? undefined

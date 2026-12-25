@@ -161,6 +161,8 @@ export const withPendingEntries = (entries, collectionName, pendingEntries = [])
  * @param {UnlistedEntry[]} [args.pendingEntries] Entries not yet among the saved ones. A label
  * template can refer to another Relation field of the referenced entry, and the entry that one
  * points at may be one of them too.
+ * @param {boolean} [args.forDisplay] Whether the labels are to be displayed rather than stored. See
+ * `getFieldDisplayValue()`.
  * @returns {RelationOptionGroup[]} Options grouped by referenced entry, unsorted.
  */
 const buildOptionGroups = ({
@@ -169,6 +171,7 @@ const buildOptionGroups = ({
   refEntries,
   entryFilters = [],
   pendingEntries = undefined,
+  forDisplay = true,
 }) => {
   const { file: fileName } = fieldConfig;
   // A field with the `collections` option has no collection of its own, so it gives no options
@@ -207,6 +210,7 @@ const buildOptionGroups = ({
       locale,
       identifierField,
       pendingEntries,
+      forDisplay,
     }),
   }));
 };
@@ -256,6 +260,8 @@ export const getRefEntries = ({ collection, file: fileName }) => {
  * @param {(keyPath: string) => boolean} [args.isFieldHidden] Function to check whether a field of
  * the entry being edited is hidden by its `condition` option. The `{{fields.fieldName}}` template
  * strings referring to it are then ignored.
+ * @param {boolean} [args.forDisplay] Whether the labels are to be displayed rather than stored. See
+ * `getFieldDisplayValue()`.
  * @returns {RelationOption[]} Options, sorted as the `sort_by` option defines, or by label unless
  * the field references a file or a collection kept in a manual order.
  */
@@ -268,6 +274,7 @@ export const getOptions = ({
   pendingEntries = undefined,
   sharedValues = undefined,
   isFieldHidden = undefined,
+  forDisplay = true,
 }) => {
   const { file: fileName, filters, sort_by: sortBy } = fieldConfig;
   const collectionName = /** @type {string} */ (fieldConfig.collection);
@@ -292,7 +299,8 @@ export const getOptions = ({
   const ids = `${getObjectId(fieldConfig)}|${getObjectId(refEntries)}`;
   // The pending entries are held in a reactive array that changes in place, so its identity doesn’t
   // tell them apart; theirs do, as an entry opened again and changed is replaced with a new object
-  const cacheKey = `${locale}|${ids}|${getPendingEntriesKey(pendingEntries)}|${resolvedKey}`;
+  const pendingKey = getPendingEntriesKey(pendingEntries);
+  const cacheKey = `${locale}|${forDisplay}|${ids}|${pendingKey}|${resolvedKey}`;
 
   // The options are requested again while being built: no option is available at this level, so
   // a reference is shown with its stored value
@@ -319,6 +327,7 @@ export const getOptions = ({
               refEntries,
               entryFilters: resolvedFilters,
               pendingEntries,
+              forDisplay,
             }),
             collection: /** @type {InternalEntryCollection} */ (collection),
             sortBy,
@@ -341,6 +350,7 @@ export const getOptions = ({
             : refEntries,
           entryFilters: resolvedFilters,
           pendingEntries,
+          forDisplay,
         });
 
         return fileName || manuallyOrdered

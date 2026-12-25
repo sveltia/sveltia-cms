@@ -485,6 +485,7 @@ export const replace = (placeholder, context) => {
       value,
       transformations,
       locale,
+      forDisplay: true,
     });
   }
 

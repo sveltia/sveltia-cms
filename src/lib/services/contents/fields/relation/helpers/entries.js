@@ -69,6 +69,8 @@ const excludeOptionsWithoutValue = (options) => options.filter(({ value }) => !!
  * @param {string} params.identifierField Identifier field.
  * @param {UnlistedEntry[]} [params.pendingEntries] Entries not yet among the saved ones, which a
  * Relation field of the entry can refer to.
+ * @param {boolean} [params.forDisplay] Whether the labels are to be displayed rather than stored.
+ * See `getFieldDisplayValue()`.
  * @returns {RelationOption[]} Array of relation options.
  */
 export const processEntry = ({
@@ -80,6 +82,7 @@ export const processEntry = ({
   locale,
   identifierField,
   pendingEntries = undefined,
+  forDisplay = true,
 }) => {
   const { locales } = refEntry;
 
@@ -111,6 +114,7 @@ export const processEntry = ({
       valueMap: _locale ? (locales[_locale]?.content ?? {}) : content,
       locale: _locale ?? locale,
       pendingEntries,
+      forDisplay,
     });
 
   const context = {
