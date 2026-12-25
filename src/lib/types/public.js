@@ -4713,4 +4713,36 @@
  * @see https://sveltiacms.app/docs/api/custom-pages
  */
 
+/**
+ * Arguments of the `CMS.validateContent()` API.
+ * @typedef {object} ValidateContentArgs
+ * @property {CmsConfig} [config] CMS configuration. Required when `CMS.init()` hasn’t been called,
+ * and not allowed once it has, as the configuration of the running CMS is used.
+ * @property {string} collection Collection name.
+ * @property {string} [file] File name. Required for a file collection and `_singletons`.
+ * @property {LocaleCode} [locale] Locale of the content. Default: the default locale.
+ * @property {Record<string, any> | any[]} data Parsed content of one locale, nested, including
+ * `body` for a front matter file. It’s an array only for a file whose only field is a List field
+ * with the `root` option.
+ */
+
+/**
+ * An error found by the `CMS.validateContent()` API.
+ * @typedef {object} ContentValidationError
+ * @property {FieldKeyPath} keyPath Key path of the field, e.g. `author.name`, or an empty string
+ * for an error about the whole entry.
+ * @property {string} type Kind of error, named after the properties of the DOM `ValidityState`:
+ * `valueMissing`, `tooShort`, `tooLong`, `rangeUnderflow`, `rangeOverflow`, `patternMismatch`,
+ * `typeMismatch`, `optionMismatch` for a value or variable type name that isn’t configured,
+ * `mapKeyDuplicate`, `mapKeyNumeric`, or `customError` for a message of a custom validator.
+ * @property {string} message Message in English, or in the language of the running CMS.
+ */
+
+/**
+ * Result of the `CMS.validateContent()` API.
+ * @typedef {object} ContentValidationResult
+ * @property {boolean} valid Whether there’s no error.
+ * @property {ContentValidationError[]} errors Errors.
+ */
+
 export {};

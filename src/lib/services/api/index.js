@@ -16,6 +16,7 @@ import { registerPreviewTemplate } from './methods/register-preview-template';
 import { registerStringTransformation } from './methods/register-string-transformation';
 import { registerValidator } from './methods/register-validator';
 import { renderRichText } from './methods/render-rich-text';
+import { validateContent } from './methods/validate-content';
 // Don’t use `$lib` above, or the functions will not be declared in the generated `index.d.ts` file
 
 /**
@@ -51,6 +52,7 @@ const CMS = new Proxy(
     registerValidator,
     registerWidget: registerFieldType, // alias for backward compatibility with Netlify/Decap CMS
     renderRichText,
+    validateContent,
   },
   {
     // eslint-disable-next-line jsdoc/require-jsdoc
@@ -101,4 +103,5 @@ export {
   registerValidator,
   registerFieldType as registerWidget, // alias for backward compatibility with Netlify/Decap CMS
   renderRichText,
+  validateContent,
 };

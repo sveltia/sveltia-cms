@@ -289,6 +289,30 @@ const getStoredLocale = () => {
 };
 
 /**
+ * Register the strings bundled with the app, those of the {@link DEFAULT_APP_LOCALE}.
+ */
+const addDefaultLocaleStrings = () => {
+  addMessages(DEFAULT_APP_LOCALE, {
+    ...defaultLocaleStrings,
+    _sui: defaultComponentStrings,
+  });
+};
+
+/**
+ * Activate the {@link DEFAULT_APP_LOCALE}, unless a locale is active already, so that messages can
+ * be shown while the app isn’t running, e.g. by `CMS.validateContent()` in a script. Unlike
+ * {@link initAppLocale}, it neither reads the user’s preference nor loads anything.
+ */
+export const initDefaultAppLocale = () => {
+  if (appLocale.current) {
+    return;
+  }
+
+  addDefaultLocaleStrings();
+  init({ fallbackLocale: DEFAULT_APP_LOCALE, initialLocale: DEFAULT_APP_LOCALE });
+};
+
+/**
  * Load strings and initialize the locales. The Sveltia CMS strings are merged with the Sveltia UI
  * strings, the latter being prefixed with `_sui` to avoid collision. Only the
  * {@link DEFAULT_APP_LOCALE} strings are bundled with the app to keep the bundle size small. The
@@ -324,10 +348,7 @@ export const initAppLocale = () => {
       });
     });
   } else {
-    addMessages(DEFAULT_APP_LOCALE, {
-      ...defaultLocaleStrings,
-      _sui: defaultComponentStrings,
-    });
+    addDefaultLocaleStrings();
 
     APP_LOCALES.filter((locale) => locale !== DEFAULT_APP_LOCALE).forEach((locale) => {
       // Register the locale without strings so it’s listed in the language switcher; the strings

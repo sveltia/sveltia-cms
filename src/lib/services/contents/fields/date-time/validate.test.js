@@ -1,6 +1,4 @@
-/* eslint-disable jsdoc/require-jsdoc */
-
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import { formatTime, getFormattedDateTime, validateDateTimeField } from './validate';
 
@@ -43,61 +41,6 @@ vi.mock('$lib/services/utils/date', async (importOriginal) => ({
   TIME_FORMAT_OPTIONS: { hour: '2-digit', minute: '2-digit' },
   TIME_SUFFIX_REGEX: /[+-]\d{2}:\d{2}$/,
 }));
-
-/**
- * Create a mock input element for date/time/datetime-local range validation.
- * For these input types the browser compares values lexicographically, which we replicate here.
- * @param {'date' | 'time' | 'datetime-local'} type Input type.
- * @returns {object} Mock input element.
- */
-beforeEach(() => {
-  /**
-   * Mock document.createElement('input') to simulate native date/time range validation.
-   * For date, time and datetime-local inputs the browser compares values lexicographically,
-   * which we replicate here so tests run without a real DOM.
-   */
-  vi.stubGlobal('document', {
-    createElement: (/** @type {string} */ tagName) => {
-      if (tagName !== 'input') return {};
-
-      let inputType = 'datetime-local';
-      let min = '';
-      let max = '';
-      let value = '';
-
-      return new Proxy(
-        {},
-        {
-          get: (_t, prop) => {
-            if (prop === 'validity') {
-              if (!value) return { rangeUnderflow: false, rangeOverflow: false };
-
-              return {
-                rangeUnderflow: !!min && value < min,
-                rangeOverflow: !!max && value > max,
-              };
-            }
-
-            if (prop === 'type') return inputType;
-            if (prop === 'min') return min;
-            if (prop === 'max') return max;
-            if (prop === 'value') return value;
-
-            return undefined;
-          },
-          set: (_t, prop, val) => {
-            if (prop === 'type') inputType = val;
-            else if (prop === 'min') min = val;
-            else if (prop === 'max') max = val;
-            else if (prop === 'value') value = val;
-
-            return true;
-          },
-        },
-      );
-    },
-  });
-});
 
 /** @type {Pick<DateTimeField, 'widget' | 'name'>} */
 const baseFieldConfig = {
@@ -348,7 +291,7 @@ describe('validateDateTimeField()', () => {
     test('should skip range check when getInputValue returns empty string (unparseable value)', () => {
       // Covers the false branch of `if (inputValue)` on line 35: value is truthy and hasMin is
       // true, but getInputValue cannot parse the stored value and returns '', so the
-      // document.createElement path is skipped entirely.
+      // comparison is skipped entirely.
       /** @type {DateTimeField} */
       const fieldConfig = { ...baseFieldConfig, type: 'time', min: '08:00' };
 
@@ -364,9 +307,6 @@ describe('validateDateTimeField()', () => {
     });
 
     test('should validate correctly when only min is set (no max)', () => {
-      // Covers the false branch of `if (hasMax) inputElement.max = max` on line 40: time fields
-      // have no default max, so hasMax is false when max is not configured.
-      /** @type {DateTimeField} */
       const fieldConfig = { ...baseFieldConfig, type: 'time', min: '08:00' };
 
       expect(validateDateTimeField({ fieldConfig, locale: 'en', value: '06:00' })).toMatchObject({
@@ -416,6 +356,52 @@ describe('validateDateTimeField()', () => {
       expect(result.detail.invalid).toBe(false);
       expect(result.validity.rangeUnderflow).toBe(false);
       expect(result.validity.rangeOverflow).toBe(false);
+    });
+  });
+
+  describe('time range over midnight', () => {
+    test.each([
+      ['23:00', false],
+      ['22:00', false],
+      ['03:00', false],
+      ['06:00', false],
+      ['12:00', true],
+    ])('should check `%s` like a native input', (value, invalid) => {
+      const fieldConfig = /** @type {any} */ ({
+        ...baseFieldConfig,
+        type: 'time',
+        min: '22:00',
+        max: '06:00',
+      });
+
+      expect(validateDateTimeField({ fieldConfig, value, locale: 'en' }).validity).toEqual({
+        rangeUnderflow: invalid,
+        rangeOverflow: invalid,
+      });
+    });
+  });
+
+  describe('limits in another format', () => {
+    test.each([
+      ['date', '2025-01-01T00:00', '2024-01-02'],
+      ['date', 'today', '2024-01-02'],
+      ['time', '10', '09:00'],
+    ])('should ignore a %s limit of `%s`, like a native input', (type, min, value) => {
+      const fieldConfig = /** @type {any} */ ({ ...baseFieldConfig, type, min });
+      const { validity } = validateDateTimeField({ fieldConfig, value, locale: 'en' });
+
+      expect(validity).toEqual({ rangeUnderflow: false, rangeOverflow: false });
+    });
+
+    test('should accept a limit with a space or seconds', () => {
+      const fieldConfig = /** @type {any} */ ({ ...baseFieldConfig, min: '2025-01-01 10:00:30' });
+
+      expect(
+        validateDateTimeField({ fieldConfig, value: '2025-01-01T10:00', locale: 'en' }).validity,
+      ).toEqual({ rangeUnderflow: true, rangeOverflow: false });
+      expect(
+        validateDateTimeField({ fieldConfig, value: '2025-01-01T10:01', locale: 'en' }).validity,
+      ).toEqual({ rangeUnderflow: false, rangeOverflow: false });
     });
   });
 

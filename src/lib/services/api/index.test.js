@@ -43,6 +43,9 @@ vi.mock('./methods/register-validator', () => ({
 vi.mock('./methods/render-rich-text', () => ({
   renderRichText: vi.fn(),
 }));
+vi.mock('./methods/validate-content', () => ({
+  validateContent: vi.fn(),
+}));
 
 const CMS = (await import('.')).default;
 

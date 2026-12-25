@@ -130,4 +130,23 @@ describe('CMS.init()', () => {
     // @ts-ignore
     global.window.addEventListener = originalAddEventListener;
   });
+
+  test('waits for a queued content check before mounting the app', async () => {
+    vi.resetModules();
+
+    const { mount } = await import('svelte');
+    const { runExclusively } = await import('$lib/services/app/init-state');
+    const { init: freshInit } = await import('$lib/services/api/methods/init');
+    const resolvers = Promise.withResolvers();
+    const task = runExclusively(() => resolvers.promise);
+    const initialized = freshInit();
+
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
+    expect(mount).not.toHaveBeenCalled();
+    resolvers.resolve(undefined);
+    await Promise.all([task, initialized]);
+    expect(mount).toHaveBeenCalledOnce();
+  });
 });

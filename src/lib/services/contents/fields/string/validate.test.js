@@ -31,14 +31,6 @@ const createMockInputElement = (type, value) => {
   if (type === 'email') {
     // Simple email validation - must have @
     element.validity.typeMismatch = !/.+@.+/.test(value);
-  } else if (type === 'url') {
-    // Simple URL validation - must be valid URL
-    try {
-      // eslint-disable-next-line no-new
-      new URL(value);
-    } catch {
-      element.validity.typeMismatch = true;
-    }
   } else if (type === 'number') {
     // Number validation - must be numeric
     element.validity.typeMismatch = Number.isNaN(Number(value));
@@ -472,17 +464,6 @@ describe('Test validateStringField()', () => {
     });
 
     test('should validate valid URL', () => {
-      // Mock document.createElement to return an input element with type validation
-      vi.stubGlobal('document', {
-        createElement: (/** @type {string} */ tagName) => {
-          if (tagName === 'input') {
-            return createMockInputElement('url', 'https://example.com');
-          }
-
-          return {};
-        },
-      });
-
       /** @type {StringField} */
       const fieldConfig = {
         ...baseFieldConfig,
@@ -507,18 +488,22 @@ describe('Test validateStringField()', () => {
       });
     });
 
+    test.each([
+      ['mailto:me@example.com', false],
+      ['http://192.168.1.1/a', false],
+      [' https://example.com ', false],
+      ['   ', false],
+      ['example.com', true],
+      ['/about', true],
+    ])('should check `%s` like a native URL input', (value, typeMismatch) => {
+      const fieldConfig = /** @type {StringField} */ ({ ...baseFieldConfig, type: 'url' });
+
+      expect(validateStringField({ fieldConfig, locale: 'en', value }).validity.typeMismatch).toBe(
+        typeMismatch,
+      );
+    });
+
     test('should reject invalid URL', () => {
-      // Mock document.createElement to return an input element with type validation
-      vi.stubGlobal('document', {
-        createElement: (/** @type {string} */ tagName) => {
-          if (tagName === 'input') {
-            return createMockInputElement('url', 'not a url');
-          }
-
-          return {};
-        },
-      });
-
       /** @type {StringField} */
       const fieldConfig = {
         ...baseFieldConfig,
@@ -696,17 +681,6 @@ describe('Test validateStringField()', () => {
       });
 
       test('should strip suffix before type validation', () => {
-        // Mock document.createElement to validate URL after suffix removal
-        vi.stubGlobal('document', {
-          createElement: (/** @type {string} */ tagName) => {
-            if (tagName === 'input') {
-              return createMockInputElement('url', 'https://example.com/page');
-            }
-
-            return {};
-          },
-        });
-
         /** @type {StringField} */
         const fieldConfig = {
           ...baseFieldConfig,

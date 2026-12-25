@@ -2765,6 +2765,20 @@
  */
 
 /**
+ * A stored value repaired while the content of an entry is normalized.
+ * @typedef {object} ContentRepair
+ * @property {FieldKeyPath} keyPath Key path of the value.
+ * @property {Field} field Configuration of the field at the key path. For an item without a field
+ * of its own in a List field, or in a multi-value File or Image field, it’s that List, File or
+ * Image field.
+ * @property {InternalLocaleCode} locale Locale of the content.
+ * @property {'missing' | 'converted' | 'discarded'} repair Kind of repair. `missing` means nothing
+ * was stored and a default value has been filled in, `converted` that the value has been turned
+ * into another one to fit the field type, and `discarded` that it couldn’t be converted and has
+ * been replaced or removed.
+ */
+
+/**
  * @typedef {object} NormalizeContentArgs
  * @property {Field[]} fields Field list of a collection, collection file or index file.
  * @property {FlattenedEntryContent} content Flattened entry content, modified in place.
@@ -2782,6 +2796,11 @@
  * of each value that can’t be converted to its field type, at any depth. With `fillDefaults`, the
  * default value takes its place. Otherwise it’s removed, but for a scalar in a Boolean or Number
  * field, which is left as it is.
+ * @property {(repair: ContentRepair) => void} [onRepair] Function called for each stored value
+ * that is repaired, at any depth, once per key path. It’s called whether the field is required or
+ * not, but only for the outermost missing field: an absent object is reported, not its subfields. A
+ * blank value (`null`, or an empty string, array or object) isn’t taken as a repair, and neither is
+ * a value copied from the default locale.
  */
 
 /**

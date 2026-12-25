@@ -47,9 +47,13 @@ export const validateStringField = ({ fieldConfig, value }) => {
   const tooLong = hasMax && count > /** @type {number} */ (maxlength);
   let typeMismatch = false;
 
-  // Check the URL or email with native form validation
   if (fieldType === 'string' && trimValue) {
-    if (type !== 'text') {
+    if (type === 'url') {
+      // This is what native form validation does in a browser. A DOM implementation for Node.js,
+      // where `CMS.validateContent()` can run, rejects valid URLs such as `mailto:me@example.com`
+      typeMismatch = !!trimValue.trim() && !URL.canParse(trimValue.trim());
+    } else if (type !== 'text') {
+      // Check the email with native form validation
       const inputElement = document.createElement('input');
 
       inputElement.type = type;
