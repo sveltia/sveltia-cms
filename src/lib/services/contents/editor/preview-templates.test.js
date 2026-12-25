@@ -39,6 +39,7 @@ const {
   mockCreateElement,
   mockUseLayoutEffect,
   mockBuildPreviewData,
+  mockCreateReferenceGetter,
 } = vi.hoisted(() => ({
   mockGetCollection: vi.fn(() => ({
     _i18n: { defaultLocale: 'en' },
@@ -48,6 +49,7 @@ const {
   mockConvertEntryToMap: vi.fn(() => ({})),
   mockCreateElement: vi.fn((tag, props) => ({ type: tag, ...props })),
   mockUseLayoutEffect: vi.fn(),
+  mockCreateReferenceGetter: vi.fn(),
   mockBuildPreviewData: vi.fn(() => ({
     entryMap: {},
     valueMap: {},
@@ -94,6 +96,14 @@ vi.mock('$lib/services/api/preview-data', () => ({
   convertEntryToMap: mockConvertEntryToMap,
   buildPreviewData: mockBuildPreviewData,
   getAssociatedPreviewAssets: vi.fn(() => []),
+}));
+
+vi.mock('$lib/services/api/preview-references', () => ({
+  createReferenceGetter: mockCreateReferenceGetter,
+}));
+
+vi.mock('$lib/services/contents/fields/relation/quick-add/host', () => ({
+  getUnlistedEntries: vi.fn(({ pendingEntries = [] }) => pendingEntries),
 }));
 
 vi.mock('$lib/services/contents/collection', () => ({
@@ -320,7 +330,7 @@ describe('Preview Templates', () => {
   describe('createWidgetsFor', () => {
     it('should return a widget accessor function', () => {
       const mockWidgetFor = vi.fn();
-      const widgetsFor = createWidgetsFor(() => ({}), mockWidgetFor);
+      const widgetsFor = createWidgetsFor({}, mockWidgetFor);
 
       expect(typeof widgetsFor).toBe('function');
     });
@@ -328,7 +338,7 @@ describe('Preview Templates', () => {
     it('should return primitive values unchanged', () => {
       const mockWidgetFor = vi.fn();
       const content = { title: 'Test', count: 42, flag: true };
-      const widgetsFor = createWidgetsFor(() => content, mockWidgetFor);
+      const widgetsFor = createWidgetsFor(content, mockWidgetFor);
 
       expect(widgetsFor('title')).toBe('Test');
       expect(widgetsFor('count')).toBe(42);
@@ -338,7 +348,7 @@ describe('Preview Templates', () => {
     it('should return null and undefined as-is', () => {
       const mockWidgetFor = vi.fn();
       const content = { nullValue: null, undefinedValue: undefined };
-      const widgetsFor = createWidgetsFor(() => content, mockWidgetFor);
+      const widgetsFor = createWidgetsFor(content, mockWidgetFor);
 
       expect(widgetsFor('nullValue')).toBeNull();
       expect(widgetsFor('undefinedValue')).toBeUndefined();
@@ -354,7 +364,7 @@ describe('Preview Templates', () => {
         ],
       };
 
-      const widgetsFor = createWidgetsFor(() => content, mockWidgetFor);
+      const widgetsFor = createWidgetsFor(content, mockWidgetFor);
       const result = widgetsFor('items');
 
       expect(Array.isArray(result)).toBe(true);
@@ -368,7 +378,7 @@ describe('Preview Templates', () => {
     it('should handle arrays of primitives', () => {
       const mockWidgetFor = vi.fn();
       const content = { tags: ['tag1', 'tag2', 'tag3'] };
-      const widgetsFor = createWidgetsFor(() => content, mockWidgetFor);
+      const widgetsFor = createWidgetsFor(content, mockWidgetFor);
       const result = widgetsFor('tags');
 
       expect(Array.isArray(result)).toBe(true);
@@ -382,7 +392,7 @@ describe('Preview Templates', () => {
         metadata: { author: 'John', date: '2024-01-01', tags: ['a', 'b'] },
       };
 
-      const widgetsFor = createWidgetsFor(() => content, mockWidgetFor);
+      const widgetsFor = createWidgetsFor(content, mockWidgetFor);
       const result = widgetsFor('metadata');
 
       expect(result).toBeTruthy();
@@ -414,11 +424,7 @@ describe('Preview Templates', () => {
        * @param {any} keyPath Key path.
        * @returns {any} Result.
        */
-      const widgetsFor = (keyPath) =>
-        createWidgetsFor(
-          () => content,
-          (path) => path,
-        )(keyPath);
+      const widgetsFor = (keyPath) => createWidgetsFor(content, (path) => path)(keyPath);
 
       it('should return an array of maps for a list in an object', () => {
         const result = widgetsFor('about.links');
@@ -721,7 +727,7 @@ describe('Preview Templates', () => {
       expect(result.locale).toBe('en');
     });
 
-    it('should unflatten the content only once `widgetsFor()` is used, then reuse it', () => {
+    it('should unflatten the content once and reuse it for `widgetsFor()`', () => {
       const { widgetsFor } = preparePreviewTemplateProps({
         entryDraft: mockEntryDraft,
         draft: /** @type {any} */ ({
@@ -731,10 +737,47 @@ describe('Preview Templates', () => {
         locale: 'en',
       });
 
-      expect(unflatten).not.toHaveBeenCalled();
+      expect(unflatten).toHaveBeenCalledTimes(1);
       expect(widgetsFor('title')).toBe('Test');
       expect(widgetsFor('count')).toBe(1);
       expect(unflatten).toHaveBeenCalledTimes(1);
+    });
+
+    it('should pass the plain props', () => {
+      const getReference = vi.fn();
+
+      mockCreateReferenceGetter.mockReturnValue(getReference);
+
+      const pendingEntries = [{ collectionName: 'authors', entry: { id: 'jane' } }];
+
+      const result = preparePreviewTemplateProps({
+        entryDraft: mockEntryDraft,
+        draft: /** @type {any} */ ({
+          collectionName: 'posts',
+          currentValues: { en: { title: 'Test' } },
+          pendingEntries,
+        }),
+        locale: 'en',
+      });
+
+      expect(result.data).toEqual({ title: 'Test' });
+      expect(result.renderField).toBe(result.widgetFor);
+      expect(result.getReference).toBe(getReference);
+      expect(mockCreateReferenceGetter).toHaveBeenCalledWith({
+        locale: 'en',
+        getFieldArgs: expect.objectContaining({ collectionName: 'posts' }),
+        pendingEntries,
+      });
+    });
+
+    it('should pass an empty `data` object without content', () => {
+      const { data } = preparePreviewTemplateProps({
+        entryDraft: mockEntryDraft,
+        draft: /** @type {any} */ ({ collectionName: 'posts' }),
+        locale: 'en',
+      });
+
+      expect(data).toEqual({});
     });
 
     it('should pass no locale when i18n is disabled', () => {

@@ -1,5 +1,5 @@
 import { getImmutable } from '$lib/services/api/immutable';
-import { getMetaDataPath } from '$lib/services/api/preview-data';
+import { getMetaDataPath } from '$lib/services/api/preview-references';
 import { isReactComponent } from '$lib/services/api/react';
 import { customFieldTypeRegistry } from '$lib/services/api/registries';
 import { getFieldConfigMap } from '$lib/services/contents/fields/custom/field-config';

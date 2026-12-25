@@ -3,25 +3,33 @@ import { mount, unmount } from 'svelte';
 
 import FieldPreview from '$lib/components/contents/details/preview/field-preview.svelte';
 import { getImmutable } from '$lib/services/api/immutable';
+import { toPlainContent } from '$lib/services/api/plain-content';
 import {
   buildPreviewData,
   convertEntryToMap,
   getAssociatedPreviewAssets,
 } from '$lib/services/api/preview-data';
+import { createReferenceGetter } from '$lib/services/api/preview-references';
 import { getCollection } from '$lib/services/contents/collection';
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
 import { createEntryDraftMountContext } from '$lib/services/contents/draft/state.svelte';
 import { writePreviewValue } from '$lib/services/contents/draft/update/preview';
 import { getField } from '$lib/services/contents/entry/fields';
+import { getUnlistedEntries } from '$lib/services/contents/fields/relation/quick-add/host';
 import { getPublicLocale } from '$lib/services/contents/i18n/public-locale';
 import { getOrCreate, getOrCreateBounded } from '$lib/services/utils/cache';
-import { unflattenMap } from '$lib/services/utils/object';
 
 /**
  * @import { MapOf } from 'immutable';
  * @import { ReactElement, RefObject } from 'react';
  * @import { EntryDraftState } from '$lib/services/contents/draft/state.svelte';
- * @import { Entry, EntryDraft, GetFieldArgs, InternalLocaleCode } from '$lib/types/private';
+ * @import {
+ * Entry,
+ * EntryDraft,
+ * GetFieldArgs,
+ * InternalLocaleCode,
+ * UnlistedEntry,
+ * } from '$lib/types/private';
  * @import {
  * ApiEntry,
  * CustomPreviewTemplateProps,
@@ -172,14 +180,13 @@ const createWidgetsData = (value, keyPath, widgetFor) => {
 
 /**
  * Create a widgetsFor function.
- * @param {() => RawEntryContent} getContent Function to get the unflattened entry content, only
- * called when the template uses `widgetsFor()`.
+ * @param {RawEntryContent} content Unflattened entry content.
  * @param {(keyPath: string) => ReactElement | null} widgetFor Function to create widget
  * previews.
  * @returns {(keyPath: FieldKeyPath) => any} Function that gets widgets data structure for a field.
  */
 export const createWidgetsFor =
-  (getContent, widgetFor) =>
+  (content, widgetFor) =>
   /**
    * Get widgets data structure for a given field key path. For list fields, returns an array of
    * ImmutableMaps; for object fields, returns a single ImmutableMap. Each map has `data` and
@@ -190,7 +197,7 @@ export const createWidgetsFor =
    * @returns {any} Widgets data structure.
    */
   (keyPath) => {
-    const value = getContentValue(getContent(), keyPath);
+    const value = getContentValue(content, keyPath);
 
     if (Array.isArray(value)) {
       return value.map((item, index) => createWidgetsData(item, `${keyPath}.${index}`, widgetFor));
@@ -293,24 +300,21 @@ export const preparePreviewTemplateProps = ({ entryDraft, draft, locale }) => {
   });
 
   const widgetFor = createWidgetFor({ entryDraft, locale, getFieldArgs });
-  /** @type {RawEntryContent | undefined} */
-  let content;
-
-  /**
-   * Get the unflattened entry content. Most templates don’t use `widgetsFor()`, so the content is
-   * only unflattened on the first call, then reused.
-   * @returns {RawEntryContent} Content.
-   */
-  const getContent = () => {
-    content ??= unflattenMap(valueMap);
-
-    return content;
-  };
+  const data = toPlainContent(valueMap);
 
   return {
     entry: entryMap,
+    data,
     widgetFor,
-    widgetsFor: createWidgetsFor(getContent, widgetFor),
+    renderField: widgetFor,
+    widgetsFor: createWidgetsFor(data, widgetFor),
+    getReference: createReferenceGetter({
+      locale,
+      getFieldArgs,
+      // Copy the reactive array, so the template is rendered again once an entry is created or
+      // edited from a Relation field: React calls the function, which tracks nothing it reads
+      pendingEntries: [.../** @type {UnlistedEntry[]} */ (getUnlistedEntries(draft))],
+    }),
     getAsset,
     getCollection: getCollectionByName,
     setValue: getValueSetter({ entryDraft, draftId: draft.id, locale }),

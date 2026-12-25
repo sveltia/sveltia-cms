@@ -2,6 +2,7 @@ import { escapeRegExp } from '@sveltia/utils/string';
 
 import { stripFieldTagPrefix } from '$lib/services/common/template/utils';
 import { stripIndexFileName } from '$lib/services/contents/collection/nested';
+import { getFallbackContent } from '$lib/services/contents/entry/locales';
 import { isFieldInLocale } from '$lib/services/contents/i18n/shared-values';
 import { getOrCreate } from '$lib/services/utils/cache';
 
@@ -165,12 +166,7 @@ export const filterAndPrepareEntries = ({
   return refEntries
     .filter((refEntry) => !fileName || fileName === refEntry.slug)
     .map((refEntry) => {
-      // Fall back to the collection’s default locale, then `_default` (no i18n) as a final fallback
-      const { content } =
-        refEntry.locales[locale] ??
-        (defaultLocale ? refEntry.locales[defaultLocale] : undefined) ??
-        refEntry.locales._default ??
-        {};
+      const content = getFallbackContent({ entry: refEntry, locale, defaultLocale });
 
       return {
         refEntry,

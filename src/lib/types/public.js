@@ -4344,8 +4344,8 @@
  * under the parent field’s name, merging all the List items, and the single subfield of a List
  * field is keyed by its own name, e.g. `fieldsMetaData.getIn(['details', 'author'])`. For a
  * Relation field, it contains the referenced entry content in the
- * `{ [collectionName]: { [value]: content } }` structure, where `content` is a flattened object
- * with key paths like `address.city` as keys. The metadata of a nested field is also available
+ * `{ [collectionName]: { [value]: content } }` structure, where `content` is a nested Immutable
+ * Map, e.g. `content.getIn(['address', 'city'])`. The metadata of a nested field is also available
  * under its flattened key path without a trailing List item index, e.g. `details.author`,
  * `books.0.author` or `tags` for the single subfield of a List field, but this is deprecated.
  * @property {LocaleCode | undefined} locale Locale code of the content being previewed, e.g.
@@ -4356,15 +4356,30 @@
 /**
  * Base props for custom preview template React components.
  * @typedef {object} CustomPreviewTemplateBaseProps
+ * @property {Record<string, any>} data Content of the entry in the locale being previewed, as a
+ * plain nested object, e.g. `data.title` or `data.authors`. It’s an empty object if there is no
+ * content. It’s the plain equivalent of `entry.get('data').toJS()`.
+ * @property {(keyPath: FieldKeyPath) => ReactElement | null} renderField Function that returns the
+ * built-in preview of the field at the key path, e.g. `body` or `authors.0.description`, or `null`
+ * if the key path doesn’t point to a configured field. Same as `widgetFor`.
+ * @property {(keyPath: FieldKeyPath) => Record<string, any> | Record<string, any>[] | undefined}
+ * getReference Function that returns the content of the entry a Relation field refers to, as a
+ * plain nested object, e.g. `getReference('author')` or `getReference('books.0.author')`. It
+ * returns `undefined` if there is no value or no matching entry. For a field with the `multiple`
+ * option, it returns an array of objects in the order of the values, leaving out the values with no
+ * matching entry, or an empty array if there is no value; a single value can be read with an index,
+ * e.g. `authors.0`. It returns `undefined` if the key path doesn’t point to a Relation field.
  * @property {(keyPath: FieldKeyPath) => ReactElement | null} widgetFor Function that returns a
  * React element mounting a Svelte field preview for the given field key path, or `null` if the key
- * path doesn’t point to a configured field.
+ * path doesn’t point to a configured field. `renderField` is the same function under a simpler
+ * name.
  * @property {(keyPath: FieldKeyPath) => WidgetsForResult} widgetsFor Function that returns widget
  * data for the given field key path, which can point to a nested field, e.g. `about.links` or
  * `sections.0.items`. For a List field, it returns an array of Immutable Maps; for an Object field,
  * a single Immutable Map; and for other fields, the raw value. Each Map has `data` (raw values) and
  * `widgets` (React preview elements) entries. If there’s no value at the key path, it returns
- * `undefined`.
+ * `undefined`. Reading the plain `data` object, along with `renderField`, is a simpler
+ * alternative.
  * @property {(collectionName: string, slug?: string) => Promise<(MapOf<ApiEntry>[] |
  * MapOf<ApiEntry>)>} getCollection Async function that returns entries from a specified collection.
  * Each entry is an Immutable Map with a `data` property containing the default locale’s content.

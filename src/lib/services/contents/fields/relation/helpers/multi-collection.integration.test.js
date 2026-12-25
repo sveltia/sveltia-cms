@@ -2,7 +2,7 @@
 
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 
-import { getMetaData } from '$lib/services/api/preview-data';
+import { getMetaData } from '$lib/services/api/preview-references';
 import { collectors } from '$lib/services/config';
 import { getCollection } from '$lib/services/contents/collection';
 import { getValueFilterChoices } from '$lib/services/contents/collection/view/value-filters';

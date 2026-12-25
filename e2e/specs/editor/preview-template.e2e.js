@@ -292,3 +292,104 @@ test.describe('nested list', () => {
     await expect(preview.locator('.widget')).toHaveText(['First', 'Second', 'Third']);
   });
 });
+
+/**
+ * Script registering a preview template that only uses the plain-JavaScript props.
+ */
+const PLAIN_TEMPLATE_SCRIPT = `
+  const PostPreview = createClass({
+    render: function () {
+      const { data, renderField, getReference } = this.props;
+      const author = getReference('author');
+
+      return h('article', {},
+        h('h1', {}, data.title),
+        h('div', { className: 'widget' }, renderField('title')),
+        h('p', { className: 'author' }, author ? author.name : 'No author'),
+      );
+    },
+  });
+
+  CMS.registerPreviewTemplate('posts', PostPreview);
+`;
+
+test.describe('plain props', () => {
+  test.use({
+    config: {
+      ...BASE_CONFIG,
+      collections: [
+        {
+          ...BASE_CONFIG.collections[0],
+          fields: [
+            { name: 'title', label: 'Title' },
+            {
+              name: 'author',
+              label: 'Author',
+              widget: 'relation',
+              collection: 'authors',
+              value_field: '{{slug}}',
+              display_fields: ['name'],
+              required: false,
+            },
+          ],
+        },
+        {
+          name: 'authors',
+          label: 'Authors',
+          folder: 'content/authors',
+          create: true,
+          identifier_field: 'name',
+          fields: [{ name: 'name', label: 'Name' }],
+        },
+      ],
+    },
+  });
+
+  test('renders `data`, `renderField()` and `getReference()`', async ({ cms, page }) => {
+    await registerTemplate(page, PLAIN_TEMPLATE_SCRIPT);
+    await cms.open();
+    await cms.seed({
+      'content/authors/jane.md': '---\nname: Jane Doe\n---\n',
+      'content/posts/hello.md': '---\ntitle: Hello\nauthor: jane\n---\n',
+    });
+    await cms.signIn();
+    await page.getByRole('row', { name: /Hello/ }).click();
+
+    const preview = page.frameLocator('iframe').first();
+
+    await expect(preview.locator('h1')).toHaveText('Hello');
+    await expect(preview.locator('.widget')).toHaveText('Hello');
+    await expect(preview.locator('.author')).toHaveText('Jane Doe');
+
+    await getEditor(page).getByRole('textbox', { name: 'Title' }).fill('Updated');
+
+    await expect(preview.locator('h1')).toHaveText('Updated');
+    await expect(preview.locator('.widget')).toHaveText('Updated');
+    await expect(preview.locator('.author')).toHaveText('Jane Doe');
+  });
+
+  test('gives an entry created from the Relation field before it’s saved', async ({
+    cms,
+    page,
+  }) => {
+    await registerTemplate(page, PLAIN_TEMPLATE_SCRIPT);
+    await cms.open();
+    await cms.seed({ 'content/posts/hello.md': '---\ntitle: Hello\n---\n' });
+    await cms.signIn();
+    await page.getByRole('row', { name: /Hello/ }).click();
+
+    const preview = page.frameLocator('iframe').first();
+
+    await expect(preview.locator('.author')).toHaveText('No author');
+    await getEditor(page)
+      .getByRole('button', { name: /Add.*Author/ })
+      .click();
+
+    const dialog = page.getByRole('dialog', { name: /Creating.*Author/ });
+
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('Ada');
+    await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(preview.locator('.author')).toHaveText('Ada');
+  });
+});

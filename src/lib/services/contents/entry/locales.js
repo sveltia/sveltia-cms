@@ -1,5 +1,10 @@
 /**
- * @import { Entry, FlattenedEntryContent, LocalizedEntry } from '$lib/types/private';
+ * @import {
+ * Entry,
+ * FlattenedEntryContent,
+ * InternalLocaleCode,
+ * LocalizedEntry,
+ * } from '$lib/types/private';
  */
 
 /**
@@ -28,3 +33,17 @@ export const mapEntryContent = (entry, getContent) => ({
     ]),
   ),
 });
+
+/**
+ * Get the content of an entry in the given locale, falling back to the collection’s default locale,
+ * then `_default`, which holds the content of an entry without i18n support.
+ * @param {object} args Arguments.
+ * @param {Entry} args.entry Entry.
+ * @param {InternalLocaleCode} args.locale Locale to look for first.
+ * @param {InternalLocaleCode} [args.defaultLocale] Default locale of the entry’s collection.
+ * @returns {FlattenedEntryContent | undefined} Content, or `undefined` if the entry has none of the
+ * locales. The first locale found is used even if it has no content.
+ */
+export const getFallbackContent = ({ entry: { locales }, locale, defaultLocale }) =>
+  (locales[locale] ?? (defaultLocale ? locales[defaultLocale] : undefined) ?? locales._default)
+    ?.content;

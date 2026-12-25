@@ -6,6 +6,15 @@ import { customFieldTypeRegistry } from '$lib/services/api/registries';
 
 import { buildPreviewProps, getCustomFieldSummary } from './preview';
 
+vi.mock('$lib/services/api/preview-references', () => ({
+  // Drop the List item indices, naming the single subfield of the `tags` List field `tag`
+  getMetaDataPath: vi.fn(({ keyPath }) =>
+    keyPath === 'tags.0'
+      ? ['tags', 'tag']
+      : keyPath.split('.').filter((/** @type {string} */ segment) => !/^\d+$/.test(segment)),
+  ),
+}));
+
 vi.mock('$lib/services/api/preview-data', () => ({
   convertEntryToMap: vi.fn(({ entry, locale, collectionName, content }) => ({
     __mocked: true,
@@ -16,13 +25,6 @@ vi.mock('$lib/services/api/preview-data', () => ({
   })),
   createEntryMap: vi.fn((args) => ({ ...args, __mocked: true })),
   createGetAsset: vi.fn(() => vi.fn()),
-  getMetaData: vi.fn(() => ({ getIn: vi.fn(() => undefined) })),
-  // Drop the List item indices, naming the single subfield of the `tags` List field `tag`
-  getMetaDataPath: vi.fn(({ keyPath }) =>
-    keyPath === 'tags.0'
-      ? ['tags', 'tag']
-      : keyPath.split('.').filter((/** @type {string} */ segment) => !/^\d+$/.test(segment)),
-  ),
   buildPreviewData: vi.fn(({ draft, locale }) => ({
     entryMap: {
       __mocked: true,
