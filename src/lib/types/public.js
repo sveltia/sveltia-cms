@@ -4257,10 +4257,12 @@
  * @property {(keyPath: FieldKeyPath) => ReactElement | null} widgetFor Function that returns a
  * React element mounting a Svelte field preview for the given field key path, or `null` if the key
  * path doesn’t point to a configured field.
- * @property {(name: string) => WidgetsForResult} widgetsFor Function that returns widget data for a
- * given top-level field name. For a List field, it returns an array of Immutable Maps; for an
- * Object field, a single Immutable Map; and for other fields, the raw value. Each Map has `data`
- * (raw values) and `widgets` (React preview elements) entries.
+ * @property {(keyPath: FieldKeyPath) => WidgetsForResult} widgetsFor Function that returns widget
+ * data for the given field key path, which can point to a nested field, e.g. `about.links` or
+ * `sections.0.items`. For a List field, it returns an array of Immutable Maps; for an Object field,
+ * a single Immutable Map; and for other fields, the raw value. Each Map has `data` (raw values) and
+ * `widgets` (React preview elements) entries. If there’s no value at the key path, it returns
+ * `undefined`.
  * @property {(collectionName: string, slug?: string) => Promise<(MapOf<ApiEntry>[] |
  * MapOf<ApiEntry>)>} getCollection Async function that returns entries from a specified collection.
  * Each entry is an Immutable Map with a `data` property containing the default locale’s content.

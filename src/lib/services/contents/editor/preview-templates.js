@@ -129,49 +129,75 @@ export const createWidgetsMap = (obj, basePath, widgetFor) =>
   );
 
 /**
- * Create a widgetsFor function.
+ * Get the value at a key path in the unflattened entry content. Only the content’s own properties
+ * and list items are looked up, not a list’s `length`, a character of a string, or anything
+ * inherited, like `toString`.
  * @param {RawEntryContent} content Unflattened entry content.
+ * @param {FieldKeyPath} keyPath Field key path, e.g. `title` or `about.links.0`.
+ * @returns {any} Value, or `undefined` if the key path doesn’t lead to any.
+ */
+const getContentValue = (content, keyPath) =>
+  // The argument comes from a custom template, so don’t assume it’s a string
+  String(keyPath)
+    .split('.')
+    .reduce(
+      (/** @type {any} */ parent, key) =>
+        typeof parent === 'object' &&
+        parent !== null &&
+        Object.prototype.propertyIsEnumerable.call(parent, key)
+          ? parent[key]
+          : undefined,
+      content,
+    );
+
+/**
+ * Create the widgets data structure for an object or a list item.
+ * @param {any} value Object, or a list item of any type.
+ * @param {FieldKeyPath} keyPath Key path of the value.
+ * @param {(keyPath: string) => ReactElement | null} widgetFor Function to create widget previews.
+ * @returns {MapOf<any>} Immutable Map with the `data` and `widgets` keys. The `widgets` Map is
+ * empty for a primitive value.
+ */
+const createWidgetsData = (value, keyPath, widgetFor) => {
+  const { fromJS, Map: ImmutableMap } = getImmutable();
+
+  return ImmutableMap({
+    data: fromJS(value),
+    widgets:
+      typeof value === 'object' && value !== null
+        ? createWidgetsMap(value, keyPath, widgetFor)
+        : ImmutableMap({}),
+  });
+};
+
+/**
+ * Create a widgetsFor function.
+ * @param {() => RawEntryContent} getContent Function to get the unflattened entry content, only
+ * called when the template uses `widgetsFor()`.
  * @param {(keyPath: string) => ReactElement | null} widgetFor Function to create widget
  * previews.
- * @returns {(name: string) => any} Function that gets widgets data structure for a field.
+ * @returns {(keyPath: FieldKeyPath) => any} Function that gets widgets data structure for a field.
  */
 export const createWidgetsFor =
-  (content, widgetFor) =>
+  (getContent, widgetFor) =>
   /**
-   * Get widgets data structure for a given field name. For list fields, returns an array of
+   * Get widgets data structure for a given field key path. For list fields, returns an array of
    * ImmutableMaps; for object fields, returns a single ImmutableMap. Each map has `data` and
    * `widgets` keys containing the field values. Returns the raw value for primitives and `null`/
    * `undefined` for missing or null fields.
-   * @param {string} name Field name.
+   * @param {FieldKeyPath} keyPath Field key path: a top-level field name, or a path to a nested
+   * field, e.g. `about.links` or `sections.0.items`.
    * @returns {any} Widgets data structure.
    */
-  (name) => {
-    const value = content[name];
-
-    if (value === null || value === undefined) {
-      return value;
-    }
-
-    const { fromJS, Map: ImmutableMap } = getImmutable();
+  (keyPath) => {
+    const value = getContentValue(getContent(), keyPath);
 
     if (Array.isArray(value)) {
-      return value.map((item, index) => {
-        const isObject = typeof item === 'object' && item !== null;
-
-        return ImmutableMap({
-          data: fromJS(item),
-          widgets: isObject
-            ? createWidgetsMap(item, `${name}.${index}`, widgetFor)
-            : ImmutableMap({}),
-        });
-      });
+      return value.map((item, index) => createWidgetsData(item, `${keyPath}.${index}`, widgetFor));
     }
 
-    if (typeof value === 'object') {
-      return ImmutableMap({
-        data: fromJS(value),
-        widgets: createWidgetsMap(value, name, widgetFor),
-      });
+    if (typeof value === 'object' && value !== null) {
+      return createWidgetsData(value, keyPath, widgetFor);
     }
 
     return value;
@@ -267,11 +293,24 @@ export const preparePreviewTemplateProps = ({ entryDraft, draft, locale }) => {
   });
 
   const widgetFor = createWidgetFor({ entryDraft, locale, getFieldArgs });
+  /** @type {RawEntryContent | undefined} */
+  let content;
+
+  /**
+   * Get the unflattened entry content. Most templates don’t use `widgetsFor()`, so the content is
+   * only unflattened on the first call, then reused.
+   * @returns {RawEntryContent} Content.
+   */
+  const getContent = () => {
+    content ??= unflattenMap(valueMap);
+
+    return content;
+  };
 
   return {
     entry: entryMap,
     widgetFor,
-    widgetsFor: createWidgetsFor(unflattenMap(valueMap), widgetFor),
+    widgetsFor: createWidgetsFor(getContent, widgetFor),
     getAsset,
     getCollection: getCollectionByName,
     setValue: getValueSetter({ entryDraft, draftId: draft.id, locale }),

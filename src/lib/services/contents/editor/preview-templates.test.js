@@ -7,6 +7,7 @@
  * } from '$lib/types/public';
  */
 
+import { unflatten } from 'flat';
 import { Map as ImmutableMap } from 'immutable';
 import * as svelte from 'svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -319,7 +320,7 @@ describe('Preview Templates', () => {
   describe('createWidgetsFor', () => {
     it('should return a widget accessor function', () => {
       const mockWidgetFor = vi.fn();
-      const widgetsFor = createWidgetsFor({}, mockWidgetFor);
+      const widgetsFor = createWidgetsFor(() => ({}), mockWidgetFor);
 
       expect(typeof widgetsFor).toBe('function');
     });
@@ -327,7 +328,7 @@ describe('Preview Templates', () => {
     it('should return primitive values unchanged', () => {
       const mockWidgetFor = vi.fn();
       const content = { title: 'Test', count: 42, flag: true };
-      const widgetsFor = createWidgetsFor(content, mockWidgetFor);
+      const widgetsFor = createWidgetsFor(() => content, mockWidgetFor);
 
       expect(widgetsFor('title')).toBe('Test');
       expect(widgetsFor('count')).toBe(42);
@@ -337,7 +338,7 @@ describe('Preview Templates', () => {
     it('should return null and undefined as-is', () => {
       const mockWidgetFor = vi.fn();
       const content = { nullValue: null, undefinedValue: undefined };
-      const widgetsFor = createWidgetsFor(content, mockWidgetFor);
+      const widgetsFor = createWidgetsFor(() => content, mockWidgetFor);
 
       expect(widgetsFor('nullValue')).toBeNull();
       expect(widgetsFor('undefinedValue')).toBeUndefined();
@@ -353,7 +354,7 @@ describe('Preview Templates', () => {
         ],
       };
 
-      const widgetsFor = createWidgetsFor(content, mockWidgetFor);
+      const widgetsFor = createWidgetsFor(() => content, mockWidgetFor);
       const result = widgetsFor('items');
 
       expect(Array.isArray(result)).toBe(true);
@@ -367,7 +368,7 @@ describe('Preview Templates', () => {
     it('should handle arrays of primitives', () => {
       const mockWidgetFor = vi.fn();
       const content = { tags: ['tag1', 'tag2', 'tag3'] };
-      const widgetsFor = createWidgetsFor(content, mockWidgetFor);
+      const widgetsFor = createWidgetsFor(() => content, mockWidgetFor);
       const result = widgetsFor('tags');
 
       expect(Array.isArray(result)).toBe(true);
@@ -381,7 +382,7 @@ describe('Preview Templates', () => {
         metadata: { author: 'John', date: '2024-01-01', tags: ['a', 'b'] },
       };
 
-      const widgetsFor = createWidgetsFor(content, mockWidgetFor);
+      const widgetsFor = createWidgetsFor(() => content, mockWidgetFor);
       const result = widgetsFor('metadata');
 
       expect(result).toBeTruthy();
@@ -389,6 +390,125 @@ describe('Preview Templates', () => {
       expect(mockWidgetFor).toHaveBeenCalledWith('metadata.author');
       expect(mockWidgetFor).toHaveBeenCalledWith('metadata.date');
       expect(mockWidgetFor).toHaveBeenCalledWith('metadata.tags');
+    });
+
+    describe('with a nested key path', () => {
+      const content = {
+        title: 'Test',
+        empty: null,
+        about: {
+          heading: 'About',
+          note: null,
+          links: [
+            { title: 'One', url: '/one' },
+            { title: 'Two', url: '/two' },
+          ],
+          address: { city: 'Toronto' },
+          tags: ['a', 'b'],
+        },
+        sections: [{ items: [{ name: 'First' }], meta: { color: 'red' } }],
+      };
+
+      /**
+       * Get the widgets data structure for a key path, with each widget being its key path.
+       * @param {any} keyPath Key path.
+       * @returns {any} Result.
+       */
+      const widgetsFor = (keyPath) =>
+        createWidgetsFor(
+          () => content,
+          (path) => path,
+        )(keyPath);
+
+      it('should return an array of maps for a list in an object', () => {
+        const result = widgetsFor('about.links');
+
+        expect(Array.isArray(result)).toBe(true);
+        expect(result.every((item) => item instanceof ImmutableMap)).toBe(true);
+        expect(result.map((item) => item.toJS())).toEqual([
+          {
+            data: { title: 'One', url: '/one' },
+            widgets: { title: 'about.links.0.title', url: 'about.links.0.url' },
+          },
+          {
+            data: { title: 'Two', url: '/two' },
+            widgets: { title: 'about.links.1.title', url: 'about.links.1.url' },
+          },
+        ]);
+      });
+
+      it('should return an array of maps for a list in a list item', () => {
+        expect(widgetsFor('sections.0.items').map((item) => item.toJS())).toEqual([
+          { data: { name: 'First' }, widgets: { name: 'sections.0.items.0.name' } },
+        ]);
+      });
+
+      it('should return an array of maps for a nested list of primitives', () => {
+        expect(widgetsFor('about.tags').map((item) => item.toJS())).toEqual([
+          { data: 'a', widgets: {} },
+          { data: 'b', widgets: {} },
+        ]);
+      });
+
+      it('should return a map for a nested object or a list item', () => {
+        const result = widgetsFor('about.address');
+
+        expect(result instanceof ImmutableMap).toBe(true);
+        expect(result.toJS()).toEqual({
+          data: { city: 'Toronto' },
+          widgets: { city: 'about.address.city' },
+        });
+        expect(widgetsFor('sections.0.meta').toJS()).toEqual({
+          data: { color: 'red' },
+          widgets: { color: 'sections.0.meta.color' },
+        });
+        expect(widgetsFor('about.links.1').toJS()).toEqual({
+          data: { title: 'Two', url: '/two' },
+          widgets: { title: 'about.links.1.title', url: 'about.links.1.url' },
+        });
+      });
+
+      it('should return the raw value of any other nested field', () => {
+        expect(widgetsFor('about.heading')).toBe('About');
+        expect(widgetsFor('about.links.0.title')).toBe('One');
+        expect(widgetsFor('about.note')).toBeNull();
+      });
+
+      it('should return undefined if there’s no value at the key path', () => {
+        [
+          'missing',
+          'missing.links',
+          'empty.links',
+          'about.missing',
+          'about.note.links.0',
+          'about.links.2',
+          'about.links.2.title',
+          'about.links.-1',
+          'about.links.title',
+          'about.',
+          '',
+          undefined,
+        ].forEach((keyPath) => {
+          expect(widgetsFor(keyPath), `${keyPath}`).toBeUndefined();
+        });
+      });
+
+      it('should not look up a property that isn’t part of the content', () => {
+        [
+          'toString',
+          'constructor',
+          '__proto__',
+          'about.toString',
+          'about.constructor.name',
+          'about.__proto__',
+          'about.links.length',
+          'about.links.map',
+          'title.length',
+          'title.0',
+        ].forEach((keyPath) => {
+          expect(widgetsFor(keyPath), keyPath).toBeUndefined();
+        });
+      });
     });
   });
 
@@ -599,6 +719,22 @@ describe('Preview Templates', () => {
       expect(result).toHaveProperty('getCollection');
       expect(result).toHaveProperty('fieldsMetaData');
       expect(result.locale).toBe('en');
+    });
+
+    it('should unflatten the content only once `widgetsFor()` is used, then reuse it', () => {
+      const { widgetsFor } = preparePreviewTemplateProps({
+        entryDraft: mockEntryDraft,
+        draft: /** @type {any} */ ({
+          collectionName: 'posts',
+          currentValues: { en: { title: 'Test', count: 1 } },
+        }),
+        locale: 'en',
+      });
+
+      expect(unflatten).not.toHaveBeenCalled();
+      expect(widgetsFor('title')).toBe('Test');
+      expect(widgetsFor('count')).toBe(1);
+      expect(unflatten).toHaveBeenCalledTimes(1);
     });
 
     it('should pass no locale when i18n is disabled', () => {

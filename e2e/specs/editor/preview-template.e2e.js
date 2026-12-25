@@ -220,3 +220,75 @@ test.describe('setValue()', () => {
       .toBe('---\ntitle: Hello\n---\n\nWritten by the **preview**\n');
   });
 });
+
+test.describe('nested list', () => {
+  test.use({
+    config: {
+      ...BASE_CONFIG,
+      collections: [
+        {
+          ...BASE_CONFIG.collections[0],
+          fields: [
+            { name: 'title', label: 'Title' },
+            {
+              name: 'about',
+              label: 'About',
+              widget: 'object',
+              fields: [
+                {
+                  name: 'links',
+                  label: 'Links',
+                  label_singular: 'Link',
+                  widget: 'list',
+                  fields: [{ name: 'text', label: 'Text' }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  });
+
+  test('renders a list in an object with `widgetsFor()`', async ({ cms, page }) => {
+    await registerTemplate(
+      page,
+      `
+        const PostPreview = createClass({
+          render: function () {
+            const links = this.props.widgetsFor('about.links') || [];
+
+            return h('ul', {}, links.map((link, index) =>
+              h('li', { key: index },
+                h('strong', {}, link.getIn(['data', 'text'])),
+                h('div', { className: 'widget' }, link.getIn(['widgets', 'text'])),
+              ),
+            ));
+          },
+        });
+
+        CMS.registerPreviewTemplate('posts', PostPreview);
+      `,
+    );
+    await cms.open();
+    await cms.seed({
+      'content/posts/hello.md':
+        '---\ntitle: Hello\nabout:\n  links:\n    - text: First\n    - text: Second\n---\n',
+    });
+    await cms.signIn();
+    await page.getByRole('row', { name: /Hello/ }).click();
+
+    const preview = page.frameLocator('iframe').first();
+    const editor = getEditor(page);
+
+    await expect(preview.locator('strong')).toHaveText(['First', 'Second']);
+    await expect(preview.locator('.widget')).toHaveText(['First', 'Second']);
+
+    await editor.getByRole('button', { name: 'Add \u2068Link\u2069' }).click();
+    await expect(preview.locator('li')).toHaveCount(3);
+    await editor.getByRole('textbox', { name: 'Text' }).last().fill('Third');
+
+    await expect(preview.locator('strong')).toHaveText(['First', 'Second', 'Third']);
+    await expect(preview.locator('.widget')).toHaveText(['First', 'Second', 'Third']);
+  });
+});
