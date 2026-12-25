@@ -162,6 +162,46 @@ test.describe('with `preview_context`', () => {
   });
 });
 
+test.describe('with `preview_url_formatter`', () => {
+  test.use({
+    config: {
+      ...CONFIG,
+      backend: {
+        ...CONFIG.backend,
+        preview_url_formatter: {
+          pattern: '^https://ci\\.example\\.com/[^/]+/([^/]+)/(\\w+)$',
+          replacement: 'https://$1-$2.preview.example.com',
+        },
+      },
+    },
+  });
+
+  test('opens the deploy preview the reported build page URL maps to', async ({
+    cms,
+    github,
+    page,
+  }) => {
+    // The provider links its commit status to the build page rather than the site
+    github.reportBuild(openSecondPostPullRequest(github), {
+      statuses: [
+        {
+          context: 'ci/deploy',
+          state: 'SUCCESS',
+          targetUrl: 'https://ci.example.com/user/site/gxb6qir7j',
+        },
+      ],
+    });
+
+    await cms.open();
+
+    const editor = await openSecondPost(page);
+
+    expect(await getOpenedURL(page, editor.getByRole('button', { name: 'View Preview' }))).toBe(
+      'https://site-gxb6qir7j.preview.example.com/posts/second-post',
+    );
+  });
+});
+
 test('opens the deploy preview from the card on the Editorial Workflow page', async ({
   cms,
   github,

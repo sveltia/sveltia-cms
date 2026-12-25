@@ -2993,6 +2993,22 @@
  */
 
 /**
+ * Rewrite of the URL a hosting provider reports for a deployment, for one that reports the URL of
+ * its build page rather than of the deployed site. It works like JavaScript’s
+ * `String.prototype.replace()` with a regular expression, and applies to both deploy previews and
+ * the production deployment, once the build has finished. A build with a matching URL is taken for
+ * a deployment of the site, whatever its name.
+ * @typedef {object} PreviewURLFormatter
+ * @property {string | RegExp} pattern Regular expression matching the reported URL. Only the
+ * matched part is replaced, so it should match the whole URL with `^` and `$`. A URL that doesn’t
+ * match is left as it is.
+ * @property {string} replacement Replacement string, which can refer to capturing groups in the
+ * pattern, like `$1` or `$<name>`. The resulting URL must be an HTTPS URL, or it’s not used.
+ * @see https://sveltiacms.app/docs/deployments/previews
+ * @see https://github.com/decaporg/decap-cms/issues/3964
+ */
+
+/**
  * GitHub backend properties.
  * @typedef {object} GitHubBackendProps
  * @property {'github'} name Backend name.
@@ -3026,6 +3042,9 @@
  * that carries the deploy preview URL, matched as a case-insensitive substring. Default: any
  * context or environment that looks like a deploy preview. See the
  * [documentation](https://sveltiacms.app/docs/deployments/previews) for details.
+ * @property {PreviewURLFormatter} [preview_url_formatter] Rewrite of the deploy preview URL, for
+ * a hosting provider that reports the URL of its build page rather than of the deployed site. See
+ * the [documentation](https://sveltiacms.app/docs/deployments/previews) for details.
  * @property {boolean} [open_authoring] Whether to enable Open Authoring, which lets a contributor
  * without write access to the repository propose changes from a fork. It requires the
  * `editorial_workflow` publish mode. Default: `false`. See the
@@ -3087,6 +3106,9 @@
  * that carries the deploy preview URL, matched as a case-insensitive substring. Default: any
  * context or environment that looks like a deploy preview. See the
  * [documentation](https://sveltiacms.app/docs/deployments/previews) for details.
+ * @property {PreviewURLFormatter} [preview_url_formatter] Rewrite of the deploy preview URL, for
+ * a hosting provider that reports the URL of its build page rather than of the deployed site. See
+ * the [documentation](https://sveltiacms.app/docs/deployments/previews) for details.
  * @property {boolean} [open_authoring] Whether to enable Open Authoring, which lets a contributor
  * without write access to the project propose changes from a fork. It requires the
  * `editorial_workflow` publish mode. Default: `false`. See the
@@ -3142,6 +3164,9 @@
  * preview URL, matched as a case-insensitive substring. Default: any context that looks like a
  * deploy preview. See the
  * [documentation](https://sveltiacms.app/docs/deployments/previews) for details.
+ * @property {PreviewURLFormatter} [preview_url_formatter] Rewrite of the deploy preview URL, for
+ * a hosting provider that reports the URL of its build page rather than of the deployed site. See
+ * the [documentation](https://sveltiacms.app/docs/deployments/previews) for details.
  * @property {boolean} [open_authoring] Whether to enable Open Authoring, which lets a contributor
  * without write access to the repository propose changes from a fork. It requires the
  * `editorial_workflow` publish mode. Default: `false`. See the

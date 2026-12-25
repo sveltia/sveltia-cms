@@ -272,6 +272,8 @@ const SOURCES = {
           url:
             findURLInSummary(summary, detailsUrl) ??
             (PREVIEW_CHECK_NAME_REGEX.test(name) ? detailsUrl : undefined),
+          // Kept for the `preview_url_formatter` option, which may turn it into the site’s URL
+          buildURL: detailsUrl,
           source: 'check',
           // An Actions job can be held by a protection rule of its environment
           waiting: status === 'WAITING',

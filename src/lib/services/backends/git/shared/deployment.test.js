@@ -611,6 +611,190 @@ describe('Git deployment selection', () => {
       });
     });
 
+    describe('with preview_url_formatter configured', () => {
+      const selfURL = 'https://gitlab.com/group/project';
+      const buildURL = 'https://xxxx.com/user/site/gxb6qir7j';
+      const siteURL = 'https://site-gxb6qir7j.xxxx.app';
+
+      const formatter = {
+        pattern: '^https://xxxx\\.com/[^/]+/([^/]+)/(\\w+)$',
+        replacement: 'https://$1-$2.xxxx.app',
+      };
+
+      /**
+       * Configure the backend.
+       * @param {any} [option] `preview_url_formatter` option value.
+       * @param {Record<string, any>} [others] Other backend options.
+       */
+      const configure = (option = formatter, others = {}) => {
+        cmsConfig.current = /** @type {any} */ ({
+          backend: { name: 'github', preview_url_formatter: option, ...others },
+        });
+      };
+
+      /**
+       * Pick the URL of a single candidate.
+       * @param {Partial<DeployCandidate>} [overrides] Candidate properties.
+       * @param {'production' | 'preview'} [kind] Kind of deployment.
+       * @returns {string | undefined} URL.
+       */
+      const pickURL = (overrides = {}, kind = 'preview') =>
+        pickDeployment([createCandidate({ url: buildURL, ...overrides })], { kind, selfURL }).url;
+
+      beforeEach(() => {
+        configure();
+      });
+
+      test('rewrites a matching URL', () => {
+        expect(pickURL()).toBe(siteURL);
+      });
+
+      test('applies to a production deployment too', () => {
+        expect(pickURL({}, 'production')).toBe(siteURL);
+      });
+
+      test('supports named groups', () => {
+        configure({
+          pattern: '^https://xxxx\\.com/[^/]+/(?<site>[^/]+)/(?<id>\\w+)$',
+          replacement: 'https://$<site>-$<id>.xxxx.app/',
+        });
+
+        expect(pickURL()).toBe(siteURL);
+      });
+
+      test('accepts a RegExp, ignoring its stateful flags', () => {
+        configure({
+          pattern: /^https:\/\/xxxx\.com\/user\/site\/(\w+)$/gy,
+          replacement: `${siteURL}`,
+        });
+
+        const result = pickDeployment(
+          [
+            createCandidate({ name: 'deploy a', url: buildURL }),
+            createCandidate({ name: 'deploy b', url: buildURL }),
+          ],
+          { kind: 'preview', selfURL },
+        );
+
+        expect(result.context).toBe('deploy b');
+        expect(result.url).toBe(siteURL);
+      });
+
+      test('leaves a URL that doesn’t match as it is', () => {
+        expect(pickURL({ url: 'https://other.example.com' })).toBe('https://other.example.com');
+      });
+
+      test('leaves the URL as it is when unset', () => {
+        cmsConfig.current = /** @type {any} */ ({ backend: { name: 'github' } });
+
+        expect(pickURL()).toBe(buildURL);
+      });
+
+      test('offers no URL for a pending build', () => {
+        expect(pickURL({ state: 'pending' })).toBeUndefined();
+      });
+
+      test.each([null, undefined, ''])('copes with a candidate URL of %o', (url) => {
+        // A pattern matching anything mustn’t turn a missing URL into a link
+        configure({ pattern: '.*', replacement: siteURL });
+
+        expect(pickURL({ url })).toBeUndefined();
+      });
+
+      test.each(['http://$1-$2.xxxx.app', '$2', ''])(
+        'drops the unusable result of the replacement %o',
+        (replacement) => {
+          configure({ ...formatter, replacement });
+
+          expect(pickURL()).toBeUndefined();
+        },
+      );
+
+      test.each([
+        { pattern: '(', replacement: siteURL },
+        { pattern: 42, replacement: siteURL },
+        { pattern: '', replacement: siteURL },
+        { pattern: '.*' },
+        { pattern: '.*', replacement: 42 },
+        { replacement: siteURL },
+        'https://xxxx.app',
+        42,
+        null,
+      ])('ignores the unusable option %o', (option) => {
+        configure(option);
+
+        expect(pickURL()).toBe(buildURL);
+      });
+
+      test('rewrites a URL on the Git service', () => {
+        configure({
+          pattern: '^https://gitlab\\.com/group/project/-/jobs/(\\d+)$',
+          replacement: 'https://job-$1.example.com',
+        });
+
+        expect(pickURL({ url: `${selfURL}/-/jobs/12` })).toBe('https://job-12.example.com');
+      });
+
+      test('drops a rewritten URL still on the Git service', () => {
+        configure({ ...formatter, replacement: 'https://gitlab.com/$1/$2' });
+
+        expect(pickURL()).toBeUndefined();
+      });
+
+      test('rewrites the URL of a check run not named like a deployment', () => {
+        const result = pickDeployment([createCandidate({ url: buildURL, source: 'check' })], {
+          kind: 'preview',
+          selfURL,
+        });
+
+        expect(result.url).toBe(siteURL);
+        expect(result.recognized).toBe(true);
+      });
+
+      test.each(/** @type {const} */ (['ready', 'pending']))(
+        'prefers a %s build with a matching URL to an unrelated job',
+        (state) => {
+          const result = pickDeployment(
+            [
+              createCandidate({ name: 'xxxx/site', url: buildURL, state }),
+              createCandidate({ name: 'ci/test', url: 'https://ci.example.com/jobs/1' }),
+            ],
+            { kind: 'preview', selfURL },
+          );
+
+          expect(result).toMatchObject({ context: 'xxxx/site', state, recognized: true });
+          expect(result.url).toBe(state === 'ready' ? siteURL : undefined);
+        },
+      );
+
+      test('rewrites the build page URL of a check run, reported apart from the site URL', () => {
+        const check = /** @type {const} */ ({ source: 'check', buildURL });
+
+        expect(pickURL({ ...check, url: undefined })).toBe(siteURL);
+        expect(pickURL({ ...check, url: 'https://other.example.com' })).toBe(siteURL);
+
+        // The build page itself is never offered
+        configure({ ...formatter, pattern: '^https://unrelated' });
+
+        expect(pickURL({ ...check, url: undefined })).toBeUndefined();
+      });
+
+      test('works together with preview_context', () => {
+        configure(formatter, { preview_context: 'hosting' });
+
+        const result = pickDeployment(
+          [
+            createCandidate({ name: 'hosting', url: buildURL }),
+            createCandidate({ name: 'deploy', url: 'https://other.example.com' }),
+          ],
+          { kind: 'preview', selfURL },
+        );
+
+        expect(result.context).toBe('hosting');
+        expect(result.url).toBe(siteURL);
+      });
+    });
+
     describe('with preview_context configured', () => {
       beforeEach(() => {
         cmsConfig.current = /** @type {any} */ ({

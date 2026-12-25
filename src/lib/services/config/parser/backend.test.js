@@ -19,6 +19,7 @@ const mockI18nStrings = {
   'config.error.invalid_root_dir': 'Invalid root directory',
   'config.error.invalid_root_dir_branch': 'Root directory not usable in branch names',
   'config.error.invalid_private_config': 'Invalid private config path',
+  'config.error.invalid_regex': 'Invalid regex in {option}: {pattern}',
   'config.error.oauth_implicit_flow': 'OAuth implicit flow is not supported',
   'config.error.github_pkce_unsupported': 'GitHub does not support PKCE authentication',
   'config.error.oauth_no_app_id': 'OAuth app ID is required',
@@ -62,8 +63,9 @@ vi.mock('$lib/services/backends/git/services', () => ({
 const mockCheckUnsupportedOptions = vi.fn();
 const mockAddMessage = vi.fn();
 
-vi.mock('$lib/services/config/parser/utils/validator', () => ({
+vi.mock('$lib/services/config/parser/utils/validator', async () => ({
   addMessage: mockAddMessage,
+  checkRegex: (await vi.importActual('$lib/services/config/parser/utils/validator')).checkRegex,
   checkUnsupportedOptions: mockCheckUnsupportedOptions,
 }));
 
@@ -749,6 +751,47 @@ describe('parseBackendConfig', () => {
 
       expect(collectors.errors.size).toBe(0);
     });
+  });
+
+  describe('preview_url_formatter', () => {
+    /**
+     * Parse a GitHub backend with the given option value.
+     * @param {unknown} formatter `preview_url_formatter` option value.
+     * @returns {Promise<string[]>} Errors.
+     */
+    const getErrors = async (formatter) => {
+      const { parseBackendConfig } = await import('./backend.js');
+      const collectors = createCollectors();
+
+      parseBackendConfig(
+        /** @type {any} */ ({
+          backend: { name: 'github', repo: 'owner/repo', preview_url_formatter: formatter },
+        }),
+        collectors,
+      );
+
+      return [...collectors.errors];
+    };
+
+    it.each(['^https://example\\.com/(\\w+)$', /^https:/])(
+      'should accept the valid pattern %s',
+      async (pattern) => {
+        expect(await getErrors({ pattern, replacement: 'https://$1.example.app' })).toEqual([]);
+      },
+    );
+
+    it('should report an invalid regular expression', async () => {
+      expect(await getErrors({ pattern: '(', replacement: '' })).toEqual([
+        'Invalid regex in preview_url_formatter.pattern: (',
+      ]);
+    });
+
+    it.each([undefined, null, 'https://example.com', 42, {}, { pattern: 42 }])(
+      'should leave %o to the schema',
+      async (formatter) => {
+        expect(await getErrors(formatter)).toEqual([]);
+      },
+    );
   });
 
   describe('OAuth authentication', () => {

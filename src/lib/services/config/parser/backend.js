@@ -11,7 +11,11 @@ import {
 import { gitBackendServices } from '$lib/services/backends/git/services';
 import { normalizeRootDir } from '$lib/services/backends/root-dir';
 import { REMOVED_BACKEND_OPTIONS } from '$lib/services/config/parser/removed';
-import { addMessage, checkUnsupportedOptions } from '$lib/services/config/parser/utils/validator';
+import {
+  addMessage,
+  checkRegex,
+  checkUnsupportedOptions,
+} from '$lib/services/config/parser/utils/validator';
 import { parsePrivateConfigPath } from '$lib/services/config/private-path';
 import { isHttpURL, makeLink } from '$lib/services/utils/string';
 import {
@@ -294,6 +298,13 @@ const checkGitBackendConfig = (cmsConfig, backend, collectors, { partial }) => {
         collectors,
       });
     }
+  });
+
+  checkRegex({
+    option: 'preview_url_formatter.pattern',
+    pattern: backend.preview_url_formatter?.pattern,
+    context: { cmsConfig },
+    collectors,
   });
 
   checkUnsupportedOptions({
