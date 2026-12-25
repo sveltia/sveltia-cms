@@ -2,6 +2,8 @@
  * Conversion of a value given by a custom preview to one the entry draft can hold.
  */
 
+import { unwrapImmutable } from '$lib/services/utils/immutable';
+
 /**
  * Keys a value can’t have, as they end up in flattened key paths that are unflattened on save.
  */
@@ -35,21 +37,10 @@ export const toPlainValue = (value, ancestors = new Set()) => {
    * @returns {any} Plain value.
    */
   const convert = (child) => toPlainValue(child, new Set([...ancestors, value]));
+  const unwrapped = unwrapImmutable(value);
 
-  // Immutable collections are read here rather than with `toJS()`, which silently drops keys like
-  // `constructor`. The markers work for any copy of Immutable, which may not be loaded here
-  if (value['@@__IMMUTABLE_RECORD__@@']) {
-    return convert(value.toObject());
-  }
-
-  if (value['@@__IMMUTABLE_ITERABLE__@@']) {
-    return convert(
-      value['@@__IMMUTABLE_KEYED__@@'] ? Object.fromEntries(value.entries()) : value.toArray(),
-    );
-  }
-
-  if (typeof value.toJS === 'function') {
-    return convert(value.toJS());
+  if (unwrapped !== undefined) {
+    return convert(unwrapped);
   }
 
   if (Array.isArray(value)) {

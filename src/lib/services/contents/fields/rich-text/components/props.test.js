@@ -2,6 +2,7 @@
 // @ts-nocheck
 /* eslint-disable jsdoc/require-jsdoc */
 
+import { Map as ImmutableMap, List } from 'immutable';
 import { describe, expect, it } from 'vitest';
 
 import { expandImageField } from '$lib/services/config/image-fields';
@@ -23,6 +24,12 @@ describe('getPropsFromMatch', () => {
     expect(getPropsFromMatch({ fromBlock: (m) => ({ file: m[1] }) }, match)).toEqual({
       file: '/a.pdf',
     });
+  });
+
+  it('should convert Immutable collections given by fromBlock', () => {
+    const fromBlock = (m) => ImmutableMap({ files: List([m[1]]) });
+
+    expect(getPropsFromMatch({ fromBlock }, match)).toStrictEqual({ files: ['/a.pdf'] });
   });
 
   it('should fall back to the named capture groups', () => {

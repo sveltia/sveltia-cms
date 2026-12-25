@@ -109,6 +109,20 @@ describe('Test isPairOrderModified()', () => {
     expect(isPairOrderModified({ draft, isRealKey })).toBe(false);
   });
 
+  test('should ignore the placeholder of an object value within an Object or List field', () => {
+    const values = { 'author.name.x': 1, 'sections.0.attrs.a': '1', 'sections.0.title.x': 1 };
+
+    const draft = createDraft(values, {
+      'author.name': {},
+      'author.name.x': 1,
+      'sections.0.attrs.a': '1',
+      'sections.0.title': {},
+      'sections.0.title.x': 1,
+    });
+
+    expect(isPairOrderModified({ draft, isRealKey })).toBe(false);
+  });
+
   test('should ignore internal and undefined properties', () => {
     const draft = createDraft(
       { 'metadata.a': '1', 'metadata.b': '2', 'sections.0.__sc_item_id': 'x' },

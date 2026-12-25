@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import {
   deleteSubtree,
@@ -213,5 +213,69 @@ describe('getMemoizedSubtree()', () => {
       { name: 'B', details: {} },
     ]);
     expect(getMemoizedSubtree(memo, createValueMap(), 'other')).toBeUndefined();
+  });
+});
+
+describe('setSubtree() with the value already stored', () => {
+  const file = new File([], 'a.txt');
+  const value = { b: 1, a: { list: [], map: {}, file, none: NaN, nil: null } };
+
+  /**
+   * Store a value and check whether the map has been written to.
+   * @param {Record<string, any>} valueMap Flattened entry content.
+   * @param {any} newValue Value to store at `geo`.
+   * @returns {boolean} Result.
+   */
+  const isWritten = (valueMap, newValue) => {
+    const set = vi.fn(Reflect.set);
+    const deleteProperty = vi.fn(Reflect.deleteProperty);
+
+    setSubtree(new Proxy(valueMap, { set, deleteProperty }), 'geo', newValue);
+
+    return !!(set.mock.calls.length + deleteProperty.mock.calls.length);
+  };
+
+  test('should leave the map alone if nothing would change', () => {
+    const valueMap = { title: 'Hello', geo: null, geography: 1 };
+
+    expect(isWritten(valueMap, value)).toBe(true);
+    expect(isWritten(valueMap, value)).toBe(false);
+  });
+
+  test('should write any difference, including the key order', () => {
+    [
+      { ...value, b: 2 },
+      { ...value, c: 1 },
+      { b: 1 },
+      { a: value.a, b: 1 },
+      { ...value, a: { ...value.a, list: {} } },
+      { ...value, a: { ...value.a, map: [] } },
+      { ...value, a: { ...value.a, map: null } },
+      { ...value, a: { ...value.a, file: new File([], 'a.txt') } },
+      [],
+    ].forEach((other) => {
+      const valueMap = {};
+
+      setSubtree(valueMap, 'geo', value);
+
+      expect(isWritten(valueMap, other)).toBe(true);
+      expect(valueMap).toStrictEqual(getSubtreeEntries('geo', other));
+      expect(Object.keys(valueMap)).toEqual(Object.keys(getSubtreeEntries('geo', other)));
+    });
+  });
+
+  test('should write an object that may have been changed in place', () => {
+    const dates = { start: new Date(0) };
+    const valueMap = {};
+
+    setSubtree(valueMap, 'geo', dates);
+    dates.start.setFullYear(2027);
+
+    expect(isWritten(valueMap, dates)).toBe(true);
+  });
+
+  test('should add the placeholder a loaded entry doesn’t have', () => {
+    expect(isWritten({ 'geo.x': 1 }, { x: 1 })).toBe(true);
+    expect(isWritten({ geo: {}, 'geo.x': 1 }, { x: 1 })).toBe(false);
   });
 });

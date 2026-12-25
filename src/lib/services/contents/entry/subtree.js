@@ -1,7 +1,8 @@
 import { isObject } from '@sveltia/utils/object';
+import { untrack } from 'svelte';
 
 import { getKeysByPrefix, isKeyPathWithin } from '$lib/services/contents/entry/key-paths';
-import { flattenKeys, unflattenMap } from '$lib/services/utils/object';
+import { flattenKeys, isPlainObject, unflattenMap } from '$lib/services/utils/object';
 
 /**
  * @import { FlattenedEntryContent } from '$lib/types/private';
@@ -135,13 +136,50 @@ export const deleteSubtree = (valueMap, keyPath) => {
 };
 
 /**
+ * Check whether two flattened values are the same: the same primitive or file, or both an empty
+ * array or object used as a placeholder. Any other object, such as a `Date`, is never taken as the
+ * same, not even as itself, as a custom control may have changed it in place.
+ * @param {any} a Value.
+ * @param {any} b Another value.
+ * @returns {boolean} Result.
+ */
+const isSameValue = (a, b) =>
+  (Object.is(a, b) && (a === null || typeof a !== 'object' || a instanceof Blob)) ||
+  (isPlaceholder(a) &&
+    isPlaceholder(b) &&
+    ((Array.isArray(a) && Array.isArray(b)) || (isPlainObject(a) && isPlainObject(b))));
+
+/**
  * Replace the non-primitive value stored at the given key path. The existing subtree is dropped
- * first, so that keys the new value doesn’t have don’t linger. The map is modified in place.
+ * first, so that keys the new value doesn’t have don’t linger. The map is modified in place, unless
+ * it already holds the same value, with the keys in the same order: writing that again would still
+ * notify whatever reads it, unlike a primitive, so a custom control that calls `onChange` whenever
+ * it’s updated would never stop.
  * @param {FlattenedEntryContent} valueMap Flattened entry content.
  * @param {FieldKeyPath} keyPath Key path of the field.
  * @param {any[] | Record<string, any>} value Value to store.
  */
 export const setSubtree = (valueMap, keyPath, value) => {
-  deleteSubtree(valueMap, keyPath);
-  Object.assign(valueMap, getSubtreeEntries(keyPath, value));
+  const newEntries = getSubtreeEntries(keyPath, value);
+  const newKeys = Object.keys(newEntries);
+  const keys = Object.keys(valueMap).filter((key) => isKeyPathWithin(key, keyPath));
+
+  // A caller only writes the value, so it mustn’t depend on what is there
+  const unchanged = untrack(
+    () =>
+      keys.length === newKeys.length &&
+      keys.every(
+        (key, index) => key === newKeys[index] && isSameValue(valueMap[key], newEntries[key]),
+      ),
+  );
+
+  if (unchanged) {
+    return;
+  }
+
+  keys.forEach((key) => {
+    delete valueMap[key];
+  });
+
+  Object.assign(valueMap, newEntries);
 };

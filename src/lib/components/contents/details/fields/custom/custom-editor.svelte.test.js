@@ -221,6 +221,55 @@ describe('CustomEditor', () => {
     expect(draft.currentValues._default['stars.y']).toBe(2);
   });
 
+  test('stores Immutable collections given by the control as plain data', async () => {
+    /**
+     * A control storing Immutable collections, at the top level and in a plain object.
+     * @param {any} props Control props.
+     * @returns {any} React element.
+     */
+    const PointControl = ({ field, onChange }) => {
+      const map = field.clear().merge({ x: 1, y: 2 });
+
+      /**
+       * Render a button storing a value.
+       * @param {string} label Button label.
+       * @param {any} value Value.
+       * @returns {any} React element.
+       */
+      const createButton = (label, value) => {
+        /**
+         * Report the value.
+         * @returns {void} Nothing.
+         */
+        const onClick = () => onChange(value);
+
+        return createElement('button', { type: 'button', onClick }, label);
+      };
+
+      return createElement(
+        'div',
+        {},
+        createButton('Set', map),
+        createButton('Set Nested', { points: [map] }),
+      );
+    };
+
+    const { draft } = await renderEditor(undefined, PointControl);
+    /**
+     * Get the stored values.
+     * @returns {Record<string, any>} Values.
+     */
+    const getValues = () => ({ ...draft.currentValues._default });
+
+    await page.getByRole('button', { name: 'Set', exact: true }).click();
+    await expect.poll(getValues).toEqual({ stars: {}, 'stars.x': 1, 'stars.y': 2 });
+
+    await page.getByRole('button', { name: 'Set Nested' }).click();
+    await expect
+      .poll(getValues)
+      .toEqual({ stars: {}, 'stars.points.0.x': 1, 'stars.points.0.y': 2 });
+  });
+
   test('clears a non-primitive value, dropping its key paths', async () => {
     /**
      * A control storing a list, which it can clear.

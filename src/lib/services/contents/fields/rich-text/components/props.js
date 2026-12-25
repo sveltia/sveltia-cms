@@ -1,5 +1,6 @@
 import { convertImageValues } from '$lib/services/contents/fields/image/convert';
 import { normalizeProps } from '$lib/services/contents/fields/rich-text/components/utils';
+import { convertImmutable } from '$lib/services/utils/immutable';
 
 /**
  * @import { ResolvedEditorComponentDefinition } from '$lib/types/private';
@@ -8,14 +9,15 @@ import { normalizeProps } from '$lib/services/contents/fields/rich-text/componen
 
 /**
  * Convert the images written as a string, before the `fields` option was added to an Image field of
- * the component, to the object the field holds now.
+ * the component, to the object the field holds now, and any Immutable collection given by developer
+ * code to a plain object or array.
  * @template T
  * @param {T} props Values. Anything but an object is returned as is.
  * @param {EditorComponentDefinition['fields']} [fields] Fields of the component.
  * @returns {T} Converted values.
  */
 const convertProps = (props, fields = []) =>
-  /** @type {any} */ (convertImageValues(/** @type {any} */ (props), fields));
+  /** @type {any} */ (convertImageValues(/** @type {any} */ (convertImmutable(props)), fields));
 
 /**
  * Get the field values of an editor component from a match of its `pattern`, using the `fromBlock`

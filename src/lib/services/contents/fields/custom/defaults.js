@@ -4,7 +4,8 @@ import { loadImmutable } from '$lib/services/api/immutable';
 import { customFieldTypeRegistry } from '$lib/services/api/registries';
 import { getSubtreeEntries } from '$lib/services/contents/entry/subtree';
 import { getFieldConfigMap } from '$lib/services/contents/fields/custom/field-config';
-import { isPlainObject, isThenable, mapValuesDeep } from '$lib/services/utils/object';
+import { copyAsPlain } from '$lib/services/utils/immutable';
+import { isPlainObject, isThenable } from '$lib/services/utils/object';
 
 /**
  * @import { GetDefaultValueMapFuncArgs } from '$lib/types/private';
@@ -76,20 +77,6 @@ const getFieldTypeDefault = (fieldConfig) => {
 };
 
 /**
- * Copy a default value, so that fields don’t share an object or array with each other, the CMS
- * configuration or the field type. An Immutable collection, which a function can take from the
- * field configuration it receives, is converted to a plain one.
- * @param {any} value Default value.
- * @returns {any} Copy.
- */
-const copyValue = (value) =>
-  mapValuesDeep(
-    value,
-    (item) => (typeof item?.toJS === 'function' ? item.toJS() : undefined),
-    isPlainObject,
-  );
-
-/**
  * Get the default value map for a custom field. The `default` option of the field comes first, even
  * if it’s `null`, which leaves the field empty, then the default value of the field type.
  * @param {GetDefaultValueMapFuncArgs} args Arguments.
@@ -103,7 +90,10 @@ export const getDefaultValueMap = ({ fieldConfig: _fieldConfig, keyPath, dynamic
     return { [keyPath]: dynamicValue };
   }
 
-  const value = copyValue(
+  // Copy the value, so that fields don’t share an object or array with each other, the CMS
+  // configuration or the field type. A function can take an Immutable collection from the field
+  // configuration it receives, which is converted to a plain one
+  const value = copyAsPlain(
     Object.hasOwn(fieldConfig, 'default') ? fieldConfig.default : getFieldTypeDefault(fieldConfig),
   );
 
