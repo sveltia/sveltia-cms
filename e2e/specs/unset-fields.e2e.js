@@ -49,7 +49,7 @@ test('optional fields can be left unset, and unset again', async ({ cms, page })
   await save.click();
 
   await expect
-    .poll(async () => JSON.parse(String(await cms.readRepoFile('content/posts/first-post.json'))))
+    .poll(() => cms.readRepoJSON('content/posts/first-post.json'))
     .toEqual({ title: 'First Post', subtitle: '' });
 });
 
@@ -70,6 +70,6 @@ test('keeps an object with nothing set when the entry is reopened', async ({ cms
   await save.click();
 
   await expect
-    .poll(async () => JSON.parse(String(await cms.readRepoFile('content/posts/first-post.json'))))
+    .poll(() => cms.readRepoJSON('content/posts/first-post.json'))
     .toEqual({ title: 'Updated', seo: {} });
 });

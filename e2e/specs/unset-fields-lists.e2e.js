@@ -103,11 +103,10 @@ test('saves blank list items and leaves unset objects out in every language', as
    * Read the saved files.
    * @returns {Promise<any[]>} Content of the English and French files.
    */
-  const readPosts = async () => {
-    const files = await cms.readRepo();
-
-    return ['en', 'fr'].map((locale) => JSON.parse(files[`content/posts/hello.${locale}.json`]));
-  };
+  const readPosts = () =>
+    Promise.all(
+      ['en', 'fr'].map((locale) => cms.readRepoJSON(`content/posts/hello.${locale}.json`)),
+    );
 
   await expect.poll(readPosts).toEqual([
     { title: 'Hello', links: [{}], author: {}, extra: { specs: { size: 'L', color: '' } } },

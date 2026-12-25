@@ -387,6 +387,23 @@ export class CMS {
   }
 
   /**
+   * Read a JSON file in the test repository. The file can be missing or incomplete while the CMS is
+   * writing it, and `expect.poll()` gives up as soon as its function throws, so nothing is returned
+   * then rather than an error being thrown.
+   * @param {string} path File path, e.g. `data/settings.json`.
+   * @returns {Promise<any>} Parsed content, or `undefined` if the file can’t be read as JSON.
+   */
+  async readRepoJSON(path) {
+    const text = (await this.readRepo())[path];
+
+    try {
+      return JSON.parse(text);
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
    * Read a binary file in the test repository, e.g. an uploaded image, which {@link readRepo}
    * can’t return intact as text.
    * @param {string} path File path, e.g. `static/images/photo.png`.

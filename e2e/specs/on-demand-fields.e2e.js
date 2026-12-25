@@ -87,7 +87,7 @@ test('adds the on-demand fields with a button, and takes them back', async ({ cm
   await save.click();
 
   await expect
-    .poll(async () => JSON.parse(String(await cms.readRepoFile(file))))
+    .poll(() => cms.readRepoJSON(file))
     .toEqual({
       title: 'First Post',
       subtitle: 'Hello',
@@ -106,7 +106,5 @@ test('adds the on-demand fields with a button, and takes them back', async ({ cm
 
   await save.click();
 
-  await expect
-    .poll(async () => JSON.parse(String(await cms.readRepoFile(file))).image)
-    .toEqual({ src: 'a.png' });
+  await expect.poll(async () => (await cms.readRepoJSON(file))?.image).toEqual({ src: 'a.png' });
 });
