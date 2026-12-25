@@ -108,6 +108,17 @@ const CONFIG = {
       sortable_fields: ['title', { field: 'starts', label: 'Start Time', default_sort: 'desc' }],
       fields: FIELDS,
     },
+    {
+      name: 'months',
+      label: 'Months',
+      label_singular: 'Event',
+      folder: 'content/events',
+      create: true,
+      sortable_fields: ['title', { field: '{{date}}', default_sort: 'desc' }],
+      view_filters: [{ label: 'In June', field: "{{date | date('MM')}}", pattern: '06' }],
+      view_groups: [{ label: 'Month', field: "{{date | date('YYYY-MM')}}" }],
+      fields: FIELDS,
+    },
   ],
 };
 
@@ -382,5 +393,31 @@ test.describe('with `default_sort` on a sortable field', () => {
       /Spring Gala/,
       /Summer Fair/,
     ]);
+  });
+});
+
+test.describe('with templates as the keys', () => {
+  test('sorts, filters and groups by the formatted values', async ({ cms, page }) => {
+    await openCollection(page, 'Months');
+
+    // `{{date}}` sorts like the `date` field, the latest first
+    await expect(getRows(page)).toHaveText([
+      /Summer Fair/,
+      /Evening Talk|Garden Tour/,
+      /Evening Talk|Garden Tour/,
+      /Spring Gala/,
+    ]);
+
+    await cms.chooseMenuItem(
+      page.getByRole('button', { name: 'Group', exact: true }),
+      page.getByRole('menuitemradio', { name: 'Month' }),
+    );
+    await expect(getEntryGroups(page)).toHaveCount(3);
+    await expect(getRows(page, '2026-07')).toHaveText([/Summer Fair/]);
+    await expect(getRows(page, '2026-06')).toHaveCount(2);
+
+    await toggleFilter(cms, page, 'In June');
+    await expect(getEntryGroups(page)).toHaveCount(1);
+    await expect(getRows(page)).toHaveCount(2);
   });
 });

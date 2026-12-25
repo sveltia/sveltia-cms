@@ -179,7 +179,25 @@ const normalizeViewTemplates = (views, listName) => {
   const list = Array.isArray(views) ? views : views?.[listName];
 
   if (Array.isArray(list)) {
-    list.forEach((view) => normalizeOptions(view, VIEW_COMPARISON_OPTIONS));
+    list.forEach((view) => normalizeOptions(view, ['field', ...VIEW_COMPARISON_OPTIONS]));
+  }
+};
+
+/**
+ * Normalize the template tags in the `sortable_fields` option of a collection or a folder of a
+ * nested collection, in place. Each key is a template or field name, given as a string, an object
+ * with a `field` option, or in the `fields` and `default` options of the Static CMS format.
+ * @param {any} options Collection or `nested.folders` item.
+ */
+const normalizeSortableFieldTemplates = (options) => {
+  const sortableFields = options?.sortable_fields;
+
+  if (Array.isArray(sortableFields)) {
+    normalizeOptions(options, ['sortable_fields']);
+    sortableFields.forEach((item) => normalizeOptions(item, ['field']));
+  } else if (isObject(sortableFields)) {
+    normalizeOptions(sortableFields, ['fields']);
+    normalizeOptions(sortableFields.default, ['field']);
   }
 };
 
@@ -192,6 +210,7 @@ const normalizeListTemplates = (options) => {
   normalizeOptions(options, ['summary', 'table_columns']);
   normalizeViewTemplates(options?.view_filters, 'filters');
   normalizeViewTemplates(options?.view_groups, 'groups');
+  normalizeSortableFieldTemplates(options);
 
   // A column can also be an object with the template in its `field` option
   if (Array.isArray(options?.table_columns)) {

@@ -17,11 +17,11 @@ import {
 } from '$lib/services/contents/collection/view/options';
 import {
   getConfiguredTableColumns,
-  isTemplateColumnKey,
   LOCALES_KEY,
   METADATA_KEYS,
   SUMMARY_COLUMN_KEY,
 } from '$lib/services/contents/collection/view/table-keys';
+import { isTemplateKey } from '$lib/services/contents/collection/view/template-keys';
 import {
   isValueFilter,
   isValueFilterField,
@@ -61,6 +61,28 @@ const isSingleValuePath = (fields, keyPath) => {
     const hasIndex = isNumeric(segment) || isNumeric(segments[index]);
 
     return parents.every((field) => !('types' in field) && (hasIndex || field.widget !== 'list'));
+  });
+};
+
+/**
+ * Check the fields that a template key, e.g. `{{dirname}}/{{filename}}`, refers to. It can use the
+ * same tags as a `summary` template.
+ * @param {object} args Arguments.
+ * @param {string} args.option Name of the option the key is given in.
+ * @param {string} args.key Template key.
+ * @param {Field[]} args.fields Collection fields.
+ * @param {object} args.context Context.
+ * @param {ConfigParserCollectors} args.collectors Collectors.
+ */
+const checkTemplateKey = ({ option, key, fields, context, collectors }) => {
+  checkFieldReferences({
+    option,
+    template: key,
+    specialTags: SUMMARY_SPECIAL_TAGS,
+    allowReferences: true,
+    fields,
+    context,
+    collectors,
   });
 };
 
@@ -121,6 +143,22 @@ const checkNamedViewOptions = ({
 
     // A missing field is not validated here, as it just disables grouping or filtering
     if (typeof key !== 'string' || !key) {
+      return;
+    }
+
+    // A template has no field to collect the choices of a value filter from
+    if (isTemplateKey(key)) {
+      if (isValue) {
+        addMessage({
+          strKey: 'unsupported_view_filter_field',
+          values: { name: key },
+          context,
+          collectors,
+        });
+      } else {
+        checkTemplateKey({ option: `${optionType}s`, key, fields, context, collectors });
+      }
+
       return;
     }
 
@@ -233,6 +271,12 @@ export const checkListViewOptions = (options, context, collectors) => {
     // `_summary` sorts by the generated entry summary, which only the entry list has. The default
     // key is also in the list in the Decap CMS format, so it’s checked once
     new Set([...keys, defaultKey]).forEach((key) => {
+      if (typeof key === 'string' && isTemplateKey(key)) {
+        checkTemplateKey({ option: 'sortable_fields', key, fields, context, collectors });
+
+        return;
+      }
+
       if (
         key &&
         key !== SUMMARY_COLUMN_KEY &&
@@ -264,17 +308,8 @@ export const checkListViewOptions = (options, context, collectors) => {
     const columnOption = Array.isArray(tableColumns) ? 'table_columns' : 'summary_fields';
 
     columns.forEach(({ key }) => {
-      // A template, e.g. `{{dirname}}/{{filename}}`, can use the same tags as a summary template
-      if (typeof key === 'string' && isTemplateColumnKey(key)) {
-        checkFieldReferences({
-          option: columnOption,
-          template: key,
-          specialTags: SUMMARY_SPECIAL_TAGS,
-          allowReferences: true,
-          fields,
-          context,
-          collectors,
-        });
+      if (typeof key === 'string' && isTemplateKey(key)) {
+        checkTemplateKey({ option: columnOption, key, fields, context, collectors });
 
         return;
       }

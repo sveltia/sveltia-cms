@@ -738,4 +738,61 @@ describe('Test checkViewOptions()', () => {
       }),
     );
   });
+
+  it('should check the field references in template keys like a summary template', () => {
+    check({
+      fields,
+      sortable_fields: [
+        '{{dirname}}',
+        { field: '{{fields.author.name}}', default_sort: true },
+        '{{missing_sort}}',
+      ],
+      view_groups: [
+        { label: 'Folder', field: '{{dirname}}' },
+        { label: 'Group', field: "{{missing_group | date('YYYY')}}" },
+      ],
+      view_filters: [{ label: 'Filter', field: '{{missing_filter}}', pattern: 'a' }],
+    });
+
+    expect(mockAddMessage).toHaveBeenCalledTimes(3);
+    [
+      ['sortable_fields', 'missing_sort'],
+      ['view_groups', 'missing_group'],
+      ['view_filters', 'missing_filter'],
+    ].forEach(([option, name]) => {
+      expect(mockAddMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          strKey: 'option_field_not_found',
+          values: { option, name },
+        }),
+      );
+    });
+  });
+
+  it('should check the template keys of the Static CMS format', () => {
+    check({
+      fields,
+      sortable_fields: { fields: ['{{filename}}'], default: { field: '{{missing}}' } },
+    });
+
+    expect(mockAddMessage).toHaveBeenCalledOnce();
+    expect(mockAddMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        strKey: 'option_field_not_found',
+        values: { option: 'sortable_fields', name: 'missing' },
+      }),
+    );
+  });
+
+  it('should report a value filter with a template', () => {
+    check({ fields, view_filters: [{ field: '{{dirname}}' }] });
+
+    expect(mockAddMessage).toHaveBeenCalledOnce();
+    expect(mockAddMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        strKey: 'unsupported_view_filter_field',
+        values: { name: '{{dirname}}' },
+      }),
+    );
+  });
 });

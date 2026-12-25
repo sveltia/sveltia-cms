@@ -2397,7 +2397,10 @@
  * A sortable field definition in the `sortable_fields` list, which is compatible with Decap CMS.
  * It can be mixed with field names in the same list.
  * @typedef {object} SortableField
- * @property {FieldKeyPath} field A field name to be sorted by.
+ * @property {FieldKeyPath} field A field name to be sorted by, or a template using the same tags
+ * and transformations as the `summary` option, e.g. `{{dirname}}` or
+ * `{{date | date('YYYY-MM')}}`. A single field or metadata tag without transformations, like
+ * `{{date}}`, is the same as the name. Any other template is sorted as a string.
  * @property {string} [label] Label of the field in the Sort menu. Default: the field’s label.
  * @property {'asc' | 'desc' | boolean} [default_sort] Whether to sort the entries by this field by
  * default, and in which direction: `asc` or `true` for ascending, `desc` for descending. Only one
@@ -2408,7 +2411,8 @@
 /**
  * A collection’s advanced sortable fields definition, which is compatible with Static CMS.
  * @typedef {object} SortableFields
- * @property {FieldKeyPath[]} fields A list of sortable field names.
+ * @property {FieldKeyPath[]} fields A list of sortable field names. Each can also be a template;
+ * see {@link SortableField}.
  * @property {SortableFieldsDefaultOptions} [default] Default sort settings. See the
  * [documentation](https://sveltiacms.app/docs/collections/entries/views#sorting) for details.
  * @see https://staticjscms.netlify.app/docs/collection-overview#sortable-fields
@@ -2466,7 +2470,8 @@
  * @property {FieldKeyPath} field Field name. In an entry collection with i18n enabled, this can
  * also be `_locales`, which stands for the list of locale codes an entry exists in. An entry
  * satisfies `eq`, `in` or `pattern` when any of its locales does, and `ne` or `not_in` when
- * none does.
+ * none does. A template using the same tags and transformations as the `summary` option, e.g.
+ * `{{dirname}}`, can also be given, except for a value filter.
  * @property {string | RegExp | boolean} [pattern] Regular expression matching pattern or exact
  * value. A filter without this and any comparison option is a value filter, which lets the user
  * pick among the values the entries have for the field.
@@ -2509,6 +2514,8 @@
  * also be `_locales`, which stands for the list of locale codes an entry exists in. An entry
  * satisfies `eq` or `in` when any of its locales does, and `ne` or `not_in` when none does.
  * Without a `pattern` or a comparison option, entries are grouped by their combination of locales.
+ * A template using the same tags and transformations as the `summary` option, e.g.
+ * `{{date | date('YYYY-MM')}}`, can also be given.
  * @property {string | RegExp | boolean} [pattern] Regular expression matching pattern or exact
  * value. Entries are grouped by the matched part of the field value. Without a `pattern` or a
  * comparison option, entries are grouped by the field value itself.
@@ -2871,7 +2878,8 @@
  * fields. Default: `title`, `name`, `date`, `author` and `description`, or the `identifier_field`
  * in place of `title`, as long as the fields exist. For a Git backend, `commit_author` and
  * `commit_date` are also available, and added to the list if `author` and `date` are not included.
- * Each list item can be a field name or a {@link SortableField} object. See the
+ * Each list item can be a field name, a template like `{{dirname}}`, or a {@link SortableField}
+ * object. See the
  * [documentation](https://sveltiacms.app/docs/collections/entries/views#sorting) for details.
  * @property {ViewFilter[] | ViewFilters} [view_filters] View filters to be used in the entry list.
  * @property {ViewGroup[] | ViewGroups} [view_groups] View groups to be used in the entry list.

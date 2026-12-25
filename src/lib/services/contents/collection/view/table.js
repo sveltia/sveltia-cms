@@ -7,12 +7,13 @@ import { getIdentifierFieldName } from '$lib/services/contents/collection/identi
 import { getSortKeyLabel } from '$lib/services/contents/collection/view/sort-keys';
 import {
   getConfiguredTableColumns,
-  isTemplateColumnKey,
   METADATA_KEYS,
-  METADATA_TEMPLATE_TAGS,
-  SINGLE_TAG_REGEX,
   SUMMARY_COLUMN_KEY,
 } from '$lib/services/contents/collection/view/table-keys';
+import {
+  getSingleTagName,
+  isTemplateKey,
+} from '$lib/services/contents/collection/view/template-keys';
 import { getField } from '$lib/services/contents/entry/fields';
 import { getParentKeyPath } from '$lib/services/contents/entry/key-paths';
 import { getEntryDisplayLocale } from '$lib/services/contents/entry/paths';
@@ -28,14 +29,6 @@ import { formatDate } from '$lib/services/utils/date';
  * @import { Entry, EntryTableColumn, InternalEntryCollection } from '$lib/types/private';
  * @import { Field, FieldKeyPath } from '$lib/types/public';
  */
-
-/**
- * Get the name of the only tag of a template column key, if it has no other content and no
- * transformations, e.g. `locales` for `{{locales}}` and `date` for `{{fields.date}}`.
- * @param {string} key Column key.
- * @returns {string | undefined} Tag name.
- */
-const getSingleTagName = (key) => key.match(SINGLE_TAG_REGEX)?.[1];
 
 /**
  * Check whether a collection has the columns of its table view configured with the `table_columns`
@@ -62,7 +55,7 @@ const classifyColumnKey = (collection, key) => {
     return undefined;
   }
 
-  if (key === SUMMARY_COLUMN_KEY || METADATA_KEYS.includes(key) || isTemplateColumnKey(key)) {
+  if (key === SUMMARY_COLUMN_KEY || METADATA_KEYS.includes(key) || isTemplateKey(key)) {
     return {};
   }
 
@@ -135,22 +128,6 @@ const getColumnLabel = (collection, key) => {
         });
 
     return getLocalizedOption({ config: field, option: 'label' }) || _('sort_keys._summary');
-  }
-
-  if (isTemplateColumnKey(key)) {
-    const tagName = getSingleTagName(key);
-
-    // A single tag is labelled like the metadata or field it shows; a longer template, such as
-    // `{{dirname}}/{{filename}}`, by itself, as there is nothing to name it after
-    if (!tagName) {
-      return key;
-    }
-
-    if (METADATA_TEMPLATE_TAGS.includes(tagName)) {
-      return _(`table_column_keys.${tagName}`);
-    }
-
-    return getSortKeyLabel({ collection, key: tagName });
   }
 
   return getSortKeyLabel({ collection, key });
@@ -230,7 +207,7 @@ const relationCellCache = new WeakMap();
 export const getTableCellValue = ({ collection, entry, column }) => {
   const { fieldConfig } = column;
   // A template made of a special key’s tag, e.g. `{{commit_date}}`, shows the same as the key
-  const tagName = isTemplateColumnKey(column.key) ? getSingleTagName(column.key) : undefined;
+  const tagName = isTemplateKey(column.key) ? getSingleTagName(column.key) : undefined;
   const key = tagName && METADATA_KEYS.includes(tagName) ? tagName : column.key;
 
   if (key === SUMMARY_COLUMN_KEY) {
@@ -238,7 +215,7 @@ export const getTableCellValue = ({ collection, entry, column }) => {
   }
 
   // A template is formatted the way a `summary` template is, for the index file as well
-  if (isTemplateColumnKey(key)) {
+  if (isTemplateKey(key)) {
     return {
       type: 'text',
       value: getEntrySummary(collection, entry, {
@@ -329,9 +306,14 @@ export const getColumnSortKey = ({ collection, column: { key }, sortKeys }) => {
     return sortKeys.includes(identifierField) ? identifierField : undefined;
   }
 
+  // A template that is a sort key as is, e.g. `{{dirname}}` listed in `sortable_fields`
+  if (sortKeys.includes(key)) {
+    return key;
+  }
+
   // A template made of a single tag, e.g. `{{commit_date}}`, sorts by what the tag shows, if the
   // entries can be sorted by it
-  const sortKey = isTemplateColumnKey(key) ? getSingleTagName(key) : key;
+  const sortKey = isTemplateKey(key) ? getSingleTagName(key) : key;
 
   if (!sortKey) {
     return undefined;

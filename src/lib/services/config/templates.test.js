@@ -320,4 +320,33 @@ describe('normalizeConfigTemplates() with folder options', () => {
     expect(folder.table_columns).toEqual(['{{slug}}', { field: '{{date}}' }]);
     expect(folder.view_filters[0].gt).toBe('{{now}}');
   });
+
+  test('normalizes the template keys of the sort and view options', () => {
+    const config = /** @type {any} */ ({
+      collections: [
+        {
+          name: 'posts',
+          sortable_fields: ['{{ dirname }}', { field: '{{ date }}' }],
+          view_groups: [{ field: '{{ date }}' }],
+          view_filters: { filters: [{ field: '{{ dirname }}' }] },
+        },
+        {
+          name: 'news',
+          sortable_fields: { fields: ['{{ dirname }}'], default: { field: '{{ dirname }}' } },
+        },
+        { name: 'docs', sortable_fields: {} },
+      ],
+    });
+
+    const [posts, news, docs] = /** @type {any} */ (normalizeConfigTemplates(config)).collections;
+
+    expect(posts.sortable_fields).toEqual(['{{dirname}}', { field: '{{date}}' }]);
+    expect(posts.view_groups[0].field).toBe('{{date}}');
+    expect(posts.view_filters.filters[0].field).toBe('{{dirname}}');
+    expect(news.sortable_fields).toEqual({
+      fields: ['{{dirname}}'],
+      default: { field: '{{dirname}}' },
+    });
+    expect(docs.sortable_fields).toEqual({});
+  });
 });

@@ -622,6 +622,9 @@ export const createReplaceContext = ({
  * @param {boolean} [options.useTemplate] Whether to use the collection’s `summary` template if
  * available.
  * @param {boolean} [options.allowMarkdown] Whether to allow Markdown and return HTML string.
+ * @param {boolean} [options.sanitized] Whether to remove the Markdown syntax and HTML tags from a
+ * formatted template. Default: `true`. Turn it off to compare the result with other values, e.g. a
+ * folder named `__drafts__`, rather than to display it as a summary.
  * @param {string} [options.template] Summary template that overrides the collection’s `summary`
  * option.
  * @param {boolean} [options.useIndexFileLabel] Whether to use the label of the collection’s index
@@ -639,6 +642,7 @@ const formatEntrySummary = (
     locale,
     useTemplate = false,
     allowMarkdown = false,
+    sanitized = true,
     template,
     useIndexFileLabel = true,
     useFolderTemplate = true,
@@ -685,12 +689,11 @@ const formatEntrySummary = (
 
   const replaceContext = { ...context, fallbackSummary };
 
-  return sanitizeEntrySummary(
-    replaceTemplateTags(summaryTemplate, (_match, placeholder) =>
-      replace(placeholder, replaceContext),
-    ),
-    { allowMarkdown },
+  const summary = replaceTemplateTags(summaryTemplate, (_match, placeholder) =>
+    replace(placeholder, replaceContext),
   );
+
+  return sanitized ? sanitizeEntrySummary(summary, { allowMarkdown }) : summary.trim();
 };
 
 /**
@@ -708,6 +711,9 @@ const formatEntrySummary = (
  * @param {boolean} [options.useTemplate] Whether to use the collection’s `summary` template if
  * available. In a nested collection, the template of the folder listing the entry comes first.
  * @param {boolean} [options.allowMarkdown] Whether to allow Markdown and return HTML string.
+ * @param {boolean} [options.sanitized] Whether to remove the Markdown syntax and HTML tags from a
+ * formatted template. Default: `true`. Turn it off to compare the result with other values, e.g. a
+ * folder named `__drafts__`, rather than to display it as a summary.
  * @param {string} [options.template] Summary template that overrides the collection’s `summary`
  * option. Used for the folder labels in the tree of nested entries, which have their own
  * `nested.summary` option, and the template columns of the entry list’s table view.
@@ -729,6 +735,7 @@ export const getEntrySummary = (collection, entry, options = {}) => {
     locale,
     useTemplate = false,
     allowMarkdown = false,
+    sanitized = true,
     template,
     useIndexFileLabel = true,
     useFolderTemplate = true,
@@ -747,6 +754,7 @@ export const getEntrySummary = (collection, entry, options = {}) => {
     locale ?? '',
     useTemplate ? '1' : '0',
     allowMarkdown ? '1' : '0',
+    sanitized ? '1' : '0',
     template ?? '',
     useIndexFileLabel ? '1' : '0',
     useFolderTemplate ? '1' : '0',

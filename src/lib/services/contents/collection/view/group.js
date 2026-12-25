@@ -11,10 +11,9 @@ import {
   createViewOptionsState,
 } from '$lib/services/contents/collection/view/filter';
 import { parseViewOptions } from '$lib/services/contents/collection/view/options';
-import {
-  getListedEntryValue,
-  normalizeMultiValue,
-} from '$lib/services/contents/collection/view/values';
+import { normalizeViewKey } from '$lib/services/contents/collection/view/template-keys';
+import { getViewEntryValue } from '$lib/services/contents/collection/view/template-values';
+import { normalizeMultiValue } from '$lib/services/contents/collection/view/values';
 
 /**
  * @import {
@@ -155,12 +154,18 @@ export const groupEntries = (
     _i18n: { defaultLocale: locale },
   } = collection;
 
+  // The field can be written as a template, e.g. `{{date}}`, while the sort key is a plain one
+  const key = normalizeViewKey(collectionName, field);
+
   const sortedGroups = buildGroupMap(entries, pattern, (entry) =>
-    normalizeMultiValue(getListedEntryValue({ entry, locale, collectionName, key: field })),
+    normalizeMultiValue(getViewEntryValue({ entry, locale, collectionName, key })),
   ).map(([name, _entries]) => ({ name, entries: _entries }));
 
   // Keep the descending order if already sorted, especially on the date field
-  if (sortCondition?.key === field && sortCondition.order === 'descending') {
+  if (
+    sortCondition?.order === 'descending' &&
+    normalizeViewKey(collectionName, /** @type {string} */ (sortCondition.key)) === key
+  ) {
     sortedGroups.reverse();
   }
 

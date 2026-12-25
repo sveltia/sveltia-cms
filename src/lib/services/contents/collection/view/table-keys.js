@@ -1,7 +1,5 @@
 import { isObject } from '@sveltia/utils/object';
 
-import { hasTemplateTags } from '$lib/services/common/template/tags';
-
 /**
  * @import { EntryCollection } from '$lib/types/public';
  */
@@ -25,26 +23,6 @@ export const METADATA_KEYS = ['slug', 'commit_author', 'commit_date'];
  * {@link METADATA_KEYS}, as the other options sharing them don’t support it.
  */
 export const LOCALES_KEY = '_locales';
-
-/**
- * Template tags for entry metadata that a template column can use, the same as in the `summary`
- * option, besides the special keys, which have localized labels of their own.
- */
-export const METADATA_TEMPLATE_TAGS = ['dirname', 'filename', 'extension', 'locales'];
-
-/**
- * Regular expression matching a template made of a single tag without transformations, e.g.
- * `{{locales}}` or `{{fields.date}}`, capturing the tag name.
- */
-export const SINGLE_TAG_REGEX = /^\{\{\s*(?:fields\.)?([^\s|{}]+)\s*\}\}$/;
-
-/**
- * Check whether a column key is a template, like a `summary` template, e.g. `{{locales}}` or
- * `{{dirname}}/{{filename}}.{{extension}}`, rather than a field name or a special key.
- * @param {string} key Column key.
- * @returns {boolean} Result.
- */
-export const isTemplateColumnKey = (key) => hasTemplateTags(key);
 
 /**
  * Get the columns configured for a collection’s table view with the `table_columns` option, or its

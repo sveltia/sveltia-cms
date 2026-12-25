@@ -5,11 +5,10 @@ import {
 } from '$lib/services/contents/collection/view/conditions';
 import { listCollection } from '$lib/services/contents/collection/view/list-collection';
 import { parseViewOptions } from '$lib/services/contents/collection/view/options';
+import { normalizeViewKey } from '$lib/services/contents/collection/view/template-keys';
+import { getViewEntryValue } from '$lib/services/contents/collection/view/template-values';
 import { isValueFilter } from '$lib/services/contents/collection/view/value-filter-options';
-import {
-  getListedDateTimeFieldConfig,
-  getListedEntryValue,
-} from '$lib/services/contents/collection/view/values';
+import { getListedDateTimeFieldConfig } from '$lib/services/contents/collection/view/values';
 import { getField } from '$lib/services/contents/entry/fields';
 import { getOrCreate } from '$lib/services/utils/cache';
 import { createDerivedState } from '$lib/services/utils/state.svelte';
@@ -62,7 +61,8 @@ export const parseFilterConfig = (filters) => {
  * @returns {(entry: Entry) => boolean} Function returning whether an entry matches.
  */
 export const createEntryMatcher = ({ collectionName, locale, conditions, now }) => {
-  const { field: key } = conditions;
+  // The conditions keep the configured field, which identifies them, so it’s only normalized here
+  const key = normalizeViewKey(collectionName, conditions.field);
   const fieldConfig = getField({ collectionName, keyPath: key });
 
   const dateFieldConfig =
@@ -101,8 +101,8 @@ export const createEntryMatcher = ({ collectionName, locale, conditions, now }) 
     const args = { entry, locale, collectionName, key };
 
     return matchesConditions({
-      rawValue: getListedEntryValue({ ...args, resolveRef: false }),
-      refValue: getListedEntryValue(args),
+      rawValue: getViewEntryValue({ ...args, resolveRef: false }),
+      refValue: getViewEntryValue(args),
       conditions: getPrepared(entry),
     });
   };
