@@ -182,7 +182,10 @@
 
     .logo {
       width: auto;
+      /* Keep a wide logo within the padding of the container, without distorting it */
+      max-width: 100%;
       height: 160px;
+      object-fit: contain;
 
       @media (width < 768px) {
         height: 120px;

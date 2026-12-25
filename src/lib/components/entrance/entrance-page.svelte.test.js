@@ -73,6 +73,36 @@ describe('EntrancePage', () => {
     expect(announcedPageStatus.current).toBe('Welcome to \u2068Acme CMS\u2069');
   });
 
+  test('fits a wide logo in a small screen', async () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="100"></svg>';
+
+    cmsConfig.current = /** @type {any} */ ({
+      ...cmsConfig.current,
+      logo: { src: `data:image/svg+xml,${encodeURIComponent(svg)}` },
+    });
+
+    const { innerWidth, innerHeight } = window;
+
+    await page.viewport(375, 667);
+
+    try {
+      await render(EntrancePage, {});
+
+      const logo = /** @type {HTMLImageElement} */ (document.querySelector('.logo'));
+
+      await expect.poll(() => logo.naturalWidth).toBe(1000);
+
+      const { left, right } = logo.getBoundingClientRect();
+
+      // The padding of the container is kept on both sides
+      expect(left).toBeGreaterThanOrEqual(32);
+      expect(right).toBeLessThanOrEqual(375 - 32);
+      expect(getComputedStyle(logo).objectFit).toBe('contain');
+    } finally {
+      await page.viewport(innerWidth, innerHeight);
+    }
+  });
+
   test('asks the user to update an unsupported browser', async () => {
     missingBrowserFeatures.current = ['Iterator helpers'];
     cmsConfig.current = undefined;
