@@ -477,6 +477,15 @@
     background-color: var(--sui-color-background-secondary);
   }
 
+  /* Keep the elements with `position: fixed` — the content and asset overlays, and the floating
+    action button on a small screen — within a custom mount element, so that they don’t cover the
+    site’s own header or footer. This isn’t on the app shell, because the dialogs and popups placed
+    at the end of it are positioned relative to the window. */
+
+  :global(#nc-root) .outer {
+    contain: layout;
+  }
+
   .infobars {
     display: contents;
   }

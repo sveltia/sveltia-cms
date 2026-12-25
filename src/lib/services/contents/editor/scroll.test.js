@@ -610,6 +610,25 @@ describe('scrollToAddedListItem()', () => {
     expect(item.scrollIntoView).toHaveBeenCalledTimes(1);
   });
 
+  test('follows an item below the pane, even if it’s still within the window', async () => {
+    const headerBottom = window.innerHeight - 30;
+    const { item, list } = createItem({ getOffset: pushedDownTwice, headerBottom });
+    const pane = render('');
+
+    pane.style.overflowY = 'auto';
+    pane.append(list);
+    Object.defineProperty(pane, 'scrollHeight', { value: 2000 });
+    Object.defineProperty(pane, 'clientHeight', { value: 500 });
+    // The site’s footer is below the pane
+    pane.getBoundingClientRect = vi.fn(
+      () => /** @type {DOMRect} */ ({ bottom: window.innerHeight - 60 }),
+    );
+
+    await scrollToAddedListItem({ item, list, interval: 0 });
+
+    expect(item.scrollIntoView).toHaveBeenCalledTimes(3);
+  });
+
   test('stops following the item once another one is added', async () => {
     const { item, list } = createItem({ getOffset: pushedDown });
 

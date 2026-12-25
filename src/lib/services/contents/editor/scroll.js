@@ -1,5 +1,7 @@
 import { sleep } from '@sveltia/utils/misc';
 
+import { getScrollContainer } from '$lib/services/utils/drag-sorting';
+
 /**
  * Get the scroll position of another pane that matches the given pane’s scroll position in
  * proportion, when no field can be matched between the panes.
@@ -238,6 +240,14 @@ export const scrollToAddedListItem = async ({
    */
   const getOffset = () => item.getBoundingClientRect().top - list.getBoundingClientRect().top;
 
+  /**
+   * Get the bottom of the visible area: that of the editor pane, which ends above the bottom of the
+   * window if the site shows a footer below a custom mount element.
+   * @returns {number} Position in the viewport in pixels.
+   */
+  const getViewBottom = () =>
+    getScrollContainer(item)?.getBoundingClientRect().bottom ?? window.innerHeight;
+
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     item.scrollIntoView();
 
@@ -249,7 +259,7 @@ export const scrollToAddedListItem = async ({
     if (
       isOutdated() ||
       getOffset() === offset ||
-      header.getBoundingClientRect().bottom <= window.innerHeight
+      header.getBoundingClientRect().bottom <= getViewBottom()
     ) {
       return;
     }
