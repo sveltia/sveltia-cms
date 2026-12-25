@@ -6,6 +6,7 @@
 import { isObject } from '@sveltia/utils/object';
 
 import { COMPARISON_OPERATORS } from '$lib/services/common/view';
+import { createFieldTreeCheck } from '$lib/services/contents/fields/field-tree-check';
 
 /**
  * @import { Field, FieldCondition, FieldConditionRule } from '$lib/types/public';
@@ -126,41 +127,7 @@ export const hasCondition = (fieldConfig) =>
   /** @type {{ condition?: unknown } | undefined} */ (fieldConfig)?.condition !== undefined;
 
 /**
- * Cache of {@link hasAnyCondition} results. The configuration is stable once loaded.
- * @type {WeakMap<Field[], boolean>}
- */
-const anyConditionCache = new WeakMap();
-
-/**
  * Check whether any of the given fields, or any field nested in them, has a `condition` option, so
  * the callers don’t have to evaluate anything for the sites that don’t use the option.
- * @param {Field[] | undefined} fields Fields.
- * @returns {boolean} Result.
  */
-export const hasAnyCondition = (fields) => {
-  if (!fields) {
-    return false;
-  }
-
-  const cached = anyConditionCache.get(fields);
-
-  if (cached !== undefined) {
-    return cached;
-  }
-
-  const result = fields.some((fieldConfig) => {
-    // The configuration check runs before anything has ruled out an empty list entry
-    const { field, fields: subFields, types } = /** @type {any} */ (fieldConfig ?? {});
-
-    return (
-      hasCondition(fieldConfig) ||
-      hasAnyCondition(field ? [field] : undefined) ||
-      hasAnyCondition(subFields) ||
-      !!types?.some((/** @type {any} */ type) => hasAnyCondition(type?.fields))
-    );
-  });
-
-  anyConditionCache.set(fields, result);
-
-  return result;
-};
+export const hasAnyCondition = createFieldTreeCheck(hasCondition);

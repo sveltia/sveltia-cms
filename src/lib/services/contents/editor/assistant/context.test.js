@@ -219,6 +219,30 @@ describe('getEntryValues()', () => {
     ).toEqual({ title: 'Hello' });
   });
 
+  test('leaves out the nested fields in a hidden field group', () => {
+    /** @type {any[]} */
+    const groupedFields = [
+      {
+        name: 'meta',
+        widget: 'object',
+        fields: [{ name: 'title' }, { name: 'secret', _fieldGroupHidden: true }],
+      },
+    ];
+
+    expect(describeFields({ fields: groupedFields, locale: 'en', i18nEnabled: false })).toBe(
+      ['- meta: object, "meta", required', '- meta.title: string, "title", required'].join('\n'),
+    );
+    expect(
+      getEntryValues(
+        createDraft({
+          fields: groupedFields,
+          currentValues: { en: { meta: null, 'meta.title': 'A', 'meta.secret': 'B' } },
+        }),
+        'en',
+      ).values,
+    ).toEqual({ meta: null, 'meta.title': 'A' });
+  });
+
   test('refers to new files by name, and leaves out internal properties', () => {
     expect(
       getEntryValues(

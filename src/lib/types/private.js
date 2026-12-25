@@ -1588,6 +1588,14 @@
  */
 
 /**
+ * Names of the field groups selected in the Object fields, List items and rich text editor
+ * components, keyed by the key path of the object or item, or the key path prefix of the component,
+ * then by the name of the variable type the group belongs to, or an empty string without one. The
+ * type can differ between the locales, which share the selections.
+ * @typedef {Record<string, Record<string, string>>} FieldGroupSelectionMap
+ */
+
+/**
  * Expander states of a list’s items, in list order, which a List field manipulates along with its
  * values. An existing item is represented by its index before the manipulation, which carries its
  * own state and those of the objects and lists nested in it; a new item is represented by its own
@@ -1614,6 +1622,9 @@
  * @property {boolean} expanded Whether the item was expanded.
  * @property {[suffix: string, state: boolean][]} nestedExpanderStates Expander states of the
  * objects and lists nested in the item, as returned by `getNestedExpanderStates()`.
+ * @property {[suffix: string, selection: FieldGroupSelectionMap[string]][]}
+ * [fieldGroupSelections] Selected field groups of the item and the objects and lists nested in it,
+ * as returned by `getItemFieldGroupSelections()`.
  */
 
 /**
@@ -1669,6 +1680,9 @@
  * flattened object containing the translated validation error messages for each field.
  * @property {LocaleExpanderMap} expanderStates Key is a locale code, value is a flattened object
  * containing the expander UI state.
+ * @property {FieldGroupSelectionMap} [fieldGroupSelections] Field groups selected in the Object
+ * fields, List items and rich text editor components, shared by the locales. It’s UI state only,
+ * not part of the entry.
  * @property {Record<LocaleCode, boolean | 'readonly'>} slugEditor Whether to show the slug editor
  * for each locale.
  * @property {boolean} interacted Whether the user has manually interacted with the entry editor.
@@ -2238,8 +2252,9 @@
  */
 
 /**
- * Field group as kept on a collection, collection file or index file once its fields have been
- * moved to the `fields` option, see `flattenFieldGroups()`.
+ * Field group as kept on a collection, collection file, index file, List or Object field, variable
+ * type or editor component definition once its fields have been moved to the `fields` option, see
+ * `flattenFieldGroups()`.
  * @typedef {object} FieldGroupInfo
  * @property {string} name Group name.
  * @property {string} label Group label, which is the name if the label isn’t given.
@@ -2650,6 +2665,9 @@
  * the field editor.
  * @property {boolean} [readonly] Whether the subfields can’t be edited, as the List or Object
  * field, or the rich text editor component, they belong to can’t be.
+ * @property {boolean} [eagerFields] Whether the field editors have to be rendered right away,
+ * rather than once they come into view or their tab is selected, in a rich text editor component
+ * with field groups, so every field is validated.
  */
 
 /**
@@ -3132,6 +3150,7 @@
  * jsx?: JsxComponentOptions,
  * tag?: TagComponentOptions,
  * divider?: boolean,
+ * _fieldGroups?: FieldGroupInfo[],
  * writeWithSource?: (props: Record<string, any>, source: string) => string,
  * }} ResolvedEditorComponentDefinition
  */

@@ -3,9 +3,12 @@ import { isObject } from '@sveltia/utils/object';
 import { preloadImmutable } from '$lib/services/api/immutable';
 import { customComponentRegistry } from '$lib/services/api/registries';
 import { assertDefinition, assertOption, assertValid } from '$lib/services/api/validate';
+import { mergeFieldGroup } from '$lib/services/config/field-groups';
 import { expandEditorComponentImageFields } from '$lib/services/config/image-fields';
+import { isValidName } from '$lib/services/config/parser/utils/validator';
 import { expandSeoFieldList } from '$lib/services/config/seo-fields';
 import { normalizeEditorComponentTemplates } from '$lib/services/config/templates';
+import { PARENT_FIELD_TYPES } from '$lib/services/contents/fields';
 import { isInlinePatternComponent } from '$lib/services/contents/fields/rich-text/components/inline-pattern';
 import { isTagComponent } from '$lib/services/contents/fields/rich-text/components/tag-components';
 import {
@@ -97,35 +100,130 @@ const validateDelimiters = (definition) => {
 };
 
 /**
+ * Call a function for each field and variable type in a list of fields, at any depth. The function
+ * is called before the lists of the item are looked into, so it can change them.
+ * @param {any[]} fields Fields. Anything that isn’t an object is skipped.
+ * @param {string} path Path of the fields in the definition.
+ * @param {(item: any, path: string, isType: boolean) => void} callback Function called with each
+ * field or variable type, its path, and whether it’s a variable type.
+ */
+const forEachNestedField = (fields, path, callback) => {
+  /**
+   * Call the function for an item, then go through its lists.
+   * @param {any} item Field or variable type.
+   * @param {string} itemPath Path of the item.
+   * @param {boolean} isType Whether it’s a variable type.
+   */
+  const visit = (item, itemPath, isType) => {
+    callback(item, itemPath, isType);
+
+    if (Array.isArray(item.fields)) {
+      forEachNestedField(item.fields, `${itemPath}.fields`, callback);
+    }
+
+    if (item.field) {
+      forEachNestedField([item.field], `${itemPath}.field`, callback);
+    }
+
+    if (Array.isArray(item.types)) {
+      item.types.filter(isObject).forEach((/** @type {any} */ type) => {
+        visit(type, `${itemPath}.types.${type.name}`, true);
+      });
+    }
+  };
+
+  fields.filter(isObject).forEach((/** @type {any} */ field) => {
+    visit(field, `${path}.${field.name}`, false);
+  });
+};
+
+/**
+ * Move the fields of the field groups of a definition, or of one of its fields or variable types,
+ * to the `fields` option, in place. The configuration has `flattenFieldGroups()` for the same.
+ * @param {any} holder Definition, field or variable type.
+ * @param {string} path Path of the holder in the definition, or an empty string for the definition
+ * itself.
+ * @throws {TypeError} If the groups are invalid, or the holder has both options.
+ */
+const flattenDefinitionFieldGroups = (holder, path) => {
+  if (!('field_groups' in holder)) {
+    return;
+  }
+
+  const { field_groups: groups } = holder;
+  const prefix = path ? `${path}.` : '';
+
+  assertDefinition(Array.isArray(groups), `${prefix}field_groups`, 'an array');
+
+  assertValid(
+    !('fields' in holder),
+    `The \`definition.${prefix}fields\` and \`definition.${prefix}field_groups\` options ` +
+      'can’t be used together',
+  );
+
+  /** @type {Set<string>} */
+  const names = new Set();
+  /** @type {any[]} */
+  const fields = [];
+  /** @type {any[]} */
+  const fieldGroups = [];
+
+  groups.forEach((/** @type {any} */ group, /** @type {number} */ index) => {
+    const groupPath = `${prefix}field_groups.${index}`;
+
+    assertDefinition(isObject(group), groupPath, 'an object');
+
+    const { name } = group;
+
+    assertDefinition(
+      typeof name === 'string' && !!name && isValidName(name),
+      `${groupPath}.name`,
+      'a non-empty string without special characters',
+    );
+    assertDefinition(!names.has(name), `${groupPath}.name`, 'unique among the groups');
+    assertDefinition(Array.isArray(group.fields), `${groupPath}.fields`, 'an array');
+
+    names.add(name);
+    mergeFieldGroup(group, { fields, fieldGroups });
+  });
+
+  delete holder.field_groups;
+  holder.fields = fields;
+  holder._fieldGroups = fieldGroups;
+};
+
+/**
+ * Move the fields of the field groups of a definition and its fields, at any depth, to the
+ * `fields` options. Registering the same definition again changes nothing.
+ * @param {any} definition Component definition.
+ * @throws {TypeError} If the groups are invalid.
+ */
+const flattenAllFieldGroups = (definition) => {
+  flattenDefinitionFieldGroups(definition, '');
+
+  if (Array.isArray(definition.fields)) {
+    forEachNestedField(definition.fields, 'fields', (item, path, isType) => {
+      // Not an SEO or Image field, whose `fields` option is a list of properties
+      if (isType || PARENT_FIELD_TYPES.includes(item.widget)) {
+        flattenDefinitionFieldGroups(item, path);
+      }
+    });
+  }
+};
+
+/**
  * Assert that no field of a component has a function as its `default`, which would be stored as the
  * value of the field. Nested fields are checked as well.
  * @param {any[]} fields Fields.
- * @param {string} path Path of the fields in the definition.
  */
-const assertNoFunctionDefaults = (fields, path) => {
-  fields.filter(isObject).forEach((/** @type {any} */ field) => {
-    const fieldPath = `${path}.${field.name}`;
-
-    assertDefinition(
-      typeof field.default !== 'function',
-      `${fieldPath}.default`,
-      'a value, not a function',
-    );
-
-    if (Array.isArray(field.fields)) {
-      assertNoFunctionDefaults(field.fields, `${fieldPath}.fields`);
-    }
-
-    if (field.field) {
-      assertNoFunctionDefaults([field.field], `${fieldPath}.field`);
-    }
-
-    if (Array.isArray(field.types)) {
-      field.types.filter(isObject).forEach((/** @type {any} */ type) => {
-        if (Array.isArray(type.fields)) {
-          assertNoFunctionDefaults(type.fields, `${fieldPath}.types.${type.name}.fields`);
-        }
-      });
+const assertNoFunctionDefaults = (fields) => {
+  forEachNestedField(fields, 'fields', (item, path, isType) => {
+    if (!isType) {
+      assertDefinition(
+        typeof item.default !== 'function',
+        `${path}.default`,
+        'a value, not a function',
+      );
     }
   });
 };
@@ -138,8 +236,10 @@ const assertNoFunctionDefaults = (fields, path) => {
 const validateBlockDefinition = (definition) => {
   assertOptionalFunction(definition.toPreview, 'toPreview');
   assertOptionalFunction(definition.onInsert, 'onInsert');
+  // The groups are turned into fields first, so their fields are checked below like any others
+  flattenAllFieldGroups(definition);
   assertDefinition(Array.isArray(definition.fields), 'fields', 'an array');
-  assertNoFunctionDefaults(definition.fields, 'fields');
+  assertNoFunctionDefaults(definition.fields);
 
   if (isTagComponent(definition)) {
     validateTagDefinition(definition);
@@ -187,7 +287,9 @@ const validateBlockDefinition = (definition) => {
  * `htmlSelector`, `fromBlockHTML` and `toBlockHTML` must be given together, and `htmlSelector` must
  * be a valid CSS selector naming the element types it matches. An inline component must have
  * `toInline` as a function, `fromInline`, `onInsert` and `onEdit` must be functions if given, and
- * `trigger` must be a non-empty string if given. `delimiters`, if given, must be an object whose
+ * `trigger` must be a non-empty string if given. `field_groups`, on the definition or a List or
+ * Object field or variable type in it, can be given in place of `fields` with a list of groups,
+ * each with a unique `name` and a list of `fields`. `delimiters`, if given, must be an object whose
  * `open` and `close` are each a non-empty string or a RegExp, not the same string, and can’t be
  * used with `jsx`, `tag` or an inline `type`.
  * @see https://decapcms.org/docs/custom-widgets/#registereditorcomponent

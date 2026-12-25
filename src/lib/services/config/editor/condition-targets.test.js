@@ -245,3 +245,71 @@ describe('getConditionTargets() with fieldsets including themselves', () => {
     expect([...getConditionTargets(config, holder, note).keys()]).toEqual(['body']);
   });
 });
+
+describe('getConditionTargets() with field groups', () => {
+  test('takes the fields of the groups of a holder as one level', () => {
+    const self = { name: 'self' };
+
+    const holder = {
+      field_groups: [
+        {
+          name: 'main',
+          fields: [
+            { name: 'title' },
+            {
+              name: 'meta',
+              widget: 'object',
+              field_groups: [
+                { name: 'a', fields: [self] },
+                { name: 'b', fields: [{ name: 'other' }] },
+              ],
+            },
+            {
+              name: 'blocks',
+              widget: 'list',
+              types: [{ name: 't', field_groups: [{ name: 'a', fields: [{ name: 'x' }] }] }],
+            },
+          ],
+        },
+      ],
+    };
+
+    expect([...getConditionTargets({}, holder, self).keys()]).toEqual(['other', 'title', 'blocks']);
+  });
+
+  test('looks into the subfields of a grouped Object field', () => {
+    const self = { name: 'self' };
+
+    const holder = {
+      fields: [
+        self,
+        {
+          name: 'meta',
+          widget: 'object',
+          field_groups: [{ name: 'a', fields: [{ name: 'x' }] }],
+        },
+      ],
+    };
+
+    expect([...getConditionTargets({}, holder, self).keys()]).toEqual(['meta', 'meta.x']);
+  });
+
+  test('looks into the variable types with groups', () => {
+    const self = { name: 'self' };
+
+    const holder = {
+      fields: [
+        {
+          name: 'blocks',
+          widget: 'list',
+          types: [
+            { name: 't', field_groups: [{ name: 'a', fields: [{ name: 'y' }, self] }] },
+            { name: 'none' },
+          ],
+        },
+      ],
+    };
+
+    expect([...getConditionTargets({}, holder, self).keys()]).toEqual(['y']);
+  });
+});

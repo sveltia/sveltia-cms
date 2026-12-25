@@ -6,7 +6,7 @@
 
 import { isObject } from '@sveltia/utils/object';
 
-import { getTopFields } from '$lib/services/config/editor/field-tree';
+import { getTopFields, hasFieldGroups } from '$lib/services/config/editor/field-tree';
 import { resolveIncludes } from '$lib/services/config/editor/fieldsets';
 import { fitIncludedItem, isFieldsetInclude } from '$lib/services/config/fieldset-include';
 import { expandSeoField, isOrdinaryField } from '$lib/services/config/seo-fields';
@@ -93,13 +93,14 @@ const getSubFieldLists = (config, field) => {
     return [getFields(config, [field.field])];
   }
 
-  if (Array.isArray(fields)) {
-    return [getFields(config, fields)];
+  // The fields of field groups are a single level
+  if (Array.isArray(fields) || (hasFieldGroups(field) && !Array.isArray(types))) {
+    return [getFields(config, getTopFields(field))];
   }
 
   return resolveIncludes(config, types)
-    .filter((type) => isObject(type) && Array.isArray(type.fields))
-    .map((type) => getFields(config, type.fields));
+    .filter((type) => isObject(type) && (Array.isArray(type.fields) || hasFieldGroups(type)))
+    .map((type) => getFields(config, getTopFields(type)));
 };
 
 /**

@@ -62,8 +62,8 @@ export const addFieldset = (config, name, fields = []) => {
 
 /**
  * Call a function for each list of fields or variable types held by an object, at any depth, the
- * deepest first, so the function can change the list.
- * @param {any} holder Collection, file, field or variable type.
+ * deepest first, so the function can change the list. The fields of field groups are included.
+ * @param {any} holder Collection, file, field, variable type or field group.
  * @param {(list: any[], holder: Record<string, any>) => void} callback Function called with the
  * list and the object holding it.
  */
@@ -81,6 +81,10 @@ const forEachNestedList = (holder, callback) => {
   });
 
   forEachNestedList(holder.field, callback);
+
+  if (Array.isArray(holder.field_groups)) {
+    holder.field_groups.forEach((group) => forEachNestedList(group, callback));
+  }
 };
 
 /**
@@ -91,8 +95,11 @@ const forEachNestedList = (holder, callback) => {
  * @param {string} [skippedName] Name of a fieldset whose own lists are left out.
  */
 const forEachList = (config, callback, skippedName) => {
-  forEachFieldHolder(config, (holder) => {
-    forEachNestedList(holder, callback);
+  forEachFieldHolder(config, (holder, { isFieldGroup }) => {
+    // The groups are walked along with their holder
+    if (!isFieldGroup) {
+      forEachNestedList(holder, callback);
+    }
   });
 
   getFieldsetNames(config)
@@ -281,8 +288,15 @@ export const resolveIncludes = (config, list, path = []) =>
   });
 
 /**
+ * Check whether an item has subfields, listed or in field groups.
+ * @param {Record<string, any>} item Field or variable type.
+ * @returns {boolean} Result.
+ */
+const hasSubfields = (item) => Array.isArray(item.fields) || Array.isArray(item.field_groups);
+
+/**
  * Check whether an item can be a variable type once it’s in a fieldset, whose items are fields: an
- * Object field with subfields, or an include of a fieldset holding such fields.
+ * Object field with subfields or field groups, or an include of a fieldset holding such fields.
  * @param {Record<string, any>} config Configuration.
  * @param {any} item Item.
  * @param {string[]} [path] Names of the fieldsets being looked in.
@@ -290,7 +304,7 @@ export const resolveIncludes = (config, list, path = []) =>
  */
 const isTypeItem = (config, item, path = []) => {
   if (!isFieldsetInclude(item)) {
-    return item?.widget === 'object' && Array.isArray(item.fields);
+    return item?.widget === 'object' && hasSubfields(item);
   }
 
   const { include } = item;
@@ -335,7 +349,7 @@ export const getAvailableFieldsets = (
 
 /**
  * Get the items of a list of fields or variable types that can be moved to a fieldset. A variable
- * type has to have subfields, and no `description`, which a field can’t have.
+ * type has to have subfields or field groups, and no `description`, which a field can’t have.
  * @param {any} list List. Anything else is taken as an empty one.
  * @param {boolean} isType Whether the list holds variable types.
  * @returns {Record<string, any>[]} Items.
@@ -344,9 +358,7 @@ export const getExtractableItems = (list, isType) =>
   (Array.isArray(list) ? list : []).filter(
     (item) =>
       isObject(item) &&
-      (!isType ||
-        isFieldsetInclude(item) ||
-        (Array.isArray(item.fields) && !('description' in item))),
+      (!isType || isFieldsetInclude(item) || (hasSubfields(item) && !('description' in item))),
   );
 
 /**

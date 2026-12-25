@@ -1353,3 +1353,181 @@ describe('expandConfigFieldsets() and the configuration parser', () => {
     expect([...found.errors]).toEqual([]);
   });
 });
+
+describe('expandConfigFieldsets() with field groups', () => {
+  beforeEach(() => {
+    mockAddMessage.mockReset();
+  });
+
+  /**
+   * Make a field group.
+   * @param {string} name Name.
+   * @param {any[]} fields Fields.
+   * @param {Record<string, any>} [options] Other options.
+   * @returns {any} Group.
+   */
+  const group = (name, fields, options = {}) => ({ name, fields, ...options });
+
+  test('turns the groups of List and Object fields and variable types into `fields`', () => {
+    const fields = expandFields({}, [
+      {
+        name: 'o',
+        widget: 'object',
+        field_groups: [group('a', [{ name: 'x' }]), group('b', [{ name: 'y' }], { hidden: true })],
+      },
+      { name: 'l', widget: 'list', field_groups: [group('a', [{ name: 'x' }])] },
+      {
+        name: 't',
+        widget: 'list',
+        types: [{ name: 'hero', field_groups: [group('a', [{ name: 'x' }], { readonly: true })] }],
+      },
+      { name: 's', widget: 'list', field: { name: 'o', widget: 'object', field_groups: [] } },
+    ]);
+
+    expect(fields[0]).toEqual({
+      name: 'o',
+      widget: 'object',
+      fields: [
+        { name: 'x', _fieldGroup: 'a' },
+        { name: 'y', _fieldGroup: 'b', _fieldGroupHidden: true },
+      ],
+      _fieldGroups: [
+        { name: 'a', label: 'a', hidden: false, readonly: false },
+        { name: 'b', label: 'b', hidden: true, readonly: false },
+      ],
+    });
+    expect(fields[1].fields).toEqual([{ name: 'x', _fieldGroup: 'a' }]);
+    expect(fields[2].types[0].fields).toEqual([{ name: 'x', readonly: true, _fieldGroup: 'a' }]);
+    expect(fields[3].field).toEqual({
+      name: 'o',
+      widget: 'object',
+      fields: [],
+      _fieldGroups: [],
+    });
+    expect(mockAddMessage).not.toHaveBeenCalled();
+  });
+
+  test('leaves the `field_groups` option of other field types alone', () => {
+    const fields = expandFields({}, [
+      { name: 'seo', widget: 'seo', field_groups: [] },
+      { name: 'img', widget: 'image', field_groups: [] },
+    ]);
+
+    expect(fields).toEqual([
+      { name: 'seo', widget: 'seo', field_groups: [] },
+      { name: 'img', widget: 'image', field_groups: [] },
+    ]);
+  });
+
+  test('gives the items of an include in a group the group’s properties, at any depth', () => {
+    const fieldsets = {
+      inner: [{ name: 'c' }],
+      outer: [{ name: 'a' }, { include: 'inner' }, { name: 'o', widget: 'object', fields: [] }],
+    };
+
+    const fields = expandFields(fieldsets, [
+      {
+        name: 'o',
+        widget: 'object',
+        field_groups: [group('g', [{ include: 'outer' }], { hidden: true, readonly: true })],
+      },
+      { name: 'p', widget: 'object', fields: [{ include: 'outer' }] },
+    ]);
+
+    const props = { readonly: true, _fieldGroup: 'g', _fieldGroupHidden: true };
+
+    expect(fields[0].fields).toEqual([
+      { name: 'a', ...props },
+      { name: 'c', ...props },
+      { name: 'o', widget: 'object', fields: [], ...props },
+    ]);
+    // The fieldset is left as it is
+    expect(fields[1].fields).toEqual([
+      { name: 'a' },
+      { name: 'c' },
+      { name: 'o', widget: 'object', fields: [] },
+    ]);
+    expect(fieldsets.inner).toEqual([{ name: 'c' }]);
+  });
+
+  test('turns the groups of fields from a fieldset into `fields`, and expands their includes', () => {
+    const fieldsets = {
+      inner: [{ name: 'c' }],
+      outer: [
+        {
+          name: 'o',
+          widget: 'object',
+          field_groups: [group('g', [{ include: 'inner' }])],
+        },
+      ],
+    };
+
+    const fields = expandFields(fieldsets, [{ include: 'outer' }, { include: 'outer' }]);
+
+    expect(fields[0].fields).toEqual([{ name: 'c', _fieldGroup: 'g' }]);
+    expect(fields[1].fields).toEqual([{ name: 'c', _fieldGroup: 'g' }]);
+    expect(fieldsets.outer[0]).toHaveProperty('field_groups');
+  });
+
+  test('finds a fieldset that includes itself within a nested group', () => {
+    const fields = expandFields(
+      {
+        node: [
+          { name: 'title' },
+          {
+            name: 'child',
+            widget: 'object',
+            field_groups: [group('g', [{ include: 'node', max_depth: 2 }])],
+          },
+        ],
+      },
+      [{ include: 'node' }],
+    );
+
+    expect(mockAddMessage).not.toHaveBeenCalled();
+    expect(fields[1].fields.map((/** @type {any} */ { name }) => name)).toEqual(['title']);
+    expect(fields[1]._fieldGroups).toHaveLength(1);
+
+    // Without `max_depth`, it’s reported as circular
+    expandFields(
+      {
+        node: [
+          { name: 'child', widget: 'object', field_groups: [group('g', [{ include: 'node' }])] },
+        ],
+      },
+      [{ include: 'node' }],
+    );
+    expect(getMessages()[0][0]).toBe('circular_fieldset');
+  });
+
+  test('reports a problem with nested groups in the context of the field', () => {
+    expandFields({}, [
+      { name: 'l', widget: 'list', fields: [], field_groups: [group('a', [])] },
+      { name: 'o', widget: 'object', types: [{ name: 't', fields: [], field_groups: [] }] },
+    ]);
+
+    expect(getMessages()).toEqual([
+      ['field_groups_with_fields', undefined, 'l.*'],
+      ['field_groups_with_fields', undefined, 'o<t>'],
+    ]);
+  });
+
+  test('reports and throws nothing without collectors', () => {
+    /** @type {any} */
+    const config = {
+      collections: [
+        {
+          name: 'posts',
+          folder: 'posts',
+          fields: [
+            { name: 'o', widget: 'object', fields: [], field_groups: [group('a', [])] },
+            { name: 'p', widget: 'object', field_groups: [group('a', []), group('a', []), {}] },
+          ],
+        },
+      ],
+    };
+
+    expect(() => expandConfigFieldsets(config)).not.toThrow();
+    expect(config.collections[0].fields[1].fields).toEqual([]);
+  });
+});

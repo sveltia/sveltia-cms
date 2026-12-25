@@ -2,15 +2,24 @@
  * The `condition` field option applied to an entry draft. See `fields/condition.js`.
  */
 
+import { customComponentRegistry } from '$lib/services/api/registries';
 import {
   getFieldValueMapSnapshot,
   getValueMapSnapshot,
   getValueMapSnapshots,
 } from '$lib/services/contents/draft/value-map.svelte';
-import { getTopLevelKey } from '$lib/services/contents/entry/key-paths';
-import { isKeyPathHidden, removeHiddenValues } from '$lib/services/contents/fields/condition';
+import { getContentByPrefix, getTopLevelKey } from '$lib/services/contents/entry/key-paths';
+import {
+  getFieldNodes,
+  isKeyPathHidden,
+  removeHiddenValues,
+} from '$lib/services/contents/fields/condition';
 import { hasAnyCondition } from '$lib/services/contents/fields/condition-shape';
-import { isInHiddenFieldGroup } from '$lib/services/contents/fields/field-groups';
+import {
+  hasAnyHiddenGroup,
+  isInHiddenFieldGroup,
+} from '$lib/services/contents/fields/field-groups';
+import { getCustomComponentName } from '$lib/services/contents/fields/rich-text/components/definitions';
 import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
 import { getDraftSharedValues } from '$lib/services/contents/i18n/shared-values';
 
@@ -116,16 +125,91 @@ export const createHiddenFieldCheck = (draft, locale) => (keyPath) =>
   isDraftFieldHidden({ draft, locale, keyPath, reactive: true });
 
 /**
- * Check whether a field of an entry draft is in a hidden field group. A rich text editor component
- * value goes with the field holding the component.
- * @param {EntryDraft} draft Entry draft.
+ * Check whether a key path, within the given fields, leads through a field in a hidden group.
+ * @param {ConditionContext} context Context, whose `fields` the key path starts from.
  * @param {FieldKeyPath} keyPath Key path.
  * @returns {boolean} Result.
  */
-export const isDraftFieldInHiddenGroup = (draft, keyPath) => {
-  const name = getTopLevelKey(getOwnerKeyPath(keyPath));
+const isThroughHiddenGroup = (context, keyPath) =>
+  getFieldNodes(context, keyPath).some(({ field }) => isInHiddenFieldGroup(field));
 
-  return isInHiddenFieldGroup(draft.fields?.find((field) => field.name === name));
+/**
+ * Check whether a rich text editor component value is in a hidden group of the component, or of a
+ * component holding it, e.g. `body:c12:text:c34:alt` is in the `text` field of the component
+ * `body:c12:`, and in the `alt` field of the one nested in it.
+ * @param {EntryDraft} draft Entry draft.
+ * @param {InternalLocaleCode} locale Locale.
+ * @param {FieldKeyPath} keyPath Key path with component prefixes.
+ * @returns {boolean} Result.
+ */
+const isInHiddenComponentGroup = (draft, locale, keyPath) => {
+  const segments = keyPath.split(':');
+  const valueMap = draft.extraValues?.[locale] ?? {};
+
+  // The segments after the key path of the field holding the component are pairs of an instance ID
+  // and a key path within the component
+  return segments.some((_segment, index) => {
+    if (index < 2 || index % 2) {
+      return false;
+    }
+
+    const prefix = `${segments.slice(0, index).join(':')}:`;
+    const name = getCustomComponentName(valueMap[`${prefix}__sc_component_name`]);
+    const { fields } = /** @type {any} */ (name ? customComponentRegistry.get(name) : {});
+
+    return (
+      hasAnyHiddenGroup(fields) &&
+      isThroughHiddenGroup(
+        {
+          fields,
+          // eslint-disable-next-line jsdoc/require-jsdoc
+          read: () => getContentByPrefix(valueMap, prefix),
+        },
+        segments[index],
+      )
+    );
+  });
+};
+
+/**
+ * Check whether a field of an entry draft, or a field holding it, is in a hidden field group. A
+ * rich text editor component value is checked against the fields of the component as well as the
+ * field holding the component.
+ * @param {EntryDraft} draft Entry draft.
+ * @param {FieldKeyPath} keyPath Key path.
+ * @param {Partial<Omit<Parameters<typeof getDraftConditionContext>[0], 'draft'>>} [options] Where
+ * to read the variable types of the ancestors from. See {@link getDraftConditionContext}. `locale`
+ * defaults to the default locale.
+ * @returns {boolean} Result.
+ */
+export const isDraftFieldInHiddenGroup = (draft, keyPath, options = {}) => {
+  const { locale = draft.defaultLocale, valueMap, ...args } = options;
+  const ownerKeyPath = getOwnerKeyPath(keyPath);
+  const isComponentValue = ownerKeyPath !== keyPath;
+
+  if (isComponentValue && isInHiddenComponentGroup(draft, locale, keyPath)) {
+    return true;
+  }
+
+  if (!hasAnyHiddenGroup(draft.fields)) {
+    return false;
+  }
+
+  // A top-level field has no ancestors to follow
+  if (ownerKeyPath === getTopLevelKey(ownerKeyPath)) {
+    return isInHiddenFieldGroup(draft.fields.find((field) => field.name === ownerKeyPath));
+  }
+
+  return isThroughHiddenGroup(
+    getDraftConditionContext({
+      ...args,
+      draft,
+      locale,
+      // The values of an editor component don’t hold the ones of the entry
+      valueMap: isComponentValue ? undefined : valueMap,
+    }),
+    ownerKeyPath,
+  );
 };
 
 /**
@@ -138,7 +222,7 @@ export const isDraftFieldInHiddenGroup = (draft, keyPath) => {
  * @returns {boolean} Result.
  */
 export const isDraftFieldShown = (args) =>
-  !isDraftFieldInHiddenGroup(args.draft, args.keyPath) && !isDraftFieldHidden(args);
+  !isDraftFieldInHiddenGroup(args.draft, args.keyPath, args) && !isDraftFieldHidden(args);
 
 /**
  * Get the values of a locale of an entry draft without those of hidden fields, so that anything

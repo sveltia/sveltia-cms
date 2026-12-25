@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 
-import { flattenConfigFieldGroups, flattenFieldGroups } from './field-groups';
+import { flattenConfigFieldGroups, flattenFieldGroups, getIncludeGroupProps } from './field-groups';
 
 const { mockAddMessage } = vi.hoisted(() => ({ mockAddMessage: vi.fn() }));
 
@@ -225,5 +225,20 @@ describe('flattenConfigFieldGroups()', () => {
     expect(posts.index_file._fieldGroups).toHaveLength(1);
     expect(config.singletons[0].fields).toEqual([]);
     expect(config.singletons[0]._fieldGroups).toHaveLength(1);
+  });
+});
+
+describe('getIncludeGroupProps()', () => {
+  test('gets the properties an include in a group has been marked with', () => {
+    expect(getIncludeGroupProps({ include: 'a' })).toBeUndefined();
+    expect(getIncludeGroupProps({ include: 'a', _fieldGroup: 'g' })).toEqual({ _fieldGroup: 'g' });
+    expect(
+      getIncludeGroupProps({
+        include: 'a',
+        readonly: true,
+        _fieldGroup: 'g',
+        _fieldGroupHidden: true,
+      }),
+    ).toEqual({ readonly: true, _fieldGroup: 'g', _fieldGroupHidden: true });
   });
 });

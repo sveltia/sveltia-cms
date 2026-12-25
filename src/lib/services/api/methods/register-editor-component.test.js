@@ -552,3 +552,85 @@ describe('CMS.registerEditorComponent()', () => {
     });
   });
 });
+
+describe('CMS.registerEditorComponent() with field groups', () => {
+  const definition = { id: 'grouped', pattern: /x/, toBlock: () => '' };
+  /**
+   * Make a field group.
+   * @param {string} name Name.
+   * @param {any[]} fields Fields.
+   * @param {Record<string, any>} [options] Other options.
+   * @returns {any} Group.
+   */
+  const group = (name, fields, options = {}) => ({ name, fields, ...options });
+
+  test('turns the groups into `fields`, at any depth, and can be registered again', () => {
+    const def = /** @type {any} */ ({
+      ...definition,
+      field_groups: [
+        group('main', [
+          { name: 'o', widget: 'object', field_groups: [group('a', [{ name: 'x' }])] },
+          {
+            name: 'l',
+            widget: 'list',
+            field: { name: 'o', widget: 'object', field_groups: [group('b', [])] },
+          },
+          {
+            name: 't',
+            widget: 'list',
+            types: [{ name: 'hero', field_groups: [group('c', [{ name: 'y' }])] }],
+          },
+          { name: 'seo', widget: 'seo' },
+        ]),
+        group('hidden', [{ name: 'z' }], { hidden: true, readonly: true }),
+      ],
+    });
+
+    registerEditorComponent(def);
+    registerEditorComponent(def);
+
+    expect(def).not.toHaveProperty('field_groups');
+    expect(def._fieldGroups.map((/** @type {any} */ { name }) => name)).toEqual(['main', 'hidden']);
+    expect(def.fields.at(-1)).toEqual({
+      name: 'z',
+      readonly: true,
+      _fieldGroup: 'hidden',
+      _fieldGroupHidden: true,
+    });
+    expect(def.fields[0].fields).toEqual([{ name: 'x', _fieldGroup: 'a' }]);
+    expect(def.fields[0]._fieldGroups).toHaveLength(1);
+    expect(def.fields[1].field.fields).toEqual([]);
+    expect(def.fields[2].types[0].fields).toEqual([{ name: 'y', _fieldGroup: 'c' }]);
+    expect(def.fields[3]).toMatchObject({ widget: 'object', _fieldGroup: 'main' });
+  });
+
+  test('checks the default values of the fields in groups', () => {
+    expect(() =>
+      registerEditorComponent(
+        /** @type {any} */ ({
+          ...definition,
+          field_groups: [group('a', [{ name: 'x', default: () => '' }])],
+        }),
+      ),
+    ).toThrow('definition.fields.x.default');
+  });
+
+  test.each([
+    ['not a list', { field_groups: {} }, 'definition.field_groups` must be an array'],
+    ['not an object', { field_groups: [null] }, 'definition.field_groups.0` must be an object'],
+    ['without a name', { field_groups: [{ fields: [] }] }, 'field_groups.0.name`'],
+    ['with an invalid name', { field_groups: [group('a.b', [])] }, 'field_groups.0.name`'],
+    ['with a duplicate name', { field_groups: [group('a', []), group('a', [])] }, 'unique'],
+    ['without fields', { field_groups: [{ name: 'a' }] }, 'field_groups.0.fields` must be'],
+    ['along with `fields`', { fields: [], field_groups: [] }, 'can’t be used together'],
+    [
+      'in a nested field',
+      { fields: [{ name: 'o', widget: 'object', field_groups: 1 }] },
+      'definition.fields.o.field_groups` must be an array',
+    ],
+  ])('rejects groups %s', (_label, options, message) => {
+    expect(() =>
+      registerEditorComponent(/** @type {any} */ ({ ...definition, ...options })),
+    ).toThrow(message);
+  });
+});

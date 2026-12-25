@@ -69,6 +69,7 @@ export const createCustomNodeClass = (componentDef) => {
     summary,
     thumbnail,
     fields,
+    _fieldGroups: fieldGroups,
     toBlock,
     toPreview,
     htmlSelector,
@@ -430,6 +431,7 @@ export const createCustomNodeClass = (componentDef) => {
             summary,
             thumbnail,
             fields,
+            fieldGroups,
             values: this.__props,
             // A field-based component inserted from the toolbar with the `onInsert` option starts
             // with the values the function returns for the selected content it has replaced

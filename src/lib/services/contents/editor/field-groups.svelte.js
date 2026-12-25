@@ -1,6 +1,10 @@
 import { getFieldHolder } from '$lib/services/contents/collection/entries/field-holder';
 import { getTopLevelKey } from '$lib/services/contents/entry/key-paths';
-import { getShownFields } from '$lib/services/contents/fields/field-groups';
+import {
+  getFieldsInGroup,
+  getShownFieldGroups,
+  getShownFields,
+} from '$lib/services/contents/fields/field-groups';
 
 /**
  * @import {
@@ -48,15 +52,11 @@ export const getFieldGroups = (draft) => {
     return [];
   }
 
-  const { _fieldGroups: groups = [] } = /** @type {{ _fieldGroups?: FieldGroupInfo[] }} */ (
+  const { _fieldGroups: groups } = /** @type {{ _fieldGroups?: FieldGroupInfo[] }} */ (
     getFieldHolder(draft)
   );
 
-  const groupNames = getShownFields(draft.fields).map(
-    (field) => /** @type {FieldGroupMemberProps} */ (field)._fieldGroup,
-  );
-
-  return groups.filter(({ hidden, name }) => !hidden && groupNames.includes(name));
+  return getShownFieldGroups(draft.fields, groups);
 };
 
 /**
@@ -90,10 +90,7 @@ export const selectFieldGroup = (draft, name) => {
  * @param {string} name Group name.
  * @returns {Field[]} Fields. Empty for a hidden group, whose fields are never shown.
  */
-export const getGroupFields = (draft, name) =>
-  getShownFields(draft?.fields ?? []).filter(
-    (field) => /** @type {FieldGroupMemberProps} */ (field)._fieldGroup === name,
-  );
+export const getGroupFields = (draft, name) => getFieldsInGroup(draft?.fields ?? [], name);
 
 /**
  * Get the fields shown for a draft: those of the selected field group, or all of them if the fields
@@ -123,7 +120,8 @@ export const getFieldGroupOf = (draft, keyPath) => {
     return groups[0];
   }
 
-  const name = getTopLevelKey(keyPath);
+  // A rich text editor component value, e.g. `body:c12:image`, goes with the field holding it
+  const [name] = getTopLevelKey(keyPath).split(':');
 
   const field = /** @type {(Field & FieldGroupMemberProps) | undefined} */ (
     draft?.fields.find((item) => item.name === name)

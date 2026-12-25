@@ -866,6 +866,8 @@
  * @property {string} [summary] Template of a label to be displayed on a collapsed object.
  * @property {FieldListItem[]} [fields] Set of subfields. This option can be omitted; in that case,
  * only the `type` property will be saved.
+ * @property {FieldGroup[]} [field_groups] Set of field groups, each shown as a tab in the editor,
+ * to be used in place of the `fields` option.
  * @see https://decapcms.org/docs/variable-type-widgets/
  * @see https://sveltiacms.app/docs/fields/list#variable-type
  */
@@ -1432,19 +1434,33 @@
  */
 
 /**
+ * Properties for a List field with field groups.
+ * @typedef {object} ListFieldFieldGroupsProps
+ * @property {FieldGroup[]} field_groups Set of field groups, each shown as a tab in every list
+ * item, to be used in place of the `fields` option.
+ */
+
+/**
+ * List field definition with field groups.
+ * @typedef {ComplexListFieldProps & ListFieldFieldGroupsProps & MapListFieldProps}
+ * ListFieldWithFieldGroups
+ */
+
+/**
  * List field definition with variable types.
  * @typedef {ComplexListFieldProps & VariableFieldProps & MapListFieldProps} ListFieldWithTypes
  */
 
 /**
  * List field definition with complex items.
- * @typedef {ListFieldWithSubField | ListFieldWithSubFields | ListFieldWithTypes} ComplexListField
+ * @typedef {ListFieldWithSubField | ListFieldWithSubFields | ListFieldWithFieldGroups |
+ * ListFieldWithTypes} ComplexListField
  */
 
 /**
  * List field definition.
- * @typedef {SimpleListField | ListFieldWithSubField | ListFieldWithSubFields | ListFieldWithTypes}
- * ListField
+ * @typedef {SimpleListField | ListFieldWithSubField | ListFieldWithSubFields |
+ * ListFieldWithFieldGroups | ListFieldWithTypes} ListField
  */
 
 // Note: the `typedef` above cannot be `SimpleListField | ComplexListField` because it’s not
@@ -1749,13 +1765,26 @@
  */
 
 /**
+ * Properties for an Object field with field groups.
+ * @typedef {object} ObjectFieldFieldGroupsProps
+ * @property {FieldGroup[]} field_groups Set of field groups, each shown as a tab in the object, to
+ * be used in place of the `fields` option.
+ */
+
+/**
+ * Object field definition with field groups.
+ * @typedef {ComplexObjectFieldProps & ObjectFieldFieldGroupsProps} ObjectFieldWithFieldGroups
+ */
+
+/**
  * Object field definition with variable types.
  * @typedef {ComplexObjectFieldProps & VariableFieldProps} ObjectFieldWithTypes
  */
 
 /**
  * Object field definition.
- * @typedef {ObjectFieldWithSubFields | ObjectFieldWithTypes} ObjectField
+ * @typedef {ObjectFieldWithSubFields | ObjectFieldWithFieldGroups | ObjectFieldWithTypes}
+ * ObjectField
  */
 
 /**
@@ -2135,9 +2164,11 @@
  */
 
 /**
- * Group of fields, shown as a tab in the entry editor. The fields of every group are saved
- * together, as if they were listed in the `fields` option, so their names must be unique across the
- * groups.
+ * Group of fields, shown as a tab in the entry editor. It can be used with the `field_groups`
+ * option of a collection, a collection file, a singleton, an index file, a List or Object field, a
+ * variable type or an editor component, in place of the `fields` option. The fields of every group
+ * are saved together, as if they were listed in the `fields` option, so their names must be unique
+ * across the groups. A group can’t hold groups of its own.
  * @typedef {object} FieldGroup
  * @property {string} name Unique identifier for the group among its sibling groups.
  * @property {string} [label] Label to be displayed in the editor UI. Default: `name` option value.
@@ -3859,7 +3890,10 @@
  * `mobile.src`. The placeholder shows the thumbnail along with the summary, or only the thumbnail
  * if the summary and String/Text field values are empty. The label is shown instead if the image
  * fails to load. Default: none.
- * @property {Field[]} fields Set of fields to be displayed in the component.
+ * @property {Field[]} fields Set of fields to be displayed in the component. Either this or the
+ * `field_groups` option is required.
+ * @property {FieldGroup[]} [field_groups] Set of field groups, each shown as a tab in the
+ * component, to be used in place of the `fields` option.
  * @property {RegExp} pattern Regular expression to search a block from Markdown document. The
  * component is treated as a block if the pattern has the `m` or `s` flag, or contains `[\s\S]`;
  * otherwise it’s an inline component that matches text within a paragraph. The `g` flag is

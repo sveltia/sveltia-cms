@@ -10,6 +10,7 @@ import {
   updateListFieldForLocales as _updateListFieldForLocales,
   getItemList,
   moveListExpanderStates,
+  moveListFieldGroupSelections,
   updateObject,
 } from './list';
 
@@ -821,6 +822,52 @@ describe('draft/update/list', () => {
       expect(moveListExpanderStates({ 'tags#': true }, 'tags', [0, 1])).toEqual({
         'tags#': true,
       });
+    });
+  });
+
+  describe('moveListFieldGroupSelections', () => {
+    const a = { '': 'a' };
+    const b = { '': 'b' };
+    const c = { '': 'c' };
+
+    const selections = {
+      'tags.0': a,
+      'tags.0.details': b,
+      'tags.1.body:c1:': c,
+      other: c,
+    };
+
+    it('should move the selections with the items, keeping those of components', () => {
+      expect(moveListFieldGroupSelections(selections, 'tags', [1, 0])).toEqual({
+        'tags.1': a,
+        'tags.1.details': b,
+        'tags.1.body:c1:': c,
+        other: c,
+      });
+    });
+
+    it('should leave a new item without a selection', () => {
+      expect(moveListFieldGroupSelections(selections, 'tags', [true, 0])).toEqual({
+        'tags.1': a,
+        'tags.1.details': b,
+        'tags.1.body:c1:': c,
+        other: c,
+      });
+      expect(moveListFieldGroupSelections({ 'tags.0': a }, 'tags', [true])).toEqual({});
+    });
+
+    it('should follow the items when the list is updated', () => {
+      mockEntryDraft.fieldGroupSelections = { 'tags.0': a };
+      updateListField({
+        locale: 'en',
+        keyPath: 'tags',
+        manipulate: ({ valueList, expanderStateList }) => {
+          valueList.reverse();
+          expanderStateList.reverse();
+        },
+      });
+
+      expect(mockEntryDraft.fieldGroupSelections).toEqual({ 'tags.2': a });
     });
   });
 });

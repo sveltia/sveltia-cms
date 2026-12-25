@@ -7,12 +7,14 @@ import { isObject } from '@sveltia/utils/object';
 
 import { getCollectionLabel } from '$lib/services/contents/collection';
 import { getCollectionFileLabel } from '$lib/services/contents/collection/files';
-import { getVisibleValues } from '$lib/services/contents/draft/conditions';
+import {
+  getVisibleValues,
+  isDraftFieldInHiddenGroup,
+} from '$lib/services/contents/draft/conditions';
 import { EDITS_LANGUAGE } from '$lib/services/contents/editor/assistant/answer';
 import { replaceFileURLs } from '$lib/services/contents/editor/assistant/files';
 import { EDITABLE_FIELD_TYPES } from '$lib/services/contents/editor/assistant/values';
 import { isFieldMultiple, isFieldRequired } from '$lib/services/contents/entry/fields';
-import { getTopLevelKey } from '$lib/services/contents/entry/key-paths';
 import { getShownFields, isInHiddenFieldGroup } from '$lib/services/contents/fields/field-groups';
 import { isInternalPropKey } from '$lib/services/contents/fields/internal-props';
 import { forEachSubFieldConfig } from '$lib/services/contents/fields/list/subfields';
@@ -128,6 +130,10 @@ const describeField = ({ field, keyPath, locale, i18nEnabled, depth, lines }) =>
     field,
     keyPath,
     (subField, subKeyPath) => {
+      if (isInHiddenFieldGroup(subField)) {
+        return;
+      }
+
       describeField({
         field: subField,
         keyPath: subKeyPath,
@@ -164,7 +170,9 @@ const getDescribedDepth = (fields) => {
     level.some((field) => {
       // The key path doesn’t matter here
       forEachSubFieldConfig(field, '', (subField) => {
-        subFields.push(subField);
+        if (!isInHiddenFieldGroup(subField)) {
+          subFields.push(subField);
+        }
       });
 
       return subFields.length > room;
@@ -223,7 +231,6 @@ export const describeFields = ({ fields, locale, i18nEnabled }) => {
 export const getEntryValues = (draft, locale) => {
   /** @type {FieldKeyPath[]} */
   const truncatedKeyPaths = [];
-  const hiddenFieldNames = draft.fields.filter(isInHiddenFieldGroup).map(({ name }) => name);
   let remaining = MAX_VALUES_LENGTH;
 
   const values = Object.fromEntries(
@@ -231,8 +238,8 @@ export const getEntryValues = (draft, locale) => {
     Object.entries(getVisibleValues(draft, locale, getSnapshot(draft.currentValues[locale] ?? {})))
       .filter(
         ([keyPath]) =>
-          !hiddenFieldNames.includes(getTopLevelKey(keyPath)) &&
-          !keyPath.split('.').some(isInternalPropKey),
+          !keyPath.split('.').some(isInternalPropKey) &&
+          !isDraftFieldInHiddenGroup(draft, keyPath, { locale }),
       )
       .map(([keyPath, value]) => {
         if (typeof value !== 'string') {

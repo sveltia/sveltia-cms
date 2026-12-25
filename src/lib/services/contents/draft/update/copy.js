@@ -267,7 +267,7 @@ export const getCopyingFieldMap = ({ draft, options }) => {
           // it belongs to is translatable
           !isFieldTranslatable(owner?.field.i18n) ||
           // The user can’t see a field in a hidden field group, so wouldn’t know it has changed
-          isDraftFieldInHiddenGroup(draft, _keyPath) ||
+          isDraftFieldInHiddenGroup(draft, _keyPath, { locale: sourceLanguage }) ||
           typeof value !== 'string' ||
           !value ||
           ![...TEXT_FIELD_TYPES, 'list'].includes(fieldType) ||

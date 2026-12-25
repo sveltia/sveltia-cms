@@ -8,6 +8,7 @@
 
   import AddFieldButton from '$lib/components/contents/details/editor/add-field-button.svelte';
   import FieldEditor from '$lib/components/contents/details/editor/field-editor.svelte';
+  import { getFieldEditorContext } from '$lib/services/contents/editor/field-context';
   import { isOnDemandField } from '$lib/services/contents/fields/on-demand';
 
   /**
@@ -29,6 +30,8 @@
    * @property {FieldListItem[]} fields Fields of the list.
    */
 
+  const context = getFieldEditorContext();
+
   /** @type {Props} */
   let { locale, fields } = $props();
 </script>
@@ -36,7 +39,7 @@
 {#each fields as field (field.fieldConfig.name)}
   <!-- A field with the `on_demand` option is rendered right away, as it takes up no space while
     hidden, and is focused as soon as it’s added -->
-  <VisibilityObserver eager={isOnDemandField(field.fieldConfig)}>
+  <VisibilityObserver eager={context.eagerFields || isOnDemandField(field.fieldConfig)}>
     <FieldEditor {...field} {locale} hasAddFieldMenu />
   </VisibilityObserver>
 {/each}

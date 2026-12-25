@@ -3,6 +3,7 @@ import { awaitCustomFieldValidations } from '$lib/services/contents/draft/valida
 import { ENTRY_KEY } from '$lib/services/contents/draft/validate/validity';
 import { revealInvalidFieldGroup } from '$lib/services/contents/editor/field-groups.svelte';
 import { expandInvalidFields } from '$lib/services/contents/editor/fields';
+import { revealInvalidNestedFieldGroups } from '$lib/services/contents/editor/nested-field-groups';
 import { awaitPendingFieldUpdates } from '$lib/services/contents/editor/pending';
 
 /**
@@ -16,7 +17,7 @@ import { awaitPendingFieldUpdates } from '$lib/services/contents/editor/pending'
 /**
  * Validate the given draft, update the validity for all the fields in it, and expand the invalid
  * fields so the errors are visible. If the fields are grouped, and the selected group has no error,
- * the first group with one is selected.
+ * the first group with one is selected, in the entry and in every object, list item and component.
  * @param {object} args Arguments.
  * @param {EntryDraft} args.draft Draft to validate.
  * @param {boolean} [args.enforceRequired] Whether an empty required field makes the entry invalid.
@@ -30,6 +31,7 @@ export const revealInvalidFields = async ({ draft, enforceRequired = true }) => 
 
   expandInvalidFields({ draft });
   revealInvalidFieldGroup(draft);
+  revealInvalidNestedFieldGroups(draft);
 
   return false;
 };

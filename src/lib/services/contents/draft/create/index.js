@@ -37,6 +37,7 @@ import { isPendingDeletion } from '$lib/services/workflow';
  * @import { EntryDraftState } from '$lib/services/contents/draft/state.svelte';
  * @import {
  * EntryDraft,
+ * FieldGroupSelectionMap,
  * InternalCollection,
  * InternalCollectionFile,
  * InternalEntryCollection,
@@ -185,6 +186,8 @@ export const getOriginalPath = ({ collection, originalEntry, initialPath }) => {
  * containing field values in rich text editor components. Can be set when resetting an entry draft.
  * @param {LocaleExpanderMap} [args.expanderStates] Expander UI state. Can be set when resetting an
  * entry draft.
+ * @param {FieldGroupSelectionMap} [args.fieldGroupSelections] Field groups selected in objects,
+ * list items and components. Can be set when resetting an entry draft.
  * @param {string} [args.initialPath] Folder for a new entry in a collection with the `meta.path`
  * option enabled, passed through the `path` URL parameter.
  * @param {string} [args.initialSlug] Slug for a new entry, passed through the `_slug` URL
@@ -209,6 +212,7 @@ export const buildDraft = ({
   dynamicValues,
   extraValues,
   expanderStates,
+  fieldGroupSelections,
   initialPath,
   initialSlug,
   templateId,
@@ -367,6 +371,7 @@ export const buildDraft = ({
       validationMessages: Object.fromEntries(allLocales.map((locale) => [locale, {}])),
       // Any locale-agnostic view states will be put under the `_` key
       expanderStates: expanderStates ?? { _: {} },
+      fieldGroupSelections: fieldGroupSelections ?? {},
       slugEditor,
       interacted: false,
       pendingEntries: [],
@@ -406,6 +411,7 @@ export const buildDraft = ({
  * containing field values in rich text editor components. Can be set when resetting an entry draft.
  * @param {LocaleExpanderMap} [args.expanderStates] Expander UI state. Can be set when resetting an
  * entry draft.
+ * @param {FieldGroupSelectionMap} [args.fieldGroupSelections] See {@link buildDraft}.
  * @param {string} [args.initialPath] Folder for a new entry in a collection with the `meta.path`
  * option enabled, passed through the `path` URL parameter.
  * @param {string} [args.initialSlug] Slug for a new entry, passed through the `_slug` URL
@@ -461,7 +467,7 @@ export const createDraft = ({ entryDraft, restoreConfirmed, ...args }) => {
  * @returns {EntryDraft} Created draft.
  */
 export const recreateDraft = ({ entryDraft, draft, originalEntry, extraValues }) => {
-  const { collection, collectionFile, expanderStates, prefilled } = draft;
+  const { collection, collectionFile, expanderStates, fieldGroupSelections, prefilled } = draft;
 
   return createDraft({
     entryDraft,
@@ -470,6 +476,7 @@ export const recreateDraft = ({ entryDraft, draft, originalEntry, extraValues })
     originalEntry,
     extraValues,
     expanderStates,
+    fieldGroupSelections,
     prefilled,
   });
 };

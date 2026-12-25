@@ -31,6 +31,7 @@
   import { isExpanded } from '$lib/services/contents/editor/fields';
   import { getMemoizedSubtree } from '$lib/services/contents/entry/subtree';
   import { getCustomFieldSummary } from '$lib/services/contents/fields/custom/preview';
+  import { getShownFields } from '$lib/services/contents/fields/field-groups';
   import { isExpandedImageField } from '$lib/services/contents/fields/image/properties';
   import {
     createListActions,
@@ -61,6 +62,7 @@
    * @import { SubtreeMemo } from '$lib/services/contents/entry/subtree';
    * @import {
    * FieldEditorProps,
+   * FieldGroupInfo,
    * FlattenedEntryContent,
    * MediaFieldSource,
    * } from '$lib/types/private';
@@ -83,7 +85,8 @@
 
   const entryDraft = getEntryDraftContext();
 
-  const { valueStoreKey = 'currentValues', parentComponentNames = [] } = getFieldEditorContext();
+  const editorContext = getFieldEditorContext();
+  const { valueStoreKey = 'currentValues', parentComponentNames = [] } = editorContext;
   const componentName = parentComponentNames.at(-1);
 
   /** @type {FieldEditorProps & Props} */
@@ -147,6 +150,17 @@
       summary,
       type,
     });
+
+  /**
+   * Get the field groups of an item: those of its variable type if the list has them, or else those
+   * of the list.
+   * @param {object} [typeConfig] Variable type of the item.
+   * @returns {FieldGroupInfo[] | undefined} Groups.
+   */
+  const getItemFieldGroups = (typeConfig) =>
+    /** @type {{ _fieldGroups?: FieldGroupInfo[] } | undefined} */ (
+      hasVariableTypes ? typeConfig : fieldConfig
+    )?._fieldGroups;
 
   /* v8 ignore start -- the editor is only rendered while the draft is there */
   const isIndexFile = $derived(!!entryDraft.current?.isIndexFile);
@@ -460,7 +474,9 @@
       <div role="none" class="item-wrapper" animate:flip={{ duration: 200 }}>
         <!-- The items removed from this position are shown before the item now there -->
         {@render removedItemNotices(displayIndex)}
-        <VisibilityObserver eager={index === listActions.addedItemIndex}>
+        <VisibilityObserver
+          eager={editorContext.eagerFields || index === listActions.addedItemIndex}
+        >
           {const itemKeyPath = $derived(`${keyPath}.${index}`)}
           {const type = $derived(hasVariableTypes ? item[typeKey] : undefined)}
           {const { typeConfig, unknownType, subFields, summaryTemplate } = $derived(
@@ -493,7 +509,7 @@
               position={singleItem ? undefined : displayIndex + 1}
               controlId="list-{fieldId}-item-{index}-body"
               {expanded}
-              expandable={subFields.length > 0}
+              expandable={getShownFields(subFields).length > 0}
               toggleExpanded={() => updateExpanderStates({ [itemKeyPath]: !expanded })}
             >
               {#snippet centerContent()}
@@ -574,6 +590,9 @@
                 {unknownType}
                 {typeConfig}
                 {readonly}
+                fieldGroups={getItemFieldGroups(typeConfig)}
+                groupsKey={itemKeyPath}
+                groupsType={type}
                 getSummary={() => _formatSummary(index, summaryTemplate, getItemValueMap(index))}
                 getThumbnail={() => getThumbnail(index, type)}
                 summaryContent={customSummary ? customSummaryContent : undefined}

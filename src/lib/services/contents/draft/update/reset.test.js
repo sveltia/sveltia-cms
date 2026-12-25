@@ -332,6 +332,27 @@ describe('Test resetField()', () => {
   });
 });
 
+describe('Test resetField() with a hidden field group', () => {
+  const field = /** @type {Field} */ ({
+    name: 'author',
+    widget: 'object',
+    fields: [
+      { name: 'name', widget: 'string', default: 'Anonymous' },
+      { name: 'secret', widget: 'string', default: 'x', _fieldGroupHidden: true },
+    ],
+  });
+
+  test('should keep the values of the hidden subfields', () => {
+    const draft = createDraft({ en: { 'author.name': 'Melvin', 'author.secret': 'keep' } });
+
+    resetField({ draft, fieldConfig: field, keyPath: 'author', locale: 'en' });
+    expect(draft.currentValues.en).toEqual({ 'author.name': '', 'author.secret': 'keep' });
+
+    resetField({ draft, fieldConfig: field, keyPath: 'author', locale: 'en', action: 'restore' });
+    expect(draft.currentValues.en).toEqual({ 'author.name': 'Anonymous', 'author.secret': 'keep' });
+  });
+});
+
 describe('Test canResetField()', () => {
   test('should tell whether the field holds anything to clear', () => {
     const draft = createDraft({});

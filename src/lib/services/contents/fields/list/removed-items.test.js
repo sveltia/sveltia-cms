@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest';
 import {
   addRemovedItem,
   dropRestoredItem,
+  getItemFieldGroupSelections,
   getNestedExpanderStates,
   shiftRemovedItems,
 } from './removed-items';
@@ -111,5 +112,25 @@ describe('Test getNestedExpanderStates()', () => {
       ['.details#', false],
       ['.books.0', true],
     ]);
+  });
+});
+
+describe('Test getItemFieldGroupSelections()', () => {
+  test('gets the selections of the item and those nested in it, except of components', () => {
+    const selections = {
+      'a.1': { '': 'x' },
+      'a.1.sub': { '': 'y' },
+      'a.1.list.0': { '': 'z' },
+      'a.1.body:c1:': { '': 'w' },
+      'a.10': { '': 'v' },
+      'a.0': { '': 'u' },
+    };
+
+    expect(getItemFieldGroupSelections(selections, 'a', 1)).toEqual([
+      ['', { '': 'x' }],
+      ['.sub', { '': 'y' }],
+      ['.list.0', { '': 'z' }],
+    ]);
+    expect(getItemFieldGroupSelections(undefined, 'a', 1)).toEqual([]);
   });
 });

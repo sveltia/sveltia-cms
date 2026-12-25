@@ -30,6 +30,7 @@
     syncExpanderStates,
   } from '$lib/services/contents/editor/fields';
   import { getKeysByPrefix } from '$lib/services/contents/entry/key-paths';
+  import { getShownFields } from '$lib/services/contents/fields/field-groups';
   import {
     formatSummary,
     getTypedSubKeyPath,
@@ -45,6 +46,7 @@
    * @import {
    * EntryDraft,
    * FieldEditorProps,
+   * FieldGroupInfo,
    * InternalLocaleCode,
    * MediaFieldSource,
    * RemovedObjectValues,
@@ -136,6 +138,12 @@
   /* v8 ignore stop */
   const { typeConfig, unknownType, subFields, summaryTemplate } = $derived(
     resolveVariableType({ types: hasVariableTypes ? types : undefined, fields, summary, type }),
+  );
+  // The groups of the value are those of its variable type, if it has one
+  const { _fieldGroups: fieldGroups } = $derived(
+    /** @type {{ _fieldGroups?: FieldGroupInfo[] }} */ (
+      (hasVariableTypes ? typeConfig : fieldConfig) ?? {}
+    ),
   );
   // An unknown type is labelled with its name
   const typeLabel = $derived(typeConfig ? getFieldLabel({ config: typeConfig, locale }) : type);
@@ -339,7 +347,7 @@
         label={hasVariableTypes ? typeLabel : ''}
         controlId="object-{fieldId}-item-list"
         expanded={parentExpanded}
-        expandable={subFields.length > 0}
+        expandable={getShownFields(subFields).length > 0}
         toggleExpanded={() =>
           syncExpanderStates({
             draft: /** @type {EntryDraft} */ (entryDraft.current),
@@ -370,6 +378,9 @@
         {unknownType}
         {typeConfig}
         {readonly}
+        {fieldGroups}
+        groupsKey={keyPath}
+        groupsType={type}
         getSummary={() => summaryText}
         getThumbnail={() => thumbnailSource}
         {summaryId}

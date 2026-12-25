@@ -384,6 +384,24 @@ describe('revealEditorField', () => {
     expect(document.activeElement).toBe(field.querySelector('input, button'));
   });
 
+  it('selects the field groups holding the field at every level', async () => {
+    const group = { name: 'b', label: 'b', hidden: false, readonly: false };
+
+    draft.fields = [
+      {
+        name: 'meta',
+        widget: 'object',
+        fields: [{ name: 'title', _fieldGroup: 'b' }],
+        _fieldGroups: [group],
+      },
+    ];
+    draft.fieldGroupSelections = {};
+
+    await revealEditorField({ draft, locale: 'en', keyPath: 'meta.title' });
+
+    expect(draft.fieldGroupSelections).toEqual({ meta: { '': 'b' } });
+  });
+
   it('leaves a field out of sight because of the on_demand option alone', async () => {
     const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => {});
 

@@ -8,6 +8,7 @@
   import { VisibilityObserver } from '@sveltia/ui';
 
   import FieldPreview from '$lib/components/contents/details/preview/field-preview.svelte';
+  import { getShownFields } from '$lib/services/contents/fields/field-groups';
   import {
     getTypedSubKeyPath,
     resolveVariableType,
@@ -57,7 +58,7 @@
       </div>
     {/if}
     <div role="none" class="items">
-      {#each subFields as subField (subField.name)}
+      {#each getShownFields(subFields) as subField (subField.name)}
         {const subFieldKeyPath = $derived(single ? keyPath : `${keyPath}.${subField.name}`)}
         <!-- Mark the subfield outside its observer, so that focusing it can scroll the preview to
           it even before it’s rendered -->

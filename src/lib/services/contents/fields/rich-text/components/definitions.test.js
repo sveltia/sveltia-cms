@@ -484,3 +484,20 @@ describe('definitions', () => {
     });
   });
 });
+
+describe('getComponentDef() with field groups', () => {
+  it('keeps `_fieldGroups` on the resolved definition', () => {
+    const fieldGroups = [{ name: 'a', label: 'a', hidden: false, readonly: false }];
+
+    customComponentRegistry.set('grouped', {
+      id: 'grouped',
+      pattern: /x/,
+      delimiters: { open: '<a>', close: '</a>' },
+      fields: [],
+      _fieldGroups: fieldGroups,
+    });
+
+    expect(getComponentDef('grouped')._fieldGroups).toBe(fieldGroups);
+    customComponentRegistry.delete('grouped');
+  });
+});

@@ -8,7 +8,10 @@
   import { Alert } from '@sveltia/ui';
 
   import FieldList from '$lib/components/contents/details/editor/field-list.svelte';
+  import NestedFieldGroupTabs from '$lib/components/contents/details/editor/nested-field-group-tabs.svelte';
   import ObjectSummary from '$lib/components/contents/details/fields/object/object-summary.svelte';
+  import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
+  import { getFieldEditorContext } from '$lib/services/contents/editor/field-context';
   import { getLocalizedOption } from '$lib/services/contents/i18n/options';
   import { sanitizeHelpText } from '$lib/services/utils/string';
 
@@ -16,6 +19,7 @@
    * @import { Snippet } from 'svelte';
    * @import {
    * FieldContext,
+   * FieldGroupInfo,
    * InternalLocaleCode,
    * MediaFieldSource,
    * TypedFieldKeyPath,
@@ -48,6 +52,11 @@
    * @property {VariableFieldType} [typeConfig] Configuration of the value’s variable type, whose
    * help message is shown above the subfields unless the field is read-only.
    * @property {boolean} [readonly] Whether the field is read-only.
+   * @property {FieldGroupInfo[]} [fieldGroups] Field groups of the value, or of its variable type,
+   * shown as tabs.
+   * @property {FieldKeyPath} [groupsKey] Key path of the object or list item, which the selected
+   * group is kept by. Required with `fieldGroups`.
+   * @property {string} [groupsType] Variable type name of the value, if it has one.
    */
 
   /** @type {Props} */
@@ -63,7 +72,14 @@
     summaryId = undefined,
     typeConfig = undefined,
     readonly = false,
+    fieldGroups = undefined,
+    groupsKey = '',
+    groupsType = undefined,
   } = $props();
+
+  // Only needed with field groups, without which the body can be shown with no draft
+  const entryDraft = getEntryDraftContext();
+  const editorContext = getFieldEditorContext();
 
   const hint = $derived(
     readonly || !typeConfig
@@ -78,10 +94,25 @@
   {#if hint}
     <p class="type-hint">{@html sanitizeHelpText(hint)}</p>
   {/if}
-  <FieldList
+  <NestedFieldGroupTabs
+    draft={entryDraft?.current}
     {locale}
-    fields={subFields.map((subField) => ({ ...getSubFieldProps(subField), fieldConfig: subField }))}
-  />
+    fields={subFields}
+    {fieldGroups}
+    {groupsKey}
+    type={groupsType}
+    eager={editorContext.eagerFields}
+  >
+    {#snippet panel(fields)}
+      <FieldList
+        {locale}
+        fields={fields.map((subField) => ({
+          ...getSubFieldProps(subField),
+          fieldConfig: subField,
+        }))}
+      />
+    {/snippet}
+  </NestedFieldGroupTabs>
 {:else}
   <!-- The summary is only worked out while it’s shown, and only if it’s not drawn otherwise -->
   {const summary = $derived(summaryContent ? '' : getSummary())}

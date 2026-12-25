@@ -8,6 +8,7 @@
   import Image from '$lib/components/assets/shared/image.svelte';
   import RemoveButton from '$lib/components/common/remove-button.svelte';
   import FieldEditor from '$lib/components/contents/details/editor/field-editor.svelte';
+  import NestedFieldGroupTabs from '$lib/components/contents/details/editor/nested-field-group-tabs.svelte';
   import ObjectHeader from '$lib/components/contents/details/fields/object/object-header.svelte';
   import ObjectSummary from '$lib/components/contents/details/fields/object/object-summary.svelte';
   import { isInlineComponentFieldList } from '$lib/services/config/parser/editor-components';
@@ -19,8 +20,10 @@
   import { deferDraftWrite } from '$lib/services/contents/draft/update/deferred';
   import { getValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
   import { setFieldEditorContext } from '$lib/services/contents/editor/field-context';
+  import { revealInvalidNestedFieldGroups } from '$lib/services/contents/editor/nested-field-groups';
   import { awaitPendingFieldUpdates } from '$lib/services/contents/editor/pending';
   import { getDraftFieldArgs } from '$lib/services/contents/entry/fields';
+  import { getFieldsInGroup, hasFieldGroupTabs } from '$lib/services/contents/fields/field-groups';
   import { getUnlistedEntries } from '$lib/services/contents/fields/relation/quick-add/host';
   import {
     handleComponentBlockKeyDown,
@@ -51,6 +54,7 @@
    * DraftValueStoreKey,
    * EntryDraft,
    * FieldEditorContext,
+   * FieldGroupInfo,
    * InternalLocaleCode,
    * MediaFieldSource,
    * TypedFieldKeyPath,
@@ -110,6 +114,12 @@
    * handed down to the field editors below, which are otherwise unaware of it.
    */
   let readonly = $state(false);
+  /**
+   * Whether the field editors are rendered right away, as this component, or one it’s nested in,
+   * has field groups. A field in a tab that isn’t selected would otherwise never be rendered, and a
+   * value only written by its editor, such as a UUID, would be missing from the text.
+   */
+  let eagerFields = $state(false);
 
   setFieldEditorContext(
     /** @type {FieldEditorContext} */ ({
@@ -119,6 +129,13 @@
        */
       get parentComponentNames() {
         return parentComponentNames;
+      },
+      /**
+       * Get whether the field editors are rendered right away.
+       * @returns {boolean} Result.
+       */
+      get eagerFields() {
+        return eagerFields;
       },
       /**
        * Get whether the fields can’t be edited.
@@ -144,6 +161,8 @@
    * thumbnail in the placeholder (`dialog` mode) or the collapsed block (`block` mode), e.g.
    * `icon`.
    * @property {Field[]} fields Subfield definitions.
+   * @property {FieldGroupInfo[]} [fieldGroups] Field groups of the component, shown as tabs, except
+   * in inline mode.
    * @property {Record<string, any> | undefined} values Value map.
    * @property {Record<string, any>} [initialValues] Values a freshly inserted component starts with
    * in place of the defaults of the same top-level fields, as returned by the component’s
@@ -164,6 +183,7 @@
     summary,
     thumbnail,
     fields,
+    fieldGroups = undefined,
     values,
     initialValues,
     onChange = () => undefined,
@@ -202,7 +222,8 @@
    * a placeholder, but there is nothing to expand or collapse in block mode, or to edit in a dialog
    * in dialog mode.
    */
-  const hasFields = $derived(fields.length > 0);
+  const shownFields = $derived(getFieldsInGroup(fields));
+  const hasFields = $derived(shownFields.length > 0);
   /**
    * Whether the field’s control is rendered within the text (inline mode). The fields are checked
    * when the configuration is parsed, but a component registered later isn’t, so one with fields
@@ -408,6 +429,9 @@
       dialogOpen = false;
       onChange(new CustomEvent('update', { detail: currentValues }));
       valuesSnapshot = undefined;
+    } else {
+      // Show the tabs with the errors
+      revealInvalidNestedFieldGroups(draft, { locale, prefix: keyPathPrefix });
     }
   };
 
@@ -522,6 +546,10 @@
       entryDraft = getEntryDraftByElement(wrapper);
       // Before the locale and key path, which render the field editors: they read the names once
       parentComponentNames = getParentComponentNames(wrapper);
+
+      eagerFields =
+        hasFieldGroupTabs(fields, fieldGroups) ||
+        !!wrapper?.parentElement?.closest('[data-eager-fields]');
 
       const localeContainer = /** @type {HTMLElement} */ (wrapper?.closest('[data-locale]'));
       const keyPathContainer = /** @type {HTMLElement} */ (wrapper?.closest('[data-key-path]'));
@@ -661,13 +689,14 @@
 {#snippet fieldEditors(
   /**
    * @type {{
+   * editorFields: Field[],
    * typedPrefix: string,
    * observe: boolean,
    * inline?: boolean,
    * }}
-   */ { typedPrefix, observe, inline: inlineField = false },
+   */ { editorFields, typedPrefix, observe, inline: inlineField = false },
 )}
-  {#each fields as fieldConfig (fieldConfig.name)}
+  {#each editorFields as fieldConfig (fieldConfig.name)}
     {#snippet fieldEditor()}
       <FieldEditor
         {locale}
@@ -680,7 +709,7 @@
         inline={inlineField}
       />
     {/snippet}
-    {#if observe}
+    {#if observe && !eagerFields}
       <VisibilityObserver>
         {@render fieldEditor()}
       </VisibilityObserver>
@@ -688,6 +717,23 @@
       {@render fieldEditor()}
     {/if}
   {/each}
+{/snippet}
+
+{#snippet groupedFieldEditors(
+  /** @type {{ typedPrefix: string, observe: boolean }} */ { typedPrefix, observe },
+)}
+  <NestedFieldGroupTabs
+    draft={entryDraft?.current}
+    {locale}
+    {fields}
+    {fieldGroups}
+    groupsKey={keyPathPrefix}
+    eager={eagerFields}
+  >
+    {#snippet panel(editorFields)}
+      {@render fieldEditors({ editorFields, typedPrefix, observe })}
+    {/snippet}
+  </NestedFieldGroupTabs>
 {/snippet}
 
 {#if mode === 'dialog'}
@@ -745,10 +791,11 @@
         class="fields"
         data-locale={locale}
         data-component-path={componentPath}
+        data-eager-fields={eagerFields || undefined}
         {@attach attachEntryDraft}
       >
         {#if locale && keyPath}
-          {@render fieldEditors({ typedPrefix: keyPathPrefix, observe: false })}
+          {@render groupedFieldEditors({ typedPrefix: keyPathPrefix, observe: false })}
         {/if}
       </div>
       {#snippet footer()}
@@ -796,10 +843,16 @@
     data-key-path-prefix={keyPathPrefix}
     data-component-name={componentName}
     data-component-path={componentPath}
+    data-eager-fields={eagerFields || undefined}
     {@attach (element) => on(element, 'keydown', handleBlockKeyDown)}
   >
     {#if locale && keyPath}
-      {@render fieldEditors({ typedPrefix: typedKeyPathPrefix, observe: false, inline: true })}
+      {@render fieldEditors({
+        editorFields: shownFields,
+        typedPrefix: typedKeyPathPrefix,
+        observe: false,
+        inline: true,
+      })}
     {/if}
   </span>
 {:else}
@@ -821,6 +874,7 @@
     data-key-path-prefix={keyPathPrefix}
     data-component-name={componentName}
     data-component-path={componentPath}
+    data-eager-fields={eagerFields || undefined}
     {@attach (element) => on(element, 'keydown', handleBlockKeyDown)}
   >
     <ObjectHeader
@@ -842,7 +896,7 @@
     {#if hasFields}
       <div role="none" class="item-list" id="object-{fieldId}-item-list">
         {#if locale && keyPath && expanded}
-          {@render fieldEditors({ typedPrefix: typedKeyPathPrefix, observe: true })}
+          {@render groupedFieldEditors({ typedPrefix: typedKeyPathPrefix, observe: true })}
         {:else if showSummary}
           <ObjectSummary
             summary={componentSummary}

@@ -1055,6 +1055,28 @@ describe('createCustomNodeClass', () => {
     });
   });
 
+  describe('field groups', () => {
+    it('should pass the field groups on to the component', async () => {
+      const { mount } = await import('svelte');
+      const fieldGroups = [{ name: 'a', label: 'a', hidden: false, readonly: false }];
+      let props;
+
+      vi.mocked(mount).mockImplementation((component, options) => {
+        props = options.props;
+
+        return { getElement: vi.fn(() => document.createElement('div')), destroy: vi.fn() };
+      });
+
+      const CustomNode = createCustomNodeClass({
+        ...mockComponentDef,
+        _fieldGroups: fieldGroups,
+      });
+
+      new CustomNode({}).createDOM();
+      expect(props.fieldGroups).toBe(fieldGroups);
+    });
+  });
+
   describe('onChange handler', () => {
     it('should handle update event in onChange', async () => {
       const { mount, tick } = await import('svelte');

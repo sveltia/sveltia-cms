@@ -651,3 +651,96 @@ describe('fieldsets including themselves', () => {
     expect(getAvailableFieldsets(config, { list: [], isType: true })).toEqual(['a', 'b', 'plain']);
   });
 });
+
+describe('includes in field groups', () => {
+  /**
+   * Build a configuration including the `link` fieldset in the groups of a collection, a field, a
+   * variable type and a fieldset.
+   * @returns {Record<string, any>} Configuration.
+   */
+  const buildGrouped = () => ({
+    fieldsets: {
+      link: [{ name: 'url' }],
+      card: [
+        {
+          name: 'box',
+          widget: 'object',
+          field_groups: [{ name: 'a', fields: [{ include: 'link' }] }],
+        },
+      ],
+    },
+    collections: [
+      {
+        name: 'posts',
+        field_groups: [
+          {
+            name: 'main',
+            fields: [
+              {
+                name: 'meta',
+                widget: 'object',
+                field_groups: [{ name: 'a', fields: [{ include: 'link' }] }],
+              },
+              {
+                name: 'blocks',
+                widget: 'list',
+                types: [
+                  { name: 't', field_groups: [{ name: 'a', fields: [{ include: 'link' }] }] },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+
+  /**
+   * Get the lists of the configuration from {@link buildGrouped} including the fieldset.
+   * @param {Record<string, any>} config Configuration.
+   * @returns {any[][]} Lists.
+   */
+  const getGroupLists = ({ collections: [posts], fieldsets }) => {
+    const [meta, blocks] = posts.field_groups[0].fields;
+
+    return [
+      meta.field_groups[0].fields,
+      blocks.types[0].field_groups[0].fields,
+      fieldsets.card[0].field_groups[0].fields,
+    ];
+  };
+
+  test('are found, renamed and replaced with the fields', () => {
+    const config = buildGrouped();
+
+    expect(isFieldsetUsed(config, 'link')).toBe(true);
+    renameFieldset(config, 'link', 'anchor');
+    expect(getGroupLists(config)).toEqual([
+      [{ include: 'anchor' }],
+      [{ include: 'anchor' }],
+      [{ include: 'anchor' }],
+    ]);
+    removeFieldset(config, 'anchor');
+    expect(getGroupLists(config)).toEqual([
+      [{ name: 'url' }],
+      [{ name: 'url' }],
+      [{ name: 'url' }],
+    ]);
+  });
+
+  test('count as a loop', () => {
+    expect(closesFieldsetLoop(buildGrouped(), 'card', 'link')).toBe(true);
+  });
+
+  test('let a variable type with groups go to a fieldset and back', () => {
+    const type = { name: 't', field_groups: [{ name: 'a', fields: [] }] };
+
+    expect(getExtractableItems([type], true)).toEqual([type]);
+    expect(
+      getAvailableFieldsets(
+        { fieldsets: { types: [{ ...type, widget: 'object' }] } },
+        { list: [], isType: true },
+      ),
+    ).toEqual(['types']);
+  });
+});

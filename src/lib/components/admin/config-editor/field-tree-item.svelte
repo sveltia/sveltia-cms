@@ -51,9 +51,12 @@
   );
 
   // Open at first, and opened again when a child is added or removed, so a new one, which is
-  // selected, can be seen even if the user has collapsed the item, e.g. by selecting it. The value
-  // is always `true`; reading the children only makes it start over when they change
-  let expanded = $derived(children.length >= 0);
+  // selected, can be seen even if the user has collapsed the item, e.g. by selecting it. The fields
+  // of its field groups count too, as a field added to the holder goes in one of them. The value is
+  // always `true`; reading the children only makes it start over when they change
+  let expanded = $derived(
+    children.map((child) => child.isGroup && getFieldChildren(child)).length >= 0,
+  );
   const label = $derived(getItemLabel(item));
   const isInclude = $derived(isFieldsetInclude(item));
   const iconName = $derived.by(() => {

@@ -1,6 +1,7 @@
 import { locale as appLocale } from '@sveltia/i18n';
 import { isObject } from '@sveltia/utils/object';
 
+import { flattenFieldGroups, getIncludeGroupProps } from '$lib/services/config/field-groups';
 import { forEachFieldHolder } from '$lib/services/config/field-holders';
 import {
   fitIncludedItem,
@@ -11,7 +12,7 @@ import {
 import { createStatus, settleItem } from '$lib/services/config/fieldset-limits';
 import { addMessage } from '$lib/services/config/parser/utils/validator';
 import { setFirstKeyPath } from '$lib/services/config/repeated-key-paths';
-import { FIELD_HOLDER_TYPES } from '$lib/services/contents/fields';
+import { FIELD_HOLDER_TYPES, PARENT_FIELD_TYPES } from '$lib/services/contents/fields';
 import { hasCondition } from '$lib/services/contents/fields/condition-shape';
 
 /**
@@ -54,6 +55,8 @@ export const MAX_REPEATED_FIELDSET_ITEMS = 20000;
  * @property {ConfigParserContext} context Context of the list, for the error messages.
  * @property {ConfigParserCollectors} [collectors] Collectors, or `undefined` to leave the errors
  * out.
+ * @property {Record<string, any>} [groupProps] Properties of the field group the include being
+ * replaced is in, which the items get. See {@link getIncludeGroupProps}.
  */
 
 /**
@@ -78,11 +81,19 @@ const isRepeated = (path) => new Set(path.map(({ name }) => name)).size < path.l
  */
 const getIncludedNames = (items) =>
   (Array.isArray(items) ? items : []).filter(isObject).flatMap((item) => {
-    const { include, fields, types, field } = /** @type {Record<string, any>} */ (item);
+    const {
+      include,
+      fields,
+      types,
+      field,
+      field_groups: groups,
+    } = /** @type {Record<string, any>} */ (item);
+
+    const groupLists = Array.isArray(groups) ? groups.map((group) => group?.fields) : [];
 
     return isFieldsetInclude(item)
       ? [include]
-      : [fields, types, [field]].flatMap((list) => getIncludedNames(list));
+      : [fields, types, [field], ...groupLists].flatMap((list) => getIncludedNames(list));
   });
 
 /**
@@ -338,6 +349,7 @@ const expandChildren = (item, args) => {
     isFieldset: false,
     isTypeList: false,
     context: getChildContext(item, args),
+    groupProps: undefined,
   };
 
   /** @type {Record<string, any>} */
@@ -404,10 +416,10 @@ const expandItems = (items, args) => {
   }
 
   const { path = [], level = 0, holder, isFieldset = false, isTypeList = false } = args;
-  const { state, status } = args;
+  const { state, status, collectors, groupProps } = args;
 
   return items.flatMap((rawItem) => {
-    const item = isFieldset ? fitIncludedItem(rawItem, holder) : rawItem;
+    let item = isFieldset ? fitIncludedItem(rawItem, holder) : rawItem;
 
     if (isFieldsetInclude(item)) {
       return expandItems(structuredClone(getFieldset(item, args)), {
@@ -423,13 +435,25 @@ const expandItems = (items, args) => {
           },
         ],
         isFieldset: true,
+        groupProps: getIncludeGroupProps(item) ?? groupProps,
       });
+    }
+
+    // Marked before the item is tracked by identity below
+    if (groupProps && isObject(item)) {
+      item = { ...item, ...groupProps };
     }
 
     countItem(args);
 
     if (isFieldset) {
       locateItem(item, args);
+    }
+
+    // The groups of a field or variable type are turned into its `fields` before anything looks
+    // into them. An SEO or Image field’s `fields` option is a list of properties
+    if (isObject(item) && (isTypeList || PARENT_FIELD_TYPES.includes(item.widget))) {
+      flattenFieldGroups(item, getChildContext(item, args), collectors);
     }
 
     if (isObject(item)) {

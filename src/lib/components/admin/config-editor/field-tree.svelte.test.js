@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } fro
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
+import { getFieldsetHolder } from '$lib/services/config/editor/fieldsets';
 import { getRawConfigSchema } from '$lib/services/config/schema/loader';
 import { dragOnto } from '$lib/test/drag';
 
@@ -55,6 +56,13 @@ const SCHEMA = {
     ListFieldWithTypes: { properties: { ...COMMON_PROPERTIES, summary: { type: 'string' } } },
     ObjectFieldWithSubFields: {
       properties: { ...COMMON_PROPERTIES, collapsed: { type: 'boolean' } },
+    },
+    ListFieldWithSubFields: { properties: { ...COMMON_PROPERTIES, summary: { type: 'string' } } },
+    ListFieldWithFieldGroups: {
+      properties: { ...COMMON_PROPERTIES, field_groups: {}, summary: { type: 'string' } },
+    },
+    ObjectFieldWithFieldGroups: {
+      properties: { ...COMMON_PROPERTIES, field_groups: {}, collapsed: { type: 'boolean' } },
     },
     VariableFieldType: { properties: { ...COMMON_PROPERTIES, summary: { type: 'string' } } },
     FieldGroup: {
@@ -992,6 +1000,275 @@ describe('FieldTree', () => {
 
       expect(config.fieldsets).toEqual({ people: [{ name: 'author' }] });
       expect(holder.field_groups[1].fields).toEqual([{ include: 'people' }]);
+    });
+  });
+
+  describe('nested field groups', () => {
+    const toolbar = page.getByRole('toolbar', { name: 'Fields' });
+    const topGroupButton = toolbar.getByRole('button', { name: 'Group Fields' });
+
+    /**
+     * Get a button of the group actions of a nested holder, in the settings.
+     * @param {string} holderName Label of the holder.
+     * @param {string} name Button name.
+     * @returns {import('vitest/browser').Locator} Locator.
+     */
+    const getNestedButton = (holderName, name) =>
+      page.getByRole('group', { name: holderName, exact: true }).getByRole('button', { name });
+
+    /**
+     * A collection with an Object field, a List field and a variable type, whose fields can be
+     * grouped.
+     * @returns {Record<string, any>} Collection.
+     */
+    const createNested = () => ({
+      name: 'posts',
+      fields: [
+        {
+          name: 'meta',
+          widget: 'object',
+          field_groups: [
+            { name: 'seo', fields: [{ name: 'title' }] },
+            { name: 'social', fields: [{ name: 'card' }] },
+          ],
+        },
+        { name: 'rows', widget: 'list', fields: [{ name: 'text' }] },
+        {
+          name: 'blocks',
+          widget: 'list',
+          types: [{ name: 'hero', widget: 'object', fields: [{ name: 'image' }] }],
+        },
+      ],
+    });
+
+    /**
+     * Group the fields of the selected holder, or add a group to it.
+     * @param {string} title Dialog title.
+     * @param {string} name Group name.
+     * @param {string} ok Label of the button submitting the dialog.
+     */
+    const submitGroup = async (title, name, ok) => {
+      const dialog = page.getByRole('dialog', { name: title });
+
+      await dialog.getByRole('textbox', { name: 'Name' }).fill(name);
+      await dialog.getByRole('button', { name: ok, exact: true }).click();
+      await expect.element(dialog).not.toBeInTheDocument();
+    };
+
+    test('shows the groups of a nested field as its children', async () => {
+      await renderTree(createNested());
+
+      await expect.element(getItem('meta object')).toHaveAttribute('aria-level', '1');
+      await expect.element(getItem('seo Field Group')).toHaveAttribute('aria-level', '2');
+      await expect.element(getItem('title string')).toHaveAttribute('aria-level', '3');
+
+      await selectItem('seo Field Group');
+
+      // The settings have the actions of the holder of a selected group
+      await expect.element(getNestedButton('meta', 'Add Field Group')).toBeVisible();
+      await expect.element(getNestedButton('meta', 'Ungroup Fields')).toBeVisible();
+      // And the toolbar keeps those of the top level
+      await expect.element(topGroupButton).toBeVisible();
+    });
+
+    test('adds a field to the last or the selected group of a nested holder', async () => {
+      const { holder } = await renderTree(createNested());
+      const [meta] = holder.fields;
+
+      await selectItem('meta object');
+      await addSubfield.click();
+      await addWithDialog('Add Field', { name: 'date' });
+
+      expect(getNames(meta.field_groups[1].fields)).toEqual(['card', 'date']);
+      await expect.element(getItem('date string')).toHaveAttribute('aria-selected', 'true');
+      expect(meta).not.toHaveProperty('fields');
+
+      // Add Field adds a sibling, in the same group as the selected field
+      await selectItem('title string');
+      await addField.click();
+      await addWithDialog('Add Field', { name: 'updated' });
+      expect(getNames(meta.field_groups[0].fields)).toEqual(['title', 'updated']);
+
+      // So a grouped field gets a sibling rather than a subfield
+      await selectItem('meta object');
+      await addField.click();
+      await addWithDialog('Add Field', { name: 'extra' });
+      expect(getNames(holder.fields)).toEqual(['meta', 'rows', 'blocks', 'extra']);
+
+      await selectItem('seo Field Group');
+      await addField.click();
+
+      // Names are unique across the groups of the holder
+      const dialog = page.getByRole('dialog', { name: 'Add Field' });
+
+      await dialog.getByRole('textbox', { name: 'Name' }).fill('card');
+      await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+      await expect.element(dialog.getByRole('alert')).toBeVisible();
+      await dialog.getByRole('textbox', { name: 'Name' }).fill('slug');
+      await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+      await expect.element(dialog).not.toBeInTheDocument();
+
+      expect(getNames(meta.field_groups[0].fields)).toEqual(['title', 'updated', 'slug']);
+    });
+
+    test('adds a sibling of a grouped field in the group of a top-level one', async () => {
+      const nested = createNested();
+
+      const { holder } = await renderTree({
+        name: 'posts',
+        field_groups: [
+          { name: 'main', fields: [nested.fields[0]] },
+          { name: 'other', fields: [] },
+        ],
+      });
+
+      await selectItem('meta object');
+      await addField.click();
+      await addWithDialog('Add Field', { name: 'date' });
+
+      expect(getNames(holder.field_groups[0].fields)).toEqual(['meta', 'date']);
+      expect(holder.field_groups[1].fields).toEqual([]);
+    });
+
+    test('opens a collapsed holder as a subfield is added to one of its groups', async () => {
+      await renderTree(createNested());
+
+      const holder = getItem('meta object');
+
+      await selectItem('meta object');
+
+      if (holder.element().getAttribute('aria-expanded') === 'true') {
+        await userEvent.keyboard('{ArrowLeft}');
+      }
+
+      await expect.element(holder).toHaveAttribute('aria-expanded', 'false');
+      await addSubfield.click();
+      await addWithDialog('Add Field', { name: 'date' });
+      await expect.element(holder).toHaveAttribute('aria-expanded', 'true');
+      await expect.element(getItem('date string')).toBeVisible();
+    });
+
+    test('groups the fields of a List field and a variable type, then ungroups them', async () => {
+      const { holder } = await renderTree(createNested());
+      const [, rows, blocks] = holder.fields;
+
+      await selectItem('rows list');
+      // The top-level actions stay reachable
+      await expect.element(topGroupButton).toBeVisible();
+      await getNestedButton('rows', 'Group Fields').click();
+      await submitGroup('Group Fields', 'main', 'Group');
+
+      expect($state.snapshot(rows)).toEqual({
+        name: 'rows',
+        widget: 'list',
+        field_groups: [{ name: 'main', fields: [{ name: 'text' }] }],
+      });
+      expect(holder).not.toHaveProperty('field_groups');
+      await expect.element(getItem('main Field Group')).toHaveAttribute('aria-selected', 'true');
+
+      await getNestedButton('rows', 'Add Field Group').click();
+      await submitGroup('Add Field Group', 'extra', 'Add');
+      expect(getNames(rows.field_groups)).toEqual(['main', 'extra']);
+
+      await selectItem('hero');
+      await getNestedButton('hero', 'Group Fields').click();
+      await submitGroup('Group Fields', 'main', 'Group');
+      expect(getNames(blocks.types[0].field_groups)).toEqual(['main']);
+
+      await selectItem('rows list');
+      await getNestedButton('rows', 'Ungroup Fields').click();
+
+      const confirm = page.getByRole('alertdialog', { name: 'Ungroup Fields' });
+
+      await confirm.getByRole('button', { name: 'Ungroup Fields' }).click();
+      await expect.element(confirm).not.toBeInTheDocument();
+
+      expect(rows).not.toHaveProperty('field_groups');
+      expect(getNames(rows.fields)).toEqual(['text']);
+    });
+
+    test('groups the top level while a nested holder or group is selected', async () => {
+      const { holder } = await renderTree(createNested());
+
+      await selectItem('seo Field Group');
+      await topGroupButton.click();
+      await submitGroup('Group Fields', 'main', 'Group');
+
+      expect(getNames(holder.field_groups)).toEqual(['main']);
+      expect(getNames(holder.field_groups[0].fields)).toEqual(['meta', 'rows', 'blocks']);
+
+      // Ungrouping the top level keeps a selected nested group
+      await selectItem('seo Field Group');
+      await toolbar.getByRole('button', { name: 'Ungroup Fields' }).click();
+
+      const confirm = page.getByRole('alertdialog', { name: 'Ungroup Fields' });
+
+      await confirm.getByRole('button', { name: 'Ungroup Fields' }).click();
+      await expect.element(confirm).not.toBeInTheDocument();
+      await expect.element(getItem('seo Field Group')).toHaveAttribute('aria-selected', 'true');
+
+      // While that of its holder clears it
+      await getNestedButton('meta', 'Ungroup Fields').click();
+      await confirm.getByRole('button', { name: 'Ungroup Fields' }).click();
+      await expect.element(confirm).not.toBeInTheDocument();
+      expect(getNames(holder.fields[0].fields)).toEqual(['title', 'card']);
+    });
+
+    test('moves a field between the groups of its own holder', async () => {
+      const { holder } = await renderTree(createNested());
+      const [meta] = holder.fields;
+
+      await selectItem('title string');
+
+      const groupSelect = page.getByRole('combobox', { name: 'Field Group' });
+
+      await groupSelect.click();
+      await page.getByRole('option', { name: 'social', exact: true }).click();
+
+      expect(meta.field_groups[0].fields).toEqual([]);
+      expect(getNames(meta.field_groups[1].fields)).toEqual(['card', 'title']);
+    });
+
+    test('deletes a nested group, leaving no empty list in a List field', async () => {
+      const nested = createNested();
+
+      nested.fields[1] = {
+        name: 'rows',
+        widget: 'list',
+        field_groups: [{ name: 'only', fields: [{ name: 'text' }] }],
+      };
+
+      const { holder } = await renderTree(nested);
+
+      await selectItem('only Field Group');
+      await deleteButton.click();
+
+      const confirm = page.getByRole('alertdialog', { name: 'Delete' });
+
+      await confirm.getByRole('button', { name: 'Delete' }).click();
+      await expect.element(confirm).not.toBeInTheDocument();
+
+      expect($state.snapshot(holder.fields[1])).toEqual({ name: 'rows', widget: 'list' });
+    });
+
+    test('groups the fields of a nested field in a fieldset, not those of the fieldset', async () => {
+      /** @type {Record<string, any>} */
+      const config = $state({
+        fieldsets: { people: [{ name: 'box', widget: 'object', fields: [{ name: 'a' }] }] },
+      });
+
+      await render(FieldTree, {
+        holder: getFieldsetHolder(config, 'people'),
+        config,
+        fieldsetName: 'people',
+        onOpenFieldset: vi.fn(),
+      });
+      await expect.element(topGroupButton).not.toBeInTheDocument();
+      await selectItem('box object');
+      await getNestedButton('box', 'Group Fields').click();
+      await submitGroup('Group Fields', 'main', 'Group');
+
+      expect(getNames(config.fieldsets.people[0].field_groups)).toEqual(['main']);
     });
   });
 });

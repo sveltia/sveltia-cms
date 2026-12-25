@@ -91,6 +91,82 @@ test.describe('fieldsets', () => {
   });
 });
 
+test.describe('field groups of a nested field', () => {
+  const configText = stringify({
+    ...BASE_CONFIG,
+    collections: [
+      {
+        ...BASE_CONFIG.collections[0],
+        fields: [
+          { name: 'title', label: 'Title' },
+          {
+            name: 'meta',
+            label: 'Meta',
+            widget: 'object',
+            fields: [{ name: 'author' }, { name: 'source' }],
+          },
+        ],
+      },
+    ],
+  });
+
+  test.use({ config: configText });
+
+  test('groups the fields of an Object field and writes them to the file', async ({
+    cms,
+    page,
+  }) => {
+    await enableDevMode(page);
+    await cms.start({ [CONFIG_PATH]: configText });
+    await openConfigSection(page);
+    await page.getByRole('tab', { name: 'Collections' }).click();
+    await page.getByRole('option', { name: 'Posts' }).click();
+    await page.getByRole('tab', { name: 'Fields', exact: true }).click();
+
+    const tree = page.getByRole('tree', { name: 'Fields' });
+
+    // Click the label, as the middle of an open item is its children
+    await tree.getByText('Meta', { exact: true }).click();
+
+    const actions = page.getByRole('group', { name: 'Meta', exact: true });
+
+    await actions.getByRole('button', { name: 'Group Fields' }).click();
+
+    let dialog = page.getByRole('dialog', { name: 'Group Fields' });
+
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('main');
+    await dialog.getByRole('textbox', { name: 'Label' }).fill('Main');
+    await dialog.getByRole('button', { name: 'Group', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(tree.getByRole('treeitem', { name: /Main Field Group/ })).toBeVisible();
+
+    await tree.getByText('Meta', { exact: true }).click();
+    await actions.getByRole('button', { name: 'Add Field Group' }).click();
+    dialog = page.getByRole('dialog', { name: 'Add Field Group' });
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('extra');
+    await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(dialog).toBeHidden();
+
+    const reloaded = page.waitForEvent('load');
+
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await reloaded;
+
+    const [, meta] = parse((await cms.readRepo())[CONFIG_PATH]).collections[0].fields;
+
+    expect(meta).toEqual({
+      name: 'meta',
+      label: 'Meta',
+      widget: 'object',
+      field_groups: [
+        { name: 'main', label: 'Main', fields: [{ name: 'author' }, { name: 'source' }] },
+        // A new group has no fields yet
+        { name: 'extra', fields: [] },
+      ],
+    });
+  });
+});
+
 test.describe('test backend', () => {
   const configText = stringify(BASE_CONFIG);
 

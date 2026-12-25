@@ -3,9 +3,11 @@
   The fields of a collection, collection file or singleton, as a tree in which fields and the
   variable types of List and Object fields can be added, reordered and deleted, along with the
   settings of the one selected. A fieldset can be included instead of a field, and fields can be
-  moved to a new fieldset. The fields of a collection, collection file or singleton can be put in
-  field groups, which are the top level of the tree then. Deleting a field leaves its values in the
-  content files.
+  moved to a new fieldset. The fields of a collection, collection file or singleton, and those of
+  an Object or List field or a variable type, can be put in field groups, which are shown as the
+  children of their holder in the tree. The toolbar of the tree groups the top-level fields; the
+  fields of the selected item, or those of the holder of a selected nested group, are grouped from
+  the settings. Deleting a field leaves its values in the content files.
 -->
 <script>
   import { _ } from '@sveltia/i18n';
@@ -26,14 +28,15 @@
     addFieldGroup,
     checkNewFieldGroupName,
     findFieldLocation,
+    findOwnFieldGroup,
     getChildListKey,
+    getFieldAddParent,
     getFieldGroupItems,
-    getFieldGroupOfField,
-    getFieldListItems,
     getFieldTreeOptions,
+    getNestedGroupingHolder,
+    getSiblingItems,
     getTopFieldList,
     getTopFieldNodes,
-    getTopFields,
     groupFields,
     hasFieldGroups,
     moveFieldToGroup,
@@ -112,15 +115,16 @@
    * the dialog opens, as grouping the fields would change it while the dialog closes.
    */
   let addingGroup = $state(false);
+  /**
+   * Holder whose fields the group dialogs act on, kept as a dialog opens.
+   * @type {Record<string, any> | undefined}
+   */
+  let groupingHolder = $state.raw();
   let showUngroupDialog = $state(false);
 
-  // A fieldset is included in a list of fields, so its own fields can’t be grouped
-  const canGroup = $derived(fieldsetName === undefined);
   const grouped = $derived(hasFieldGroups(holder));
   const topNodes = $derived(getTopFieldNodes(holder));
   const topList = $derived(getTopFieldList(holder));
-  // The groups, without the items of the list that aren’t, which the JSON schema reports
-  const fieldGroups = $derived(getFieldGroupItems(holder));
   // The location changes when the item moves, which the tree doesn’t know about
   const location = $derived(selected ? findFieldLocation(holder, selected.item) : undefined);
   // The single subfield of a List field has no list to be moved in
@@ -145,13 +149,8 @@
       (item) => !isPropertyItem(listLocation?.parent ?? holder, item),
     ),
   );
-  // What a new item is added next to. The names of the top-level fields must be unique across the
-  // groups
-  const addingSiblings = $derived(
-    adding && holder.field_groups?.includes(adding.parent)
-      ? getTopFields(holder)
-      : adding && getFieldListItems(adding.parent, adding.key),
-  );
+  // What a new item is added next to. The names of the fields must be unique across the groups
+  const addingSiblings = $derived(adding && getSiblingItems(holder, adding.parent, adding.key));
   const availableFieldsets = $derived(
     adding
       ? getAvailableFieldsets(config, {
@@ -164,10 +163,18 @@
       : [],
   );
   const childListKey = $derived(selected ? getChildListKey(selected) : undefined);
-  // The group a selected top-level field is in, which it can be moved out of
-  const selectedFieldGroup = $derived(
-    selected && !selected.isGroup ? getFieldGroupOfField(holder, selected.item) : undefined,
-  );
+  // The group a selected field is in, which it can be moved out of, along with the other groups of
+  // the holder
+  const ownGroup = $derived.by(() => {
+    const own =
+      selected && !selected.isGroup ? findOwnFieldGroup(holder, selected.item) : undefined;
+
+    return own && { ...own, groups: getFieldGroupItems(own.holder) };
+  });
+  // A fieldset is included in a list of fields, so its own fields can’t be grouped
+  const canGroup = $derived(fieldsetName === undefined);
+  // What the group actions in the settings apply to, besides those of the top level in the toolbar
+  const nestedHolder = $derived(getNestedGroupingHolder(holder, selected));
   const formId = $props.id();
   // Fields and variable types can be dragged within the list they’re in. The selection follows
   // the item, as it’s kept as the item itself
@@ -181,12 +188,13 @@
   /* v8 ignore stop */
 
   /**
-   * Open the dialog adding an item to a list.
-   * @param {Record<string, any>} parent Collection, file, field or variable type holding the list.
+   * Open the dialog adding an item to a list. A field added to a holder with field groups goes in
+   * its last group.
+   * @param {Record<string, any>} parent Collection, file, field, variable type or field group.
    * @param {'fields' | 'types'} key Key of the list.
    */
   const openAddDialog = (parent, key) => {
-    adding = { parent, key };
+    adding = { parent: getFieldAddParent(parent, key), key };
     showAddDialog = true;
   };
 
@@ -212,14 +220,7 @@
       openAddDialog(selected.item, 'fields');
     } else if (listLocation) {
       openAddDialog(listLocation.parent, /** @type {'fields' | 'types'} */ (listLocation.key));
-    } else if (fieldGroups.length) {
-      openAddDialog(/** @type {Record<string, any>} */ (fieldGroups.at(-1)), 'fields');
     } else {
-      // A list without any group has no fields either, so it goes back to an empty list of them
-      if (grouped) {
-        ungroupFields(holder);
-      }
-
       openAddDialog(holder, 'fields');
     }
   };
@@ -240,6 +241,25 @@
   const openExtractDialog = () => {
     initialExtractedItems = extractableItems.filter((item) => item === selected?.item);
     showExtractDialog = true;
+  };
+
+  /**
+   * Open the dialog putting the fields of a holder in a field group, or adding a group to it.
+   * @param {Record<string, any>} target Holder of the fields.
+   */
+  const openGroupDialog = (target) => {
+    addingGroup = hasFieldGroups(target);
+    groupingHolder = target;
+    showGroupDialog = true;
+  };
+
+  /**
+   * Open the dialog taking the fields of a holder out of their field groups.
+   * @param {Record<string, any>} target Holder of the fields.
+   */
+  const openUngroupDialog = (target) => {
+    groupingHolder = target;
+    showUngroupDialog = true;
   };
 
   /**
@@ -316,8 +336,7 @@
           aria-label={groupLabel}
           tooltip={groupLabel}
           onclick={() => {
-            addingGroup = grouped;
-            showGroupDialog = true;
+            openGroupDialog(holder);
           }}
         >
           {#snippet startIcon()}
@@ -331,7 +350,7 @@
             aria-label={_('config_editor.ungroup_fields')}
             tooltip={_('config_editor.ungroup_fields')}
             onclick={() => {
-              showUngroupDialog = true;
+              openUngroupDialog(holder);
             }}
           >
             {#snippet startIcon()}
@@ -450,25 +469,61 @@
               {/if}
             </div>
           {/if}
-          {#if selectedFieldGroup && fieldGroups.length > 1}
+          {#if ownGroup && ownGroup.groups.length > 1}
             {const labelId = $derived(`${formId}-group-label`)}
             <div role="none" class="type">
               <span role="none" id={labelId}>{_('config_editor.field_group')}</span>
               <Select
                 aria-labelledby={labelId}
-                value={selectedFieldGroup.name}
+                value={ownGroup.group.name}
                 onChange={(event) => {
-                  moveFieldToGroup(holder, item, event.detail.value);
+                  moveFieldToGroup(ownGroup.holder, item, event.detail.value);
                 }}
               >
-                {#each fieldGroups as group (group)}
+                {#each ownGroup.groups as group (group)}
                   <Option
                     value={group.name}
                     label={getItemLabel(group)}
-                    selected={group === selectedFieldGroup}
+                    selected={group === ownGroup.group}
                   />
                 {/each}
               </Select>
+            </div>
+          {/if}
+          {#if nestedHolder}
+            {const nestedGrouped = $derived(hasFieldGroups(nestedHolder))}
+            <!-- Named after the holder, to tell these buttons from those of the toolbar -->
+            <div role="group" aria-label={getItemLabel(nestedHolder)} class="group-actions">
+              <!-- The heading names the holder unless one of its groups is selected -->
+              {#if selected.isGroup}
+                <span role="none">{getItemLabel(nestedHolder)}</span>
+              {/if}
+              <Button
+                variant="secondary"
+                label={_(
+                  nestedGrouped ? 'config_editor.add_field_group' : 'config_editor.group_fields',
+                )}
+                onclick={() => {
+                  openGroupDialog(nestedHolder);
+                }}
+              >
+                {#snippet startIcon()}
+                  <Icon name="tab" />
+                {/snippet}
+              </Button>
+              {#if nestedGrouped}
+                <Button
+                  variant="ghost"
+                  label={_('config_editor.ungroup_fields')}
+                  onclick={() => {
+                    openUngroupDialog(nestedHolder);
+                  }}
+                >
+                  {#snippet startIcon()}
+                    <Icon name="tab_close" />
+                  {/snippet}
+                </Button>
+              {/if}
             </div>
           {/if}
           <SchemaForm {definitionName} target={item} exclude={getFieldTreeOptions(selected)} />
@@ -518,12 +573,15 @@
   bind:open={showGroupDialog}
   title={_(addingGroup ? 'config_editor.add_field_group' : 'config_editor.group_fields')}
   okLabel={addingGroup ? undefined : _('config_editor.group')}
-  checkName={(name) => checkNewFieldGroupName(name, holder)}
+  checkName={(name) =>
+    checkNewFieldGroupName(name, /** @type {Record<string, any>} */ (groupingHolder))}
   invalidNameKey="invalid_field"
   onAdd={({ name, label }) => {
+    const target = /** @type {Record<string, any>} */ (groupingHolder);
+
     const group = addingGroup
-      ? addFieldGroup(holder, { name, label })
-      : groupFields(holder, { name, label });
+      ? addFieldGroup(target, { name, label })
+      : groupFields(target, { name, label });
 
     selected = { item: group, isType: false, isGroup: true };
   }}
@@ -534,11 +592,12 @@
   title={_('config_editor.ungroup_fields')}
   okLabel={_('config_editor.ungroup_fields')}
   onOk={() => {
-    if (selected?.isGroup) {
+    // The selected group goes away along with the others of its holder
+    if (selected?.isGroup && findFieldLocation(holder, selected.item)?.parent === groupingHolder) {
       selected = undefined;
     }
 
-    ungroupFields(holder);
+    ungroupFields(/** @type {Record<string, any>} */ (groupingHolder));
   }}
 >
   {_('config_editor.ungroup_fields_confirm')}
@@ -577,7 +636,8 @@
     }
   }
 
-  .type {
+  .type,
+  .group-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;

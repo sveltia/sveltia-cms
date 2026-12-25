@@ -17,6 +17,7 @@ import { getDraftFieldArgs } from '$lib/services/contents/entry/fields';
 import { isInRemovedObject } from '$lib/services/contents/entry/key-paths';
 import { deleteSubtree, pickSubtree } from '$lib/services/contents/entry/subtree';
 import { hasTypeDefault } from '$lib/services/contents/fields/custom/defaults';
+import { isInHiddenFieldGroup } from '$lib/services/contents/fields/field-groups';
 import { syncAllDuplicateKeys } from '$lib/services/contents/fields/key-value/duplicate-keys';
 import { getListFieldInfo } from '$lib/services/contents/fields/list/helpers';
 import { isPairedList } from '$lib/services/contents/fields/list/pairing';
@@ -331,8 +332,8 @@ const replaceValue = (args) => {
  * `default` option into account.
  *
  * The subfields the user can’t edit in the locale are left alone, as are the read-only ones, those
- * listed in {@link PRESERVED_FIELD_TYPES}, and a List field whose items can’t be removed or, when
- * restoring, added. Clearing leaves a field that is unset as it is.
+ * listed in {@link PRESERVED_FIELD_TYPES}, those in a hidden field group, and a List field whose
+ * items can’t be removed or, when restoring, added. Clearing leaves a field that is unset as it is.
  * @param {ResetContentArgs} args Arguments.
  */
 const resetContent = (args) => {
@@ -342,6 +343,12 @@ const resetContent = (args) => {
   const i18n = ownI18n ?? inheritedI18n;
 
   if (PRESERVED_FIELD_TYPES.includes(fieldType) || /** @type {any} */ (fieldConfig).readonly) {
+    return;
+  }
+
+  // The user can’t see a subfield in a hidden field group, so wouldn’t know its value is gone. A
+  // field left unset is still given its default value along with the rest of its object
+  if ((action === 'clear' || action === 'restore') && isInHiddenFieldGroup(fieldConfig)) {
     return;
   }
 

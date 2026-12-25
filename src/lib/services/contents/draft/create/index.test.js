@@ -1443,12 +1443,14 @@ describe('contents/draft/create/index', () => {
       };
 
       const expanderStates = { en: { section1: true }, _: {} };
+      const fieldGroupSelections = { author: { '': 'b' } };
 
-      createDraft({ entryDraft, collection, expanderStates });
+      createDraft({ entryDraft, collection, expanderStates, fieldGroupSelections });
 
       expect(entryDraft.current).toEqual(
         expect.objectContaining({
           expanderStates,
+          fieldGroupSelections,
         }),
       );
     });
@@ -1473,6 +1475,7 @@ describe('contents/draft/create/index', () => {
       expect(entryDraft.current).toEqual(
         expect.objectContaining({
           expanderStates: { _: {} },
+          fieldGroupSelections: {},
         }),
       );
     });

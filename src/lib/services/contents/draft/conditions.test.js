@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { customComponentRegistry } from '$lib/services/api/registries';
 import * as conditionModule from '$lib/services/contents/fields/condition';
 import { getDraftSharedValues } from '$lib/services/contents/i18n/shared-values';
 
@@ -227,5 +228,91 @@ describe('draft conditions', () => {
     expect(Object.keys(draft.validities.en)).toEqual(['on', 'meta.title', 'body:c1:src', '_slug']);
 
     spy.mockRestore();
+  });
+});
+
+describe('isDraftFieldInHiddenGroup() at any depth', () => {
+  const hidden = { name: 'secret', widget: 'string', _fieldGroupHidden: true };
+
+  const nestedFields = [
+    { name: 'o', widget: 'object', fields: [hidden, { name: 'title' }] },
+    { name: 'l', widget: 'list', types: [{ name: 't', fields: [hidden] }] },
+    { name: 'body', widget: 'richtext' },
+  ];
+
+  beforeEach(() => {
+    vi.mocked(getDraftSharedValues).mockReturnValue(undefined);
+    customComponentRegistry.set(
+      'card',
+      /** @type {any} */ ({
+        id: 'card',
+        fields: [
+          hidden,
+          { name: 'box', widget: 'object', types: [{ name: 't', fields: [hidden] }] },
+          { name: 'text', widget: 'richtext' },
+        ],
+      }),
+    );
+    customComponentRegistry.set(
+      'plain',
+      /** @type {any} */ ({ id: 'plain', fields: [{ name: 'alt' }] }),
+    );
+  });
+
+  afterEach(() => {
+    customComponentRegistry.clear();
+  });
+
+  /**
+   * Make a draft with nested fields and editor components.
+   * @param {Record<string, any>} [extra] Properties to override.
+   * @returns {any} Draft.
+   */
+  const makeNestedDraft = (extra = {}) => ({
+    fields: nestedFields,
+    defaultLocale: 'en',
+    collection: { _i18n: { defaultLocale: 'en' } },
+    currentValues: { en: { 'l.0.type': 't' } },
+    extraValues: {
+      en: {
+        'body:c1:__sc_component_name': 'x-card',
+        'body:c1:box.type': 't',
+        'body:c1:text:c2:__sc_component_name': 'x-plain',
+      },
+    },
+    ...extra,
+  });
+
+  test('follows the ancestors of a field', () => {
+    const draft = /** @type {any} */ (makeNestedDraft());
+
+    expect(isDraftFieldInHiddenGroup(draft, 'o.secret')).toBe(true);
+    expect(isDraftFieldInHiddenGroup(draft, 'o.title')).toBe(false);
+    expect(isDraftFieldInHiddenGroup(draft, 'l.0.secret')).toBe(true);
+    expect(isDraftFieldInHiddenGroup(draft, 'l.0.secret', { locale: 'en', reactive: true })).toBe(
+      true,
+    );
+    expect(isDraftFieldInHiddenGroup(draft, 'l.0.secret', { valueMap: {} })).toBe(false);
+  });
+
+  test('checks the fields of an editor component', () => {
+    const draft = /** @type {any} */ (makeNestedDraft());
+
+    expect(isDraftFieldInHiddenGroup(draft, 'body:c1:secret')).toBe(true);
+    expect(isDraftFieldInHiddenGroup(draft, 'body:c1:box.secret')).toBe(true);
+    expect(isDraftFieldInHiddenGroup(draft, 'body:c1:box')).toBe(false);
+    expect(isDraftFieldInHiddenGroup(draft, 'body:c1:text:c2:alt')).toBe(false);
+    // Nothing is known about the component
+    expect(isDraftFieldInHiddenGroup(draft, 'body:c9:secret')).toBe(false);
+    expect(isDraftFieldInHiddenGroup(draft, 'body:c1:secret', { locale: 'fr' })).toBe(false);
+    expect(isDraftFieldShown({ draft, locale: 'en', keyPath: 'body:c1:secret' })).toBe(false);
+  });
+
+  test('checks a component when the entry itself has no hidden group', () => {
+    const draft = /** @type {any} */ (
+      makeNestedDraft({ fields: [{ name: 'body', widget: 'richtext' }], extraValues: undefined })
+    );
+
+    expect(isDraftFieldInHiddenGroup(draft, 'body:c1:secret')).toBe(false);
   });
 });

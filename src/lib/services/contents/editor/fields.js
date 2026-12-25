@@ -2,6 +2,7 @@ import { sleep } from '@sveltia/utils/misc';
 
 import { getValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
 import { revealFieldGroup } from '$lib/services/contents/editor/field-groups.svelte';
+import { revealNestedFieldGroups } from '$lib/services/contents/editor/nested-field-groups';
 import { getField } from '$lib/services/contents/entry/fields';
 import { getKeysByPrefix, ITEM_INDEX_SUFFIX_REGEX } from '$lib/services/contents/entry/key-paths';
 import { isFieldCollapsed } from '$lib/services/contents/fields/on-demand';
@@ -377,6 +378,7 @@ export const revealEditorField = async ({ draft, locale, keyPath, isOutdated = (
   });
 
   revealFieldGroup(draft, keyPath);
+  revealNestedFieldGroups({ draft, locale, keyPath });
   syncExpanderStates({
     draft,
     stateMap: Object.fromEntries(expanderKeys.map((key) => [key, true])),

@@ -36,6 +36,18 @@ const renderPreviews = async (values, props) =>
   ).container;
 
 describe('SubfieldPreviews', () => {
+  test('leaves out the subfields in a hidden field group', async () => {
+    const container = await renderPreviews(
+      { 'author.name': 'Melvin', 'author.role': 'Editor' },
+      { fields: [fields[0], { ...fields[1], _fieldGroupHidden: true }] },
+    );
+
+    const sections = container.querySelectorAll('section');
+
+    expect(sections).toHaveLength(1);
+    expect(sections[0]).toHaveAttribute('data-key-path', 'author.name');
+  });
+
   test('groups the subfield previews without a label', async () => {
     const container = await renderPreviews(
       { 'author.name': 'Melvin', 'author.role': 'Editor' },

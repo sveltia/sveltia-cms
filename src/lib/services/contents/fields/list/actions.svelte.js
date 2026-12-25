@@ -28,7 +28,10 @@ import {
   getPastedItemToast,
   showListItemClipboardToast,
 } from '$lib/services/contents/fields/list/paste-toast';
-import { getNestedExpanderStates } from '$lib/services/contents/fields/list/removed-items';
+import {
+  getItemFieldGroupSelections,
+  getNestedExpanderStates,
+} from '$lib/services/contents/fields/list/removed-items';
 import { getInheritedI18nOption } from '$lib/services/contents/i18n/shared-values';
 
 /**
@@ -499,6 +502,11 @@ export const createListActions = ({
         values,
         expanded: isExpanded(draft, `${keyPath}.${index}`),
         nestedExpanderStates: getNestedExpanderStates(draft.expanderStates._, keyPath, index),
+        fieldGroupSelections: getItemFieldGroupSelections(
+          draft.fieldGroupSelections,
+          keyPath,
+          index,
+        ),
       });
 
       updateItems(draft, ({ valueList, expanderStateList, locale: targetLocale }) => {
@@ -522,7 +530,10 @@ export const createListActions = ({
      * @param {EntryDraft} draft Entry draft.
      * @param {RemovedListItem} removedItem Removed item.
      */
-    async (draft, { id, index, values, expanded, nestedExpanderStates }) => {
+    async (
+      draft,
+      { id, index, values, expanded, nestedExpanderStates, fieldGroupSelections = [] },
+    ) => {
       const options = getMutationOptions();
       const { keyPath } = options;
 
@@ -534,6 +545,12 @@ export const createListActions = ({
             { valueList, expanderStateList },
             { ...options, index, item: values[targetLocale], expanded },
           );
+        }
+      });
+
+      fieldGroupSelections.forEach(([suffix, selection]) => {
+        if (draft.fieldGroupSelections) {
+          draft.fieldGroupSelections[`${keyPath}.${index}${suffix}`] = selection;
         }
       });
 

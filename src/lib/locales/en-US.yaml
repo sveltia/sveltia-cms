@@ -3466,12 +3466,12 @@ config:
     on_demand_required: The `on_demand` option can’t be used on a required field. Set the `required` option to `false`.
     # Don’t localize `on_demand`
     on_demand_unsupported: The `on_demand` option is not supported for this field, as it can’t be left unset.
-    # Don’t localize `field`, `fields`, and `types`
-    invalid_list_field: The List field cannot have the `field`, `fields` and `types` options together.
+    # Don’t localize `field`, `fields`, `field_groups` and `types`
+    invalid_list_field: The List field cannot have the `field`, `fields` (or `field_groups`) and `types` options together.
     # {$widget} is the configured widget value of the invalid variable type; Don’t localize `widget` and `object`
     invalid_list_variable_type: The List field’s variable type is invalid. The `widget` option is set to `{$widget}` but it must be `object`.
-    # Don’t localize `fields`, and `types`
-    invalid_object_field: The Object field cannot have the `fields` and `types` options together.
+    # Don’t localize `fields`, `field_groups` and `types`
+    invalid_object_field: The Object field cannot have the `fields` (or `field_groups`) and `types` options together.
     # {$min} and {$max} are option names such as `min` and `max` or `minlength` and `maxlength`
     invalid_range_options: The `{$min}` option must not be greater than the `{$max}` option.
     # {$step} is the configured value; Don’t localize `step`
@@ -3783,7 +3783,7 @@ config_editor:
   # Field groups, shown as tabs in the entry editor
   field_group: Field Group
   add_field_group: Add Field Group
-  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  # Action to put the fields of a collection, file or Object/List field in a field group, so more groups can be added
   group_fields: Group Fields
   # Button submitting the dialog of the action above
   group: Group

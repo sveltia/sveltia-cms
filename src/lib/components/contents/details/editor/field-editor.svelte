@@ -257,6 +257,13 @@
       extraHint,
       valueStoreKey,
       /**
+       * Get whether the field editors below are rendered right away.
+       * @returns {boolean | undefined} Result.
+       */
+      get eagerFields() {
+        return parent.eagerFields;
+      },
+      /**
        * Get whether the subfields can’t be edited because this field can’t be.
        * @returns {boolean} Result.
        */

@@ -5,7 +5,11 @@ import { DOCS_BASE_URL } from '$lib/services/app';
 import { isFieldItem } from '$lib/services/config/editor/properties';
 import { findMemberDefinition, getSchemaDefinitions } from '$lib/services/config/editor/schema';
 import { fitIncludedItem } from '$lib/services/config/fieldset-include';
-import { BUILTIN_FIELD_TYPES, FIELD_HOLDER_TYPES } from '$lib/services/contents/fields';
+import {
+  BUILTIN_FIELD_TYPES,
+  FIELD_HOLDER_TYPES,
+  PARENT_FIELD_TYPES,
+} from '$lib/services/contents/fields';
 
 /**
  * @import { BuiltInFieldType } from '$lib/types/public';
@@ -13,13 +17,13 @@ import { BUILTIN_FIELD_TYPES, FIELD_HOLDER_TYPES } from '$lib/services/contents/
 
 /**
  * Node of the field tree: a field, or a variable type of a List or Object field, or a fieldset
- * include standing for any number of them, or a field group holding top-level fields.
+ * include standing for any number of them, or a field group holding fields.
  * @typedef {object} FieldNode
  * @property {Record<string, any>} item Field, variable type, fieldset include or field group, a
  * deep state.
  * @property {boolean} isType Whether the item is in a list of variable types.
  * @property {boolean} [isGroup] Whether the item is a field group, in the `field_groups` option of
- * a collection, collection file or singleton.
+ * a collection, collection file, singleton, List or Object field, or variable type.
  */
 
 /**
@@ -49,14 +53,15 @@ export const isPropertyItem = (holder, item) => holder.widget === 'seo' && !isFi
 
 /**
  * Get the kind of children a node in the field tree has: the variable types of a List or Object
- * field, the single subfield of a List field, or the subfields of any of them or of a variable
- * type, including the ordinary fields of an SEO field. Only a list of variable types or subfields,
- * or an object as the single subfield, counts, and they’re looked for in that order, so the tree,
- * the settings form and the editing functions agree on what a field holds even when its options are
- * invalid or conflicting.
+ * field, the single subfield of a List field, the field groups of a List or Object field or a
+ * variable type, or the subfields of any of them, including the ordinary fields of an SEO field.
+ * Only a list of variable types, field groups or subfields, or an object as the single subfield,
+ * counts, and they’re looked for in that order, so the tree, the settings form and the editing
+ * functions agree on what a field holds even when its options are invalid or conflicting. As at the
+ * top level, field groups come before subfields.
  * @param {FieldNode} node Node.
- * @returns {'types' | 'field' | 'fields' | undefined} Key of the children, or `undefined` if the
- * node has none, or can’t have any.
+ * @returns {'types' | 'field' | 'field_groups' | 'fields' | undefined} Key of the children, or
+ * `undefined` if the node has none, or can’t have any.
  */
 export const getChildKind = ({ item, isType, isGroup = false }) => {
   if (!isType && !isGroup) {
@@ -71,6 +76,14 @@ export const getChildKind = ({ item, isType, isGroup = false }) => {
     if (isObject(item.field)) {
       return 'field';
     }
+  }
+
+  if (
+    !isGroup &&
+    Array.isArray(item.field_groups) &&
+    (isType || PARENT_FIELD_TYPES.includes(getFieldType(item)))
+  ) {
+    return 'field_groups';
   }
 
   return Array.isArray(item.fields) ? 'fields' : undefined;
@@ -168,10 +181,18 @@ export const getFieldDefinition = ({ item, isType, isGroup = false }) => {
       return 'ListFieldWithSubField';
     }
 
+    if (childKind === 'field_groups') {
+      return 'ListFieldWithFieldGroups';
+    }
+
     return childKind === 'fields' ? 'ListFieldWithSubFields' : 'SimpleListField';
   }
 
   if (type === 'object') {
+    if (childKind === 'field_groups') {
+      return 'ObjectFieldWithFieldGroups';
+    }
+
     return childKind === 'types' ? 'ObjectFieldWithTypes' : 'ObjectFieldWithSubFields';
   }
 
@@ -250,8 +271,9 @@ export const createField = ({ name, label, type = 'string', isType = false }) =>
 
 /**
  * Make the options of a field fit its definition, which depends on its type and, for a List or
- * Object field, on whether it has subfields or variable types: remove the options the definition
- * doesn’t take and add those it requires.
+ * Object field, on whether it has subfields, field groups or variable types: remove the options the
+ * definition doesn’t take and add those it requires. The field groups of a List or Object field are
+ * never removed, along with the `fields` option given with them, even if the options conflict.
  * @param {Record<string, any>} field Field.
  */
 export const fitFieldOptions = (field) => {
@@ -262,8 +284,15 @@ export const fitFieldOptions = (field) => {
   // A custom type takes any option, and so does every type when the app was built without the
   // schema, so nothing can be removed
   if (definitionName !== 'CustomField' && properties) {
+    /** @type {string[]} */
+    let kept = [];
+
+    if (PARENT_FIELD_TYPES.includes(getFieldType(field))) {
+      kept = 'field_groups' in field ? ['field_groups', 'fields'] : ['field_groups'];
+    }
+
     Object.keys(field).forEach((key) => {
-      if (!(key in properties)) {
+      if (!(key in properties) && !kept.includes(key)) {
         delete field[key];
       }
     });
@@ -274,7 +303,8 @@ export const fitFieldOptions = (field) => {
 
 /**
  * Make the `fields` option of a field fit its new type if either type lists properties there. The
- * fields are kept when both types can have them, without the properties of an SEO field.
+ * fields are kept when both types can have them, without the properties of an SEO field. An SEO
+ * field can’t have field groups, so the fields of the groups are listed in the `fields` option.
  * @param {Record<string, any>} field Field, still of the old type.
  * @param {string} type New field type.
  */
@@ -288,13 +318,27 @@ const fitFieldList = (field, type) => {
     return;
   }
 
-  const items =
-    [oldType, type].every((name) => FIELD_HOLDER_TYPES.includes(name)) &&
-    Array.isArray(field.fields)
-      ? field.fields
-          .filter((item) => !isPropertyItem(field, item))
-          .map((item) => fitIncludedItem(item, { widget: type }))
-      : [];
+  const grouped =
+    type === 'seo' && PARENT_FIELD_TYPES.includes(oldType) && Array.isArray(field.field_groups);
+
+  const allFields = [
+    ...(Array.isArray(field.fields) ? field.fields : []),
+    ...(grouped
+      ? field.field_groups
+          .filter(isObject)
+          .flatMap((/** @type {any} */ group) => (Array.isArray(group.fields) ? group.fields : []))
+      : []),
+  ];
+
+  const items = [oldType, type].every((name) => FIELD_HOLDER_TYPES.includes(name))
+    ? allFields
+        .filter((item) => !isPropertyItem(field, item))
+        .map((item) => fitIncludedItem(item, { widget: type }))
+    : [];
+
+  if (grouped) {
+    delete field.field_groups;
+  }
 
   if (items.length) {
     field.fields = items;
@@ -305,19 +349,22 @@ const fitFieldList = (field, type) => {
 
 /**
  * Change the type of a field, removing the options the new type doesn’t take and adding those it
- * requires. Subfields and variable types are kept when the new type can have them.
+ * requires. Subfields, field groups and variable types are kept when the new type can have them.
  * @param {Record<string, any>} field Field.
  * @param {string} type New field type.
  */
 export const changeFieldType = (field, type) => {
   // An Object or SEO field can’t have a single subfield, so a List field’s one becomes the first of
-  // its subfields rather than being removed, unless the field also has a list of subfields to keep
+  // its subfields rather than being removed, unless the field also has a list of subfields or
+  // field groups to keep
   if (
     ['object', 'seo'].includes(type) &&
-    getChildKind({ item: field, isType: false }) === 'field' &&
-    !Array.isArray(field.fields)
+    getChildKind({ item: field, isType: false }) === 'field'
   ) {
-    field.fields = [field.field];
+    if (!Array.isArray(field.fields) && !Array.isArray(field.field_groups)) {
+      field.fields = [field.field];
+    }
+
     delete field.field;
   }
 
@@ -326,7 +373,7 @@ export const changeFieldType = (field, type) => {
 
   // A List field without subfields is a plain list, while an empty list of them is an error
   if (type === 'list') {
-    ['fields', 'types'].forEach((key) => {
+    ['fields', 'field_groups', 'types'].forEach((key) => {
       if (Array.isArray(field[key]) && !field[key].length) {
         delete field[key];
       }

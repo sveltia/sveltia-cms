@@ -3,16 +3,20 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   addField,
   addFieldGroup,
+  canHaveFieldGroups,
   checkNewFieldGroupName,
   checkNewFieldName,
   findFieldLocation,
+  findOwnFieldGroup,
   getChildListKey,
+  getFieldAddParent,
   getFieldChildList,
   getFieldChildren,
   getFieldGroupItems,
-  getFieldGroupOfField,
   getFieldListItems,
   getFieldTreeOptions,
+  getNestedGroupingHolder,
+  getSiblingItems,
   getTopFieldList,
   getTopFieldNodes,
   getTopFields,
@@ -94,6 +98,16 @@ const DEFINITIONS = {
     'types',
   ]),
   ObjectFieldWithSubFields: field('object', { fields: { type: 'array' } }, ['widget', 'fields']),
+  ObjectFieldWithFieldGroups: field(
+    'object',
+    { field_groups: { type: 'array' }, collapsed: { type: 'boolean' } },
+    ['widget', 'field_groups'],
+  ),
+  ListFieldWithFieldGroups: field(
+    'list',
+    { field_groups: { type: 'array' }, summary: { type: 'string' } },
+    ['widget', 'field_groups'],
+  ),
   ObjectFieldWithTypes: field('object', { types: { type: 'array' } }, ['widget', 'types']),
 };
 
@@ -430,6 +444,7 @@ describe('getFieldTreeOptions()', () => {
     expect(getFieldTreeOptions({ item: { widget: 'image' }, isType: true })).toContain('fields');
     expect(getFieldTreeOptions({ item: { widget: 'image' }, isType: false })).toEqual([
       'widget',
+      'field_groups',
       'types',
       'field',
     ]);
@@ -584,10 +599,10 @@ describe('field groups', () => {
     expect(getTopFields({ field_groups: [null, { name: 'empty' }] })).toEqual([]);
     expect(getTopFields({ fields: [{ name: 'title' }] })).toEqual([{ name: 'title' }]);
     expect(getTopFields({})).toEqual([]);
-    expect(getFieldGroupOfField(holder, meta.fields[0])).toBe(meta);
-    expect(getFieldGroupOfField(holder, content)).toBeUndefined();
-    expect(getFieldGroupOfField({ field_groups: [null] }, content)).toBeUndefined();
-    expect(getFieldGroupOfField({ fields: [content] }, content)).toBeUndefined();
+    expect(findOwnFieldGroup(holder, meta.fields[0])).toEqual({ holder, group: meta });
+    expect(findOwnFieldGroup(holder, content)).toBeUndefined();
+    expect(findOwnFieldGroup({ field_groups: [null] }, content)).toBeUndefined();
+    expect(findOwnFieldGroup({ fields: [content] }, content)).toBeUndefined();
   });
 
   test('checks the name of a new group', () => {
@@ -682,5 +697,263 @@ describe('field groups', () => {
     holder.field_groups.push({ name: 'seo' });
     moveFieldToGroup(holder, title, 'seo');
     expect(holder.field_groups[2].fields).toEqual([{ name: 'title' }]);
+  });
+});
+
+describe('nested field groups', () => {
+  /**
+   * Create a collection with groups in an Object field, a List field and a variable type.
+   * @returns {Record<string, any>} Collection.
+   */
+  const createNested = () => ({
+    name: 'posts',
+    fields: [
+      {
+        name: 'meta',
+        widget: 'object',
+        field_groups: [
+          { name: 'seo', fields: [{ name: 'title' }] },
+          { name: 'social', fields: [{ name: 'card' }] },
+        ],
+        collapsed: true,
+      },
+      {
+        name: 'rows',
+        widget: 'list',
+        field_groups: [{ name: 'main', fields: [{ name: 'text' }] }],
+        summary: '{{text}}',
+      },
+      {
+        name: 'blocks',
+        widget: 'list',
+        types: [{ name: 'hero', field_groups: [{ name: 'main', fields: [{ name: 'image' }] }] }],
+      },
+    ],
+  });
+
+  test('shows the groups of an Object or List field and a variable type as children', () => {
+    const holder = createNested();
+    const [meta, rows, blocks] = getTopFieldNodes(holder);
+
+    [meta, rows, getFieldChildren(blocks)[0]].forEach((node) => {
+      expect(getChildKind(node)).toBe('field_groups');
+      expect(getChildListKey(node)).toBe('fields');
+      expect(getFieldChildList(node)).toBe(node.item.field_groups);
+      getFieldChildren(node).forEach((group) => {
+        expect(group.isGroup).toBe(true);
+        expect(getFieldChildren(group).map(({ item }) => item.name)).toHaveLength(1);
+      });
+    });
+    expect(getFieldDefinition(meta)).toBe('ObjectFieldWithFieldGroups');
+    expect(getFieldDefinition(rows)).toBe('ListFieldWithFieldGroups');
+    expect(getFieldTreeOptions(rows)).toContain('field_groups');
+    // Only an Object or List field can be grouped
+    expect(
+      getChildKind({ item: { widget: 'seo', fields: [], field_groups: [] }, isType: false }),
+    ).toBe('fields');
+  });
+
+  test('finds, removes and lists the items in nested groups', () => {
+    const holder = createNested();
+    const [meta, rows, blocks] = holder.fields;
+    const [seo] = meta.field_groups;
+    const { image } = { image: blocks.types[0].field_groups[0].fields[0] };
+
+    expect(findOwnFieldGroup(holder, seo.fields[0])).toEqual({ holder: meta, group: seo });
+    expect(findOwnFieldGroup(holder, image)?.holder).toBe(blocks.types[0]);
+    expect(findOwnFieldGroup(holder, meta)).toBeUndefined();
+    expect(getSiblingItems(holder, seo, 'fields').map((/** @type {any} */ f) => f.name)).toEqual([
+      'title',
+      'card',
+    ]);
+    expect(getSiblingItems(holder, rows, 'fields')).toBeUndefined();
+    expect(getSiblingItems(holder, holder, 'fields')).toBe(holder.fields);
+    expect(getFieldAddParent(meta, 'fields')).toBe(meta.field_groups[1]);
+    expect(getFieldAddParent(blocks, 'types')).toBe(blocks);
+    expect(getFieldAddParent(holder, 'fields')).toBe(holder);
+
+    const seoField = { widget: 'seo', field_groups: [{ name: 'main' }] };
+
+    expect(getFieldAddParent(seoField, 'fields')).toBe(seoField);
+    expect(removeField(holder, image)).toBe(true);
+    expect(blocks.types[0].field_groups[0].fields).toEqual([]);
+  });
+
+  test('leaves no empty fields list in a List field when the last group goes', () => {
+    const holder = createNested();
+    const [meta, rows, blocks] = holder.fields;
+    const [type] = blocks.types;
+
+    removeField(holder, rows.field_groups[0]);
+    expect(rows).toEqual({ name: 'rows', widget: 'list' });
+
+    removeField(holder, meta.field_groups[1]);
+    removeField(holder, meta.field_groups[0]);
+    expect(Object.keys(meta)).toEqual(['name', 'widget', 'fields', 'collapsed']);
+    expect(meta.fields).toEqual([]);
+
+    removeField(holder, type.field_groups[0]);
+    expect(type).toEqual({ name: 'hero', fields: [] });
+  });
+
+  test('keeps the fields given along with the groups when the last group goes', () => {
+    const fields = [{ name: 'title' }];
+    const holder = { name: 'a', fields, field_groups: [{ name: 'main', fields: [] }] };
+
+    removeField(holder, holder.field_groups[0]);
+
+    expect(holder).toEqual({ name: 'a', fields });
+  });
+
+  test('ungroups a nested holder, dropping an empty list of a List field', () => {
+    const holder = createNested();
+    const [meta, rows] = holder.fields;
+
+    ungroupFields(meta);
+    expect(meta.fields.map((/** @type {any} */ f) => f.name)).toEqual(['title', 'card']);
+    expect(Object.keys(meta)).toEqual(['name', 'widget', 'fields', 'collapsed']);
+
+    rows.field_groups[0].fields = [];
+    ungroupFields(rows);
+    expect(rows).toEqual({ name: 'rows', widget: 'list' });
+  });
+
+  test('replaces an empty list of groups as a field is added', () => {
+    /** @type {Record<string, any>} */
+    const holder = { name: 'rows', widget: 'list', field_groups: [] };
+
+    addField(holder, 'fields', { name: 'a' });
+    expect(holder).toEqual({ name: 'rows', widget: 'list', fields: [{ name: 'a' }] });
+
+    /** @type {Record<string, any>} */
+    const both = { fields: [{ name: 'b' }], field_groups: [] };
+
+    addField(both, 'fields', { name: 'a' });
+    expect(both).toEqual({ fields: [{ name: 'b' }, { name: 'a' }] });
+  });
+
+  test('moves a field between the groups of a nested holder', () => {
+    const holder = createNested();
+    const [meta] = holder.fields;
+    const [seo, social] = meta.field_groups;
+    const [title] = seo.fields;
+
+    expect(moveFieldToGroup(meta, title, 'social')).toBe(title);
+    expect(social.fields.map((/** @type {any} */ f) => f.name)).toEqual(['card', 'title']);
+  });
+
+  test('tells what can be grouped', () => {
+    /**
+     * Check a field.
+     * @param {Record<string, any>} item Field.
+     * @param {boolean} [isType] Whether it’s a variable type.
+     * @returns {boolean} Result.
+     */
+    const check = (item, isType = false) => canHaveFieldGroups({ item, isType });
+
+    expect(check({ widget: 'object', fields: [] })).toBe(true);
+    expect(check({ widget: 'object' })).toBe(true);
+    expect(check({ widget: 'object', field_groups: [] })).toBe(true);
+    expect(check({ widget: 'list', fields: [] })).toBe(true);
+    expect(check({ name: 't', widget: 'object' }, true)).toBe(true);
+    expect(check({ name: 't', fields: [] }, true)).toBe(true);
+    expect(check({ widget: 'list' })).toBe(false);
+    expect(check({ widget: 'list', field: {} })).toBe(false);
+    expect(check({ widget: 'list', types: [] })).toBe(false);
+    expect(check({ widget: 'object', types: [] })).toBe(false);
+    expect(check({ widget: 'seo', fields: [] })).toBe(false);
+    expect(check({ widget: 'image' })).toBe(false);
+    expect(check({ include: 'link' })).toBe(false);
+    expect(canHaveFieldGroups({ item: { name: 'g' }, isType: false, isGroup: true })).toBe(false);
+  });
+
+  test('tells which nested holder the group actions of a node apply to', () => {
+    const holder = createNested();
+    const [meta] = holder.fields;
+    const [seo] = meta.field_groups;
+    const [title] = seo.fields;
+    const grouped = { field_groups: [{ name: 'main', fields: [] }] };
+
+    /**
+     * Get the holder for a group.
+     * @param {Record<string, any>} root Root holder.
+     * @param {Record<string, any>} item Group.
+     * @returns {Record<string, any> | undefined} Holder.
+     */
+    const ofGroup = (root, item) =>
+      getNestedGroupingHolder(root, { item, isType: false, isGroup: true });
+
+    expect(ofGroup(holder, seo)).toBe(meta);
+    expect(ofGroup(holder, {})).toBeUndefined();
+    // The top-level groups have actions of their own
+    expect(ofGroup(grouped, grouped.field_groups[0])).toBeUndefined();
+    expect(getNestedGroupingHolder(holder, { item: meta, isType: false })).toBe(meta);
+    expect(getNestedGroupingHolder(holder, { item: title, isType: false })).toBeUndefined();
+    expect(getNestedGroupingHolder(holder, undefined)).toBeUndefined();
+  });
+
+  describe('changing the type of a field with groups', () => {
+    /**
+     * Create a list of field groups.
+     * @returns {Record<string, any>[]} Groups.
+     */
+    const groups = () => [{ name: 'main', fields: [{ name: 'a' }] }];
+
+    test('keeps the groups of an Object or List field', () => {
+      /** @type {Record<string, any>} */
+      const item = { name: 'a', widget: 'object', field_groups: groups() };
+
+      changeFieldType(item, 'list');
+      expect(item).toEqual({ name: 'a', widget: 'list', field_groups: groups() });
+      changeFieldType(item, 'object');
+      expect(item).toEqual({ name: 'a', widget: 'object', field_groups: groups() });
+    });
+
+    test('keeps the fields, but not the groups, for an SEO field', () => {
+      /** @type {Record<string, any>} */
+      const item = { name: 'a', widget: 'object', field_groups: [...groups(), { name: 'none' }] };
+
+      changeFieldType(item, 'seo');
+      expect(item).toEqual({
+        name: 'a',
+        widget: 'seo',
+        fields: [{ name: 'a', widget: 'string' }],
+      });
+    });
+
+    test('drops the groups a type can’t have, and an empty list of them for a List field', () => {
+      /** @type {Record<string, any>} */
+      const item = { name: 'a', widget: 'object', field_groups: groups() };
+
+      changeFieldType(item, 'number');
+      expect(item).toEqual({ name: 'a', widget: 'number' });
+
+      /** @type {Record<string, any>} */
+      const empty = { name: 'a', widget: 'object', field_groups: [] };
+
+      changeFieldType(empty, 'list');
+      expect(empty).toEqual({ name: 'a', widget: 'list' });
+    });
+
+    test('never removes groups or fields given in conflict with other options', () => {
+      /** @type {Record<string, any>} */
+      const item = {
+        name: 'a',
+        widget: 'object',
+        fields: [{ name: 'b' }],
+        field_groups: groups(),
+        types: [],
+      };
+
+      changeFieldType(item, 'list');
+      expect(item.field_groups).toEqual(groups());
+      expect(item.fields).toEqual([{ name: 'b' }]);
+
+      /** @type {Record<string, any>} */
+      const single = { name: 'a', widget: 'list', field: { name: 'b' }, field_groups: groups() };
+
+      changeFieldType(single, 'object');
+      expect(single).toEqual({ name: 'a', widget: 'object', field_groups: groups() });
+    });
   });
 });
