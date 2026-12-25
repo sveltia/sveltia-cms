@@ -336,4 +336,80 @@ test.describe('custom mount element', () => {
       }
     });
   });
+
+  // A site can leave room beside the mount element as well. Without one, the CMS takes the window
+  [
+    { name: 'a mount element narrower than the screen', margin: 20 },
+    { name: 'the whole screen', margin: 0 },
+  ].forEach(({ name, margin }) => {
+    test.describe(`rich text editors on a phone, with ${name}`, () => {
+      const fields = [{ name: 'text', label: 'Text', widget: 'richtext' }];
+      const [posts] = BASE_CONFIG.collections;
+
+      test.use({
+        ...PHONE,
+        viewport: { width: 390, height: 800 },
+        config: {
+          ...BASE_CONFIG,
+          collections: [
+            {
+              ...posts,
+              fields: [
+                { name: 'title', label: 'Title' },
+                ...fields,
+                { name: 'section', label: 'Section', widget: 'object', fields },
+                { name: 'items', label: 'Items', widget: 'list', fields },
+              ],
+            },
+          ],
+        },
+      });
+
+      test('fit in the fields they’re in', async ({ cms, page }) => {
+        if (margin) {
+          const style = `position: relative; margin: 0 ${margin}px; height: 100dvh`;
+
+          await editAdminPage(page, (html) =>
+            html.replace(
+              '<body>',
+              `<body style="margin: 0"><div id="nc-root" style="${style}"></div>`,
+            ),
+          );
+        }
+
+        await cms.open();
+        await cms.seed({
+          'content/posts/a.md':
+            '---\ntitle: A\ntext: One\nsection:\n  text: Two\nitems:\n  - text: Three\n---\n',
+        });
+        await signIn(page);
+        await page.goto(`${cms.adminPath}#/collections/posts/entries/a`);
+
+        const editors = page
+          .getByRole('group', { name: 'Content Editor' })
+          .getByRole('textbox', { name: 'Text' });
+
+        await expect(editors).toHaveCount(3);
+
+        /**
+         * Get the horizontal edges of the editors.
+         * @returns {Promise<number[][]>} Left and right edges.
+         */
+        const getEdges = () =>
+          editors.evaluateAll((elements) =>
+            elements.map((element) => {
+              const { left, right } = element.getBoundingClientRect();
+
+              return [left, right];
+            }),
+          );
+
+        // The one at the top level goes from edge to edge, and the nested ones leave the same room
+        // on both sides
+        await expect
+          .poll(getEdges)
+          .toEqual([[margin, 390 - margin], ...Array(2).fill([margin + 14, 390 - margin - 14])]);
+      });
+    });
+  });
 });

@@ -426,7 +426,7 @@
         .sui.text-editor {
           /* Remove the section padding */
           margin: 0 calc(var(--field-editor-padding) * -1) calc(var(--field-editor-padding) * -1);
-          width: 100dvw;
+          width: calc(100% + var(--field-editor-padding) * 2);
         }
 
         :is(.sui.toolbar, .lexical-root, textarea) {
