@@ -3,7 +3,7 @@ import equal from 'fast-deep-equal';
 import { normalizeContent } from '$lib/services/contents/draft/create/normalize';
 import { getDefaultValues } from '$lib/services/contents/draft/defaults';
 import { getContentByPrefix } from '$lib/services/contents/entry/key-paths';
-import { convertImageValues } from '$lib/services/contents/fields/image/convert';
+import { convertExpandedValues } from '$lib/services/contents/fields/expanded';
 import {
   flattenKeys,
   isPlainObject,
@@ -100,7 +100,7 @@ export const reconcileComponentValues = ({
   locale,
   defaultLocale,
 }) => {
-  const _values = convertImageValues(
+  const _values = convertExpandedValues(
     /** @type {Record<string, any>} */ (
       values ?? {
         // The component values live in the document of the locale they’re inserted in, so they have

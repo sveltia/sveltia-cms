@@ -19,6 +19,7 @@ import { getFlatSubFields } from '$lib/services/contents/fields/list/subfields';
 import { getLocalizedFieldValue } from '$lib/services/contents/fields/locale';
 import { isFieldUnsettable, isUnsetOptionEnabled } from '$lib/services/contents/fields/unset';
 import {
+  getPairedKeyPath,
   isDuplicateIfEmptyField,
   isFieldEmpty,
 } from '$lib/services/contents/i18n/duplicate-if-empty';
@@ -66,6 +67,7 @@ import { isFieldMirrored, isFieldTranslatable } from '$lib/services/contents/i18
  * locale only if it holds the same types there.
  * @property {boolean} [copied] Whether the content at the key path has just been copied from the
  * default locale along with the List or Object field it belongs to.
+ * @property {Field[]} [siblings] Subfields of the Object field or list item the field belongs to.
  */
 
 /**
@@ -522,14 +524,22 @@ const normalizeField = (args) => {
     isFieldEmpty({ content, fieldConfig: field, keyPath }) &&
     !isFieldEmpty({ content: sourceContent, fieldConfig: field, keyPath })
   ) {
-    copyFromDefaultLocale({
-      content,
-      defaultLocaleContent: sourceContent,
-      field,
-      keyPath,
-      locale,
-      defaultLocale,
-    });
+    const copy = { content, defaultLocaleContent: sourceContent, locale, defaultLocale };
+    const pairedKeyPath = getPairedKeyPath(field, keyPath);
+
+    copyFromDefaultLocale({ ...copy, field, keyPath });
+
+    // A date and its time zone are copied together
+    if (pairedKeyPath) {
+      const pairedName = pairedKeyPath.slice(pairedKeyPath.lastIndexOf('.') + 1);
+      const pairedField = args.siblings?.find(({ name }) => name === pairedName);
+
+      copyFromDefaultLocale({
+        ...copy,
+        field: /** @type {Field} */ (pairedField),
+        keyPath: pairedKeyPath,
+      });
+    }
 
     return;
   }
@@ -644,6 +654,7 @@ const normalizeField = (args) => {
           keyPath: `${keyPath}.${subField.name}`,
           // The object has just been filled in
           onRepair: undefined,
+          siblings: fields,
         });
       });
     }
@@ -700,6 +711,7 @@ const normalizeSubFields = (args) => {
         field: subField,
         keyPath: `${keyPath}.${subField.name}`,
         variableTypes: subFieldInfo.variableTypes,
+        siblings: subFieldInfo.fields,
       });
     });
 
@@ -752,6 +764,7 @@ const normalizeSubFields = (args) => {
         variableTypes: itemFieldInfo.variableTypes,
         // The sub-fields of an item that was nothing but the discarded value aren’t missing
         onRepair: lost && !hasChildKeys(index, itemKeyPath) ? undefined : onRepair,
+        siblings: itemFieldInfo.fields,
       });
     });
   });

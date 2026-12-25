@@ -2915,6 +2915,11 @@ editor_components:
   # Divider marking where the excerpt of an entry ends, written as `<!--more-->`
   more: 「続きを読む」タグ
 
+# DateTime field: labels of the properties saved with the `fields` option
+date_time_properties:
+  datetime: 日時
+  timezone: タイムゾーン
+
 # Image field: labels of the properties saved along with the image
 image_properties:
   src: ソース
@@ -3400,6 +3405,14 @@ config:
     image_duplicate_property: '`{$option}` オプションに `{$name}` プロパティを複数含めることはできません。'
     # {$option} is `fields` or `image_fields`; Don’t localize `src`
     image_missing_src: '`{$option}` オプションには `src` プロパティが必要です。'
+    # {$name} is the item’s name from the configuration; Don’t localize `fields` and `property`
+    date_time_unknown_property: '`fields` オプションの `{$name}` という項目は DateTime のプロパティではありません。その項目に `property` オプションを追加して、どのプロパティを保持するかを指定してください。'
+    # {$name} is the property name; Don’t localize `fields`
+    date_time_duplicate_property: '`fields` オプションに `{$name}` プロパティを複数指定することはできません。'
+    # Don’t localize `fields` and `datetime`
+    date_time_missing_datetime: '`fields` オプションには `datetime` プロパティが必要です。'
+    # Don’t localize `auto_now` and `fields`
+    date_time_auto_now_unsupported: '`auto_now` オプションは `fields` オプションと併用できません。'
     # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
     seo_unknown_property: '`fields` オプションに `{$name}` という名前の項目がありますが、これは SEO プロパティではありません。どのプロパティを保持するかを示す `property` オプション、または通常のフィールドにするための `widget` オプションを項目に追加してください。'
     # {$name} is the property name; Don’t localize `fields`

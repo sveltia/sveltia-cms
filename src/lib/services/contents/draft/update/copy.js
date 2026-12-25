@@ -16,6 +16,7 @@ import {
   isKeyPathWithin,
 } from '$lib/services/contents/entry/key-paths';
 import { RICH_TEXT_FIELD_TYPES, TEXT_FIELD_TYPES } from '$lib/services/contents/fields';
+import { getDateTimeProperty } from '$lib/services/contents/fields/date-time/properties';
 import { getListFieldInfo } from '$lib/services/contents/fields/list/helpers';
 import { getValueFormat } from '$lib/services/contents/fields/rich-text';
 import { isDuplicateIfEmptyField } from '$lib/services/contents/i18n/duplicate-if-empty';
@@ -268,6 +269,9 @@ export const getCopyingFieldMap = ({ draft, options }) => {
           !isFieldTranslatable(owner?.field.i18n) ||
           // The user can’t see a field in a hidden field group, so wouldn’t know it has changed
           isDraftFieldInHiddenGroup(draft, _keyPath, { locale: sourceLanguage }) ||
+          // A time zone is not a text to translate, and copying it without its date, which is not
+          // copied either, would break the date’s offset
+          getDateTimeProperty(field) === 'timezone' ||
           typeof value !== 'string' ||
           !value ||
           ![...TEXT_FIELD_TYPES, 'list'].includes(fieldType) ||

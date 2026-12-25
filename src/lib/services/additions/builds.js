@@ -2,6 +2,11 @@ import { getLockKey } from '$lib/services/additions/locks.svelte';
 import { cmsConfig } from '$lib/services/config';
 import { getCollection, getValidCollections } from '$lib/services/contents/collection';
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
+import {
+  getDateTimeConfigField,
+  isDateTimeField,
+  resolveDateTimeValue,
+} from '$lib/services/contents/entry/date-time';
 import { getDate, getStoredValueTimeZone } from '$lib/services/contents/fields/date-time/parse';
 
 /**
@@ -13,7 +18,7 @@ import { getDate, getStoredValueTimeZone } from '$lib/services/contents/fields/d
  * CMS. A rebuild left for an entry deleted meanwhile does no harm: the site is just built once
  * more. The sync itself is in `builds.svelte.js`.
  * @import { Entry, InternalEntryCollection } from '$lib/types/private';
- * @import { DateTimeField } from '$lib/types/public';
+ * @import { DateTimeField, Field } from '$lib/types/public';
  */
 
 /**
@@ -50,19 +55,17 @@ export const isRebuildOnFutureDatesEnabled = () =>
 const DATE_FIELD_NAMES = ['publishDate', 'publish_date', 'date'];
 
 /**
- * Get the fields that can hold the date of a collection’s entries: the top-level DateTime fields
- * named `publishDate`, `publish_date` or `date`, in that order.
+ * Get the fields that can hold the date of a collection’s entries: the top-level DateTime fields,
+ * with or without the `fields` option, named `publishDate`, `publish_date` or `date`, in that
+ * order.
  * @param {InternalEntryCollection} collection Collection.
- * @returns {DateTimeField[]} Fields.
+ * @returns {Field[]} Fields.
  */
 export const getDateFields = (collection) =>
   DATE_FIELD_NAMES.flatMap(
     (fieldName) =>
-      /** @type {DateTimeField[]} */ (
-        collection.fields?.filter(
-          ({ widget, name }) => widget === 'datetime' && name === fieldName,
-        ) ?? []
-      ),
+      collection.fields?.filter((field) => isDateTimeField(field) && field.name === fieldName) ??
+      [],
   );
 
 /**
@@ -77,19 +80,52 @@ const getReadableField = (field) =>
   getStoredValueTimeZone(field) ? field : { ...field, input_timezone: 'utc' };
 
 /**
+ * Get how to read the date of each date field.
+ * @param {Field[]} fields Date fields.
+ * @returns {{ field: Field, readable: DateTimeField }[]} Fields along with the configuration to
+ * read their dates with when there’s no time zone stored next to them.
+ */
+const getDateReaders = (fields) =>
+  fields.map((field) => ({ field, readable: getReadableField(getDateTimeConfigField(field)) }));
+
+/**
  * Get the date of an entry, if it has one: the value of the first date field that has any.
  * @param {Entry} entry Entry.
  * @param {InternalEntryCollection} collection Its collection.
- * @param {DateTimeField[]} fields Its date fields.
+ * @param {{ field: Field, readable: DateTimeField }[]} readers Its date fields.
  * @returns {Date | undefined} Date.
  */
-const getEntryDate = (entry, collection, fields) => {
+const getEntryDate = (entry, collection, readers) => {
   const { defaultLocale } = collection._i18n;
-  const content = entry.locales[defaultLocale]?.content;
-  const field = fields.find(({ name }) => content?.[name]);
-  const value = field ? content?.[field.name] : undefined;
+  const content = entry.locales[defaultLocale]?.content ?? {};
+  /** @type {{ value: any, config: DateTimeField } | undefined} */
+  let found;
 
-  return field && typeof value === 'string' ? getDate(value, field, defaultLocale) : undefined;
+  readers.some(({ field, readable }) => {
+    const { fieldConfig, keyPath } = resolveDateTimeValue({
+      fieldConfig: field,
+      keyPath: field.name,
+      valueMap: content,
+    });
+
+    if (!content[keyPath]) {
+      return false;
+    }
+
+    const config = /** @type {DateTimeField} */ (/** @type {unknown} */ (fieldConfig));
+
+    found = {
+      value: content[keyPath],
+      // A time zone stored next to the date says how to read it
+      config: config === getDateTimeConfigField(field) ? readable : getReadableField(config),
+    };
+
+    return true;
+  });
+
+  return typeof found?.value === 'string'
+    ? getDate(found.value, found.config, defaultLocale)
+    : undefined;
 };
 
 /**
@@ -107,9 +143,9 @@ export const getWantedBuilds = (now) => {
 
   getValidCollections({ type: 'entry' }).forEach(({ name }) => {
     const collection = /** @type {InternalEntryCollection} */ (getCollection(name));
-    const fields = collection ? getDateFields(collection).map(getReadableField) : [];
+    const readers = collection ? getDateReaders(getDateFields(collection)) : [];
 
-    if (!fields.length) {
+    if (!readers.length) {
       return;
     }
 
@@ -121,7 +157,7 @@ export const getWantedBuilds = (now) => {
         return;
       }
 
-      const time = getEntryDate(entry, collection, fields)?.getTime();
+      const time = getEntryDate(entry, collection, readers)?.getTime();
 
       keys.add(key);
 

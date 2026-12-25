@@ -12,11 +12,16 @@ import {
   isSameVariableType,
   syncMirroredValues,
 } from '$lib/services/contents/draft/create/default-values';
-import { isArrayItemKeyPath, populateDefaultValue } from '$lib/services/contents/draft/defaults';
-import { getDraftFieldArgs } from '$lib/services/contents/entry/fields';
-import { isInRemovedObject } from '$lib/services/contents/entry/key-paths';
+import { populateDefaultValue } from '$lib/services/contents/draft/defaults';
+import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
+import {
+  hasKeyPath,
+  isArrayItemKeyPath,
+  isInRemovedObject,
+} from '$lib/services/contents/entry/key-paths';
 import { deleteSubtree, pickSubtree } from '$lib/services/contents/entry/subtree';
 import { hasTypeDefault } from '$lib/services/contents/fields/custom/defaults';
+import { applyDefaultTimeZone } from '$lib/services/contents/fields/date-time/default-zone';
 import { isInHiddenFieldGroup } from '$lib/services/contents/fields/field-groups';
 import { syncAllDuplicateKeys } from '$lib/services/contents/fields/key-value/duplicate-keys';
 import { getListFieldInfo } from '$lib/services/contents/fields/list/helpers';
@@ -30,6 +35,8 @@ import {
   keepEmptyObject,
 } from '$lib/services/contents/fields/unset';
 import {
+  getMainValueKeyPath,
+  getPairedKeyPath,
   isDuplicateIfEmptyField,
   isFieldEmpty,
 } from '$lib/services/contents/i18n/duplicate-if-empty';
@@ -185,46 +192,95 @@ const getLocaleProvidedValues = ({ defaults, locale, keyPath, content, valueMap 
 };
 
 /**
+ * Get the fields whose values are provided together with the given one’s: the field itself, and the
+ * other one of a date and its time zone for a `duplicate_if_empty` field, which takes the default
+ * locale’s values only if it has neither.
+ * @param {ResetContentArgs} args Arguments.
+ * @returns {ResetContentArgs[]} Arguments for each field.
+ */
+const getProvidedTargets = (args) => {
+  const { fieldConfig, keyPath, content, valueMap = content, defaults } = args;
+
+  const pairedKeyPath = isDuplicateIfEmptyField(fieldConfig)
+    ? getPairedKeyPath(fieldConfig, keyPath)
+    : undefined;
+
+  const pairedConfig =
+    pairedKeyPath && defaults
+      ? getField({ ...defaults.getFieldArgs, keyPath: pairedKeyPath, valueMap })
+      : undefined;
+
+  return pairedConfig
+    ? [args, { ...args, fieldConfig: pairedConfig, keyPath: /** @type {string} */ (pairedKeyPath) }]
+    : [args];
+};
+
+/**
  * Get the values the default value providers give the field and its subfields. As in a new entry, a
  * `duplicate_if_empty` field that would be empty takes the value given for the default locale.
  * @param {ResetContentArgs} args Arguments.
  * @returns {FlattenedEntryContent | undefined} Values, or `undefined` if there is none.
  */
 const getProvidedValues = (args) => {
-  const { fieldConfig, keyPath, locale, defaultLocale } = args;
-  const provided = getLocaleProvidedValues(args);
+  const { fieldConfig, locale, defaultLocale } = args;
+  const targets = getProvidedTargets(args);
+
+  /**
+   * Put the values provided for each field together.
+   * @param {(target: ResetContentArgs) => FlattenedEntryContent | undefined} get Get the values of
+   * a field.
+   * @returns {FlattenedEntryContent | undefined} Values, or `undefined` if there is none.
+   */
+  const merge = (get) => {
+    const values = targets.map(get);
+
+    return values.some(Boolean) ? Object.assign({}, ...values) : undefined;
+  };
+
+  const provided = merge(getLocaleProvidedValues);
 
   if (locale === defaultLocale || !isDuplicateIfEmptyField(fieldConfig)) {
     return provided;
   }
 
-  const { default: defaultValue } = /** @type {{ default?: any }} */ (
-    localizeDefaultValue({ fieldConfig, locale, defaultLocale })
-  );
+  const isEmpty = targets.every((target) => {
+    const own = getLocaleProvidedValues(target);
 
-  if (
-    !(provided
-      ? isFieldEmpty({ content: provided, fieldConfig, keyPath })
-      : isValueEmpty(defaultValue))
-  ) {
+    if (own) {
+      return isValueEmpty(own[getMainValueKeyPath(target.fieldConfig, target.keyPath)]);
+    }
+
+    return isValueEmpty(
+      /** @type {{ default?: any }} */ (
+        localizeDefaultValue({ fieldConfig: target.fieldConfig, locale, defaultLocale })
+      ).default,
+    );
+  });
+
+  if (!isEmpty) {
     return provided;
   }
 
-  const fallback = getLocaleProvidedValues({ ...args, locale: defaultLocale });
+  const fallback = merge((target) => {
+    const values = getLocaleProvidedValues({ ...target, locale: defaultLocale });
 
-  return fallback
-    ? Object.fromEntries(
-        Object.entries(fallback).map(([key, value]) => [
+    return (
+      values &&
+      Object.fromEntries(
+        Object.entries(values).map(([key, value]) => [
           key,
           getLocalizedFieldValue({
-            fieldConfig,
+            fieldConfig: target.fieldConfig,
             value,
             sourceLocale: defaultLocale,
             targetLocale: locale,
           }),
         ]),
       )
-    : provided;
+    );
+  });
+
+  return fallback ?? provided;
 };
 
 /**
@@ -273,7 +329,10 @@ const replaceValue = (args) => {
   if (provided) {
     Object.assign(content, provided);
 
-    return;
+    // The other one of a date and its time zone may be all that is provided
+    if (hasKeyPath(provided, keyPath)) {
+      return;
+    }
   }
 
   if (!restore) {
@@ -478,6 +537,19 @@ const resetContent = (args) => {
         inheritedI18n: i18n,
       });
     });
+
+    // A restored date gets its time zone back, as in a new entry
+    if (restore) {
+      applyDefaultTimeZone({
+        content,
+        keyPath,
+        fieldConfig: objectConfig,
+        locale,
+        defaultLocale,
+        dynamicValues: {},
+        onlyIfNoZone: true,
+      });
+    }
 
     return;
   }

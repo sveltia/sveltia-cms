@@ -53,6 +53,14 @@ export const isKeyPathWithin = (keyPath, root) =>
 export const getTopLevelKey = (keyPath) => keyPath.split('.')[0];
 
 /**
+ * Get the key path of the object or list holding the value at the given key path.
+ * @param {FieldKeyPath} keyPath Key path, e.g. `events.0.start`.
+ * @returns {FieldKeyPath} Key path, e.g. `events.0`, or an empty string for a top-level key.
+ */
+export const getParentKeyPath = (keyPath) =>
+  keyPath.slice(0, Math.max(keyPath.lastIndexOf('.'), 0));
+
+/**
  * Get the key path of every object and list item the given key path belongs to, from the outermost
  * one, e.g. `blocks`, `blocks.0` and `blocks.0.meta` for `blocks.0.meta.id`.
  * @param {FieldKeyPath} keyPath Key path.
@@ -338,3 +346,11 @@ export const countObjectListItems = (valueMap, keyPath) => {
     ),
   ).size;
 };
+
+/**
+ * Check if the given key path points to a List field item or a property of one, e.g. `tags.0` or
+ * `tags.0.name`.
+ * @param {string} keyPath Key path.
+ * @returns {boolean} Result.
+ */
+export const isArrayItemKeyPath = (keyPath) => /\.\d+(?:\.|$)/.test(keyPath);

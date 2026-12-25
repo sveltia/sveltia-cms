@@ -170,10 +170,21 @@ export const formatInTimeZone = (instant, format, localeKey) => {
 };
 
 /**
+ * Convert an instant to a time zone and format it there. Only the zone’s offset is taken from
+ * `.tz()`, which creates its instance from the wall time in the browser’s time zone, shifting one
+ * in the browser’s DST gap by an hour.
+ * @param {dayjs.Dayjs} instant Instant.
+ * @param {string} timeZone IANA time zone name.
+ * @param {string} format Format string.
+ * @param {string} [localeKey] Day.js locale, as returned by `getFormatLocale()`.
+ * @returns {string} Formatted value.
+ */
+export const formatInstantInTimeZone = (instant, timeZone, format, localeKey) =>
+  formatInTimeZone(instant.utcOffset(instant.tz(timeZone).utcOffset()), format, localeKey);
+
+/**
  * Format an instant in the time zone a stored value is read in, so it’s shown with the wall time
- * and offset the field’s input has. See `getStoredValueTimeZone()`. Only the zone’s offset is taken
- * from `.tz()`, which creates its instance from the wall time in the browser’s time zone, shifting
- * one in the browser’s DST gap by an hour.
+ * and offset the field’s input has. See `getStoredValueTimeZone()`.
  * @param {dayjs.Dayjs} instant Instant.
  * @param {string} format Format string.
  * @param {DateTimeField} fieldConfig Field configuration.
@@ -184,7 +195,7 @@ export const formatInFieldTimeZone = (instant, format, fieldConfig, localeKey) =
   const timeZone = getStoredValueTimeZone(fieldConfig);
 
   return timeZone
-    ? formatInTimeZone(instant.utcOffset(instant.tz(timeZone).utcOffset()), format, localeKey)
+    ? formatInstantInTimeZone(instant, timeZone, format, localeKey)
     : formatInLocale(instant, format, localeKey);
 };
 

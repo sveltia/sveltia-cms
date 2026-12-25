@@ -5,6 +5,7 @@ import {
 import { getTopLevelKey, isKeyPathWithin } from '$lib/services/contents/entry/key-paths';
 import { dropUnknownProperties } from '$lib/services/contents/entry/revisions/unknown-properties';
 import { deleteSubtree } from '$lib/services/contents/entry/subtree';
+import { isExpandedDateTimeField } from '$lib/services/contents/fields/date-time/properties';
 import { isExpandedImageField } from '$lib/services/contents/fields/image/properties';
 import { isFieldMirrored, isFieldTranslatable } from '$lib/services/contents/i18n/fields';
 import { isValueEmpty } from '$lib/services/utils/object';
@@ -150,7 +151,9 @@ const hasOwnSubfields = (field) =>
   field.widget === 'object' &&
   Array.isArray(field.fields) &&
   !field._omitEmpty &&
-  !isExpandedImageField(field);
+  !isExpandedImageField(field) &&
+  // A date saved before the field had a time zone is restored without one
+  !isExpandedDateTimeField(field);
 
 /**
  * Keep the current value of the subfields of an object that the revision doesn’t have, or whose

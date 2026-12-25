@@ -8,7 +8,7 @@ import {
   SIMPLE_VALUE_FIELD_TYPES,
   STRING_VALUE_FIELD_TYPES,
 } from '$lib/services/contents/fields';
-import { convertImageValues } from '$lib/services/contents/fields/image/convert';
+import { convertExpandedValues } from '$lib/services/contents/fields/expanded';
 import { getTypeSubFields } from '$lib/services/contents/fields/list/subfields';
 import { getNumberFieldValue, parseNumber } from '$lib/services/contents/fields/number/helpers';
 import { unflattenKeys } from '$lib/services/utils/object';
@@ -151,8 +151,8 @@ const conformValue = (value, fieldConfig, options) => {
  * the properties taken.
  */
 export const conformObject = (_obj, fields, options) => {
-  // An image copied from a field without the `fields` option is a string
-  const obj = convertImageValues(_obj, fields);
+  // An image or date copied from a field without the `fields` option is a string
+  const obj = convertExpandedValues(_obj, fields);
   const { locale, defaultLocale, stats, allowUnset } = options;
   /** @type {Record<string, any>} */
   const value = {};

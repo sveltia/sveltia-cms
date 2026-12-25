@@ -1,8 +1,13 @@
 import { customFieldTypeRegistry } from '$lib/services/api/registries';
+import { isArrayItemKeyPath } from '$lib/services/contents/entry/key-paths';
 import {
   getDefaultValueMap as getCustomFieldDefaultValueMap,
   hasTypeDefault,
 } from '$lib/services/contents/fields/custom/defaults';
+import {
+  applyDefaultTimeZone,
+  zoneContainerDefault,
+} from '$lib/services/contents/fields/date-time/default-zone';
 import { GET_DEFAULT_VALUE_MAP_FUNCTIONS } from '$lib/services/contents/fields/defaults';
 import {
   isFieldUnset,
@@ -22,14 +27,6 @@ import { localizeDefaultValue } from '$lib/services/contents/i18n/options';
  */
 
 /**
- * Check if the given key path points to a List field item or a property of one, e.g. `tags.0` or
- * `tags.0.name`.
- * @param {string} keyPath Key path.
- * @returns {boolean} Result.
- */
-export const isArrayItemKeyPath = (keyPath) => /\.\d+(?:\.|$)/.test(keyPath);
-
-/**
  * Populate the default value for the given field. Check if a dynamic default value is specified,
  * then look for the field configuration’s `default_localized` and `default` properties.
  * @param {PopulateDefaultValueArgs} args Arguments.
@@ -44,7 +41,11 @@ export const populateDefaultValue = ({
   dynamicValues,
   allowUnset = true,
 }) => {
-  const fieldConfig = localizeDefaultValue({ fieldConfig: _fieldConfig, locale, defaultLocale });
+  const fieldConfig = zoneContainerDefault({
+    fieldConfig: localizeDefaultValue({ fieldConfig: _fieldConfig, locale, defaultLocale }),
+    locale,
+  });
+
   // @ts-ignore `default` is not defined in the Compute and custom field types
   const { widget: fieldType = 'string', default: defaultValue, i18n = false } = fieldConfig;
 
@@ -119,6 +120,8 @@ export const populateDefaultValue = ({
     ) {
       content[keyPath] = {};
     }
+
+    applyDefaultTimeZone({ content, keyPath, fieldConfig, locale, defaultLocale, dynamicValues });
 
     return;
   }

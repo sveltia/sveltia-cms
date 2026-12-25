@@ -3052,6 +3052,11 @@ editor_components:
   # Divider marking where the excerpt of an entry ends, written as `<!--more-->`
   more: More Tag
 
+# DateTime field: labels of the properties saved with the `fields` option
+date_time_properties:
+  datetime: Date and Time
+  timezone: Timezone
+
 # Image field: labels of the properties saved along with the image
 image_properties:
   src: Source
@@ -3541,6 +3546,14 @@ config:
     image_duplicate_property: The `{$option}` option must not have the `{$name}` property more than once.
     # {$option} is `fields` or `image_fields`; Don’t localize `src`
     image_missing_src: The `{$option}` option must include the `src` property.
+    # {$name} is the item’s name from the configuration; Don’t localize `fields` and `property`
+    date_time_unknown_property: The `fields` option has an item named `{$name}`, which isn’t a DateTime property. Add the `property` option to the item to tell which property it holds.
+    # {$name} is the property name; Don’t localize `fields`
+    date_time_duplicate_property: The `fields` option must not have the `{$name}` property more than once.
+    # Don’t localize `fields` and `datetime`
+    date_time_missing_datetime: The `fields` option must include the `datetime` property.
+    # Don’t localize `auto_now` and `fields`
+    date_time_auto_now_unsupported: The `auto_now` option can’t be used together with the `fields` option.
     # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
     seo_unknown_property: The `fields` option has an item named `{$name}`, which isn’t an SEO property. Add the `property` option to the item to tell which property it holds, or the `widget` option to make it an ordinary field.
     # {$name} is the property name; Don’t localize `fields`

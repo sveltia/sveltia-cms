@@ -1,6 +1,7 @@
 import { _, locale as appLocale } from '@sveltia/i18n';
 import { isObject } from '@sveltia/utils/object';
 
+import { getDateTimeProperty } from '$lib/services/contents/fields/date-time/properties';
 import { getImageProperty } from '$lib/services/contents/fields/image/properties';
 import { getSeoProperty } from '$lib/services/contents/fields/seo/properties';
 import { isFieldMirrored } from '$lib/services/contents/i18n/fields';
@@ -99,7 +100,7 @@ export const getLocalizedOption = ({ config, option, locale }) => {
 
 /**
  * Get the label of a field or a variable type for the given content locale, falling back to the
- * localized property name for a property of an Image field, or else the name.
+ * localized property name for a property of an Image, SEO or DateTime field, or else the name.
  * @param {object} args Arguments.
  * @param {LocalizableConfig} args.config Field or variable type configuration.
  * @param {InternalLocaleCode} [args.locale] Content locale. See {@link getLocalizedOption}.
@@ -116,6 +117,12 @@ export const getFieldLabel = ({ config, locale }) => {
 
   if (imageProperty) {
     return _(`image_properties.${imageProperty}`);
+  }
+
+  const dateTimeProperty = getDateTimeProperty(config);
+
+  if (dateTimeProperty) {
+    return _(`date_time_properties.${dateTimeProperty}`);
   }
 
   const seoProperty = getSeoProperty(config);

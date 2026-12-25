@@ -12,6 +12,11 @@ import { cmsConfig } from '$lib/services/config';
 import { isShowingPreviewLinks } from '$lib/services/config/preview-links';
 import { getEntryFields } from '$lib/services/contents/collection/entries/field-holder';
 import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
+import {
+  findDateTimeField,
+  getDateTimeConfigField,
+  resolveDateTimeValue,
+} from '$lib/services/contents/entry/date-time';
 import { parseDateTimeConfig } from '$lib/services/contents/fields/date-time/config';
 import { getDate, isValidDate } from '$lib/services/contents/fields/date-time/parse';
 import { omitLocalePlaceholder } from '$lib/services/contents/i18n/placeholder';
@@ -47,17 +52,25 @@ dayjs.extend(dayjsUTC);
  * @returns {Record<string, string> | undefined} Date and time parts.
  */
 export const extractDateTime = ({ dateFieldName, fields, content, locale, inSlugTimeZone }) => {
-  const fieldConfig = dateFieldName
-    ? fields.find(({ widget, name }) => widget === 'datetime' && name === dateFieldName)
-    : fields.find(({ widget }) => widget === 'datetime');
+  const field = findDateTimeField(fields, dateFieldName);
 
-  const fieldValue = fieldConfig ? content[fieldConfig.name] : undefined;
-
-  if (!fieldConfig || !fieldValue) {
+  if (!field) {
     return undefined;
   }
 
-  const config = /** @type {DateTimeField} */ (fieldConfig);
+  const { fieldConfig, keyPath } = resolveDateTimeValue({
+    fieldConfig: field,
+    keyPath: field.name,
+    valueMap: content,
+  });
+
+  const fieldValue = content[keyPath];
+
+  if (!fieldValue) {
+    return undefined;
+  }
+
+  const config = /** @type {DateTimeField} */ (/** @type {unknown} */ (fieldConfig));
   const date = getDate(fieldValue, config, locale);
 
   if (!isValidDate(date)) {
@@ -65,12 +78,18 @@ export const extractDateTime = ({ dateFieldName, fields, content, locale, inSlug
   }
 
   const { format, dateOnly, utc, outputUTC, singleCustomTimeZone } = parseDateTimeConfig(config);
-
   // Read the parts in the time zone `getDate()` parsed the value in: a date without a custom format
   // is UTC midnight, while one in a custom format is the browser’s midnight, and a date/time is
   // shown in the field’s custom time zone if any, like in the input
+  // A time zone picked for the date is the one to show it in, even if it’s stored in UTC
+  const isZonePicked = config !== getDateTimeConfigField(field);
+
   const fieldTimeZone =
-    utc || outputUTC || (dateOnly && !format) ? 'UTC' : dateOnly ? undefined : singleCustomTimeZone;
+    utc || (outputUTC && !isZonePicked) || (dateOnly && !format)
+      ? 'UTC'
+      : dateOnly
+        ? undefined
+        : singleCustomTimeZone;
 
   if (inSlugTimeZone && !dateOnly) {
     return getDateTimeParts({ date, timeZone: getSlugTimeZone() });

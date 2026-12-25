@@ -317,6 +317,13 @@ describe('changeFieldType()', () => {
     expect(plain).not.toHaveProperty('fields');
   });
 
+  test('removes the properties of a DateTime field', () => {
+    const date = { name: 'a', widget: 'datetime', fields: ['datetime', 'timezone'] };
+
+    changeFieldType(date, 'string');
+    expect(date).toEqual({ name: 'a', widget: 'string' });
+  });
+
   test('keeps the subfields in an SEO field', () => {
     const object = { name: 'a', widget: 'object', fields: [{ name: 'title' }, { include: 'b' }] };
 

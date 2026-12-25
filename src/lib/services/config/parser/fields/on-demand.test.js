@@ -59,6 +59,7 @@ describe('checkOnDemandOption', () => {
     ['DateTime field with auto_now', { widget: 'datetime', auto_now: true }],
     ['Number field with auto_increment', { widget: 'number', auto_increment: true }],
     ['image property', { widget: 'string', _imageProperty: 'alt' }],
+    ['DateTime property', { widget: 'string', _dateTimeProperty: 'timezone' }],
     ['SEO property', { widget: 'boolean', _seoProperty: 'noindex', _omitEmpty: true }],
     ['ordinary field in an SEO field', { widget: 'string', _omitEmpty: true }],
   ])('reports an unsupported %s', (_name, options) => {

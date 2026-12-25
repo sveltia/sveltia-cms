@@ -310,6 +310,16 @@ describe('draft/update/locale', () => {
       expect(result.title).toBe('');
     });
 
+    it('keeps the default locale’s time zone, which goes with the date', () => {
+      vi.mocked(getField).mockImplementation(({ keyPath }) =>
+        keyPath === 'title'
+          ? { name: 'title', widget: 'string', i18n: true, _dateTimeProperty: 'timezone' }
+          : undefined,
+      );
+
+      expect(copyDefaultLocaleValues({ title: '' }, 'fr').title).toBe('English Title');
+    });
+
     it('keeps the default locale’s value of a `duplicate_if_empty` text field', () => {
       vi.mocked(getField).mockImplementation(({ keyPath }) =>
         keyPath === 'title'

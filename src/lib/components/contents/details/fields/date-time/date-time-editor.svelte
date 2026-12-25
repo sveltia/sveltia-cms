@@ -33,6 +33,8 @@
    * @typedef {object} Props
    * @property {DateTimeField} fieldConfig Field configuration.
    * @property {string | undefined} currentValue Field value.
+   * @property {boolean} [hideTimeZone] Whether to leave out the label of the time zone, which is
+   * shown elsewhere.
    */
 
   /** @type {FieldEditorProps & Props} */
@@ -46,6 +48,7 @@
     required = true,
     readonly = false,
     invalid = false,
+    hideTimeZone = false,
   } = $props();
 
   let inputValue = $state('');
@@ -108,6 +111,14 @@
   // Keep the displayed value in sync with the stored entry value.
   watch(
     () => currentValue,
+    () => {
+      setInputValue();
+    },
+  );
+
+  // Show the stored value in the new time zone when it changes, which changes the configuration
+  watch(
+    () => fieldConfig,
     () => {
       setInputValue();
     },
@@ -182,7 +193,9 @@
     {/if}
   </div>
 
-  {#if singleCustomTimeZone}
+  {#if hideTimeZone}
+    <!-- The zone is picked next to the input -->
+  {:else if singleCustomTimeZone}
     <div role="none" class="timezone">
       {getTimeZoneLabel(singleCustomTimeZone, getDate(currentValue, fieldConfig, locale))}
     </div>

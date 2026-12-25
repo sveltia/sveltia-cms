@@ -3,7 +3,7 @@
   A form editing the options of an object in the configuration whose value is a single string,
   number or boolean, or a list of strings, built from the JSON schema bundled with the app. An
   option holding an object of its own, like `i18n`, gets a nested form, and one listing the
-  properties of an image or a page gets a list of them. Every other option is left as it is.
+  properties of an image, a page or a date gets a list of them. Every other option is left as it is.
 -->
 <script>
   import { _ } from '@sveltia/i18n';

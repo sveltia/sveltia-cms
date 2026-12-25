@@ -1,5 +1,6 @@
 import { getNewValue } from '$lib/services/assets/data/image-values';
 import { getField } from '$lib/services/contents/entry/fields';
+import { getParentKeyPath } from '$lib/services/contents/entry/key-paths';
 import { getImageProperty } from '$lib/services/contents/fields/image/properties';
 
 /**
@@ -31,7 +32,7 @@ export const isImageFieldSource = (fieldConfig) => getImageProperty(fieldConfig)
 export const updateImageField = ({ reference, entry, ...args }) => {
   const { collection, collectionFile, isIndexFile, locale, keyPath: srcKeyPath } = reference;
   const { content } = entry.locales[locale];
-  const imageKeyPath = srcKeyPath.slice(0, srcKeyPath.lastIndexOf('.'));
+  const imageKeyPath = getParentKeyPath(srcKeyPath);
 
   const { fields } = /** @type {FieldWithSubFields} */ (
     getField({

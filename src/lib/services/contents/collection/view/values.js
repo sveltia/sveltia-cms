@@ -1,8 +1,10 @@
 import { getEntryDisplayLocale } from '$lib/services/contents/entry/paths';
 import { getPropertyValue } from '$lib/services/contents/entry/values';
+import { resolveDateTimeFieldConfig } from '$lib/services/contents/fields/date-time/zoned';
 
 /**
- * @import { InternalLocaleCode } from '$lib/types/private';
+ * @import { Entry, InternalLocaleCode } from '$lib/types/private';
+ * @import { DateTimeField, FieldKeyPath } from '$lib/types/public';
  */
 
 /**
@@ -47,3 +49,23 @@ export const normalizeMultiValue = (value) => {
 
   return items.length ? items : undefined;
 };
+
+/**
+ * Get the configuration to read the date an entry has in an entry list with: in the time zone
+ * stored next to it, if any.
+ * @param {object} args Arguments.
+ * @param {Entry} args.entry Entry.
+ * @param {InternalLocaleCode} args.locale Locale the list is in.
+ * @param {DateTimeField} args.fieldConfig Configuration of the DateTime field.
+ * @param {FieldKeyPath} args.keyPath Key path of the date.
+ * @returns {DateTimeField} Field configuration, the given one unless the field has a time zone.
+ */
+export const getListedDateTimeFieldConfig = ({ entry, locale, fieldConfig, keyPath }) =>
+  resolveDateTimeFieldConfig({
+    fieldConfig,
+    keyPath,
+    valueMap:
+      entry.locales[
+        /** @type {InternalLocaleCode} */ (getEntryDisplayLocale(entry.locales, locale))
+      ]?.content ?? {},
+  });

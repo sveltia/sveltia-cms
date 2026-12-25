@@ -7,18 +7,23 @@ import { revalidateField } from '$lib/services/contents/draft/validate/fields';
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
 import {
   getListItemKeyPaths,
+  getParentKeyPath,
   hasChildKeyPaths,
   hasKeyPath,
+  hasObject,
 } from '$lib/services/contents/entry/key-paths';
 import { getValueOwnerField } from '$lib/services/contents/entry/owner-field';
+import { getDateTimeProperty } from '$lib/services/contents/fields/date-time/properties';
 import { getLocalizedFieldValue } from '$lib/services/contents/fields/locale';
 import { isInUnsetObject } from '$lib/services/contents/fields/unset';
 import {
   findDuplicateIfEmptyField,
   followsDefaultLocale,
   getMainValueKeyPath,
+  getPairedKeyPath,
 } from '$lib/services/contents/i18n/duplicate-if-empty';
 import { isDuplicatedField, isSyncedField } from '$lib/services/contents/i18n/shared-values';
+import { isValueEmpty } from '$lib/services/utils/object';
 
 /**
  * @import {
@@ -124,11 +129,13 @@ const hasParentInLocale = ({ getFieldArgs, content }) => {
  * @param {LocaleCode} args.sourceLanguage Source locale.
  * @param {(content: FlattenedEntryContent) => boolean} args.matchesListItems Function returned by
  * {@link getListItemMatcher}.
+ * @param {FieldKeyPath} [args.placeKeyPath] Key path to look for missing objects around, if not
+ * that of the value, as for a value that can add the object it’s in.
  * @param {(content: FlattenedEntryContent, targetLanguage: LocaleCode) => void} callback Function
  * called with the content and code of the target locale.
  */
 const forEachCopyTargetLocale = (
-  { draft, getFieldArgs, sourceLanguage, matchesListItems },
+  { draft, getFieldArgs, sourceLanguage, matchesListItems, placeKeyPath = getFieldArgs.keyPath },
   callback,
 ) => {
   Object.entries(draft.currentValues).forEach(([targetLanguage, content]) => {
@@ -138,7 +145,7 @@ const forEachCopyTargetLocale = (
       targetLanguage !== sourceLanguage &&
       hasParentInLocale({ getFieldArgs, content }) &&
       !isInUnsetObject({
-        getFieldArgs,
+        getFieldArgs: { ...getFieldArgs, keyPath: placeKeyPath },
         valueMap: content,
         locale: targetLanguage,
         exceptMirrored: true,
@@ -201,7 +208,8 @@ export const copyMirroredValue = ({
  * Copy a value written in the default locale to the other locales where the field, which uses the
  * `duplicate_if_empty` i18n strategy, is empty or still holds the default locale’s value from
  * before the write. The latter keeps a locale that follows the default locale in sync as the user
- * types, while a value of its own entered in the locale is left alone.
+ * types, while a value of its own entered in the locale is left alone. A date and its time zone are
+ * one value: either is only copied where both follow the default locale.
  * @param {object} args Arguments.
  * @param {EntryDraft} args.draft Entry draft.
  * @param {GetFieldArgs} args.getFieldArgs Arguments for the `getField` function, including the key
@@ -229,12 +237,18 @@ export const copyDefaultLocaleValueIfEmpty = ({
 }) => {
   const { keyPath, valueMap } = getFieldArgs;
   const mainKeyPath = getMainValueKeyPath(fieldConfig, fieldKeyPath);
-
   // The value map is always given by the proxy
-  const previousMainValue =
-    keyPath === mainKeyPath
-      ? previousValue
-      : /** @type {FlattenedEntryContent} */ (valueMap)[mainKeyPath];
+  const sourceValues = /** @type {FlattenedEntryContent} */ (valueMap);
+  const previousMainValue = keyPath === mainKeyPath ? previousValue : sourceValues[mainKeyPath];
+  // The other one of a date and its time zone
+  const pairedKeyPath = getPairedKeyPath(fieldConfig, fieldKeyPath);
+
+  const pairedConfig = pairedKeyPath
+    ? getField({ ...getFieldArgs, keyPath: pairedKeyPath })
+    : undefined;
+
+  // The object of a DateTime field with the `fields` option, which is added along with its date
+  const objectKeyPath = getDateTimeProperty(fieldConfig) ? getParentKeyPath(keyPath) : undefined;
 
   const matchesListItems = getListItemMatcher({
     fieldConfig,
@@ -242,7 +256,7 @@ export const copyDefaultLocaleValueIfEmpty = ({
   });
 
   forEachCopyTargetLocale(
-    { draft, getFieldArgs, sourceLanguage, matchesListItems },
+    { draft, getFieldArgs, sourceLanguage, matchesListItems, placeKeyPath: objectKeyPath },
     (content, targetLanguage) => {
       const targetMainValue = content[mainKeyPath];
 
@@ -250,6 +264,11 @@ export const copyDefaultLocaleValueIfEmpty = ({
         fieldConfig,
         targetValue: targetMainValue,
         previousValue: previousMainValue,
+        paired: pairedConfig && {
+          fieldConfig: pairedConfig,
+          targetValue: content[/** @type {FieldKeyPath} */ (pairedKeyPath)],
+          previousValue: sourceValues[/** @type {FieldKeyPath} */ (pairedKeyPath)],
+        },
         sourceLocale: sourceLanguage,
         targetLocale: targetLanguage,
       });
@@ -276,6 +295,15 @@ export const copyDefaultLocaleValueIfEmpty = ({
         !(isObject(value) && isObject(content[keyPath])) &&
         content[keyPath] !== localizedValue
       ) {
+        if (objectKeyPath && !hasObject(content, objectKeyPath)) {
+          // Add an object that was removed or left unset only for a value worth saving
+          if (isValueEmpty(localizedValue)) {
+            return;
+          }
+
+          delete content[objectKeyPath];
+        }
+
         content[keyPath] = localizedValue;
       }
     },

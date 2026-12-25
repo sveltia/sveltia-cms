@@ -1,4 +1,4 @@
-import { convertImageValues } from '$lib/services/contents/fields/image/convert';
+import { convertExpandedValues } from '$lib/services/contents/fields/expanded';
 import { normalizeProps } from '$lib/services/contents/fields/rich-text/components/utils';
 import { convertImmutable } from '$lib/services/utils/immutable';
 
@@ -17,7 +17,7 @@ import { convertImmutable } from '$lib/services/utils/immutable';
  * @returns {T} Converted values.
  */
 const convertProps = (props, fields = []) =>
-  /** @type {any} */ (convertImageValues(/** @type {any} */ (convertImmutable(props)), fields));
+  /** @type {any} */ (convertExpandedValues(/** @type {any} */ (convertImmutable(props)), fields));
 
 /**
  * Get the field values of an editor component from a match of its `pattern`, using the `fromBlock`

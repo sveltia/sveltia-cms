@@ -32,6 +32,7 @@ import {
 import { ITEM_INDEX_SUFFIX_REGEX } from '$lib/services/contents/entry/key-paths';
 import { MIN_MAX_VALUE_FIELD_TYPES } from '$lib/services/contents/fields';
 import { getCodeField } from '$lib/services/contents/fields/code/validate';
+import { resolveDateTimeFieldConfig } from '$lib/services/contents/fields/date-time/zoned';
 import {
   getKeyValueField,
   PAIR_KEY_PATH_REGEX,
@@ -243,7 +244,15 @@ export const validateAnyField = (args) => {
   const validateFieldFn = VALIDATE_FIELD_FUNCTIONS[fieldType];
 
   if (validateFieldFn) {
-    Object.assign(validity, validateFieldFn({ fieldConfig, locale, value }).validity);
+    Object.assign(
+      validity,
+      validateFieldFn({
+        // A date with a time zone next to it is compared in that zone
+        fieldConfig: resolveDateTimeFieldConfig({ fieldConfig, keyPath, valueMap }),
+        locale,
+        value,
+      }).validity,
+    );
   }
 
   // An empty value is never a duplicate, so other entries are only looked at when there is a value

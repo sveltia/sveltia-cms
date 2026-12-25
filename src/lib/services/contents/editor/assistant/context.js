@@ -15,6 +15,7 @@ import { EDITS_LANGUAGE } from '$lib/services/contents/editor/assistant/answer';
 import { replaceFileURLs } from '$lib/services/contents/editor/assistant/files';
 import { EDITABLE_FIELD_TYPES } from '$lib/services/contents/editor/assistant/values';
 import { isFieldMultiple, isFieldRequired } from '$lib/services/contents/entry/fields';
+import { getDateTimeProperty } from '$lib/services/contents/fields/date-time/properties';
 import { getShownFields, isInHiddenFieldGroup } from '$lib/services/contents/fields/field-groups';
 import { isInternalPropKey } from '$lib/services/contents/fields/internal-props';
 import { forEachSubFieldConfig } from '$lib/services/contents/fields/list/subfields';
@@ -115,6 +116,14 @@ const describeField = ({ field, keyPath, locale, i18nEnabled, depth, lines }) =>
     condition === undefined ? '' : `condition: ${JSON.stringify(condition)}`,
     i18nEnabled && !isFieldTranslatable(i18n) ? 'same in every locale' : '',
     widget === 'select' ? `options: ${JSON.stringify(getOptionValues(field))}` : '',
+    ...(getDateTimeProperty(field) === 'timezone'
+      ? [
+          'IANA time zone name of the date next to it',
+          Array.isArray(/** @type {any} */ (field).options)
+            ? `options: ${JSON.stringify(/** @type {any} */ (field).options)}`
+            : '',
+        ]
+      : []),
     typeof hint === 'string' && hint.trim()
       ? `hint: ${JSON.stringify(truncate(hint.trim(), MAX_HINT_LENGTH))}`
       : '',

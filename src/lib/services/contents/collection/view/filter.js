@@ -6,8 +6,12 @@ import {
 import { listCollection } from '$lib/services/contents/collection/view/list-collection';
 import { parseViewOptions } from '$lib/services/contents/collection/view/options';
 import { isValueFilter } from '$lib/services/contents/collection/view/value-filter-options';
-import { getListedEntryValue } from '$lib/services/contents/collection/view/values';
+import {
+  getListedDateTimeFieldConfig,
+  getListedEntryValue,
+} from '$lib/services/contents/collection/view/values';
 import { getField } from '$lib/services/contents/entry/fields';
+import { getOrCreate } from '$lib/services/utils/cache';
 import { createDerivedState } from '$lib/services/utils/state.svelte';
 
 /**
@@ -65,6 +69,33 @@ export const createEntryMatcher = ({ collectionName, locale, conditions, now }) 
     fieldConfig?.widget === 'datetime' ? /** @type {DateTimeField} */ (fieldConfig) : undefined;
 
   const prepared = prepareConditions(conditions, { dateFieldConfig, now, locale });
+  // A date with a time zone next to it is compared in that zone, so the conditions are prepared for
+  // each zone the entries have
+  const hasTimeZone = /** @type {any} */ (dateFieldConfig)?._timeZoneName !== undefined;
+  /** @type {WeakMap<DateTimeField, ReturnType<typeof prepareConditions>>} */
+  const preparedByConfig = new WeakMap();
+
+  /**
+   * Get the conditions to test an entry with.
+   * @param {Entry} entry Entry.
+   * @returns {ReturnType<typeof prepareConditions>} Prepared conditions.
+   */
+  const getPrepared = (entry) => {
+    if (!hasTimeZone) {
+      return prepared;
+    }
+
+    const config = getListedDateTimeFieldConfig({
+      entry,
+      locale,
+      fieldConfig: /** @type {DateTimeField} */ (dateFieldConfig),
+      keyPath: key,
+    });
+
+    return getOrCreate(preparedByConfig, config, () =>
+      prepareConditions(conditions, { dateFieldConfig: config, now, locale }),
+    );
+  };
 
   return (entry) => {
     const args = { entry, locale, collectionName, key };
@@ -72,7 +103,7 @@ export const createEntryMatcher = ({ collectionName, locale, conditions, now }) 
     return matchesConditions({
       rawValue: getListedEntryValue({ ...args, resolveRef: false }),
       refValue: getListedEntryValue(args),
-      conditions: prepared,
+      conditions: getPrepared(entry),
     });
   };
 };

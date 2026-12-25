@@ -1033,6 +1033,33 @@
  */
 
 /**
+ * Property a DateTime field can hold with the `fields` option.
+ * - `datetime`: the date and/or time itself.
+ * - `timezone`: IANA name of the time zone the date/time was entered in, e.g. `Asia/Tokyo`, or
+ * `UTC`.
+ * @typedef {'datetime' | 'timezone'} DateTimePropertyName
+ */
+
+/**
+ * Property of a DateTime field with its options.
+ * @typedef {object} DateTimePropertyOptions
+ * @property {string} name Key the property is saved under, e.g. `tz`.
+ * @property {DateTimePropertyName} [property] Property to be saved. Default: the `name` option
+ * value, which has to be a property name then.
+ * @property {string} [label] Label of the property to be displayed in the editor UI. Default:
+ * localized property name.
+ * @property {Record<LocaleCode, string>} [label_localized] Labels for specific locales, keyed by
+ * locale code, taking precedence over `label`.
+ * @property {string} [hint] Help message to be displayed below the input UI.
+ * @property {Record<LocaleCode, string>} [hint_localized] Help messages for specific locales, keyed
+ * by locale code, taking precedence over `hint`.
+ * @property {boolean} [readonly] Whether to prevent users from editing the property. Default:
+ * `false`.
+ * @property {string[]} [options] IANA time zone names users can choose from. `timezone` only.
+ * Default: all the time zones.
+ */
+
+/**
  * DateTime field properties.
  * @typedef {object} DateTimeFieldProps
  * @property {'datetime'} widget Field type.
@@ -1092,6 +1119,8 @@
  * option supersedes `picker_utc`. If set to `local`, the browser’s local timezone is used. If set
  * to `utc`, UTC is used. A custom IANA timezone name such as `America/New_York` or `Asia/Tokyo` may
  * also be provided as a string. Default: `local`.
+ * With the `fields` option including `timezone`, this is the initial time zone, filled in when a
+ * date is first set, and users can then choose another.
  * @property {boolean} [output_utc] Whether to convert stored values to UTC. This option supersedes
  * `picker_utc`. If `false`, output values preserve the timezone semantics of `input_timezone`:
  * `local` omits timezone information, `utc` appends a `Z` suffix, and custom timezones preserve
@@ -1101,6 +1130,10 @@
  * won’t include an explicit timezone indicator unless the format itself contains `Z`. Note that
  * `input_timezone: 'utc'` already implies UTC semantics, so `output_utc` has no additional effect
  * in that case. Default: `false`.
+ * @property {(DateTimePropertyName | DateTimePropertyOptions)[]} [fields] Properties to be saved
+ * along with the date/time, such as the time zone the user chooses. With this option, the field
+ * value is an object holding the properties rather than a string. `datetime` is always saved. Not
+ * compatible with `auto_now`. Default: none, so only the date/time is saved.
  * @property {boolean | DateTimeAutoNowStage[]} [auto_now] Whether to set the field to the current
  * date/time automatically when an entry is saved. `true` means both when an entry is created and
  * whenever it’s updated, `false` means neither, and an array like `[create]` or `[update]` picks

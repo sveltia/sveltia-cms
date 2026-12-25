@@ -50,6 +50,12 @@ const FORMAT_OFFSET_TOKEN_REGEX = /[XxZ]/;
 // cspell:disable-next-line
 const FORMAT_TIME_TOKEN_REGEX = /[AaHhkmSsXx]|LT|LLL|lll/;
 /**
+ * Match a date token in a Day.js format, including a localized format with a date (`LT` and `LTS`
+ * are times only) and a Unix timestamp, once the escaped text in square brackets has been removed.
+ */
+// cspell:disable-next-line
+const FORMAT_DATE_TOKEN_REGEX = /[YMDQXxl]|L(?!T)/;
+/**
  * Remove the escaped text in square brackets from a Day.js format, leaving its tokens.
  * @param {string} format Format string.
  * @returns {string} Tokens.
@@ -77,6 +83,68 @@ export const hasOffsetOutsideFormat = (value, format) =>
   OFFSET_SUFFIX_REGEX.test(value) &&
   FORMAT_TIME_TOKEN_REGEX.test(getFormatTokens(format)) &&
   !hasOffsetToken(format);
+
+/**
+ * Match an ISO 8601 date, with or without a time, that has no UTC offset.
+ */
+const NAIVE_ISO_REGEX = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)?$/;
+
+/**
+ * Check if a stored value is an instant on its own, rather than a wall-clock time to be read in
+ * some time zone: a `Date`, or a value with a UTC offset or a Unix timestamp. A value written in a
+ * custom format that has no offset token, such as one with an escaped `[Z]`, is not.
+ * @param {unknown} value Stored value.
+ * @param {string | undefined} format Format of the field, if any.
+ * @param {string} [localeKey] Day.js locale the value is written in.
+ * @returns {boolean} Result.
+ */
+export const isInstantValue = (value, format, localeKey) => {
+  if (value instanceof Date) {
+    return true;
+  }
+
+  const sValue = String(value);
+
+  if (!format) {
+    return OFFSET_SUFFIX_REGEX.test(sValue);
+  }
+
+  return hasOffsetToken(format)
+    ? !NAIVE_ISO_REGEX.test(sValue)
+    : hasOffsetOutsideFormat(sValue, format) && !dayjs(sValue, format, localeKey, true).isValid();
+};
+
+/**
+ * Check if the given Day.js format has both a date and a time, so a value in it is a point in time
+ * that depends on a time zone.
+ * @param {string} format Format string.
+ * @returns {boolean} Result.
+ */
+export const hasDateAndTime = (format) => {
+  const tokens = getFormatTokens(format);
+
+  return FORMAT_DATE_TOKEN_REGEX.test(tokens) && FORMAT_TIME_TOKEN_REGEX.test(tokens);
+};
+
+/**
+ * Check whether a custom format with a date and a time but no offset holds a value stored in UTC
+ * for a time zone picked next to the date, which has to be converted to that zone, as the zone is
+ * shown with it. Without a picked zone, a value in such a format is shown as written.
+ * @param {DateTimeField} fieldConfig Field configuration.
+ * @returns {boolean} Result.
+ */
+export const isStoredInUTCForPickedZone = (fieldConfig) => {
+  const { format, dateOnly, timeOnly, outputUTC } = parseDateTimeConfig(fieldConfig);
+
+  return (
+    /** @type {Record<string, any>} */ (fieldConfig)._isZonePicked === true &&
+    outputUTC &&
+    !dateOnly &&
+    !timeOnly &&
+    !!format &&
+    hasDateAndTime(format)
+  );
+};
 
 /**
  * Parse a value in the given format with a Day.js parser. A value with a UTC offset is parsed

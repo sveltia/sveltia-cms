@@ -2,6 +2,7 @@
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { expandDateTimeField } from '$lib/services/config/date-time-fields';
 import { expandImageField } from '$lib/services/config/image-fields';
 
 /**
@@ -462,6 +463,29 @@ describe('conformItemToLocales()', () => {
     });
 
     expect(result?.conformed[0].value).toEqual({ photo: { src: '/a.jpg', alt: '' } });
+    expect(result?.droppedCount).toBe(0);
+  });
+
+  test('takes a date left empty from a field that holds a string, without the default', () => {
+    const fields = [
+      expandDateTimeField({
+        name: 'start',
+        widget: 'datetime',
+        default: '{{now}}',
+        fields: ['datetime', 'timezone'],
+      }),
+    ];
+
+    const result = conformItemToLocales({
+      draft,
+      valueStoreKey: 'currentValues',
+      data: createData({ values: { en: { start: '' } } }),
+      fieldConfig: /** @type {ComplexListField} */ ({ name: 'events', widget: 'list', fields }),
+      fields,
+      inEditorComponent: false,
+    });
+
+    expect(result?.conformed[0].value).toEqual({ start: { datetime: '', timezone: '' } });
     expect(result?.droppedCount).toBe(0);
   });
 

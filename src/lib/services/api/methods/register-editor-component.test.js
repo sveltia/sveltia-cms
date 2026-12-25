@@ -90,6 +90,20 @@ describe('CMS.registerEditorComponent()', () => {
     });
   });
 
+  test('expands a DateTime field with the `fields` option', () => {
+    const definition = {
+      ...validDefinition,
+      id: 'date-time-component',
+      fields: [{ name: 'start', widget: 'datetime', fields: ['timezone'] }],
+    };
+
+    registerEditorComponent(/** @type {any} */ (definition));
+    expect(definition.fields[0]).toMatchObject({
+      widget: 'object',
+      fields: [{ name: 'datetime' }, { name: 'timezone', widget: 'string' }],
+    });
+  });
+
   test('throws TypeError if definition is not an object', () => {
     // @ts-ignore
     expect(() => registerEditorComponent(null)).toThrow(TypeError);

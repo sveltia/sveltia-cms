@@ -13,6 +13,7 @@ import { replaceTemplateTags, splitTemplateTags } from '$lib/services/common/tem
 import { stripFieldTagPrefix } from '$lib/services/common/template/utils';
 import { applyTransformations, parseTransformations } from '$lib/services/common/transformations';
 import { getListItemIndexes, indexListItems } from '$lib/services/contents/entry/content-index';
+import { resolveDateTimeValue } from '$lib/services/contents/entry/date-time';
 import { getField } from '$lib/services/contents/entry/fields';
 import { getContentByPrefix } from '$lib/services/contents/entry/key-paths';
 import { getFieldDisplayValue } from '$lib/services/contents/entry/values';
@@ -443,7 +444,21 @@ const resolveFieldTag = (context, fieldKeyPath, source, transformations) => {
   // date for `date` rather than the localized display value. A value missing from the content, like
   // that of a List field, which is stored under its item key paths, or an unset field, has no raw
   // value to get, so the transformations are applied to its display value instead.
-  const rawValue = sourceValueMap[fieldKeyPath];
+  let rawValue = sourceValueMap[fieldKeyPath];
+
+  // A DateTime field with the `fields` option has its date in a subfield
+  if (rawValue === undefined || rawValue === null) {
+    const { keyPath: valueKeyPath } = resolveDateTimeValue({
+      fieldConfig: getField(getFieldArgs),
+      keyPath: fieldKeyPath,
+      valueMap: sourceValueMap,
+    });
+
+    if (valueKeyPath !== fieldKeyPath) {
+      rawValue = sourceValueMap[valueKeyPath];
+    }
+  }
+
   const hasRawValue = rawValue !== undefined;
 
   // A number is inserted as stored rather than formatted for display, so a template like

@@ -17,6 +17,7 @@ import {
 } from '$lib/services/contents/collection/slug';
 import { getVisibleValues } from '$lib/services/contents/draft/conditions';
 import { extractDateTime } from '$lib/services/contents/entry';
+import { isDateTimeField } from '$lib/services/contents/entry/date-time';
 import { getOrCreate } from '$lib/services/utils/cache';
 import { getBaseName } from '$lib/services/utils/file';
 import { isNumeric } from '$lib/services/utils/number';
@@ -144,7 +145,7 @@ export const getEntryDateTimeParts = (draft) => {
   } = collectionFile ?? /** @type {InternalEntryCollection} */ (collection);
 
   const dateFieldName = fields.find(
-    ({ widget, name }) => widget === 'datetime' && ENTRY_DATE_FIELD_NAMES.includes(name),
+    (field) => isDateTimeField(field) && ENTRY_DATE_FIELD_NAMES.includes(field.name),
   )?.name;
 
   if (!dateFieldName) {

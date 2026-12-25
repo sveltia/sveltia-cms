@@ -442,6 +442,9 @@ describe('getFieldTreeOptions()', () => {
   test('leaves the properties of an image to the settings form', () => {
     expect(getFieldTreeOptions({ item: { widget: 'object' }, isType: false })).toContain('fields');
     expect(getFieldTreeOptions({ item: { widget: 'image' }, isType: true })).toContain('fields');
+    expect(getFieldTreeOptions({ item: { widget: 'datetime' }, isType: false })).not.toContain(
+      'fields',
+    );
     expect(getFieldTreeOptions({ item: { widget: 'image' }, isType: false })).toEqual([
       'widget',
       'field_groups',

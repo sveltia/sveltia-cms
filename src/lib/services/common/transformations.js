@@ -12,8 +12,11 @@ import { getFormatLocale } from '$lib/services/contents/fields/date-time/locales
 import {
   formatInLocale,
   getParser,
+  isInstantValue,
+  isStoredInUTCForPickedZone,
   parseWithFormatFallback,
 } from '$lib/services/contents/fields/date-time/parse';
+import { formatInstantInTimeZone } from '$lib/services/contents/fields/date-time/value';
 import { getPublicLocale } from '$lib/services/contents/i18n/public-locale';
 import { getOrCreate, getOrCreateBounded } from '$lib/services/utils/cache';
 import { stripMarkdown } from '$lib/services/utils/markdown';
@@ -274,6 +277,8 @@ export const applyLowerCaseTransformation = (value) => String(value ?? '').toLow
  * options. A value other than a `Date` is parsed in the field’s own `format` if it has one,
  * falling back to the default parsing if the value doesn’t match the format. With the field’s
  * `localize_format` option, the value is parsed and formatted in the locale the field writes it in.
+ * With `input_timezone` set to an IANA time zone, an instant, such as a value with a UTC offset, is
+ * formatted in that zone, like the input shows it.
  * @param {any} value The input value to be transformed into a date string.
  * @param {DateTimeTransformationArgs} args Transformation arguments.
  * @param {DateTimeField} fieldConfig Field configuration containing date and time settings.
@@ -282,7 +287,14 @@ export const applyLowerCaseTransformation = (value) => String(value ?? '').toLow
  */
 export const applyDateTransformation = (value, { format, timeZone }, fieldConfig, locale) => {
   const sValue = String(value);
-  const { format: storedFormat, dateOnly, utc } = parseDateTimeConfig(fieldConfig);
+
+  const {
+    format: storedFormat,
+    dateOnly,
+    utc,
+    singleCustomTimeZone,
+  } = parseDateTimeConfig(fieldConfig);
+
   const localeKey = storedFormat ? getFormatLocale(fieldConfig, locale) : undefined;
 
   const useUTC =
@@ -291,22 +303,34 @@ export const applyDateTransformation = (value, { format, timeZone }, fieldConfig
     (dateOnly && !!sValue.match(DATE_ONLY_REGEX)) ||
     (dateOnly && !!sValue.match(DATE_PART_REGEX));
 
+  // A value stored in UTC for a zone picked next to the date is read as UTC and converted to it
+  const storedInUTC = isStoredInUTCForPickedZone(fieldConfig);
+
   const date =
     // A value in a format like `X` (Unix timestamp) can come as a number from the front matter
     storedFormat && !(value instanceof Date)
       ? parseWithFormatFallback({
           value: sValue,
           format: storedFormat,
-          parseAsUTC: useUTC,
+          parseAsUTC: useUTC || storedInUTC,
           localeKey,
         })
       : getParser(useUTC)(sValue);
 
-  if (date.isValid()) {
-    return formatInLocale(date, format, localeKey);
+  if (!date.isValid()) {
+    return '';
   }
 
-  return '';
+  if (
+    singleCustomTimeZone &&
+    !useUTC &&
+    !dateOnly &&
+    (storedInUTC || isInstantValue(value, storedFormat, localeKey))
+  ) {
+    return formatInstantInTimeZone(date, singleCustomTimeZone, format, localeKey);
+  }
+
+  return formatInLocale(date, format, localeKey);
 };
 
 /**

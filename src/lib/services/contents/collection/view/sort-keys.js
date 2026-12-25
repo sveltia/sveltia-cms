@@ -1,6 +1,7 @@
 import { _ } from '@sveltia/i18n';
 import { unique } from '@sveltia/utils/array';
 
+import { resolveDateTimeKeyPath } from '$lib/services/config/date-time-fields';
 import { allEntries } from '$lib/services/contents';
 import { getOrderFieldKey } from '$lib/services/contents/collection/entries/reorder/config';
 import { isFolderOption } from '$lib/services/contents/collection/nested/folder-options';
@@ -9,6 +10,7 @@ import { listCollection } from '$lib/services/contents/collection/view/list-coll
 import { parseCustomSortableFields } from '$lib/services/contents/collection/view/options';
 import { SUMMARY_COLUMN_KEY } from '$lib/services/contents/collection/view/table-keys';
 import { getField } from '$lib/services/contents/entry/fields';
+import { getDateTimeProperty } from '$lib/services/contents/fields/date-time/properties';
 import { storesNumber } from '$lib/services/contents/fields/number/helpers';
 import { getLocalizedOption } from '$lib/services/contents/i18n/options';
 import { isNumeric } from '$lib/services/utils/number';
@@ -107,10 +109,21 @@ export const getSortConfig = ({ collection, isCommitAuthorAvailable, isCommitDat
     ? parseCustomSortableFields(customSortableFields)
     : getDefaultSortKeys(customIdField);
 
+  /**
+   * Point a key naming a DateTime field with the `fields` option to its date. The configured keys
+   * are already pointed there, unlike the default ones.
+   * @param {string} key Key.
+   * @returns {string} Key.
+   */
+  const resolveKey = (key) =>
+    resolveDateTimeKeyPath(/** @type {any} */ (collection).fields ?? [], key);
+
   // Copy the keys, which can be the configured `sortable_fields` array itself, before adding any
-  let keys = [...parsed.keys];
+  let keys = parsed.keys.map(resolveKey);
   let { defaultKey, defaultOrder } = parsed;
   const { labels } = parsed;
+
+  defaultKey &&= resolveKey(defaultKey);
 
   // Special handling for summary field: if the collection has a summary template defined, we add
   // `_summary` as a special sort key, which uses the generated summary value
@@ -136,7 +149,7 @@ export const getSortConfig = ({ collection, isCommitAuthorAvailable, isCommitDat
   const isArrayFile = isArrayFileCollection(collection);
 
   if (isCommitAuthorAvailable && !isArrayFile) {
-    if (!keys.includes('author') && !hasCommitAuthorKey) {
+    if (!keys.includes(resolveKey('author')) && !hasCommitAuthorKey) {
       keys.push('commit_author');
     }
   } else if (hasCommitAuthorKey) {
@@ -144,7 +157,7 @@ export const getSortConfig = ({ collection, isCommitAuthorAvailable, isCommitDat
   }
 
   if (isCommitDateAvailable && !isArrayFile) {
-    if (!keys.includes('date') && !hasCommitDateKey) {
+    if (!keys.includes(resolveKey('date')) && !hasCommitDateKey) {
       keys.push('commit_date');
     }
   } else if (hasCommitDateKey) {
@@ -256,6 +269,11 @@ export const getSortKeyLabel = ({ collection, key }) => {
 
         const keyPath = arr.slice(0, index + 1).join('.');
         const field = getField({ collectionName: collection.name, keyPath });
+
+        // A date in a DateTime field with the `fields` option is labelled like the field
+        if (getDateTimeProperty(field) === 'datetime') {
+          return undefined;
+        }
 
         // A segment after `.@`, which reads from a related entry or option, names no field here
         return (

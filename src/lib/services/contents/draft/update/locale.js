@@ -8,7 +8,7 @@ import {
 } from '$lib/services/contents/draft/create/default-values';
 import { createProxy, getListItemMatcher } from '$lib/services/contents/draft/create/proxy.svelte';
 import { getRenewedUniqueValue } from '$lib/services/contents/draft/create/unique-values';
-import { getDefaultValues, isArrayItemKeyPath } from '$lib/services/contents/draft/defaults';
+import { getDefaultValues } from '$lib/services/contents/draft/defaults';
 import { getAliasesKey, removeAliases } from '$lib/services/contents/entry/aliases';
 import {
   getDraftFieldArgs,
@@ -20,9 +20,11 @@ import {
   getAncestorKeyPaths,
   getTopLevelKey,
   hasKeyPath,
+  isArrayItemKeyPath,
 } from '$lib/services/contents/entry/key-paths';
 import { deleteSubtree, pickSubtree } from '$lib/services/contents/entry/subtree';
 import { TEXT_FIELD_TYPES } from '$lib/services/contents/fields';
+import { getDateTimeProperty } from '$lib/services/contents/fields/date-time/properties';
 import { findHiddenField } from '$lib/services/contents/fields/hidden/helpers';
 import { getDuplicateKeysFieldKeyPaths } from '$lib/services/contents/fields/key-value/duplicate-keys';
 import { getPairsFromContent, setPairs } from '$lib/services/contents/fields/key-value/pairs';
@@ -397,6 +399,8 @@ export const copyDefaultLocaleValues = ({ draft, content, targetLanguage, keyPat
     // locale’s, which is in another language
     if (
       TEXT_FIELD_TYPES.includes(fieldType) &&
+      // A time zone goes with the date, which is copied
+      getDateTimeProperty(field) !== 'timezone' &&
       isFieldTranslatable(i18n) &&
       (i18n !== 'duplicate_if_empty' || sourceLocale !== defaultLocale)
     ) {

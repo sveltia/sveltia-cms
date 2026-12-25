@@ -24,6 +24,7 @@ import {
 } from '$lib/services/contents/collection/files';
 import { getIdentifierFieldName } from '$lib/services/contents/collection/identifier';
 import { getEntryFolderCollection } from '$lib/services/contents/collection/nested/folder-options';
+import { resolveDateTimeValue } from '$lib/services/contents/entry/date-time';
 import { getField } from '$lib/services/contents/entry/fields';
 import { getEntryDirName } from '$lib/services/contents/entry/paths';
 import { parseReference } from '$lib/services/contents/entry/reference';
@@ -43,6 +44,7 @@ import { getCommitAuthorName } from '$lib/services/utils/commit-author';
  * } from '$lib/types/private';
  * @import {
  * Field,
+ * FieldKeyPath,
  * ListFieldWithSubField,
  * ListFieldWithSubFields,
  * ListFieldWithTypes,
@@ -428,6 +430,15 @@ export const replace = (placeholder, context) => {
     return getFieldDisplayValue({ ...getFieldArgs, locale, transformations });
   }
 
+  /**
+   * Get the field the tag refers to, along with where its value is, which differs for a DateTime
+   * field with the `fields` option.
+   * @returns {{ fieldConfig: Field | undefined, keyPath: FieldKeyPath }} Field configuration, in
+   * the time zone stored next to a date, and key path of the value.
+   */
+  const getTarget = () =>
+    resolveDateTimeValue({ fieldConfig: getField(getFieldArgs), keyPath, valueMap });
+
   if (value === undefined) {
     // If the `date` transformation is defined, e.g. `{{publish_date | date('YYYY-MM')}}`, use the
     // raw field value from the entry content. Otherwise, use the field display value. This is to
@@ -435,6 +446,14 @@ export const replace = (placeholder, context) => {
     // Also use raw value for ternary transformations to preserve boolean truthiness.
     if (transformations.some(({ method }) => method === 'date' || method === 'ternary')) {
       value = Object.hasOwn(valueMap, keyPath) ? valueMap[keyPath] : undefined;
+
+      if (value === undefined || value === null) {
+        const { keyPath: valueKeyPath } = getTarget();
+
+        if (valueKeyPath !== keyPath) {
+          value = Object.hasOwn(valueMap, valueKeyPath) ? valueMap[valueKeyPath] : undefined;
+        }
+      }
     } else {
       // A Relation field is displayed with a label taken from the referenced entry
       if (isDisplayValueFromOtherEntries(getField(getFieldArgs))) {
@@ -462,7 +481,7 @@ export const replace = (placeholder, context) => {
 
   if (transformations.length) {
     value = applyTransformations({
-      fieldConfig: getField({ ...getFieldArgs }),
+      fieldConfig: getTarget().fieldConfig,
       value,
       transformations,
       locale,

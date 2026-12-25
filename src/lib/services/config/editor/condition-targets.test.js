@@ -14,6 +14,21 @@ describe('getConditionTargets', () => {
     ...getConditionTargets(config, holder, field).keys(),
   ];
 
+  test('lists the properties of a DateTime field with the `fields` option', () => {
+    const self = { name: 'self' };
+    const fields = ['datetime', { name: 'tz', property: 'timezone' }];
+
+    const holder = {
+      fields: [
+        self,
+        { name: 'start', widget: 'datetime', fields },
+        { name: 'end', widget: 'datetime' },
+      ],
+    };
+
+    expect(getNames(holder, self)).toEqual(['start', 'start.datetime', 'start.tz', 'end']);
+  });
+
   test('lists the siblings first, then the fields of the enclosing levels', () => {
     const self = { name: 'self' };
 

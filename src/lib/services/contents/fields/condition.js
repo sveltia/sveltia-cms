@@ -22,6 +22,12 @@ import {
   getConditionShapeError,
   hasAnyCondition,
 } from '$lib/services/contents/fields/condition-shape';
+import {
+  getDateTimeSubFields,
+  getTimeZoneKeyPath,
+  isExpandedDateTimeField,
+} from '$lib/services/contents/fields/date-time/properties';
+import { resolveDateTimeFieldConfig } from '$lib/services/contents/fields/date-time/zoned';
 import { isInternalPropKey } from '$lib/services/contents/fields/internal-props';
 import { getFlatSubFields } from '$lib/services/contents/fields/list/subfields';
 import { isPlainObject } from '$lib/services/utils/object';
@@ -277,6 +283,12 @@ const resolveTarget = (context, { scopes }, name) => {
     return absent ? 'absent' : undefined;
   }
 
+  // A rule naming a DateTime field with the `fields` option compares the date
+  if (isExpandedDateTimeField(field)) {
+    field = getDateTimeSubFields(field).dateTimeField;
+    keyPath = `${keyPath}.${field.name}`;
+  }
+
   return { field, keyPath };
 };
 
@@ -400,8 +412,22 @@ const evaluateRule = (context, node, rule) => {
       getTargetValue(context, target) ?? (isShownAsOff(context, target) ? false : undefined);
   }
 
-  const dateFieldConfig =
+  let dateFieldConfig =
     target !== 'absent' && target.field.widget === 'datetime' ? target.field : undefined;
+
+  if (dateFieldConfig?._timeZoneName !== undefined) {
+    const { keyPath } = /** @type {{ keyPath: FieldKeyPath }} */ (target);
+
+    const timeZoneKeyPath = /** @type {FieldKeyPath} */ (
+      getTimeZoneKeyPath(dateFieldConfig, keyPath)
+    );
+
+    dateFieldConfig = resolveDateTimeFieldConfig({
+      fieldConfig: dateFieldConfig,
+      keyPath,
+      valueMap: readValues(context, timeZoneKeyPath),
+    });
+  }
 
   return prepareRule(rule, dateFieldConfig, context.locale).every((conditions) =>
     matchesConditions({ rawValue, conditions }),

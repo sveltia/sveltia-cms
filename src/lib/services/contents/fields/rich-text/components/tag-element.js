@@ -7,7 +7,7 @@
 import { findSyntaxTokens } from '@sveltia/ui';
 import equal from 'fast-deep-equal';
 
-import { convertImageValues } from '$lib/services/contents/fields/image/convert';
+import { convertExpandedValues } from '$lib/services/contents/fields/expanded';
 import {
   readTag,
   reportSyntaxError,
@@ -283,8 +283,8 @@ const readValues = (source, component, syntax) => {
     !fields.every(
       (field) => !(field.name in attributes) || canHoldValue(field, attributes[field.name]),
     ) ||
-    // An image within a list or object that’s a string would be converted to an object
-    !equal(convertImageValues(attributes, fields), attributes)
+    // An image or date within a list or object that’s a string would be converted to an object
+    !equal(convertExpandedValues(attributes, fields), attributes)
   ) {
     return undefined;
   }

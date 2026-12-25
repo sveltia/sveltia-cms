@@ -197,3 +197,52 @@ describe('checkContent()', () => {
     expect(cmsConfig.current?.collections).toHaveLength(2);
   });
 });
+
+describe('checkContent() with a time zone next to a date', () => {
+  /** @type {any} */
+  const zonedConfig = {
+    backend: { name: 'github', repo: 'owner/repo' },
+    media_folder: 'media',
+    collections: [
+      {
+        name: 'events',
+        folder: 'events',
+        fields: [
+          { name: 'title' },
+          {
+            name: 'start',
+            widget: 'datetime',
+            min: '2027-01-01T00:00',
+            fields: ['datetime', 'timezone'],
+          },
+          { name: 'end', widget: 'datetime', required: false, fields: ['datetime', 'timezone'] },
+        ],
+      },
+    ],
+  };
+
+  const start = { datetime: '2027-03-01T14:30:00-05:00', timezone: 'America/New_York' };
+
+  test.each([
+    ['a date with a time zone', { start, end: null }, []],
+    ['an optional date', { start, end: start }, []],
+    ['a date without a time zone', { start: { datetime: start.datetime }, end: null }, []],
+    ['a date saved before the option was added', { start: start.datetime, end: '' }, []],
+    ['an empty date', { start: { datetime: '', timezone: '' } }, ['start.datetime:valueMissing']],
+    ['an unreadable date', { start: { datetime: 'TBD' } }, ['start.datetime:typeMismatch']],
+    [
+      // Still 2026 in New York, but not in UTC
+      'a date out of range in its time zone',
+      { start: { ...start, datetime: '2026-12-31T22:00:00-05:00' } },
+      ['start.datetime:rangeUnderflow'],
+    ],
+  ])('checks %s', async (_label, values, expected) => {
+    const { errors } = await checkContent({
+      config: zonedConfig,
+      collection: 'events',
+      data: { title: 'Event', ...values },
+    });
+
+    expect(errors.map(({ keyPath, type }) => `${keyPath}:${type}`)).toEqual(expected);
+  });
+});

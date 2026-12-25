@@ -272,6 +272,25 @@ describe('draft/update/copy', () => {
       expect(result.body).toEqual({ value: 'English Body', format: 'markdown' });
     });
 
+    it('should leave out the time zone of a date', () => {
+      vi.mocked(getField).mockImplementation(
+        ({ keyPath }) =>
+          /** @type {any} */ ({
+            name: keyPath,
+            widget: 'string',
+            i18n: true,
+            ...(keyPath === 'title' ? { _dateTimeProperty: 'timezone' } : {}),
+          }),
+      );
+
+      const result = getCopyingFieldMap({
+        draft: mockEntryDraft,
+        options: { sourceLanguage: 'en', targetLanguage: 'ja' },
+      });
+
+      expect(Object.keys(result)).toEqual(['body']);
+    });
+
     it('should leave out a field in a hidden field group', () => {
       vi.mocked(getField).mockImplementation(({ keyPath }) =>
         keyPath === 'title'

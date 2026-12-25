@@ -2,6 +2,7 @@ import { isObject } from '@sveltia/utils/object';
 
 import { addMessage } from '$lib/services/config/parser/utils/validator';
 import { isAutoFilledField } from '$lib/services/contents/fields/auto-filled';
+import { getDateTimeProperty } from '$lib/services/contents/fields/date-time/properties';
 import { getImageProperty } from '$lib/services/contents/fields/image/properties';
 
 /**
@@ -30,6 +31,7 @@ const isAlwaysSet = ({ config, context, isSingleSubField }) => {
     // The values of an editor component are stored in the text of a rich text field
     context.componentName !== undefined ||
     getImageProperty(config) !== undefined ||
+    getDateTimeProperty(config) !== undefined ||
     seoProperty !== undefined ||
     // An ordinary field in an SEO field leaves an empty value out of the output, except a boolean.
     // The SEO field as a whole, which is marked the same way, can be left unset

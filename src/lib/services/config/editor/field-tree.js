@@ -41,8 +41,8 @@ const FIELD_TREE_OPTIONS = ['widget', 'fields', 'field_groups', 'types', 'field'
 
 /**
  * Get the options of a node to leave out of its settings form, as the field tree handles them. The
- * `fields` option of an Image or SEO field lists its properties, so it goes in the form. The field
- * tree also has the ordinary fields listed along with the properties of an SEO field.
+ * `fields` option of a DateTime, Image or SEO field lists its properties, so it goes in the form.
+ * The field tree also has the ordinary fields listed along with the properties of an SEO field.
  * @param {FieldNode} node Node.
  * @returns {string[]} Option names.
  */

@@ -9,6 +9,7 @@ import {
   getListItemKeyPaths,
   getListItemKeys,
   getListValueKeys,
+  getParentKeyPath,
   getTopLevelKey,
   getWildcardKeyPathPattern,
   hasChildKeyPaths,
@@ -326,6 +327,15 @@ describe('countObjectListItems()', () => {
     expect(countObjectListItems(valueMap, 'gallery')).toBe(3);
     expect(countObjectListItems(valueMap, 'items.0.gallery')).toBe(1);
     expect(countObjectListItems({ gallery: [] }, 'gallery')).toBe(0);
+  });
+});
+
+describe('getParentKeyPath()', () => {
+  test('returns the key path of the object or list holding a value', () => {
+    expect(getParentKeyPath('start.datetime')).toBe('start');
+    expect(getParentKeyPath('events.0.start')).toBe('events.0');
+    expect(getParentKeyPath('title')).toBe('');
+    expect(getParentKeyPath('')).toBe('');
   });
 });
 

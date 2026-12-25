@@ -6,6 +6,7 @@
 
 import { isObject } from '@sveltia/utils/object';
 
+import { expandDateTimeField } from '$lib/services/config/date-time-fields';
 import { getTopFields, hasFieldGroups } from '$lib/services/config/editor/field-tree';
 import { resolveIncludes } from '$lib/services/config/editor/fieldsets';
 import { fitIncludedItem, isFieldsetInclude } from '$lib/services/config/fieldset-include';
@@ -83,6 +84,11 @@ const getSubFieldLists = (config, field) => {
 
   if (widget === 'seo') {
     return [getSeoFields(config, field)];
+  }
+
+  // With the `fields` option, the CMS sees an Object field
+  if (widget === 'datetime' && Array.isArray(fields)) {
+    return [/** @type {any} */ (expandDateTimeField(field).fields)];
   }
 
   if (widget !== 'object' && widget !== 'list') {
@@ -165,7 +171,9 @@ const addNames = (config, names, name, targets, depth, path = []) => {
   }
 
   const subfields = targets
-    .filter((target) => ['object', 'seo'].includes(target.widget) && !path.includes(target))
+    .filter(
+      (target) => ['datetime', 'object', 'seo'].includes(target.widget) && !path.includes(target),
+    )
     .flatMap((target) => getSubFieldLists(config, target).flat());
 
   Map.groupBy(subfields, (field) => field.name).forEach((group, segment) => {

@@ -1,6 +1,7 @@
 import { DATE_TIME_TEMPLATE_REGEX } from '$lib/services/common/template/constants';
 import { checkFieldReferences } from '$lib/services/config/parser/utils/references';
 import { addMessage } from '$lib/services/config/parser/utils/validator';
+import { findDateTimeField } from '$lib/services/contents/entry/date-time';
 
 /**
  * @import { ConfigParserCollectors, ConfigParserContext } from '$lib/types/private';
@@ -33,11 +34,7 @@ const checkDateTimeTags = ({
 
   // Mirrors how `extractDateTime()` looks the field up at runtime: a named field must be a DateTime
   // field, and without a name the first DateTime field is used
-  const found = dateFieldName
-    ? fields.some(({ widget, name }) => widget === 'datetime' && name === dateFieldName)
-    : fields.some(({ widget }) => widget === 'datetime');
-
-  if (found) {
+  if (findDateTimeField(fields, dateFieldName)) {
     return;
   }
 

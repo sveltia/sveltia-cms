@@ -12,7 +12,7 @@ import {
 import { resolveCollectionAndFile } from '$lib/services/contents/collection/files';
 import { getNestedIndexFileName } from '$lib/services/contents/collection/nested';
 import { hasRootField } from '$lib/services/contents/entry/fields';
-import { convertImageValues } from '$lib/services/contents/fields/image/convert';
+import { convertExpandedValues } from '$lib/services/contents/fields/expanded';
 import { convertMapLists, getMapKeyField } from '$lib/services/contents/fields/list/map';
 import { mayHaveUnsafeInteger } from '$lib/services/contents/file/integers';
 import { hasCustomParser, parseEntryFile } from '$lib/services/contents/file/parse';
@@ -329,7 +329,7 @@ export const transformRawContent = (rawContent, fields, i18nSingleFile) => {
    * @returns {RawEntryContent} Converted content.
    */
   const convert = (localizedContent) =>
-    convertImageValues(convertMapLists(localizedContent, fields, true), fields);
+    convertExpandedValues(convertMapLists(localizedContent, fields, true), fields);
 
   if (!i18nSingleFile) {
     return convert(content);

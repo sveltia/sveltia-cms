@@ -16,12 +16,14 @@ import {
   stripFieldTagPrefix,
 } from '$lib/services/common/template/utils';
 import { applyTransformations, parseTransformations } from '$lib/services/common/transformations';
+import { resolveDateTimeValue } from '$lib/services/contents/entry/date-time';
 import { getField } from '$lib/services/contents/entry/fields';
 import { getOrCreate } from '$lib/services/utils/cache';
 import { sanitizePath } from '$lib/services/utils/file';
 
 /**
  * @import { FillTemplateOptions, GetFieldArgs } from '$lib/types/private';
+ * @import { Field, FieldKeyPath } from '$lib/types/public';
  */
 
 /**
@@ -57,6 +59,29 @@ const getRandomValue = ({ randomValues }, key, generate) => {
 
   return getOrCreate(randomValues, key, generate);
 };
+
+/**
+ * Get the field a template tag refers to, along with where its value is, which differs for a
+ * DateTime field with the `fields` option.
+ * @param {string} keyPath Key path named by the tag.
+ * @param {ReplaceSubContext} context Context.
+ * @returns {{ fieldConfig: Field | undefined, keyPath: FieldKeyPath }} Field configuration, in the
+ * time zone stored next to a date, and key path of the value.
+ */
+const getDateTimeTagTarget = (keyPath, { collection, collectionFile, content, isIndexFile }) =>
+  resolveDateTimeValue({
+    fieldConfig: collection
+      ? getField({
+          collectionName: collection.name,
+          fileName: collectionFile?.name,
+          keyPath,
+          valueMap: content,
+          isIndexFile,
+        })
+      : undefined,
+    keyPath,
+    valueMap: content,
+  });
 
 /**
  * Template tag replacer subroutine.
@@ -137,10 +162,20 @@ export const replaceTemplateTag = (tag, context) => {
   }
 
   const keyPath = stripFieldTagPrefix(tag);
-
   // Handle field values. A field named after an `Object.prototype` member, e.g. `constructor`,
   // mustn’t resolve to that member when the content lacks the field
-  return Object.hasOwn(content, keyPath) ? content[keyPath] : undefined;
+  const value = Object.hasOwn(content, keyPath) ? content[keyPath] : undefined;
+
+  if (value !== undefined && value !== null) {
+    return value;
+  }
+
+  // A DateTime field with the `fields` option has its date in a subfield
+  const valueKeyPath = getDateTimeTagTarget(keyPath, context).keyPath;
+
+  return valueKeyPath !== keyPath && Object.hasOwn(content, valueKeyPath)
+    ? content[valueKeyPath]
+    : value;
 };
 
 /**
@@ -209,8 +244,14 @@ export const replaceTemplatePlaceholder = (placeholder, context) => {
   }
 
   if (transformations.length) {
+    const fieldKeyPath = stripFieldTagPrefix(tag);
+
     value = applyTransformations({
-      fieldConfig: getField({ ...getFieldArgs, keyPath: stripFieldTagPrefix(tag) }),
+      fieldConfig: resolveDateTimeValue({
+        fieldConfig: getField({ ...getFieldArgs, keyPath: fieldKeyPath }),
+        keyPath: fieldKeyPath,
+        valueMap: replaceSubContext.content,
+      }).fieldConfig,
       value,
       transformations,
       locale,

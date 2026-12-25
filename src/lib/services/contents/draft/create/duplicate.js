@@ -14,10 +14,10 @@ import {
   fillUuidValues,
   getRenewedUniqueValue,
 } from '$lib/services/contents/draft/create/unique-values';
-import { isArrayItemKeyPath } from '$lib/services/contents/draft/defaults';
 import { showDuplicateToast } from '$lib/services/contents/editor';
 import { getAliasesKey, removeAliases } from '$lib/services/contents/entry/aliases';
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
+import { isArrayItemKeyPath } from '$lib/services/contents/entry/key-paths';
 import { getEntryDisplayLocale } from '$lib/services/contents/entry/paths';
 import { pickSubtree } from '$lib/services/contents/entry/subtree';
 import { findHiddenField } from '$lib/services/contents/fields/hidden/helpers';

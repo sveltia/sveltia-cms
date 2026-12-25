@@ -29,7 +29,7 @@ const offsetFormatterCache = new Map();
  * @returns {Intl.DateTimeFormat} Formatter.
  * @throws {RangeError} When the time zone is invalid.
  */
-const getOffsetFormatter = (timeZone) =>
+export const getOffsetFormatter = (timeZone) =>
   getOrCreate(
     offsetFormatterCache,
     timeZone,

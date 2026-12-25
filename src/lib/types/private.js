@@ -17,6 +17,8 @@
  * CustomField,
  * DateTimeFieldProps,
  * DateTimeInputType,
+ * DateTimePropertyName,
+ * DateTimePropertyOptions,
  * EditorComponentDefinition,
  * EditorPreviewSize,
  * EntryCollection,
@@ -2224,6 +2226,35 @@
  * multiple images.
  * @typedef {(ObjectFieldWithSubFields | ListFieldWithSubFields) & ExpandedImageFieldProps}
  * ExpandedImageField
+ */
+
+/**
+ * Internal options of a subfield holding a property of a DateTime field, added when a DateTime
+ * field with the `fields` option is expanded with `expandDateTimeField()`.
+ * @typedef {object} DateTimePropertyFieldProps
+ * @property {DateTimePropertyName} _dateTimeProperty Property the subfield holds.
+ * @property {string} [_timeZoneName] Name of the subfield holding the time zone, if the field has
+ * one. Date/time subfield only.
+ * @property {string} [_dateTimeName] Name of the subfield holding the date/time. Time zone subfield
+ * only.
+ */
+
+/**
+ * Subfield holding a property of a DateTime field.
+ * @typedef {Field & DateTimePropertyFieldProps} DateTimePropertyField
+ */
+
+/**
+ * Internal options of an expanded DateTime field.
+ * @typedef {object} ExpandedDateTimeFieldProps
+ * @property {DateTimePropertyField[]} fields Subfields, including the one holding the date/time.
+ * @property {(DateTimePropertyName | DateTimePropertyOptions)[]} _dateTimeFields The `fields`
+ * option as given by the user, which the configuration parser checks.
+ */
+
+/**
+ * DateTime field with the `fields` option, expanded into an Object field.
+ * @typedef {ObjectFieldWithSubFields & ExpandedDateTimeFieldProps} ExpandedDateTimeField
  */
 
 /**

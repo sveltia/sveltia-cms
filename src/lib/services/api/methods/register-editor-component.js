@@ -3,6 +3,7 @@ import { isObject } from '@sveltia/utils/object';
 import { preloadImmutable } from '$lib/services/api/immutable';
 import { customComponentRegistry } from '$lib/services/api/registries';
 import { assertDefinition, assertOption, assertValid } from '$lib/services/api/validate';
+import { expandEditorComponentDateTimeFields } from '$lib/services/config/date-time-fields';
 import { mergeFieldGroup } from '$lib/services/config/field-groups';
 import { expandEditorComponentImageFields } from '$lib/services/config/image-fields';
 import { isValidName } from '$lib/services/config/parser/utils/validator';
@@ -322,6 +323,7 @@ const registerEditorComponent = (definition) => {
     // as `{{slug}}`
     normalizeEditorComponentTemplates(/** @type {EditorComponentDefinition} */ (definition));
     expandEditorComponentImageFields(/** @type {EditorComponentDefinition} */ (definition));
+    expandEditorComponentDateTimeFields(/** @type {EditorComponentDefinition} */ (definition));
   }
 
   customComponentRegistry.set(definition.id, definition);

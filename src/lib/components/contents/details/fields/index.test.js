@@ -34,6 +34,12 @@ vi.mock('$lib/components/contents/details/fields/date-time/date-time-editor.svel
 vi.mock('$lib/components/contents/details/fields/date-time/date-time-preview.svelte', () => ({
   default: {},
 }));
+vi.mock('$lib/components/contents/details/fields/date-time/zoned-date-time-editor.svelte', () => ({
+  default: 'ZonedDateTimeEditor',
+}));
+vi.mock('$lib/components/contents/details/fields/date-time/zoned-date-time-preview.svelte', () => ({
+  default: 'ZonedDateTimePreview',
+}));
 vi.mock('$lib/components/contents/details/fields/image/focal-point-editor.svelte', () => ({
   default: 'FocalPointEditor',
 }));
@@ -318,6 +324,14 @@ describe('Widget components', () => {
           /** @type {any} */ ({ name: 'focus', widget: 'object', _imageProperty: 'focus' }),
         ),
       ).toBe('FocalPointEditor');
+    });
+
+    test('returns the editor and preview of a date with a time zone', () => {
+      /** @type {any} */
+      const dateTime = { name: 'start', widget: 'object', _dateTimeFields: ['timezone'] };
+
+      expect(getEditor(dateTime)).toBe('ZonedDateTimeEditor');
+      expect(getPreview(dateTime)).toBe('ZonedDateTimePreview');
     });
   });
 });

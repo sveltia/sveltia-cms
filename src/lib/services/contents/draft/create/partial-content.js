@@ -4,20 +4,23 @@
  */
 
 import { normalizeContent } from '$lib/services/contents/draft/create/normalize';
-import { isArrayItemKeyPath } from '$lib/services/contents/draft/defaults';
 import { getField } from '$lib/services/contents/entry/fields';
 import {
   getAncestorKeyPaths,
   getListItemKeyPaths,
   hasKeyPath,
   hasObject,
+  isArrayItemKeyPath,
   isInRemovedObject,
   isKeyPathWithin,
 } from '$lib/services/contents/entry/key-paths';
 import { deleteNullAncestors, deleteSubtree } from '$lib/services/contents/entry/subtree';
 import { isPairedList } from '$lib/services/contents/fields/list/pairing';
 import { getLocalizedFieldValue } from '$lib/services/contents/fields/locale';
-import { findDuplicateIfEmptyField } from '$lib/services/contents/i18n/duplicate-if-empty';
+import {
+  findDuplicateIfEmptyField,
+  getPairedKeyPath,
+} from '$lib/services/contents/i18n/duplicate-if-empty';
 import { isFieldMirrored } from '$lib/services/contents/i18n/fields';
 import { getInheritedI18nOption, isFieldInLocale } from '$lib/services/contents/i18n/shared-values';
 
@@ -348,13 +351,30 @@ export const copyMirroredValues = ({
       delete content[keyPath];
     });
 
+  // What the locale holds before anything is copied, as a date and its time zone are copied only if
+  // it has neither
+  const presentContent = { ...content };
+
+  /**
+   * Check whether the locale holds the value at the key path, or the other one of a date and its
+   * time zone.
+   * @param {FieldKeyPath} keyPath Key path.
+   * @returns {boolean} Result.
+   */
+  const isPresent = (keyPath) => {
+    const fieldConfig = getField({ ...getFieldArgs, keyPath, valueMap: defaultContent });
+    const pairedKeyPath = fieldConfig && getPairedKeyPath(fieldConfig, keyPath);
+
+    return keyPath in presentContent || (!!pairedKeyPath && pairedKeyPath in presentContent);
+  };
+
   Object.entries(defaultContent).forEach(([keyPath, value]) => {
     if (
       !names.some((name) => isKeyPathWithin(keyPath, name)) ||
       !(
         isMirroredKeyPath(getFieldArgs, defaultContent, keyPath) ||
         isSharedItemType({ valueMap: defaultContent, keyPath, getFieldArgs }) ||
-        (!(keyPath in content) &&
+        (!isPresent(keyPath) &&
           isSharedItemFallback({ valueMap: defaultContent, keyPath, getFieldArgs }))
       ) ||
       isInOtherVariableType({

@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   getDate,
   getParser,
+  hasDateAndTime,
+  isInstantValue,
   isValidDate,
   parseWithFormatFallback,
 } from '$lib/services/contents/fields/date-time/parse';
@@ -636,5 +638,43 @@ describe('Test parseWithFormatFallback()', () => {
         parseAsUTC: true,
       }).isValid(),
     ).toBe(false);
+  });
+});
+
+describe('isInstantValue()', () => {
+  test('tells an instant from a wall-clock time without a format', () => {
+    expect(isInstantValue(new Date(), undefined)).toBe(true);
+    expect(isInstantValue('2027-03-01T14:30:00Z', undefined)).toBe(true);
+    expect(isInstantValue('2027-03-01T14:30-05:00', undefined)).toBe(true);
+    expect(isInstantValue('2027-03-01T14:30', undefined)).toBe(false);
+    expect(isInstantValue('2027-03-01', undefined)).toBe(false);
+  });
+
+  test('tells them apart in a format with an offset or timestamp token', () => {
+    expect(isInstantValue('01/03/2027 14:30 -0500', 'DD/MM/YYYY HH:mm ZZ')).toBe(true);
+    expect(isInstantValue(1803929400, 'X')).toBe(true);
+    expect(isInstantValue('2027-03-01T14:30', 'DD/MM/YYYY HH:mm Z')).toBe(false);
+    expect(isInstantValue('2027-03-01', 'DD/MM/YYYY HH:mm Z')).toBe(false);
+  });
+
+  test('tells them apart in a format without an offset token', () => {
+    expect(isInstantValue('2027-03-01T14:30:00Z', 'DD/MM/YYYY HH:mm')).toBe(true);
+    expect(isInstantValue('01/03/2027 14:30', 'DD/MM/YYYY HH:mm')).toBe(false);
+    expect(isInstantValue('2027-03-01T14:30:00Z', 'YYYY-MM-DDTHH:mm:ss[Z]')).toBe(false);
+    expect(isInstantValue('2027-03-01T14:30:00Z', 'YYYY-MM-DD')).toBe(false);
+  });
+});
+
+describe('hasDateAndTime()', () => {
+  test('checks both kinds of token', () => {
+    expect(hasDateAndTime('YYYY-MM-DD HH:mm')).toBe(true);
+    expect(hasDateAndTime('LLL')).toBe(true);
+    expect(hasDateAndTime('llll')).toBe(true);
+    expect(hasDateAndTime('X')).toBe(true);
+    expect(hasDateAndTime('L LT')).toBe(true);
+    expect(hasDateAndTime('YYYY-MM-DD')).toBe(false);
+    expect(hasDateAndTime('LL')).toBe(false);
+    expect(hasDateAndTime('HH:mm [Day]')).toBe(false);
+    expect(hasDateAndTime('LTS')).toBe(false);
   });
 });

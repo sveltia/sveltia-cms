@@ -1,5 +1,6 @@
 import { _, locale as appLocale } from '@sveltia/i18n';
 
+import { resolveDateTimeKeyPath } from '$lib/services/config/date-time-fields';
 import { allEntries } from '$lib/services/contents';
 import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
 import { getIdentifierFieldName } from '$lib/services/contents/collection/identifier';
@@ -13,9 +14,11 @@ import {
   SUMMARY_COLUMN_KEY,
 } from '$lib/services/contents/collection/view/table-keys';
 import { getField } from '$lib/services/contents/entry/fields';
+import { getParentKeyPath } from '$lib/services/contents/entry/key-paths';
 import { getEntryDisplayLocale } from '$lib/services/contents/entry/paths';
 import { getEntrySummary } from '$lib/services/contents/entry/summary';
 import { getFieldDisplayValue } from '$lib/services/contents/entry/values';
+import { getDateTimeProperty } from '$lib/services/contents/fields/date-time/properties';
 import { getLocalizedOption } from '$lib/services/contents/i18n/options';
 import { getOrCreate } from '$lib/services/utils/cache';
 import { getCommitAuthorName } from '$lib/services/utils/commit-author';
@@ -117,10 +120,19 @@ const getColumnLabel = (collection, key) => {
     const { summary } = collection;
     const identifierField = getIdentifierFieldName(collection);
 
+    // A date in a DateTime field with the `fields` option is labelled like the field
+    const isDate =
+      getDateTimeProperty(
+        getField({ collectionName: collection.name, keyPath: identifierField }),
+      ) === 'datetime';
+
     // Without a summary template, the summary is the identifier field’s value
     const field = summary
       ? undefined
-      : getField({ collectionName: collection.name, keyPath: identifierField });
+      : getField({
+          collectionName: collection.name,
+          keyPath: isDate ? getParentKeyPath(identifierField) : identifierField,
+        });
 
     return getLocalizedOption({ config: field, option: 'label' }) || _('sort_keys._summary');
   }
@@ -321,5 +333,12 @@ export const getColumnSortKey = ({ collection, column: { key }, sortKeys }) => {
   // entries can be sorted by it
   const sortKey = isTemplateColumnKey(key) ? getSingleTagName(key) : key;
 
-  return sortKey && sortKeys.includes(sortKey) ? sortKey : undefined;
+  if (!sortKey) {
+    return undefined;
+  }
+
+  // A tag naming a DateTime field with the `fields` option sorts by its date
+  return [sortKey, resolveDateTimeKeyPath(collection.fields ?? [], sortKey)].find((item) =>
+    sortKeys.includes(item),
+  );
 };

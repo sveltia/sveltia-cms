@@ -2,6 +2,7 @@ import { applyTransformations } from '$lib/services/common/transformations';
 import { getCollection } from '$lib/services/contents/collection';
 import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
 import { LOCALES_KEY } from '$lib/services/contents/collection/view/table-keys';
+import { resolveDateTimeValue } from '$lib/services/contents/entry/date-time';
 import { getField, isFieldMultiple } from '$lib/services/contents/entry/fields';
 import {
   getKeysByPrefix,
@@ -15,6 +16,7 @@ import {
 } from '$lib/services/contents/entry/reference';
 import { RICH_TEXT_FIELD_TYPES } from '$lib/services/contents/fields';
 import { getDateTimeFieldDisplayValue } from '$lib/services/contents/fields/date-time/display';
+import { getDateTimeProperty } from '$lib/services/contents/fields/date-time/properties';
 import { getNumberFormatter, storesNumber } from '$lib/services/contents/fields/number/helpers';
 import { getReferencedOptionLabel } from '$lib/services/contents/fields/relation/helpers/field-options';
 import { getOptionLabel } from '$lib/services/contents/fields/select/helpers';
@@ -99,13 +101,15 @@ export const getFieldDisplayValue = ({
   fileName,
   componentName = undefined,
   valueMap = {},
-  keyPath,
+  keyPath: fieldKeyPath,
   locale,
   transformations,
   isIndexFile = false,
   pendingEntries = undefined,
   plainText = false,
 }) => {
+  let keyPath = fieldKeyPath;
+
   const reference = keyPath.includes('.@')
     ? parseReference({ collectionName, fileName, componentName, valueMap, keyPath, isIndexFile })
     : undefined;
@@ -121,7 +125,7 @@ export const getFieldDisplayValue = ({
     });
   }
 
-  const fieldConfig = getField({
+  let fieldConfig = getField({
     collectionName,
     fileName,
     componentName,
@@ -129,6 +133,9 @@ export const getFieldDisplayValue = ({
     keyPath,
     isIndexFile,
   });
+
+  // A DateTime field with the `fields` option shows its date, in the time zone stored next to it
+  ({ fieldConfig, keyPath } = resolveDateTimeValue({ fieldConfig, keyPath, valueMap }));
 
   // A field named after an `Object.prototype` member, e.g. `constructor`, mustn’t resolve to that
   // member when the entry lacks the field
@@ -292,7 +299,13 @@ export const getVisibleFieldDisplayValue = ({
 
     const fieldConfig = getField({ ...getFieldArgs, keyPath: _keyPath });
 
-    return !!fieldConfig && fieldConfig.widget !== 'hidden' && !isFieldHidden?.(_keyPath);
+    return (
+      !!fieldConfig &&
+      fieldConfig.widget !== 'hidden' &&
+      // A time zone says nothing about an item
+      getDateTimeProperty(fieldConfig) !== 'timezone' &&
+      !isFieldHidden?.(_keyPath)
+    );
   });
 
   if (visibleItemKeyPath) {

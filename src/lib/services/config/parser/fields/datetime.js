@@ -27,7 +27,7 @@ const UNSUPPORTED_OPTIONS = [
  * @param {string} timeZone IANA timezone identifier to validate.
  * @returns {boolean} True if valid, false otherwise.
  */
-const validateTimeZone = (timeZone) => {
+export const validateTimeZone = (timeZone) => {
   try {
     // Attempt to use the timezone - will throw `RangeError` if invalid.
     Intl.DateTimeFormat('en-US', { timeZone });

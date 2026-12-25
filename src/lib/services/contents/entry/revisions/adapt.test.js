@@ -171,6 +171,27 @@ describe('adaptRevision()', () => {
       expect(contentMap.en['seo.description']).not.toBe('Text');
       expect(kept.en).toEqual([]);
     });
+
+    test('restores a date saved before the field had a time zone without one', () => {
+      const { contentMap, kept } = adaptRevision({
+        revisionContent: { en: { 'start.datetime': '2027-03-01T10:00' } },
+        currentContent: { en: { 'start.datetime': '2027-03-02T10:00', 'start.tz': 'Asia/Tokyo' } },
+        fields: /** @type {any[]} */ ([
+          {
+            name: 'start',
+            widget: 'object',
+            _dateTimeFields: ['datetime', 'timezone'],
+            fields: [{ name: 'datetime' }, { name: 'tz' }],
+          },
+        ]),
+        locales: ['en'],
+        defaultLocale: 'en',
+      });
+
+      // Left empty, rather than given the current date’s zone
+      expect(contentMap.en['start.tz']).toBe('');
+      expect(kept.en).toEqual([]);
+    });
   });
 
   test('keeps the current value of a field the revision doesn’t have', () => {

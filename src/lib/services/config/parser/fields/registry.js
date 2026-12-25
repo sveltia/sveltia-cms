@@ -1,5 +1,6 @@
 import { checkCommonFieldOptions } from '$lib/services/config/parser/fields/common';
 import { parseCustomFieldConfig } from '$lib/services/config/parser/fields/custom';
+import { checkDateTimeProperties } from '$lib/services/config/parser/fields/date-time-properties';
 import { checkImageProperties } from '$lib/services/config/parser/fields/image';
 import { checkOnDemandOption } from '$lib/services/config/parser/fields/on-demand';
 import { checkSeoProperties } from '$lib/services/config/parser/fields/seo';
@@ -49,6 +50,7 @@ export const parseFieldConfig = (args) => {
 
   checkCommonFieldOptions(newArgs);
   checkImageProperties(newArgs);
+  checkDateTimeProperties(newArgs);
   checkSeoProperties(newArgs);
   checkOnDemandOption(newArgs);
   parser?.(newArgs);

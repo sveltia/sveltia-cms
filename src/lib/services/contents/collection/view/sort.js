@@ -5,6 +5,7 @@ import { getOrderValueGetter } from '$lib/services/contents/collection/entries/r
 import { getSortKeyType } from '$lib/services/contents/collection/view/sort-keys';
 import { SUMMARY_COLUMN_KEY } from '$lib/services/contents/collection/view/table-keys';
 import {
+  getListedDateTimeFieldConfig,
   getListedEntryValue,
   isEmptyValue,
   normalizeMultiValue,
@@ -72,9 +73,22 @@ export const getSortKeyGetter = ({
   }
 
   if (dateFieldConfig) {
+    // A date with a time zone next to it is read in that zone, which takes a lookup for each entry
+    const hasTimeZone = /** @type {any} */ (dateFieldConfig)._timeZoneName !== undefined;
+
     return (/** @type {Entry} */ entry) => {
       const raw = getListedEntryValue({ entry, locale, collectionName, key });
-      const time = getDate(raw, dateFieldConfig, locale)?.getTime() ?? NaN;
+
+      const fieldConfig = hasTimeZone
+        ? getListedDateTimeFieldConfig({
+            entry,
+            locale,
+            fieldConfig: dateFieldConfig,
+            keyPath: key,
+          })
+        : dateFieldConfig;
+
+      const time = getDate(raw, fieldConfig, locale)?.getTime() ?? NaN;
 
       // A date that can’t be parsed is no better than a missing one
       return Number.isNaN(time) ? undefined : time;
