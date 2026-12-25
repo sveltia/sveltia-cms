@@ -159,3 +159,64 @@ test.describe('click-to-highlight', () => {
     await expect(editor.locator('input:focus')).toHaveValue('Hello');
   });
 });
+
+test.describe('setValue()', () => {
+  test.use({
+    config: {
+      ...BASE_CONFIG,
+      collections: [
+        {
+          ...BASE_CONFIG.collections[0],
+          fields: [
+            { name: 'title', label: 'Title' },
+            { name: 'body', label: 'Body', widget: 'richtext' },
+          ],
+        },
+      ],
+    },
+  });
+
+  test('writes a value from the preview to the editor and the file', async ({ cms, page }) => {
+    await registerTemplate(
+      page,
+      `
+        const PostPreview = createClass({
+          render: function () {
+            const { entry, setValue } = this.props;
+
+            return h('article', { 'data-key-path': 'body' },
+              h('p', {}, entry.getIn(['data', 'body'])),
+              h('button', {
+                type: 'button',
+                onClick: () => setValue('body', 'Written by the **preview**'),
+              }, 'Rewrite'),
+            );
+          },
+        });
+
+        CMS.registerPreviewTemplate('posts', PostPreview);
+      `,
+    );
+    await cms.open();
+    await cms.seed({ 'content/posts/hello.md': '---\ntitle: Hello\n---\n\nOriginal text\n' });
+    await cms.signIn();
+    await page.getByRole('row', { name: /Hello/ }).click();
+
+    const preview = page.frameLocator('iframe').first();
+    const editor = getEditor(page);
+    const textbox = editor.getByRole('textbox', { name: 'Body' });
+
+    await expect(textbox).toHaveText('Original text');
+    await preview.getByRole('button', { name: 'Rewrite' }).click();
+    await expect(textbox).toHaveText('Written by the preview');
+    await expect(textbox.locator('strong')).toHaveText('preview');
+    await expect(preview.locator('p')).toHaveText('Written by the **preview**');
+    // The focus stays in the preview
+    await expect(preview.getByRole('button', { name: 'Rewrite' })).toBeFocused();
+
+    await editor.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect
+      .poll(async () => (await cms.readRepo())['content/posts/hello.md'])
+      .toBe('---\ntitle: Hello\n---\n\nWritten by the **preview**\n');
+  });
+});

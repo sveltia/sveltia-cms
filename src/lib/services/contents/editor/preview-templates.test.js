@@ -11,6 +11,8 @@ import { Map as ImmutableMap } from 'immutable';
 import * as svelte from 'svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { writePreviewValue } from '$lib/services/contents/draft/update/preview';
+
 import {
   createWidgetFor,
   createWidgetsFor,
@@ -52,6 +54,10 @@ const {
     fieldsMetaData: {},
     getAsset: vi.fn(),
   })),
+}));
+
+vi.mock('$lib/services/contents/draft/update/preview', () => ({
+  writePreviewValue: vi.fn(),
 }));
 
 vi.mock('flat', () => ({
@@ -867,6 +873,49 @@ describe('Preview Templates', () => {
         draft: mockDraft,
         locale: 'en',
       });
+    });
+  });
+
+  describe('setValue', () => {
+    it('writes to the draft being edited at call time, telling which one was previewed', () => {
+      const entryDraft = /** @type {any} */ ({ current: { id: 'first' } });
+
+      const draft = /** @type {any} */ ({
+        id: 'first',
+        collectionName: 'posts',
+        currentValues: { en: {} },
+      });
+
+      const { setValue } = preparePreviewTemplateProps({ entryDraft, draft, locale: 'en' });
+
+      entryDraft.current = { id: 'second' };
+      setValue('body', 'New');
+
+      expect(writePreviewValue).toHaveBeenCalledExactlyOnceWith({
+        draft: { id: 'second' },
+        draftId: 'first',
+        locale: 'en',
+        keyPath: 'body',
+        value: 'New',
+      });
+    });
+
+    it('is the same function for a locale each time the template renders again', () => {
+      const entryDraft = /** @type {any} */ ({ current: {} });
+      const draft = /** @type {any} */ ({ collectionName: 'posts', currentValues: { en: {} } });
+
+      /**
+       * Get the `setValue` prop.
+       * @param {string} locale Locale.
+       * @param {string} [id] Draft ID.
+       * @returns {(keyPath: string, value: any) => void} Function.
+       */
+      const getSetValue = (locale, id = 'first') =>
+        preparePreviewTemplateProps({ entryDraft, draft: { ...draft, id }, locale }).setValue;
+
+      expect(getSetValue('en')).toBe(getSetValue('en'));
+      expect(getSetValue('en')).not.toBe(getSetValue('fr'));
+      expect(getSetValue('en')).not.toBe(getSetValue('en', 'second'));
     });
   });
 });

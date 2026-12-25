@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 
+import { Window } from 'happy-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { cmsConfig } from '$lib/services/config';
@@ -15,6 +16,7 @@ import {
   highlightEditorField,
   highlightPreviewTemplateField,
   isExpanded,
+  isInteractiveTarget,
   isTextSelected,
   rememberSelection,
   revealEditorField,
@@ -589,6 +591,55 @@ describe('isTextSelected', () => {
   });
 });
 
+describe('isInteractiveTarget', () => {
+  /**
+   * Check the element with the ID `target` in the given markup.
+   * @param {string} html Markup.
+   * @returns {boolean} Result.
+   */
+  const check = (html) => {
+    const { document } = new Window();
+
+    document.body.innerHTML = html;
+
+    return isInteractiveTarget(/** @type {any} */ ({ target: document.querySelector('#target') }));
+  };
+
+  it.each([
+    '<input id="target">',
+    '<textarea id="target"></textarea>',
+    '<select id="target"></select>',
+    '<div contenteditable="true"><b id="target">a</b></div>',
+    '<input data-key-path="a" id="target">',
+    '<div contenteditable><p data-key-path="a" id="target">a</p></div>',
+    '<div data-key-path="a"><button id="target">a</button></div>',
+    '<div data-key-path="a"><button><b id="target">a</b></button></div>',
+    '<div data-key-path="a"><label id="target">a</label></div>',
+    '<div data-key-path="a"><span role="slider" id="target">a</span></div>',
+    '<div data-key-path="a"><details><summary id="target">a</summary></details></div>',
+  ])('leaves the focus for %s', (html) => {
+    expect(check(html)).toBe(true);
+  });
+
+  it.each([
+    '<button data-key-path="a" id="target">a</button>',
+    '<button data-key-path="a"><b id="target">a</b></button>',
+    '<div role="button" data-key-path="a" id="target">a</div>',
+    '<button><span data-key-path="a" id="target">a</span></button>',
+    '<div data-key-path="a"><a href="#x" id="target">a</a></div>',
+    '<div contenteditable="false" data-key-path="a"><b id="target">a</b></div>',
+    '<div data-key-path="a"><p id="target">a</p></div>',
+    '<button id="target">a</button>',
+  ])('lets the focus move for %s', (html) => {
+    expect(check(html)).toBe(false);
+  });
+
+  it('is false for a target that isn’t an element', () => {
+    expect(isInteractiveTarget(/** @type {any} */ ({ target: {} }))).toBe(false);
+    expect(isInteractiveTarget(/** @type {any} */ ({ target: null }))).toBe(false);
+  });
+});
+
 describe('highlightPreviewTemplateField', () => {
   /**
    * Create an element-like target.
@@ -600,7 +651,13 @@ describe('highlightPreviewTemplateField', () => {
     /** @type {any} */
     const element = {
       getAttribute: vi.fn(() => keyPath),
-      closest: vi.fn(() => (keyPath !== null ? element : (parent?.closest() ?? null))),
+      closest: vi.fn((selector) => {
+        if (selector !== '[data-key-path]') {
+          return null;
+        }
+
+        return keyPath !== null ? element : (parent?.closest(selector) ?? null);
+      }),
     };
 
     return element;
@@ -654,6 +711,29 @@ describe('highlightPreviewTemplateField', () => {
   it('does nothing when no element or an empty key path is marked', () => {
     run({ type: 'click', target: createElementLike(null) });
     run({ type: 'click', target: createElementLike('') });
+
+    expect(window.postMessage).not.toHaveBeenCalled();
+  });
+
+  it('ignores Enter pressed in a marked text input', () => {
+    const target = createElementLike('title');
+
+    /**
+     * Stand in for `Element.matches`, taking the element as a text input.
+     * @returns {boolean} Result.
+     */
+    target.matches = () => true;
+    run({ type: 'keydown', key: 'Enter', target });
+
+    expect(window.postMessage).not.toHaveBeenCalled();
+  });
+
+  it('ignores a click in a text input', () => {
+    const target = createElementLike('title');
+
+    // Any selector matches, so the target is taken as a text input
+    target.closest.mockReturnValue(target);
+    run({ type: 'click', target });
 
     expect(window.postMessage).not.toHaveBeenCalled();
   });

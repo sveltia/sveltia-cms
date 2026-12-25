@@ -52,7 +52,7 @@ export const updateObject = (obj, newProps) => {
  * @param {Record<string, any>} flatValues Flattened list, modified in place.
  * @returns {Record<string, any>} The same object.
  */
-const keepEmptyItems = (flatValues) => {
+export const keepEmptyItems = (flatValues) => {
   if (isUnsetOptionEnabled()) {
     Object.keys(flatValues).forEach((key) => {
       const [, itemKeyPath] = key.match(ITEM_ID_KEY_PATH_REGEX) ?? [];

@@ -1,3 +1,4 @@
+import { createElement } from 'react';
 import { describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
@@ -468,5 +469,61 @@ describe('FieldPreview with a condition', () => {
 
     draft.currentValues.en.show = true;
     await expect.element(page.getByText('Hidden words')).toBeInTheDocument();
+  });
+});
+
+describe('FieldPreview with a custom preview', () => {
+  test('lets a custom preview change the value and be interacted with', async () => {
+    const noteField = /** @type {any} */ ({ name: 'note', widget: 'editable-preview' });
+
+    /**
+     * A preview with controls.
+     * @param {any} props Props.
+     * @returns {any} React element.
+     */
+    const preview = ({ value, onChange }) => {
+      /**
+       * Change the value.
+       */
+      const onClick = () => {
+        onChange('clicked');
+      };
+
+      return createElement(
+        'div',
+        null,
+        createElement('p', null, `Value: ${value}`),
+        createElement('button', { type: 'button', onClick }, 'Set'),
+        createElement('input', { 'aria-label': 'Draft note', defaultValue: '' }),
+        createElement('span', { role: 'slider', tabIndex: 0 }, 'Slide'),
+        createElement('a', { href: '#top' }, 'Link'),
+      );
+    };
+
+    customFieldTypeRegistry.set('editable-preview', /** @type {any} */ ({ preview }));
+
+    try {
+      await initTestConfig({
+        collections: [
+          { name: 'posts', label: 'Posts', folder: 'content/posts', fields: [noteField] },
+        ],
+      });
+
+      await renderPreview({ fieldConfig: noteField, values: { note: 'old' } });
+      await expect.element(page.getByText('Value: old')).toBeVisible();
+
+      await page.getByRole('button', { name: 'Set' }).click();
+      await expect.element(page.getByText('Value: clicked')).toBeVisible();
+      await page.getByRole('textbox', { name: 'Draft note' }).click();
+      await page.getByRole('slider').click();
+      expect(highlightEditorField).not.toHaveBeenCalled();
+
+      // The text and links of the preview still highlight the field
+      await page.getByText('Value: clicked').click();
+      await page.getByRole('link', { name: 'Link' }).click();
+      expect(highlightEditorField).toHaveBeenCalledTimes(2);
+    } finally {
+      customFieldTypeRegistry.delete('editable-preview');
+    }
   });
 });

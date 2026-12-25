@@ -8,9 +8,8 @@ import { updateNonPrimitiveValue } from '$lib/services/contents/draft/update';
 import { getListItemStates, isSameListItems } from '$lib/services/contents/draft/update/copy';
 import { forEachTargetLocale } from '$lib/services/contents/draft/update/locale';
 import { getFieldValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
+import { getFieldEditAccess } from '$lib/services/contents/editor/access';
 import { convertValue, EDITABLE_FIELD_TYPES } from '$lib/services/contents/editor/assistant/values';
-import { getFieldEditorFlags } from '$lib/services/contents/editor/field-flags';
-import { getFieldLocaleAccess } from '$lib/services/contents/editor/locale';
 import {
   getCurrentValue,
   getDraftFieldArgs,
@@ -18,17 +17,12 @@ import {
   isFieldMultiple,
 } from '$lib/services/contents/entry/fields';
 import {
-  getAncestorKeyPaths,
   getTopLevelKey,
   hasChildKeyPaths,
-  hasKeyPath,
-  hasObject,
   isKeyPathWithin,
   ITEM_INDEX_SUFFIX_REGEX,
 } from '$lib/services/contents/entry/key-paths';
-import { isAutoNowField } from '$lib/services/contents/fields/date-time/auto-now';
 import { getListFieldInfo } from '$lib/services/contents/fields/list/helpers';
-import { isAutoIncrementField } from '$lib/services/contents/fields/number/auto-increment';
 import { getSnapshot } from '$lib/services/utils/state.svelte';
 import { isDraftLocked } from '$lib/services/workflow';
 
@@ -118,39 +112,40 @@ const getValue = (field, valueMap, keyPath) =>
  * @returns {Field | undefined} Field, if any.
  */
 const getEditableField = ({ draft, locale, keyPath, valueMap }) => {
-  const { collection, isNew, isIndexFile, currentLocales } = draft;
-  const getFieldArgs = getDraftFieldArgs(draft, { keyPath, valueMap });
+  const { currentLocales } = draft;
+
   // A type or a wildcard is only for describing the fields
-  const field = /[<>*]/.test(keyPath) ? undefined : getField(getFieldArgs);
+  const access = /[<>*]/.test(keyPath)
+    ? undefined
+    : getFieldEditAccess({ draft, locale, keyPath, valueMap });
+
+  if (!access) {
+    return undefined;
+  }
+
+  const { fieldConfig: field, parentConfig: parent, missingKeyPath, isShown, readonly } = access;
 
   if (
-    !field ||
     !Object.hasOwn(currentLocales, locale) ||
     !currentLocales[locale] ||
     isDraftLocked(draft) ||
     !isDraftFieldShown({ draft, locale, keyPath, reactive: true }) ||
     !EDITABLE_FIELD_TYPES.includes(field.widget ?? 'string') ||
-    (field.widget === 'list' && getListFieldInfo(/** @type {ListField} */ (field)).hasSubFields)
+    (field.widget === 'list' && getListFieldInfo(/** @type {ListField} */ (field)).hasSubFields) ||
+    // An object or list item that isn’t there has to be added by the user first
+    missingKeyPath !== undefined ||
+    !isShown ||
+    readonly
   ) {
     return undefined;
   }
 
-  const ancestorKeyPaths = getAncestorKeyPaths(keyPath);
-
-  // An object or list item that isn’t there has to be added by the user first
-  if (!ancestorKeyPaths.every((path) => hasObject(valueMap, path))) {
-    return undefined;
-  }
-
-  const ancestors = ancestorKeyPaths.map((path) => getField({ ...getFieldArgs, keyPath: path }));
-  const parent = ancestors.at(-1);
-
-  // An item of a List field can be changed if it’s there and made of a single subfield. With
-  // variable types, it’s the type that is found in place of a field, and a field with several
-  // values is changed as a whole
+  // An item of a List field can be changed if it’s made of a single subfield. With variable types,
+  // it’s the type that is found in place of a field, and a field with several values is changed as
+  // a whole
   if (
     ITEM_INDEX_SUFFIX_REGEX.test(keyPath) &&
-    (parent === field || (!!parent && 'types' in parent) || !hasKeyPath(valueMap, keyPath))
+    (parent === field || (!!parent && 'types' in parent))
   ) {
     return undefined;
   }
@@ -160,28 +155,7 @@ const getEditableField = ({ draft, locale, keyPath, valueMap }) => {
     return undefined;
   }
 
-  const { isShown, isDuplicated } = getFieldLocaleAccess({
-    draft,
-    fieldConfig: field,
-    keyPath,
-    locale,
-    valueMap,
-  });
-
-  const { hidden, readonly } = getFieldEditorFlags({
-    fieldConfig: field,
-    autoSet:
-      isAutoNowField(field) ||
-      isAutoIncrementField({ fieldConfig: field, collection, isIndexFile, keyPath }),
-    locked: false,
-    isDuplicated,
-    isNew,
-    parentReadonly: ancestors.some(
-      (ancestor) => /** @type {{ readonly?: boolean }} */ (ancestor)?.readonly === true,
-    ),
-  });
-
-  return isShown && !hidden && !readonly ? field : undefined;
+  return field;
 };
 
 /**

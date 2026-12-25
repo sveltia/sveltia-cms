@@ -4271,6 +4271,15 @@
  * preview DOM. React components should use this instead of the global `document`.
  * @property {Window} window The preview iframe’s Window object, allowing access to the preview
  * window context. React components should use this instead of the global `window`.
+ * @property {(keyPath: FieldKeyPath, value: any) => void} setValue Function that changes the value
+ * of a field of the entry in the locale being previewed, e.g. `setValue('body', '...')` or
+ * `setValue('items.0.title', 'New')`. The key path is the same as the one `widgetFor` takes. The
+ * value can be an Immutable collection. Nothing is changed, and a warning is logged, if the field
+ * doesn’t exist, the list item doesn’t exist, or the user can’t change the value in the Edit Pane,
+ * e.g. because it’s read-only. When a whole List or Object is written, its content isn’t checked
+ * against the subfields’ options such as `readonly`, so existing values like a UUID have to be
+ * carried over, and a new item needs its own. Items can’t be added, removed or moved this way in a
+ * List holding both translatable values and values duplicated or synced between locales.
  * @see https://decapcms.org/docs/customization/#registerpreviewtemplate
  * @see https://sveltiacms.app/docs/api/preview-templates
  */
@@ -4420,6 +4429,12 @@
  * `['details', 'author']` for a field nested in an Object field, `['authors', 'name']` for one in
  * a List item, or `['tags', 'tag']` for the subfield `tag` of a List field with a single `field`.
  * For relation fields, contains referenced entry data. It’s an empty Map if there is no metadata.
+ * @property {(value: any) => void} [onChange] Callback function that changes the field value, like
+ * the `onChange` prop of a control. The value can be an Immutable collection. Nothing is changed,
+ * and a warning is logged, if the user can’t change the value in the Edit Pane. When a whole List
+ * or Object is written, its content isn’t checked against the subfields’ options such as
+ * `readonly`, so existing values like a UUID have to be carried over, and a new item needs its own.
+ * It’s not given to a summary component, which is read-only.
  * @see https://decapcms.org/docs/custom-widgets/#registerwidget
  * @see https://sveltiacms.app/docs/api/field-types
  */

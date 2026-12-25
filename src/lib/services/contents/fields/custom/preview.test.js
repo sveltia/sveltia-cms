@@ -208,6 +208,43 @@ describe('contents/fields/custom/preview-helpers', () => {
   });
 });
 
+describe('buildPreviewProps() onChange', () => {
+  /**
+   * A preview component.
+   * @returns {null} Nothing.
+   */
+  const PreviewComponent = () => null;
+
+  /**
+   * Build props for a preview.
+   * @param {((value: any) => void) | undefined} onChange Change handler.
+   * @returns {any} Props.
+   */
+  const build = (onChange) =>
+    buildPreviewProps({
+      locale: 'en',
+      keyPath: 'title',
+      fieldConfig: /** @type {any} */ ({ name: 'title', widget: 'custom' }),
+      currentValue: 'a',
+      draft: /** @type {any} */ ({ originalEntry: { locales: {} }, collectionName: 'posts' }),
+      /**
+       *
+       */
+      preview: PreviewComponent,
+      onChange,
+    });
+
+  it('passes the handler through', () => {
+    const onChange = vi.fn();
+
+    expect(build(onChange).onChange).toBe(onChange);
+  });
+
+  it('leaves it out for a summary component', () => {
+    expect(build(undefined)).not.toHaveProperty('onChange');
+  });
+});
+
 describe('getCustomFieldSummary()', () => {
   /**
    * A custom field summary.

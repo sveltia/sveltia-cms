@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { createRawSnippet } from 'svelte';
 import { describe, expect, test, vi } from 'vitest';
+import { page } from 'vitest/browser';
 
 import { createMockDraft, renderWithDraft } from '$lib/test/draft';
 
@@ -190,6 +191,24 @@ describe('EntryPreviewIframe', () => {
     await expect
       .poll(() => getDocument(container)?.querySelector('.greeting')?.textContent)
       .toBe('Hello, Elsie ()');
+  });
+
+  test('marks the draft as interacted once the user does something in the frame', async () => {
+    const draft = createMockDraft();
+
+    const { container } = await renderWithDraft(EntryPreviewIframe, {
+      draft,
+      props: { locale: 'fr', styleURLs: [], children },
+    });
+
+    await expect.poll(() => getDocument(container)?.querySelector('.preview-content')).toBeTruthy();
+
+    // An event made by a script doesn’t count
+    getDocument(container)?.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    expect(draft.interacted).toBe(false);
+
+    await page.frameLocator(page.getByTitle('Content Preview')).getByText('Hello').click();
+    expect(draft.interacted).toBe(true);
   });
 
   test('highlights the Edit Pane field of an element marked in a React component', async () => {

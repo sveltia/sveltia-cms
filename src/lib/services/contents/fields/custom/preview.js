@@ -40,6 +40,8 @@ export const getCustomFieldSummary = (fieldConfig) => {
  * @param {any} args.currentValue Current field value.
  * @param {EntryDraft | null | undefined} args.draft Draft entry state.
  * @param {any} args.preview Preview component.
+ * @param {(value: any) => void} [args.onChange] Change handler. Left out for a summary component,
+ * which is read-only.
  * @returns {CustomFieldPreviewProps | undefined} Props object or `undefined` if prerequisites are
  * not met.
  */
@@ -50,6 +52,7 @@ export const buildPreviewProps = ({
   currentValue,
   draft,
   preview,
+  onChange,
 }) => {
   if (!isReactComponent(preview) || !draft) {
     return undefined;
@@ -68,5 +71,6 @@ export const buildPreviewProps = ({
     entry: entryMap,
     fieldsMetaData,
     locale: getPublicLocale(locale),
+    ...(onChange ? { onChange } : {}),
   };
 };

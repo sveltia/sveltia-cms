@@ -11,8 +11,10 @@ import {
 import { getCollection } from '$lib/services/contents/collection';
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
 import { createEntryDraftMountContext } from '$lib/services/contents/draft/state.svelte';
+import { writePreviewValue } from '$lib/services/contents/draft/update/preview';
 import { getField } from '$lib/services/contents/entry/fields';
 import { getPublicLocale } from '$lib/services/contents/i18n/public-locale';
+import { getOrCreate, getOrCreateBounded } from '$lib/services/utils/cache';
 import { unflattenMap } from '$lib/services/utils/object';
 
 /**
@@ -214,6 +216,38 @@ export const getCollectionByName = async (name, slug) => {
 };
 
 /**
+ * `setValue` functions given to preview templates, keyed by draft ID and locale, so a template
+ * keeps receiving the same one.
+ * @type {WeakMap<EntryDraftState, Map<string, CustomPreviewTemplateProps['setValue']>>}
+ */
+const valueSetters = new WeakMap();
+
+/**
+ * Get the `setValue` function of a preview template. It only writes to the draft with the given ID,
+ * which is read when the function is called: the editor uses the same state for every entry, so a
+ * late call would otherwise change the entry opened in the meantime.
+ * @param {object} args Arguments.
+ * @param {EntryDraftState} args.entryDraft Entry draft state of the editor.
+ * @param {string} args.draftId ID of the draft being previewed.
+ * @param {InternalLocaleCode} args.locale Locale being previewed.
+ * @returns {CustomPreviewTemplateProps['setValue']} Function writing a value of a field.
+ */
+const getValueSetter = ({ entryDraft, draftId, locale }) => {
+  const setters = getOrCreate(valueSetters, entryDraft, () => new Map());
+
+  /**
+   * Create the function.
+   * @returns {CustomPreviewTemplateProps['setValue']} Function.
+   */
+  const create = () => (keyPath, value) => {
+    writePreviewValue({ draft: entryDraft.current, draftId, locale, keyPath, value });
+  };
+
+  // Only the locales shown in the panes are needed, and not those of the entries closed since
+  return getOrCreateBounded(setters, JSON.stringify([draftId, locale]), create, 10);
+};
+
+/**
  * Prepare props for a custom preview template React component. The `document` and `window` props
  * should be provided by the iframe wrapper.
  * @param {object} options Options.
@@ -240,6 +274,7 @@ export const preparePreviewTemplateProps = ({ entryDraft, draft, locale }) => {
     widgetsFor: createWidgetsFor(unflattenMap(valueMap), widgetFor),
     getAsset,
     getCollection: getCollectionByName,
+    setValue: getValueSetter({ entryDraft, draftId: draft.id, locale }),
     fieldsMetaData,
     locale: getPublicLocale(locale),
     // There are some undocumented props in Netlify/Decap CMS that Sveltia CMS doesn’t implement:

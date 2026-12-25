@@ -1804,6 +1804,24 @@ describe('ListEditorComplex with a custom field type', () => {
       .toEqual(['photo: b/2.jpg', 'photo: a/1.jpg', 'photo: c/3.jpg']);
   });
 
+  test('doesn’t give the summary component an `onChange` prop', async () => {
+    const summary = vi.fn(PhotoSummary);
+
+    customFieldTypeRegistry.set('photo-picker', { control: PickerControl, summary });
+
+    try {
+      const { container } = await renderEditor(photosField, { 'photos.0': 'a/1.jpg' });
+
+      await expect.poll(() => getSummaries(container)).toEqual(['photo: a/1.jpg']);
+      expect(summary.mock.calls.at(-1)?.[0]).not.toHaveProperty('onChange');
+    } finally {
+      customFieldTypeRegistry.set('photo-picker', {
+        control: PickerControl,
+        summary: PhotoSummary,
+      });
+    }
+  });
+
   test('draws the summary text for a type without a summary component', async () => {
     const { container } = await renderEditor(
       { ...photosField, field: { name: 'photo', widget: 'plain-picker' } },

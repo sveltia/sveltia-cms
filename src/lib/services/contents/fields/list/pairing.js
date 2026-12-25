@@ -23,6 +23,17 @@ export const hasDuplicatedSubField = (fieldConfig) =>
   );
 
 /**
+ * Check whether any subfield of the given List or Object field, at any depth, holds a value of its
+ * own in each locale, including a KeyValue field that only shares its keys.
+ * @param {Field} fieldConfig Field configuration.
+ * @returns {boolean} Result.
+ */
+export const hasLocalizedSubField = (fieldConfig) =>
+  getAllSubFields(fieldConfig).some((subField) =>
+    someSubField(subField, ({ i18n }) => isFieldTranslatable(i18n) || i18n === 'duplicate_keys'),
+  );
+
+/**
  * Check whether the given field is a translatable List field whose items are paired across the
  * locales by their position, because it has a subfield with the `duplicate`, `sync` or
  * `duplicate_if_empty` i18n strategy. Such items are added, removed and moved in every locale at

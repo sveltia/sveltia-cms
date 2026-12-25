@@ -383,6 +383,66 @@ describe('EntryPreview', () => {
     expect(getBodyPreview()).toBe(bodyPreview);
   });
 
+  test('lets a custom preview template change a value with `setValue()`', async () => {
+    const postMessage = vi.spyOn(window, 'postMessage');
+
+    /**
+     * A template with a button changing the body.
+     * @param {any} props Props.
+     * @returns {any} React element.
+     */
+    const Template = ({ entry, setValue }) => {
+      /**
+       * Change the body.
+       */
+      const onClick = () => {
+        setValue('body', 'Changed');
+      };
+
+      return createElement(
+        'article',
+        { 'data-key-path': 'body' },
+        createElement('p', null, entry.getIn(['data', 'body'])),
+        createElement('button', { type: 'button', onClick }, 'Change'),
+      );
+    };
+
+    customPreviewTemplateRegistry.set('posts', Template);
+
+    const draft = createMockDraft({
+      fields,
+      values: { _default: { title: 'Hello', body: 'World' } },
+    });
+
+    const { container } = await renderWithDraft(EntryPreview, {
+      draft,
+      props: { locale: '_default' },
+    });
+
+    /**
+     * Get an element in the frame.
+     * @param {string} selector Selector.
+     * @returns {HTMLElement | null | undefined} Element.
+     */
+    const query = (selector) =>
+      /** @type {HTMLIFrameElement | null} */ (
+        container.querySelector('iframe.preview')
+      )?.contentDocument?.body.querySelector(selector);
+
+    try {
+      await expect.poll(() => query('p')?.textContent).toBe('World');
+      query('button')?.click();
+      await expect.poll(() => query('p')?.textContent).toBe('Changed');
+      expect(draft.currentValues._default.body).toBe('Changed');
+      // A button doesn’t move the focus to the Edit Pane, unlike the rest of the preview
+      expect(postMessage).not.toHaveBeenCalled();
+      query('p')?.click();
+      await expect.poll(() => postMessage.mock.calls.length).toBe(1);
+    } finally {
+      postMessage.mockRestore();
+    }
+  });
+
   test('renders nothing without a draft', async () => {
     const { container } = await renderWithDraft(EntryPreview, {
       draft: null,

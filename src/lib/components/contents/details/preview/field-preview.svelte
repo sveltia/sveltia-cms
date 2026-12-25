@@ -4,9 +4,11 @@
   import { customFieldTypeRegistry } from '$lib/services/api/registries';
   import { isDraftFieldHidden } from '$lib/services/contents/draft/conditions';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
+  import { writePreviewValue } from '$lib/services/contents/draft/update/preview';
   import { getFieldValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
   import {
     highlightEditorField,
+    isInteractiveTarget,
     isTextSelected,
     rememberSelection,
   } from '$lib/services/contents/editor/fields';
@@ -31,6 +33,8 @@
    */
 
   const entryDraft = getEntryDraftContext();
+  /** ID of the draft being previewed. The preview is rendered again for another one. */
+  const draftId = entryDraft.current?.id;
 
   /** @type {Props} */
   let { locale, keyPath, typedKeyPath, fieldConfig, showLabel = true } = $props();
@@ -62,6 +66,14 @@
     !!fieldConfig && isFieldLeftUnset({ fieldConfig, keyPath, locale, valueMap }),
   );
   const previewProps = $derived({ locale, keyPath, typedKeyPath, fieldConfig, currentValue });
+
+  /**
+   * Write a value given by a custom field preview to the entry draft.
+   * @param {any} value New value.
+   */
+  const handleChange = (value) => {
+    writePreviewValue({ draft: entryDraft.current, draftId, locale, keyPath, value });
+  };
 </script>
 
 <!-- Render nothing for a missing field configuration, e.g. when a custom preview template asks
@@ -80,8 +92,9 @@
     onclick={(event) => {
       event.stopPropagation();
 
-      // Leave the text the user has just selected alone
-      if (!isTextSelected(event)) {
+      // Leave the text the user has just selected alone, and let a custom preview be interacted
+      // with without moving the focus away
+      if (!isTextSelected(event) && !(customFieldType?.preview && isInteractiveTarget(event))) {
         highlightEditorField({ locale, keyPath });
       }
     }}
@@ -94,6 +107,7 @@
         <CustomPreview
           {...{ ...previewProps, fieldConfig: /** @type {CustomField} */ (fieldConfig) }}
           preview={customFieldType.preview}
+          onChange={handleChange}
         />
       {:else if Preview}
         <Preview {...previewProps} />

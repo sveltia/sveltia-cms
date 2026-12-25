@@ -103,6 +103,17 @@
   };
 
   /**
+   * Mark the draft as manually interacted, so a change made with a custom preview is backed up. The
+   * editor does so for its own document, which the events in the frame don’t reach.
+   * @param {Event} event DOM event.
+   */
+  const markInteracted = ({ isTrusted }) => {
+    if (isTrusted && entryDraft.current && !entryDraft.current.interacted) {
+      entryDraft.current.interacted = true;
+    }
+  };
+
+  /**
    * Render the React component with the current props.
    */
   const renderReactComponent = () => {
@@ -190,6 +201,12 @@
      * the iframe’s blob URL, which is no longer needed after the iframe has loaded.
      */
     const listener = async () => {
+      const contentDocument = iframe?.contentDocument;
+
+      // In the capture phase, so the preview can’t stop the events from getting here
+      contentDocument?.addEventListener('pointerdown', markInteracted, true);
+      contentDocument?.addEventListener('keydown', markInteracted, true);
+
       try {
         await mountComponent();
       } catch (/** @type {any} */ error) {

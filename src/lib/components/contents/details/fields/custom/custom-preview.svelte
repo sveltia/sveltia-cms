@@ -1,7 +1,8 @@
 <!--
   @component
   Render a custom field preview registered via `CMS.registerFieldType()`, or the summary component
-  of a custom field type for a collapsed List field item, which receives the same props.
+  of a custom field type for a collapsed List field item, which receives the same props, except
+  `onChange`.
   @see https://decapcms.org/docs/custom-widgets/
   @see https://sveltiacms.app/docs/api/field-types
 -->
@@ -25,12 +26,14 @@
    * @property {CustomField} fieldConfig Field configuration.
    * @property {any} currentValue Current field value.
    * @property {CustomFieldPreview} preview React component for preview, or a summary component.
+   * @property {(value: any) => void} [onChange] Change handler given to a preview. A summary
+   * component doesn’t get one, as it’s read-only.
    */
 
   const entryDraft = getEntryDraftContext();
 
   /** @type {FieldPreviewProps & Props} */
-  let { locale, keyPath, fieldConfig, currentValue, preview } = $props();
+  let { locale, keyPath, fieldConfig, currentValue, preview, onChange = undefined } = $props();
 
   /** @type {HTMLDivElement | undefined} */
   let container = $state();
@@ -55,6 +58,7 @@
       currentValue,
       draft: entryDraft.current,
       preview,
+      onChange,
     });
 
     if (props) {
