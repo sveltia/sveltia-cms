@@ -199,6 +199,49 @@ test.describe('config files linked from the admin page', () => {
   });
 });
 
+test.describe('loading message', () => {
+  test.skip(process.env.E2E_TARGET === 'dev', 'The dev server’s admin page can’t be changed');
+
+  /**
+   * The rule the documentation tells sites to hide their loading message with. It relies on the
+   * `.app-shell` class of Sveltia UI. If the class is ever renamed, keep the old name as well
+   * rather than change the rule here, or the message would stay on the sites that have copied it.
+   * @see https://sveltiacms.app/docs/installation#loading-message
+   */
+  const MESSAGE_STYLE = '<style>body:has(.app-shell) #cms-loading { display: none; }</style>';
+  const MESSAGE = '<div id="cms-loading">Loading the editor…</div>';
+
+  [
+    { name: 'on `<body>`', mountElement: '' },
+    { name: 'on a custom mount element', mountElement: '<div id="nc-root"></div>' },
+  ].forEach(({ name, mountElement }) => {
+    test(`is shown until the CMS is mounted ${name}`, async ({ cms, page }) => {
+      const { promise: scriptHeld, resolve: releaseScript } = Promise.withResolvers();
+
+      await editAdminPage(page, (html) =>
+        html
+          .replace('</head>', `${MESSAGE_STYLE}</head>`)
+          .replace('<body>', `<body>${MESSAGE}${mountElement}`),
+      );
+      await page.route('**/dist/sveltia-cms.js', async (route) => {
+        await scriptHeld;
+        await route.continue();
+      });
+
+      // The page isn’t loaded until the script is, so don’t wait for it yet
+      const opened = cms.open();
+      const message = page.getByText('Loading the editor…');
+
+      await expect(message).toBeVisible();
+      releaseScript(undefined);
+      await opened;
+
+      await expect(page.getByRole('button', { name: 'Work with Test Repository' })).toBeVisible();
+      await expect(message).toBeHidden();
+    });
+  });
+});
+
 test.describe('custom mount element', () => {
   test.skip(process.env.E2E_TARGET === 'dev', 'The dev server’s admin page can’t be changed');
 
