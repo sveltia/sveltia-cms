@@ -27,6 +27,7 @@ const mockI18nStrings = {
   'config.error_locator.component': 'Component: {component}',
   'config.error_locator.field': 'Field: {field}',
   'config.custom_extra': 'Custom extra message',
+  'config.error_locator.folder': 'Folder: {folder}',
   'config.compatibility_link': 'See the compatibility notes for details: {link}',
   'config.migration_link': 'See the migration guide for details: {link}',
 };
@@ -202,6 +203,22 @@ describe('messages', () => {
       const message = Array.from(collectors.errors)[0];
 
       expect(message).toContain('Component: my-component');
+    });
+
+    it('should include folder locator when context has nestedFolder', () => {
+      const collectors = createCollectors();
+
+      /** @type {any} */
+      const context = {
+        collection: { name: 'pages', label: 'Pages' },
+        nestedFolder: 'news',
+      };
+
+      addMessage({ strKey: 'test_error', context, collectors });
+
+      const message = Array.from(collectors.errors)[0];
+
+      expect(message).toContain('Collection: Pages, Folder: news');
     });
 
     it('should include field locator when context has typedKeyPath', () => {

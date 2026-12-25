@@ -2362,3 +2362,62 @@ describe('Test getCollectionFileSummary()', () => {
     expect(getCollectionFileSummary(collection, 'unknown')).toBeUndefined();
   });
 });
+
+describe('Test getEntrySummary() with folder options', () => {
+  const collection = /** @type {any} */ ({
+    name: 'folder-pages',
+    folder: 'content/pages',
+    fields: [],
+    summary: '{{title}}',
+    _type: 'entry',
+    _file: { extension: 'md', format: 'yaml-frontmatter', basePath: 'content/pages' },
+    _i18n: { allLocales: ['_default'], defaultLocale: '_default', structureMap: {} },
+    nested: { folders: [{ path: 'news', summary: '{{date}} - {{title}}' }] },
+  });
+
+  /**
+   * Create an entry.
+   * @param {string} subPath Sub path.
+   * @returns {Entry} Entry.
+   */
+  const createEntry = (subPath) => ({
+    id: subPath,
+    slug: subPath,
+    subPath,
+    locales: {
+      _default: {
+        slug: subPath,
+        path: `content/pages/${subPath}.md`,
+        content: { title: 'Hello', date: '2026-01-02' },
+      },
+    },
+  });
+
+  test('uses the template of the folder listing the entry', () => {
+    const inNews = createEntry('news/foo/_index');
+
+    expect(getEntrySummary(collection, inNews, { useTemplate: true })).toBe('2026-01-02 - Hello');
+    expect(getEntrySummary(collection, createEntry('news/_index'), { useTemplate: true })).toBe(
+      'Hello',
+    );
+    expect(getEntrySummary(collection, createEntry('about/_index'), { useTemplate: true })).toBe(
+      'Hello',
+    );
+  });
+
+  test('can leave out the template of the folder', () => {
+    const inNews = createEntry('news/baz/_index');
+
+    expect(getEntrySummary(collection, inNews, { useTemplate: true })).toBe('2026-01-02 - Hello');
+    expect(
+      getEntrySummary(collection, inNews, { useTemplate: true, useFolderTemplate: false }),
+    ).toBe('Hello');
+  });
+
+  test('prefers a given template, and needs `useTemplate`', () => {
+    const inNews = createEntry('news/bar/_index');
+
+    expect(getEntrySummary(collection, inNews, { useTemplate: true, template: 'x' })).toBe('x');
+    expect(getEntrySummary(collection, inNews)).toBe('Hello');
+  });
+});

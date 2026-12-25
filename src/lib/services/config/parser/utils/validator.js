@@ -45,7 +45,7 @@ export const addMessage = ({
   context = {},
   collectors,
 }) => {
-  const { collection, collectionFile, componentName } = context;
+  const { collection, collectionFile, componentName, nestedFolder } = context;
   // A mistake in a repeated fieldset is located where the field first appears, so it’s listed once
   const typedKeyPath = getFirstKeyPath(context);
   const { errors, warnings } = collectors;
@@ -64,6 +64,14 @@ export const addMessage = ({
     locators.push(
       _('config.error_locator.file', {
         values: { file: collectionFile.label || collectionFile.name },
+      }),
+    );
+  }
+
+  if (nestedFolder) {
+    locators.push(
+      _('config.error_locator.folder', {
+        values: { folder: nestedFolder },
       }),
     );
   }

@@ -77,6 +77,16 @@ export const getEntryViewType = ({ type, types, isLargeScreen, reordering = fals
 };
 
 /**
+ * Which collection and {@link entryListSettings} key {@link currentView} was restored from, so that
+ * a change to the view is saved there even if another folder or collection has been selected
+ * meanwhile. It stays the same in reorder mode, even if another folder is opened, so
+ * {@link viewBeforeReorder} belongs there as well. This is a plain object, as nothing has to react
+ * to it.
+ * @type {{ current: { collectionName: string, viewKey: string } | undefined }}
+ */
+export const viewOwner = { current: undefined };
+
+/**
  * View of an entry collection as it was when reorder mode was entered, restored when the mode is
  * exited. `undefined` while not in reorder mode. It’s saved in place of the view applied for
  * reordering, so the user’s own view isn’t lost if the page is reloaded or another collection is
@@ -112,10 +122,12 @@ export const initSettings = async ({ repository }) => {
       const { name } = selectedCollection.current ?? {};
       const snapshot = viewBeforeReorder.current;
       const view = snapshot && snapshot.collectionName === name ? snapshot.view : _view;
-      const savedView = entryListSettings.current?.[name ?? ''] ?? {};
+      const owner = viewOwner.current;
+      const key = owner && owner.collectionName === name ? owner.viewKey : name;
+      const savedView = entryListSettings.current?.[key ?? ''] ?? {};
 
-      if (name && !equal(view, savedView)) {
-        entryListSettings.current = { ...entryListSettings.current, [name]: view };
+      if (key && !equal(view, savedView)) {
+        entryListSettings.current = { ...entryListSettings.current, [key]: view };
       }
     });
   });

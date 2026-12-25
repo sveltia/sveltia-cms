@@ -22,6 +22,7 @@
   } from '$lib/services/contents/collection/view';
   import { viewFilters } from '$lib/services/contents/collection/view/filter';
   import { viewGroups } from '$lib/services/contents/collection/view/group';
+  import { listCollection } from '$lib/services/contents/collection/view/list-collection';
   import { currentView, getEntryViewTypes } from '$lib/services/contents/collection/view/settings';
   import { sortKeys } from '$lib/services/contents/collection/view/sort-keys';
   import { env } from '$lib/services/user/env.svelte';
@@ -99,7 +100,7 @@
     <ViewSwitcher
       disabled={!hasListedEntries}
       {currentView}
-      types={getEntryViewTypes(entryCollection)}
+      types={getEntryViewTypes(/** @type {InternalEntryCollection} */ (listCollection.current))}
       aria-controls="entry-list"
     />
     {#if !(env.isSmallScreen || env.isMediumScreen)}

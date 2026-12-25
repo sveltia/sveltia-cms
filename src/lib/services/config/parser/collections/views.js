@@ -178,28 +178,45 @@ const checkNamedViewOptions = ({
 };
 
 /**
- * Validate the `sortable_fields`, `view_groups`, `view_filters` and `search_fields` options of an
- * entry collection: the field key paths they refer to, and the name of each view group and filter.
- * An unknown key path is silently ignored at runtime — a sort key disappears from the Sort menu,
- * and a group or filter yields no result — which is hard to tell from a working configuration.
- * Each of these options supports both an array (Netlify/Decap CMS compatible) and an object
- * (Static CMS compatible) format, so the raw options are read through the same parsers the runtime
- * uses, and the option lookup can’t diverge from it.
+ * Get the keys of the view options of a collection that are resolved without a field definition: a
+ * metadata key such as `slug` is read from the entry rather than its content, and the canonical
+ * slug key such as `translationKey` is part of the content without being a field.
  * @param {object} context Context.
  * @param {CmsConfig} context.cmsConfig Raw CMS configuration.
- * @param {EntryCollection} context.collection Collection config to parse.
- * @param {ConfigParserCollectors} collectors Collectors.
- * @see https://sveltiacms.app/docs/collections/entries/views
+ * @param {EntryCollection} context.collection Collection config.
+ * @returns {{ canonicalSlugKey: string | undefined, specialKeys: string[] }} Keys.
  */
-export const checkViewOptions = (context, collectors) => {
+const getSpecialKeys = ({ cmsConfig, collection }) => {
+  const canonicalSlugKey = getCanonicalSlugKey({ cmsConfig, collection });
+
+  return {
+    canonicalSlugKey,
+    specialKeys: [...METADATA_KEYS, ...(canonicalSlugKey ? [canonicalSlugKey] : [])],
+  };
+};
+
+/**
+ * Validate the options of an entry list view: `sortable_fields`, `table_columns` (or its Static
+ * CMS alias `summary_fields`), `view_groups` and `view_filters`. They’re given on an entry
+ * collection, and can be overridden for a folder of a collection with nested entries.
+ * @param {Pick<
+ * EntryCollection,
+ * 'sortable_fields' | 'table_columns' | 'summary_fields' | 'view_groups' | 'view_filters'
+ * >} options Options to check.
+ * @param {object} context Context.
+ * @param {CmsConfig} context.cmsConfig Raw CMS configuration.
+ * @param {EntryCollection} context.collection Collection the options belong to.
+ * @param {ConfigParserCollectors} collectors Collectors.
+ */
+export const checkListViewOptions = (options, context, collectors) => {
   const {
-    fields,
-    search_fields: searchFields,
     sortable_fields: sortableFields,
     table_columns: tableColumns,
     view_groups: viewGroups,
     view_filters: viewFilters,
-  } = context.collection;
+  } = options;
+
+  const { fields } = context.collection;
 
   // A collection without fields is reported separately; checking key paths against an empty field
   // list would only repeat that error for every view option
@@ -207,27 +224,7 @@ export const checkViewOptions = (context, collectors) => {
     return;
   }
 
-  // A metadata key such as `slug` is read from the entry rather than its content, and the canonical
-  // slug key such as `translationKey` is part of the content without being a field
-  const canonicalSlugKey = getCanonicalSlugKey({
-    cmsConfig: context.cmsConfig,
-    collection: context.collection,
-  });
-
-  const specialKeys = [...METADATA_KEYS, ...(canonicalSlugKey ? [canonicalSlugKey] : [])];
-
-  // A search field naming no field would silently match nothing
-  if (Array.isArray(searchFields)) {
-    checkFieldReferences({
-      option: 'search_fields',
-      keyPaths: searchFields.filter(
-        (key) => key !== SUMMARY_COLUMN_KEY && key !== 'slug' && key !== canonicalSlugKey,
-      ),
-      fields,
-      context,
-      collectors,
-    });
-  }
+  const { canonicalSlugKey, specialKeys } = getSpecialKeys(context);
 
   if (sortableFields) {
     const { keys, defaultKey } = parseCustomSortableFields(sortableFields);
@@ -261,7 +258,7 @@ export const checkViewOptions = (context, collectors) => {
   // `summary_fields`. The entry summary is `_summary`, the same as its sort key, or `summary` in
   // the alias. A column naming no field would be silently left out of the table. The option types
   // are checked against the JSON schema
-  const columns = getConfiguredTableColumns(context.collection);
+  const columns = getConfiguredTableColumns(options);
 
   if (columns) {
     const columnOption = Array.isArray(tableColumns) ? 'table_columns' : 'summary_fields';
@@ -322,4 +319,39 @@ export const checkViewOptions = (context, collectors) => {
     context,
     collectors,
   });
+};
+
+/**
+ * Validate the `sortable_fields`, `view_groups`, `view_filters` and `search_fields` options of an
+ * entry collection: the field key paths they refer to, and the name of each view group and filter.
+ * An unknown key path is silently ignored at runtime — a sort key disappears from the Sort menu,
+ * and a group or filter yields no result — which is hard to tell from a working configuration.
+ * Each of these options supports both an array (Netlify/Decap CMS compatible) and an object
+ * (Static CMS compatible) format, so the raw options are read through the same parsers the runtime
+ * uses, and the option lookup can’t diverge from it.
+ * @param {object} context Context.
+ * @param {CmsConfig} context.cmsConfig Raw CMS configuration.
+ * @param {EntryCollection} context.collection Collection config to parse.
+ * @param {ConfigParserCollectors} collectors Collectors.
+ * @see https://sveltiacms.app/docs/collections/entries/views
+ */
+export const checkViewOptions = (context, collectors) => {
+  const { fields, search_fields: searchFields } = context.collection;
+
+  // A search field naming no field would silently match nothing
+  if (fields?.length && Array.isArray(searchFields)) {
+    const { canonicalSlugKey } = getSpecialKeys(context);
+
+    checkFieldReferences({
+      option: 'search_fields',
+      keyPaths: searchFields.filter(
+        (key) => key !== SUMMARY_COLUMN_KEY && key !== 'slug' && key !== canonicalSlugKey,
+      ),
+      fields,
+      context,
+      collectors,
+    });
+  }
+
+  checkListViewOptions(context.collection, context, collectors);
 };

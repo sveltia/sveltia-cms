@@ -2,9 +2,10 @@ import { _ } from '@sveltia/i18n';
 import { unique } from '@sveltia/utils/array';
 
 import { allEntries } from '$lib/services/contents';
-import { selectedCollection } from '$lib/services/contents/collection';
 import { getOrderFieldKey } from '$lib/services/contents/collection/entries/reorder/config';
+import { isFolderOption } from '$lib/services/contents/collection/nested/folder-options';
 import { isArrayFileCollection } from '$lib/services/contents/collection/predicates';
+import { listCollection } from '$lib/services/contents/collection/view/list-collection';
 import { parseCustomSortableFields } from '$lib/services/contents/collection/view/options';
 import { SUMMARY_COLUMN_KEY } from '$lib/services/contents/collection/view/table-keys';
 import { getField } from '$lib/services/contents/entry/fields';
@@ -164,8 +165,16 @@ export const getSortConfig = ({ collection, isCommitAuthorAvailable, isCommitDat
       keys.unshift('_manual');
     }
 
-    defaultKey = '_manual';
-    defaultOrder = 'ascending';
+    // A default given for a folder takes precedence over the manual order
+    const hasFolderDefault =
+      isFolderOption(collection, 'sortable_fields') &&
+      !!parsed.defaultKey &&
+      keys.includes(parsed.defaultKey);
+
+    if (!hasFolderDefault) {
+      defaultKey = '_manual';
+      defaultOrder = 'ascending';
+    }
   }
 
   defaultKey = defaultKey && keys.includes(defaultKey) ? defaultKey : keys[0];
@@ -272,7 +281,7 @@ export const getSortKeyLabel = ({ collection, key }) => {
  * @type {{ readonly current: SortKey[] }}
  */
 export const sortKeys = createDerivedState(() => {
-  const collection = selectedCollection.current;
+  const collection = listCollection.current;
 
   // Disable sorting for file/singleton collection
   if (collection?._type !== 'entry') {

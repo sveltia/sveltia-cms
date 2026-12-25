@@ -58,6 +58,49 @@ describe('Collections Parser', () => {
   });
 
   describe('parseEntryCollection', () => {
+    it('should check the options of each folder of a nested collection', async () => {
+      const { parseEntryCollection } = await import('.');
+      const collectors = createCollectors();
+
+      /** @type {any} */
+      const context = {
+        cmsConfig: {},
+        collection: {
+          name: 'pages',
+          folder: 'content/pages',
+          fields: [{ name: 'title', widget: 'string' }],
+          sortable_fields: ['title'],
+          nested: {
+            folders: [
+              {
+                path: 'news',
+                summary: '{{date}}',
+                sortable_fields: ['date'],
+                table_columns: ['author'],
+                view_groups: [{ label: 'Year', field: 'year' }],
+                view_filters: [{ label: 'Tag', field: 'tag', pattern: 'a' }],
+              },
+            ],
+          },
+        },
+      };
+
+      parseEntryCollection(context, collectors);
+
+      const reports = mockAddMessage.mock.calls.map(([args]) => [
+        args.strKey,
+        args.context.nestedFolder,
+      ]);
+
+      expect(reports).toEqual([
+        ['option_field_not_found', 'news'],
+        ['invalid_sortable_field', 'news'],
+        ['invalid_table_column_field', 'news'],
+        ['invalid_view_group_field', 'news'],
+        ['invalid_view_filter_field', 'news'],
+      ]);
+    });
+
     it('should parse fields in entry collection', async () => {
       const { parseEntryCollection } = await import('.');
       const collectors = createCollectors();

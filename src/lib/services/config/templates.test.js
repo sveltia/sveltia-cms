@@ -291,3 +291,33 @@ describe('normalizeEditorComponentTemplates()', () => {
     expect(definition.fields[0].value).toBe('{{fields.id | upper}}');
   });
 });
+
+describe('normalizeConfigTemplates() with folder options', () => {
+  test('normalizes the templates of the `nested.folders` items', () => {
+    const config = /** @type {any} */ ({
+      collections: [
+        {
+          name: 'pages',
+          nested: {
+            folders: [
+              {
+                path: 'news',
+                summary: '{{ date }} - {{title}}',
+                table_columns: ['{{ slug }}', { field: '{{ date }}' }],
+                view_filters: [{ field: 'date', gt: '{{ now }}' }],
+              },
+              null,
+            ],
+          },
+        },
+      ],
+    });
+
+    const [folder] = /** @type {any} */ (normalizeConfigTemplates(config)).collections[0].nested
+      .folders;
+
+    expect(folder.summary).toBe('{{date}} - {{title}}');
+    expect(folder.table_columns).toEqual(['{{slug}}', { field: '{{date}}' }]);
+    expect(folder.view_filters[0].gt).toBe('{{now}}');
+  });
+});

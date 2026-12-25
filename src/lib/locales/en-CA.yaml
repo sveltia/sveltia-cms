@@ -3161,9 +3161,10 @@ config:
 
   # Error location prefixes
   error_locator:
-    # {$collection}, {$file}, {$component}, and {$field} are the offending config item names
+    # {$collection}, {$file}, {$folder}, {$component}, and {$field} are the offending config item names
     collection: '{$collection} collection'
     file: '{$file} file'
+    folder: '{$folder} folder'
     component: '{$component} component'
     # Don’t localize `{$field}`
     field: '`{$field}` field'
@@ -3309,6 +3310,8 @@ config:
     invalid_regex: The `{$option}` option contains an invalid regular expression `{$pattern}`, which is ignored.
     # {$name} is the group name from the configuration; Don’t localize `reorder`, `group` and `view_groups`
     invalid_reorder_group: The `reorder` option refers to a view group named `{$name}`, but no such group is defined in the `view_groups` option.
+    # {$path} is the folder path from the configuration; Don’t localize `nested.folders`
+    duplicate_nested_folder_path: The `nested.folders` option lists the `{$path}` folder more than once.
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit` and `fields`
     invalid_bulk_edit_field: The `fields` list of the `bulk_edit` option refers to a field named `{$name}`, but no such top-level field is defined in the collection.
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit`, `fields` and `multiple`

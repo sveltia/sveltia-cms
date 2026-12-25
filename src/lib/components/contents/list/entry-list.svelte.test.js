@@ -6,6 +6,7 @@ import { render } from 'vitest-browser-svelte';
 import { OTHER_GROUP_NAME } from '$lib/services/common/view';
 import { cmsConfigVersion } from '$lib/services/config';
 import { getCollection, selectedCollection } from '$lib/services/contents/collection';
+import { nestedFilterPath } from '$lib/services/contents/collection/nested';
 import { setBulkEditMode, setReorderMode } from '$lib/services/contents/collection/view';
 import { currentView, entryListSettings } from '$lib/services/contents/collection/view/settings';
 import { backupToastState } from '$lib/services/contents/draft/backup';
@@ -88,6 +89,24 @@ const PHOTOS = {
 };
 
 /**
+ * Configuration of a nested collection with a folder that has its own table columns and summary.
+ */
+const PAGES = {
+  name: 'pages',
+  label: 'Pages',
+  folder: 'content/pages',
+  nested: {
+    folders: [
+      { path: 'news', summary: '{{date}}: {{title}}', table_columns: ['_summary', 'date'] },
+    ],
+  },
+  fields: [
+    { name: 'title', label: 'Title', widget: 'string' },
+    { name: 'date', label: 'Date', widget: 'string' },
+  ],
+};
+
+/**
  * Load the configuration of all the collections the tests list the entries of.
  */
 const initConfig = async () => {
@@ -97,6 +116,7 @@ const initConfig = async () => {
       structuredClone(NOTES),
       structuredClone(PHOTOS),
       structuredClone(EVENTS),
+      structuredClone(PAGES),
     ],
   });
 };
@@ -867,5 +887,27 @@ describe('EntryList', () => {
 
     await render(EntryList, {});
     await expect.element(page.getByText('Collection not found.')).toBeVisible();
+  });
+
+  test('uses the table columns and summary of the folder being browsed', async () => {
+    setEntries([
+      createMockEntry({
+        slug: 'news/launch/index',
+        folder: 'content/pages',
+        content: { _default: { title: 'Launch', date: '2026-01-02' } },
+      }),
+    ]);
+    entryListSettings.current = {};
+    selectedCollection.current = getCollection('pages');
+    nestedFilterPath.current = 'news';
+
+    await render(EntryList, {});
+
+    const grid = page.getByRole('grid', { name: 'Entries' });
+
+    await expect.element(grid.getByRole('columnheader', { name: 'Date' })).toBeVisible();
+    await expect.element(grid.getByRole('gridcell', { name: '2026-01-02: Launch' })).toBeVisible();
+
+    nestedFilterPath.current = '';
   });
 });

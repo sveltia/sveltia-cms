@@ -3022,9 +3022,10 @@ config:
 
   # Error location prefixes
   error_locator:
-    # {$collection}, {$file}, {$component}, and {$field} are the offending config item names
+    # {$collection}, {$file}, {$folder}, {$component}, and {$field} are the offending config item names
     collection: '{$collection} コレクション'
     file: '{$file} ファイル'
+    folder: '{$folder} フォルダー'
     component: '{$component} コンポーネント'
     # Don’t localize `{$field}`
     field: '`{$field}` フィールド'
@@ -3170,6 +3171,8 @@ config:
     invalid_regex: '`{$option}` オプションに無効な正規表現 `{$pattern}` が含まれているため、無視されます。'
     # {$name} is the group name from the configuration; Don’t localize `reorder`, `group` and `view_groups`
     invalid_reorder_group: '`reorder` オプションで指定された `{$name}` グループは、`view_groups` オプションに定義されていません。'
+    # {$path} is the folder path from the configuration; Don’t localize `nested.folders`
+    duplicate_nested_folder_path: '`nested.folders` オプションに `{$path}` フォルダーが複数回指定されています。'
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit` and `fields`
     invalid_bulk_edit_field: '`bulk_edit` オプションの `fields` リストで指定された `{$name}` フィールドは、コレクションのトップレベルに定義されていません。'
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit`, `fields` and `multiple`

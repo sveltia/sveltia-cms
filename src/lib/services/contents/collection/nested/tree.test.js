@@ -110,6 +110,7 @@ describe('getNestedTree()', () => {
       expect(getEntrySummary).toHaveBeenCalledWith(collectionWithSummary, expect.anything(), {
         useTemplate: true,
         template: '{{fields.name}}',
+        useFolderTemplate: false,
       });
     });
 

@@ -162,6 +162,24 @@ const normalizeViewTemplates = (views, listName) => {
 };
 
 /**
+ * Normalize the template tags in the entry list options of a collection or a folder of a nested
+ * collection, in place.
+ * @param {any} options Collection or `nested.folders` item.
+ */
+const normalizeListTemplates = (options) => {
+  normalizeOptions(options, ['summary', 'table_columns']);
+  normalizeViewTemplates(options?.view_filters, 'filters');
+  normalizeViewTemplates(options?.view_groups, 'groups');
+
+  // A column can also be an object with the template in its `field` option
+  if (Array.isArray(options?.table_columns)) {
+    options.table_columns.forEach((/** @type {any} */ column) =>
+      normalizeOptions(column, ['field']),
+    );
+  }
+};
+
+/**
  * Normalize the template tags in the options of a collection, in place.
  * @param {any} collection Collection.
  */
@@ -170,7 +188,7 @@ const normalizeCollectionTemplates = (collection) => {
     return;
   }
 
-  const { slug, nested, table_columns: tableColumns, index_file: indexFile, files } = collection;
+  const { slug, nested, index_file: indexFile, files } = collection;
 
   // `folder` and `file` (an entry collection stored in one file) can contain `{{locale}}`
   normalizeOptions(collection, [
@@ -178,10 +196,8 @@ const normalizeCollectionTemplates = (collection) => {
     'file',
     'slug',
     'path',
-    'summary',
     'preview_path',
     'link_path',
-    'table_columns',
     'summary_fields',
     // A file path among key paths, e.g. `/images/{{slug}}.webp`
     'thumbnail',
@@ -191,12 +207,10 @@ const normalizeCollectionTemplates = (collection) => {
   normalizeOptions(nested, ['summary']);
   normalizeCommitMessageTemplates(collection);
   normalizeI18nTemplates(collection);
-  normalizeViewTemplates(collection.view_filters, 'filters');
-  normalizeViewTemplates(collection.view_groups, 'groups');
+  normalizeListTemplates(collection);
 
-  // A column can also be an object with the template in its `field` option
-  if (Array.isArray(tableColumns)) {
-    tableColumns.forEach((column) => normalizeOptions(column, ['field']));
+  if (Array.isArray(nested?.folders)) {
+    nested.folders.forEach(normalizeListTemplates);
   }
 
   normalizeFieldTemplates(collection.fields);

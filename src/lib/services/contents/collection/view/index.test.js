@@ -6,6 +6,7 @@ import { lockedBranch } from '$lib/services/backends/branch-access';
 import { cmsConfig } from '$lib/services/config/state';
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
 import { getCollectionFilesByEntry } from '$lib/services/contents/collection/files';
+import { nestedFilterPath } from '$lib/services/contents/collection/nested';
 import { filterEntries, parseFilterConfig } from '$lib/services/contents/collection/view/filter';
 import {
   getReorderGroupingConditions,
@@ -58,6 +59,7 @@ const {
   _currentView,
   _unpublishedEntries,
   _viewBeforeReorder,
+  _viewOwner,
   _valueFilterFields,
 } = await vi.hoisted(async () => {
   const { createRawState } = await import('$lib/services/utils/state.svelte');
@@ -83,6 +85,8 @@ const {
     _unpublishedEntries: createRawState([]),
     /** @type {{ current: any }} */
     _viewBeforeReorder: { current: undefined },
+    /** @type {{ current: any }} */
+    _viewOwner: { current: undefined },
     /** @type {{ current: any[] }} */
     _valueFilterFields: createRawState([]),
   };
@@ -168,6 +172,7 @@ vi.mock('$lib/services/contents/collection/view/settings', () => ({
   entryListSettings: _entryListSettings,
   initSettings: vi.fn(),
   viewBeforeReorder: _viewBeforeReorder,
+  viewOwner: _viewOwner,
 }));
 
 // Only the store is mocked; `swapUnpublishedEntries` is a pure helper and is used as is
@@ -2256,6 +2261,104 @@ describe('collection/view/index', () => {
 
     expect(_viewBeforeReorder.current).toBeUndefined();
     expect(currentView.current).toBe(view);
+  });
+
+  describe('folder options', () => {
+    const pages = /** @type {any} */ ({
+      name: 'pages',
+      _type: 'entry',
+      folder: 'content/pages',
+      view_groups: [{ name: 'year', field: 'year' }],
+      _i18n: { i18nEnabled: false },
+      nested: {
+        folders: [{ path: 'news', view_groups: [{ name: 'news', field: 'topic' }] }],
+      },
+    });
+
+    beforeEach(async () => {
+      vi.mocked(getSortConfig).mockReturnValue(
+        /** @type {any} */ ({ keys: ['title', 'date'], default: undefined }),
+      );
+      _entryListSettings.current = {
+        pages: { type: 'list' },
+        'pages\u0000news': { type: 'grid' },
+      };
+      nestedFilterPath.current = '';
+      _selectedCollection.current = pages;
+      await wait();
+    });
+
+    afterEach(async () => {
+      setReorderMode(false);
+      nestedFilterPath.current = '';
+      _selectedCollection.current = undefined;
+      await wait();
+    });
+
+    test('restores the view saved for the folder being browsed', async () => {
+      expect(currentView.current).toEqual({ type: 'list' });
+
+      nestedFilterPath.current = 'news/old';
+      await wait();
+
+      expect(currentView.current).toEqual({ type: 'grid' });
+      expect(_viewOwner.current).toEqual({
+        collectionName: 'pages',
+        viewKey: 'pages\u0000news',
+      });
+
+      const view = currentView.current;
+
+      nestedFilterPath.current = 'news';
+      await wait();
+
+      expect(currentView.current).toBe(view);
+
+      nestedFilterPath.current = 'about';
+      await wait();
+
+      expect(currentView.current).toEqual({ type: 'list' });
+    });
+
+    test('restores the view of the new folder after reordering', async () => {
+      setReorderMode(true);
+
+      const reorderView = currentView.current;
+
+      nestedFilterPath.current = 'news';
+      await wait();
+
+      // Not restored while reordering
+      expect(currentView.current).toBe(reorderView);
+      expect(_viewOwner.current.viewKey).toBe('pages');
+
+      setReorderMode(false);
+
+      expect(currentView.current).toEqual({ type: 'grid' });
+      expect(_viewOwner.current.viewKey).toBe('pages\u0000news');
+    });
+
+    test('groups by the collection’s own view groups while reordering', async () => {
+      nestedFilterPath.current = 'news';
+      vi.mocked(getEntriesByCollection).mockReturnValue(
+        /** @type {any} */ ([{ id: 'a', subPath: 'news/a/index', locales: {} }]),
+      );
+      _allEntries.current = [];
+      await wait();
+
+      void entryGroups.current;
+
+      expect(vi.mocked(groupEntries).mock.lastCall?.[1]).toEqual(
+        expect.objectContaining({ view_groups: [{ name: 'news', field: 'topic' }] }),
+      );
+
+      setReorderMode(true);
+      void entryGroups.current;
+
+      expect(vi.mocked(groupEntries).mock.lastCall?.[1]).toBe(pages);
+
+      vi.mocked(getEntriesByCollection).mockReturnValue([]);
+    });
   });
 
   describe('time-based view', () => {

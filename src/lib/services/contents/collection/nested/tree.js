@@ -120,6 +120,8 @@ const getNodeLabel = ({ collection, path, indexEntry, summaryTemplate, locale })
       locale,
       useTemplate: true,
       template: summaryTemplate,
+      // A folder’s own `summary` in `nested.folders` is for the entry list, not for the tree
+      useFolderTemplate: false,
     }) || folderName
   );
 };

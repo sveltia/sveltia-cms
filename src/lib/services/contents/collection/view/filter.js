@@ -1,9 +1,9 @@
 import { getConditionKey, getViewConditions } from '$lib/services/common/view';
-import { selectedCollection } from '$lib/services/contents/collection';
 import {
   matchesConditions,
   prepareConditions,
 } from '$lib/services/contents/collection/view/conditions';
+import { listCollection } from '$lib/services/contents/collection/view/list-collection';
 import { parseViewOptions } from '$lib/services/contents/collection/view/options';
 import { isValueFilter } from '$lib/services/contents/collection/view/value-filter-options';
 import { getListedEntryValue } from '$lib/services/contents/collection/view/values';
@@ -85,7 +85,7 @@ export const createEntryMatcher = ({ collectionName, locale, conditions, now }) 
  */
 export const createViewOptionsState = (type) =>
   createDerivedState(() => {
-    const collection = selectedCollection.current;
+    const collection = listCollection.current;
 
     if (collection?._type !== 'entry') {
       return [];

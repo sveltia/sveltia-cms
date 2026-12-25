@@ -9,6 +9,7 @@ import { checkBulkEditFields } from '$lib/services/config/parser/collections/bul
 import { checkCollectionFilter } from '$lib/services/config/parser/collections/filter';
 import { checkBodyField, isFormatMismatch } from '$lib/services/config/parser/collections/format';
 import { checkIdentifierField } from '$lib/services/config/parser/collections/identifier';
+import { checkNestedFolders } from '$lib/services/config/parser/collections/nested';
 import { checkPathOptions } from '$lib/services/config/parser/collections/preview';
 import { checkSlugOptions } from '$lib/services/config/parser/collections/slug';
 import {
@@ -237,6 +238,9 @@ export const parseEntryCollection = (context, collectors) => {
   // Validate the `sortable_fields`, `view_groups` and `view_filters` options, including the fields
   // they refer to and the view group and filter names
   checkViewOptions(context, collectors);
+
+  // Validate the `nested.folders` option, which overrides some of the options above for a folder
+  checkNestedFolders(context, collectors);
 };
 
 /**

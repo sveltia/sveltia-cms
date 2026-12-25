@@ -14,6 +14,7 @@ import {
   initSettings,
   pickOfferedViewType,
   viewBeforeReorder,
+  viewOwner,
 } from './settings';
 
 /**
@@ -125,6 +126,7 @@ describe('Test entryListSettings', () => {
     currentView.current = { type: 'list' };
     entryListSettings.current = undefined;
     viewBeforeReorder.current = undefined;
+    viewOwner.current = undefined;
     await wait();
   });
 
@@ -179,6 +181,25 @@ describe('Test entryListSettings', () => {
     await wait();
 
     expect(entryListSettings.current).toEqual({ posts: view, pages: { type: 'grid' } });
+  });
+
+  test('saves the view under the key it was restored from', async () => {
+    await initSettings(backendService);
+    await wait();
+
+    selectedCollection.current = /** @type {any} */ ({ name: 'pages' });
+    viewOwner.current = { collectionName: 'pages', viewKey: 'pages\u0000news' };
+    currentView.current = { type: 'grid' };
+    await wait();
+
+    expect(entryListSettings.current).toEqual({ 'pages\u0000news': { type: 'grid' } });
+
+    // A view restored for another collection doesn’t count
+    selectedCollection.current = /** @type {any} */ ({ name: 'posts' });
+    currentView.current = { type: 'table' };
+    await wait();
+
+    expect(entryListSettings.current?.posts).toEqual({ type: 'table' });
   });
 
   test('does not save the view while no collection is selected', async () => {

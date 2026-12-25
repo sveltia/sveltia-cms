@@ -22,10 +22,15 @@ import {
   parseGroupConfig,
 } from '$lib/services/contents/collection/view/group';
 import {
+  listCollection,
+  listViewKey,
+} from '$lib/services/contents/collection/view/list-collection';
+import {
   currentView,
   entryListSettings,
   initSettings,
   viewBeforeReorder,
+  viewOwner,
 } from '$lib/services/contents/collection/view/settings';
 import { sortEntries } from '$lib/services/contents/collection/view/sort';
 import { getSortConfig } from '$lib/services/contents/collection/view/sort-keys';
@@ -273,7 +278,7 @@ const unfilteredEntries = createDerivedState(() => [
  * @type {{ readonly current: ValueFilterMenu[] }}
  */
 export const valueFilterMenus = createDerivedState(() => {
-  const collection = /** @type {InternalEntryCollection} */ (selectedCollection.current);
+  const collection = /** @type {InternalEntryCollection} */ (listCollection.current);
 
   return valueFilterFields.current
     .map((valueFilter) => ({
@@ -314,7 +319,7 @@ export const listedUnpublishedEntries = createDerivedState(() => {
     return [];
   }
 
-  const _collection = /** @type {InternalEntryCollection} */ (selectedCollection.current);
+  const _collection = /** @type {InternalEntryCollection} */ (listCollection.current);
   const { current: sort } = sortConditions;
   const { current: filters } = filterConditions;
 
@@ -410,7 +415,7 @@ export const collectionState = createDerivedState(() => {
  * @type {{ readonly current: Entry[] }}
  */
 const sortedEntries = createDerivedState(() => {
-  const collection = /** @type {InternalEntryCollection} */ (selectedCollection.current);
+  const collection = /** @type {InternalEntryCollection} */ (listCollection.current);
   const { current: entries } = listedEntries;
   const { current: sort } = sortConditions;
 
@@ -422,7 +427,7 @@ const sortedEntries = createDerivedState(() => {
  * @type {{ readonly current: Entry[] }}
  */
 const filteredEntries = createDerivedState(() => {
-  const collection = /** @type {InternalEntryCollection} */ (selectedCollection.current);
+  const collection = /** @type {InternalEntryCollection} */ (listCollection.current);
   const { current: entries } = sortedEntries;
   const { current: filters } = filterConditions;
 
@@ -440,7 +445,7 @@ const filteredEntries = createDerivedState(() => {
  * @type {{ readonly current: { name: string, entries: Entry[] }[] }}
  */
 export const entryGroups = createDerivedState(() => {
-  const collection = /** @type {InternalEntryCollection} */ (selectedCollection.current);
+  const collection = /** @type {InternalEntryCollection} */ (listCollection.current);
   const { current: entries } = listedEntries;
 
   // Reset the groups if the current collection is empty or a file/singleton collection. This is
@@ -451,9 +456,14 @@ export const entryGroups = createDerivedState(() => {
 
   const { current: group } = groupConditions;
 
+  // The reorder group is one of the collection’s own `view_groups`, which a folder may replace
+  const groupCollection = reordering.current
+    ? /** @type {InternalEntryCollection} */ (selectedCollection.current)
+    : collection;
+
   return groupEntries(
     filteredEntries.current,
-    collection,
+    groupCollection,
     group,
     viewTime.current,
     sortConditions.current,
@@ -488,15 +498,18 @@ export const listedEntryIndexMap = createDerivedState(
 /**
  * Restore the view settings of the given entry collection from {@link entryListSettings}, falling
  * back to the collection’s default sort, filter and grouping options where the saved view has none.
- * @param {InternalEntryCollection} collection Collection.
+ * @param {InternalEntryCollection} collection Collection, with the options of the folder browsed.
  * @param {Entry[]} _allEntries All the entries.
+ * @param {string} viewKey Key the view settings are saved under. See `listViewKey`.
  */
-const restoreView = (collection, _allEntries) => {
+const restoreView = (collection, _allEntries, viewKey) => {
+  viewOwner.current = { collectionName: collection.name, viewKey };
+
   const { view_filters: viewFilters, view_groups: viewGroups } = collection;
   /** @type {EntryListView} */
   // The view type is only set once the user picks one; until then, the default applies. See
   // `getEntryViewType()`
-  const view = { ...entryListSettings.current?.[collection.name] };
+  const view = { ...entryListSettings.current?.[viewKey] };
 
   const { default: defaultSort } = getSortConfig({
     collection,
@@ -562,10 +575,26 @@ export const setReorderMode = (value) => {
     reorderedEntries.current = [];
     reorderDirty.current = false;
 
-    // Restore the snapshot taken when entering reorder mode, if any.
-    if (viewBeforeReorder.current) {
-      currentView.current = viewBeforeReorder.current.view;
+    // Restore the snapshot taken when entering reorder mode, if any. If another folder with its own
+    // options has been opened since, restore that folder’s view instead
+    const snapshot = viewBeforeReorder.current;
+    const owner = viewOwner.current;
+
+    if (snapshot) {
       viewBeforeReorder.current = undefined;
+
+      if (
+        owner?.collectionName === selectedCollection.current?.name &&
+        owner?.viewKey !== listViewKey.current
+      ) {
+        restoreView(
+          /** @type {InternalEntryCollection} */ (listCollection.current),
+          allEntries.current,
+          /** @type {string} */ (listViewKey.current),
+        );
+      } else {
+        currentView.current = snapshot.view;
+      }
     }
 
     reordering.current = false;
@@ -635,19 +664,25 @@ export const setBulkEditMode = (value) => {
   bulkEditing.current = value;
 };
 
-// Restore the view settings when a different entry collection is selected. The entries are also
-// tracked, because the available sort keys depend on them. While the collection is being reordered,
-// the saved view is the one from before reordering, which exiting the mode restores, so a change to
-// the entries, like an asset upload or the commit metadata arriving, mustn’t restore it midway. The
-// snapshot is only there in reorder mode, and switching collections discards it after this runs
+// Restore the view settings when a different entry collection is selected, or a folder with its own
+// list options is opened. The entries are also tracked, because the available sort keys depend on
+// them. While the collection is being reordered, the saved view is the one from before reordering,
+// which exiting the mode restores, so a change to the entries, like an asset upload or the commit
+// metadata arriving, mustn’t restore it midway. The snapshot is only there in reorder mode, and
+// switching collections discards it after this runs
 createRootEffect(() => {
   const collection = selectedCollection.current;
+  const { current: viewKey } = listViewKey;
   const { current: _allEntries } = allEntries;
 
   if (collection?._type === 'entry') {
     untrack(() => {
       if (viewBeforeReorder.current?.collectionName !== collection.name) {
-        restoreView(collection, _allEntries);
+        restoreView(
+          /** @type {InternalEntryCollection} */ (listCollection.current),
+          _allEntries,
+          /** @type {string} */ (viewKey),
+        );
       }
     });
   }

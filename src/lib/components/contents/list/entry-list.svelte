@@ -27,6 +27,7 @@
     reordering,
   } from '$lib/services/contents/collection/view';
   import { viewGroups } from '$lib/services/contents/collection/view/group';
+  import { listCollection } from '$lib/services/contents/collection/view/list-collection';
   import {
     currentView,
     getEntryOrderKey,
@@ -48,18 +49,24 @@
   const collection = $derived(
     /** @type {InternalEntryCollection | undefined} */ (selectedCollection.current),
   );
+  // The collection with the list options of the folder being browsed. It’s only undefined when
+  // `collection` is, in which case none of the parts below that read it are rendered
+  const viewCollection = $derived(/** @type {InternalEntryCollection} */ (listCollection.current));
   const viewType = $derived(
     getEntryViewType({
       type: currentView.current.type,
-      types: getEntryViewTypes(collection),
+      types: getEntryViewTypes(viewCollection),
       isLargeScreen: env.isLargeScreen,
       reordering: reordering.current,
     }),
   );
   /** @type {EntryTableColumn[]} */
   const columns = $derived(
-    viewType === 'table' && collection
-      ? getTableColumns({ collection, sortKeys: sortKeys.current.map(({ key }) => key) })
+    viewType === 'table' && viewCollection
+      ? getTableColumns({
+          collection: viewCollection,
+          sortKeys: sortKeys.current.map(({ key }) => key),
+        })
       : [],
   );
   const collapsedByDefault = $derived(
@@ -162,7 +169,11 @@
         {:else}
           {#if viewType === 'table'}
             <!-- The table view is only shown on a large screen, where the rows have checkboxes -->
-            <EntryTableHead {collection} {columns} showCheckbox={!isContributorRestricted()} />
+            <EntryTableHead
+              collection={viewCollection}
+              {columns}
+              showCheckbox={!isContributorRestricted()}
+            />
           {/if}
           {#if localDrafts.length}
             <LocalDraftList

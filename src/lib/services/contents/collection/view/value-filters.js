@@ -1,7 +1,7 @@
 import { _ } from '@sveltia/i18n';
 import { compare } from '@sveltia/utils/string';
 
-import { selectedCollection } from '$lib/services/contents/collection';
+import { listCollection } from '$lib/services/contents/collection/view/list-collection';
 import { parseViewOptions } from '$lib/services/contents/collection/view/options';
 import { getSortKeyLabel } from '$lib/services/contents/collection/view/sort-keys';
 import {
@@ -360,7 +360,7 @@ export const clearFilters = (view) => {
  * @type {{ readonly current: ValueFilter[] }}
  */
 export const valueFilterFields = createDerivedState(() => {
-  const collection = selectedCollection.current;
+  const collection = listCollection.current;
 
   return collection?._type === 'entry' ? getValueFilterFields(collection) : [];
 });

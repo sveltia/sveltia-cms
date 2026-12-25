@@ -2,7 +2,7 @@ import { isObject } from '@sveltia/utils/object';
 
 /**
  * Options holding a list of objects the parser goes through: collections, collection files and
- * singletons, field groups, fields, and variable types.
+ * singletons, field groups, fields, variable types, and folders of nested entries.
  */
 const OBJECT_LIST_OPTIONS = [
   'collections',
@@ -11,6 +11,7 @@ const OBJECT_LIST_OPTIONS = [
   'field_groups',
   'fields',
   'types',
+  'folders',
 ];
 
 /**

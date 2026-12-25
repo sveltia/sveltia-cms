@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from 'vitest';
 
 import { allEntries } from '$lib/services/contents';
 import { selectedCollection } from '$lib/services/contents/collection';
+import { getFolderView } from '$lib/services/contents/collection/nested/folder-options';
 
 import {
   DEFAULT_SORT_KEYS,
@@ -31,6 +32,7 @@ vi.mock('$lib/services/contents/collection', () => ({
 
 vi.mock('$lib/services/contents/collection/predicates', () => ({
   isArrayFileCollection: vi.fn((collection) => !!collection?._file?.arrayFile),
+  isEntryCollection: vi.fn((collection) => typeof collection?.folder === 'string'),
 }));
 vi.mock('$lib/services/contents/entry/fields');
 
@@ -1511,5 +1513,60 @@ describe('Test sortKeys state', () => {
 
     // Clean up
     selectedCollection.current = undefined;
+  });
+});
+
+describe('Test getSortConfig() with folder options', async () => {
+  const { getField } = await import('$lib/services/contents/entry/fields');
+
+  const reorderable = /** @type {any} */ ({
+    name: 'posts',
+    _type: 'entry',
+    folder: 'content/posts',
+    reorder: true,
+    sortable_fields: [{ field: 'title', default_sort: 'desc' }, 'date'],
+    nested: {
+      folders: [
+        { path: 'news', sortable_fields: [{ field: 'date', default_sort: 'desc' }, 'title'] },
+        { path: 'static', sortable_fields: { fields: ['date'], default: { field: 'date' } } },
+        { path: 'plain', sortable_fields: ['date', 'title'] },
+        { path: 'bad', sortable_fields: [{ field: 'missing', default_sort: true }, 'title'] },
+      ],
+    },
+    _i18n: { i18nEnabled: false, canonicalSlug: { key: 'translationKey' } },
+  });
+
+  /**
+   * Get the sort configuration of a folder.
+   * @param {string} dirPath Folder path.
+   * @returns {ReturnType<typeof getSortConfig>} Configuration.
+   */
+  const getFolderSortConfig = (dirPath) => {
+    vi.mocked(getField).mockImplementation(({ keyPath }) =>
+      ['title', 'date'].includes(keyPath) ? { name: keyPath, widget: 'string' } : undefined,
+    );
+
+    return getSortConfig({
+      collection: getFolderView(reorderable, dirPath).collection,
+      isCommitAuthorAvailable: false,
+      isCommitDateAvailable: false,
+    });
+  };
+
+  test('keeps the manual order as the default of the collection', () => {
+    expect(getFolderSortConfig('').default).toEqual({ key: '_manual', order: 'ascending' });
+  });
+
+  test('lets a folder default win over the manual order, which stays offered', () => {
+    const news = getFolderSortConfig('news');
+
+    expect(news.default).toEqual({ key: 'date', order: 'descending' });
+    expect(news.keys[0]).toBe('_manual');
+    expect(getFolderSortConfig('static').default).toEqual({ key: 'date', order: 'ascending' });
+  });
+
+  test('keeps the manual order if the folder gives no usable default', () => {
+    expect(getFolderSortConfig('plain').default).toEqual({ key: '_manual', order: 'ascending' });
+    expect(getFolderSortConfig('bad').default).toEqual({ key: '_manual', order: 'ascending' });
   });
 });

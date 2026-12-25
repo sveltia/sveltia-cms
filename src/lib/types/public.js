@@ -2517,6 +2517,24 @@
  */
 
 /**
+ * Entry list options for a folder in a collection with nested entries, which override the
+ * collection’s own options while the folder is being browsed. An option that’s left out falls back
+ * to the closest parent folder’s, then to the collection’s.
+ * @typedef {object} NestedFolderOptions
+ * @property {string} path Folder path relative to the collection folder, e.g. `news`. The options
+ * also apply to the folder’s subfolders, e.g. `news/2026`, unless a deeper folder has its own.
+ * @property {string} [summary] Entry summary template for the entries listed in the folder. It’s
+ * also used wherever else these entries are shown, such as search results.
+ * @property {(FieldKeyPath | SortableField)[] | SortableFields} [sortable_fields] Custom sortable
+ * fields. A default given here takes precedence over the manual order of a collection with the
+ * `reorder` option.
+ * @property {ViewFilter[] | ViewFilters} [view_filters] View filters.
+ * @property {ViewGroup[] | ViewGroups} [view_groups] View groups.
+ * @property {(FieldKeyPath | TableColumn)[]} [table_columns] Columns of the table view.
+ * @see https://sveltiacms.app/docs/collections/entries/nested#folder-options
+ */
+
+/**
  * Nested entry options.
  * @typedef {object} NestedEntryOptions
  * @property {number} [depth] Maximum number of path segments below the collection folder, which is
@@ -2526,6 +2544,8 @@
  * `summary` option. Default: the collection’s `summary` option value.
  * @property {boolean} [subfolders] Whether each entry is stored as an index file in its own
  * subfolder. If `false`, entries are regular files placed directly in the folders. Default: `true`.
+ * @property {NestedFolderOptions[]} [folders] Entry list options for specific folders, e.g. to show
+ * and sort by the date only in a news section.
  * @see https://decapcms.org/docs/collection-nested/
  * @see https://sveltiacms.app/docs/collections/entries/nested#nested-entry-options
  */

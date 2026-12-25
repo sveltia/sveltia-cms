@@ -4,6 +4,7 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import { getCollection, selectedCollection } from '$lib/services/contents/collection';
+import { nestedFilterPath } from '$lib/services/contents/collection/nested';
 import { setBulkEditMode, setReorderMode } from '$lib/services/contents/collection/view';
 import { currentView } from '$lib/services/contents/collection/view/settings';
 import { env } from '$lib/services/user/env.svelte';
@@ -70,6 +71,23 @@ describe('SecondaryToolbar', () => {
             { name: 'genre', widget: 'string' },
           ],
           view_filters: [{ field: 'genre', label: 'Genre' }],
+        },
+        {
+          name: 'site',
+          folder: 'content/site',
+          nested: {
+            folders: [
+              {
+                path: 'news',
+                table_columns: ['title'],
+                view_groups: [{ label: 'Draft', field: 'draft' }],
+              },
+            ],
+          },
+          fields: [
+            { name: 'title', widget: 'string' },
+            { name: 'draft', widget: 'boolean' },
+          ],
         },
         {
           name: 'settings',
@@ -340,5 +358,28 @@ describe('SecondaryToolbar', () => {
     // The page can be used again
     await expect.poll(() => document.body.inert).toBe(false);
     expect(document.querySelector('dialog')).toBeNull();
+  });
+
+  test('offers the controls of the folder being browsed', async () => {
+    selectedCollection.current = getCollection('site');
+    nestedFilterPath.current = '';
+
+    await render(SecondaryToolbar, {});
+
+    const toolbar = page.getByRole('toolbar', { name: 'Entry List' });
+    const group = toolbar.getByRole('button', { name: 'Group' });
+
+    await expect.element(toolbar.getByRole('button', { name: 'Sort' })).toBeInTheDocument();
+    await expect.element(group).not.toBeInTheDocument();
+    await expect
+      .element(toolbar.getByRole('radio', { name: 'Table View' }))
+      .not.toBeInTheDocument();
+
+    nestedFilterPath.current = 'news';
+
+    await expect.element(group).toBeInTheDocument();
+    await expect.element(toolbar.getByRole('radio', { name: 'Table View' })).toBeInTheDocument();
+
+    nestedFilterPath.current = '';
   });
 });

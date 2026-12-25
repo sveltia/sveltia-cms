@@ -23,6 +23,7 @@ import {
   getCollectionFileLabel,
 } from '$lib/services/contents/collection/files';
 import { getIdentifierFieldName } from '$lib/services/contents/collection/identifier';
+import { getEntryFolderCollection } from '$lib/services/contents/collection/nested/folder-options';
 import { getField } from '$lib/services/contents/entry/fields';
 import { getEntryDirName } from '$lib/services/contents/entry/paths';
 import { parseReference } from '$lib/services/contents/entry/reference';
@@ -36,6 +37,7 @@ import { getCommitAuthorName } from '$lib/services/utils/commit-author';
  * Entry,
  * FlattenedEntryContent,
  * InternalCollection,
+ * InternalEntryCollection,
  * InternalCollectionFile,
  * InternalLocaleCode,
  * } from '$lib/types/private';
@@ -604,6 +606,8 @@ export const createReplaceContext = ({
  * option.
  * @param {boolean} [options.useIndexFileLabel] Whether to use the label of the collection’s index
  * file as its summary. Default: `true`.
+ * @param {boolean} [options.useFolderTemplate] Whether the `summary` of the folder listing the
+ * entry comes before the collection’s, in a collection with nested entries. Default: `true`.
  * @param {string} [options.fileName] Name of the collection file the entry belongs to. File
  * collection only.
  * @returns {string} Formatted entry summary.
@@ -617,6 +621,7 @@ const formatEntrySummary = (
     allowMarkdown = false,
     template,
     useIndexFileLabel = true,
+    useFolderTemplate = true,
     fileName,
   } = {},
 ) => {
@@ -637,7 +642,14 @@ const formatEntrySummary = (
     return /** @type {string} */ (label);
   }
 
-  const { summary: collectionSummaryTemplate } = _type === 'entry' ? collection : {};
+  // A folder of a nested collection can have its own template for the entries it lists
+  const { summary: collectionSummaryTemplate } =
+    _type === 'entry'
+      ? /** @type {InternalEntryCollection} */ (
+          useFolderTemplate ? getEntryFolderCollection(collection, entry) : collection
+        )
+      : {};
+
   const identifierField = getIdentifierFieldName(_type === 'entry' ? collection : undefined);
   const summaryTemplate = template ?? ownTemplate ?? collectionSummaryTemplate;
   const context = createReplaceContext({ collection, collectionFile, isIndexFile, entry, locale });
@@ -674,7 +686,7 @@ const formatEntrySummary = (
  * @param {InternalLocaleCode} [options.locale] Target locale. The default locale is used if
  * omitted.
  * @param {boolean} [options.useTemplate] Whether to use the collection’s `summary` template if
- * available.
+ * available. In a nested collection, the template of the folder listing the entry comes first.
  * @param {boolean} [options.allowMarkdown] Whether to allow Markdown and return HTML string.
  * @param {string} [options.template] Summary template that overrides the collection’s `summary`
  * option. Used for the folder labels in the tree of nested entries, which have their own
@@ -683,6 +695,8 @@ const formatEntrySummary = (
  * file as its summary, instead of formatting it. Default: `true`. A table view column showing a
  * template, such as `{{filename}}`, formats it for the index file too. With `useTemplate`, the
  * index file’s own `summary` template is used instead of the label if defined.
+ * @param {boolean} [options.useFolderTemplate] Whether the `summary` of the folder listing the
+ * entry comes before the collection’s, in a collection with nested entries. Default: `true`.
  * @param {string} [options.fileName] Name of the collection file the entry belongs to. File
  * collection only. The file’s label is returned, or with `useTemplate`, the file’s own `summary`
  * template is formatted with its fields if defined.
@@ -697,6 +711,7 @@ export const getEntrySummary = (collection, entry, options = {}) => {
     allowMarkdown = false,
     template,
     useIndexFileLabel = true,
+    useFolderTemplate = true,
     fileName,
   } = options;
 
@@ -714,6 +729,7 @@ export const getEntrySummary = (collection, entry, options = {}) => {
     allowMarkdown ? '1' : '0',
     template ?? '',
     useIndexFileLabel ? '1' : '0',
+    useFolderTemplate ? '1' : '0',
     fileName ?? '',
     // `Array.join()` turns an unset locale into an empty string
     appLocale.current,

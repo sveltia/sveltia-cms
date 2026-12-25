@@ -2884,6 +2884,8 @@
  * @property {CmsConfig} [cmsConfig] Raw site config to parse.
  * @property {Collection | InternalSingletonCollection} [collection] Collection config to parse.
  * @property {CollectionFile} [collectionFile] File config to parse.
+ * @property {string} [nestedFolder] Path of the folder in a collection with nested entries whose
+ * options are being checked.
  * @property {string} [componentName] Name of the editor component.
  * @property {boolean} [isIndexFile] Whether the field is part of an index file.
  * @property {boolean} [isFieldGroup] Whether the holder of the fields is a field group, which
