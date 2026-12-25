@@ -8,7 +8,7 @@ Sveltia CMS is a versatile tool suitable for a wide range of projects, including
 
 As the [successor to Netlify/Decap CMS](https://sveltiacms.app/docs/successor-to-netlify-cms), we continue to deal with issues reported in their repository, of which 450 have now been solved in Sveltia CMS (950 including duplicates). It incorporates numerous enhancements while maintaining high backward compatibility. A growing number of projects, including U.S. government agencies, are [switching from Netlify/Decap CMS](https://sveltiacms.app/docs/migration/netlify-decap-cms) to Sveltia CMS to enjoy its significantly improved performance, security, reliability, and experience.
 
-Explore the largest [showcase](https://sveltiacms.app/showcase) of any Git-based CMS with 930 real-world examples, including 230 sites migrated from Netlify/Decap CMS and 145 from WordPress. You can also try out the CMS on a [live demo site](https://demo.sveltiacms.app/). Ready to get started? Visit the [documentation](https://sveltiacms.app/docs) to learn more.
+Explore the largest [showcase](https://sveltiacms.app/showcase) of any Git-based CMS with 940 real-world examples, including 235 sites migrated from Netlify/Decap CMS and 145 from WordPress. You can also try out the CMS on a [live demo site](https://demo.sveltiacms.app/). Ready to get started? Visit the [documentation](https://sveltiacms.app/docs) to learn more.
 
 [![Sveltia CMS: Fast, Git-based, Headless, Modern UX, Mobile Support, I18n Support, Open Source](https://sveltiacms.app/images/highlights/cover.webp)](https://sveltiacms.app/)
 
