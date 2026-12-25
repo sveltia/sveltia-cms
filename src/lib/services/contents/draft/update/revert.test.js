@@ -95,6 +95,16 @@ describe('draft/update/revert', () => {
       expect(mockEntryDraft.currentPath).toBe('company');
     });
 
+    it('treats the restored folder as not picked by hand', () => {
+      mockEntryDraft.pathPicked = true;
+
+      revertChanges({ keyPath: 'title' });
+      expect(mockEntryDraft.pathPicked).toBe(true);
+
+      revertChanges();
+      expect(mockEntryDraft.pathPicked).toBeUndefined();
+    });
+
     it('restores the slugs', () => {
       // A slug edited with the slug editor names the file, or the folder in a collection with
       // nested entries, so a full revert undoes the rename too

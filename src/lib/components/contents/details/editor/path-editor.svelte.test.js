@@ -81,6 +81,55 @@ const docsCollection = {
 };
 
 /** @type {Collection} */
+const datedCollection = {
+  ...pagesCollection,
+  name: 'dated',
+  label: 'Dated',
+  folder: 'content/dated',
+  path: '{{year}}/{{slug}}/index',
+  nested: { depth: 100 },
+};
+
+/** @type {Collection} */
+const monthlyCollection = {
+  ...pagesCollection,
+  name: 'monthly',
+  label: 'Monthly',
+  folder: 'content/monthly',
+  path: '{{year}}/{{month}}/{{slug}}/index',
+  nested: { depth: 4 },
+};
+
+/**
+ * Render the editor for an existing entry that owns a folder.
+ * @param {string} collectionName Collection name.
+ * @param {string} subPath Entry’s sub path.
+ * @returns {Promise<any>} Draft.
+ */
+const renderExisting = async (collectionName, subPath) => {
+  const draft = createMockDraft({
+    collectionName,
+    draft: {
+      collection: getCollection(collectionName),
+      isNew: false,
+      originalEntry: createMockEntry({ slug: subPath, folder: `content/${collectionName}` }),
+      currentPath: subPath.slice(0, subPath.lastIndexOf('/')),
+    },
+  });
+
+  await renderWithDraft(PathEditor, { draft, props: { locale: '_default' } });
+
+  return draft;
+};
+
+/**
+ * Get the labels of the selected folders.
+ * @returns {(string | undefined)[]} Labels.
+ */
+const getSelectedLabels = () =>
+  page.getByRole('tree').getByRole('treeitem', { selected: true }).elements().map(getLabel);
+
+/** @type {Collection} */
 const emptyPagesCollection = { ...pagesCollection, name: 'empty-pages', folder: 'content/empty' };
 /** @type {Collection} */
 const emptyDocsCollection = { ...docsCollection, name: 'empty-docs', folder: 'content/empty' };
@@ -94,6 +143,8 @@ describe('PathEditor', () => {
         localizedCollection,
         emptyPagesCollection,
         emptyDocsCollection,
+        datedCollection,
+        monthlyCollection,
       ],
     });
     setEntries([
@@ -113,6 +164,10 @@ describe('PathEditor', () => {
         folder: 'content/pages',
         content: { _default: { title: 'About Us' } },
       }),
+      createMockEntry({ slug: '2077/hello/index', folder: 'content/dated' }),
+      createMockEntry({ slug: 'docs/2077/moved/index', folder: 'content/dated' }),
+      createMockEntry({ slug: '2077/07/hello/index', folder: 'content/monthly' }),
+      createMockEntry({ slug: 'docs/x/page/index', folder: 'content/monthly' }),
       createMockEntry({ slug: 'guides/start', folder: 'content/docs' }),
       createMockEntry({ slug: 'guides/advanced/tips', folder: 'content/docs' }),
       createMockEntry({
@@ -163,6 +218,65 @@ describe('PathEditor', () => {
     // The popup closes itself once a folder is chosen
     await expect.poll(() => document.querySelector('dialog.popup')).toBeNull();
     await expect.element(button).toHaveTextContent('folder About Us expand_more');
+  });
+
+  test('records a folder picked by hand, even the preselected one', async () => {
+    const draft = await renderEditor();
+
+    expect(draft.pathPicked).toBeUndefined();
+
+    await openPicker();
+    await page.getByRole('treeitem', { name: 'Guides' }).getByText('Guides').click();
+    await expect.poll(() => draft.pathPicked).toBe(true);
+    expect(draft.currentPath).toBe('docs/guides');
+  });
+
+  test('records a folder picked in place of the preselected one', async () => {
+    const draft = await renderEditor();
+
+    await openPicker();
+    await page.getByRole('treeitem', { name: 'About Us' }).getByText('About Us').click();
+    await expect.poll(() => draft.currentPath).toBe('about');
+    expect(draft.pathPicked).toBe(true);
+  });
+
+  test('adds the template’s folders to the picked one and shows the real folder', async () => {
+    const draft = await renderExisting('dated', '2077/hello/index');
+
+    await openPicker();
+    await page.getByRole('tree').getByText('Dated', { exact: true }).click();
+    // The entry is where it was, as the year folder is added to the picked collection folder
+    await expect.poll(() => draft.pathPicked).toBe(true);
+    expect(draft.currentPath).toBe('2077/hello');
+    await expect.poll(() => document.querySelector('dialog.popup')).toBeNull();
+
+    await openPicker();
+    await expect.poll(getSelectedLabels).toEqual(['2077']);
+  });
+
+  test('moves an entry out of a folder to its year folder', async () => {
+    const draft = await renderExisting('dated', 'docs/2077/moved/index');
+
+    await openPicker();
+    await page.getByRole('tree').getByText('Dated', { exact: true }).click();
+    await expect.poll(() => draft.currentPath).toBe('2077/moved');
+  });
+
+  test('offers a folder too deep to pick only to reach the ones below it', async () => {
+    const draft = await renderExisting('monthly', '2077/07/hello/index');
+
+    await openPicker();
+
+    const tree = page.getByRole('tree');
+
+    await expect
+      .element(tree.getByRole('treeitem', { name: /^docs/ }).first())
+      .toHaveAttribute('aria-disabled', 'true');
+    await expect.element(tree.getByText('x', { exact: true })).toBeVisible();
+
+    // The folder below isn’t disabled along with it
+    await tree.getByText('x', { exact: true }).click();
+    await expect.poll(() => draft.currentPath).toBe('docs/x/hello');
   });
 
   test('offers the top level of the collection', async () => {

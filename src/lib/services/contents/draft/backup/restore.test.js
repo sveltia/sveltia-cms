@@ -284,6 +284,14 @@ describe('draft/backup/restore', () => {
       updatedDraft = createMockDraft({ originalPath: 'company', currentPath: 'company' });
       await restoreBackup({ backup: { ...backup, currentPath: undefined }, draft: updatedDraft });
       expect(updatedDraft.currentPath).toBe('company');
+
+      updatedDraft = createMockDraft({ originalPath: 'company', currentPath: 'company' });
+      await restoreBackup({ backup: { ...backup, pathPicked: true }, draft: updatedDraft });
+      expect(updatedDraft.pathPicked).toBe(true);
+
+      // A backup without the flag counts as not picked
+      await restoreBackup({ backup, draft: updatedDraft });
+      expect(updatedDraft.pathPicked).toBeUndefined();
     });
 
     it('should update currentLocales and currentSlugs from backup', async () => {

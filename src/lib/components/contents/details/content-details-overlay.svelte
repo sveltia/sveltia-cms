@@ -403,6 +403,8 @@
       Object.values(draft.currentValues).forEach(getValueMapVersion);
       void $state.snapshot(draft.currentLocales);
       void $state.snapshot(draft.currentSlugs);
+      void draft.currentPath;
+      void draft.pathPicked;
       // The files map holds `File` objects, which can’t be snapshotted; a file can be replaced
       Object.values(draft.files).forEach(({ file }) => void file);
       // A pending entry opened again and changed takes the place of its earlier version

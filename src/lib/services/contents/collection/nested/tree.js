@@ -6,6 +6,7 @@ import {
   getNestedConfig,
   getSharedEntryFileName,
 } from '$lib/services/contents/collection/nested';
+import { getNestedPathTemplate } from '$lib/services/contents/collection/nested/template';
 import { getEntrySummary } from '$lib/services/contents/entry/summary';
 import { getOrCreate } from '$lib/services/utils/cache';
 import { getBaseName } from '$lib/services/utils/file';
@@ -21,6 +22,8 @@ import { getBaseName } from '$lib/services/utils/file';
  * trailing slashes.
  * @property {string} label Human-readable label.
  * @property {NestedTreeNode[]} children Child folders, sorted by label.
+ * @property {boolean} [disabled] Whether the folder can’t be picked, as the entry would end up too
+ * deep, while a folder below it can.
  */
 
 /**
@@ -127,6 +130,17 @@ const getNodeLabel = ({ collection, path, indexEntry, summaryTemplate, locale })
 };
 
 /**
+ * Check whether an entry filed in the given folder stays within the collection’s depth.
+ * @param {object} args Arguments.
+ * @param {string} args.path Folder path relative to the collection folder.
+ * @param {number} args.maxDepth Number of path segments the entry’s folder can be in at most.
+ * @param {(path: string) => string} [args.getDestination] See {@link buildTree}.
+ * @returns {boolean} Result.
+ */
+const isWithinDepth = ({ path, maxDepth, getDestination = (folderPath) => folderPath }) =>
+  maxDepth === Infinity || countSegments(getDestination(path)) <= maxDepth;
+
+/**
  * Build a folder tree for a collection with nested entries.
  * @param {object} args Arguments.
  * @param {InternalCollection} args.collection Collection.
@@ -135,6 +149,8 @@ const getNodeLabel = ({ collection, path, indexEntry, summaryTemplate, locale })
  * @param {string} [args.excludePath] Folder to leave out along with everything below it.
  * @param {number} [args.maxDepth] Number of path segments a folder can have at most. A deeper one
  * is left out along with everything below it.
+ * @param {(path: string) => string} [args.getDestination] Get the folder an entry ends up in when
+ * the given folder is picked, which is what `maxDepth` applies to. Default: the given folder.
  * @param {InternalLocaleCode} [args.locale] Locale to label the folders in.
  * @returns {NestedTreeNode[]} Top-level folders, sorted by label. An empty array if the collection
  * has no nested entries or has no folder to show.
@@ -145,6 +161,7 @@ const buildTree = ({
   pruneLeaves,
   excludePath,
   maxDepth = Infinity,
+  getDestination,
   locale,
 }) => {
   const config = getNestedConfig(collection);
@@ -166,6 +183,13 @@ const buildTree = ({
   });
 
   /**
+   * Check whether an entry filed in the given folder stays within the depth.
+   * @param {string} path Folder path.
+   * @returns {boolean} Result.
+   */
+  const fits = (path) => isWithinDepth({ path, maxDepth, getDestination });
+
+  /**
    * Recursively build the nodes for the given folder’s children.
    * @param {string} parentPath Parent folder path.
    * @returns {NestedTreeNode[]} Child nodes.
@@ -175,9 +199,7 @@ const buildTree = ({
       .filter(
         (path) =>
           // A leaf folder in the `subfolders` mode is an entry, not a container
-          (!pruneLeaves || !subfolders || !!childPaths.get(path)?.length) &&
-          path !== excludePath &&
-          countSegments(path) <= maxDepth,
+          (!pruneLeaves || !subfolders || !!childPaths.get(path)?.length) && path !== excludePath,
       )
       .map((path) => ({
         path,
@@ -189,7 +211,10 @@ const buildTree = ({
           locale,
         }),
         children: buildNodes(path),
+        ...(fits(path) ? {} : { disabled: true }),
       }))
+      // A folder too deep to be picked stays as long as one below it can be
+      .filter(({ disabled, children }) => !disabled || !!children.length)
       .sort((a, b) => compare(a.label, b.label));
 
   return buildNodes('');
@@ -217,7 +242,8 @@ export const getNestedTree = ({ collection, entries }) =>
  * entry filed in it stays within the collection’s `nested.depth`. Anything deeper isn’t part of the
  * collection, so an entry saved there would vanish from the CMS as soon as it’s saved. An entry
  * takes one segment below its folder as a file, or two in the `subfolders` mode, where it’s a
- * folder of its own holding an index file. An existing entry takes the pages below it along, so
+ * folder of its own holding an index file. A new entry laid out by the collection’s `path` option
+ * takes as many segments as the template has. An existing entry takes the pages below it along, so
  * they need room too.
  * @param {object} args Arguments.
  * @param {InternalCollection} args.collection Collection.
@@ -233,7 +259,8 @@ export const getMaxParentFolderDepth = ({ collection, entries, ownFolderPath }) 
   }
 
   if (!ownFolderPath) {
-    return depth - 2;
+    // The folders of the template, or else the entry’s own folder, then the index file
+    return depth - (getNestedPathTemplate(collection)?.folderCount ?? 1) - 1;
   }
 
   const baseDepth = countSegments(getEntryDirPath(ownFolderPath));
@@ -261,15 +288,19 @@ export const getMaxParentFolderDepth = ({ collection, entries, ownFolderPath }) 
  * @param {InternalLocaleCode} [args.locale] Locale to label the folders in, which is the locale of
  * the pane showing the tree. A folder is labelled with its entry’s summary, so with localized
  * content each pane names the folders in its own language.
+ * @param {(path: string) => string} [args.getDestination] Get the folder an entry being moved ends
+ * up in when the given folder is picked, which can be deeper than that one. Default: the given
+ * folder.
  * @returns {NestedTreeNode[]} Top-level folders, sorted by label.
  */
-export const getParentFolderTree = ({ collection, entries, excludePath, locale }) =>
+export const getParentFolderTree = ({ collection, entries, excludePath, locale, getDestination }) =>
   buildTree({
     collection,
     entries,
     pruneLeaves: false,
     excludePath,
     maxDepth: getMaxParentFolderDepth({ collection, entries, ownFolderPath: excludePath }),
+    getDestination,
     locale,
   });
 
@@ -367,6 +398,7 @@ export const getMovableFolderName = ({ collection, subPath, isNew = false }) => 
  * @param {string[]} args.newFolderPaths Paths of the folders created with the picker.
  * @param {string} [args.excludePath] Folder of the entry being moved, which is left out.
  * @param {InternalLocaleCode} [args.locale] Locale to label the folders in.
+ * @param {(path: string) => string} [args.getDestination] See {@link getParentFolderTree}.
  * @returns {NestedTreeNode} Root node, standing for the collection folder.
  */
 export const getParentFolderPickerTree = ({
@@ -376,14 +408,24 @@ export const getParentFolderPickerTree = ({
   newFolderPaths,
   excludePath,
   locale,
-}) => ({
-  path: '',
-  label,
-  children: newFolderPaths.reduce(
-    (nodes, path) => addFolderToTree({ nodes, path }),
-    getParentFolderTree({ collection, entries, excludePath, locale }),
-  ),
-});
+  getDestination,
+}) => {
+  const fits = isWithinDepth({
+    path: '',
+    maxDepth: getMaxParentFolderDepth({ collection, entries, ownFolderPath: excludePath }),
+    getDestination,
+  });
+
+  return {
+    path: '',
+    label,
+    children: newFolderPaths.reduce(
+      (nodes, path) => addFolderToTree({ nodes, path }),
+      getParentFolderTree({ collection, entries, excludePath, locale, getDestination }),
+    ),
+    ...(fits ? {} : { disabled: true }),
+  };
+};
 
 /**
  * Get the names of the folders directly within the given one, which a new folder there can’t take.

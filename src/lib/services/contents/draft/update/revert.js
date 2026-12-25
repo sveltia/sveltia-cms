@@ -314,6 +314,8 @@ export const revertChanges = ({ draft, locale: targetLanguage = '', keyPath = ''
   if (revertsEverything) {
     draft.currentLocales = { ...originalLocales };
     draft.currentPath = originalPath;
+    // The restored folder is the preselected one again
+    draft.pathPicked = undefined;
     draft.currentSlugs = { ...originalSlugs };
   }
 };

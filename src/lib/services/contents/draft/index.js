@@ -320,6 +320,7 @@ export const isDraftModified = (draft) => {
 export const getDraftValues = ({
   currentLocales = {},
   currentPath,
+  pathPicked,
   currentSlugs = {},
   currentValues = {},
   files,
@@ -331,6 +332,7 @@ export const getDraftValues = ({
   currentSlugs: /** @type {LocaleSlugMap} */ (toRaw(currentSlugs)),
   // The folder chosen with the path editor, which only a collection with `meta.path` has
   ...(currentPath !== undefined ? { currentPath } : {}),
+  ...(pathPicked ? { pathPicked } : {}),
   currentValues: /** @type {LocaleContentMap} */ (toRaw(currentValues)),
   files: Object.fromEntries(
     Object.entries(files).map(

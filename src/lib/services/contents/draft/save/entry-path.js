@@ -9,6 +9,11 @@ import {
   usesCustomEntryPath,
 } from '$lib/services/contents/collection/nested';
 import { getOwnFolderName, localizeDirPath } from '$lib/services/contents/collection/nested/i18n';
+import {
+  addTemplateFolders,
+  getNestedPathTemplate,
+  getTemplateParentPath,
+} from '$lib/services/contents/collection/nested/template';
 import { isArrayFileCollection } from '$lib/services/contents/collection/predicates';
 import { hasLocalizedSlugs } from '$lib/services/contents/collection/slug';
 import { getVisibleValues } from '$lib/services/contents/draft/conditions';
@@ -33,12 +38,110 @@ import { createPath, getBaseName } from '$lib/services/utils/file';
  */
 
 /**
+ * Fill the collection’s `path` option for the draft. The template is filled with the default
+ * locale’s values, as the default locale, so that every locale, and every call for the same draft,
+ * e.g. for the entry file and for its entry-relative assets, gets the same random values for tags
+ * like `{{uuid_short}}`.
+ * @param {object} args Arguments.
+ * @param {EntryDraft} args.draft Entry draft.
+ * @param {string} args.template Normalized `path` collection option.
+ * @param {string} args.slug Entry slug in the locale.
+ * @returns {string} Sub path.
+ */
+const fillSubPathTemplate = ({ draft, template, slug }) => {
+  const { collection } = draft;
+  const { defaultLocale } = collection._i18n;
+
+  return fillTemplate(template, {
+    collection: /** @type {InternalEntryCollection} */ (collection),
+    locale: defaultLocale,
+    content: getVisibleValues(draft, defaultLocale),
+    currentSlug: slug,
+    dateTimeParts: getEntryDateTimeParts(draft),
+    randomValues: getRandomValues(draft),
+  });
+};
+
+/**
+ * Get the folder to hold the own folder of an existing entry moved to the picked folder, adding the
+ * folders the collection’s `path` option needs that the picked one lacks.
+ * @param {object} args Arguments.
+ * @param {EntryDraft} args.draft Entry draft of an entry that owns a folder.
+ * @param {string} args.dirPath Folder picked, without leading and trailing slashes.
+ * @param {string} args.ownFolderName Name of the entry’s own folder.
+ * @returns {string} Folder path.
+ */
+export const getMoveDestination = ({ draft, dirPath, ownFolderName }) => {
+  const template = getNestedPathTemplate(draft.collection)?.template;
+
+  if (!template) {
+    return dirPath;
+  }
+
+  const { subPath } = /** @type {Entry} */ (draft.originalEntry);
+
+  return addTemplateFolders({
+    dirPath,
+    template,
+    originalDirPath: getEntryDirPath(getEntryDirPath(subPath)),
+    /**
+     * Fill the template for the entry, whose slug is its folder name.
+     * @returns {string} Sub path.
+     */
+    fill: () => fillSubPathTemplate({ draft, template, slug: ownFolderName }),
+  });
+};
+
+/**
+ * Build the sub path of a new entry in a collection where every entry shares one file name, so a
+ * folder is what makes an entry. The entry therefore gets a folder of its own within the folder the
+ * path editor points at, laid out by the collection’s `path` option if it can be, or else named
+ * after the slug.
+ * @param {object} args Arguments.
+ * @param {EntryDraft} args.draft Entry draft.
+ * @param {string} args.slug Entry slug in the locale.
+ * @param {string} args.indexFileName File name shared by every entry in the collection.
+ * @param {InternalLocaleCode} args.locale Locale code.
+ * @returns {string} Sub path without a file extension.
+ */
+const buildNewEntryPath = ({ draft, slug, indexFileName, locale }) => {
+  const { collection, currentPath, pathPicked } = draft;
+  const template = getNestedPathTemplate(collection)?.template;
+
+  if (!template) {
+    return createPath([getChosenDirPath(draft, locale), slug, indexFileName]);
+  }
+
+  const filledPath = fillSubPathTemplate({ draft, template, slug });
+
+  const parentPath = getTemplateParentPath({
+    collection,
+    // The path editor is in use, so the folder is set
+    dirPath: stripSlashes(/** @type {string} */ (currentPath)),
+    template,
+    filledPath,
+    picked: pathPicked,
+  });
+
+  // The template can add a folder that belongs to an entry, so it’s localized as well
+  const dirPath = localizeDirPath({
+    collection,
+    dirPath: createPath([parentPath, getEntryDirPath(getEntryDirPath(filledPath))]),
+    locale,
+  });
+
+  return createPath([dirPath, getOwnFolderName(filledPath), indexFileName]);
+};
+
+/**
  * Build the entry’s sub path from the folder chosen with the path editor. The file name within the
  * folder is either the one shared by every entry in the collection, as configured with the
  * `meta.path.index_file` option, or the entry’s own file name: the slug for a new entry, or the
  * existing file name for an entry that’s only being moved. With a shared file name, the chosen
  * folder is where a new entry is created rather than the entry’s own folder, which is named after
- * the slug.
+ * the slug, unless the collection’s `path` option lays out the folders below the chosen one. A
+ * folder that was only preselected, being the one the user was browsing, can already include some
+ * of those folders, which aren’t added twice; a folder picked by hand is used as is.
  *
  * The folder is chosen once, in the default locale. When the slugs are localized, so are the
  * folders named after them, and each locale’s file goes below the localized folder chain, in a
@@ -59,17 +162,22 @@ export const buildCustomEntryPath = ({ draft, slug, indexFileName, locale }) => 
   const localized = locale !== collection._i18n.defaultLocale && hasLocalizedSlugs(collection);
 
   if (indexFileName) {
-    // Every entry shares one file name, so a folder is what makes an entry. A new entry therefore
-    // gets a folder of its own, named after the slug, within the folder the editor points at
     if (isNew) {
-      return createPath([getChosenDirPath(draft, locale), slug, indexFileName]);
+      return buildNewEntryPath({ draft, slug, indexFileName, locale });
     }
 
-    // An existing entry already has such a folder, and the editor points at it. In another locale,
-    // the folder goes by the name in the localized slug; a locale that has just been enabled has a
-    // bare slug, which becomes the folder name as it would for a new entry
+    // An existing entry already has a folder of its own, and the editor points at it. In another
+    // locale, the folder goes by the name in the localized slug; a locale that has just been
+    // enabled has a bare slug, so its folder is named as it would be for a new entry
     const parentPath = localizeDirPath({ collection, dirPath: getEntryDirPath(dirPath), locale });
-    const ownFolderName = localized ? getOwnFolderName(slug) || slug : getBaseName(dirPath);
+    let ownFolderName = localized ? getOwnFolderName(slug) : getBaseName(dirPath);
+
+    if (localized && !ownFolderName) {
+      const template = getNestedPathTemplate(collection)?.template;
+
+      ownFolderName =
+        (template && getOwnFolderName(fillSubPathTemplate({ draft, template, slug }))) || slug;
+    }
 
     return createPath([parentPath, ownFolderName, indexFileName]);
   }
@@ -197,19 +305,9 @@ export const createEntryPath = ({ draft, locale, slug }) => {
       ? buildCustomEntryPath({ draft, slug, indexFileName, locale })
       : subPath
         ? // A locale enabled for an existing entry goes alongside the entry’s other files.
-          // Otherwise the template is filled with the default locale’s values, as the default
-          // locale, so that every locale, and every call for the same draft, e.g. for the entry
-          // file and for its entry-relative assets, gets the same random values for tags like
-          // `{{uuid_short}}`
+          // Otherwise the template is filled
           (getKeptSubPath({ draft, slug, fullPathRegEx: /** @type {RegExp} */ (fullPathRegEx) }) ??
-          fillTemplate(subPath, {
-            collection: entryCollection,
-            locale: defaultLocale,
-            content: getVisibleValues(draft, defaultLocale),
-            currentSlug: slug,
-            dateTimeParts: getEntryDateTimeParts(draft),
-            randomValues: getRandomValues(draft),
-          }))
+          fillSubPathTemplate({ draft, template: subPath, slug }))
         : slug;
 
   // Remove extension from index file name if it already has one

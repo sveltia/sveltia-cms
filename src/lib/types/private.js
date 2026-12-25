@@ -1650,6 +1650,9 @@
  * @property {string} [currentPath] Folder the entry will be stored in, relative to the collection
  * folder, as edited with the path editor. Only set when the collection’s `meta.path` option is
  * enabled.
+ * @property {boolean} [pathPicked] Whether the folder has been picked by hand, or otherwise worked
+ * out exactly, as for a duplicate. Otherwise a new entry’s folder is only the preselected one, so
+ * the folders the collection’s `path` option adds aren’t added twice.
  * @property {LocaleContentMap} originalValues Key is a locale code, value is a flattened object
  * containing all the original field values.
  * @property {LocaleContentMap} currentValues Key is a locale code, value is a flattened, proxified
@@ -1737,7 +1740,8 @@
 /**
  * The values of an entry draft that a backup restores, see {@link EntryDraftBackup}.
  * @typedef {Pick<EntryDraftBackup, 'currentLocales' | 'currentSlugs' | 'currentPath' |
- * 'currentValues' | 'files' | 'assetMetadata' | 'prefilled' | 'templateId'>} EntryDraftValues
+ * 'pathPicked' | 'currentValues' | 'files' | 'assetMetadata' | 'prefilled' |
+ * 'templateId'>} EntryDraftValues
  */
 
 /**
@@ -1757,6 +1761,8 @@
  * @property {string} [currentPath] Folder the entry will be stored in, relative to the collection
  * folder, as edited with the path editor. Only set when the collection’s `meta.path` option is
  * enabled. Missing from a backup taken before it was introduced.
+ * @property {boolean} [pathPicked] Whether the folder has been picked by hand. See
+ * {@link EntryDraft}. Missing if it hasn’t been.
  * @property {LocaleContentMap} currentValues Key is a locale code, value is a flattened object
  * containing all the current field values while editing.
  * @property {EntryFileMap} files Files to be uploaded.

@@ -476,11 +476,14 @@ describe('draft/backup', () => {
       await saveBackup(draft);
       // A collection without the `meta.path` option has no folder to store
       await saveBackup({ ...draft, currentPath: undefined });
+      await saveBackup({ ...draft, pathPicked: true });
 
-      const [[moved], [unmoved]] = mockBackupDB.put.mock.calls;
+      const [[moved], [unmoved], [picked]] = mockBackupDB.put.mock.calls;
 
       expect(moved.currentPath).toBe('company');
+      expect(moved).not.toHaveProperty('pathPicked');
       expect(unmoved).not.toHaveProperty('currentPath');
+      expect(picked.pathPicked).toBe(true);
     });
 
     it('should store a new index file’s backup apart from a new entry’s', async () => {

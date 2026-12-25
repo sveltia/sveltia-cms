@@ -89,6 +89,7 @@ export const restoreBackup = async ({ backup, draft }) => {
     baseEntry,
     currentLocales,
     currentPath,
+    pathPicked,
     currentSlugs,
     currentValues,
     files,
@@ -108,6 +109,7 @@ export const restoreBackup = async ({ backup, draft }) => {
     // it is
     if (currentPath !== undefined) {
       draft.currentPath = currentPath;
+      draft.pathPicked = pathPicked;
     }
 
     // The restored values may have come from the URL

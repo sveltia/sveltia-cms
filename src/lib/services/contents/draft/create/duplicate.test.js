@@ -50,11 +50,6 @@ vi.mock('$lib/services/contents/collection/entries/reorder/config', () => ({
 
 vi.mock('$lib/services/contents/collection/nested', () => ({
   getSharedEntryFileName: vi.fn(() => undefined),
-  getEntryDirPath: vi.fn((subPath) => {
-    const index = subPath.lastIndexOf('/');
-
-    return index === -1 ? '' : subPath.slice(0, index);
-  }),
 }));
 
 describe('contents/draft/create/duplicate', () => {
@@ -245,6 +240,28 @@ describe('contents/draft/create/duplicate', () => {
       const setCallArg = newDraft;
 
       expect(setCallArg.currentPath).toBe('');
+    });
+
+    it.each([
+      ['2077/hello', ''],
+      ['docs/2077/hello', 'docs'],
+      // Moved out of the template’s folders
+      ['2077/docs/hello', '2077/docs'],
+      ['', ''],
+    ])('starts a copy of “%s” from “%s” with a `path` template', async (path, expected) => {
+      const { getSharedEntryFileName } = await import('$lib/services/contents/collection/nested');
+
+      vi.mocked(getSharedEntryFileName).mockReturnValue('index');
+      mockEntryDraft.collection._file = { subPath: '{{year}}/{{slug}}/index' };
+      mockEntryDraft.originalPath = path;
+      mockEntryDraft.currentPath = path;
+
+      const newDraft = /** @type {any} */ (await duplicateDraft(entryDraft));
+
+      expect(newDraft.currentPath).toBe(expected);
+      expect(newDraft.originalPath).toBe(expected);
+      // The folder is exact, so the `path` option mustn’t drop any of it
+      expect(newDraft.pathPicked).toBe(true);
     });
 
     it('keeps the folder when entries are files rather than folders', async () => {

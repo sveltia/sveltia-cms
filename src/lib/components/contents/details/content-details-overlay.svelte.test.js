@@ -1010,6 +1010,29 @@ describe('ContentDetailsOverlay', () => {
     expect(scheduleBackup).toHaveBeenCalledOnce();
   });
 
+  test('backs up the draft when a parent folder is picked', async () => {
+    const { scheduleBackup } = await import('$lib/services/contents/draft/backup');
+
+    const { entryDraft } = await renderOverlay(
+      createDraft({ originalPath: '2077', currentPath: '2077' }),
+    );
+
+    const draft = /** @type {any} */ (entryDraft.current);
+
+    await expect.element(page.getByRole('textbox', { name: 'Title' })).toBeInTheDocument();
+    vi.mocked(scheduleBackup).mockClear();
+
+    // The preselected folder can be picked by hand, which leaves the path as it was
+    draft.pathPicked = true;
+    flushSync();
+    expect(scheduleBackup).toHaveBeenCalledOnce();
+
+    vi.mocked(scheduleBackup).mockClear();
+    draft.currentPath = 'docs';
+    flushSync();
+    expect(scheduleBackup).toHaveBeenCalledOnce();
+  });
+
   test('shows the second pane alone', async () => {
     await renderOverlay(createDraft());
     await expect.element(page.getByRole('button', { name: 'Swap Panes' })).toBeInTheDocument();

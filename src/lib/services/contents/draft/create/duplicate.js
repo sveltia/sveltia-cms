@@ -1,5 +1,6 @@
 import { getOrderFieldKey } from '$lib/services/contents/collection/entries/reorder/config';
-import { getEntryDirPath, getSharedEntryFileName } from '$lib/services/contents/collection/nested';
+import { getSharedEntryFileName } from '$lib/services/contents/collection/nested';
+import { getDuplicateParentPath } from '$lib/services/contents/collection/nested/template';
 import { STATIC_DRAFT_KEYS } from '$lib/services/contents/draft';
 import { getSlugEditorProp } from '$lib/services/contents/draft/create';
 import { runDefaultValueProviders } from '$lib/services/contents/draft/create/default-value-providers';
@@ -223,7 +224,7 @@ export const createDuplicateDraftState = ({ draft, currentValues, files, default
 
   const duplicatePath =
     currentPath !== undefined && getSharedEntryFileName(collection)
-      ? getEntryDirPath(currentPath)
+      ? getDuplicateParentPath({ collection, dirPath: currentPath })
       : currentPath;
 
   // The original draft is discarded, so the rest of its state can be carried over as is
@@ -240,9 +241,12 @@ export const createDuplicateDraftState = ({ draft, currentValues, files, default
       currentSlugs: {},
       // The duplicate is filed alongside the original, not inside it. Where every entry owns a
       // folder, `currentPath` is the original’s own folder, so the copy has to start from its
-      // parent and get a folder of its own there
+      // parent and get folders of its own there
       originalPath: duplicatePath,
       currentPath: duplicatePath,
+      // The folder has been worked out exactly, so none of it is taken to be added by the `path`
+      // option again
+      pathPicked: true,
       // The duplicate starts from its own values and locales, not the original’s, so that a revert
       // doesn’t bring back the original’s UUIDs, aliases or asset paths. The draft is new, so it
       // can still be saved without any change

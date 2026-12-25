@@ -310,6 +310,17 @@ describe('getMaxParentFolderDepth()', () => {
     expect(getMaxParentFolderDepth({ collection: pages, entries })).toBe(2);
   });
 
+  test.each([
+    ['{{slug}}/index', 2],
+    ['{{year}}/{{slug}}/index', 1],
+    ['{{year}}/{{month}}/{{slug}}/index', 0],
+    ['{{slug}}', 2],
+  ])('leaves room for the folders of the %s template of a new entry', (subPath, expected) => {
+    const collection = { ...pages, _file: { subPath } };
+
+    expect(getMaxParentFolderDepth({ collection, entries })).toBe(expected);
+  });
+
   test('leaves room for the pages below an entry being moved', () => {
     expect(getMaxParentFolderDepth({ collection: pages, entries, ownFolderPath: 'about' })).toBe(0);
     expect(
@@ -331,6 +342,78 @@ describe('getMaxParentFolderDepth()', () => {
     expect(
       getMaxParentFolderDepth({ collection: { name: 'posts', folder: 'content/posts' }, entries }),
     ).toBe(Infinity);
+  });
+});
+
+describe('getParentFolderPickerTree() with folders added to the picked one', () => {
+  const collection = {
+    name: 'pages',
+    folder: 'content/pages',
+    nested: { depth: 4 },
+    meta: { path: { index_file: 'index' } },
+  };
+
+  const entries = [entry('docs/x/page/index'), entry('news/index')];
+
+  /**
+   * Add two folders to a picked folder that has none or one.
+   * @param {string} path Picked folder.
+   * @returns {string} Destination.
+   */
+  const getDestination = (path) => {
+    const folders = path ? path.split('/') : [];
+
+    return [...folders, ...['2077', '07'].slice(folders.length)].join('/');
+  };
+
+  /**
+   * Get the destination, where picking `docs` also adds the folders.
+   * @param {string} path Picked folder.
+   * @returns {string} Destination.
+   */
+  const getDocsDestination = (path) => (path === 'docs' ? 'docs/2077/07' : getDestination(path));
+
+  /**
+   * Build the picker tree.
+   * @param {number} depth Collection depth.
+   * @returns {any} Root node.
+   */
+  const build = (depth) =>
+    getParentFolderPickerTree({
+      collection: { ...collection, nested: { depth } },
+      label: 'Pages',
+      entries,
+      newFolderPaths: [],
+      getDestination: getDocsDestination,
+    });
+
+  test('disables a folder that’s too deep but holds one that isn’t', () => {
+    const [docs, news] = build(4).children;
+
+    expect(docs).toMatchObject({ path: 'docs', disabled: true });
+    expect(docs.children).toMatchObject([{ path: 'docs/x' }]);
+    expect(docs.children[0].disabled).toBeUndefined();
+    expect(news.disabled).toBeUndefined();
+  });
+
+  test('leaves out a folder that doesn’t fit along with nothing below it', () => {
+    const root = build(3);
+
+    expect(root.disabled).toBe(true);
+    expect(root.children).toEqual([]);
+  });
+
+  test('sets no limit without a depth', () => {
+    const root = getParentFolderPickerTree({
+      collection: { ...collection, nested: {} },
+      label: 'Pages',
+      entries,
+      newFolderPaths: [],
+      getDestination,
+    });
+
+    expect(root.disabled).toBeUndefined();
+    expect(root.children).toHaveLength(2);
   });
 });
 

@@ -331,6 +331,22 @@ describe('draft/index', () => {
       });
     });
 
+    it('should not count a folder picked by hand as a change', () => {
+      const draft = {
+        originalLocales: { en: true },
+        currentLocales: { en: true },
+        originalSlugs: { en: 'test' },
+        currentSlugs: { en: 'test' },
+        originalPath: 'docs',
+        currentPath: 'docs',
+        pathPicked: true,
+        originalValues: { en: { title: 'Test' } },
+        currentValues: { en: { title: 'Test' } },
+      };
+
+      expect(isDraftModified(draft)).toBe(false);
+    });
+
     it('should return true when the entry path is modified', () => {
       const draft = {
         originalLocales: { en: true },
