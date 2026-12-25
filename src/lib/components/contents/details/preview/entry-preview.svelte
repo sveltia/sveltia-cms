@@ -4,6 +4,7 @@
 
   import EntryPreviewIframe from '$lib/components/contents/details/preview/entry-preview-iframe.svelte';
   import FieldPreview from '$lib/components/contents/details/preview/field-preview.svelte';
+  import PreviewViewport from '$lib/components/contents/details/preview/preview-viewport.svelte';
   import { immutableLoaded, loadImmutable } from '$lib/services/api/immutable';
   import { getVisibleValueSnapshots } from '$lib/services/contents/draft/conditions';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
@@ -85,10 +86,20 @@
 {/snippet}
 
 <VisibilityObserver>
-  {#if reactComponent && reactProps}
-    <EntryPreviewIframe {locale} {styleURLs} {reactComponent} {reactProps} onLoad={onFrameLoad} />
-  {:else if styleURLs.length}
-    <EntryPreviewIframe {locale} {styleURLs} {children} onLoad={onFrameLoad} />
+  {#if (reactComponent && reactProps) || styleURLs.length}
+    <PreviewViewport {locale}>
+      {#if reactComponent && reactProps}
+        <EntryPreviewIframe
+          {locale}
+          {styleURLs}
+          {reactComponent}
+          {reactProps}
+          onLoad={onFrameLoad}
+        />
+      {:else}
+        <EntryPreviewIframe {locale} {styleURLs} {children} onLoad={onFrameLoad} />
+      {/if}
+    </PreviewViewport>
   {:else}
     <!-- The whole preview can be selected to copy, unlike the rest of the app -->
     <!-- Focusable, as a whole, to be scrolled with the keyboard -->

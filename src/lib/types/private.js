@@ -18,6 +18,7 @@
  * DateTimeFieldProps,
  * DateTimeInputType,
  * EditorComponentDefinition,
+ * EditorPreviewSize,
  * EntryCollection,
  * Field,
  * FieldKeyPath,
@@ -1638,6 +1639,8 @@
  * file used specifically in Hugo.
  * @property {boolean} canPreview Whether the entry draft can show the preview pane.
  * @property {boolean} canShowSecondPane Whether the entry draft can show the second pane.
+ * @property {EditorPreviewSize[]} [previewSizes] Sizes given in the `editor.preview_sizes`
+ * option that applies to the entry, if any.
  * @property {boolean} canUseAssistant Whether the AI Assistant panel is offered for the entry
  * draft, as the `editor.assistant` option allows.
  * @property {string[]} assistantInstructions Instructions for the AI Assistant in the
@@ -2599,6 +2602,33 @@
  * @property {SelectAssetsView} [selectAssetsView] View settings for the Select Assets dialog.
  * @property {string | null} [sidebarPanel] Active sidebar panel key, e.g. `validation`.
  * @property {number} [sidebarWidth] Width of the sidebar in pixels, if the user has resized it.
+ * @property {PreviewViewportSettings} [previewViewport] State of the responsive design mode of the
+ * preview pane.
+ */
+
+/**
+ * Zoom of the frame in the responsive design mode: scaled down to fit the pane, or a fixed scale.
+ * @typedef {'fit' | number} PreviewZoom
+ */
+
+/**
+ * State of the responsive design mode of the preview pane.
+ * @typedef {object} PreviewViewportSettings
+ * @property {boolean} enabled Whether the mode is on.
+ * @property {number} width Viewport width in pixels.
+ * @property {number} [height] Viewport height in pixels. Without it, the frame fills the pane’s
+ * height.
+ * @property {PreviewZoom} zoom Zoom.
+ */
+
+/**
+ * Viewport size offered in the responsive design mode.
+ * @typedef {object} PreviewSize
+ * @property {string} [label] Name of a size given in the `editor.preview_sizes` option.
+ * @property {'mobile' | 'tablet' | 'desktop'} [key] Key of a built-in size, whose name is
+ * localized.
+ * @property {number} width Width in pixels.
+ * @property {number} [height] Height in pixels.
  */
 
 /**

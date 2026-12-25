@@ -17,6 +17,7 @@ import {
   checkSummaryTemplate,
 } from '$lib/services/config/parser/collections/templates';
 import { checkViewOptions } from '$lib/services/config/parser/collections/views';
+import { parseEditorOptions } from '$lib/services/config/parser/editor';
 import { parseFields } from '$lib/services/config/parser/fields';
 import { checkI18nOverrides } from '$lib/services/config/parser/i18n';
 import { checkFolderTemplateTags } from '$lib/services/config/parser/media';
@@ -165,6 +166,14 @@ export const parseEntryCollection = (context, collectors) => {
 
     parseFields(indexFileFields, indexFileContext, collectors);
 
+    if (isObject(index_file)) {
+      parseEditorOptions({
+        editor: /** @type {CollectionIndexFile} */ (index_file).editor,
+        context: indexFileContext,
+        collectors,
+      });
+    }
+
     // The index file can have fields or a format of its own, unlike the collection’s checked above.
     // Its extension and format replace the collection’s together, as in `getIndexFileFormat()`
     if (isObject(index_file)) {
@@ -295,6 +304,12 @@ export const parseCollection = ({ cmsConfig, collection }, collectors) => {
 
   checkFolderTemplateTags({
     config: collection,
+    context: { cmsConfig, collection: /** @type {Collection} */ (collection) },
+    collectors,
+  });
+
+  parseEditorOptions({
+    editor: /** @type {Collection} */ (collection).editor,
     context: { cmsConfig, collection: /** @type {Collection} */ (collection) },
     collectors,
   });

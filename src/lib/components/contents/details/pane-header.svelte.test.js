@@ -1,6 +1,10 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
+import {
+  customPreviewStyleRegistry,
+  customPreviewTemplateRegistry,
+} from '$lib/services/api/registries';
 import { backendName } from '$lib/services/backends';
 import { repository } from '$lib/services/backends/git/github/repository';
 import { getCollection } from '$lib/services/contents/collection';
@@ -570,5 +574,85 @@ describe('PaneHeader', () => {
     await expect
       .element(page.getByRole('button', { name: 'Show \u2068English\u2069 Content Options' }))
       .toBeDisabled();
+  });
+
+  describe('responsive design mode', () => {
+    const toggle = page.getByRole('button', { name: 'Responsive Design Mode' });
+    /**
+     * Create the state of a preview pane.
+     * @returns {any} Pane.
+     */
+    const preview = () => createRawState(/** @type {any} */ ({ mode: 'preview', locale: 'en' }));
+
+    beforeEach(() => {
+      entryEditorSettings.current = {};
+    });
+
+    afterEach(() => {
+      customPreviewStyleRegistry.clear();
+      customPreviewTemplateRegistry.clear();
+      env.isSmallScreen = false;
+    });
+
+    test('is offered in a preview pane with a custom preview style', async () => {
+      customPreviewStyleRegistry.add({ url: 'style.css' });
+      await renderHeader({ thisPane: preview() });
+
+      await expect.element(toggle).toHaveAttribute('aria-pressed', 'false');
+      await toggle.click();
+      expect(entryEditorSettings.current?.previewViewport).toEqual({
+        enabled: true,
+        width: 390,
+        height: 844,
+        zoom: 'fit',
+      });
+      await expect.element(toggle).toHaveAttribute('aria-pressed', 'true');
+      await toggle.click();
+      expect(entryEditorSettings.current?.previewViewport?.enabled).toBe(false);
+    });
+
+    test('starts with the first configured size', async () => {
+      customPreviewTemplateRegistry.set(
+        'posts',
+        vi.fn(() => null),
+      );
+      await renderHeader({
+        thisPane: preview(),
+        draftProps: { previewSizes: [{ label: 'Kiosk', width: 400, height: 500 }] },
+      });
+
+      await toggle.click();
+      expect(entryEditorSettings.current?.previewViewport).toMatchObject({
+        width: 400,
+        height: 500,
+      });
+    });
+
+    test('is not offered without a custom preview', async () => {
+      await renderHeader({ thisPane: preview() });
+      await expect.element(toggle).not.toBeInTheDocument();
+    });
+
+    test('is not offered in an edit pane', async () => {
+      customPreviewStyleRegistry.add({ url: 'style.css' });
+      await renderHeader();
+      await expect.element(toggle).not.toBeInTheDocument();
+    });
+
+    test('is not offered for a disabled locale', async () => {
+      customPreviewStyleRegistry.add({ url: 'style.css' });
+      await renderHeader({
+        draftProps: { currentLocales: { en: false, fr: true } },
+        thisPane: preview(),
+      });
+      await expect.element(toggle).not.toBeInTheDocument();
+    });
+
+    test('is not offered on a small screen', async () => {
+      customPreviewStyleRegistry.add({ url: 'style.css' });
+      env.isSmallScreen = true;
+      await renderHeader({ thisPane: preview() });
+      await expect.element(toggle).not.toBeInTheDocument();
+    });
   });
 });

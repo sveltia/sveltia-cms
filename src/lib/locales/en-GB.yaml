@@ -2183,6 +2183,33 @@ editor_options: Editor Options
 show_second_pane: Show Second Pane
 show_preview: Show Preview
 preview_file: Preview {$name}
+# Responsive design mode of the preview pane, which shows the preview at the size of a device.
+# Label of the button that turns the mode on and off
+responsive_design_mode: Responsive Design Mode
+# Accessible label of the bar of controls above the preview
+preview_size_controls: Preview Size Controls
+# Accessible label of the menu of viewport sizes
+preview_size: Preview Size
+# Names of the built-in viewport sizes
+preview_size_mobile: Mobile
+preview_size_tablet: Tablet
+preview_size_desktop: Desktop
+# Choice shown in the size menu when the size isn’t one of those listed
+preview_size_custom: Custom
+# Accessible labels of the number inputs for the viewport size in pixels
+preview_width: Viewport Width
+preview_height: Viewport Height
+# Placeholder of the height input when the preview fills the pane’s height
+preview_height_auto: Auto
+# Button that swaps the width and height of the viewport
+rotate_preview: Rotate
+# Accessible label of the zoom menu
+preview_zoom: Zoom
+# Zoom option that scales the preview down to fit the pane
+preview_zoom_fit: Fit
+# Accessible labels of the handles dragged to resize the preview
+resize_preview_width: Resize Preview Width
+resize_preview_height: Resize Preview Height
 
 # Editor settings
 sync_scrolling: Sync Scrolling
@@ -3591,6 +3618,7 @@ config:
     retired_stock_provider: The {$name} stock photo provider is no longer supported. It will be ignored. Remove it from `{$option}`.
     # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
     invalid_theme_option: The `{$option}` option is set to `{$value}`, which can’t be used, so the default is used instead.
+    invalid_preview_size: The preview size `{$name}` is ignored. The `width` and `height` have to be integers from {$min} to {$max}.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: The `stages` option of `publish_mode` only applies to the `editorial_workflow` publish mode, so it’s ignored with `{$type}`.
     # Don’t localize `external_review`, `publish_mode`, `editorial_workflow` and `draft`

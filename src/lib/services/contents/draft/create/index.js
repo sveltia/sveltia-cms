@@ -245,6 +245,9 @@ export const buildDraft = ({
   const canPreview = getEditorOption('preview');
   const canShowSecondPane = getEditorOption('second_pane');
   const canUseAssistant = getEditorOption('assistant') !== false;
+  // `getEditorOption()` gives `true` when the option isn’t set anywhere
+  const previewSizesOption = getEditorOption('preview_sizes');
+  const previewSizes = Array.isArray(previewSizesOption) ? previewSizesOption : undefined;
 
   const assistantInstructions = [cmsConfig.current, collection, collectionFile, indexFile]
     .map((config) => /** @type {any} */ (config?.editor?.assistant)?.instructions)
@@ -338,6 +341,7 @@ export const buildDraft = ({
       canPreview,
       canShowSecondPane,
       canUseAssistant,
+      previewSizes,
       assistantInstructions,
       collectionName,
       collection,

@@ -1,6 +1,6 @@
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Divider, Menu, MenuButton, MenuItem, Spacer, Toolbar } from '@sveltia/ui';
+  import { Button, Divider, Icon, Menu, MenuButton, MenuItem, Spacer, Toolbar } from '@sveltia/ui';
 
   import ViewInRepositoryItem from '$lib/components/common/view-in-repository-item.svelte';
   import CopyMenuItems from '$lib/components/contents/details/editor/copy-menu-items.svelte';
@@ -18,6 +18,10 @@
   import { canResetEntry } from '$lib/services/contents/draft/update/reset';
   import { getValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
   import { getLocaleContentLabel } from '$lib/services/contents/editor/panes';
+  import {
+    getPreviewViewportState,
+    updatePreviewViewport,
+  } from '$lib/services/contents/editor/preview-viewport';
   import { createResetMenuState } from '$lib/services/contents/editor/reset-menu.svelte';
   import { entryEditorSettings } from '$lib/services/contents/editor/settings';
   import { getEntryRepoBlobURL } from '$lib/services/contents/entry';
@@ -105,6 +109,7 @@
 
   /* v8 ignore next -- the header is only rendered for a pane while the draft is there */
   const canPreview = $derived(entryDraft.current?.canPreview ?? true);
+  const previewViewport = $derived(getPreviewViewportState(entryDraft.current, thisPane.current));
   // Without another pane on a large screen, the switcher offers the preview in this pane, even when
   // there’s only one locale to switch between
   const previewInThisPane = $derived(
@@ -156,6 +161,22 @@
       <PreviewButton {thisPane} />
     {/if}
     <Spacer flex />
+    {#if previewViewport.available}
+      <Button
+        variant="ghost"
+        iconic
+        pressed={previewViewport.active}
+        aria-label={_('responsive_design_mode')}
+        tooltip={_('responsive_design_mode')}
+        onclick={() => {
+          updatePreviewViewport(previewViewport.sizes, { enabled: !previewViewport.active });
+        }}
+      >
+        {#snippet startIcon()}
+          <Icon name="devices" />
+        {/snippet}
+      </Button>
+    {/if}
     {#if thisPane.current?.mode === 'edit'}
       {const paneLocale = $derived(thisPane.current.locale)}
       {const localeLabel = $derived(getLocaleName(paneLocale))}

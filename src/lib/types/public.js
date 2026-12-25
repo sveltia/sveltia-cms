@@ -2543,6 +2543,15 @@
  */
 
 /**
+ * Viewport size offered in the responsive design mode of the preview pane.
+ * @typedef {object} EditorPreviewSize
+ * @property {string} label Name shown in the size menu.
+ * @property {number} width Width of the viewport in pixels, from 50 to 5000.
+ * @property {number} [height] Height of the viewport in pixels, from 50 to 5000. Default: the
+ * height of the preview pane.
+ */
+
+/**
  * Editor options.
  * @typedef {object} EditorOptions
  * @property {boolean} [preview] Whether to show the preview pane. Default: `true`.
@@ -2552,6 +2561,10 @@
  * @property {boolean | AssistantOptions} [assistant] Whether to offer the AI Assistant panel in the
  * editor sidebar, where users can chat with an AI model about the entry, using their own API key,
  * or the options for it. Default: `true`.
+ * @property {EditorPreviewSize[]} [preview_sizes] Viewport sizes offered in the responsive design
+ * mode of the preview pane, which is available with a custom preview template or preview style.
+ * The list replaces the built-in Mobile, Tablet and Desktop sizes; an empty list, or one without a
+ * valid size, keeps them.
  * @see https://decapcms.org/docs/configuration-options/#editor
  * @see https://sveltiacms.app/docs/ui/content-editor/previews#disabling-previews
  */

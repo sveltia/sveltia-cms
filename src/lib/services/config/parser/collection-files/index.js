@@ -3,6 +3,7 @@ import { getPathInfo } from '@sveltia/utils/file';
 import { checkBodyField, isFormatMismatch } from '$lib/services/config/parser/collections/format';
 import { checkPathOptions } from '$lib/services/config/parser/collections/preview';
 import { checkSummaryTemplate } from '$lib/services/config/parser/collections/templates';
+import { parseEditorOptions } from '$lib/services/config/parser/editor';
 import { parseFields } from '$lib/services/config/parser/fields';
 import { checkI18nOverrides } from '$lib/services/config/parser/i18n';
 import { checkFolderTemplateTags } from '$lib/services/config/parser/media';
@@ -86,6 +87,8 @@ export const parseCollectionFile = (context, collectors) => {
   checkI18nOverrides(context, collectors);
 
   checkFolderTemplateTags({ config: collectionFile, context, collectors });
+
+  parseEditorOptions({ editor: collectionFile.editor, context, collectors });
 
   parseFields(fields, context, collectors);
 

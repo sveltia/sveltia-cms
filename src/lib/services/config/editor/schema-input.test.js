@@ -33,6 +33,12 @@ const DEFINITIONS = {
 };
 
 describe('getSchemaInput()', () => {
+  test('offers no input for a list of preview sizes, so the value is left as it is', () => {
+    const items = { $ref: '#/definitions/Thing' };
+
+    expect(getSchemaInput({ type: 'array', items }, DEFINITIONS)).toBeUndefined();
+  });
+
   test('tells the input of a simple value', () => {
     expect(getSchemaInput({ type: 'string' }, DEFINITIONS)).toEqual({ kind: 'string' });
     expect(getSchemaInput({ type: 'boolean' }, DEFINITIONS)).toEqual({ kind: 'boolean' });
