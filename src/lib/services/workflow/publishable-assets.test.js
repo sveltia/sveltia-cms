@@ -50,6 +50,14 @@ describe('workflow/publishable-assets', () => {
       ).toEqual(['a.png', 'b.JPG', 'c.webp', 'd.heic']);
     });
 
+    test('takes a video for a Video field', () => {
+      expect(filter({ widget: 'video' }, ['a.mp4', 'b.MOV', 'c.webm', 'd.png', 'e.pdf'])).toEqual([
+        'a.mp4',
+        'b.MOV',
+        'c.webm',
+      ]);
+    });
+
     test('takes an SVG image, which can carry a script, only when `accept` names it', () => {
       const names = ['a.svg', 'B.SVG', 'c.svgz'];
 

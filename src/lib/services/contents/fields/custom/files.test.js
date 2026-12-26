@@ -283,6 +283,12 @@ describe('contents/fields/custom/files', () => {
       expect(getPickedAssetKind({ accept: '.png' })).toBeUndefined();
     });
 
+    it('limits the pick to videos when asked, or only video types are accepted', () => {
+      expect(getPickedAssetKind({ kind: 'video' })).toBe('video');
+      expect(getPickedAssetKind({ accept: 'video/mp4, video/*' })).toBe('video');
+      expect(getPickedAssetKind({ accept: 'video/*,image/*' })).toBeUndefined();
+    });
+
     it('offers any file by default', () => {
       expect(getPickedAssetKind({})).toBeUndefined();
       expect(getPickedAssetKind({ accept: '' })).toBeUndefined();

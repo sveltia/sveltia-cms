@@ -5,15 +5,15 @@ import { getItemPropertyName } from '$lib/services/config/image-fields';
 import { DEFAULT_SEO_PROPERTIES, isOrdinaryField } from '$lib/services/config/seo-fields';
 
 /**
- * Item of the option listing the properties of an image, a page or a date: the `fields` option of
- * an Image, SEO or DateTime field, or the `image_fields` option of a RichText or Markdown field.
- * It’s the name of a property, or an object to give it options. An SEO field can also have ordinary
- * fields, and includes of fieldsets.
+ * Item of the option listing the properties of an image, a video, a page or a date: the `fields`
+ * option of an Image, Video, SEO or DateTime field, or the `image_fields` option of a RichText or
+ * Markdown field. It’s the name of a property, or an object to give it options. An SEO field can
+ * also have ordinary fields, and includes of fieldsets.
  * @typedef {string | Record<string, any>} PropertyItem
  */
 
 /**
- * Property an image can’t do without, which every list has to have.
+ * Property an image or a video can’t do without, which every list has to have.
  */
 const REQUIRED_PROPERTY = 'src';
 /**
@@ -38,7 +38,7 @@ const SEO_OPTION_PROPERTIES = {
 };
 
 /**
- * Check whether a list of properties is that of an image, as opposed to a page.
+ * Check whether a list of properties is that of an image or a video, as opposed to a page.
  * @param {string[]} properties All the properties that can be listed.
  * @returns {boolean} Result.
  */

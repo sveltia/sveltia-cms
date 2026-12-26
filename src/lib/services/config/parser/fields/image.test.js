@@ -35,6 +35,22 @@ describe('checkImageProperties()', () => {
     expect(checkFields(['src', 'foo', {}, 1, { name: 'foo', property: 'bar' }])).toEqual([]);
   });
 
+  test('checks the properties of a video', () => {
+    /**
+     * Check the `fields` option of a Video field.
+     * @param {any[]} fields Option.
+     * @returns {string[]} Errors.
+     */
+    const checkVideo = (fields) =>
+      check(expandImageField({ name: 'clip', widget: 'video', fields }));
+
+    expect(checkVideo(['src', 'title', { name: 'length', property: 'duration' }])).toEqual([]);
+    expect(checkVideo(['src', { name: 'alt' }])).toEqual([
+      expect.stringContaining('video_unknown_property'),
+    ]);
+    expect(checkVideo(['title'])).toHaveLength(1);
+  });
+
   test('warns about a property AI can’t generate', () => {
     /**
      * Get the warnings.

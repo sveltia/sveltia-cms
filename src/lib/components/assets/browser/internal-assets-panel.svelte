@@ -19,8 +19,8 @@
   /**
    * @typedef {object} Props
    * @property {boolean} [multiple] Whether to allow selecting multiple assets.
-   * @property {MediaLibraryAssetKind} [kind] Kind of the assets being picked: images, or files of
-   * any kind if `undefined`.
+   * @property {MediaLibraryAssetKind} [kind] Kind of the assets being picked: images or videos, or
+   * files of any kind if `undefined`.
    * @property {boolean} [selectFolder] Whether a folder is being selected instead of files, which
    * takes no dropped files and lists subfolders only.
    * @property {boolean} [uploadDisabled] Whether nothing can be uploaded to the directory being

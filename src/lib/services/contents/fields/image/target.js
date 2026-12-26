@@ -14,11 +14,19 @@ import { getComponentDef } from '$lib/services/contents/fields/rich-text/compone
  * EntryDraft,
  * InternalLocaleCode,
  * } from '$lib/types/private';
- * @import { Field, FieldKeyPath, FieldWithSubFields, ImageField } from '$lib/types/public';
+ * @import {
+ * Field,
+ * FieldKeyPath,
+ * FieldWithSubFields,
+ * ImageField,
+ * VideoField,
+ * } from '$lib/types/public';
+ * @import { YouTubeVideo } from '$lib/services/utils/media/video/youtube';
  */
 
 /**
- * Where the source of an image is held: the subfield of an expanded Image field.
+ * Where the source of an image or a video is held: the subfield of an expanded Image or Video
+ * field.
  * @typedef {object} ImageTarget
  * @property {EntryDraft} draft Entry draft.
  * @property {InternalLocaleCode} locale Locale being edited.
@@ -27,7 +35,7 @@ import { getComponentDef } from '$lib/services/contents/fields/rich-text/compone
  * @property {string} [typedKeyPath] Typed key path of the source, for a field-level media folder.
  * @property {string} [componentName] Name of the rich text editor component the field belongs to,
  * if any.
- * @property {ImageField} [fieldConfig] Configuration of the source’s subfield.
+ * @property {ImageField | VideoField} [fieldConfig] Configuration of the source’s subfield.
  */
 
 /**
@@ -38,6 +46,7 @@ import { getComponentDef } from '$lib/services/contents/fields/rich-text/compone
  * @property {File} [file] File not saved yet.
  * @property {Asset} [asset] Asset in the repository.
  * @property {AssetMetadata} [metadata] Metadata of the asset or the file, if any.
+ * @property {YouTubeVideo} [youtube] YouTube video in a Video field.
  */
 
 /**
@@ -60,7 +69,7 @@ export const getImageFile = (
     return { url: value, file: files[value].file, metadata: files[value].metadata };
   }
 
-  const { asset, url } =
+  const { asset, url, youtube } =
     getMediaFieldSource({
       value,
       entry,
@@ -72,7 +81,9 @@ export const getImageFile = (
       locale,
     }) ?? {};
 
-  return asset ? { asset, metadata: getDraftAssetMetadata(draft, { value, asset }) } : { url };
+  return asset
+    ? { asset, metadata: getDraftAssetMetadata(draft, { value, asset }) }
+    : { url, youtube };
 };
 
 /**

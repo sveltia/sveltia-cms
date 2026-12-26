@@ -1,12 +1,13 @@
 <!--
   @component
-  A thumbnail of the file a File or Image field refers to in a revision, as it’s found in the
+  A thumbnail of the file a File, Image or Video field refers to in a revision, as it’s found in the
   repository now. Nothing is shown for a file that has been deleted or isn’t a media file; the diff
   still shows its path.
 -->
 <script>
   import AssetPreview from '$lib/components/assets/shared/asset-preview.svelte';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
+  import { getMediaFieldKind } from '$lib/services/contents/fields';
   import { watchMediaFieldPreview } from '$lib/services/contents/fields/file/preview-state.svelte';
 
   /**
@@ -35,8 +36,8 @@
       const { originalEntry, collectionName = '', fileName } = entryDraft.current ?? {};
 
       return {
-        // An Image field’s value is known to be an image, even without an extension
-        kind: field.widget === 'image' ? 'image' : undefined,
+        // The value of an Image or Video field is known to be one, even without an extension
+        kind: getMediaFieldKind(field.widget),
         entry: originalEntry,
         collectionName,
         fileName,

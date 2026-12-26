@@ -205,7 +205,7 @@
   // Like the Image field, accept HEIC photos only if they’re converted on upload
   const acceptedTypes = $derived(
     getAcceptedFileTypes({
-      image: true,
+      kind: 'image',
       transformations: assetOptions.libraryConfig.transformations,
     }),
   );

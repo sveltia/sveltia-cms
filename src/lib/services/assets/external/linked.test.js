@@ -92,7 +92,7 @@ describe('assets/external/linked', () => {
 
   describe('createLinkedAsset', () => {
     it('should derive the name and kind from the URL', () => {
-      expect(createLinkedAsset('https://cdn.example.com/a/b/photo%201.jpg', false)).toEqual({
+      expect(createLinkedAsset('https://cdn.example.com/a/b/photo%201.jpg')).toEqual({
         id: 'https://cdn.example.com/a/b/photo%201.jpg',
         description: 'https://cdn.example.com/a/b/photo%201.jpg',
         previewURL: 'https://cdn.example.com/a/b/photo%201.jpg',
@@ -103,30 +103,32 @@ describe('assets/external/linked', () => {
     });
 
     it('should treat a URL without an extension as an image when it comes from an Image field', () => {
-      expect(createLinkedAsset('https://picsum.photos/200', true).kind).toBe('image');
-      expect(createLinkedAsset('https://picsum.photos/200', false).kind).toBe('other');
-      expect(createLinkedAsset('https://example.com/report.pdf', true).kind).toBe('document');
+      expect(createLinkedAsset('https://picsum.photos/200', 'image').kind).toBe('image');
+      expect(createLinkedAsset('https://picsum.photos/200').kind).toBe('other');
+      expect(createLinkedAsset('https://example.com/report.pdf', 'image').kind).toBe('document');
+    });
+
+    it('should treat a URL without an extension as a video from a Video field', () => {
+      expect(createLinkedAsset('https://example.com/v/1', 'video').kind).toBe('video');
     });
 
     it('should keep a stray % sign in the file name', () => {
-      expect(createLinkedAsset('https://example.com/a/50%off.jpg', false)).toEqual(
+      expect(createLinkedAsset('https://example.com/a/50%off.jpg')).toEqual(
         expect.objectContaining({ fileName: '50%off.jpg', kind: 'image' }),
       );
     });
 
     it('should keep a malformed escape sequence as is', () => {
-      expect(createLinkedAsset('https://example.com/%E0%A4%A', false).fileName).toBe('%E0%A4%A');
+      expect(createLinkedAsset('https://example.com/%E0%A4%A').fileName).toBe('%E0%A4%A');
     });
 
     it('should ignore trailing slashes', () => {
-      expect(createLinkedAsset('https://example.com/a/', false).fileName).toBe('a');
+      expect(createLinkedAsset('https://example.com/a/').fileName).toBe('a');
     });
 
     it('should fall back to the URL as the name', () => {
-      expect(createLinkedAsset('https://example.com/', false).fileName).toBe(
-        'https://example.com/',
-      );
-      expect(createLinkedAsset('https://', false).fileName).toBe('https://');
+      expect(createLinkedAsset('https://example.com/').fileName).toBe('https://example.com/');
+      expect(createLinkedAsset('https://').fileName).toBe('https://');
     });
   });
 
@@ -220,5 +222,20 @@ describe('assets/external/linked', () => {
 
       expect(checkExternalAssetsAvailability).toHaveBeenCalledWith(assets);
     });
+  });
+});
+
+describe('collectLinkedAssets() with a YouTube video', () => {
+  it('leaves out a YouTube video in a Video field only', () => {
+    const url = 'https://youtu.be/dQw4w9WgXcQ';
+    const entry = /** @type {any} */ ({ locales: { en: { content: { video: url } } } });
+
+    vi.mocked(getAssociatedCollections).mockReturnValue([/** @type {any} */ ({ name: 'posts' })]);
+    vi.mocked(getCollectionFilesByEntry).mockReturnValue([]);
+    vi.mocked(getField).mockReturnValue({ name: 'video', widget: 'video' });
+    expect(collectLinkedAssets([entry])).toEqual([]);
+
+    vi.mocked(getField).mockReturnValue({ name: 'video', widget: 'file' });
+    expect(collectLinkedAssets([entry])).toHaveLength(1);
   });
 });

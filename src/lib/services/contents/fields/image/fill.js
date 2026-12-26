@@ -75,25 +75,41 @@ export const removeImageProperties = (target) => {
 };
 
 /**
- * Get the text a property is filled in with from the metadata of an image.
- * @param {string} property Property name.
- * @param {AssetMetadata | undefined} metadata Metadata.
- * @param {InternalLocaleCode} locale Locale.
- * @returns {string} Text. Empty if there’s none.
+ * Properties holding text that can come with an image or a video.
  */
-const getMetadataText = (property, metadata, locale) =>
-  (property === 'credit'
-    ? metadata?.credit
-    : getAltTextForLocale(property === 'alt' ? metadata?.alt : metadata?.description, locale)) ??
-  '';
+const FILLED_TEXT_PROPERTY_NAMES = ['alt', 'title', 'description', 'credit'];
 
 /**
- * Fill in the properties of an image that has just been selected. Those telling about the file
- * itself, like the size and the focal point, always follow the new image, or are cleared if
- * they’re unknown. A text taken from the metadata replaces an empty one, or the one taken from the
- * previous image, but never one the user has written. With an image shared by the locales, the text
- * is filled in for each of them. A property that can’t be edited in the locale, as it’s not
- * localized or follows the default locale, is left alone.
+ * Get the text a property is filled in with.
+ * @param {string} property Property name: one of {@link FILLED_TEXT_PROPERTY_NAMES}.
+ * @param {InternalLocaleCode} locale Locale.
+ * @param {object} source What the image or video comes with.
+ * @param {AssetMetadata} [source.metadata] Metadata.
+ * @param {string} [source.credit] Credit of a stock photo.
+ * @param {string} [source.title] Title of a YouTube video.
+ * @returns {string} Text. Empty if there’s none.
+ */
+const getFilledText = (property, locale, { metadata, credit, title }) => {
+  if (property === 'title') {
+    return title || '';
+  }
+
+  if (property === 'credit') {
+    return metadata?.credit || credit || '';
+  }
+
+  return (
+    getAltTextForLocale(property === 'alt' ? metadata?.alt : metadata?.description, locale) ?? ''
+  );
+};
+
+/**
+ * Fill in the properties of an image or a video that has just been selected. Those telling about
+ * the file itself, like the size and the focal point, always follow the new image, or are cleared
+ * if they’re unknown. A text taken from the metadata, or the title of a YouTube video, replaces an
+ * empty one, or the one taken from the previous image, but never one the user has written. With an
+ * image shared by the locales, the text is filled in for each of them. A property that can’t be
+ * edited in the locale, as it’s not localized or follows the default locale, is left alone.
  * @param {ImageTarget} target Target, holding the new image by now.
  * @param {ImageInfo} info Result of {@link getImageInfo}.
  * @returns {boolean} Whether the credit of the new image, if any, is now one of its properties, so
@@ -101,7 +117,8 @@ const getMetadataText = (property, metadata, locale) =>
  */
 export const fillImageProperties = (target, info) => {
   const { draft, locale, valueStoreKey, keyPath } = target;
-  const { metadata, previousMetadata, previousCredit, credit } = info;
+  const { metadata, previousMetadata, previousCredit, previousTitle } = info;
+  const previous = { metadata: previousMetadata, credit: previousCredit, title: previousTitle };
   const valueStore = draft[valueStoreKey];
   const inEditorComponent = valueStoreKey === 'extraValues';
   const otherLocales = getAffectedLocales(target, 'fill');
@@ -181,22 +198,17 @@ export const fillImageProperties = (target, info) => {
       setValue(focus ? { ...focus } : null);
     }
 
-    if (property === 'alt' || property === 'description' || property === 'credit') {
-      const isCredit = property === 'credit';
-
+    if (property && FILLED_TEXT_PROPERTY_NAMES.includes(property)) {
       locales.forEach((code) => {
         const currentText = valueStore[code][propertyKeyPath] || '';
-
-        const previousText =
-          getMetadataText(property, previousMetadata, code) || (isCredit && previousCredit) || '';
-
-        const text = getMetadataText(property, metadata, code) || (isCredit && credit) || '';
+        const previousText = getFilledText(property, code, previous);
+        const text = getFilledText(property, code, info);
 
         if ((!currentText || currentText === previousText) && currentText !== text) {
           setValue(text, [code]);
         }
 
-        if (isCredit && code === locale) {
+        if (property === 'credit' && code === locale) {
           creditFilled = valueStore[code][propertyKeyPath] === text;
         }
       });

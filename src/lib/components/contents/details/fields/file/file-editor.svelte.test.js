@@ -1276,4 +1276,40 @@ describe('FileEditor', () => {
     await expect.poll(() => draft.currentValues._default['images.3']).toMatch(/^blob:/);
     expect(draft.currentValues._default['images.0']).toBe('/static/uploads/a.png');
   });
+
+  describe('Video field', () => {
+    test('takes a dropped video, and labels the field for videos', async () => {
+      const { props, container } = await renderEditor({ widget: 'video' }, '');
+      const file = new File(['video'], 'clip.mp4', { type: 'video/mp4' });
+
+      // There’s no video to paste from the clipboard
+      expect(page.getByRole('button', { name: /Paste/ }).elements()).toHaveLength(0);
+      /** @type {HTMLElement} */ (container.querySelector('.drop-target')).dispatchEvent(
+        createFileDropEvent([file]),
+      );
+
+      await expect.poll(() => props.currentValue).toMatch(/^blob:/);
+      await expect.element(page.getByRole('button', { name: 'Replace Video' })).toBeVisible();
+      await expect.element(page.getByRole('button', { name: 'Remove Video' })).toBeVisible();
+    });
+
+    test('opens the dialog for videos only', async () => {
+      await renderEditor({ widget: 'video' }, '');
+      await page.getByRole('button', { name: 'Browse' }).click();
+
+      const dialog = page.getByRole('dialog', { name: 'Select Video' });
+
+      await expect.element(dialog).toBeInTheDocument();
+      await expect
+        .element(dialog.getByRole('searchbox', { name: 'Search for Videos' }))
+        .toBeVisible();
+      // The image in the folder isn’t offered
+      expect(document.querySelectorAll('#select-assets-grid [role="option"]')).toHaveLength(0);
+      await dialog
+        .getByRole('radio', { name: 'Enter URL' })
+        .or(dialog.getByRole('option', { name: 'Enter URL' }))
+        .click();
+      await expect.element(dialog.getByText('Enter URL of the video:')).toBeVisible();
+    });
+  });
 });

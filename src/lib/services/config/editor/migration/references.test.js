@@ -197,6 +197,7 @@ describe('updateFieldReferences()', () => {
             field: { name: 'item', widget: 'object', fields: [{ name: 'label' }] },
           },
           { name: 'cover', widget: 'image' },
+          { name: 'clip', widget: 'video' },
         ],
         {
           sortable_fields: [
@@ -208,12 +209,13 @@ describe('updateFieldReferences()', () => {
             'tags.*.label',
             'tags.item.label',
             'cover.alt',
+            'clip.title',
           ],
         },
       ),
       (edited) => {
         const { fields } = edited.collections[0];
-        const [author, note, meta, blocks, tags, cover] = fields;
+        const [author, note, meta, blocks, tags, cover, clip] = fields;
 
         author.name = 'writer';
         author.fields[0].name = 'fullName';
@@ -225,6 +227,7 @@ describe('updateFieldReferences()', () => {
         tags.name = 'labels';
         tags.field.fields[0].name = 'text';
         cover.name = 'photo';
+        clip.name = 'movie';
       },
     );
 
@@ -237,6 +240,7 @@ describe('updateFieldReferences()', () => {
       'labels.*.text',
       'labels.item.text',
       'photo.alt',
+      'movie.title',
     ]);
   });
 

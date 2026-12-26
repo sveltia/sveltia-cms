@@ -134,6 +134,8 @@ export const getFirstDefaultLibraryName = ({
  * @param {string[]} [args.preferredLibraryNames] Names of the media libraries marked with the
  * `default` option, in order of precedence. The default library, `default`, stands for the first
  * repository folder offered.
+ * @param {string} [args.fallbackLibraryName] Location selected if none of the above is offered,
+ * e.g. `youtube`.
  * @returns {string} Library name. Empty if no location is offered, which is the case when a folder
  * is to be selected but the field has no folder that can be browsed.
  */
@@ -145,6 +147,7 @@ export const getInitialLibraryName = ({
   cloudServiceEntries,
   externalServiceEntries,
   preferredLibraryNames = [],
+  fallbackLibraryName = '',
 }) => {
   const firstDefaultLibraryName = getFirstDefaultLibraryName({
     assetLibraryFolderMap,
@@ -171,7 +174,7 @@ export const getInitialLibraryName = ({
 
   // A cloud storage service can take the files to be uploaded
   const [serviceId] = (hasPendingFiles ? cloudServiceEntries[0] : undefined) ??
-    externalServiceEntries[0] ?? [''];
+    externalServiceEntries[0] ?? [fallbackLibraryName];
 
   return serviceId;
 };
@@ -235,26 +238,46 @@ export const getNewFileLocationName = ({
  * @param {boolean} args.selectFolder Whether a folder is to be selected instead of files. A folder
  * can only be picked from the repository, so no provider is offered then.
  * @param {boolean} args.isDefaultLibraryEnabled Whether the default media library is enabled.
+ * @param {MediaLibraryAssetKind} [args.kind] Kind of files to be selected. A provider without that
+ * kind of files isn’t offered. Any provider is offered for a File field, which takes any file.
  * @returns {[string, MediaLibraryService][]} Provider entries.
  */
 export const getStockAssetProviderEntries = ({
   fieldConfig,
   selectFolder,
   isDefaultLibraryEnabled,
+  kind,
 }) => {
   if (selectFolder) {
     return [];
   }
 
-  const { providers = [] } = getStockAssetMediaLibraryOptions({ fieldConfig });
+  const { providers = [], video_output: videoOutput } = getStockAssetMediaLibraryOptions({
+    fieldConfig,
+  });
+
+  // Whether the files are linked rather than downloaded into the repository
+  const linked = kind === 'video' && videoOutput === 'url';
 
   return Object.entries(allStockAssetProviders)
     .filter(
-      ([serviceId, { hotlinking }]) =>
+      ([serviceId, { hotlinking, kinds = ['image'] }]) =>
         providers.includes(/** @type {StockAssetProviderName} */ (serviceId)) &&
+        (!kind || kinds.includes(kind)) &&
         // When hotlinking is not required, files are downloaded and then uploaded to the
         // repository, so the default library has to be configured.
-        (hotlinking || isDefaultLibraryEnabled),
+        (hotlinking || linked || isDefaultLibraryEnabled),
+    )
+    .map(
+      /**
+       * Note that only videos are offered by the provider, to label the group of locations.
+       * @param {[string, MediaLibraryService]} entry Provider entry.
+       * @returns {[string, MediaLibraryService]} Entry.
+       */
+      ([serviceId, service]) => [
+        serviceId,
+        kind === 'video' ? { ...service, offeredKind: 'video' } : service,
+      ],
     )
     .sort(sortServicesByName);
 };
@@ -273,6 +296,7 @@ export const getStockAssetProviderEntries = ({
  * only be picked from the repository.
  * @property {boolean} hasPendingFiles Whether files dropped on the field are waiting to be
  * uploaded to a cloud storage service.
+ * @property {boolean} [youtube] Whether YouTube is offered.
  */
 
 /**
@@ -326,6 +350,7 @@ export const createLocations = (getOptions) => {
     kind,
     selectFolder,
     hasPendingFiles,
+    youtube,
   } = $derived(getOptions());
 
   const repositoryEnabled = $derived(
@@ -340,6 +365,7 @@ export const createLocations = (getOptions) => {
       fieldConfig,
       selectFolder,
       isDefaultLibraryEnabled: repositoryEnabled,
+      kind,
     }),
   );
 
@@ -359,6 +385,7 @@ export const createLocations = (getOptions) => {
       cloudServiceEntries,
       externalServiceEntries,
       preferredLibraryNames: preferredNames,
+      fallbackLibraryName: youtube ? 'youtube' : '',
     }),
   );
 

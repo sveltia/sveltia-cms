@@ -1043,6 +1043,7 @@ asset_location:
   repository: あなたのサイト
   external: 外部の場所
   stock_photos: ストックフォト
+  stock_videos: ストック動画
   # Ways to create an image, such as a QR code
   new_image: 新しい画像
 
@@ -1479,6 +1480,9 @@ copy_options: コピーオプション
 edit_asset: アセットを編集
 # {$name} is the selected asset name
 edit_x: '{$name} を編集'
+# {$name} is the description of a stock video, which can be played in the Select Video dialog
+play_x: '{$name} を再生'
+stop_x: '{$name} を停止'
 
 # Shown when the Asset Library’s dialogs, e.g. to select or upload assets, can’t be loaded
 asset_tools_load_failed: アセットツールを読み込めませんでした。もう一度お試しください。
@@ -1594,8 +1598,10 @@ replace_x: '{$name} を差し替え'
 # File/Image field: labels of the Replace and Remove buttons
 replace_file: ファイルを差し替え
 replace_image: 画像を差し替え
+replace_video: 動画を差し替え
 remove_file: ファイルを削除
 remove_image: 画像を削除
+remove_video: 動画を削除
 
 # File selection prompts: drop zones and file pickers
 # Browse prompt shown when drag-and-drop is unavailable on desktop and pointer devices
@@ -2849,11 +2855,13 @@ assets_dialog:
   title:
     file: ファイルを選択
     image: 画像を選択
+    video: 動画を選択
     folder: フォルダーを選択
 
   # Search input labels
   search_for_file: ファイルを検索
   search_for_image: 画像を検索
+  search_for_video: 動画を検索
 
   # Locations panel aria-label
   locations: 場所
@@ -2882,15 +2890,52 @@ assets_dialog:
     invalid_key: あなたの API キーは正しくないか期限切れです。確認の上、再度お試しください。
     search_fetch_failed: アセットを検索中に問題が発生しました。後で再度お試しください。
     image_fetch_failed: 選択されたアセットをダウンロード中に問題が発生しました。後で再度お試しください。
+    video_fetch_failed: 選択された動画をダウンロード中に問題が発生しました。後で再度お試しください。
+    video_too_large: この動画にはファイルサイズ上限 {$size} に収まるバージョンがありません。
+    video_play_failed: 動画を再生できませんでした。選択することは可能です。
+
+  # YouTube panel of a Video field. Don’t localize “YouTube”
+  youtube:
+    enter_link: 'YouTube のリンクまたは動画 ID を貼り付けてください:'
+    # Status of the pasted value
+    checking: 動画を確認しています…
+    invalid: YouTube の動画のリンクまたは ID ではありません。
+    ready: 動画を選択しました。
+    unverified: 動画を確認できませんでした。ネットワークの問題が原因と考えられます。このまま挿入することもできます。
+    unavailable: この動画は存在しないか、非公開か、埋め込みできません。
+    # YouTube search, with the user’s own YouTube Data API key
+    search_heading: YouTube を検索
+    search_query: 検索キーワード
+    search: 検索
+    no_api_key: 動画を検索するには YouTube Data API キーを入力してください。
+    get_api_key: API キーを取得
+    results: YouTube の検索結果
+    no_results: 動画が見つかりません。
+    load_more: さらに読み込む
+    terms: YouTube 利用規約
+    privacy: Google プライバシー ポリシー
+    error_invalid_key: YouTube が API キーを拒否しました。キーが正しいか、キーの制限でこのサイトが許可されているか確認してください。
+    error_quota: API キーの 1 日の検索割り当てを使い切りました。明日もう一度試すか、代わりにリンクを貼り付けてください。
+    error_not_enabled: API キーのプロジェクトで YouTube Data API が有効になっていません。
+    error_network: YouTube に接続できませんでした。接続を確認してもう一度お試しください。
+    error_failed: 検索に失敗しました。後でもう一度お試しください。
 
   # Stock photo panels
   available_images: 利用可能な画像
+  available_videos: 利用可能な動画
   available_files: 利用可能なファイル
+
+  # Stock videos
+  downloading_video: 動画をダウンロード中…
+  video: 動画
+  # {$duration} is the length of a video, like 0:24
+  video_duration: 動画、{$duration}
 
   # URL entry option
   enter_url: URL を入力
   enter_file_url: 'ファイルの URL を入力:'
   enter_image_url: '画像の URL を入力:'
+  enter_video_url: '動画の URL を入力:'
   # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
   retrieve_url: 可能なら取得
   retrieving_url: 取得中…
@@ -2898,6 +2943,7 @@ assets_dialog:
     network: ファイルを取得できませんでした。サーバーが許可していない可能性があります。URL をそのまま挿入するか、ファイルをダウンロードしてアップロードしてください。
     http: サーバーがエラーを返しました。URL を確認して再試行するか、URL をそのまま挿入してください。
     image_type: URL が画像を指していません。
+    video_type: URL が動画を指していません。
     file_type: URL がファイルではなくウェブページを指しています。
     size: ファイルがサイズ制限を超えています。
     timeout: サーバーの応答に時間がかかりすぎました。後で再試行するか、URL をそのまま挿入してください。
@@ -2917,6 +2963,7 @@ assets_dialog:
   # Photo credit dialog (stock photos)
   photo_credit:
     title: 写真クレジット
+    video_title: 動画クレジット
     description: '可能であれば以下のクレジットを使ってください:'
     # {$field} is the label of the Markdown field the credit is added to
     insert_to_field: '{$field} に挿入'
@@ -2979,6 +3026,8 @@ image_properties:
   credit: クレジット
   width: 幅
   height: 高さ
+  # Length of a video in whole seconds
+  duration: 長さ（秒）
   # Focal point of an image: the part kept in view when the image is cropped
   focus: フォーカルポイント
   # When the photo was taken
@@ -3457,6 +3506,8 @@ config:
     object_field_no_subfields: Object フィールドの `fields` または `types` オプションには少なくとも 1 つの項目が必要です。
     # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
     image_unknown_property: '`{$option}` オプションに `{$name}` という名前の項目がありますが、これは画像のプロパティではありません。どのプロパティを保持するかを示す `property` オプションを項目に追加してください。'
+    # {$option} is `fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    video_unknown_property: '`{$option}` オプションに `{$name}` という名前の項目がありますが、これは動画のプロパティではありません。どのプロパティを保持するかを示す `property` オプションを項目に追加してください。'
     # {$option} is `fields` or `image_fields`; {$name} is the property name
     image_duplicate_property: '`{$option}` オプションに `{$name}` プロパティを複数含めることはできません。'
     # {$option} is `fields` or `image_fields`; Don’t localize `src`
@@ -4287,6 +4338,8 @@ prefs:
       # Photo credit attribution
       # {$service} is the stock photo service name
       credit: '写真提供: {$service}'
+      # {$service} is the stock video service name
+      video_credit: '動画提供: {$service}'
       no_services: 利用可能な <a>無料画像素材サービス</a> はありません。
     cloud_storage:
       api_keys:
@@ -4296,6 +4349,13 @@ prefs:
       # {$service} is the cloud storage service name
       field_label: '{$service} API キー'
       no_services: 利用可能な <a>クラウドストレージサービス</a> はありません。
+    # YouTube search. Don’t localize “YouTube”
+    youtube:
+      api_keys:
+        title: YouTube API キー
+        description: <a>YouTube 検索</a> の API キーを管理します。
+      # API key input label. {$service} is “YouTube”
+      field_label: '{$service} API キー'
 
   # AI panel
   ai:

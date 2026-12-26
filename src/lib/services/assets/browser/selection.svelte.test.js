@@ -181,3 +181,30 @@ describe('getLocationResources()', () => {
     ).toEqual([]);
   });
 });
+
+describe('getInsertedResources() with a YouTube link', () => {
+  const link = 'https://youtu.be/dQw4w9WgXcQ?t=90';
+
+  test('converts it to the format', () => {
+    const [result] = getInsertedResources({
+      resources: [{ url: link }],
+      targetFolderPath: undefined,
+      youtubeFormat: 'id',
+    });
+
+    expect(result).toEqual({ url: 'dQw4w9WgXcQ' });
+  });
+
+  test('leaves it as typed without a format, and other URLs alone', () => {
+    expect(
+      getInsertedResources({ resources: [{ url: link }], targetFolderPath: undefined }),
+    ).toEqual([{ url: link }]);
+    expect(
+      getInsertedResources({
+        resources: [{ url: 'https://example.com/a.mp4' }],
+        targetFolderPath: undefined,
+        youtubeFormat: 'id',
+      }),
+    ).toEqual([{ url: 'https://example.com/a.mp4' }]);
+  });
+});

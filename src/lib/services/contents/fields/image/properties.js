@@ -3,8 +3,15 @@
  * ExpandedImageField,
  * ImagePropertyField,
  * ImagePropertyFieldProps,
+ * MediaPropertyName,
  * } from '$lib/types/private';
- * @import { FieldKeyPath, ImagePropertyName, RichTextImagePropertyName } from '$lib/types/public';
+ * @import {
+ * Field,
+ * FieldKeyPath,
+ * ImagePropertyName,
+ * RichTextImagePropertyName,
+ * VideoPropertyName,
+ * } from '$lib/types/public';
  */
 
 /**
@@ -28,6 +35,22 @@ export const IMAGE_PROPERTY_NAMES = [
 ];
 
 /**
+ * Properties a Video field can hold with the `fields` option. The order is that of the
+ * documentation.
+ * @type {VideoPropertyName[]}
+ */
+export const VIDEO_PROPERTY_NAMES = [
+  'src',
+  'title',
+  'caption',
+  'description',
+  'credit',
+  'width',
+  'height',
+  'duration',
+];
+
+/**
  * Properties the built-in image component can hold with the `image_fields` option of the RichText
  * and Markdown fields.
  * @type {RichTextImagePropertyName[]}
@@ -43,22 +66,34 @@ export const IMAGE_TEXT_PROPERTY_NAMES = ['alt', 'title', 'caption', 'descriptio
 
 /**
  * Properties read from the Exif data of the image file.
- * @type {ImagePropertyName[]}
+ * @type {MediaPropertyName[]}
  */
 export const EXIF_IMAGE_PROPERTY_NAMES = ['created_date', 'latitude', 'longitude'];
 
 /**
- * Properties telling about the image file itself, which are read from it.
- * @type {ImagePropertyName[]}
+ * Properties telling about the image or video file itself, which are read from it.
+ * @type {MediaPropertyName[]}
  */
-export const FILE_IMAGE_PROPERTY_NAMES = ['width', 'height', ...EXIF_IMAGE_PROPERTY_NAMES];
+export const FILE_IMAGE_PROPERTY_NAMES = [
+  'width',
+  'height',
+  'duration',
+  ...EXIF_IMAGE_PROPERTY_NAMES,
+];
 
 /**
  * Properties that are `null` if they’re empty, as they hold a number or an object. The others hold
  * a string.
- * @type {ImagePropertyName[]}
+ * @type {MediaPropertyName[]}
  */
-const NULLABLE_IMAGE_PROPERTY_NAMES = ['width', 'height', 'focus', 'latitude', 'longitude'];
+const NULLABLE_IMAGE_PROPERTY_NAMES = [
+  'width',
+  'height',
+  'duration',
+  'focus',
+  'latitude',
+  'longitude',
+];
 
 /**
  * Properties an AI model can generate with the `use_ai` option.
@@ -67,24 +102,24 @@ const NULLABLE_IMAGE_PROPERTY_NAMES = ['width', 'height', 'focus', 'latitude', '
 export const AI_IMAGE_PROPERTY_NAMES = ['alt', 'description', 'focus'];
 
 /**
- * Check whether the given value is the name of an image property.
- * @param {unknown} name Value.
- * @returns {name is ImagePropertyName} Result.
+ * Get the properties a field can hold with the `fields` option.
+ * @param {string} fieldType Field type: `image` or `video`.
+ * @returns {MediaPropertyName[]} Property names.
  */
-export const isImagePropertyName = (name) =>
-  /** @type {unknown[]} */ (IMAGE_PROPERTY_NAMES).includes(name);
+export const getMediaPropertyNames = (fieldType) =>
+  fieldType === 'video' ? VIDEO_PROPERTY_NAMES : IMAGE_PROPERTY_NAMES;
 
 /**
  * Get the property the given subfield of an expanded Image field holds. See `expandImageField()` in
  * `services/config/image-fields.js`.
  * @param {Record<string, any> | undefined} fieldConfig Field configuration.
- * @returns {ImagePropertyName | undefined} Property name, or `undefined` for any other field.
+ * @returns {MediaPropertyName | undefined} Property name, or `undefined` for any other field.
  */
 export const getImageProperty = (fieldConfig) => fieldConfig?._imageProperty;
 
 /**
  * Get the value a property has if it’s empty.
- * @param {RichTextImagePropertyName} property Property name.
+ * @param {MediaPropertyName | RichTextImagePropertyName} property Property name.
  * @returns {null | ''} Value.
  */
 export const getEmptyImagePropertyValue = (property) =>
@@ -103,12 +138,33 @@ export const isGeneratedImageProperty = (fieldConfig) =>
   );
 
 /**
- * Check whether the given field is an Image field with the `fields` option, expanded into an Object
- * field, or a List field if it takes multiple images.
+ * Check whether the given field is an Image or Video field with the `fields` option, expanded into
+ * an Object field, or a List field if it takes multiple files.
  * @param {Record<string, any> | undefined} fieldConfig Field configuration.
  * @returns {fieldConfig is ExpandedImageField} Result.
  */
 export const isExpandedImageField = (fieldConfig) => !!fieldConfig?._imageFields;
+
+/**
+ * Get the subfield holding the source of an image or a video.
+ * @param {Field[]} fields Subfields of an expanded Image or Video field, or fields of the built-in
+ * image component.
+ * @returns {ImagePropertyField | undefined} Subfield. It’s always there in an expanded field.
+ */
+export const getImageSrcField = (fields) =>
+  /** @type {ImagePropertyField | undefined} */ (
+    fields.find((field) => getImageProperty(field) === 'src')
+  );
+
+/**
+ * Get the type an expanded field had before, which its source still has.
+ * @param {ExpandedImageField} fieldConfig Field configuration.
+ * @returns {'image' | 'video'} Field type.
+ */
+export const getExpandedFieldType = ({ fields }) =>
+  /** @type {ImagePropertyField} */ (getImageSrcField(fields)).widget === 'video'
+    ? 'video'
+    : 'image';
 
 /**
  * Get the part of a key path shared by the properties of the same image.

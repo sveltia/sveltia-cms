@@ -120,3 +120,44 @@ describe('getThumbnailSource', () => {
     );
   });
 });
+
+describe('a Video field with a URL', () => {
+  const fieldConfig = { widget: 'video' };
+  const value = 'https://example.com/watch/123';
+
+  test('should not look the URL up among the assets', () => {
+    getSource(value, { fieldConfig });
+
+    expect(getAssetByPath).not.toHaveBeenCalled();
+  });
+
+  test('should show a URL without an extension as a video', async () => {
+    expect(
+      await getThumbnailSource({
+        source: undefined,
+        urlArgs: /** @type {any} */ ({
+          value,
+          fieldConfig,
+          collectionName: 'posts',
+        }),
+      }),
+    ).toEqual({ kind: 'video', src: value });
+  });
+});
+
+describe('getThumbnailSource with a YouTube video', () => {
+  test('takes the thumbnail image', async () => {
+    const source = { url: 'https://youtu.be/dQw4w9WgXcQ', youtube: { id: 'dQw4w9WgXcQ' } };
+
+    const urlArgs = {
+      value: 'https://youtu.be/dQw4w9WgXcQ',
+      collectionName: 'posts',
+      fieldConfig: /** @type {any} */ ({ name: 'a', widget: 'video' }),
+    };
+
+    await expect(getThumbnailSource({ source, urlArgs })).resolves.toEqual({
+      kind: 'image',
+      src: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
+    });
+  });
+});

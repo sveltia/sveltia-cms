@@ -25,6 +25,7 @@ const STRING_FIELD_TYPES = [
   'string',
   'text',
   'uuid',
+  'video',
 ];
 
 /**

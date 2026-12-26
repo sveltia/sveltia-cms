@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getMediaKind } from '$lib/services/assets/kinds';
-import { getMediaFieldURL } from '$lib/services/assets/media-field';
+import { getMediaFieldSource, getMediaFieldURL } from '$lib/services/assets/media-field';
 
 import { getMediaFieldPreview } from './preview';
 
@@ -9,6 +9,7 @@ vi.mock('$lib/services/assets/kinds', () => ({
   getMediaKind: vi.fn(),
 }));
 vi.mock('$lib/services/assets/media-field', () => ({
+  getMediaFieldSource: vi.fn(),
   getMediaFieldURL: vi.fn(),
 }));
 
@@ -62,6 +63,43 @@ describe('contents/fields/file/preview', () => {
 
       expect(result).toEqual({ kind: undefined, src: undefined });
       expect(getMediaFieldURL).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe('contents/fields/file/preview with a YouTube video', () => {
+  const urlArgs = {
+    value: 'dQw4w9WgXcQ',
+    kind: /** @type {const} */ ('video'),
+    collectionName: 'posts',
+    fieldConfig: /** @type {any} */ ({ name: 'video', widget: 'video' }),
+  };
+
+  beforeEach(() => {
+    vi.mocked(getMediaFieldSource).mockReturnValue({
+      url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      youtube: { id: 'dQw4w9WgXcQ' },
+    });
+  });
+
+  it('should preview the thumbnail image, never the link as a video', async () => {
+    await expect(getMediaFieldPreview({ ...urlArgs, thumbnail: true })).resolves.toEqual({
+      kind: 'image',
+      src: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
+    });
+    await expect(getMediaFieldPreview(urlArgs)).resolves.toEqual({
+      kind: undefined,
+      src: undefined,
+    });
+  });
+
+  it('should preview a video file of a Video field as a video', async () => {
+    vi.mocked(getMediaFieldSource).mockReturnValue(undefined);
+    vi.mocked(getMediaFieldURL).mockResolvedValue('blob:http://localhost/2');
+
+    await expect(getMediaFieldPreview(urlArgs)).resolves.toEqual({
+      kind: 'video',
+      src: 'blob:http://localhost/2',
     });
   });
 });

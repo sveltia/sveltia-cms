@@ -51,9 +51,10 @@ export const getStockAssetMediaLibraryOptions = ({ fieldConfig } = {}) => {
     Object.keys(allStockAssetProviders)
   );
 
-  const { providers } = options;
+  const { providers, video_output: videoOutput } = options;
 
   return {
     providers: Array.isArray(providers) ? providers : allProviderNames,
+    ...(videoOutput === 'url' && { video_output: videoOutput }),
   };
 };

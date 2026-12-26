@@ -5,11 +5,12 @@
 -->
 <script>
   import { _ } from '@sveltia/i18n';
-  import { EmptyState } from '@sveltia/ui';
+  import { Alert, EmptyState, Progressbar } from '@sveltia/ui';
   import { onDestroy, onMount } from 'svelte';
 
   import AssetPath from '$lib/components/assets/browser/asset-path.svelte';
   import PickerBreadcrumb from '$lib/components/assets/browser/picker-breadcrumb.svelte';
+  import PlayVideoButton from '$lib/components/assets/browser/play-video-button.svelte';
   import SimpleImageGridItem from '$lib/components/assets/browser/simple-image-grid-item.svelte';
   import SimpleImageGrid from '$lib/components/assets/browser/simple-image-grid.svelte';
   import SubfolderNameDialog from '$lib/components/assets/list/subfolder-name-dialog.svelte';
@@ -19,6 +20,7 @@
   import RejectedFilesAlertDialog from '$lib/components/assets/shared/rejected-files-alert-dialog.svelte';
   import PaneInfobar from '$lib/components/common/pane-infobar.svelte';
   import { getSelectionWithResource } from '$lib/services/assets/browser/selection.svelte';
+  import { createVideoDownloads } from '$lib/services/assets/browser/video-downloads.svelte';
   import { runAssetCommit } from '$lib/services/assets/data/commit';
   import { getFetchOptions, mergeUploadedExternalAssets } from '$lib/services/assets/external';
   import {
@@ -32,9 +34,12 @@
     getExternalFolderLabel,
     getExternalSubfolders,
   } from '$lib/services/assets/external/view';
+  import { formatSize } from '$lib/services/assets/file-size';
   import { getRelativePath, getTakenNames } from '$lib/services/assets/subfolders';
   import { selectAssetsView } from '$lib/services/contents/editor';
+  import { getVideoPreviewURL } from '$lib/services/integrations/media-libraries/stock/video';
   import { env } from '$lib/services/user/env.svelte';
+  import { formatShortDuration } from '$lib/services/utils/media/video';
   import { createLatestGuard } from '$lib/services/utils/scheduling';
   import { watch } from '$lib/services/utils/state.svelte';
 
@@ -52,7 +57,7 @@
 
   /**
    * @typedef {object} Props
-   * @property {MediaField} [fieldConfig] File/Image field configuration.
+   * @property {MediaField} [fieldConfig] File/Image/Video field configuration.
    * @property {EntryDraft | null} [draft] Draft of the entry the files are selected for, whose
    * values fill the `filename_template` option of an uploaded file.
    * @property {MediaLibraryAssetKind} [kind] Asset kind.
@@ -129,6 +134,22 @@
   let destroyed = false;
   /** @type {string | undefined} */
   let error = $state();
+  /**
+   * Downloads of the stock videos picked. Unlike {@link error}, their error is shown along with the
+   * list, so another one can be picked.
+   */
+  const videoDownloads = createVideoDownloads(() => ({
+    serviceId,
+    license: serviceProps.license,
+    fieldConfig,
+  }));
+  /**
+   * ID of the stock video being played in place of its poster image. Only one is played at a time.
+   * @type {string | undefined}
+   */
+  let playingId = $state();
+  /** Whether the last video couldn’t be played. */
+  let playbackFailed = $state(false);
   /** @type {RejectedFilesAlertDialog | undefined} */
   let rejectedFilesAlert = $state();
 
@@ -178,6 +199,9 @@
 
     listedAssets = null;
     error = undefined;
+    videoDownloads.clearError();
+    playingId = undefined;
+    playbackFailed = false;
     truncated = false;
 
     try {
@@ -214,10 +238,14 @@
    * also comes with its source, which is kept in the metadata of the file.
    * @param {ExternalAsset} asset Selected asset.
    * @returns {Promise<SelectedResource | undefined>} The selected resource with the file or URL.
-   * @todo Support video files.
    */
   const getResource = async (asset) => {
-    const { id, downloadURL: url, fileName, credit, pageURL } = asset;
+    const { id, downloadURL: url, fileName, credit, pageURL, renditions } = asset;
+
+    // Only stock videos have renditions
+    if (renditions) {
+      return videoDownloads.getResource(asset);
+    }
 
     if (hotlinking) {
       return { url, credit };
@@ -244,6 +272,21 @@
 
     return undefined;
   };
+
+  /**
+   * Play a stock video in the list, or stop it if it’s being played.
+   * @param {string} id Asset ID.
+   */
+  const togglePlayback = (id) => {
+    playingId = playingId === id ? undefined : id;
+    playbackFailed = false;
+  };
+
+  /**
+   * Whether a stock video is being downloaded, so the selection isn’t complete yet.
+   * @returns {boolean} Result.
+   */
+  export const isBusy = () => videoDownloads.busy;
 
   /**
    * Whether files can be uploaded, which takes a service that supports it and the credentials,
@@ -375,6 +418,7 @@
       // left in another folder, which the list box doesn’t deselect, and a pick still downloading
       [...requestedSelection.keys()].forEach((url) => {
         requestedSelection.set(url, false);
+        videoDownloads.abort(url);
       });
       // Drop the earlier pick right away, so it can’t be inserted while the new one is downloading
       selectedResources = [];
@@ -401,6 +445,7 @@
         });
       }
     } else {
+      videoDownloads.abort(downloadURL);
       selectedResources = selectedResources.filter((r) => r.url !== downloadURL);
     }
   };
@@ -420,6 +465,7 @@
 
   onDestroy(() => {
     destroyed = true;
+    videoDownloads.abortAll();
   });
 
   onMount(() => {
@@ -472,6 +518,27 @@
     </EmptyState>
   {:else}
     {@render breadcrumb()}
+    {#if videoDownloads.error}
+      <Alert status="error">
+        {_(`assets_dialog.error.${videoDownloads.error}`, {
+          values: { size: formatSize(videoDownloads.maxSize) },
+        })}
+      </Alert>
+    {/if}
+    {#if playbackFailed}
+      <Alert status="error">{_('assets_dialog.error.video_play_failed')}</Alert>
+    {/if}
+    {#if videoDownloads.busy}
+      <div role="status" class="download-status">
+        {_('assets_dialog.downloading_video')}
+        {#if videoDownloads.ratio !== undefined}
+          <Progressbar
+            now={Math.round(videoDownloads.ratio * 100)}
+            ariaLabel={_('assets_dialog.downloading_video')}
+          />
+        {/if}
+      </div>
+    {/if}
     {#if truncated}
       <PaneInfobar status="warning">
         {_('external_assets_truncated')}
@@ -491,33 +558,81 @@
         itemKey="id"
       >
         {#snippet renderItem(/** @type {ExternalAsset} */ asset)}
-          {const { id, previewURL, description, kind: _kind } = $derived(asset)}
-          <SimpleImageGridItem
-            value={id}
-            ariaLabel={description}
-            {viewType}
-            {multiple}
-            selected={isSelected(asset)}
-            onChange={({ detail: { selected } }) => {
-              onSelectionChange(asset, selected);
-            }}
-          >
-            <AssetPreview
-              kind={_kind}
-              src={previewURL}
-              alt={description}
-              variant="tile"
-              crossorigin="anonymous"
+          {const {
+            id,
+            previewURL,
+            description,
+            kind: _kind,
+            renditions,
+            duration,
+          } = $derived(asset)}
+          {const durationLabel = $derived(duration ? formatShortDuration(duration) : '')}
+          {const playing = $derived(playingId === id)}
+          {#snippet playButton()}
+            <PlayVideoButton
+              name={description}
+              {durationLabel}
+              {playing}
+              onToggle={() => {
+                togglePlayback(id);
+              }}
             />
-            {#if viewType === 'list' || (!env.isSmallScreen && !isStockAssets)}
-              <!-- The path is relative to the folder being browsed -->
-              <AssetPath
-                {...isStockAssets
-                  ? { caption: description }
-                  : { path: browsing ? getRelativePath(description, dirPath) : description }}
-              />
-            {/if}
-          </SimpleImageGridItem>
+          {/snippet}
+          <!-- The list box keeps a clicked option selected, so it’s made again once the download
+            fails, to be picked again -->
+          {#key videoDownloads.getFailureCount(asset.downloadURL)}
+            <SimpleImageGridItem
+              value={id}
+              ariaLabel={description}
+              description={renditions
+                ? durationLabel
+                  ? _('assets_dialog.video_duration', { values: { duration: durationLabel } })
+                  : _('assets_dialog.video')
+                : undefined}
+              {viewType}
+              {multiple}
+              selected={isSelected(asset)}
+              overlay={renditions ? playButton : undefined}
+              onChange={({ detail: { selected } }) => {
+                onSelectionChange(asset, selected);
+              }}
+            >
+              {#if renditions && playing}
+                <AssetPreview
+                  kind="video"
+                  src={getVideoPreviewURL(renditions)}
+                  variant="tile"
+                  dissolve={false}
+                  poster={previewURL}
+                  autoplay
+                  onended={() => {
+                    playingId = undefined;
+                  }}
+                  onError={() => {
+                    playingId = undefined;
+                    playbackFailed = true;
+                  }}
+                />
+              {:else}
+                <!-- A stock video is shown by its poster image until it’s played -->
+                <AssetPreview
+                  kind={renditions ? 'image' : _kind}
+                  src={previewURL}
+                  alt={description}
+                  variant="tile"
+                  crossorigin="anonymous"
+                />
+              {/if}
+              {#if viewType === 'list' || (!env.isSmallScreen && !isStockAssets)}
+                <!-- The path is relative to the folder being browsed -->
+                <AssetPath
+                  {...isStockAssets
+                    ? { caption: description }
+                    : { path: browsing ? getRelativePath(description, dirPath) : description }}
+                />
+              {/if}
+            </SimpleImageGridItem>
+          {/key}
         {/snippet}
       </SimpleImageGrid>
     </div>
@@ -563,5 +678,13 @@
   .grid-wrapper {
     overflow-y: auto;
     height: 100%;
+  }
+
+  .download-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 8px;
+    font-size: var(--sui-font-size-sm);
   }
 </style>

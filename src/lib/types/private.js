@@ -51,6 +51,8 @@
  * SeoPropertyName,
  * SeoPropertyOptions,
  * ViewComparisonOptions,
+ * VideoPropertyName,
+ * VideoPropertyOptions,
  * } from './public';
  */
 
@@ -859,14 +861,14 @@
 
 /**
  * Asset kind filter.
- * @typedef {'image'} MediaLibraryAssetKind
+ * @typedef {'image' | 'video'} MediaLibraryAssetKind
  */
 
 /**
  * Media library fetch options.
  * @typedef {object} MediaLibraryFetchOptions
  * @property {MediaLibraryAssetKind} [kind] Asset kind filter.
- * @property {MediaField} [fieldConfig] File/Image field configuration.
+ * @property {MediaField} [fieldConfig] File/Image/Video field configuration.
  * @property {string} apiKey API authentication key.
  * @property {string} [userName] User name for services that require user authentication, such as
  * cloud storage services.
@@ -895,6 +897,9 @@
  * used under, kept in the metadata of a file imported from it.
  * @property {boolean} showServiceLink Whether to show a link to the service in the media library.
  * @property {boolean} hotlinking Whether to hotlink files.
+ * @property {MediaLibraryAssetKind[]} [kinds] Kinds of files a stock asset provider has, so it’s
+ * only offered to a field taking one of them, or any file. Default: images only.
+ * @property {'video'} [offeredKind] Set on a stock asset provider offered for a Video field.
  * @property {'api_key' | 'none' | 'password' | 'widget'} authType Authentication type. `api_key`
  * means the service requires an API key (or API secret, depending on the service) for user
  * authentication. `none` means the service requires no authentication. `password` means the service
@@ -2218,10 +2223,15 @@
  */
 
 /**
+ * Property an Image or Video field can hold with the `fields` option.
+ * @typedef {ImagePropertyName | VideoPropertyName} MediaPropertyName
+ */
+
+/**
  * Internal options of a subfield holding a property of an image, added when an Image field with the
- * `fields` option is expanded with `expandImageField()`.
+ * `fields` option is expanded with `expandImageField()`. A Video field is expanded the same way.
  * @typedef {object} ImagePropertyFieldProps
- * @property {ImagePropertyName} _imageProperty Property the subfield holds.
+ * @property {MediaPropertyName} _imageProperty Property the subfield holds.
  * @property {string} _imageSrcName Name of the subfield holding the source of the same image.
  */
 
@@ -2234,13 +2244,13 @@
  * Internal options of an expanded Image field.
  * @typedef {object} ExpandedImageFieldProps
  * @property {ImagePropertyField[]} fields Subfields, including the one holding the source.
- * @property {(ImagePropertyName | ImagePropertyOptions)[]} _imageFields The `fields` option as
- * given by the user, which the configuration parser checks.
+ * @property {(MediaPropertyName | ImagePropertyOptions | VideoPropertyOptions)[]} _imageFields The
+ * `fields` option as given by the user, which the configuration parser checks.
  */
 
 /**
- * Image field with the `fields` option, expanded into an Object field, or a List field if it takes
- * multiple images.
+ * Image or Video field with the `fields` option, expanded into an Object field, or a List field if
+ * it takes multiple files.
  * @typedef {(ObjectFieldWithSubFields | ListFieldWithSubFields) & ExpandedImageFieldProps}
  * ExpandedImageField
  */
@@ -2467,6 +2477,19 @@
  * @property {AssetMetadataLicense} [license] License of this asset, for a stock asset service
  * whose assets are not all under the same one, like Wikimedia Commons. It takes precedence over
  * {@link MediaLibraryService.license}.
+ * @property {number} [duration] Duration of a stock video in seconds.
+ * @property {ExternalVideoRendition[]} [renditions] Files a stock video is offered in, best first,
+ * none larger than 1080p. Only stock videos have them, whose `previewURL` is a poster image.
+ */
+
+/**
+ * One of the files a stock video is offered in.
+ * @typedef {object} ExternalVideoRendition
+ * @property {string} url File URL.
+ * @property {number} width Frame width.
+ * @property {number} height Frame height.
+ * @property {'video/mp4' | 'video/webm'} type MIME type.
+ * @property {number} [size] File size in bytes, which may be an estimate. Unknown if omitted.
  */
 
 /**
@@ -2991,6 +3014,8 @@
  * @property {string} [url] Complete URL of a file on an external location, including a Cloudinary
  * asset referenced by its relative path.
  * @property {Asset} [asset] Asset in the repository. Exclusive with {@link MediaFieldSource.url}.
+ * @property {import('$lib/services/utils/media/video/youtube').YouTubeVideo} [youtube] YouTube
+ * video the value of a Video field refers to, with {@link MediaFieldSource.url} a link to it.
  */
 
 /**

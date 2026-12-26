@@ -517,3 +517,23 @@ describe('getDraftObjectThumbnail()', () => {
     ).toBeUndefined();
   });
 });
+
+describe('getObjectThumbnail() with a YouTube video', () => {
+  test('takes the thumbnail image', () => {
+    mockGetMediaFieldSource.mockReturnValue({
+      url: 'https://youtu.be/dQw4w9WgXcQ',
+      youtube: { id: 'dQw4w9WgXcQ' },
+    });
+
+    expect(
+      getObjectThumbnail({
+        thumbnailFieldName: 'image',
+        keyPath: 'hero',
+        typedKeyPath: 'hero',
+        valueMap: { 'hero.image': 'https://youtu.be/dQw4w9WgXcQ' },
+        collectionName: 'posts',
+        locale: 'en',
+      }),
+    ).toEqual({ url: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg' });
+  });
+});

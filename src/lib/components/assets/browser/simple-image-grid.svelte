@@ -20,7 +20,7 @@
    * @property {string} [gridId] The `id` attribute of the inner listbox.
    * @property {boolean} [multiple] Whether to allow selecting multiple assets.
    * @property {MediaLibraryAssetKind} [kind] Kind of the listed assets, which names the list:
-   * images, or files of any kind if `undefined`.
+   * images or videos, or files of any kind if `undefined`.
    * @property {AssetSubfolder[]} [subfolders] Subfolders of the folder being browsed, listed ahead
    * of the assets.
    * @property {(subfolder: AssetSubfolder) => void} [onOpenSubfolder] Called when a subfolder is
@@ -66,7 +66,7 @@
       id={gridId}
       class={viewType}
       {multiple}
-      ariaLabel={_(`assets_dialog.available_${kind === 'image' ? 'images' : 'files'}`)}
+      ariaLabel={_(`assets_dialog.available_${kind ?? 'file'}s`)}
     >
       <InfiniteScroll {items} {itemKey} {renderItem} />
     </Listbox>

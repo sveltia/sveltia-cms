@@ -126,7 +126,7 @@ describe('Widget components', () => {
   describe('editors', () => {
     test('should export all editor components', () => {
       expect(editors).toBeDefined();
-      expect(Object.keys(editors)).toHaveLength(19);
+      expect(Object.keys(editors)).toHaveLength(20);
     });
 
     test('should have boolean editor', () => {
@@ -211,7 +211,7 @@ describe('Widget components', () => {
   describe('previews', () => {
     test('should export all preview components', () => {
       expect(previews).toBeDefined();
-      expect(Object.keys(previews)).toHaveLength(19);
+      expect(Object.keys(previews)).toHaveLength(20);
     });
 
     test('should have boolean preview', () => {

@@ -2,11 +2,12 @@ import { describe, expect, test } from 'vitest';
 
 import {
   getEmptyImagePropertyValue,
+  getExpandedFieldType,
   getImageProperty,
   getImageSrcKeyPath,
+  getMediaPropertyNames,
   isExpandedImageField,
   isGeneratedImageProperty,
-  isImagePropertyName,
   isPropertyWithoutImage,
 } from './properties';
 
@@ -14,10 +15,24 @@ const alt = { name: 'alt', _imageProperty: 'alt', _imageSrcName: 'url' };
 const src = { name: 'url', _imageProperty: 'src', _imageSrcName: 'url' };
 
 describe('image properties', () => {
-  test('isImagePropertyName()', () => {
-    expect(isImagePropertyName('alt')).toBe(true);
-    expect(isImagePropertyName('url')).toBe(false);
-    expect(isImagePropertyName(undefined)).toBe(false);
+  test('getMediaPropertyNames()', () => {
+    expect(getMediaPropertyNames('image')).toEqual(expect.arrayContaining(['src', 'alt', 'focus']));
+    expect(getMediaPropertyNames('image')).not.toContain('duration');
+    expect(getMediaPropertyNames('video')).toContain('duration');
+    expect(getMediaPropertyNames('video')).not.toContain('alt');
+  });
+
+  test('getExpandedFieldType()', () => {
+    /**
+     * Get the type of a field.
+     * @param {string} widget Type of the source.
+     * @returns {string} Type.
+     */
+    const getType = (widget) =>
+      getExpandedFieldType(/** @type {any} */ ({ fields: [alt, { ...src, widget }] }));
+
+    expect(getType('image')).toBe('image');
+    expect(getType('video')).toBe('video');
   });
 
   test('getImageProperty()', () => {

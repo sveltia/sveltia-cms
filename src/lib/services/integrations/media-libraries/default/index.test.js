@@ -1146,21 +1146,27 @@ describe('integrations/media-libraries/default', () => {
   describe('getAcceptedFileTypes', () => {
     it('should prefer the configured types', () => {
       expect(
-        getAcceptedFileTypes({ accept: 'image/png', image: true, transformations: undefined }),
+        getAcceptedFileTypes({ accept: 'image/png', kind: 'image', transformations: undefined }),
       ).toBe('image/png');
     });
 
     it('should give the image types when images are picked', () => {
-      expect(getAcceptedFileTypes({ image: true, transformations: undefined })).toBe(
+      expect(getAcceptedFileTypes({ kind: 'image', transformations: undefined })).toBe(
         'image/jpeg,image/png,image/svg+xml',
       );
-      expect(getAcceptedFileTypes({ image: true, transformations: { heic: {} } })).toBe(
+      expect(getAcceptedFileTypes({ kind: 'image', transformations: { heic: {} } })).toBe(
         'image/jpeg,image/png,image/svg+xml,image/heic',
       );
     });
 
     it('should accept any file otherwise', () => {
-      expect(getAcceptedFileTypes({ image: false, transformations: undefined })).toBeUndefined();
+      expect(getAcceptedFileTypes({ transformations: undefined })).toBeUndefined();
+    });
+
+    it('should give the video types when videos are picked', () => {
+      expect(getAcceptedFileTypes({ kind: 'video', transformations: { heic: {} } })).toBe(
+        'video/mp4,video/webm,video/ogg,video/quicktime,video/x-m4v',
+      );
     });
   });
 

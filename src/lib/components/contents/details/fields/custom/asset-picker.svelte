@@ -80,7 +80,7 @@
   const accept = $derived(
     getAcceptedFileTypes({
       accept: options.accept,
-      image: kind === 'image',
+      kind,
       transformations: assetOptions?.libraryConfig.transformations,
     }),
   );

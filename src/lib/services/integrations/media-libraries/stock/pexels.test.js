@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { clearStockCache } from '$lib/services/integrations/media-libraries/stock/utils';
 
-import pexelsService, { getLocale, list, parseResults, search } from './pexels';
+import pexelsService, { getLocale, list, parseResults, parseVideoResults, search } from './pexels';
 
 const mockLocale = vi.hoisted(() => ({ current: 'en-US', set: vi.fn() }));
 
@@ -716,5 +716,91 @@ describe('integrations/media-libraries/stock/pexels', () => {
         expect(sleepMock).toHaveBeenCalledTimes(1); // Called between pages
       });
     });
+  });
+});
+
+describe('integrations/media-libraries/stock/pexels videos', () => {
+  // The API gives `null` dimensions for the HLS file
+  const video = /** @type {any} */ ({
+    id: 7,
+    url: 'https://www.pexels.com/video/a-cat-on-a-sofa-7/',
+    image: 'https://images.pexels.com/videos/7/poster.jpg',
+    duration: 14,
+    user: { name: 'Jane Doe', url: 'https://www.pexels.com/@jane' },
+    video_files: [
+      { quality: 'hls', file_type: 'video/mp4', width: null, height: null, link: 'https://x/a' },
+      { quality: 'sd', file_type: 'video/webm', width: 640, height: 360, link: 'https://x/b' },
+      { quality: 'uhd', file_type: 'video/mp4', width: 3840, height: 2160, link: 'https://x/c' },
+      {
+        quality: 'sd',
+        file_type: 'video/mp4',
+        width: 640,
+        height: 360,
+        size: 500,
+        link: 'https://x/d',
+      },
+      { quality: 'hd', file_type: 'video/mp4', width: 1920, height: 1080, link: 'https://x/e' },
+    ],
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    clearStockCache();
+    mockLocale.current = 'en-US';
+    vi.mocked(fetch).mockImplementation(async () => new Response('{"videos":[],"photos":[]}'));
+  });
+
+  it('parses videos into assets with their usable files', () => {
+    const [asset] = parseVideoResults([video]);
+
+    expect(asset).toMatchObject({
+      id: '7',
+      kind: 'video',
+      description: 'a cat on a sofa',
+      previewURL: video.image,
+      downloadURL: 'https://x/e',
+      fileName: 'pexels-jane-doe-7.mp4',
+      duration: 14,
+      pageURL: video.url,
+      credit: `<a href="${video.url}">Video by Jane Doe on Pexels</a>`,
+    });
+    expect(asset.renditions).toEqual([
+      { url: 'https://x/e', width: 1920, height: 1080, type: 'video/mp4' },
+      { url: 'https://x/d', width: 640, height: 360, type: 'video/mp4', size: 500 },
+    ]);
+  });
+
+  it('copes with missing fields', () => {
+    const [asset] = parseVideoResults([
+      { ...video, url: 'https://www.pexels.com/7', user: undefined, duration: undefined },
+    ]);
+
+    expect(asset.fileName).toBe('pexels-an-unknown-author-7.mp4');
+    expect(asset.credit).toContain('Video by an unknown author');
+    expect(
+      parseVideoResults([
+        {},
+        { ...video, video_files: undefined },
+        { ...video, image: undefined },
+        { ...video, url: undefined },
+      ]),
+    ).toEqual([]);
+  });
+
+  it('lists nature videos and searches videos for the video kind only', async () => {
+    const options = { apiKey: 'key', kind: /** @type {const} */ ('video') };
+
+    await list(options);
+    await search('cat', options);
+    await list({ apiKey: 'key' });
+
+    const [listed, searched, curated] = vi.mocked(fetch).mock.calls.map(([url]) => String(url));
+
+    expect(listed).toBe('https://api.pexels.com/v1/videos/search?per_page=80&query=nature');
+    expect(searched).toBe(
+      'https://api.pexels.com/v1/videos/search?per_page=80&query=cat&locale=en-US&page=1',
+    );
+    expect(curated).toContain('/v1/curated?');
+    expect(vi.mocked(fetch).mock.calls[0][1]).toEqual({ headers: { Authorization: 'key' } });
   });
 });

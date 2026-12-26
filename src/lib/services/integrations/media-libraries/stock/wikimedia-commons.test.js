@@ -5,7 +5,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { removeStockCredits } from '$lib/services/integrations/media-libraries/stock/credit';
 import { clearStockCache } from '$lib/services/integrations/media-libraries/stock/utils';
 
-import service, { getSearchTerms, list, parseResults, search } from './wikimedia-commons';
+import service, {
+  getSearchTerms,
+  list,
+  parseResults,
+  parseVideoResults,
+  search,
+} from './wikimedia-commons';
 
 vi.mock('@sveltia/i18n', () => ({ locale: { current: 'ja' } }));
 vi.mock('@sveltia/utils/misc', () => ({ sleep: vi.fn() }));
@@ -316,5 +322,136 @@ describe('integrations/media-libraries/stock/wikimedia-commons', () => {
       await expect(search('cat', /** @type {any} */ ({}))).resolves.toHaveLength(1);
       expect(fetch).toHaveBeenCalledTimes(2);
     });
+  });
+});
+
+describe('integrations/media-libraries/stock/wikimedia-commons videos', () => {
+  const base = 'https://upload.wikimedia.org/wikipedia/commons';
+  const transcoded = `${base}/transcoded/a/ae/Cat.webm/Cat.webm`;
+
+  const info = {
+    url: `${base}/a/ae/Cat.webm?utm_source=commons`,
+    thumburl: 'https://thumb.wikimedia.org/x/500px-Cat.webm.jpg?utm_source=commons',
+    descriptionurl: 'https://commons.wikimedia.org/wiki/File:Cat.webm',
+    size: 9000,
+    width: 1280,
+    height: 720,
+    duration: 16,
+    mime: 'video/webm',
+    derivatives: [
+      { src: `${transcoded}.480p.vp9.webm?utm_source=a`, width: 854, height: 480, bandwidth: 800 },
+      { src: `${transcoded}.360p.mpeg4.mov`, width: 640, height: 360, bandwidth: 900 },
+      { src: `${transcoded}.m3u8`, width: 640, height: 360, bandwidth: -1 },
+      { src: `${transcoded}.240p.vp9.webm`, width: 426, height: 240, bandwidth: -1 },
+      { src: `${transcoded}.2160p.vp9.webm`, width: 3840, height: 2160, bandwidth: 9 },
+      {},
+    ],
+    extmetadata: {
+      LicenseShortName: { value: 'CC BY 4.0' },
+      Artist: { value: '<a>Jane</a>' },
+      ImageDescription: { value: 'A <b>cat</b>' },
+    },
+  };
+
+  /**
+   * Parse a single video.
+   * @param {Record<string, any>} [override] File information to override.
+   * @returns {any} Asset.
+   */
+  const parse = (override = {}) =>
+    parseVideoResults({
+      query: {
+        pages: [
+          { pageid: 5, title: 'File:Cat.webm', index: 1, videoinfo: [{ ...info, ...override }] },
+        ],
+      },
+    })[0];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    clearStockCache();
+    global.fetch = vi.fn().mockImplementation(async () => new Response('{}'));
+  });
+
+  it('parses a video with its WebM files', () => {
+    const asset = parse();
+
+    expect(asset).toMatchObject({
+      id: '5',
+      kind: 'video',
+      description: 'A cat',
+      previewURL: 'https://thumb.wikimedia.org/x/500px-Cat.webm.jpg',
+      downloadURL: `${base}/a/ae/Cat.webm`,
+      fileName: 'Cat.webm',
+      duration: 16,
+      license: { name: 'CC BY 4.0', url: 'https://creativecommons.org/licenses/by/4.0/' },
+    });
+    expect(asset.credit).toContain('Video by Jane via ');
+    expect(
+      asset.renditions.map((/** @type {any} */ { url, size }) => [url.split('/').at(-1), size]),
+    ).toEqual([
+      ['Cat.webm', 9000],
+      ['Cat.webm.480p.vp9.webm', 1600],
+      ['Cat.webm.240p.vp9.webm', undefined],
+    ]);
+  });
+
+  it('never offers an Ogg original, nor one larger than 1080p', () => {
+    const ogg = parse({ mime: 'application/ogg', url: `${base}/a/ae/Cat.ogv` });
+
+    expect(ogg.downloadURL).toBe(`${transcoded}.480p.vp9.webm`);
+    expect(parse({ width: 3840, height: 2160 }).renditions).toHaveLength(2);
+    expect(parse({ url: undefined }).renditions).toHaveLength(2);
+    expect(parse({ url: `${base}/a/ae/Cat.ogg` }).renditions).toHaveLength(2);
+  });
+
+  it('leaves out videos that can’t be offered', () => {
+    expect(parse({ mime: 'application/ogg', derivatives: undefined })).toBeUndefined();
+    expect(parse({ thumburl: undefined })).toBeUndefined();
+    expect(parse({ descriptionurl: undefined })).toBeUndefined();
+    expect(parse({ extmetadata: undefined })).toBeUndefined();
+    expect(parse({ extmetadata: { LicenseShortName: { value: 'CC BY-SA 4.0' } } })).toBeUndefined();
+    expect(
+      parseVideoResults({ query: { pages: [{ pageid: 1, title: 'File:A.webm', index: 1 }] } }),
+    ).toEqual([]);
+    expect(parseVideoResults({})).toEqual([]);
+    expect(() => parseVideoResults({ error: { code: 'x', info: 'y' } })).toThrow('x: y');
+  });
+
+  it('falls back to the file name, and has no size without a duration', () => {
+    const asset = parse({
+      duration: undefined,
+      extmetadata: { LicenseShortName: { value: 'CC0' } },
+    });
+
+    expect(asset.description).toBe('Cat');
+    expect(asset).not.toHaveProperty('duration');
+    expect(asset.renditions[1]).not.toHaveProperty('size');
+  });
+
+  it('asks for video information only for the video kind', async () => {
+    const options = { apiKey: '', kind: /** @type {const} */ ('video') };
+
+    await list(options);
+    await search('cat', options);
+    await search('!!', options);
+
+    const [featured, searched, fallback] = vi
+      .mocked(fetch)
+      .mock.calls.map(([url]) => new URL(String(url)).searchParams);
+
+    expect(featured.get('prop')).toBe('videoinfo');
+    expect(featured.get('iiprop')).toBeNull();
+    expect(featured.get('viprop')).toBe('url|size|mime|extmetadata|derivatives');
+    expect(featured.get('viurlwidth')).toBe('500');
+    expect(featured.has('viextmetadatalanguage')).toBe(false);
+    expect(featured.get('gsrsearch')).toBe(
+      'incategory:"Featured media" filetype:video haslicense:unrestricted|attribution',
+    );
+    expect(searched.get('gsrsearch')).toBe(
+      'cat filetype:video haslicense:unrestricted|attribution',
+    );
+    // A query with nothing to search for lists the featured videos
+    expect(fallback.get('gsrsearch')).toBe(featured.get('gsrsearch'));
   });
 });

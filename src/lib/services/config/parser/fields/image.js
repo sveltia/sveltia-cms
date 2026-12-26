@@ -5,6 +5,7 @@ import { checkMultipleDefault } from '$lib/services/config/parser/utils/defaults
 import { addMessage } from '$lib/services/config/parser/utils/validator';
 import {
   AI_IMAGE_PROPERTY_NAMES,
+  getExpandedFieldType,
   isExpandedImageField,
 } from '$lib/services/contents/fields/image/properties';
 
@@ -22,10 +23,18 @@ import {
  * @param {string} args.option Option name.
  * @param {(item: unknown) => string | undefined} args.getProperty Function to get the property an
  * item refers to, or `undefined` if there’s no such property.
+ * @param {'image' | 'video'} [args.fieldType] What the properties are of.
  * @param {FieldParserArgs['context']} args.context Context.
  * @param {FieldParserArgs['collectors']} args.collectors Collectors.
  */
-export const checkPropertyList = ({ items, option, getProperty, context, collectors }) => {
+export const checkPropertyList = ({
+  items,
+  option,
+  getProperty,
+  fieldType = 'image',
+  context,
+  collectors,
+}) => {
   /** @type {Set<string>} */
   const properties = new Set();
 
@@ -40,7 +49,7 @@ export const checkPropertyList = ({ items, option, getProperty, context, collect
       // A missing name is reported against the JSON schema, and so is an unknown `property`
       if (givenProperty === undefined && typeof name === 'string') {
         addMessage({
-          strKey: 'image_unknown_property',
+          strKey: `${fieldType}_unknown_property`,
           values: { option, name },
           context,
           collectors,
@@ -62,6 +71,7 @@ export const checkPropertyList = ({ items, option, getProperty, context, collect
     properties.add(property);
 
     if (
+      fieldType === 'image' &&
       isObject(item) &&
       /** @type {Record<string, unknown>} */ (item).use_ai === true &&
       !(/** @type {string[]} */ (AI_IMAGE_PROPERTY_NAMES).includes(property))
@@ -82,10 +92,10 @@ export const checkPropertyList = ({ items, option, getProperty, context, collect
 };
 
 /**
- * Check the `fields` option of an Image field, and the shape of its `default` option. The field has
- * been expanded into an Object or List field by now. Any other field is skipped. An unknown
- * property given as a string, and an item of another type, are reported against the JSON schema,
- * and a duplicate name along with the subfields.
+ * Check the `fields` option of an Image or Video field, and the shape of its `default` option. The
+ * field has been expanded into an Object or List field by now. Any other field is skipped. An
+ * unknown property given as a string, and an item of another type, are reported against the JSON
+ * schema, and a duplicate name along with the subfields.
  * @param {FieldParserArgs} args Arguments.
  */
 export const checkImageProperties = ({ config, context, collectors }) => {
@@ -93,10 +103,14 @@ export const checkImageProperties = ({ config, context, collectors }) => {
     return;
   }
 
+  const fieldType = getExpandedFieldType(config);
+
   checkPropertyList({
     items: config._imageFields,
     option: 'fields',
-    getProperty: getItemProperty,
+    // eslint-disable-next-line jsdoc/require-jsdoc
+    getProperty: (item) => getItemProperty(item, fieldType),
+    fieldType,
     context,
     collectors,
   });

@@ -25,6 +25,7 @@ import {
 } from '$lib/services/integrations/media-libraries/cloud/cloudinary';
 import { widgetRequest as imagekitWidgetRequest } from '$lib/services/integrations/media-libraries/cloud/imagekit';
 import { allStockAssetProviders } from '$lib/services/integrations/media-libraries/stock';
+import { fetchYouTubeVideoInfo } from '$lib/services/integrations/media-libraries/youtube';
 import { env } from '$lib/services/user/env.svelte';
 import { prefs } from '$lib/services/user/prefs.svelte';
 import { getTimestampFileName } from '$lib/services/utils/file';
@@ -46,6 +47,7 @@ vi.mock('$lib/services/contents/fields/file/helpers', { spy: true });
 vi.mock('$lib/services/contents/fields/file/process', { spy: true });
 vi.mock('$lib/services/assets/browser/url-retrieval', { spy: true });
 vi.mock('$lib/services/utils/file', { spy: true });
+vi.mock('$lib/services/integrations/media-libraries/youtube', { spy: true });
 
 vi.mock('$lib/services/assets/data/subfolder', async (importOriginal) => ({
   .../** @type {object} */ (await importOriginal()),
@@ -2387,5 +2389,109 @@ describe('SelectAssetsDialog', () => {
 
     await expect.element(dialog.getByRole('combobox', { name: 'Locations' })).toBeInTheDocument();
     expect(dialog.getByRole('listbox', { name: 'Locations' }).elements()).toHaveLength(0);
+  });
+});
+
+describe('SelectAssetsDialog for a Video field', () => {
+  const videoProps = {
+    kind: /** @type {any} */ ('video'),
+    fieldConfig: { name: 'video', widget: 'video' },
+    enabledCloudServiceEntries: [],
+  };
+
+  const link = 'https://youtu.be/dQw4w9WgXcQ';
+
+  beforeEach(async () => {
+    await initTestConfig({ media_libraries: { stock_assets: { providers: [] } } });
+    setAssets([]);
+    env.isSmallScreen = false;
+    showContentOverlay.current = true;
+  });
+
+  test('opens on YouTube when nothing else is offered', async () => {
+    await renderDialog({ ...videoProps, assetLibraryFolderMap: {} });
+
+    const dialog = page.getByRole('dialog', { name: 'Select Video' });
+
+    await expect
+      .element(dialog.getByRole('option', { name: 'YouTube' }))
+      .toHaveAttribute('aria-selected', 'true');
+    await expect
+      .element(dialog.getByRole('textbox', { name: 'Paste a YouTube link or video ID:' }))
+      .toBeInTheDocument();
+  });
+
+  test('doesn’t offer YouTube when it’s disabled, or a URL can’t be entered', async () => {
+    const { props } = await renderDialog({ ...videoProps, canEnterURL: false });
+    const dialog = page.getByRole('dialog', { name: 'Select Video' });
+
+    await expect.element(dialog.getByRole('listbox', { name: 'Locations' })).toBeVisible();
+    expect(dialog.getByRole('option', { name: 'YouTube' }).elements()).toHaveLength(0);
+
+    props.fieldConfig = { name: 'video', widget: 'video', media_libraries: { youtube: false } };
+    props.canEnterURL = true;
+    await expect.element(dialog.getByRole('option', { name: 'Enter URL' })).toBeInTheDocument();
+    expect(dialog.getByRole('option', { name: 'YouTube' }).elements()).toHaveLength(0);
+  });
+
+  test('shows where stock videos come from', async () => {
+    vi.spyOn(allStockAssetProviders.wikimedia_commons, 'list').mockResolvedValue([]);
+    await initTestConfig({
+      media_libraries: { stock_assets: { providers: ['wikimedia_commons'] } },
+    });
+    await renderDialog(videoProps);
+
+    await page.getByRole('option', { name: 'Wikimedia Commons' }).click();
+    await expect
+      .element(page.getByRole('link', { name: 'Videos provided by \u2068Wikimedia Commons\u2069' }))
+      .toBeVisible();
+  });
+
+  test('selects the video looked up in the YouTube location', async () => {
+    vi.mocked(fetchYouTubeVideoInfo).mockResolvedValueOnce({
+      title: 'A title',
+      authorName: 'A channel',
+      thumbnailURL: '',
+    });
+
+    const { onSelect } = await renderDialog(videoProps);
+    const dialog = page.getByRole('dialog', { name: 'Select Video' });
+
+    await dialog.getByRole('option', { name: 'YouTube' }).click();
+    await dialog.getByRole('textbox', { name: 'Paste a YouTube link or video ID:' }).fill(link);
+    await expect.element(dialog.getByRole('group', { name: 'A title' })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Insert' }).click();
+
+    await vi.waitFor(() =>
+      expect(onSelect).toHaveBeenCalledWith([
+        { url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' },
+      ]),
+    );
+  });
+
+  test('converts an entered YouTube link, which can’t be retrieved', async () => {
+    const { onSelect } = await renderDialog({
+      ...videoProps,
+      fieldConfig: {
+        name: 'video',
+        widget: 'video',
+        media_libraries: { youtube: { format: 'id' } },
+      },
+    });
+
+    const dialog = page.getByRole('dialog', { name: 'Select Video' });
+
+    await dialog.getByRole('option', { name: 'Enter URL' }).click();
+
+    const input = dialog.getByRole('textbox', { name: 'Enter URL of the video:' });
+    const retrieve = dialog.getByRole('button', { name: 'Retrieve if Possible' });
+
+    await input.fill('https://example.com/a.mp4');
+    await expect.element(retrieve).toBeInTheDocument();
+    await input.fill(link);
+    await expect.poll(() => retrieve.elements()).toHaveLength(0);
+    await dialog.getByRole('button', { name: 'Insert' }).click();
+
+    await vi.waitFor(() => expect(onSelect).toHaveBeenCalledWith([{ url: 'dQw4w9WgXcQ' }]));
   });
 });

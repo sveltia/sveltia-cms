@@ -222,3 +222,28 @@ export const createStockFetchers = ({
     },
   };
 };
+
+/**
+ * Combine the functions of a provider’s photo and video APIs: videos are listed or searched when
+ * the `kind` option is `video`, and photos otherwise. The cache keys of the two never collide, as
+ * they hold the endpoint and the parameters.
+ * @param {object} args Arguments.
+ * @param {ReturnType<typeof createStockFetchers>} args.photos Functions for photos.
+ * @param {ReturnType<typeof createStockFetchers>} args.videos Functions for videos.
+ * @returns {ReturnType<typeof createStockFetchers>} Functions.
+ */
+export const combineStockFetchers = ({ photos, videos }) => ({
+  /**
+   * Fetch curated photos or videos.
+   * @param {MediaLibraryFetchOptions} options Options.
+   * @returns {Promise<ExternalAsset[]>} Assets.
+   */
+  list: (options) => (options.kind === 'video' ? videos : photos).list(options),
+  /**
+   * Search photos or videos.
+   * @param {string} query Search query.
+   * @param {MediaLibraryFetchOptions} options Options.
+   * @returns {Promise<ExternalAsset[]>} Assets.
+   */
+  search: (query, options) => (options.kind === 'video' ? videos : photos).search(query, options),
+});

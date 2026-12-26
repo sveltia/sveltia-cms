@@ -21,11 +21,12 @@ import { getField } from '$lib/services/contents/entry/fields';
 import { getEntryDisplayLocale } from '$lib/services/contents/entry/paths';
 import { MEDIA_FIELD_TYPES } from '$lib/services/contents/fields';
 import { getOrCreate, memoizeOnSource } from '$lib/services/utils/cache';
+import { getSourceThumbnailURL } from '$lib/services/utils/media/video/youtube';
 import { getEntryAssetVersion } from '$lib/services/workflow/assets';
 
 /**
  * @import { Asset, Entry, InternalCollection, InternalEntryCollection } from '$lib/types/private';
- * @import { FieldKeyPath } from '$lib/types/public';
+ * @import { FieldKeyPath, MediaField } from '$lib/types/public';
  */
 
 /**
@@ -125,13 +126,36 @@ export const getEntryThumbnail = async (collection, entry) => {
   // Cannot use `Promise.all` or `Promise.any` here because we need the first available URL
   // eslint-disable-next-line no-restricted-syntax
   for (const { value, keyPath } of candidates) {
-    const args = { value, entry, collectionName, typedKeyPath: keyPath, locale };
-    const { asset } = (value && getMediaFieldSource(args)) || {};
+    const field =
+      value && keyPath ? getField({ collectionName, keyPath, valueMap: content }) : undefined;
+
+    const isVideoField = field?.widget === 'video';
+
+    const args = {
+      value,
+      entry,
+      collectionName,
+      typedKeyPath: keyPath,
+      locale,
+      // Only a Video field can hold a YouTube video
+      ...(isVideoField ? { fieldConfig: /** @type {MediaField} */ (field) } : {}),
+    };
+
+    const source = value ? getMediaFieldSource(args) : undefined;
+    const youtubeThumbnailURL = getSourceThumbnailURL(source);
+
+    if (youtubeThumbnailURL) {
+      return { src: youtubeThumbnailURL, owned: false };
+    }
+
+    const { asset } = source ?? {};
+    // A linked video, e.g. a URL in a Video field, can’t be shown as an image
+    const isLinkedVideo = !asset && isVideoField;
 
     // Skip a file without a thumbnail, like a document, rather than show it as a broken image, and
     // try the next candidate instead
     const src =
-      value && (!asset || canCreateThumbnail(asset))
+      value && !isLinkedVideo && (!asset || canCreateThumbnail(asset))
         ? // eslint-disable-next-line no-await-in-loop
           await getMediaFieldURL({ ...args, thumbnail: true })
         : undefined;

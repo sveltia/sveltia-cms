@@ -294,3 +294,20 @@ describe('draft/validate/unique', () => {
     });
   });
 });
+
+describe('normalizeUniqueValue() with a YouTube video', () => {
+  it('takes the same video in any format as equal', () => {
+    const id = 'dQw4w9WgXcQ';
+
+    const values = [
+      id,
+      `https://youtu.be/${id}?t=90`,
+      `<iframe src="https://www.youtube-nocookie.com/embed/${id}"></iframe>`,
+    ];
+
+    values.forEach((value) => {
+      expect(normalizeUniqueValue(value, 'video')).toBe(`youtube:${id}`);
+    });
+    expect(normalizeUniqueValue(`https://youtu.be/${id}`, 'string')).toBe(`https://youtu.be/${id}`);
+  });
+});

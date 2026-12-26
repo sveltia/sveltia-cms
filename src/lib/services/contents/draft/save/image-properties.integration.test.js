@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { getCollection } from '$lib/services/contents/collection';
-import { getImageDimensions } from '$lib/services/contents/fields/image/info';
+import { getFileInfo } from '$lib/services/contents/fields/image/info';
 import { readExifData } from '$lib/services/utils/media/image/exif';
 import { initTestConfig, setAssets } from '$lib/test/config';
 import { createMockAsset, createMockEntry } from '$lib/test/factories';
@@ -11,7 +11,7 @@ import { updateImagesInSavingEntry, updateReplacedImages } from './image-propert
 
 vi.mock('$lib/services/contents/fields/image/info', async (importOriginal) => ({
   .../** @type {object} */ (await importOriginal()),
-  getImageDimensions: vi.fn(),
+  getFileInfo: vi.fn(),
 }));
 vi.mock('$lib/services/utils/media/image/exif', () => ({ readExifData: vi.fn() }));
 
@@ -60,7 +60,7 @@ const update = async (values, { action = 'update', locales = {} } = {}) => {
 describe('updateReplacedImages()', () => {
   beforeEach(async () => {
     Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true });
-    vi.mocked(getImageDimensions).mockResolvedValue({ width: 80, height: 40 });
+    vi.mocked(getFileInfo).mockResolvedValue({ dimensions: { width: 80, height: 40 } });
     vi.mocked(readExifData).mockResolvedValue({ createdDate: undefined, coordinates: undefined });
 
     const collection = {
@@ -138,7 +138,7 @@ describe('updateReplacedImages()', () => {
     const created = await update(values, { action: 'create' });
 
     expect(created.result).toBe(created.savingEntry);
-    expect(getImageDimensions).not.toHaveBeenCalled();
+    expect(getFileInfo).not.toHaveBeenCalled();
 
     const single = await update({ 'cover.src': BLOB_URL, 'cover.width': 60 });
 

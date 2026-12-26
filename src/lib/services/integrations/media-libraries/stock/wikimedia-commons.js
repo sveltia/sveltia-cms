@@ -1,5 +1,13 @@
 import { createLicensedCredit } from '$lib/services/integrations/media-libraries/stock/credit';
-import { createStockFetchers } from '$lib/services/integrations/media-libraries/stock/utils';
+import {
+  combineStockFetchers,
+  createStockFetchers,
+} from '$lib/services/integrations/media-libraries/stock/utils';
+import {
+  createStockVideo,
+  getRendition,
+  removeTrackingParams,
+} from '$lib/services/integrations/media-libraries/stock/video';
 import { sanitizeFileName } from '$lib/services/utils/file';
 import { getPlainText, isHttpURL } from '$lib/services/utils/string';
 
@@ -24,6 +32,29 @@ import { getPlainText, isHttpURL } from '$lib/services/utils/string';
  */
 
 /**
+ * @typedef {object} VideoInfo
+ * @property {string} [url] URL of the original file.
+ * @property {string} [thumburl] URL of the poster image.
+ * @property {string} [descriptionurl] File page URL.
+ * @property {number} [size] Size of the original file in bytes.
+ * @property {number} [width] Width of the original file.
+ * @property {number} [height] Height of the original file.
+ * @property {number} [duration] Duration in seconds.
+ * @property {string} [mime] MIME type of the original file.
+ * @property {{ src?: string, width?: number, height?: number, bandwidth?: number }[]}
+ * [derivatives] Transcoded files. The bandwidth is in bits per second, -1 for a streaming manifest.
+ * @property {ImageInfo['extmetadata']} [extmetadata] Metadata, whose values may hold HTML.
+ */
+
+/**
+ * @typedef {object} VideoFetchResult
+ * @property {number} pageid Page ID.
+ * @property {string} title Page title, e.g. `File:Name.webm`.
+ * @property {number} index Position in the search results.
+ * @property {VideoInfo[]} [videoinfo] Information on the file.
+ */
+
+/**
  * @typedef {object} FetchResponse
  * @property {{ pages?: FetchResult[] }} [query] Results, omitted if nothing matches.
  * @property {{ code?: string, info?: string }} [error] Error, sent with a successful HTTP status.
@@ -39,6 +70,10 @@ const ENDPOINT = 'https://commons.wikimedia.org/w/api.php';
  */
 const SEARCH_FILTERS = 'filetype:bitmap filew:>1920 haslicense:unrestricted|attribution';
 const FEATURED_FILTER = 'incategory:"Featured pictures on Wikimedia Commons"';
+/** Filters applied to every video search, with the same license restriction as photos. */
+const VIDEO_SEARCH_FILTERS = 'filetype:video haslicense:unrestricted|attribution';
+const FEATURED_VIDEO_FILTER = 'incategory:"Featured media"';
+const METADATA_FILTER = 'LicenseShortName|LicenseUrl|Artist|ImageDescription';
 
 /**
  * Licenses that only require attribution at most: CC0, the public domain, and CC BY, including its
@@ -48,12 +83,10 @@ const ALLOWED_LICENSE_REGEX =
   /^(?:CC0(?: 1\.0)?|Public domain|CC BY (?<version>\d\.\d)(?: (?<port>[a-z]+(?:-[a-z]+)*))?)$/;
 
 /**
- * Query parameters of every request. The metadata is requested in the default language, English:
- * with `iiextmetadatalanguage`, the API renders the metadata of each file again, so a search can
- * take more than 10 seconds.
+ * Query parameters of every request.
  * @type {Record<string, any>}
  */
-const API_PARAMS = {
+const BASE_PARAMS = {
   action: 'query',
   format: 'json',
   formatversion: 2,
@@ -63,10 +96,33 @@ const API_PARAMS = {
   // The File namespace
   gsrnamespace: 6,
   gsrlimit: 50,
+};
+
+/**
+ * Query parameters of every photo request. The metadata is requested in the default language,
+ * English:
+ * with `iiextmetadatalanguage`, the API renders the metadata of each file again, so a search can
+ * take more than 10 seconds.
+ * @type {Record<string, any>}
+ */
+const API_PARAMS = {
+  ...BASE_PARAMS,
   prop: 'imageinfo',
   iiprop: 'url|size|mime|extmetadata',
   iiurlwidth: 1920,
-  iiextmetadatafilter: 'LicenseShortName|LicenseUrl|Artist|ImageDescription',
+  iiextmetadatafilter: METADATA_FILTER,
+};
+
+/**
+ * Query parameters of every video request.
+ * @type {Record<string, any>}
+ */
+const VIDEO_API_PARAMS = {
+  ...BASE_PARAMS,
+  prop: 'videoinfo',
+  viprop: 'url|size|mime|extmetadata|derivatives',
+  viurlwidth: 500,
+  viextmetadatafilter: METADATA_FILTER,
 };
 
 /**
@@ -93,6 +149,16 @@ export const getSearchTerms = (query) => {
  * @returns {Record<string, any>} Parameters.
  */
 const getParams = (search) => ({ ...API_PARAMS, gsrsearch: `${search} ${SEARCH_FILTERS}` });
+
+/**
+ * Get the query parameters of a video request.
+ * @param {string} search Search terms or a filter.
+ * @returns {Record<string, any>} Parameters.
+ */
+const getVideoParams = (search) => ({
+  ...VIDEO_API_PARAMS,
+  gsrsearch: `${search} ${VIDEO_SEARCH_FILTERS}`,
+});
 
 /**
  * Get the plain text of an HTML string, leaving out the hidden text some templates add.
@@ -150,21 +216,6 @@ const getLicense = (metadata) => {
   }
 
   return { name, url };
-};
-
-/**
- * Remove the tracking parameters from a URL.
- * @param {string} url URL.
- * @returns {string} URL without the parameters.
- */
-const removeTrackingParams = (url) => {
-  const cleanURL = new URL(url);
-
-  [...cleanURL.searchParams.keys()]
-    .filter((key) => key.startsWith('utm_'))
-    .forEach((key) => cleanURL.searchParams.delete(key));
-
-  return cleanURL.href;
 };
 
 /**
@@ -226,28 +277,115 @@ const parseResult = ({ pageid, title, imageinfo }) => {
 };
 
 /**
- * Parse an API response into ExternalAsset format.
- * @param {FetchResponse} response API response.
+ * Get the files of a video that can be used: the VP9 WebM transcodes, and the original if it’s a
+ * WebM. Ogg originals, MPEG-4 Visual `.mov` files and streaming manifests are not playable widely.
+ * @param {VideoInfo} info File information.
+ * @returns {ReturnType<typeof getRendition>} Files.
+ */
+const getRenditions = ({ url, mime, size, width, height, duration, derivatives }) => {
+  const transcodes = (derivatives ?? []).flatMap(({ src, bandwidth, ...dimensions }) => {
+    const file = getHttpURL(src);
+
+    return file && URL.parse(file)?.pathname.endsWith('.vp9.webm')
+      ? getRendition({
+          url: file,
+          ...dimensions,
+          type: 'video/webm',
+          // The bandwidth is in bits per second
+          size: bandwidth && duration ? Math.round((bandwidth * duration) / 8) : undefined,
+        })
+      : [];
+  });
+
+  const original = getHttpURL(url);
+  const originalPath = original ? URL.parse(original)?.pathname.toLowerCase() : undefined;
+
+  return [
+    ...(mime === 'video/webm' && originalPath?.endsWith('.webm')
+      ? getRendition({ url: original, width, height, size, type: 'video/webm' })
+      : []),
+    ...transcodes,
+  ];
+};
+
+/**
+ * Convert a single video search result into the `ExternalAsset` format.
+ * @param {VideoFetchResult} result Search result.
+ * @returns {ExternalAsset[]} The asset, or an empty array if the file can’t be offered.
+ */
+const parseVideoResult = ({ pageid, title, videoinfo }) => {
+  const info = videoinfo?.[0] ?? {};
+  const { thumburl, descriptionurl, extmetadata = {}, duration } = info;
+  const thumbnail = getHttpURL(thumburl);
+  const license = getLicense(extmetadata);
+
+  if (!thumbnail || !license) {
+    return [];
+  }
+
+  const name = title.replace(/^File:/, '').replace(/\.[^.]+$/, '');
+
+  return createStockVideo({
+    id: pageid,
+    description: toPlainText(extmetadata.ImageDescription?.value) || name,
+    posterURL: removeTrackingParams(thumbnail),
+    pageURL: getHttpURL(descriptionurl),
+    duration,
+    renditions: getRenditions(info),
+    // The extension is added for the file that’s downloaded
+    fileName: getFileName({ pageid, name, downloadURL: thumbnail }).replace(/\.[a-z\d]+$/, ''),
+    license,
+    /**
+     * Create the credit.
+     * @param {string} url Page URL.
+     * @returns {string} Credit HTML.
+     */
+    credit: (url) =>
+      createLicensedCredit({
+        name: toPlainText(extmetadata.Artist?.value),
+        serviceLabel: SERVICE_LABEL,
+        url,
+        license,
+        medium: 'Video',
+      }),
+  });
+};
+
+/**
+ * Parse an API response.
+ * @template {{ index: number }} T
+ * @param {{ query?: { pages?: T[] }, error?: { code?: string, info?: string } }} response API
+ * response.
+ * @param {(page: T) => ExternalAsset[]} parsePage Function to convert a search result.
  * @returns {ExternalAsset[]} Assets.
  * @throws {Error} When the API reports an error. It’s thrown here, before the result is cached, as
  * the response comes with a successful HTTP status.
  */
-export const parseResults = ({ query, error }) => {
+const parseResponse = ({ query, error }, parsePage) => {
   if (error) {
     throw new Error(`Wikimedia Commons API error: ${error.code}: ${error.info}`);
   }
 
   // The pages are not listed in the order of the search results
-  return [...(query?.pages ?? [])].sort((a, b) => a.index - b.index).flatMap(parseResult);
+  return [...(query?.pages ?? [])].sort((a, b) => a.index - b.index).flatMap(parsePage);
 };
 
 /**
- * Fetch featured pictures, or search images. The API has a single endpoint for every request, and
- * the whole response is parsed, as it takes that to tell an error from no results.
- * @see https://www.mediawiki.org/wiki/API:Search
- * @see https://www.mediawiki.org/wiki/Help:CirrusSearch
+ * Parse an API response into ExternalAsset format.
+ * @param {FetchResponse} response API response.
+ * @returns {ExternalAsset[]} Assets.
  */
-export const { list, search } = createStockFetchers({
+export const parseResults = (response) => parseResponse(response, parseResult);
+
+/**
+ * Parse a video API response into ExternalAsset format.
+ * @param {{ query?: { pages?: VideoFetchResult[] }, error?: FetchResponse['error'] }} response API
+ * response.
+ * @returns {ExternalAsset[]} Assets.
+ */
+export const parseVideoResults = (response) => parseResponse(response, parseVideoResult);
+
+const photos = createStockFetchers({
   listURL: ENDPOINT,
   searchURL: ENDPOINT,
   /**
@@ -265,6 +403,31 @@ export const { list, search } = createStockFetchers({
   parseResults,
 });
 
+const videos = createStockFetchers({
+  listURL: ENDPOINT,
+  searchURL: ENDPOINT,
+  /**
+   * Get the query parameters to list featured videos.
+   * @returns {Record<string, any>} Parameters.
+   */
+  getListParams: () => getVideoParams(FEATURED_VIDEO_FILTER),
+  /**
+   * Get the query parameters to search videos.
+   * @param {string} query Search query.
+   * @returns {Record<string, any>} Parameters.
+   */
+  getSearchParams: (query) => getVideoParams(getSearchTerms(query) || FEATURED_VIDEO_FILTER),
+  parseResults: parseVideoResults,
+});
+
+/**
+ * Fetch featured pictures or videos, or search them. The API has a single endpoint for every
+ * request, and the whole response is parsed, as it takes that to tell an error from no results.
+ * @see https://www.mediawiki.org/wiki/API:Search
+ * @see https://www.mediawiki.org/wiki/Help:CirrusSearch
+ */
+export const { list, search } = combineStockFetchers({ photos, videos });
+
 /**
  * @type {MediaLibraryService}
  */
@@ -275,6 +438,7 @@ export default {
   serviceURL: 'https://commons.wikimedia.org/',
   showServiceLink: true,
   hotlinking: false,
+  kinds: ['image', 'video'],
   authType: 'none',
   list,
   search,

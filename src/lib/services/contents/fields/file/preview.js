@@ -1,5 +1,6 @@
 import { getMediaKind } from '$lib/services/assets/kinds';
-import { getMediaFieldURL } from '$lib/services/assets/media-field';
+import { getMediaFieldSource, getMediaFieldURL } from '$lib/services/assets/media-field';
+import { getSourceThumbnailURL } from '$lib/services/utils/media/video/youtube';
 
 /**
  * @import { AssetKind, Entry, InternalLocaleCode, TypedFieldKeyPath } from '$lib/types/private';
@@ -25,9 +26,21 @@ import { getMediaFieldURL } from '$lib/services/assets/media-field';
  * entry-relative path is relative to. Default: the default locale.
  * @returns {Promise<{ kind: AssetKind | undefined, src: string | undefined }>} Media kind and
  * source URL. Both are `undefined` if the value is not a media file, and the URL is `undefined` if
- * the file could not be found.
+ * the file could not be found. A YouTube video in a Video field has its thumbnail image as the
+ * preview, and none otherwise, as it can’t be played by a `<video>` element.
  */
 export const getMediaFieldPreview = async ({ kind, ...urlArgs }) => {
+  const youtubeThumbnailURL =
+    urlArgs.fieldConfig?.widget === 'video'
+      ? getSourceThumbnailURL(getMediaFieldSource(urlArgs))
+      : undefined;
+
+  if (youtubeThumbnailURL) {
+    return urlArgs.thumbnail
+      ? { kind: 'image', src: youtubeThumbnailURL }
+      : { kind: undefined, src: undefined };
+  }
+
   const mediaKind = kind ?? (await getMediaKind(urlArgs.value));
   const src = mediaKind ? await getMediaFieldURL(urlArgs) : undefined;
 

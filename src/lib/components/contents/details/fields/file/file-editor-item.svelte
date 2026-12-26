@@ -22,6 +22,7 @@
   } from '$lib/services/contents/fields/file/helpers';
   import { getFileSource } from '$lib/services/contents/fields/file/source';
   import { getDefaultMediaLibraryOptions } from '$lib/services/integrations/media-libraries/default';
+  import { fetchYouTubeVideoInfo } from '$lib/services/integrations/media-libraries/youtube';
   import { isEquivalentFileExtension } from '$lib/services/utils/file';
   import { setSourceFile } from '$lib/services/utils/media/image/source-file';
 
@@ -133,6 +134,10 @@
     isFolder ? undefined : getFileSource({ ...getURLArgs, draft: entryDraft.current }),
   );
   const asset = $derived(source?.asset);
+  /** ID of the YouTube video the value of a Video field refers to, if any. */
+  const youtubeId = $derived(source?.youtube?.id);
+  /** Title of the YouTube video, once looked up. Empty if it can’t be told. */
+  let youtubeTitle = $state('');
   /** File held in the draft, which is there until the entry is saved. */
   const file = $derived(source?.file);
   /**
@@ -195,6 +200,31 @@
       unsavedFileName,
     }),
   );
+
+  // Show the title of a YouTube video rather than its link, ID or embed code, if it can be told
+  $effect(() => {
+    const id = youtubeId;
+    const controller = new AbortController();
+
+    youtubeTitle = '';
+
+    if (id) {
+      fetchYouTubeVideoInfo(id, { signal: controller.signal }).then(
+        (info) => {
+          if (!controller.signal.aborted) {
+            youtubeTitle = info?.title ?? '';
+          }
+        },
+        () => {
+          // The value is shown instead
+        },
+      );
+    }
+
+    return () => {
+      controller.abort();
+    };
+  });
 
   /**
    * Rename the unsaved file by replacing the cached `File` object with a new one. The blob URL,
@@ -309,7 +339,7 @@
     <div role="none" class="path">
       <EditableText
         id="{fieldId}-value"
-        value={fileDisplayPath}
+        value={youtubeId ? youtubeTitle || value : fileDisplayPath}
         initialText={unsavedFileName}
         bind:editing
         bind:text={newName}

@@ -35,7 +35,7 @@ import {
  * SEO field can have fields as well.
  * @type {string[]}
  */
-export const PROPERTY_LIST_FIELD_TYPES = ['datetime', 'image', 'seo'];
+export const PROPERTY_LIST_FIELD_TYPES = ['datetime', 'image', 'seo', 'video'];
 
 /**
  * Get the type of a field. A field without one is a String field.
@@ -137,6 +137,7 @@ const FIELD_TYPE_ICONS = {
   string: 'text_fields',
   text: 'notes',
   uuid: 'fingerprint',
+  video: 'movie',
 };
 
 /**

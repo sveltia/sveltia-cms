@@ -48,7 +48,7 @@ describe('field type lists', () => {
   });
 
   test('let the multi-value types use the `min` and `max` options', () => {
-    expect(MULTI_VALUE_FIELD_TYPES).toEqual(['file', 'image', 'relation', 'select']);
+    expect(MULTI_VALUE_FIELD_TYPES).toEqual(['file', 'image', 'video', 'relation', 'select']);
     expect(MIN_MAX_VALUE_FIELD_TYPES).toEqual(expect.arrayContaining(MULTI_VALUE_FIELD_TYPES));
     expect(MIN_MAX_VALUE_FIELD_TYPES).toEqual(
       expect.arrayContaining(['datetime', 'keyvalue', 'list', 'number']),

@@ -1,12 +1,14 @@
 import { getAssetKey } from '$lib/services/assets';
 import { getRelativePath } from '$lib/services/assets/subfolders';
 import { getDirName } from '$lib/services/utils/file';
+import { formatYouTubeVideo, parseYouTubeVideo } from '$lib/services/utils/media/video/youtube';
 
 /**
  * @import {
  * Asset,
  * SelectedResource,
  * } from '$lib/types/private';
+ * @import { YouTubeOutputFormat } from '$lib/types/public';
  */
 
 /**
@@ -51,11 +53,18 @@ export const getSelectionWithEditedAsset = ({
  * @param {object} args Arguments.
  * @param {SelectedResource[]} args.resources Selected resources.
  * @param {string | undefined} args.targetFolderPath Path of the target folder.
+ * @param {YouTubeOutputFormat} [args.youtubeFormat] Format to convert a YouTube link or embed code
+ * to, for a Video field with YouTube enabled. A URL is inserted as is without it.
  * @returns {SelectedResource[]} Resources.
  */
-export const getInsertedResources = ({ resources, targetFolderPath }) =>
+export const getInsertedResources = ({ resources, targetFolderPath, youtubeFormat }) =>
   resources.map((resource) => {
-    const { asset, replace } = resource;
+    const { asset, replace, url } = resource;
+    const youtube = youtubeFormat && url && !asset ? parseYouTubeVideo(url) : undefined;
+
+    if (youtube) {
+      return { url: formatYouTubeVideo(youtube, youtubeFormat) };
+    }
 
     if (!asset?.unsaved) {
       return $state.snapshot(resource);

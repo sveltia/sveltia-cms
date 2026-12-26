@@ -8,7 +8,7 @@ import { assetMetadataFiles, getAssetMetadataPath } from '$lib/services/assets/m
 import { backendName } from '$lib/services/backends';
 import { cmsConfigErrors } from '$lib/services/config';
 import { getCollection } from '$lib/services/contents/collection';
-import { getImageDimensions } from '$lib/services/contents/fields/image/info';
+import { getFileInfo } from '$lib/services/contents/fields/image/info';
 import { readExifData } from '$lib/services/utils/media/image/exif';
 import {
   allUnpublishedEntries,
@@ -22,7 +22,7 @@ import { collectImagePropertyChanges } from './image-properties';
 
 vi.mock('$lib/services/contents/fields/image/info', async (importOriginal) => ({
   ...(await importOriginal()),
-  getImageDimensions: vi.fn(),
+  getFileInfo: vi.fn(),
 }));
 vi.mock('$lib/services/utils/media/image/exif', () => ({ readExifData: vi.fn() }));
 
@@ -104,7 +104,7 @@ const getNewContent = async (options) => {
 describe('collectImagePropertyChanges()', () => {
   beforeEach(() => {
     Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true });
-    vi.mocked(getImageDimensions).mockResolvedValue({ width: 200, height: 200 });
+    vi.mocked(getFileInfo).mockResolvedValue({ dimensions: { width: 200, height: 200 } });
     vi.mocked(readExifData).mockResolvedValue({ createdDate: undefined, coordinates: undefined });
   });
 
@@ -124,6 +124,33 @@ describe('collectImagePropertyChanges()', () => {
     });
     // The original is left alone until the change is saved
     expect(entry.locales._default.content['cover.width']).toBe(400);
+  });
+
+  test('updates the size and length of a replaced video', async () => {
+    const content = {
+      'cover.src': '/uploads/a.mp4',
+      'cover.title': 'Barn',
+      'cover.width': 640,
+      'cover.duration': 5,
+    };
+
+    await load(content, {
+      field: { widget: 'video', fields: ['src', 'title', 'width', 'duration'] },
+    });
+    asset = createMockAsset({ name: 'a.mp4' });
+    setAssets([asset]);
+    vi.mocked(getFileInfo).mockResolvedValue({
+      dimensions: { width: 1920, height: 1080 },
+      duration: 12,
+    });
+
+    expect(await getNewContent()).toEqual({
+      ...content,
+      title: 'A',
+      'cover.width': 1920,
+      'cover.duration': 12,
+    });
+    expect(getFileInfo).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'video');
   });
 
   test('removes a focal point that has been cropped out', async () => {
@@ -160,13 +187,13 @@ describe('collectImagePropertyChanges()', () => {
   });
 
   test('leaves the size if the new file can’t be measured', async () => {
-    vi.mocked(getImageDimensions).mockResolvedValue(undefined);
+    vi.mocked(getFileInfo).mockResolvedValue({});
     await load(cover);
     expect(await getNewContent()).toBeUndefined();
   });
 
   test('updates the date for another file', async () => {
-    vi.mocked(getImageDimensions).mockResolvedValue({ width: 400, height: 200 });
+    vi.mocked(getFileInfo).mockResolvedValue({ dimensions: { width: 400, height: 200 } });
     vi.mocked(readExifData).mockResolvedValue({
       createdDate: new Date(2021, 1, 2, 3, 4, 5),
       coordinates: undefined,
@@ -275,7 +302,7 @@ describe('collectImagePropertyChanges()', () => {
 
     await load({ cover: '/uploads/a.png' }, { field: { fields: undefined } });
     expect(await getNewContent({ edit })).toBeUndefined();
-    expect(getImageDimensions).not.toHaveBeenCalled();
+    expect(getFileInfo).not.toHaveBeenCalled();
   });
 
   test('finds the entries using an image overwritten through a parent folder', async () => {
@@ -311,9 +338,8 @@ describe('collectImagePropertyChanges()', () => {
     const anotherFile = new File(['b'], 'b.png', { type: 'image/png' });
 
     setAssets([asset, anotherAsset]);
-    vi.mocked(getImageDimensions).mockImplementation(async (image) => ({
-      width: image.file === file ? 100 : 300,
-      height: 100,
+    vi.mocked(getFileInfo).mockImplementation(async (image) => ({
+      dimensions: { width: image.file === file ? 100 : 300, height: 100 },
     }));
 
     const { savingEntries } = await collectImagePropertyChanges([
@@ -332,7 +358,7 @@ describe('collectImagePropertyChanges()', () => {
     const entry = await load(cover);
 
     expect(await getNewContent({ edit, savingEntries: [entry] })).toBeUndefined();
-    expect(getImageDimensions).not.toHaveBeenCalled();
+    expect(getFileInfo).not.toHaveBeenCalled();
   });
 
   test('skips an entry being edited in a pull request', async () => {
@@ -403,7 +429,7 @@ describe('collectImagePropertyChanges()', () => {
     ]);
 
     expect(savingEntries).toHaveLength(1);
-    expect(getImageDimensions).toHaveBeenCalledOnce();
+    expect(getFileInfo).toHaveBeenCalledOnce();
     expect(await collectImagePropertyChanges([])).toEqual({ changes: [], savingEntries: [] });
   });
 });
@@ -418,7 +444,7 @@ describe('collectImagePropertyChanges() with a body', () => {
    * @returns {Promise<string | undefined>} New body, or `undefined` if the entry hasn’t changed.
    */
   const getNewBody = async (body, field = { widget: 'markdown', image_fields: imageFields }) => {
-    vi.mocked(getImageDimensions).mockResolvedValue({ width: 200, height: 200 });
+    vi.mocked(getFileInfo).mockResolvedValue({ dimensions: { width: 200, height: 200 } });
     vi.mocked(readExifData).mockResolvedValue({ createdDate: undefined, coordinates: undefined });
     await load({ cover: body }, { field: { fields: undefined, ...field } });
 

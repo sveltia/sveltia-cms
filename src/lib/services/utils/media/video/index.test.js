@@ -1,6 +1,16 @@
 import { describe, expect, test } from 'vitest';
 
-import { formatDuration } from '.';
+import mime from '$lib/services/utils/mime';
+
+import { formatDuration, formatShortDuration, SUPPORTED_VIDEO_TYPES } from '.';
+
+describe('SUPPORTED_VIDEO_TYPES', () => {
+  test('should cover the types of the video file extensions', () => {
+    ['mp4', 'webm', 'ogv', 'mov', 'm4v'].forEach((extension) => {
+      expect(SUPPORTED_VIDEO_TYPES).toContain(mime.getType(`a.${extension}`));
+    });
+  });
+});
 
 describe('formatDuration', () => {
   test('should format duration in seconds to hh:mm:ss format', () => {
@@ -41,5 +51,21 @@ describe('formatDuration', () => {
     expect(formatDuration(Infinity)).toBe('–');
     expect(formatDuration(-Infinity)).toBe('–');
     expect(formatDuration(NaN)).toBe('–');
+  });
+});
+
+describe('formatShortDuration', () => {
+  test('should leave out the hours and a leading zero of a duration under an hour', () => {
+    expect(formatShortDuration(5)).toBe('0:05');
+    expect(formatShortDuration(84)).toBe('1:24');
+    expect(formatShortDuration(720)).toBe('12:00');
+  });
+
+  test('should keep the hours of a longer duration', () => {
+    expect(formatShortDuration(3661)).toBe('01:01:01');
+  });
+
+  test('should return a placeholder for a non-finite duration', () => {
+    expect(formatShortDuration(Infinity)).toBe('–');
   });
 });

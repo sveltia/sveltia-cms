@@ -18,6 +18,7 @@
   import InternalAssetsPanel from '$lib/components/assets/browser/internal-assets-panel.svelte';
   import LocationSelector from '$lib/components/assets/browser/location-selector.svelte';
   import WidgetPanel from '$lib/components/assets/browser/widget-panel.svelte';
+  import YouTubePanel from '$lib/components/assets/browser/youtube-panel.svelte';
   import CreateSubfolderDialog from '$lib/components/assets/list/create-subfolder-dialog.svelte';
   import NewFolderButton from '$lib/components/assets/list/new-folder-button.svelte';
   import ImageCreationPanel from '$lib/components/assets/shared/image-creation-panel-loader.svelte';
@@ -40,11 +41,15 @@
   import { getRelativePath } from '$lib/services/assets/subfolders';
   import { selectAssetsView, showContentOverlay } from '$lib/services/contents/editor';
   import { checkDuplicates } from '$lib/services/contents/fields/file/duplicates.svelte';
-  import { getDefaultMediaLibraryOptions } from '$lib/services/integrations/media-libraries/default';
+  import {
+    getAcceptedFileTypes,
+    getDefaultMediaLibraryOptions,
+  } from '$lib/services/integrations/media-libraries/default';
   import { allStockAssetProviders } from '$lib/services/integrations/media-libraries/stock';
+  import { getYouTubeOptions } from '$lib/services/integrations/media-libraries/youtube';
   import { normalize } from '$lib/services/search/util';
   import { env } from '$lib/services/user/env.svelte';
-  import { SUPPORTED_IMAGE_TYPES } from '$lib/services/utils/media/image';
+  import { parseYouTubeVideo } from '$lib/services/utils/media/video/youtube';
 
   /**
    * @import {
@@ -96,7 +101,7 @@
     multiple = false,
     kind,
     // svelte-ignore state_referenced_locally
-    accept = kind === 'image' ? SUPPORTED_IMAGE_TYPES.join(',') : undefined,
+    accept = getAcceptedFileTypes({ kind, transformations: undefined }),
     canEnterURL = true,
     selectFolder = false,
     draft = undefined,
@@ -133,11 +138,7 @@
   const currentView = /** @type {{ current: SelectAssetsView }} */ (selectAssetsView);
 
   const title = $derived(
-    selectFolder
-      ? _('assets_dialog.title.folder')
-      : kind === 'image'
-        ? _('assets_dialog.title.image')
-        : _('assets_dialog.title.file'),
+    selectFolder ? _('assets_dialog.title.folder') : _(`assets_dialog.title.${kind ?? 'file'}`),
   );
   const searchTerms = $derived(normalize(rawSearchTerms));
   /**
@@ -148,6 +149,9 @@
   const externalSearchDelay = 600;
   /** Whether the URL input is offered. A folder can only be picked from the repository. */
   const showURLInput = $derived(canEnterURL && !selectFolder);
+  const youtubeOptions = $derived(getYouTubeOptions({ fieldConfig }));
+  /** Whether YouTube is offered, along with the URL input, for a Video field. */
+  const showYouTube = $derived(showURLInput && kind === 'video' && youtubeOptions.enabled);
   const locations = createLocations(
     /**
      * Get the options of the locations.
@@ -162,6 +166,7 @@
       kind,
       selectFolder,
       hasPendingFiles: !!pendingFiles.length,
+      youtube: showYouTube,
     }),
   );
   const {
@@ -354,7 +359,11 @@
     }
 
     onSelect?.(
-      getInsertedResources({ resources: selectedResources, targetFolderPath: folderPath }),
+      getInsertedResources({
+        resources: selectedResources,
+        targetFolderPath: folderPath,
+        youtubeFormat: showYouTube ? youtubeOptions.format : undefined,
+      }),
     );
   };
 
@@ -482,7 +491,7 @@
   okLabel={selectFolder ? _('select') : _('insert')}
   okDisabled={selectFolder
     ? !pickedPublicPaths.length
-    : !selectedResources.length || !!editImageDialog?.isBusy()}
+    : !selectedResources.length || !!editImageDialog?.isBusy() || !!externalAssetsPanel?.isBusy()}
   focusInput={false}
   bind:open
   {onOk}
@@ -519,7 +528,9 @@
       )}
       {#if showServiceLink}
         <a href={serviceURL} class="service-link">
-          {_('prefs.assets.stock_photos.credit', { values: { service: serviceLabel } })}
+          {_(`prefs.assets.stock_photos.${kind === 'video' ? 'video_credit' : 'credit'}`, {
+            values: { service: serviceLabel },
+          })}
         </a>
       {/if}
     {/if}
@@ -533,6 +544,7 @@
         {selectFolder}
         {cloudServiceEntries}
         {showURLInput}
+        {showYouTube}
         stockAssetProviderEntries={locations.stockProviderEntries}
         imageCreationMethods={locations.creationMethods}
         controlsId="{elementIdPrefix}-content-pane"
@@ -596,7 +608,19 @@
           onInput={() => {
             selectedResources = getLocationResources({ libraryName, enteredURL });
           }}
-          onRetrieve={newFileLocationName ? newFileStore.store : undefined}
+          onRetrieve={newFileLocationName && !(showYouTube && parseYouTubeVideo(enteredURL))
+            ? newFileStore.store
+            : undefined}
+        />
+      {/if}
+      <!-- Only while open, so the next opening starts with an empty input -->
+      {#if open && showYouTube && libraryName === 'youtube'}
+        <YouTubePanel
+          format={youtubeOptions.format}
+          {multiple}
+          onSelect={(resources) => {
+            selectedResources = resources;
+          }}
         />
       {/if}
       {#if newFileStore.panelMethod}

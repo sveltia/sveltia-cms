@@ -50,9 +50,9 @@ import { isNumeric } from '$lib/services/utils/number';
 
 /**
  * Field types whose value has properties, such as the keys of a KeyValue field or the properties of
- * an Image field, which aren’t fields.
+ * an Image or Video field, which aren’t fields.
  */
-const VALUE_KEY_TYPES = ['keyvalue', 'code', 'datetime', 'image', 'seo'];
+const VALUE_KEY_TYPES = ['keyvalue', 'code', 'datetime', 'image', 'seo', 'video'];
 
 /**
  * Get the fields a name following a field can refer to.

@@ -10,6 +10,7 @@
   import AssetPreview from '$lib/components/assets/shared/asset-preview.svelte';
   import FileViewerDialog from '$lib/components/assets/shared/file-viewer-dialog.svelte';
   import { isPDF } from '$lib/services/assets/kinds';
+  import { getMediaFieldKind } from '$lib/services/contents/fields';
   import { getThumbnailSource } from '$lib/services/contents/fields/file/source';
   import { getViewableFile } from '$lib/services/contents/fields/file/viewer';
   import { watch } from '$lib/services/utils/state.svelte';
@@ -48,14 +49,14 @@
   let viewedFile = $state.raw();
 
   const value = $derived(urlArgs.value);
-  const isImageField = $derived(urlArgs.fieldConfig?.widget === 'image');
+  const fieldKind = $derived(getMediaFieldKind(urlArgs.fieldConfig?.widget));
   const asset = $derived(source?.asset);
   const file = $derived(source?.file);
   /** Whether the file is an unsaved PDF, which renaming it can change. */
   const isUnsavedPDF = $derived(!!file && isPDF(file.name));
   /** Asset to make the thumbnail from, if there is one. */
   const previewAsset = $derived(asset ?? loaded.asset);
-  const viewableFile = $derived(getViewableFile(source, isImageField));
+  const viewableFile = $derived(getViewableFile(source, fieldKind));
   /** File name shown in the viewer: the one the unsaved file will be saved with, if any. */
   const viewerTitle = $derived(unsavedFileName ?? (viewedFile?.name || _('preview')));
   /** Label of the thumbnail button, which a data URL has no file name for. */

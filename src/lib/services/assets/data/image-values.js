@@ -16,6 +16,7 @@ import {
  * What’s known about a new image file.
  * @typedef {object} NewImageInfo
  * @property {MediaDimensions} [dimensions] Size in pixels, if the file can be measured.
+ * @property {number} [duration] Length of a video in whole seconds, if it’s known.
  * @property {Date} [createdDate] Date and time the photo was taken, if the file has it.
  * @property {GeoCoordinates} [coordinates] GPS coordinates of where the photo was taken, if the
  * file has them.

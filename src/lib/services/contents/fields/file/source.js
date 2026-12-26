@@ -1,8 +1,10 @@
 import { getAssetByPath } from '$lib/services/assets';
 import { isPDF } from '$lib/services/assets/kinds';
 import { getMediaFieldSource } from '$lib/services/assets/media-field';
+import { getMediaFieldKind } from '$lib/services/contents/fields';
 import { getMediaFieldPreview } from '$lib/services/contents/fields/file/preview';
 import { convertFileItemToAsset } from '$lib/services/contents/fields/file/process';
+import { getSourceThumbnailURL } from '$lib/services/utils/media/video/youtube';
 import { hasHttpScheme } from '$lib/services/utils/url';
 
 /**
@@ -24,6 +26,8 @@ import { hasHttpScheme } from '$lib/services/utils/url';
  * @property {Asset} [asset] Repository asset.
  * @property {string} [url] URL of a file on an external location, or the blob URL of the file in
  * the draft.
+ * @property {import('$lib/services/utils/media/video/youtube').YouTubeVideo} [youtube] YouTube
+ * video of a Video field.
  */
 
 /**
@@ -36,12 +40,14 @@ import { hasHttpScheme } from '$lib/services/utils/url';
  */
 
 /**
- * Check if the value is a URL an Image field shows as is, even if it’s the public URL of an asset.
+ * Check if the value is a URL an Image or Video field shows as is, even if it’s the public URL of
+ * an asset.
  * @param {string} value Field value.
  * @param {MediaField} [fieldConfig] Field configuration.
  * @returns {boolean} Result.
  */
-const isImageURL = (value, fieldConfig) => fieldConfig?.widget === 'image' && hasHttpScheme(value);
+const isMediaURL = (value, fieldConfig) =>
+  !!getMediaFieldKind(fieldConfig?.widget) && hasHttpScheme(value);
 
 /**
  * Get the file a File/Image field value refers to: the one held in the draft if it hasn’t been
@@ -76,7 +82,7 @@ export const getFileSource = ({ draft, ...urlArgs }) => {
   }
 
   // An asset takes precedence over the URL a Cloudinary file name is turned into
-  const asset = isImageURL(value, fieldConfig) ? undefined : getAssetByPath(urlArgs);
+  const asset = isMediaURL(value, fieldConfig) ? undefined : getAssetByPath(urlArgs);
 
   return asset ? { asset } : getMediaFieldSource(urlArgs);
 };
@@ -93,6 +99,7 @@ export const getFileSource = ({ draft, ...urlArgs }) => {
 export const getThumbnailSource = async ({ source, isFolder = false, urlArgs }) => {
   const { value, fieldConfig } = urlArgs;
   const { asset, file } = source ?? {};
+  const youtubeThumbnailURL = getSourceThumbnailURL(source);
 
   // A folder has no thumbnail, nor has an empty value
   if (isFolder || !value) {
@@ -103,8 +110,12 @@ export const getThumbnailSource = async ({ source, isFolder = false, urlArgs }) 
     return { asset };
   }
 
-  if (isImageURL(value, fieldConfig)) {
-    return { kind: 'image', src: value };
+  if (youtubeThumbnailURL) {
+    return { kind: 'image', src: youtubeThumbnailURL };
+  }
+
+  if (isMediaURL(value, fieldConfig)) {
+    return { kind: getMediaFieldKind(fieldConfig?.widget), src: value };
   }
 
   // Only a media file can be previewed by its URL; a PDF thumbnail is made from an asset

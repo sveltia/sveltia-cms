@@ -138,3 +138,15 @@ describe('LocationSelector', () => {
     expect(onChange).toHaveBeenCalledWith('new-image-qr_code');
   });
 });
+
+describe('LocationSelector stock group', () => {
+  test('is labelled for videos when only videos are offered', async () => {
+    const [id, pexels] = service('pexels', 'Pexels');
+
+    await renderSelector({
+      stockAssetProviderEntries: [[id, { ...pexels, offeredKind: 'video' }]],
+    });
+
+    await expect.element(page.getByRole('group', { name: 'Stock Videos' })).toBeVisible();
+  });
+});

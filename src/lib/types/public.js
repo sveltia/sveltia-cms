@@ -46,7 +46,7 @@
 
 /**
  * Supported media storage name.
- * @typedef {'default' | CloudMediaLibraryName | 'stock_assets' | 'image_creation'}
+ * @typedef {'default' | CloudMediaLibraryName | 'stock_assets' | 'image_creation' | 'youtube'}
  * MediaLibraryName
  */
 
@@ -419,6 +419,10 @@
  * @property {StockAssetProviderName[]} [providers] Enabled stock photo/video providers. The stock
  * photo/video section in the asset browser is hidden if an empty array is given. Default: all
  * supported providers.
+ * @property {'file' | 'url'} [video_output] What a Video field stores for a stock video. `file`
+ * downloads it into the repository; `url` stores the video’s URL on the service without downloading
+ * it, which also offers the videos when the default media library is disabled. Photos are always
+ * downloaded, as some services forbid linking to them. Default: `file`.
  */
 
 /**
@@ -437,6 +441,20 @@
  * @property {ImageCreationMethodName[]} [methods] Enabled ways to create an image. The New Image
  * section in the asset browser is hidden if an empty array is given, and so is the New button in
  * the Asset Library, which follows the global option. Default: all supported methods.
+ */
+
+/**
+ * Value a Video field stores for a YouTube video: `url` is the video page’s URL, `embed_url` is the
+ * URL of the privacy-enhanced embed player, `id` is the video ID, and `embed_code` is an `<iframe>`
+ * element. A start time and playlist in the pasted link are kept, except with `id`.
+ * @typedef {'url' | 'embed_url' | 'id' | 'embed_code'} YouTubeOutputFormat
+ */
+
+/**
+ * Options for linking YouTube videos in a Video field. It has no effect on other fields.
+ * @typedef {object} YouTubeMediaLibrary
+ * @property {YouTubeOutputFormat} [format] Value to store. Any of the formats is recognized when a
+ * value is read, so this can be changed without breaking existing content. Default: `url`.
  */
 
 /**
@@ -523,6 +541,8 @@
  * @property {ImageCreationOptions | false} [image_creation] Options for creating images in the CMS,
  * such as QR codes, photos and AI-generated images, offered in the Select Image dialog and the
  * Asset Library. Set to `false` to explicitly disable.
+ * @property {YouTubeMediaLibrary | false} [youtube] Options for linking YouTube videos in a Video
+ * field. Set to `false` to explicitly disable.
  */
 
 /**
@@ -2098,11 +2118,70 @@
  */
 
 /**
+ * Property a Video field can hold with the `fields` option.
+ * - `src`: video path or URL, or a YouTube value. Always required in the list.
+ * - `title`: text filled in from the title of a YouTube video.
+ * - `caption`: text entered by the user.
+ * - `description` and `credit`: text filled in from the asset’s metadata, if it has any. The credit
+ * can contain links in HTML.
+ * - `width` and `height`: size of the video file in pixels, filled in when a video is selected, and
+ * updated when the file is replaced. Unknown for a YouTube video.
+ * - `duration`: length of the video file in whole seconds, filled in and updated the same way as
+ * the size.
+ * @typedef {'src' | 'title' | 'caption' | 'description' | 'credit' | 'width' | 'height' |
+ * 'duration'} VideoPropertyName
+ */
+
+/**
+ * Property of a Video field with its options.
+ * @typedef {object} VideoPropertyOptions
+ * @property {string} name Key the property is saved under, e.g. `url`.
+ * @property {VideoPropertyName} [property] Property to be saved. Default: the `name` option value,
+ * which has to be a property name then.
+ * @property {string} [label] Label of the property to be displayed in the editor UI. Default:
+ * localized property name. For `src` of a single video, the label and the hint of the field itself
+ * are displayed instead.
+ * @property {Record<LocaleCode, string>} [label_localized] Labels for specific locales, keyed by
+ * locale code, taking precedence over `label`.
+ * @property {string} [hint] Help message to be displayed below the input UI.
+ * @property {Record<LocaleCode, string>} [hint_localized] Help messages for specific locales, keyed
+ * by locale code, taking precedence over `hint`.
+ * @property {boolean | LocaleCode[]} [required] Whether the property has to be filled in once a
+ * video is selected. Default: `false`. Ignored for `src`, which follows the field’s own `required`
+ * option, and for a read-only property.
+ * @property {boolean} [readonly] Whether to prevent users from editing the property. It’s still
+ * filled in when a video is selected. Default: `false`.
+ * @property {FieldI18nStrategy} [i18n] I18n strategy of the property. Default: `true` for a text
+ * property if the field has i18n enabled, so it can be translated even if the video is the same in
+ * every locale; otherwise the same as the field.
+ * @property {[string | RegExp, string]} [pattern] Validation format of a text property: a regular
+ * expression and an error message. Use the field’s own `pattern` option for `src`.
+ */
+
+/**
+ * Video field properties.
+ * @typedef {object} VideoFieldProps
+ * @property {'video'} widget Field type.
+ * @property {(VideoPropertyName | VideoPropertyOptions)[]} [fields] Properties to be saved along
+ * with the video, such as the title. With this option, the field value is an object holding the
+ * properties rather than a string, or a list of such objects if the field takes multiple videos. A
+ * value saved as a string is still read. Default: none, so only the video itself is saved.
+ * @see https://sveltiacms.app/docs/fields/video
+ */
+
+/**
+ * Video field definition. Like the Image field, it takes a video file, or a URL with the
+ * `choose_url` option. Only video files are listed and accepted by default.
+ * @typedef {SimpleCommonFieldProps & VisibleFieldProps & MultiValueFieldValidationProps &
+ * MediaFieldProps & VideoFieldProps & UniqueValueProps} VideoField
+ */
+
+/**
  * Visible field types.
  * @typedef {BooleanField | CodeField | ColorField | ComputeField | DateTimeField | FileField |
  * ImageField | KeyValueField | ListField | MapField | MarkdownField | NumberField | ObjectField |
- * RelationField | RichTextField | SelectField | SeoField | StringField | TextField | UuidField
- * } VisibleField
+ * RelationField | RichTextField | SelectField | SeoField | StringField | TextField | UuidField |
+ * VideoField} VisibleField
  */
 
 /**
@@ -2114,7 +2193,7 @@
 
 /**
  * Media field types.
- * @typedef {FileField | ImageField} MediaField
+ * @typedef {FileField | ImageField | VideoField} MediaField
  */
 
 /**
@@ -2143,7 +2222,7 @@
  * as well as some new field types.
  * @typedef {'boolean' | 'code' | 'color' | 'compute' | 'datetime' | 'file' | 'hidden' | 'image' |
  * 'keyvalue' | 'list' | 'map' | 'markdown' | 'number' | 'object' | 'relation' | 'richtext' |
- * 'select' | 'seo' | 'string' | 'text' | 'uuid'} BuiltInFieldType
+ * 'select' | 'seo' | 'string' | 'text' | 'uuid' | 'video'} BuiltInFieldType
  * @see https://decapcms.org/docs/widgets/
  * @see https://sveltiacms.app/docs/fields
  */
@@ -4561,9 +4640,10 @@
 /**
  * Options for the `pickFile` prop of a custom field control.
  * @typedef {object} CustomFieldPickFileOptions
- * @property {'image' | 'file'} [kind] Kind of asset to pick. `image` limits the dialog to images,
- * the way a built-in Image field does. If omitted, the dialog is limited to images when `accept`
- * only lists image types, and offers any file otherwise.
+ * @property {'image' | 'video' | 'file'} [kind] Kind of asset to pick. `image` limits the dialog
+ * to images and `video` to videos, the way a built-in Image or Video field does. If omitted, the
+ * dialog is limited to images or videos when `accept` only lists those types, and offers any file
+ * otherwise.
  * @property {string} [accept] Comma-separated list of accepted file types, such as `image/*` or
  * `.pdf,.docx`, applied to files uploaded through the dialog. Same as the `accept` option of a
  * built-in File/Image field.

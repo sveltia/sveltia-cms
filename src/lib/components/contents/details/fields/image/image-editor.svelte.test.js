@@ -112,6 +112,25 @@ describe('ImageEditor', () => {
     expect({ ...values }).toEqual({ cover: null });
   });
 
+  test('shows the properties of a video', async () => {
+    const { values } = await renderField({
+      options: { widget: 'video', required: false, fields: ['src', 'title', 'duration'] },
+      values: {
+        _default: {
+          'cover.src': 'https://example.com/a.mp4',
+          'cover.title': 'Barn',
+          'cover.duration': 12,
+        },
+      },
+    });
+
+    await expect.element(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Barn');
+    await expect.element(page.getByText('Duration (Seconds)')).toBeVisible();
+    await page.getByRole('button', { name: 'Remove Video' }).click();
+    await expect.element(page.getByRole('textbox', { name: 'Title' })).not.toBeInTheDocument();
+    expect(values).not.toHaveProperty('cover.title');
+  });
+
   test('fills in the coordinates, which can be edited', async () => {
     const { values, container } = await renderField({
       options: { required: false, fields: ['src', 'latitude', 'longitude'] },

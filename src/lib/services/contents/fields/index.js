@@ -1,4 +1,5 @@
 /**
+ * @import { MediaLibraryAssetKind } from '$lib/types/private';
  * @import { BuiltInFieldType } from '$lib/types/public';
  */
 
@@ -28,6 +29,7 @@ export const BUILTIN_FIELD_TYPES = [
   'string',
   'text',
   'uuid',
+  'video',
 ];
 
 /**
@@ -61,7 +63,16 @@ export const STRING_VALUE_FIELD_TYPES = SIMPLE_VALUE_FIELD_TYPES.filter(
  * List of field types that support media files.
  * @type {string[]}
  */
-export const MEDIA_FIELD_TYPES = ['file', 'image'];
+export const MEDIA_FIELD_TYPES = ['file', 'image', 'video'];
+
+/**
+ * Get the kind of media a field of the given type takes, if it’s limited to one.
+ * @param {string} [fieldType] Field type.
+ * @returns {MediaLibraryAssetKind | undefined} `image` for an Image field, `video` for a Video
+ * field, or `undefined` for any other type, including a File field, which takes any file.
+ */
+export const getMediaFieldKind = (fieldType) =>
+  fieldType === 'image' || fieldType === 'video' ? fieldType : undefined;
 
 /**
  * List of field types that can have subfields and variable types.

@@ -100,7 +100,7 @@
 
 <EmptyState>
   <div role="none" id="{id}-label">
-    {kind === 'image' ? _('assets_dialog.enter_image_url') : _('assets_dialog.enter_file_url')}
+    {_(`assets_dialog.enter_${kind ?? 'file'}_url`)}
   </div>
   <TextInput
     dir="ltr"

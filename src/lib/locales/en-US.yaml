@@ -1055,6 +1055,7 @@ asset_location:
   repository: Your Site
   external: External Locations
   stock_photos: Stock Photos
+  stock_videos: Stock Videos
   # Ways to create an image, such as a QR code
   new_image: New Image
 
@@ -1528,6 +1529,9 @@ copy_options: Copy Options
 edit_asset: Edit Asset
 # {$name} is the selected asset name
 edit_x: Edit {$name}
+# {$name} is the description of a stock video, which can be played in the Select Video dialog
+play_x: Play {$name}
+stop_x: Stop {$name}
 
 # Shown when the Asset Library’s dialogs, e.g. to select or upload assets, can’t be loaded
 asset_tools_load_failed: Couldn’t load the asset tools. Please try again.
@@ -1646,8 +1650,10 @@ replace_x: Replace {$name}
 # File/Image field: labels of the Replace and Remove buttons
 replace_file: Replace File
 replace_image: Replace Image
+replace_video: Replace Video
 remove_file: Remove File
 remove_image: Remove Image
+remove_video: Remove Video
 
 # File selection prompts: drop zones and file pickers
 # Browse prompt shown when drag-and-drop is unavailable on desktop and pointer devices
@@ -3014,11 +3020,13 @@ assets_dialog:
   title:
     file: Select File
     image: Select Image
+    video: Select Video
     folder: Select Folder
 
   # Search input labels
   search_for_file: Search for Files
   search_for_image: Search for Images
+  search_for_video: Search for Videos
 
   # Locations panel aria-label
   locations: Locations
@@ -3051,15 +3059,52 @@ assets_dialog:
     invalid_key: Your API key is invalid or expired. Please double-check and try again.
     search_fetch_failed: There was an error while searching assets. Please try again later.
     image_fetch_failed: There was an error while downloading the selected asset. Please try again later.
+    video_fetch_failed: There was an error while downloading the selected video. Please try again later.
+    video_too_large: No version of this video fits the file size limit of {$size}.
+    video_play_failed: The video couldn’t be played. You can still select it.
+
+  # YouTube panel of a Video field. Don’t localize “YouTube”
+  youtube:
+    enter_link: 'Paste a YouTube link or video ID:'
+    # Status of the pasted value
+    checking: Checking the video…
+    invalid: This isn’t a YouTube video link or ID.
+    ready: The video is selected.
+    unverified: The video couldn’t be checked, probably because of a network problem. You can still insert it.
+    unavailable: This video doesn’t exist, is private or can’t be embedded.
+    # YouTube search, with the user’s own YouTube Data API key
+    search_heading: Search YouTube
+    search_query: Search terms
+    search: Search
+    no_api_key: Enter your YouTube Data API key to search for videos.
+    get_api_key: Get an API key
+    results: Results from YouTube
+    no_results: No videos found.
+    load_more: Load More
+    terms: YouTube Terms of Service
+    privacy: Google Privacy Policy
+    error_invalid_key: YouTube rejected the API key. Check that it’s correct and that its restrictions allow this site.
+    error_quota: The daily search quota of the API key has been used up. Try again tomorrow, or paste a link instead.
+    error_not_enabled: The YouTube Data API isn’t enabled for the project of the API key.
+    error_network: Couldn’t reach YouTube. Check your connection and try again.
+    error_failed: The search failed. Try again later.
 
   # Stock photo panels
   available_images: Available Images
+  available_videos: Available Videos
   available_files: Available Files
+
+  # Stock videos
+  downloading_video: Downloading the video…
+  video: Video
+  # {$duration} is the length of a video, like 0:24
+  video_duration: Video, {$duration}
 
   # URL entry option
   enter_url: Enter URL
   enter_file_url: 'Enter URL of the file:'
   enter_image_url: 'Enter URL of the image:'
+  enter_video_url: 'Enter URL of the video:'
   # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
   retrieve_url: Retrieve if Possible
   retrieving_url: Retrieving…
@@ -3067,6 +3112,7 @@ assets_dialog:
     network: The file couldn’t be retrieved, probably because its server doesn’t allow it. You can still insert the URL as is, or download the file and upload it.
     http: The server returned an error. Check the URL and try again, or insert the URL as is.
     image_type: The URL doesn’t point to an image.
+    video_type: The URL doesn’t point to a video.
     file_type: The URL points to a web page, not a file.
     size: The file exceeds the size limit.
     timeout: The server took too long to respond. Please try again later, or insert the URL as is.
@@ -3086,6 +3132,7 @@ assets_dialog:
   # Photo credit dialog (stock photos)
   photo_credit:
     title: Photo Credit
+    video_title: Video Credit
     description: 'Use the following credit if possible:'
     # {$field} is the label of the Markdown field the credit is added to
     insert_to_field: Insert to {$field}
@@ -3151,6 +3198,8 @@ image_properties:
   credit: Credit
   width: Width
   height: Height
+  # Length of a video in whole seconds
+  duration: Duration (Seconds)
   # Focal point of an image: the part kept in view when the image is cropped
   focus: Focal Point
   # When the photo was taken
@@ -3633,6 +3682,8 @@ config:
     object_field_no_subfields: The Object field’s `fields` or `types` option must have at least one item.
     # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
     image_unknown_property: The `{$option}` option has an item named `{$name}`, which isn’t an image property. Add the `property` option to the item to tell which property it holds.
+    # {$option} is `fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    video_unknown_property: The `{$option}` option has an item named `{$name}`, which isn’t a video property. Add the `property` option to the item to tell which property it holds.
     # {$option} is `fields` or `image_fields`; {$name} is the property name
     image_duplicate_property: The `{$option}` option must not have the `{$name}` property more than once.
     # {$option} is `fields` or `image_fields`; Don’t localize `src`
@@ -4484,6 +4535,8 @@ prefs:
       # Photo credit attribution
       # {$service} is the stock photo service name
       credit: Photos provided by {$service}
+      # {$service} is the stock video service name
+      video_credit: Videos provided by {$service}
       no_services: No <a>stock photo services</a> are configured.
     cloud_storage:
       api_keys:
@@ -4493,6 +4546,13 @@ prefs:
       # {$service} is the cloud storage service name
       field_label: '{$service} API Key'
       no_services: No <a>cloud storage services</a> are configured.
+    # YouTube search. Don’t localize “YouTube”
+    youtube:
+      api_keys:
+        title: YouTube API Key
+        description: Manage the API key for <a>YouTube search</a>.
+      # API key input label. {$service} is “YouTube”
+      field_label: '{$service} API Key'
 
   # AI panel
   ai:

@@ -6,8 +6,10 @@ import {
   getApiKeyServiceGroups,
   getCloudStorageServiceEntries,
   getStockPhotoServiceEntries,
+  getVideoSearchServiceEntries,
 } from '$lib/services/integrations/api-key-services';
 import { getStockAssetMediaLibraryOptions } from '$lib/services/integrations/media-libraries/stock';
+import { isYouTubeUsed } from '$lib/services/integrations/media-libraries/youtube/service';
 
 const { s3 } = vi.hoisted(() => ({
   s3: { serviceLabel: 'S3', authType: 'api_key', isEnabled: vi.fn(() => true) },
@@ -27,6 +29,11 @@ vi.mock('$lib/services/integrations/media-libraries/stock', () => ({
     unsplash: { serviceLabel: 'Unsplash', authType: 'api_key' },
   },
   getStockAssetMediaLibraryOptions: vi.fn(() => ({ providers: ['pexels', 'picsum'] })),
+}));
+vi.mock('$lib/services/integrations/media-libraries/youtube/service', () => ({
+  YOUTUBE_SERVICE_ID: 'youtube',
+  youtubeSearchService: { serviceLabel: 'YouTube' },
+  isYouTubeUsed: vi.fn(() => false),
 }));
 vi.mock('$lib/services/integrations/ai', () => ({
   getAiServices: vi.fn(() => ({
@@ -69,6 +76,15 @@ describe('getStockPhotoServiceEntries()', () => {
 
     vi.mocked(getStockAssetMediaLibraryOptions).mockReturnValueOnce({});
     expect(getStockPhotoServiceEntries()).toEqual([]);
+  });
+});
+
+describe('getVideoSearchServiceEntries()', () => {
+  test('lists YouTube only if a Video field offers it', () => {
+    expect(getVideoSearchServiceEntries()).toEqual([]);
+
+    vi.mocked(isYouTubeUsed).mockReturnValueOnce(true);
+    expect(getVideoSearchServiceEntries().map(([id]) => id)).toEqual(['youtube']);
   });
 });
 

@@ -2,7 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { clearStockCache } from '$lib/services/integrations/media-libraries/stock/utils';
 
-import pixabayService, { getLocale, list, parseResults, search } from './pixabay';
+import pixabayService, {
+  getLocale,
+  list,
+  parseResults,
+  parseVideoResults,
+  search,
+} from './pixabay';
 
 const mockLocale = vi.hoisted(() => ({ current: 'en-US', set: vi.fn() }));
 
@@ -587,5 +593,92 @@ describe('integrations/media-libraries/stock/pixabay', () => {
       expect(url.searchParams.get('per_page')).toBe('150');
       expect(url.searchParams.get('q')).toBe('test');
     });
+  });
+});
+
+describe('integrations/media-libraries/stock/pixabay videos', () => {
+  /**
+   * Create a file.
+   * @param {string} name Size name.
+   * @param {number} width Width.
+   * @param {number} height Height.
+   * @returns {Record<string, any>} File.
+   */
+  const file = (name, width, height) => ({
+    url: `https://cdn.pixabay.com/video/1/${name}.mp4`,
+    width,
+    height,
+    size: width * 10,
+    thumbnail: `https://cdn.pixabay.com/video/1/${name}.jpg`,
+  });
+
+  const hit = {
+    id: 3,
+    pageURL: 'https://pixabay.com/videos/id-3/',
+    tags: 'cat, sofa',
+    duration: 8,
+    user: 'Jane',
+    videos: {
+      large: { url: '', width: 0, height: 0, size: 0, thumbnail: '' },
+      medium: file('medium', 1920, 1080),
+      small: file('small', 1280, 720),
+      tiny: file('tiny', 640, 360),
+    },
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    clearStockCache();
+    mockLocale.current = 'en';
+    vi.mocked(fetch).mockImplementation(async () => new Response('{"hits":[]}'));
+  });
+
+  it('parses videos, skipping an empty file', () => {
+    const [asset] = parseVideoResults([hit]);
+
+    expect(asset).toMatchObject({
+      id: '3',
+      kind: 'video',
+      description: 'cat, sofa',
+      previewURL: 'https://cdn.pixabay.com/video/1/tiny.jpg',
+      downloadURL: 'https://cdn.pixabay.com/video/1/medium.mp4',
+      fileName: 'pixabay-3.mp4',
+      duration: 8,
+      credit: `<a href="${hit.pageURL}">Video by Jane on Pixabay</a>`,
+    });
+    expect(asset.renditions?.map(({ size }) => size)).toEqual([19200, 12800, 6400]);
+  });
+
+  it('copes with missing fields', () => {
+    const [asset] = parseVideoResults([
+      { ...hit, user: undefined, videos: { small: hit.videos.small } },
+    ]);
+
+    expect(asset.credit).toContain('Video by an unknown author');
+    expect(
+      parseVideoResults([
+        {},
+        { ...hit, videos: undefined },
+        { ...hit, videos: { medium: { ...hit.videos.medium, thumbnail: undefined } } },
+      ]),
+    ).toEqual([]);
+  });
+
+  it('lists editors’ choice videos and searches them for the video kind only', async () => {
+    const options = { apiKey: 'k', kind: /** @type {const} */ ('video') };
+
+    await list(options);
+    await search('cat', options);
+    await list({ apiKey: 'k' });
+
+    const [listed, searched, photos] = vi.mocked(fetch).mock.calls.map(([url]) => String(url));
+
+    expect(listed).toBe(
+      'https://pixabay.com/api/videos/?safesearch=true&per_page=150&key=k&lang=en&editors_choice=true',
+    );
+    expect(searched).toBe(
+      'https://pixabay.com/api/videos/?safesearch=true&per_page=150&key=k&lang=en&q=cat',
+    );
+    expect(photos).toContain('https://pixabay.com/api/?image_type=photo');
   });
 });

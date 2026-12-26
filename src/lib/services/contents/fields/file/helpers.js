@@ -34,6 +34,7 @@ import { parseForkBranchName } from '$lib/services/workflow/forks';
  * EntryDraft,
  * InternalLocaleCode,
  * MediaFieldLocation,
+ * MediaLibraryAssetKind,
  * } from '$lib/types/private';
  * @import { MediaField } from '$lib/types/public';
  * @import { ResolvedAssetFolderPaths } from '$lib/services/contents/draft/save/assets';
@@ -515,7 +516,7 @@ export const resolveUnsavedAssetPaths = ({ savedAssets, unsavedAssets, slugifica
  * Get the list of assets to show in the asset library, filtered by the selected folder, kind and
  * accepted file types.
  * @param {object} args Arguments.
- * @param {'image' | undefined} args.kind Asset kind.
+ * @param {MediaLibraryAssetKind | undefined} args.kind Asset kind.
  * @param {string} [args.accept] File types the field accepts, as given by `getAcceptedFileTypes()`.
  * An existing file is never transformed, so one of another type can’t be used.
  * @param {AssetFolderInfo | undefined} args.folder Selected folder.

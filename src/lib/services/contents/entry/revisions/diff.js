@@ -4,6 +4,7 @@ import { diffArrays } from 'diff';
 import { INTERNAL_PROP_REGEX } from '$lib/services/contents/draft';
 import { getField, getTypedKeyPath } from '$lib/services/contents/entry/fields';
 import { getTopLevelKey } from '$lib/services/contents/entry/key-paths';
+import { MEDIA_FIELD_TYPES } from '$lib/services/contents/fields';
 import { getFieldLabel } from '$lib/services/contents/i18n/options';
 
 /**
@@ -59,10 +60,6 @@ import { getFieldLabel } from '$lib/services/contents/i18n/options';
  * @property {string} [to] Value of the newer side, if it’s a non-empty string.
  */
 
-/**
- * Field types whose value is a file.
- */
-const MEDIA_FIELD_TYPES = ['image', 'file'];
 /**
  * Field types whose value is shown line by line, as it typically has many lines.
  */

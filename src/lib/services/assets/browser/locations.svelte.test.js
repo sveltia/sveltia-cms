@@ -383,6 +383,40 @@ describe('getNewFileLocationName()', () => {
 });
 
 describe('getStockAssetProviderEntries()', () => {
+  test('leaves out a provider without the kind of files picked', async () => {
+    const { allStockAssetProviders } =
+      await import('$lib/services/integrations/media-libraries/stock');
+
+    vi.mocked(getStockAssetMediaLibraryOptions).mockReturnValue({
+      providers: ['pexels', 'picsum'],
+    });
+
+    /**
+     * Get the IDs of the providers offered for a kind.
+     * @param {'image' | 'video'} [kind] Kind.
+     * @returns {string[]} IDs.
+     */
+    const getIds = (kind) =>
+      getStockAssetProviderEntries({
+        selectFolder: false,
+        isDefaultLibraryEnabled: true,
+        kind,
+      }).map(([id]) => id);
+
+    // A provider only has images unless it says otherwise
+    expect(getIds('image')).toEqual(['picsum', 'pexels']);
+    expect(getIds('video')).toEqual([]);
+
+    const { pexels } = allStockAssetProviders;
+
+    pexels.kinds = ['image', 'video'];
+
+    expect(getIds('video')).toEqual(['pexels']);
+    expect(getIds()).toEqual(['picsum', 'pexels']);
+
+    delete pexels.kinds;
+  });
+
   test('returns nothing for folder selection', () => {
     vi.mocked(getStockAssetMediaLibraryOptions).mockReturnValue({ providers: ['picsum'] });
 
@@ -430,6 +464,44 @@ describe('getStockAssetProviderEntries()', () => {
       getStockAssetProviderEntries({ selectFolder: false, isDefaultLibraryEnabled: true }),
     ).toEqual([]);
   });
+
+  test('offers videos without the default library only when they’re linked', async () => {
+    const { allStockAssetProviders } =
+      await import('$lib/services/integrations/media-libraries/stock');
+
+    const { pexels } = allStockAssetProviders;
+
+    pexels.kinds = ['image', 'video'];
+
+    /**
+     * Get the entries with the default library disabled.
+     * @param {'image' | 'video'} kind Kind.
+     * @param {'file' | 'url'} videoOutput Output.
+     * @returns {[string, any][]} Entries.
+     */
+    const getEntries = (kind, videoOutput) => {
+      vi.mocked(getStockAssetMediaLibraryOptions).mockReturnValue({
+        providers: ['pexels'],
+        video_output: videoOutput,
+      });
+
+      return getStockAssetProviderEntries({
+        selectFolder: false,
+        isDefaultLibraryEnabled: false,
+        kind,
+      });
+    };
+
+    expect(getEntries('video', 'file')).toEqual([]);
+    expect(getEntries('image', 'url')).toEqual([]);
+
+    const [[id, service]] = getEntries('video', 'url');
+
+    expect(id).toBe('pexels');
+    expect(service.offeredKind).toBe('video');
+
+    delete pexels.kinds;
+  });
 });
 
 describe('createLocations()', () => {
@@ -462,6 +534,16 @@ describe('createLocations()', () => {
 
     return createLocations(() => options);
   };
+
+  test('falls back to YouTube when nothing else is offered', () => {
+    const locations = create({
+      assetLibraryFolderMap: {},
+      enabledCloudServiceEntries: [],
+      youtube: true,
+    });
+
+    expect(locations.current).toBe('youtube');
+  });
 
   test('offers the repository, the cloud services and the stock providers', () => {
     vi.mocked(getStockAssetMediaLibraryOptions).mockReturnValueOnce({ providers: ['picsum'] });
@@ -591,5 +673,27 @@ describe('createLocations()', () => {
     // Selected again as the locations offered change
     options.enabledCloudServiceEntries = [['aws_s3', s3]];
     expect(locations.current).toBe('aws_s3');
+  });
+});
+
+describe('getInitialLibraryName() with a fallback', () => {
+  test('takes it only when nothing else is offered', () => {
+    const args = {
+      assetLibraryFolderMap: /** @type {any} */ ({}),
+      isDefaultLibraryEnabled: false,
+      selectFolder: false,
+      hasPendingFiles: false,
+      cloudServiceEntries: [],
+      externalServiceEntries: [],
+      fallbackLibraryName: 'youtube',
+    };
+
+    expect(getInitialLibraryName(args)).toBe('youtube');
+    expect(
+      getInitialLibraryName({
+        ...args,
+        externalServiceEntries: /** @type {any} */ ([['pexels', {}]]),
+      }),
+    ).toBe('pexels');
   });
 });

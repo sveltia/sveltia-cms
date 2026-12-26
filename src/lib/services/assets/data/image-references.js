@@ -2,7 +2,7 @@ import { getCustomImageComponent, updateBody } from '$lib/services/assets/data/i
 import { isImageFieldSource, updateImageField } from '$lib/services/assets/data/image-fields';
 import { getAssetMetadata } from '$lib/services/assets/metadata';
 import { allAssets } from '$lib/services/assets/state';
-import { getImageDimensions } from '$lib/services/contents/fields/image/info';
+import { getFileInfo } from '$lib/services/contents/fields/image/info';
 import { getOrCreate } from '$lib/services/utils/cache';
 import { readExifData } from '$lib/services/utils/media/image/exif';
 import { getSourceFile } from '$lib/services/utils/media/image/source-file';
@@ -19,7 +19,7 @@ import { getSourceFile } from '$lib/services/utils/media/image/source-file';
  */
 
 /**
- * Image file being replaced.
+ * Image or video file being replaced.
  * @typedef {object} ImageReplacement
  * @property {Asset} asset Asset.
  * @property {File} file New file.
@@ -35,8 +35,12 @@ const getNewImageInfo = async ({ asset, file }, clearMetadata) => {
   const url = URL.createObjectURL(file);
 
   try {
-    const [dimensions, { createdDate, coordinates }] = await Promise.all([
-      getImageDimensions({ url, file }),
+    if (asset.kind === 'video') {
+      return await getFileInfo({ url }, 'video');
+    }
+
+    const [{ dimensions }, { createdDate, coordinates }] = await Promise.all([
+      getFileInfo({ url, file }, 'image'),
       // A converted image has no Exif data
       readExifData(getSourceFile(file)),
     ]);
@@ -53,7 +57,7 @@ const getNewImageInfo = async ({ asset, file }, clearMetadata) => {
 };
 
 /**
- * Get the images being replaced in a commit.
+ * Get the images and videos being replaced in a commit.
  * @param {object} args Arguments.
  * @param {FileChange[]} args.changes Changes to be committed.
  * @param {Asset[]} args.savingAssets Assets to be saved.
@@ -67,7 +71,7 @@ export const getImageReplacements = ({ changes, savingAssets }) => {
   );
 
   return savingAssets.flatMap((asset) => {
-    const file = asset.kind === 'image' ? files.get(asset.path) : undefined;
+    const file = ['image', 'video'].includes(asset.kind) ? files.get(asset.path) : undefined;
 
     return file ? [{ asset, file }] : [];
   });

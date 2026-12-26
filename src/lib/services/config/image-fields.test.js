@@ -183,6 +183,34 @@ describe('expandImageField()', () => {
     ).toEqual(['duplicate', 'duplicate']);
   });
 
+  test('expands a Video field, with properties of its own', () => {
+    const { field, subfields } = expand({
+      widget: 'video',
+      accept: 'video/mp4',
+      media_libraries: { youtube: { format: 'id' } },
+      fields: ['src', 'title', { name: 'description', use_ai: true }, 'duration', 'alt', 'focus'],
+    });
+
+    expect(field.widget).toBe('object');
+    // The properties of an image are skipped, like any unknown one
+    expect(Object.keys(subfields)).toEqual(['src', 'title', 'description', 'duration']);
+    expect(subfields.src).toMatchObject({
+      widget: 'video',
+      accept: 'video/mp4',
+      media_libraries: { youtube: { format: 'id' } },
+      required: true,
+    });
+    expect(subfields.duration).toMatchObject({ widget: 'number', value_type: 'int', min: 0 });
+    expect(subfields.description).not.toHaveProperty('use_ai');
+
+    expect(expand({ widget: 'video', multiple: true, fields: ['src'] }).field).toMatchObject({
+      widget: 'list',
+      thumbnail: 'src',
+    });
+    expect(getItemProperty('duration')).toBeUndefined();
+    expect(getItemProperty('duration', 'video')).toBe('duration');
+  });
+
   test('converts the default values', () => {
     const { field } = expand({
       default: '/a.jpg',

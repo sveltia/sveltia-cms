@@ -29,6 +29,17 @@ describe('integrations/media-libraries/stock', () => {
   });
 
   describe('getStockAssetMediaLibraryOptions', () => {
+    it('keeps the `video_output` option only for linked videos', async () => {
+      const { getMediaLibraryOptions } = await import('$lib/services/integrations/media-libraries');
+      const getMock = vi.mocked(getMediaLibraryOptions);
+
+      getMock.mockReturnValue({ video_output: 'url', providers: [] });
+      expect(getStockAssetMediaLibraryOptions()).toEqual({ providers: [], video_output: 'url' });
+
+      getMock.mockReturnValue({ video_output: 'file', providers: [] });
+      expect(getStockAssetMediaLibraryOptions()).toEqual({ providers: [] });
+    });
+
     it('should return all providers when no config is provided', async () => {
       const { getMediaLibraryOptions } = await import('$lib/services/integrations/media-libraries');
       const getMock = vi.mocked(getMediaLibraryOptions);

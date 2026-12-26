@@ -20,7 +20,7 @@
   import { getFieldLocaleAccess } from '$lib/services/contents/editor/locale';
   import { getKeysByPrefix } from '$lib/services/contents/entry/key-paths';
   import { removeImageProperties } from '$lib/services/contents/fields/image/fill';
-  import { getImageProperty } from '$lib/services/contents/fields/image/properties';
+  import { getImageSrcField } from '$lib/services/contents/fields/image/properties';
 
   /**
    * @import { EntryDraft, FieldEditorContext, FieldEditorProps } from '$lib/types/private';
@@ -45,9 +45,7 @@
 
   const { fields } = $derived(fieldConfig);
   // The source is always there, as it’s added to the field if it’s missing
-  const srcField = $derived(
-    /** @type {ImageField} */ (fields.find((field) => getImageProperty(field) === 'src')),
-  );
+  const srcField = $derived(/** @type {ImageField} */ (getImageSrcField(fields)));
   const otherFields = $derived(fields.filter((field) => field !== srcField));
   const srcKeyPath = $derived(`${keyPath}.${srcField.name}`);
   const srcTypedKeyPath = $derived(`${typedKeyPath}.${srcField.name}`);

@@ -11,8 +11,8 @@ import { isValueEmpty } from '$lib/services/utils/object';
 
 /**
  * Field types supporting the `duplicate_if_empty` i18n strategy: those holding a single, simple
- * value. A File, Image, Relation or Select field only supports it when it doesn’t accept multiple
- * values.
+ * value. A File, Image, Video, Relation or Select field only supports it when it doesn’t accept
+ * multiple values.
  */
 export const DUPLICATE_IF_EMPTY_FIELD_TYPES = [
   'code',
@@ -26,6 +26,7 @@ export const DUPLICATE_IF_EMPTY_FIELD_TYPES = [
   'select',
   'string',
   'text',
+  'video',
 ];
 
 /**
