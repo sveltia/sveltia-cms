@@ -303,7 +303,7 @@ additions:
   # The Account settings panel of a Sveltia CMS Additions user
   account:
     profile: プロフィール
-    profile_description: 名前は CMS 上で他のユーザーに表示されるほか (例：エントリーのロックやコメント)、あなたのコミットにも使われます。
+    profile_description: '名前は CMS 上で他のユーザーに表示されるほか (例: エントリーのロックやコメント)、あなたのコミットにも使われます。'
     username_description: ユーザー名は変更できません。
     email: メールアドレス
     # {$service} is the Git host, e.g. GitHub
@@ -500,7 +500,7 @@ additions:
         # {$app} is the name of the CMS
         message: '{$app} のパスワードがリセットされ、すべての端末からログアウトしました。下のリンクを開くとユーザー名と仮パスワードが入力されるので、ログインして新しいパスワードを設定してください。'
     allowed_domains: 許可されたドメイン
-    allowed_domains_description: Sveltia CMS Additions を使用できるサイトのホスト名を 1 行に 1 つずつ指定します。ワイルドカード (*) は任意のサブドメインに一致します (例：*.example.com)。可能な限り正確なホスト名を指定してください。同じ Sveltia CMS Additions インスタンスが他のサイトも提供している場合でも、このリストはこのサイトにのみ適用されます。
+    allowed_domains_description: 'Sveltia CMS Additions を使用できるサイトのホスト名を 1 行に 1 つずつ指定します。ワイルドカード (*) は任意のサブドメインに一致します (例: *.example.com)。可能な限り正確なホスト名を指定してください。同じ Sveltia CMS Additions インスタンスが他のサイトも提供している場合でも、このリストはこのサイトにのみ適用されます。'
     save_allowed_domains: 許可されたドメインを保存
     allowed_domains_saved: 許可されたドメインを保存しました。
     sign_in_tab: サインイン
@@ -686,7 +686,7 @@ additions:
     forbidden: この操作は管理者のみ行えます。
     invalid_credentials: ユーザー名またはパスワードが正しくありません。
     # {$detail} is the reason Sveltia CMS Additions gives, in English
-    invalid_credentials_input: 認証情報を保存できませんでした：{$detail}
+    invalid_credentials_input: '認証情報を保存できませんでした: {$detail}'
     user_disabled: このアカウントは無効になっています。管理者にお問い合わせください。
     too_many_attempts: 試行回数が多すぎます。しばらくしてから再度お試しください。
     too_many_comments: このエントリーまたはサイトのコメントが多すぎるため、これ以上追加できません。
@@ -866,10 +866,10 @@ assets: アセット
 editorial_workflow: 編集ワークフロー
 # Label and tooltip of the Editorial Workflow button in the page switcher when it has a badge with
 # the number of items in review. {$count} is that number
-editorial_workflow_in_review_count: '編集ワークフロー（レビュー中 {$count :integer} 件）'
+editorial_workflow_in_review_count: '編集ワークフロー (レビュー中 {$count :integer} 件)'
 # Same, but used when the workflow has no In Review stage, so the items in the Ready stage are
 # counted instead. {$count} is that number
-editorial_workflow_ready_count: '編集ワークフロー（公開可 {$count :integer} 件）'
+editorial_workflow_ready_count: '編集ワークフロー (公開可 {$count :integer} 件)'
 # Name of the Editorial Workflow page when all the content uses Preview Workflow, which has no
 # review stages, so the page only lists the drafts
 drafts: 下書き
@@ -2019,7 +2019,7 @@ asset_request_discarded: ファイルを破棄しました。
 asset_awaiting_stage_note: 公開する前に、エディトリアルワークフローのページで {$stage} に移動してください。
 asset_awaiting_review_delete_note: このファイルの削除はレビュー用に保存されています。削除が公開されるまで、ファイルはサイトに残ります。
 asset_awaiting_review_metadata_note: このファイルのメタデータの変更はレビュー用に保存されており、公開するまでサイトには反映されません。
-asset_request_file_deleted: '{$path}（削除）'
+asset_request_file_deleted: '{$path} (削除)'
 asset_request_file_metadata: '{$path} のメタデータ'
 asset_request_metadata_unavailable: 内容を表示できません。Git サービスでプルリクエストを確認してください。
 # Warning in the dialog confirming that files are published, listing the ones that may be unsafe
@@ -2487,9 +2487,9 @@ entry_sidebar:
     unparsable: このリビジョンのファイルは現在の設定では読み込めないため、ファイルのテキストを比較しています。
     # Heading of the values that no field of the current configuration holds
     other_fields: 現在の設定にないもの
-    kept_notice: 次のフィールドはこのリビジョンの後に追加されたため、復元しても現在の値が保持されます：{$fields}
-    unconverted_notice: 次のフィールドはこのリビジョンの後に種類が変更されたため、復元しても現在の値が保持されます：{$fields}
-    dropped_notice: 次の値は現在どのフィールドにも対応していないため、復元されません：{$fields}
+    kept_notice: '次のフィールドはこのリビジョンの後に追加されたため、復元しても現在の値が保持されます: {$fields}'
+    unconverted_notice: '次のフィールドはこのリビジョンの後に種類が変更されたため、復元しても現在の値が保持されます: {$fields}'
+    dropped_notice: '次の値は現在どのフィールドにも対応していないため、復元されません: {$fields}'
     confirm_title: リビジョンを復元
     confirm_message: このリビジョンを復元すると、エントリーへの未保存の変更は置き換えられます。
     restored: リビジョンを復元しました。保持するにはエントリーを保存してください。
@@ -2672,7 +2672,7 @@ duration: 再生時間
 used_in: 使われているエントリー
 # An entry template using the selected asset, shown in the “Used in” list. {$collection} is the
 # collection name and {$template} is the template name
-used_in_entry_template: '{$collection} › {$template}（テンプレート）'
+used_in_entry_template: '{$collection} › {$template} (テンプレート)'
 created_date: 作成日時
 location: 場所
 
@@ -3027,7 +3027,7 @@ image_properties:
   width: 幅
   height: 高さ
   # Length of a video in whole seconds
-  duration: 長さ（秒）
+  duration: 長さ (秒)
   # Focal point of an image: the part kept in view when the image is cropped
   focus: フォーカルポイント
   # When the photo was taken
@@ -3798,7 +3798,7 @@ config_editor:
   fieldset_missing: このフィールドセットは定義されていません。
   edit_fieldset: フィールドセットを編集
   # Shown below the input for the `max_depth` option of an include of a fieldset; Don’t localize `required` and `false`
-  fieldset_max_depth_description: 'フィールドセットを入れ子にできる回数です（一番外側も数えます）。このフィールドセットを繰り返す List フィールドには `required: false` を指定してください。指定しないと、一番内側の空のリストを保存できません。'
+  fieldset_max_depth_description: 'フィールドセットを入れ子にできる回数です (一番外側も数えます)。このフィールドセットを繰り返す List フィールドには `required: false` を指定してください。指定しないと、一番内側の空のリストを保存できません。'
   # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
   edit_in_field_list: この項目を編集するには、フィールドの一覧で選択してください。
   # The `condition` option of a field, which shows it only when other fields have certain values.
@@ -3882,7 +3882,7 @@ config_editor:
       remove: 削除したフィールドの値を削除
       fill: 新しいフィールドの既定値を追加
     # {$name} is the collection or file name
-    index_file: '{$name}（インデックスファイル）'
+    index_file: '{$name} (インデックスファイル)'
     references: 設定内で更新されるオプション
     checking: コンテンツファイルを確認しています…
     none_selected: 何も選択されていないため、コンテンツファイルは変更されません。
@@ -3987,7 +3987,7 @@ change_set:
   change_status: 変更セットのステータスを変更
   empty: まだ変更はありません。エントリーやアセットを編集して保存すると、この変更セットに追加されます。
   other_files: その他のファイル
-  deleted: （削除）
+  deleted: (削除)
   # Error notifications when publishing is refused: the set has been committed to since it was
   # opened, or holds changes the CMS can’t show
   publish_refused_changed: 変更セットは開いた後に変更されています。公開する前に、ページを再読み込みして最新版を確認してください。
