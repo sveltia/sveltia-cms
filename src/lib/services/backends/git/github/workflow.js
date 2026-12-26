@@ -861,12 +861,13 @@ export const fetchUnchangedPaths = async ({ headSHA, paths }) => {
  * reviewed — makes GitHub refuse the merge rather than take it along unseen. Branch protection or a
  * ruleset can require status checks to pass before a pull request is merged, and GitHub refuses an
  * immediate merge while they’re running, which is likely right after the entry is saved. In that
- * case, the pull request is set to auto-merge instead, pinned to the same commit, and GitHub merges
- * it once the checks have passed. Scheduling the merge is not the same as making it: a check can
- * still fail, so this resolves only once the merge has landed. GitHub also refuses the merge while
- * it’s still working out whether the pull request can be merged, which it does in the background
- * after a push, so the pull request is read again until that settles, and merged or set to
- * auto-merge then. See {@link mergeRefusedPullRequest} for that part.
+ * case, the pull request is set to auto-merge instead, and GitHub merges it once the checks have
+ * passed, unless a commit is pushed meanwhile, which has the auto-merge cancelled. Scheduling the
+ * merge is not the same as making it: a check can still fail, so this resolves only once the merge
+ * has landed. GitHub also refuses the merge while it’s still working out whether the pull request
+ * can be merged, which it does in the background after a push, so the pull request is read again
+ * until that settles, and merged or set to auto-merge then. See {@link mergeRefusedPullRequest} for
+ * that part.
  * @param {WorkflowPullRequest} pullRequest Pull request.
  * @see https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request
  * @see https://docs.github.com/en/graphql/reference/mutations#enablepullrequestautomerge

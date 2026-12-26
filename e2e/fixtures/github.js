@@ -388,6 +388,7 @@ export class MockGitHub extends MockGitRepository {
       id: pullRequest.nodeId,
       state: pullRequest.state.toUpperCase(),
       merged: pullRequest.state === 'merged',
+      headRefOid: this.getPullRequestHead(pullRequest).oid,
       mergeStateStatus: !open ? 'UNKNOWN' : this.checksRunning ? 'BLOCKED' : 'CLEAN',
       reviewDecision: null,
       // Like GitHub, only offer auto-merge on a pull request that can’t be merged right away

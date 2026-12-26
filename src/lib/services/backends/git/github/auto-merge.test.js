@@ -37,6 +37,7 @@ const createReadiness = (overrides = {}, checkState = 'PENDING') => ({
       id: 'PR_1',
       state: 'OPEN',
       merged: false,
+      headRefOid: 'abc123',
       mergeStateStatus: 'BLOCKED',
       reviewDecision: null,
       viewerCanEnableAutoMerge: true,
@@ -246,6 +247,128 @@ describe('mergeRefusedPullRequest()', () => {
     });
   });
 
+  describe('once a commit has been pushed since the entry was reviewed', () => {
+    const moved = { headRefOid: 'def456' };
+    const changed = { message: 'publish_refused', cause: { reason: 'entry_changed', paths: [] } };
+
+    /**
+     * Expect the auto-merge to have been cancelled last, and the pull request not to be merged.
+     */
+    const expectCancelled = () => {
+      expect(fetchGraphQL).toHaveBeenLastCalledWith(
+        expect.stringContaining('disablePullRequestAutoMerge'),
+        { input: { pullRequestId: 'PR_1' } },
+        { retryable: true },
+      );
+      expect(merge).not.toHaveBeenCalled();
+    };
+
+    test('reads the head commit', async () => {
+      vi.mocked(fetchGraphQL).mockResolvedValueOnce(createReadiness({ merged: true }));
+
+      await run();
+
+      expect(fetchGraphQL).toHaveBeenCalledWith(
+        expect.stringContaining('headRefOid'),
+        expect.anything(),
+      );
+    });
+
+    test.each([
+      ['PENDING', 'the checks are running on the new commit'],
+      ['SUCCESS', 'the checks have passed on the new commit'],
+      ['FAILURE', 'a check has failed on the new commit'],
+    ])('cancels the auto-merge while waiting (%s: %s)', async (checkState) => {
+      vi.mocked(fetchGraphQL)
+        .mockResolvedValueOnce(createReadiness())
+        .mockResolvedValueOnce({})
+        .mockResolvedValueOnce(createReadiness(autoMergeOn))
+        .mockResolvedValueOnce(createReadiness({ ...autoMergeOn, ...moved }, checkState));
+
+      await expect(run()).rejects.toMatchObject(changed);
+      expect(fetchGraphQL).toHaveBeenCalledTimes(5);
+      expectCancelled();
+    });
+
+    test('has nothing to cancel if GitHub has turned the auto-merge off', async () => {
+      vi.mocked(fetchGraphQL)
+        .mockResolvedValueOnce(createReadiness())
+        .mockResolvedValueOnce({})
+        .mockResolvedValueOnce(createReadiness(moved));
+
+      await expect(run()).rejects.toMatchObject(changed);
+      expect(fetchGraphQL).toHaveBeenCalledTimes(3);
+    });
+
+    test('doesn’t take over an auto-merge that’s already on', async () => {
+      vi.mocked(fetchGraphQL).mockResolvedValueOnce(createReadiness({ ...autoMergeOn, ...moved }));
+
+      await expect(run()).rejects.toMatchObject(changed);
+      expect(fetchGraphQL).toHaveBeenCalledTimes(2);
+      expectCancelled();
+    });
+
+    test('still refuses if the auto-merge can’t be cancelled', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      vi.mocked(fetchGraphQL)
+        .mockResolvedValueOnce(createReadiness({ ...autoMergeOn, ...moved }))
+        .mockRejectedValueOnce(new Error('Not allowed'));
+
+      await expect(run()).rejects.toMatchObject(changed);
+      expect(warn).toHaveBeenCalledOnce();
+      warn.mockRestore();
+    });
+
+    test('doesn’t set the pull request to auto-merge', async () => {
+      vi.mocked(fetchGraphQL).mockResolvedValueOnce(createReadiness(moved));
+
+      await expect(run()).rejects.toMatchObject(changed);
+      expect(fetchGraphQL).toHaveBeenCalledOnce();
+      expect(merge).not.toHaveBeenCalled();
+    });
+
+    test('cancels an auto-merge turned on despite a lost response', async () => {
+      vi.mocked(fetchGraphQL)
+        .mockResolvedValueOnce(createReadiness())
+        .mockRejectedValueOnce(new Error('Failed to fetch'))
+        .mockResolvedValueOnce(createReadiness({ ...autoMergeOn, ...moved }));
+
+      await expect(run()).rejects.toMatchObject(changed);
+      expect(fetchGraphQL).toHaveBeenCalledTimes(4);
+      expectCancelled();
+    });
+
+    test('reports a closed pull request as such', async () => {
+      vi.mocked(fetchGraphQL)
+        .mockResolvedValueOnce(createReadiness())
+        .mockResolvedValueOnce({})
+        .mockResolvedValueOnce(createReadiness({ ...moved, state: 'CLOSED' }));
+
+      await expect(run()).rejects.toThrow('Pull request #1 was not merged: CLOSED');
+    });
+
+    test('takes a pull request already merged at that commit as published', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      vi.mocked(fetchGraphQL)
+        .mockResolvedValueOnce(createReadiness())
+        .mockResolvedValueOnce({})
+        .mockResolvedValueOnce(
+          createReadiness({ ...autoMergeOn, ...moved, state: 'MERGED', merged: true }, 'SUCCESS'),
+        );
+
+      await run();
+
+      // The content is live, so a failure would be wrong, and there’s nothing left to cancel
+      expect(fetchGraphQL).toHaveBeenCalledTimes(3);
+      expect(warn).toHaveBeenCalledExactlyOnceWith(
+        'Pull request #1 was merged at def456, not at the reviewed commit abc123.',
+      );
+      warn.mockRestore();
+    });
+  });
+
   // @see https://github.com/sveltia/sveltia-cms/issues/1094
   describe('while a required check is running', () => {
     test('sets the pull request to auto-merge and waits for the merge', async () => {
@@ -374,6 +497,7 @@ describe('mergeRefusedPullRequest()', () => {
         expect(fetchGraphQL).toHaveBeenLastCalledWith(
           expect.stringContaining('disablePullRequestAutoMerge'),
           { input: { pullRequestId: 'PR_1' } },
+          { retryable: true },
         );
       } else {
         expect(fetchGraphQL).toHaveBeenCalledTimes(3);
@@ -444,6 +568,7 @@ describe('mergeRefusedPullRequest()', () => {
       expect(fetchGraphQL).toHaveBeenLastCalledWith(
         expect.stringContaining('disablePullRequestAutoMerge'),
         { input: { pullRequestId: 'PR_1' } },
+        { retryable: true },
       );
       expect(warn).toHaveBeenCalledOnce();
       warn.mockRestore();

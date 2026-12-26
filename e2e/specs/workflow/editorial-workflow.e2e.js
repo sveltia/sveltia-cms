@@ -374,6 +374,48 @@ test('publishes an entry once the required check on its pull request passes', as
   await expect.poll(() => github.refs.has('cms/posts/second-post')).toBe(false);
 });
 
+test('refuses to publish a commit pushed while the required check is running', async ({
+  cms,
+  github,
+  page,
+}) => {
+  const pullRequest = openEntryPullRequest(github, {
+    slug: 'second-post',
+    files: { 'content/posts/second-post.md': post('Second Post', 'Coming soon.') },
+    status: 'pending_publish',
+  });
+
+  github.checksRunning = true;
+  await page.clock.install();
+  await cms.open();
+
+  const editor = await openEntry(page, 'Second Post');
+
+  await editor.getByRole('button', { name: 'Publish Entry' }).click();
+  await page
+    .getByRole('alertdialog', { name: 'Publish Entry' })
+    .getByRole('button', { name: 'Publish', exact: true })
+    .click();
+  await expect.poll(() => pullRequest.autoMerge).toMatchObject({ method: 'merge' });
+
+  // GitHub keeps the auto-merge on for someone who can write to the repository
+  github.commit(
+    { 'content/posts/second-post.md': post('Second Post', 'Something else entirely.') },
+    { branch: 'cms/posts/second-post', author: github.colleague },
+  );
+  await page.clock.fastForward('00:11');
+
+  await expect(page.getByRole('alert')).toContainText(
+    'The entry has been changed since you opened it.',
+  );
+
+  // The auto-merge is off, so the check passing doesn’t publish the entry later either
+  expect(pullRequest.autoMerge).toBeUndefined();
+  github.finishChecks();
+  expect(pullRequest.state).toBe('open');
+  expect(github.readFile('content/posts/second-post.md')).toBeUndefined();
+});
+
 test('refuses to publish an entry whose branch holds other work', async ({ cms, github, page }) => {
   const pullRequest = openEntryPullRequest(github, {
     slug: 'second-post',

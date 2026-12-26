@@ -1021,6 +1021,16 @@ describe('waitForMerge()', () => {
     expect(cancel).toHaveBeenCalledOnce();
   });
 
+  test('throws an error given as the failure as is, once the auto-merge is cancelled', async () => {
+    const error = new Error('Changed');
+
+    read.mockResolvedValueOnce('moved');
+    check.mockReturnValueOnce({ failure: error, armed: true });
+
+    await expect(waitForMerge({ read, check, cancel, label })).rejects.toBe(error);
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+
   test('leaves an auto-merge that isn’t on any more', async () => {
     read.mockResolvedValueOnce('closed');
     check.mockReturnValueOnce({ failure: 'CLOSED', armed: false });
