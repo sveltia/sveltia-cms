@@ -32,11 +32,13 @@
   import ListLayout from '$lib/components/admin/config-editor/list-layout.svelte';
   import ListToolbar from '$lib/components/admin/config-editor/list-toolbar.svelte';
   import SchemaForm from '$lib/components/admin/config-editor/schema-form.svelte';
-  import { getCollectionGroups } from '$lib/services/config/collection-holders';
+  import {
+    COLLECTION_LIST_KEYS,
+    getCollectionGroups,
+  } from '$lib/services/config/collection-holders';
   import {
     addCollectionGroup,
     checkNewCollectionGroupName,
-    COLLECTION_LIST_KEYS,
     findCollectionLocation,
     getCollectionAddTarget,
     moveCollectionItemToGroup,
@@ -58,10 +60,8 @@
   import { moveListItemBy, moveListItemTo } from '$lib/services/config/editor/list';
 
   /**
-   * @import {
-   * CollectionItemKind,
-   * CollectionListKey,
-   * } from '$lib/services/config/editor/collections';
+   * @import { CollectionListKey } from '$lib/services/config/collection-holders';
+   * @import { CollectionItemKind } from '$lib/services/config/editor/collections';
    */
 
   /**

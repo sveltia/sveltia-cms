@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { getOrigin, markOrigins } from '$lib/services/config/editor/migration/origins';
+
 import { cloneConfig, openConfigFile, openConfigFileAt, prepareConfigFile } from './session';
 
 const {
@@ -60,6 +62,16 @@ describe('cloneConfig()', () => {
     expect(copy.a[0]).not.toBe(config.a[0]);
     expect(copy.c).toBe(date);
     expect(copy.d).toBe(config.d);
+  });
+
+  test('keeps the ID given to an object by markOrigins()', () => {
+    const config = markOrigins({ collections: [{ name: 'posts', fields: [{ name: 'title' }] }] });
+    const copy = cloneConfig(config);
+
+    expect(getOrigin(copy.collections[0])).toBe(getOrigin(config.collections[0]));
+    expect(getOrigin(copy.collections[0].fields[0])).toBe(
+      getOrigin(config.collections[0].fields[0]),
+    );
   });
 });
 

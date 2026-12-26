@@ -3740,7 +3740,7 @@ config_editor:
   ungroup_fields: グループ化を解除
   ungroup_fields_confirm: フィールドをグループから出しますか？グループとそのオプションは削除されます。
   # {$name} is the field group label or name
-  delete_field_group_confirm: 「{$name}」とそのフィールドを削除しますか？入力済みの値はコンテンツファイルに残ります。
+  delete_field_group_confirm: 「{$name}」とそのフィールドを削除しますか？保存時に削除を選ばない限り、入力済みの値はコンテンツファイルに残ります。
   # Kind of an item standing for the fields defined together in the `fieldsets` option
   fieldset: フィールドセット
   fieldset_description: このフィールドセットのフィールドは、［フィールドセット］タブで定義されています。変更は、フィールドセットが参照されているすべての場所に適用されます。
@@ -3789,7 +3789,7 @@ config_editor:
   # {$name} is the collection group label or name
   delete_collection_group_confirm: 「{$name}」とその中のすべての項目を削除しますか？コンテンツファイルはリポジトリに残ります。
   # {$name} is the field or variable type label or name
-  delete_field_confirm: 「{$name}」を削除しますか？入力済みの値はコンテンツファイルに残ります。
+  delete_field_confirm: 「{$name}」を削除しますか？保存時に削除を選ばない限り、入力済みの値はコンテンツファイルに残ります。
   # {$name} is the file label or name
   delete_file_confirm: 「{$name}」を削除しますか？コンテンツファイルはリポジトリに残ります。
   # {$name} is the name of an item in a list, e.g. a preview size
@@ -3817,6 +3817,47 @@ config_editor:
   conflict: 設定ファイルを開いた後にリポジトリ内のファイルが変更されました。最新のバージョンを編集するには CMS を再読み込みしてください。
   save_failed: 設定を保存できませんでした。
   discard_confirm: 設定に加えた変更を破棄しますか？
+  # Dialog shown on saving when fields have been renamed, removed or added, to update the content
+  # files along with the configuration
+  content_update:
+    title: コンテンツの更新
+    # Title and button of the dialog when only options in the configuration are updated
+    save: 保存
+    intro: フィールドが変更されました。コンテンツファイルで更新する内容を選んでください。設定と同じコミットで反映されます。
+    # Headings of the groups of changes
+    type:
+      rename: 名前を変更したフィールド
+      rename_type: 名前を変更した可変型
+      remove: 削除したフィールドの値を削除
+      fill: 新しいフィールドの既定値を追加
+    # {$name} is the collection or file name
+    index_file: '{$name}（インデックスファイル）'
+    references: 設定内で更新されるオプション
+    checking: コンテンツファイルを確認しています…
+    none_selected: 何も選択されていないため、コンテンツファイルは変更されません。
+    nothing: 変更が必要なコンテンツファイルはありません。
+    summary: '{$count} 件のコンテンツファイルが更新されます。'
+    check_failed: コンテンツファイルを確認できませんでした。もう一度お試しください。
+    config_file: 設定ファイルはコンテンツファイルでもあるため、コンテンツとしては更新されません。
+    skipped: '{$count} 件のファイルはそのまま残ります。'
+    # Why a file is left as it is
+    skip_reason:
+      conflict: 新しい名前にすでに値があります。
+      shared: 同じファイルを使う別のコレクションに、このフィールドが残っています。
+      body_field: 変更がファイルの本文に関係しています。
+      read_only: このファイルは変更できません。
+      data_loss: ファイルを再保存すると一部のデータが失われます。
+      failed: ファイルを確認できませんでした。詳しくはブラウザーコンソールを確認してください。
+    # Shown after a shortened list of files; {$count} is the number of files not listed
+    more: …ほか {$count} 件
+    removal_warning: 削除した値は CMS では元に戻せません。戻すには、リポジトリでコミットを取り消してください。
+    note: サイトのテンプレート、カスタムプレビューテンプレート、イベントフックは古い名前を使い続ける可能性があります。これらと未保存の下書きは更新されません。
+    unpublished_note: 未公開のエントリーも更新されないため、この変更と競合する可能性があります。
+    # Buttons
+    ok_button: 保存してコンテンツを更新
+    config_only: 設定のみ保存
+    content_changed: コンテンツが変更されました。更新内容を確認して、もう一度保存してください。
+    save_failed: 設定とコンテンツを保存できませんでした。
   # Shown when the user comes back to the editor with changes not saved yet
   restored: 以前に行った未保存の変更を復元しました。
   # Infobars shown after saving to a Git repository

@@ -4,12 +4,16 @@
  * `singletons` lists there, unlike in the configuration the CMS uses.
  */
 
-import { getCollectionGroups, getCollectionHolders } from '$lib/services/config/collection-holders';
+import {
+  COLLECTION_LIST_KEYS,
+  getCollectionGroups,
+  getCollectionHolders,
+} from '$lib/services/config/collection-holders';
 import { checkNewName, getTakenNames } from '$lib/services/config/editor/names';
 import { isValidName } from '$lib/services/config/parser/utils/validator';
 
 /**
- * @import { CollectionListKey } from '$lib/services/config/editor/collections';
+ * @import { CollectionListKey } from '$lib/services/config/collection-holders';
  */
 
 /**
@@ -20,12 +24,6 @@ import { isValidName } from '$lib/services/config/parser/utils/validator';
  * list: any[], index: number
  * } | { isGroup: true, list: any[], index: number }} CollectionLocation
  */
-
-/**
- * Lists the root and each group can hold.
- * @type {CollectionListKey[]}
- */
-export const COLLECTION_LIST_KEYS = ['collections', 'singletons'];
 
 /**
  * Find where an item of the collection list, or a collection group, is.

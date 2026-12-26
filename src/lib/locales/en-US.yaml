@@ -3916,7 +3916,7 @@ config_editor:
   ungroup_fields: Ungroup Fields
   ungroup_fields_confirm: Take the fields out of their groups? The groups and their options are removed.
   # {$name} is the field group label or name
-  delete_field_group_confirm: Delete “{$name}” and its fields? Values entered in them are kept in the content files.
+  delete_field_group_confirm: Delete “{$name}” and its fields? Values entered in them are kept in the content files unless you choose to remove them when saving.
   # Kind of an item standing for the fields defined together in the `fieldsets` option
   fieldset: Fieldset
   fieldset_description: The fields of this fieldset are defined in the Fieldsets tab. Changing them applies wherever the fieldset is included.
@@ -3965,7 +3965,7 @@ config_editor:
   # {$name} is the collection group label or name
   delete_collection_group_confirm: Delete “{$name}” and everything in it? Content files are kept in the repository.
   # {$name} is the field or variable type label or name
-  delete_field_confirm: Delete “{$name}”? Values entered in it are kept in the content files.
+  delete_field_confirm: Delete “{$name}”? Values entered in it are kept in the content files unless you choose to remove them when saving.
   # {$name} is the file label or name
   delete_file_confirm: Delete “{$name}”? Its content file is kept in the repository.
   # {$name} is the name of an item in a list, e.g. a preview size
@@ -3993,6 +3993,59 @@ config_editor:
   conflict: The configuration file has changed in the repository since you opened it. Reload the CMS to edit the latest version.
   save_failed: The configuration couldn’t be saved.
   discard_confirm: Discard the changes made to the configuration?
+  # Dialog shown on saving when fields have been renamed, removed or added, to update the content
+  # files along with the configuration
+  content_update:
+    title: Update Content
+    # Title and button of the dialog when only options in the configuration are updated
+    save: Save
+    intro: Some fields have changed. Choose what to update in your content files, which is committed along with the configuration.
+    # Headings of the groups of changes
+    type:
+      rename: Renamed Fields
+      rename_type: Renamed Variable Types
+      remove: Delete Values of Removed Fields
+      fill: Add Default Values of New Fields
+    # {$name} is the collection or file name
+    index_file: '{$name} (index file)'
+    references: Options Updated in the Configuration
+    checking: Checking the content files…
+    none_selected: Nothing is selected, so the content files stay as they are.
+    nothing: No content files need to be changed.
+    summary: |
+      .input {$count :integer}
+      .match $count
+        one {{ {$count} content file will be updated. }}
+        *   {{ {$count} content files will be updated. }}
+    check_failed: The content files couldn’t be checked. Please try again.
+    config_file: The configuration file is also a content file, so it isn’t updated along with the content.
+    skipped: |
+      .input {$count :integer}
+      .match $count
+        one {{ {$count} file will be left as it is. }}
+        *   {{ {$count} files will be left as they are. }}
+    # Why a file is left as it is
+    skip_reason:
+      conflict: A value already exists under the new name.
+      shared: Another collection using the same file still has the field.
+      body_field: The change involves the body of the file.
+      read_only: The file can’t be changed.
+      data_loss: Saving the file again would lose some of its data.
+      failed: The file couldn’t be checked. See the browser console for details.
+    # Shown after a shortened list of files; {$count} is the number of files not listed
+    more: |
+      .input {$count :integer}
+      .match $count
+        one {{ …and {$count} more file }}
+        *   {{ …and {$count} more files }}
+    removal_warning: Deleted values can’t be restored in the CMS. To get them back, revert the commit in your repository.
+    note: Your site’s templates, custom preview templates and event hooks may still use the old names. They aren’t updated, and neither are unsaved drafts.
+    unpublished_note: Unpublished entries aren’t updated either, and may conflict with this change.
+    # Buttons
+    ok_button: Save and Update Content
+    config_only: Save Configuration Only
+    content_changed: The content has changed in the meantime. Check what will be updated, then save again.
+    save_failed: The configuration and content couldn’t be saved.
   # Shown when the user comes back to the editor with changes not saved yet
   restored: The changes you made earlier and haven’t saved yet have been restored.
   # Infobars shown after saving to a Git repository

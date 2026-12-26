@@ -24,10 +24,15 @@
   import ConfigViewer from '$lib/components/admin/config-editor/config-viewer.svelte';
   import FieldsetList from '$lib/components/admin/config-editor/fieldset-list.svelte';
   import SchemaForm from '$lib/components/admin/config-editor/schema-form.svelte';
+  import UpdateContentDialog from '$lib/components/admin/config-editor/update-content-dialog.svelte';
   import MainArea from '$lib/components/admin/main-area.svelte';
   import { backend } from '$lib/services/backends';
   import { ASSET_OPTIONS } from '$lib/services/config/editor/assets';
   import { getKeptDraft, keepDraft } from '$lib/services/config/editor/draft';
+  import { getContentChanges } from '$lib/services/config/editor/migration/changes';
+  import { markOrigins } from '$lib/services/config/editor/migration/origins';
+  import { updateFieldReferences } from '$lib/services/config/editor/migration/references';
+  import { saveMigration } from '$lib/services/config/editor/migration/save';
   import {
     checkConfigBeforeSave,
     getSaveErrorMessage,
@@ -42,6 +47,11 @@
 
   /**
    * @import { ConfigEditorSession } from '$lib/services/config/editor/session';
+   * @import {
+   * ConfigReferenceChange,
+   * ContentFieldChange,
+   * MigrationPlan,
+   * } from '$lib/types/private';
    */
 
   /**
@@ -96,6 +106,12 @@
   let validation = $state();
   let showCommentsDialog = $state(false);
   let showDiscardDialog = $state(false);
+  let showUpdateDialog = $state(false);
+  /**
+   * What saving would change in the content and in the configuration, shown in the dialog.
+   * @type {{ changes: ContentFieldChange[], references: ConfigReferenceChange[] }}
+   */
+  let update = $state.raw({ changes: [], references: [] });
   /**
    * The configuration checked last, which is the one saved, so nothing unchecked can be.
    * @type {Record<string, any>}
@@ -120,6 +136,12 @@
    */
   const start = (newSession) => {
     session = newSession;
+
+    // Remember where each field was in the file, so a rename made in the editor can be told apart
+    // from a deletion and an addition
+    if (newSession.status === 'ready') {
+      markOrigins(newSession.config);
+    }
 
     const keptDraft = newSession.status === 'ready' ? getKeptDraft(newSession.file) : undefined;
 
@@ -157,22 +179,76 @@
   };
 
   /**
-   * Check the configuration, and save it unless it has errors, asking first if the file has
-   * comments, which will be lost.
+   * Write the configuration and update the content files to match, then reload the CMS.
+   * @param {object} args Arguments.
+   * @param {ContentFieldChange[]} args.changes Changes to the content the user has chosen.
+   * @param {MigrationPlan} args.plan What the user has been shown would be updated.
+   * @throws {Error} When it can’t be saved, which the dialog reports.
+   */
+  const saveContent = async ({ changes, plan }) => {
+    /* v8 ignore next 3 -- only called while a file is ready: from the dialog */
+    if (!ready) {
+      return;
+    }
+
+    saving = true;
+    saveError = undefined;
+
+    try {
+      await saveMigration({
+        source: ready.source,
+        file: ready.file,
+        config: checkedConfig,
+        changes,
+        plan,
+      });
+
+      /* v8 ignore next -- reloading the page would tear the test down */
+      window.location.reload();
+    } catch (ex) {
+      saving = false;
+
+      throw ex;
+    }
+  };
+
+  /**
+   * Check the configuration, and save it unless it has errors. Options referring to renamed fields
+   * are updated first. If the content can be updated too, or options have been, the user is asked
+   * what to do; otherwise, only about the comments in the file, which will be lost.
    */
   const requestSave = async () => {
-    checkedConfig = cloneConfig(draft);
+    /* v8 ignore next 3 -- only called while a file is ready: from the Save button */
+    if (!ready) {
+      return;
+    }
+
+    const { config, references } = updateFieldReferences({
+      original: ready.config,
+      config: cloneConfig(draft),
+    });
+
+    checkedConfig = config;
 
     const { next, ...messages } = await checkConfigBeforeSave({
-      config: checkedConfig,
-      hasComments: !!ready?.hasComments,
+      config,
+      hasComments: ready.hasComments,
     });
 
     validation = messages;
 
-    if (next === 'confirm') {
+    if (next === 'none') {
+      return;
+    }
+
+    const changes = getContentChanges({ original: ready.config, config });
+
+    if (changes.length || references.length) {
+      update = { changes, references };
+      showUpdateDialog = true;
+    } else if (next === 'confirm') {
       showCommentsDialog = true;
-    } else if (next === 'save') {
+    } else {
       save();
     }
   };
@@ -383,6 +459,16 @@
 >
   {_('config_editor.comments_warning', { values: { path: readyPath } })}
 </ConfirmationDialog>
+
+<UpdateContentDialog
+  bind:open={showUpdateDialog}
+  changes={update.changes}
+  references={update.references}
+  configPath={readyPath}
+  hasComments={!!ready?.hasComments}
+  onSaveContent={saveContent}
+  onSaveConfig={save}
+/>
 
 <ConfirmationDialog
   bind:open={showDiscardDialog}

@@ -312,6 +312,11 @@ const parseFrontMatterBlock = ({ collection, collectionFile, isIndexFile, format
     parsedHead = {};
   }
 
+  // The text below isn’t read then, so a caller rewriting the file can tell it would be lost
+  if (path !== undefined && Object.hasOwn(parsedHead, bodyKey) && body?.trim()) {
+    updateFileState(path, { hiddenBody: true });
+  }
+
   const content = {
     ...parsedHead,
     // The formatter inserts a blank line between the closing delimiter and the body, so the regex
@@ -387,15 +392,21 @@ export const hasCustomParser = (file) => {
  * @param {boolean} [options.detached] Whether the content isn’t that of the file as it is now, e.g.
  * an earlier version of it. Nothing is remembered about the file then, as a save would write it
  * back the way the earlier version was written.
+ * @param {string} [options.statePath] With `detached`, a key under which what would be remembered
+ * about the file is kept instead, so a caller can have it without changing what’s remembered about
+ * the file. The caller deletes it from `fileStates` afterwards.
  * @returns {Promise<any>} Parsed content.
  * @throws {Error} When the content could not be parsed.
  */
-export const parseEntryFile = async ({ text = '', path, folder }, { detached = false } = {}) => {
+export const parseEntryFile = async (
+  { text = '', path, folder },
+  { detached = false, statePath: detachedStatePath = undefined } = {},
+) => {
   const resolved = resolveEntryFile({ path, folder });
   const { collection, collectionFile, isIndexFile } = resolved;
   let { format } = resolved;
   // The parsers only remember something about a file whose path they’re given
-  const statePath = detached ? undefined : path;
+  const statePath = detached ? detachedStatePath : path;
 
   if (!detached) {
     // Forget what was read from an earlier version of the file
@@ -441,8 +452,8 @@ export const parseEntryFile = async ({ text = '', path, folder }, { detached = f
 
       // Remembered, so the file is saved back in the same format. A file without a front matter
       // block gets the default one, as a new file does
-      if (isDetected && hasFrontMatter && !detached) {
-        updateFileState(path, { format: /** @type {FrontMatterFormat} */ (format) });
+      if (isDetected && hasFrontMatter && statePath) {
+        updateFileState(statePath, { format: /** @type {FrontMatterFormat} */ (format) });
       }
 
       return content;

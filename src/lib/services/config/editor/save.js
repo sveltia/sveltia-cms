@@ -10,6 +10,7 @@ import { storePendingConfig } from '$lib/services/config/pending';
 /**
  * @import { LocatedConfigFile } from '$lib/services/config/locator';
  * @import { ConfigFileSource } from '$lib/services/config/source';
+ * @import { CommitResults, FileChange } from '$lib/types/private';
  */
 
 /**
@@ -38,10 +39,14 @@ export class ConfigFileConflictError extends Error {
  * @param {string} args.path File path, relative to the project’s root directory.
  * @param {string} args.baseText File content the change was made to, as read from the repository.
  * @param {string} args.text New file content.
+ * @param {FileChange[]} [args.changes] Other files to commit along with the configuration, e.g. the
+ * content updated for renamed fields. They go first, so if the backend has to split a large save
+ * into several commits, the configuration is changed last and saving again can finish the job.
+ * @returns {Promise<CommitResults>} Commit results.
  * @throws {ConfigFileConflictError} When the file has changed in the repository in the meantime.
  * @throws {Error} When the file can’t be read or saved.
  */
-export const saveConfigFile = async ({ source, path, baseText, text }) => {
+export const saveConfigFile = async ({ source, path, baseText, text, changes = [] }) => {
   await ensureVerifiedSession();
 
   const service = /** @type {import('$lib/types/private').BackendService} */ (backend.current);
@@ -50,7 +55,7 @@ export const saveConfigFile = async ({ source, path, baseText, text }) => {
     throw new ConfigFileConflictError();
   }
 
-  await service.commitChanges([{ action: 'update', path, data: text }], {
+  const commit = await service.commitChanges([...changes, { action: 'update', path, data: text }], {
     commitType: 'updateConfig',
   });
 
@@ -59,6 +64,8 @@ export const saveConfigFile = async ({ source, path, baseText, text }) => {
   if (service.isGit) {
     await storePendingConfig({ url: source.url, baseText: source.text, repoText: baseText, text });
   }
+
+  return commit;
 };
 
 /**
@@ -93,17 +100,19 @@ export const checkConfigBeforeSave = async ({ config, hasComments }) => {
  * @param {ConfigFileSource} args.source The configuration file the site serves.
  * @param {LocatedConfigFile} args.file The file in the repository, as read.
  * @param {Record<string, any>} args.config Edited configuration.
+ * @param {FileChange[]} [args.changes] Other files to commit along with it.
+ * @returns {Promise<CommitResults>} Commit results.
  * @throws {ConfigFileConflictError} When the file has changed in the repository in the meantime.
  * @throws {Error} When the file can’t be read or saved.
  */
-export const saveConfig = async ({ source, file, config }) => {
-  await saveConfigFile({
+export const saveConfig = async ({ source, file, config, changes }) =>
+  saveConfigFile({
     source,
     path: file.path,
     baseText: file.text,
     text: serializeConfig(config, { type: source.type, originalText: file.text }),
+    changes,
   });
-};
 
 /**
  * Get the message to show when the configuration can’t be saved.

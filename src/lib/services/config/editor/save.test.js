@@ -74,6 +74,19 @@ describe('saveConfigFile()', () => {
     });
   });
 
+  test('commits other files along with it, with the configuration last', async () => {
+    const changes = [/** @type {const} */ ({ action: 'update', path: 'content/a.md', data: 'a' })];
+    const commit = { sha: 'abc', files: {} };
+
+    mockBackend.current.commitChanges.mockResolvedValue(commit);
+
+    await expect(saveConfigFile({ ...ARGS, changes })).resolves.toBe(commit);
+    expect(mockBackend.current.commitChanges).toHaveBeenCalledWith(
+      [...changes, { action: 'update', path: 'static/admin/config.yml', data: 'new' }],
+      { commitType: 'updateConfig' },
+    );
+  });
+
   test('doesn’t keep the file with the local backend', async () => {
     mockBackend.current.isGit = false;
 

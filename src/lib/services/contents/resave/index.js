@@ -83,9 +83,14 @@ export const canResaveContent = () =>
  * List the entries to be re-saved. An entry claimed by more than one collection, e.g. a file of a
  * file collection stored in the folder of an entry collection, is only listed once, as part of the
  * file collection, which is the more specific.
+ * @param {object} [options] Options.
+ * @param {(target: ResaveTarget) => void} [options.onReadonly] Called for an entry that isn’t
+ * listed because it’s read-only.
+ * @param {boolean} [options.shared] Whether to list an entry once for each collection or collection
+ * file claiming it instead, the more specific first.
  * @returns {ResaveTarget[]} Targets.
  */
-export const getResaveTargets = () => {
+export const getResaveTargets = ({ onReadonly, shared = false } = {}) => {
   const collections = /** @type {InternalCollection[]} */ (
     [
       // The more specific collections come first
@@ -114,19 +119,20 @@ export const getResaveTargets = () => {
           );
 
     items.forEach(({ entry, collectionFile }) => {
-      if (
-        !entry ||
-        !Object.values(entry.locales).some(({ content }) => !!content) ||
-        isReadonly({ collection, collectionFile }) ||
-        isEntryReadonly(entry)
-      ) {
+      if (!entry || !Object.values(entry.locales).some(({ content }) => !!content)) {
+        return;
+      }
+
+      if (isReadonly({ collection, collectionFile }) || isEntryReadonly(entry)) {
+        onReadonly?.({ collection, collectionFile, entry });
+
         return;
       }
 
       // Entries stored in one file together share its path, so the position tells them apart
       const keys = getEntryPaths(entry).map((path) => `${path}:${entry.arrayIndex ?? ''}`);
 
-      if (keys.some((key) => seenKeys.has(key))) {
+      if (!shared && keys.some((key) => seenKeys.has(key))) {
         return;
       }
 
@@ -145,8 +151,26 @@ export const getResaveTargets = () => {
  * @param {string} data New data.
  * @returns {boolean} Result.
  */
-const isSameText = (original, data) =>
+export const isSameText = (original, data) =>
   original.replaceAll('\r\n', '\n') === data.replaceAll('\r\n', '\n');
+
+/**
+ * Read the current text of a file. The local backend shares the cache with the remote repository,
+ * whose files aren’t necessarily the ones on the disk, so they are read from there.
+ * @param {string} path File path.
+ * @param {IndexedDB} [cacheDB] File cache database, when available.
+ * @returns {Promise<string | undefined>} Text, or `undefined` if it can’t be read.
+ */
+export const readFileText = async (path, cacheDB) => {
+  const { fetchFileText, isGit } = backend.current ?? {};
+
+  const cached = isGit
+    ? /** @type {RepositoryFileInfo | undefined} */ (await cacheDB?.get(path))
+    : undefined;
+
+  // The file is compared with the branch it’s saved to, which can be one chosen in the URL
+  return cached?.text ?? (await fetchFileText?.(path, { working: true }));
+};
 
 /**
  * Check whether a file is to be written, comparing what it would hold with what it holds now.
@@ -159,21 +183,12 @@ const isSameText = (original, data) =>
  * @throws {Error} If the file can’t be re-saved.
  */
 const isFileOutdated = async ({ path, target, changes, cacheDB }) => {
-  const { fetchFileText, isGit } = backend.current ?? {};
-
   // A file storing all the entries of a collection is formatted as a whole
   const { changes: combined } = getArrayFileCollection(path)
     ? await combineArrayFileChanges(changes)
     : { changes };
 
-  // The local backend shares the cache with the remote repository, whose files aren’t necessarily
-  // the ones on the disk, so they are read from there
-  const cached = isGit
-    ? /** @type {RepositoryFileInfo | undefined} */ (await cacheDB?.get(path))
-    : undefined;
-
-  // The file is compared with the branch it’s saved to, which can be one chosen in the URL
-  const original = cached?.text ?? (await fetchFileText?.(path, { working: true }));
+  const original = await readFileText(path, cacheDB);
 
   // Without the current text, there’s no telling what a write would do to the file
   if (original === undefined) {

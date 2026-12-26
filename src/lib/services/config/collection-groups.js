@@ -1,16 +1,12 @@
 import { isObject } from '@sveltia/utils/object';
 
+import { COLLECTION_LIST_KEYS } from '$lib/services/config/collection-holders';
 import { forEachNamedItem } from '$lib/services/config/parser/utils/named-items';
 
 /**
  * @import { CollectionGroupInfo, ConfigParserCollectors } from '$lib/types/private';
  * @import { CmsConfig, CollectionGroup } from '$lib/types/public';
  */
-
-/**
- * Options a collection group holds, which are lists of the same name at the root.
- */
-const LIST_KEYS = /** @type {const} */ (['collections', 'singletons']);
 
 /**
  * Move the collections and singletons of the collection groups in a configuration to the root
@@ -62,7 +58,7 @@ export const flattenCollectionGroups = (cmsConfig, collectors) => {
 
       groupInfos.push({ name, label: label || name });
 
-      LIST_KEYS.forEach((key) => {
+      COLLECTION_LIST_KEYS.forEach((key) => {
         const items = /** @type {any} */ (group)[key];
 
         if (!Array.isArray(items)) {

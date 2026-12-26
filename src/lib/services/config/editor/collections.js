@@ -1,20 +1,18 @@
 import { _ } from '@sveltia/i18n';
 
-import { getCollectionHolders } from '$lib/services/config/collection-holders';
+import { COLLECTION_LIST_KEYS, getCollectionItems } from '$lib/services/config/collection-holders';
 import { dropEmptyCollectionList } from '$lib/services/config/editor/collection-groups';
 import { moveListItemBy } from '$lib/services/config/editor/list';
 import { checkNewName, getTakenNames } from '$lib/services/config/editor/names';
 import { isFieldsetInclude } from '$lib/services/config/fieldset-include';
 
 /**
- * Kind of an item in the `collections` or `singletons` list of the configuration.
- * @typedef {'entry' | 'file' | 'divider' | 'singleton'} CollectionItemKind
+ * @import { CollectionListKey } from '$lib/services/config/collection-holders';
  */
 
 /**
- * List of the configuration holding collections: `collections`, which holds entry and file
- * collections, or `singletons`. Both can hold dividers.
- * @typedef {'collections' | 'singletons'} CollectionListKey
+ * Kind of an item in the `collections` or `singletons` list of the configuration.
+ * @typedef {'entry' | 'file' | 'divider' | 'singleton'} CollectionItemKind
  */
 
 /**
@@ -76,12 +74,7 @@ export const getCollectionItemDefinition = (kind) =>
  * @returns {Set<string>} Names.
  */
 export const getTakenCollectionNames = (config) =>
-  getTakenNames(
-    getCollectionHolders(config).flatMap(({ collections, singletons }) => [
-      collections ?? [],
-      singletons ?? [],
-    ]),
-  );
+  getTakenNames(COLLECTION_LIST_KEYS.map((listKey) => getCollectionItems(config, listKey)));
 
 /**
  * Check if a name can be used in the CMS URLs as it is: letters, digits, hyphens and underscores.

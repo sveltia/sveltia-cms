@@ -528,7 +528,7 @@ describe('FieldTree', () => {
     await expect
       .element(dialog)
       .toMatchTextContent(
-        'Delete “\u2068body\u2069”? Values entered in it are kept in the content files.',
+        'Delete “\u2068body\u2069”? Values entered in it are kept in the content files unless you choose to remove them when saving.',
       );
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect.element(dialog).not.toBeInTheDocument();

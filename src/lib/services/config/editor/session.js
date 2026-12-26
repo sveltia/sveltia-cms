@@ -1,6 +1,7 @@
 import { backend } from '$lib/services/backends';
 import { getConfigEditBlocker } from '$lib/services/config/editor/blocker';
 import { hasComments, hasYAMLAliases } from '$lib/services/config/editor/format';
+import { copyOrigin } from '$lib/services/config/editor/migration/origins';
 import { loadConfigParser, parseConfigText } from '$lib/services/config/loader';
 import { locateConfigFile, readConfigFile } from '$lib/services/config/locator';
 import { getSingleConfigFileSource } from '$lib/services/config/source';
@@ -38,7 +39,8 @@ const getFileReader = () =>
 /**
  * Copy a configuration for editing. Unlike `structuredClone()`, it keeps an object other than a
  * plain object or an array as it is, e.g. a TOML date, which then compares equal to the original
- * and is written back the way it was read.
+ * and is written back the way it was read. The ID that `markOrigins()` gives an object is kept
+ * as well.
  * @param {any} value Configuration, or a value in it.
  * @returns {any} Copy.
  */
@@ -48,7 +50,10 @@ export const cloneConfig = (value) => {
   }
 
   if (value?.constructor === Object) {
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, cloneConfig(item)]));
+    return copyOrigin(
+      value,
+      Object.fromEntries(Object.entries(value).map(([key, item]) => [key, cloneConfig(item)])),
+    );
   }
 
   return value;

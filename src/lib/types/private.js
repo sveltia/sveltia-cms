@@ -1122,6 +1122,8 @@
  * can’t tell apart from others, e.g. a float that is a whole number.
  * @property {string} [leadingComment] Comments at the top of a YAML or TOML file, or of its front
  * matter, which are kept on a save.
+ * @property {boolean} [hiddenBody] Whether the text below the front matter isn’t part of the parsed
+ * content, because the front matter has a property of its own under the name of the body.
  */
 
 /**
@@ -3264,6 +3266,71 @@
  * with its `prioritize()` method.
  * @typedef {(<T>(task: () => Promise<T>, options?: ConcurrencyLimiterTaskOptions) => Promise<T>)
  * & { prioritize: (key: any) => void }} ConcurrencyLimiter
+ */
+
+/**
+ * Step from an object in the stored content to what one of its properties holds, on the way to the
+ * object a {@link ContentFieldChange} applies to.
+ * @typedef {object} ContentPathStep
+ * @property {string} key Property name in the files as they are now, which is the field name
+ * before the edit. Not used with `root`.
+ * @property {'object' | 'list' | 'map'} kind What the property holds: an object, a list of objects,
+ * or an object whose values are the items, as saved with the `map_key_field` option of a List
+ * field.
+ * @property {boolean} [root] Whether the file, or the content of a locale in it, is the list or map
+ * itself, as saved with the `root` option of a List field. Only for the first step.
+ * @property {string} [typeKey] Property holding the name of the variable type.
+ * @property {string} [typeName] Name of the variable type as stored now. Only the objects of the
+ * type are followed.
+ */
+
+/**
+ * What a change to a field in the configuration editor means for the stored content.
+ * @typedef {object} ContentFieldChange
+ * @property {string} id Unique and stable ID, for the choices in the dialog.
+ * @property {'rename' | 'remove' | 'fill' | 'rename_type'} type Type of the change: move a value to
+ * another property, remove it, add the default value of a new field, or change the stored name of a
+ * variable type.
+ * @property {string} collectionName Name of the collection in the running configuration.
+ * `_singletons` for a singleton.
+ * @property {string} [fileName] Name of the collection file or singleton in the running
+ * configuration.
+ * @property {boolean} [isIndexFile] Whether the change is to the fields of the index file.
+ * @property {ContentPathStep[]} path Steps to the object holding the property, in terms of the
+ * files as they are now, even if a parent is renamed as well. Empty at the top level.
+ * @property {string} key Property name: the current one, or that of a new field. For `rename_type`,
+ * the property holding the type name.
+ * @property {string} [newKey] New property name, or the new type name for `rename_type`.
+ * @property {string} [typeName] Current type name, for `rename_type`.
+ * @property {Field} [field] Configuration of the new field, with fieldsets resolved, for `fill`.
+ * @property {string[]} [siblingKeys] Names of all the fields in the object after the edit, in
+ * order, which decides where a filled in property goes.
+ * @property {string} label Key path to show to the user, e.g. `author.name`, in the current names.
+ * @property {string} [newLabel] Key path after the change, for `rename` and `rename_type`.
+ */
+
+/**
+ * Option in the configuration updated because a field it refers to has been renamed.
+ * @typedef {object} ConfigReferenceChange
+ * @property {string} option Where the option is, e.g. `collections.posts.summary`.
+ * @property {string} from Value before.
+ * @property {string} to Value after.
+ */
+
+/**
+ * Reason a file is left as it is when the content is updated.
+ * @typedef {'conflict' | 'shared' | 'body_field' | 'read_only' | 'data_loss' | 'failed'
+ * } MigrationSkipReason
+ */
+
+/**
+ * What updating the content along with the configuration would do.
+ * @typedef {object} MigrationPlan
+ * @property {FileChange[]} changes Changes to commit, one for each file that would change.
+ * @property {{ name: string, label: string, count: number }[]} collections Number of files that
+ * would change in each collection.
+ * @property {number} fileCount Total number of files that would change.
+ * @property {{ path: string, reason: MigrationSkipReason }[]} skipped Files left as they are.
  */
 
 export {};

@@ -7,7 +7,8 @@
   an Object or List field or a variable type, can be put in field groups, which are shown as the
   children of their holder in the tree. The toolbar of the tree groups the top-level fields; the
   fields of the selected item, or those of the holder of a selected nested group, are grouped from
-  the settings. Deleting a field leaves its values in the content files.
+  the settings. Deleting a field leaves its values in the content files, unless the user chooses to
+  remove them when saving.
 -->
 <script>
   import { _ } from '@sveltia/i18n';

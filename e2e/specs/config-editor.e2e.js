@@ -293,6 +293,11 @@ test.describe('test backend', () => {
     const reloaded = page.waitForEvent('load');
 
     await page.getByRole('button', { name: 'Save', exact: true }).click();
+    // The values of the deleted field are offered to be removed from the content as well
+    await page
+      .getByRole('dialog', { name: 'Update Content' })
+      .getByRole('button', { name: 'Save Configuration Only' })
+      .click();
     await reloaded;
 
     const saved = parse((await cms.readRepo())[CONFIG_PATH]);
