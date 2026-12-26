@@ -500,7 +500,7 @@ additions:
           *   {{ {$count} utilizadores só podem iniciar sessão com o {$service} e não poderão iniciar sessão quando esta opção for desativada, até que reponha as respetivas palavras-passe. }}
       email: Permitir o início de sessão com uma ligação enviada por e-mail
       email_description: Os utilizadores introduzem o seu nome de utilizador ou endereço de e-mail e recebem uma ligação que inicia sessão no prazo de 15 minutos, no mesmo navegador. Só é enviada a utilizadores com um endereço de e-mail, e não aos que têm uma palavra-passe temporária.
-      email_unavailable: O Sveltia CMS Additions ainda não consegue enviar e-mails. No Cloudflare, registe um domínio no Email Service e adicione ao Worker uma ligação `send_email` com o nome `EMAIL`.
+      email_unavailable: O Sveltia CMS Additions ainda não consegue enviar e-mails. No Cloudflare, registe um domínio no Email Service e adicione ao Worker um enlace `send_email` com o nome `EMAIL`.
       email_page_unsaved: As ligações de início de sessão só conduzem a uma página do CMS a partir da qual as definições de início de sessão tenham sido guardadas, uma por domínio. Guarde-as aqui para que as ligações conduzam a esta página.
       email_only_page: Mostrar apenas a ligação por e-mail na página de início de sessão
       email_only_page_description: Para um site em que todos iniciam sessão por e-mail. A página de início de sessão pede apenas um endereço de e-mail, com uma ligação por baixo para o formulário de palavra-passe, destinada aos administradores.
@@ -519,7 +519,7 @@ additions:
       email_api_key: Chave de API
       email_api_key_description: Uma chave de API do Resend com acesso de envio ou um token de servidor do Postmark. É encriptada e nunca mais é apresentada.
       email_api_key_saved: Há uma chave de API guardada. Introduza uma nova apenas para a substituir.
-      email_unavailable_providers: O Sveltia CMS Additions ainda não consegue enviar e-mails através do Cloudflare Email Service. Registe um domínio no Email Service e adicione ao Worker uma ligação `send_email` com o nome `EMAIL` ou escolha o Resend ou o Postmark e introduza a respetiva chave de API.
+      email_unavailable_providers: O Sveltia CMS Additions ainda não consegue enviar e-mails através do Cloudflare Email Service. Registe um domínio no Email Service e adicione ao Worker um enlace `send_email` com o nome `EMAIL` ou escolha o Resend ou o Postmark e introduza a respetiva chave de API.
       send_test_email: Enviar e-mail de teste
       # {$email} is the address of the admin the test email was sent to
       test_email_sent: Foi enviado um e-mail de teste para {$email}.
@@ -1321,9 +1321,9 @@ image_creation:
     api_key_description: Registe-se na <a {$homeHref}>{$service}</a> e introduza aqui <a {$apiKeyHref}>a sua chave de API</a> para gerar imagens. O serviço cobra cada imagem.
     # {$service} is the service name
     error:
-      blocked: Não foi possível gerar a imagem porque o {$service} considera o pedido inseguro ou não permitido. Altere a descrição e tente novamente.
-      invalid_key: O {$service} não aceita a sua chave de API. Introduza outra.
-      quota: A sua conta do {$service} atingiu um limite ou ficou sem créditos. Verifique a sua conta ou tente novamente mais tarde.
+      blocked: Não foi possível gerar a imagem porque a {$service} considera o pedido inseguro ou não permitido. Altere a descrição e tente novamente.
+      invalid_key: A {$service} não aceita a sua chave de API. Introduza outra.
+      quota: A sua conta da {$service} atingiu um limite ou ficou sem créditos. Verifique a sua conta ou tente novamente mais tarde.
       no_image: O modelo não devolveu nenhuma imagem. Descreva o aspeto que a imagem deve ter e tente novamente.
       failed: Não foi possível gerar a imagem. Tente novamente mais tarde.
 
@@ -3451,7 +3451,7 @@ config_editor:
   backend: Backend
   backend_warning: Estas opções indicam ao CMS que repositório utilizar e como iniciar sessão. Um erro pode impedir todas as pessoas de iniciar sessão ou enviar o início de sessão para outro site, por isso altere-as apenas se souber o que fazem. Num backend Git, uma configuração com opções de backend alteradas só é utilizada depois de o site a servir, juntamente com todas as outras alterações guardadas com ela.
   edit_backend: Editar opções do backend
-  edit_backend_confirm: Alterar as opções do backend pode impedir qualquer pessoa, incluindo quem a está a fazer, de iniciar sessão no CMS. Pretende editá-las mesmo assim?
+  edit_backend_confirm: Alterar as opções do backend pode impedir todas as pessoas, incluindo a si, de iniciar sessão no CMS. Pretende editá-las mesmo assim?
   # Kinds of items in the collection lists
   entry_collection: Coleção de entradas
   file_collection: Coleção de ficheiros
@@ -3883,7 +3883,7 @@ prefs:
       # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
       description: Registe-se no <a {$homeHref}>{$service}</a> e introduza aqui <a {$apiKeyHref}>a sua chave de API</a> para ativar a tradução rápida dos campos de texto das entradas.
       # {$service} is the AI service name, which is configured by the site administrator
-      description_custom: Introduza aqui a sua chave de API do {$service} para ativar a tradução rápida dos campos de texto.
+      description_custom: Introduza aqui a sua chave de API do {$service} para ativar a tradução rápida dos campos de texto das entradas.
       # {$service} is the AI service name
       no_api_key: O {$service} não requer uma chave de API.
 
