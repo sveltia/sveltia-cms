@@ -3,7 +3,6 @@
  * reviewed and published as a whole with one pull request.
  */
 
-import { unique } from '@sveltia/utils/array';
 import { generateUUID } from '@sveltia/utils/crypto';
 
 import { callEventHooks } from '$lib/services/api/events';
@@ -17,20 +16,23 @@ import { saveChanges } from '$lib/services/backends/save';
 import { cmsConfig } from '$lib/services/config';
 import { getPublicRawConfig } from '$lib/services/config/init';
 import { getPrivateConfigFile } from '$lib/services/config/private-path';
-import { allEntries, allEntryFolders } from '$lib/services/contents';
-import { getCollection } from '$lib/services/contents/collection';
-import { matchesCollectionFilter } from '$lib/services/contents/collection/entries';
+import { allEntries } from '$lib/services/contents';
 import { getCollectionFile } from '$lib/services/contents/collection/files';
 import { getEntryEditorPath } from '$lib/services/contents/editor/route';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { getEntrySummary } from '$lib/services/contents/entry/summary';
-import { getEntryFoldersByPath } from '$lib/services/contents/folders';
 import { isEntryTemplatePath } from '$lib/services/contents/templates';
-import { getOrCreate, memoizeOnSources, shareInFlight } from '$lib/services/utils/cache';
-import { getChangedPaths } from '$lib/services/utils/file-changes';
+import { shareInFlight } from '$lib/services/utils/cache';
 import { canMergePullRequest } from '$lib/services/workflow';
 import { getChangeSetBranchName, truncateSlugBytes } from '$lib/services/workflow/branch';
 import { upsertByBranch } from '$lib/services/workflow/branch-list';
+import {
+  getChangedCollections,
+  getChangeSetStage,
+  getChangeSetStages,
+  getExternalAssetCollections,
+  getFileCollections,
+} from '$lib/services/workflow/change-set-stages';
 import {
   changeSetRequests,
   findChangeSetRequest,
@@ -43,11 +45,7 @@ import {
   saveChangeSetName,
 } from '$lib/services/workflow/change-set-state';
 import { getPublishModeOptions, isWorkflowMode } from '$lib/services/workflow/config';
-import { OPEN_AUTHORING_STAGES, WORKFLOW_STAGES } from '$lib/services/workflow/constants';
-import {
-  getAssetCollectionNames,
-  isExternalReviewCollection,
-} from '$lib/services/workflow/external-review';
+import { isExternalReviewCollection } from '$lib/services/workflow/external-review';
 import { reloadUnpublishedEntries } from '$lib/services/workflow/load';
 import { assertListedFiles, assertMergeable } from '$lib/services/workflow/merge-rules';
 import { openAuthoring } from '$lib/services/workflow/open-authoring';
@@ -57,7 +55,6 @@ import {
   runPrePublishHook,
 } from '$lib/services/workflow/publish-update';
 import { getWorkflowService } from '$lib/services/workflow/service';
-import { getWorkflowStages, resolveStage } from '$lib/services/workflow/stages';
 import { reviewPullRequest } from '$lib/services/workflow/status';
 import { applyCommitToFiles } from '$lib/services/workflow/unpublished-store';
 import { classifyPath } from '$lib/services/workflow/verify';
@@ -67,7 +64,6 @@ import { classifyPath } from '$lib/services/workflow/verify';
  * CommitResults,
  * Entry,
  * FileChange,
- * EntryFolderInfo,
  * InternalCollection,
  * WorkflowFile,
  * WorkflowMergeState,
@@ -180,113 +176,6 @@ export const syncChangeSetRequest = async (commit, { previousHead } = {}) => {
     await reloadUnpublishedEntries({ fresh: true });
   }
 };
-
-/**
- * Get the collection of a file in a change set. Collections sharing a folder are told apart by
- * their filters, which takes the entry.
- * @param {string} path File path.
- * @param {Entry} [entry] Entry of the file, if loaded.
- * @returns {{ folder: EntryFolderInfo, collection: InternalCollection }[]} The collection the entry
- * belongs to, or every collection it may belong to when that can’t be told, e.g. for a deleted
- * file.
- */
-const getFileCollections = (path, entry) => {
-  const candidates = getEntryFoldersByPath(path).flatMap((folder) => {
-    const collection = getCollection(folder.collectionName);
-
-    return collection ? [{ folder, collection }] : [];
-  });
-
-  const matched = entry
-    ? candidates.find(({ collection }) => matchesCollectionFilter(collection, entry))
-    : undefined;
-
-  return matched ? [matched] : candidates;
-};
-
-/**
- * Entries by path, and the collections each change set changes, keyed by its file list, which is
- * replaced when the set changes. Both start over once the entries or the collections are loaded
- * again: a set can change many files of a site with many entries, and the review screen asks for
- * the collections several times.
- */
-const getChangedCollectionCache = memoizeOnSources(
-  () => [allEntries.current, allEntryFolders.current],
-  (entries) => ({
-    entryMap: new Map(
-      entries.flatMap((entry) => getEntryPaths(entry).map((path) => [path, entry])),
-    ),
-    /** @type {WeakMap<WorkflowFile[], InternalCollection[]>} */
-    collections: new WeakMap(),
-  }),
-);
-
-/**
- * Get the collections a change set changes, including those a file is renamed from.
- * @param {WorkflowPullRequest} request Pull request.
- * @returns {InternalCollection[]} Collections.
- */
-const getChangedCollections = (request) => {
-  const { entryMap, collections } = getChangedCollectionCache();
-
-  return getOrCreate(collections, request.files, () =>
-    unique(
-      getChangedPaths(request.files).flatMap((path) =>
-        getFileCollections(path, entryMap.get(path)).map(({ collection }) => collection),
-      ),
-    ),
-  );
-};
-
-/**
- * Get the externally reviewed collections whose media folders a change set changes files in. The
- * folders are matched by path, as a file the set deletes is no longer on the asset list.
- * @param {WorkflowPullRequest} request Pull request.
- * @returns {InternalCollection[]} Collections.
- */
-const getExternalAssetCollections = (request) =>
-  unique(
-    getChangedPaths(request.files)
-      .flatMap(getAssetCollectionNames)
-      .map((name) => (name ? getCollection(name) : undefined))
-      .filter((collection) => !!collection)
-      .filter(isExternalReviewCollection),
-  );
-
-/**
- * Get the review stages of a change set: those of the site-level publish mode, and of every
- * collection under review it changes, including one whose assets are reviewed externally. An Open
- * Authoring contributor only gets the stages open to them.
- * @param {WorkflowPullRequest} [request] Pull request.
- * @returns {WorkflowStatus[]} Stages.
- */
-export const getChangeSetStages = (request) => {
-  if (openAuthoring.current) {
-    return OPEN_AUTHORING_STAGES;
-  }
-
-  const stages = new Set([
-    ...getWorkflowStages(undefined),
-    ...(request
-      ? [...getChangedCollections(request), ...getExternalAssetCollections(request)]
-      : []
-    ).flatMap((collection) => {
-      const options = getPublishModeOptions({ cmsConfig: cmsConfig.current, collection });
-
-      return isWorkflowMode(options.type) ? options.stages : [];
-    }),
-  ]);
-
-  return WORKFLOW_STAGES.filter((stage) => stages.has(stage));
-};
-
-/**
- * Get the stage a change set is in.
- * @param {WorkflowPullRequest} request Pull request.
- * @returns {WorkflowStatus} Stage.
- */
-export const getChangeSetStage = (request) =>
-  resolveStage(request.status, getChangeSetStages(request));
 
 /**
  * Check whether a change set is reviewed externally: the site is, or any collection whose entries

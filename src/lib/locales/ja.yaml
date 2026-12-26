@@ -864,6 +864,12 @@ install_as_app: アプリとしてインストール
 contents: コンテンツ
 assets: アセット
 editorial_workflow: 編集ワークフロー
+# Label and tooltip of the Editorial Workflow button in the page switcher when it has a badge with
+# the number of items in review. {$count} is that number
+editorial_workflow_in_review_count: '編集ワークフロー（レビュー中 {$count :integer} 件）'
+# Same, but used when the workflow has no In Review stage, so the items in the Ready stage are
+# counted instead. {$count} is that number
+editorial_workflow_ready_count: '編集ワークフロー（公開可 {$count :integer} 件）'
 # Name of the Editorial Workflow page when all the content uses Preview Workflow, which has no
 # review stages, so the page only lists the drafts
 drafts: 下書き

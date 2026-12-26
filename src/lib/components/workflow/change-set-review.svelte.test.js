@@ -7,13 +7,13 @@ import { changeSet, switchChangeSet } from '$lib/services/backends/branch-select
 import { getAllLocalDrafts } from '$lib/services/contents/draft/local-drafts';
 import { deployments, deployPollTimedOut, productionSHA } from '$lib/services/deployments';
 import { recheckDeployments } from '$lib/services/deployments/poll';
+import { getChangeSetStages } from '$lib/services/workflow/change-set-stages';
 import { changeSetRequests, reviewedHead } from '$lib/services/workflow/change-set-state';
 import {
   canDiscardChangeSet,
   canPublishChangeSet,
   canReviewChangeSetExternally,
   discardChangeSet,
-  getChangeSetStages,
   isChangeSetReviewedExternally,
   moveChangeSet,
   publishChangeSet,
@@ -45,6 +45,11 @@ vi.mock('$lib/services/deployments/poll', () => ({
   recheckDeployments: vi.fn(async () => {}),
   retainDeployPolling: vi.fn(() => () => {}),
 }));
+vi.mock('$lib/services/workflow/change-set-stages', async (importOriginal) => ({
+  ...(await importOriginal()),
+  getChangeSetStage: vi.fn(() => 'draft'),
+  getChangeSetStages: vi.fn(() => ['draft', 'pending_review', 'pending_publish']),
+}));
 vi.mock('$lib/services/workflow/change-sets', async (importOriginal) => ({
   getChangeSetContents: /** @type {typeof import('$lib/services/workflow/change-sets')} */ (
     await importOriginal()
@@ -54,8 +59,6 @@ vi.mock('$lib/services/workflow/change-sets', async (importOriginal) => ({
   canReviewChangeSetExternally: vi.fn(() => false),
   isChangeSetReviewedExternally: vi.fn(() => false),
   discardChangeSet: vi.fn(),
-  getChangeSetStage: vi.fn(() => 'draft'),
-  getChangeSetStages: vi.fn(() => ['draft', 'pending_review', 'pending_publish']),
   moveChangeSet: vi.fn(),
   publishChangeSet: vi.fn(),
   recoverChangeSetRequest: vi.fn(async () => {}),

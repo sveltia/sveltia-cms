@@ -32,8 +32,6 @@ import {
   createChangeSetId,
   discardChangeSet,
   getChangeSetContents,
-  getChangeSetStage,
-  getChangeSetStages,
   isChangeSetReviewedExternally,
   moveChangeSet,
   publishChangeSet,
@@ -44,7 +42,6 @@ import {
 import { reloadUnpublishedEntries } from '$lib/services/workflow/load';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 import { getWorkflowService } from '$lib/services/workflow/service';
-import { getWorkflowStages } from '$lib/services/workflow/stages';
 import { reviewPullRequest } from '$lib/services/workflow/status';
 
 const BRANCH = 'cms/=changes/spring-3f2a9c';
@@ -278,11 +275,6 @@ describe('recoverChangeSetRequest()', () => {
 });
 
 describe('stages', () => {
-  test('follows the site-level stages', () => {
-    expect(getChangeSetStages()).toHaveLength(3);
-    expect(getChangeSetStage(createRequest({ status: 'draft' }))).toBe('draft');
-  });
-
   test('publishes from the last stage, or with direct publishing', () => {
     expect(canPublishChangeSet(createRequest())).toBe(true);
     expect(canPublishChangeSet(createRequest({ status: 'draft' }))).toBe(false);
@@ -983,26 +975,6 @@ describe('changes not seen yet', () => {
 });
 
 describe('collections of a change set', () => {
-  test('adds the stages of a collection under review', () => {
-    vi.mocked(getWorkflowStages).mockReturnValue(['draft']);
-    vi.mocked(getEntryFoldersByPath).mockReturnValue(
-      /** @type {any} */ ([{ collectionName: 'posts' }]),
-    );
-    vi.mocked(getCollection).mockReturnValue(
-      /** @type {any} */ ({ publish_mode: 'editorial_workflow' }),
-    );
-
-    expect(getChangeSetStages(createRequest())).toEqual([
-      'draft',
-      'pending_review',
-      'pending_publish',
-    ]);
-
-    vi.mocked(getWorkflowStages).mockReturnValue(['draft', 'pending_review', 'pending_publish']);
-    vi.mocked(getCollection).mockReset();
-    vi.mocked(getEntryFoldersByPath).mockReset();
-  });
-
   test('tells collections sharing a folder apart by their filters', () => {
     vi.mocked(getEntryFoldersByPath).mockReturnValue(
       /** @type {any} */ ([{ collectionName: 'news' }, { collectionName: 'legal' }]),
@@ -1075,10 +1047,6 @@ describe('with an Open Authoring contributor', () => {
 
     expect(workflow.fetchBranchHead).not.toHaveBeenCalled();
     expect(workflow.openRequest).not.toHaveBeenCalled();
-  });
-
-  test('only has the stages open to a contributor', () => {
-    expect(getChangeSetStages(createRequest())).toEqual(['draft', 'pending_review']);
   });
 
   test('can’t publish, but can discard their own set', () => {

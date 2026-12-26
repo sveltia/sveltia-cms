@@ -2,6 +2,7 @@
   import { _ } from '@sveltia/i18n';
   import { Button, Icon, SelectButton, SelectButtonGroup } from '@sveltia/ui';
 
+  import BadgedIcon from '$lib/components/common/badged-icon.svelte';
   import { getAdminLink } from '$lib/services/app/admin';
   import {
     customPages,
@@ -23,6 +24,7 @@
   import { searchMode } from '$lib/services/search';
   import { env } from '$lib/services/user/env.svelte';
   import { workflowEnabled } from '$lib/services/workflow';
+  import { reviewCount } from '$lib/services/workflow/review-count';
   import { workflowPageLabelKey } from '$lib/services/workflow/stages';
 
   /**
@@ -75,6 +77,7 @@
       assetsLink,
       workflowEnabled: workflowEnabled.current,
       workflowLabelKey: workflowPageLabelKey.current,
+      reviewCount: reviewCount.current,
       adminLink: getAdminLink(),
       customPages: listedCustomPages.filter(({ newTab }) => !newTab),
       selectedCustomPageId: selectedCustomPageId.current,
@@ -85,7 +88,7 @@
 
 <div role="none" class="wrapper">
   <SelectButtonGroup ariaLabel={_('switch_page')} aria-controls="page-container">
-    {#each pages as { key, label, icon, link, selected }, index (key)}
+    {#each pages as { key, label, icon, link, selected, badge }, index (key)}
       <SelectButton
         variant="ghost"
         iconic
@@ -98,7 +101,7 @@
         }}
       >
         {#snippet startIcon()}
-          <Icon name={icon} />
+          <BadgedIcon name={icon} count={badge} />
         {/snippet}
       </SelectButton>
     {/each}

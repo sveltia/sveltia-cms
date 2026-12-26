@@ -2,7 +2,9 @@ import { describe, expect, test, vi } from 'vitest';
 
 import { getToolbarPages } from '$lib/services/app/toolbar-pages';
 
-vi.mock('@sveltia/i18n', async () => (await import('$lib/test/i18n')).createI18nMock());
+vi.mock('@sveltia/i18n', async () =>
+  (await import('$lib/test/i18n')).createI18nMock({ values: true }),
+);
 
 vi.mock('$lib/services/app/custom-pages', () => ({
   getCustomPagePath: vi.fn(({ id }) => `/pages/${id}`),
@@ -15,6 +17,7 @@ const baseArgs = {
   assetsLink: '/assets/-/all',
   workflowEnabled: false,
   workflowLabelKey: 'workflow.title',
+  reviewCount: { stage: undefined, count: 0 },
   adminLink: undefined,
   customPages: [],
   selectedCustomPageId: '',
@@ -74,6 +77,29 @@ describe('getToolbarPages()', () => {
       },
       expect.objectContaining({ key: 'menu', link: '/menu', selected: false }),
     ]);
+  });
+
+  test.each(
+    /** @type {const} */ ([
+      ['pending_review', 3, 'editorial_workflow_in_review_count:{"count":3}'],
+      ['pending_publish', 99, 'editorial_workflow_ready_count:{"count":99}'],
+      ['pending_review', 100, 'editorial_workflow_in_review_count:{"count":100}'],
+    ]),
+  )('adds a badge to the workflow page in %s with %i items', (stage, count, label) => {
+    const [, workflow] = getToolbarPages({
+      ...baseArgs,
+      workflowEnabled: true,
+      reviewCount: { stage, count },
+    });
+
+    expect(workflow).toMatchObject({ key: 'workflow', badge: count, label });
+  });
+
+  test('has no badge without any item to review', () => {
+    const [, workflow] = getToolbarPages({ ...baseArgs, workflowEnabled: true });
+
+    expect(workflow.label).toBe('workflow.title');
+    expect(workflow).not.toHaveProperty('badge');
   });
 
   test('selects Menu and Assets by page name', () => {

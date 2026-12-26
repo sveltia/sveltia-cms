@@ -1,7 +1,8 @@
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Icon, SelectButton, SelectButtonGroup } from '@sveltia/ui';
+  import { SelectButton, SelectButtonGroup } from '@sveltia/ui';
 
+  import BadgedIcon from '$lib/components/common/badged-icon.svelte';
   import SidebarPanel from '$lib/components/contents/details/sidebar/sidebar-panel.svelte';
   import SidebarResizeHandle from '$lib/components/contents/details/sidebar/sidebar-resize-handle.svelte';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
@@ -96,12 +97,7 @@
           entryEditorSettings.current = { ...entryEditorSettings.current, sidebarPanel };
         }}
       >
-        <span role="none" class="icon">
-          <Icon name={icon} />
-          {#if badge}
-            <span class="badge" aria-hidden="true">{badge > 99 ? '99+' : badge}</span>
-          {/if}
-        </span>
+        <BadgedIcon name={icon} count={badge} />
       </SelectButton>
     {/each}
   </SelectButtonGroup>
@@ -129,27 +125,6 @@
 </div>
 
 <style>
-  .icon {
-    position: relative;
-    display: inline-flex;
-  }
-
-  .badge {
-    position: absolute;
-    inset-block-start: -6px;
-    inset-inline-end: -8px;
-    border-radius: 8px;
-    padding: 0 4px;
-    min-width: 16px;
-    height: 16px;
-    background-color: var(--cms-highlight-color);
-    color: var(--cms-highlight-text-color);
-    font-size: 10px;
-    line-height: 16px;
-    text-align: center;
-    pointer-events: none;
-  }
-
   .sidebar {
     flex: none;
     display: flex;

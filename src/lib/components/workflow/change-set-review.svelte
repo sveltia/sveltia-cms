@@ -29,6 +29,7 @@
   import { getBranchPreviewControl } from '$lib/services/deployments/control';
   import { recheckDeployments, retainDeployPolling } from '$lib/services/deployments/poll';
   import { openNewTab } from '$lib/services/utils/window';
+  import { getChangeSetStage, getChangeSetStages } from '$lib/services/workflow/change-set-stages';
   import {
     findChangeSetRequest,
     getChangeSetName,
@@ -40,8 +41,6 @@
     canReviewChangeSetExternally,
     discardChangeSet,
     getChangeSetContents,
-    getChangeSetStage,
-    getChangeSetStages,
     isChangeSetReviewedExternally,
     moveChangeSet,
     publishChangeSet,

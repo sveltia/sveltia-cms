@@ -55,10 +55,12 @@ vi.mock('$lib/services/deployments/poll', () => ({
 vi.mock('$lib/services/deployments/resolve', () => ({
   canResolveDeployments: vi.fn(() => true),
 }));
-vi.mock('$lib/services/workflow/change-sets', () => ({
-  createChangeSet: vi.fn(),
+vi.mock('$lib/services/workflow/change-set-stages', () => ({
   getChangeSetStage: vi.fn(() => 'draft'),
   getChangeSetStages: vi.fn(() => []),
+}));
+vi.mock('$lib/services/workflow/change-sets', () => ({
+  createChangeSet: vi.fn(),
   canPublishChangeSet: vi.fn(() => false),
   canReviewChangeSetExternally: vi.fn(() => false),
   isChangeSetReviewedExternally: vi.fn(() => false),

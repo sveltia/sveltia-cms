@@ -31,6 +31,41 @@ test('moves an entry to another stage by dragging its card', async ({ cms, githu
   await expect.poll(() => pullRequest.labels).toEqual(['sveltia-cms/pending_publish']);
 });
 
+test('counts the entries in review on the Editorial Workflow button', async ({
+  cms,
+  github,
+  page,
+}) => {
+  openEntryPullRequest(github, {
+    slug: 'second-post',
+    files: { 'content/posts/second-post.md': post('Second Post', 'Coming soon.') },
+  });
+  openEntryPullRequest(github, {
+    slug: 'third-post',
+    files: { 'content/posts/third-post.md': post('Third Post', 'Coming later.') },
+    status: 'pending_review',
+  });
+
+  await cms.open();
+
+  const button = page.getByRole('radio', { name: 'Editorial Workflow' });
+
+  await expect(button).toHaveAccessibleName('Editorial Workflow (1 in review)');
+
+  const board = await openBoard(page);
+
+  await getCard(board, 'Second Post').dragTo(board.getByRole('list', { name: 'In Review' }));
+  await expect(button).toHaveAccessibleName('Editorial Workflow (2 in review)');
+  await expect(button).toHaveText(/2\s*$/);
+
+  await getCard(board, 'Second Post').dragTo(board.getByRole('list', { name: 'Ready' }));
+  await expect(button).toHaveAccessibleName('Editorial Workflow (1 in review)');
+
+  await getCard(board, 'Third Post').dragTo(board.getByRole('list', { name: 'Drafts' }));
+  await expect(button).toHaveAccessibleName('Editorial Workflow');
+  await expect(button).not.toHaveText(/\d/);
+});
+
 test('publishes an entry from its card', async ({ cms, github, page }) => {
   const pullRequest = openEntryPullRequest(github, {
     slug: 'second-post',

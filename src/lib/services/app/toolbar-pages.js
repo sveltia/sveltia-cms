@@ -4,6 +4,7 @@ import { getCustomPagePath } from '$lib/services/app/custom-pages';
 
 /**
  * @import { CustomPage } from '$lib/types/private';
+ * @import { ReviewCount } from '$lib/services/workflow/review-count';
  */
 
 /**
@@ -14,6 +15,8 @@ import { getCustomPagePath } from '$lib/services/app/custom-pages';
  * @property {string} icon Icon name.
  * @property {string} link Path to go to.
  * @property {boolean} selected Whether the page is the current one.
+ * @property {number} [badge] Number in the badge drawn on the icon, if any. The label then says
+ * what it counts.
  */
 
 /**
@@ -29,6 +32,8 @@ import { getCustomPagePath } from '$lib/services/app/custom-pages';
  * @param {string} args.assetsLink Path of the Assets page.
  * @param {boolean} args.workflowEnabled Whether the Editorial Workflow is enabled.
  * @param {string} args.workflowLabelKey Message key of the Editorial Workflow page label.
+ * @param {ReviewCount} args.reviewCount Number of items waiting for review, shown on the
+ * Editorial Workflow page.
  * @param {string | undefined} args.adminLink Path of the Administration page, if the user can see
  * any of it.
  * @param {CustomPage[]} args.customPages Custom pages to switch to, which don’t open in a new tab.
@@ -43,6 +48,7 @@ export const getToolbarPages = ({
   assetsLink,
   workflowEnabled,
   workflowLabelKey,
+  reviewCount,
   adminLink,
   customPages,
   selectedCustomPageId,
@@ -70,12 +76,22 @@ export const getToolbarPages = ({
   }
 
   if (workflowEnabled) {
+    const { stage, count } = reviewCount;
+
     pages.push({
       key: 'workflow',
-      label: _(workflowLabelKey),
+      label: count
+        ? _(
+            stage === 'pending_review'
+              ? 'editorial_workflow_in_review_count'
+              : 'editorial_workflow_ready_count',
+            { values: { count } },
+          )
+        : _(workflowLabelKey),
       icon: 'rebase_edit',
       link: '/workflow',
       selected: selectedPageName === 'workflow',
+      ...(count ? { badge: count } : {}),
     });
   }
 
