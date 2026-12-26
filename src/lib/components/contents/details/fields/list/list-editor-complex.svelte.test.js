@@ -32,7 +32,12 @@ import ListEditorComplex from './list-editor-complex.svelte';
 vi.mock('$lib/services/app/dependencies', async (importOriginal) => ({
   ...(await importOriginal()),
   loadModule: vi.fn(() => import('immutable')),
-  loadChunk: vi.fn(() => import('$lib/chunks/react-dom.js')),
+  loadChunk: vi.fn((name) =>
+    // The test configuration is validated against the schema
+    name === 'config-schema'
+      ? import('$lib/chunks/config-schema')
+      : import('$lib/chunks/react-dom.js'),
+  ),
 }));
 vi.mock('$lib/services/user/env.svelte', async () => {
   const { createState } = await import('$lib/services/utils/state.svelte');

@@ -89,6 +89,23 @@ describe('CloudinaryPanel', () => {
     expect(dialogOpen.current).toBe(true);
   });
 
+  test('sets up the widget even if its iframe is rendered after the panel', async () => {
+    widgetFrame.remove();
+    await render(CloudinaryPanel, { onSelect: vi.fn() });
+    document.body.append(widgetFrame);
+
+    const postMessage = vi.spyOn(/** @type {Window} */ (widgetFrame.contentWindow), 'postMessage');
+
+    consoleLoaded.current = true;
+
+    await vi.waitFor(() =>
+      expect(postMessage).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining('ML_WIDGET_SHOW'),
+        FRAME_ORIGIN,
+      ),
+    );
+  });
+
   // The options are covered by the `getWidgetConfig` and `getSelectedResources` unit tests
   test('passes the selected assets on', async () => {
     const onSelect = vi.fn();

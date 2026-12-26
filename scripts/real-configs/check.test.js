@@ -129,7 +129,7 @@ const checkSite = async (dir) => {
   }
 
   const { config, hasComments } = session;
-  const { errors, warnings } = validateConfig(cloneConfig(config));
+  const { errors, warnings } = await validateConfig(cloneConfig(config));
   // Saving the configuration unchanged, which the editor does in the format of the file
   /** @type {string | undefined} */
   let savedText;

@@ -8,7 +8,6 @@ import { globalAssetFolder } from '$lib/services/assets/folders';
 import { assetMetadataFiles } from '$lib/services/assets/metadata';
 import { processedAssets } from '$lib/services/assets/process';
 import { uploadingAssets } from '$lib/services/assets/state';
-import { showAssetOverlay } from '$lib/services/assets/view';
 import { createMockAsset, initTestConfig, setAssets } from '$lib/test/config';
 import { getShownToastAlert, waitForToastsToHide } from '$lib/test/toast';
 
@@ -33,7 +32,6 @@ describe('UploadAssetsConfirmDialog', () => {
   });
 
   beforeEach(() => {
-    showAssetOverlay.current = true;
     uploadingAssets.current = { folder: undefined, files: [] };
   });
 
@@ -403,17 +401,6 @@ describe('UploadAssetsConfirmDialog', () => {
         { commitType: 'uploadMedia' },
       ),
     );
-  });
-
-  test('closes along with the asset details overlay', async () => {
-    await render(UploadAssetsConfirmDialog, {});
-
-    uploadingAssets.current = { folder: globalAssetFolder.current, files: [image] };
-    await expect.element(page.getByRole('alertdialog')).toBeInTheDocument();
-
-    showAssetOverlay.current = false;
-    await expect.poll(() => uploadingAssets.current.files).toEqual([]);
-    await expect.poll(() => page.getByRole('alertdialog').elements().length).toBe(0);
   });
 
   test('reports while the files are being processed', async () => {

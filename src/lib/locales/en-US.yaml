@@ -1521,6 +1521,9 @@ edit_asset: Edit Asset
 # {$name} is the selected asset name
 edit_x: Edit {$name}
 
+# Shown when the Asset Library’s dialogs, e.g. to select or upload assets, can’t be loaded
+asset_tools_load_failed: Couldn’t load the asset tools. Please try again.
+
 # Shown when the image editor or a panel to create an image can’t be loaded
 image_tools_load_failed: Couldn’t load the image tools. Please try again.
 

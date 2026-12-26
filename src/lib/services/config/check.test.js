@@ -7,14 +7,21 @@ const { mockValidateConfigSchema, mockParseCmsConfig } = vi.hoisted(() => ({
   mockParseCmsConfig: vi.fn(),
 }));
 
-vi.mock('$lib/services/config/schema', () => ({
-  getConfigSchemas: vi.fn(() => 'schemas'),
-  validateConfigSchema: mockValidateConfigSchema,
-}));
 vi.mock('$lib/services/config/parser', () => ({ parseCmsConfig: mockParseCmsConfig }));
 
+/**
+ * Check a configuration, with a stand-in for the schema step.
+ * @param {any} rawConfig Raw configuration.
+ * @param {any} collectors Collectors.
+ * @param {object} [options] Options.
+ * @param {boolean} [options.partial] Whether the configuration is partial.
+ * @returns {Promise<any>} Prepared configuration.
+ */
+const check = (rawConfig, collectors, options) =>
+  checkConfig(rawConfig, collectors, { validateSchema: mockValidateConfigSchema, ...options });
+
 describe('checkConfig()', () => {
-  test('checks the configuration as written, then parses a cleaned copy', () => {
+  test('checks the configuration as written, then parses a cleaned copy', async () => {
     /** @type {any} */
     const rawConfig = {
       collections: [
@@ -36,13 +43,15 @@ describe('checkConfig()', () => {
       seenByParser.push(structuredClone(config));
     });
 
-    const config = checkConfig(rawConfig, collectors, { partial: true });
+    const config = await check(rawConfig, collectors, { partial: true });
 
     // The schema sees the empty values, to report them
     expect(seenBySchema).toEqual([rawConfig]);
-    expect(mockValidateConfigSchema).toHaveBeenCalledWith(
-      expect.objectContaining({ schemas: 'schemas', collectors, partial: true }),
-    );
+    expect(mockValidateConfigSchema).toHaveBeenCalledWith({
+      config: expect.any(Object),
+      collectors,
+      partial: true,
+    });
     // The parser sees them removed, and the template tags in their canonical form
     expect(seenByParser).toEqual([
       { collections: [{ name: 'posts', folder: 'content/posts', summary: '{{title}}' }] },
@@ -54,20 +63,20 @@ describe('checkConfig()', () => {
     expect(rawConfig.collections[0].summary).toBe('{{ title }}');
   });
 
-  test('expands the Image fields with the `fields` option for the parser', () => {
+  test('expands the Image fields with the `fields` option for the parser', async () => {
     const collectors = /** @type {any} */ ({ errors: new Set(), warnings: new Set() });
 
     const rawConfig = /** @type {any} */ ({
       singletons: [{ name: 'home', fields: [{ name: 'hero', widget: 'image', fields: ['src'] }] }],
     });
 
-    const config = /** @type {any} */ (checkConfig(rawConfig, collectors));
+    const config = /** @type {any} */ (await check(rawConfig, collectors));
 
     expect(config.singletons[0].fields[0].widget).toBe('object');
     expect(rawConfig.singletons[0].fields[0].widget).toBe('image');
   });
 
-  test('replaces the fieldset includes before the Image fields are expanded', () => {
+  test('replaces the fieldset includes before the Image fields are expanded', async () => {
     /** @type {any} */
     const rawConfig = {
       fieldsets: { media: [null, { name: 'cover', widget: 'image', fields: ['alt'] }] },
@@ -75,7 +84,7 @@ describe('checkConfig()', () => {
     };
 
     const collectors = /** @type {any} */ ({ errors: new Set(), warnings: new Set() });
-    const config = /** @type {any} */ (checkConfig(rawConfig, collectors));
+    const config = /** @type {any} */ (await check(rawConfig, collectors));
 
     expect(config).not.toHaveProperty('fieldsets');
     expect(config.singletons[0].fields).toHaveLength(1);
@@ -85,11 +94,11 @@ describe('checkConfig()', () => {
 
     // The fieldsets may be in the private configuration file
     collectors.errors.clear();
-    checkConfig(rawConfig, collectors, { partial: true });
+    await check(rawConfig, collectors, { partial: true });
     expect(collectors.errors.size).toBe(0);
   });
 
-  test('expands an SEO field, then its image', () => {
+  test('expands an SEO field, then its image', async () => {
     const collectors = /** @type {any} */ ({ errors: new Set(), warnings: new Set() });
 
     /** @type {any} */
@@ -106,7 +115,7 @@ describe('checkConfig()', () => {
       singletons: [{ name: 'home', fields: [{ include: 'meta' }] }],
     };
 
-    const [seo] = /** @type {any} */ (checkConfig(rawConfig, collectors)).singletons[0].fields;
+    const [seo] = /** @type {any} */ (await check(rawConfig, collectors)).singletons[0].fields;
 
     expect(seo.widget).toBe('object');
     expect(seo.fields[1]).toMatchObject({
@@ -120,7 +129,7 @@ describe('checkConfig()', () => {
     });
   });
 
-  test('moves the fields of the field groups once the fieldsets and SEO fields are expanded', () => {
+  test('moves the fields of the field groups once the fieldsets and SEO fields are expanded', async () => {
     const collectors = /** @type {any} */ ({ errors: new Set(), warnings: new Set() });
 
     /** @type {any} */
@@ -142,7 +151,7 @@ describe('checkConfig()', () => {
       ],
     };
 
-    const [posts] = /** @type {any} */ (checkConfig(rawConfig, collectors)).collections;
+    const [posts] = /** @type {any} */ (await check(rawConfig, collectors)).collections;
 
     expect(posts).not.toHaveProperty('field_groups');
     expect(posts.fields.map((/** @type {any} */ { name }) => name)).toEqual([
@@ -166,10 +175,30 @@ describe('checkConfig()', () => {
     expect(rawConfig.collections[0].field_groups).toHaveLength(2);
   });
 
-  test('checks a whole configuration by default', () => {
+  test('waits for the schema step before the rest, to keep the messages in order', async () => {
+    const collectors = /** @type {any} */ ({ errors: new Set(), warnings: new Set() });
+    /** @type {string[]} */
+    const steps = [];
+
+    mockValidateConfigSchema.mockImplementationOnce(async () => {
+      await new Promise((resolve) => {
+        setTimeout(resolve);
+      });
+      steps.push('schema');
+    });
+    mockParseCmsConfig.mockImplementationOnce(() => {
+      steps.push('parser');
+    });
+
+    await check({}, collectors);
+
+    expect(steps).toEqual(['schema', 'parser']);
+  });
+
+  test('checks a whole configuration by default', async () => {
     const collectors = /** @type {any} */ ({ errors: new Set(), warnings: new Set() });
 
-    checkConfig(/** @type {any} */ ({}), collectors);
+    await check(/** @type {any} */ ({}), collectors);
     expect(mockValidateConfigSchema).toHaveBeenCalledWith(
       expect.objectContaining({ partial: false }),
     );
@@ -178,11 +207,11 @@ describe('checkConfig()', () => {
 });
 
 describe('checkConfig() with nested field groups', () => {
-  test('keeps the group properties of expanded SEO and Image fields', () => {
+  test('keeps the group properties of expanded SEO and Image fields', async () => {
     const collectors = /** @type {any} */ ({ errors: new Set(), warnings: new Set() });
 
     const config = /** @type {any} */ (
-      checkConfig(
+      await check(
         /** @type {any} */ ({
           collections: [
             {

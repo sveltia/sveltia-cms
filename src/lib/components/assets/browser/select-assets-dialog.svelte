@@ -369,11 +369,22 @@
     open = false;
   };
 
+  /** Whether the content overlay was shown when last checked. */
+  let overlayShown = false;
+
+  // Close along with the content overlay. Only its closing counts, as this can be mounted with the
+  // dialog already open, once the chunk it’s in is loaded
   $effect(() => {
-    if (!showContentOverlay.current) {
-      open = false;
-      editImageDialog?.close();
-    }
+    const isShown = showContentOverlay.current;
+
+    untrack(() => {
+      if (overlayShown && !isShown) {
+        open = false;
+        editImageDialog?.close();
+      }
+
+      overlayShown = isShown;
+    });
   });
 
   // Take the pending files (e.g. dropped on the file editor) to a cloud storage service: upload

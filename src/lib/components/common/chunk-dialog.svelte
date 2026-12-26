@@ -4,7 +4,9 @@
   unless it has been already. The dialog stays mounted from then on, so it can keep its state. If
   the chunk can’t be loaded, the dialog is closed, and the user is told. The props other than those
   below are given to the dialog. This has to be rendered outside of a menu popup, which unmounts its
-  content once closed, and would take this along before the chunk arrives.
+  content once closed, and would take this along before the chunk arrives. A dialog with other
+  bindable props than `open` is rendered with the `dialog` snippet, as those can’t be bound through
+  the props given here.
 -->
 <script>
   import { Alert, Toast } from '@sveltia/ui';
@@ -13,7 +15,7 @@
   import { getConnectionErrorKey, getFailureMessage } from '$lib/services/app/connectivity';
 
   /**
-   * @import { Component } from 'svelte';
+   * @import { Component, Snippet } from 'svelte';
    * @import { LazyModule } from '$lib/services/api/lazy-module';
    */
 
@@ -25,6 +27,8 @@
    * @property {boolean} [open] Whether to open the dialog. Reset if it can’t be loaded.
    * @property {() => void} [onClose] Called whenever the dialog is closed, including when it’s
    * closed before it could be shown, or can’t be loaded.
+   * @property {Snippet<[any, (() => void) | undefined]>} [dialog] Renders the loaded dialog, given
+   * the component and `onClose`, in place of the default, which gives it the other props.
    */
 
   /** @type {Props & Record<string, any>} */
@@ -34,6 +38,7 @@
     failureKey,
     open = $bindable(false),
     onClose = undefined,
+    dialog = undefined,
     ...props
   } = $props();
 
@@ -89,7 +94,11 @@
 </script>
 
 {#if LoadedDialog}
-  <LoadedDialog {...props} bind:open {onClose} />
+  {#if dialog}
+    {@render dialog(LoadedDialog, onClose)}
+  {:else}
+    <LoadedDialog {...props} bind:open {onClose} />
+  {/if}
 {/if}
 
 <Toast bind:show={showError}>

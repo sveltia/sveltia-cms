@@ -811,7 +811,7 @@ describe('expandConfigFieldsets() and the `default` option', () => {
     expect(second.fields[1]).not.toHaveProperty('default');
   });
 
-  test('leaves a default of another shape alone', () => {
+  test('leaves a default of another shape alone', async () => {
     const fieldsets = {
       a: [
         { name: 'id' },
@@ -843,13 +843,14 @@ describe('expandConfigFieldsets() and the configuration parser', () => {
    * Check a configuration with a list of blocks.
    * @param {Record<string, any>} fieldsets Fieldsets.
    * @param {any[]} [ownFields] Fields of the collection, besides its title.
-   * @returns {{ fields: any[], messages: any[] }} Fields of the collection, and the messages.
+   * @returns {Promise<{ fields: any[], messages: any[] }>} Fields of the collection, and the
+   * messages.
    */
-  const check = (fieldsets, ownFields = getRoot()) => {
+  const check = async (fieldsets, ownFields = getRoot()) => {
     const found = { errors: new Set(), warnings: new Set() };
 
     const config = /** @type {any} */ (
-      checkConfig(
+      await checkConfig(
         /** @type {any} */ ({
           backend: { name: 'github', repo: 'owner/repo' },
           media_folder: 'static',
@@ -859,6 +860,7 @@ describe('expandConfigFieldsets() and the configuration parser', () => {
           ],
         }),
         /** @type {any} */ (found),
+        { validateSchema: vi.fn() },
       )
     );
 
@@ -901,11 +903,11 @@ describe('expandConfigFieldsets() and the configuration parser', () => {
     return boxes;
   };
 
-  test('removes a type the limit removed from the `default` option', () => {
+  test('removes a type the limit removed from the `default` option', async () => {
     const defaultValue = [{ type: 'box' }, { type: 'text' }, { type: 'typo' }];
     const children = getChildren({ default: defaultValue });
     const box = { name: 'box', widget: 'object', fields: [children] };
-    const { fields, messages } = check({ blocks: [text, box] });
+    const { fields, messages } = await check({ blocks: [text, box] });
 
     expect(getBoxes(fields).map((b) => b.fields[0].default)).toEqual([
       defaultValue,
@@ -920,20 +922,20 @@ describe('expandConfigFieldsets() and the configuration parser', () => {
     expect(defaultValue).toHaveLength(3);
   });
 
-  test('drops a `default` option with nothing left', () => {
+  test('drops a `default` option with nothing left', async () => {
     const box = {
       name: 'box',
       widget: 'object',
       fields: [getChildren({ default: [{ type: 'box' }] })],
     };
 
-    const { fields, messages } = check({ blocks: [text, box] });
+    const { fields, messages } = await check({ blocks: [text, box] });
 
     expect(getBoxes(fields)[1].fields[0]).not.toHaveProperty('default');
     expect(messages).toEqual([]);
   });
 
-  test('removes a subfield the limit removed from the `default` option', () => {
+  test('removes a subfield the limit removed from the `default` option', async () => {
     const inner = {
       name: 'inner',
       widget: 'object',
@@ -949,7 +951,7 @@ describe('expandConfigFieldsets() and the configuration parser', () => {
     };
 
     const box = { name: 'box', widget: 'object', fields: [inner, list] };
-    const found = check({ blocks: [text, box] });
+    const found = await check({ blocks: [text, box] });
 
     /**
      * Get a box in one of the lists of blocks of another one.
@@ -968,7 +970,7 @@ describe('expandConfigFieldsets() and the configuration parser', () => {
     expect(found.messages).toEqual([]);
   });
 
-  test('removes a type the limit left out of a list that has others', () => {
+  test('removes a type the limit left out of a list that has others', async () => {
     const children = getChildren({
       typeKey: 'kind',
       types: [{ include: 'blocks', max_depth: 3 }, { name: 'custom' }],
@@ -976,7 +978,12 @@ describe('expandConfigFieldsets() and the configuration parser', () => {
     });
 
     const box = { name: 'box', widget: 'object', fields: [children] };
-    const { fields, messages } = check({ blocks: [{ include: 'texts' }, box], texts: [text] });
+
+    const { fields, messages } = await check({
+      blocks: [{ include: 'texts' }, box],
+      texts: [text],
+    });
+
     const defaults = getBoxes(fields).map((b) => b.fields[0].default);
 
     expect(defaults).toEqual([
@@ -987,7 +994,7 @@ describe('expandConfigFieldsets() and the configuration parser', () => {
     expect(messages).toEqual([]);
   });
 
-  test('removes a pruned subfield of a type named by the `default` option', () => {
+  test('removes a pruned subfield of a type named by the `default` option', async () => {
     // The deepest box has no `nodes`
     const nodes = {
       name: 'nodes',
@@ -997,7 +1004,7 @@ describe('expandConfigFieldsets() and the configuration parser', () => {
     };
 
     const box = { name: 'box', widget: 'object', fields: [{ name: 'id' }, nodes] };
-    const { fields, messages } = check({ blocks: [text, box] });
+    const { fields, messages } = await check({ blocks: [text, box] });
 
     /**
      * Get the `nodes` field of the box among the given types.
@@ -1019,7 +1026,7 @@ describe('expandConfigFieldsets() and the configuration parser', () => {
     ]);
   });
 
-  test('leaves out the fields whose condition names a removed one', () => {
+  test('leaves out the fields whose condition names a removed one', async () => {
     const box = {
       name: 'box',
       widget: 'object',
@@ -1033,7 +1040,7 @@ describe('expandConfigFieldsets() and the configuration parser', () => {
       ],
     };
 
-    const { fields, messages } = check({ blocks: [text, box] });
+    const { fields, messages } = await check({ blocks: [text, box] });
     /**
      * Get the names of the fields of the box among the given types.
      * @param {any[]} types Variable types.
@@ -1049,7 +1056,7 @@ describe('expandConfigFieldsets() and the configuration parser', () => {
     expect(new Set(messages.map(([strKey]) => strKey))).toEqual(new Set(['condition_list']));
   });
 
-  test('doesn’t take a condition for one on an outer field', () => {
+  test('doesn’t take a condition for one on an outer field', async () => {
     const node = [
       { name: 'kind' },
       {
@@ -1063,7 +1070,7 @@ describe('expandConfigFieldsets() and the configuration parser', () => {
       },
     ];
 
-    const { fields, messages } = check({ node }, [{ include: 'node' }]);
+    const { fields, messages } = await check({ node }, [{ include: 'node' }]);
     const [, , child] = fields;
 
     expect(child.fields.map((/** @type {any} */ { name }) => name)).toEqual([
@@ -1076,7 +1083,7 @@ describe('expandConfigFieldsets() and the configuration parser', () => {
     expect(messages).toEqual([]);
   });
 
-  test('leaves out the fields whose condition names a removed subfield', () => {
+  test('leaves out the fields whose condition names a removed subfield', async () => {
     const node = [
       { name: 'kind' },
       {
@@ -1088,7 +1095,7 @@ describe('expandConfigFieldsets() and the configuration parser', () => {
       { name: 'z', condition: { field: 'child.y', eq: 'a' } },
     ];
 
-    const { fields, messages } = check({ node }, [{ include: 'node' }]);
+    const { fields, messages } = await check({ node }, [{ include: 'node' }]);
     const [, , child, x] = fields;
 
     expect(x.name).toBe('x');
@@ -1101,7 +1108,7 @@ describe('expandConfigFieldsets() and the configuration parser', () => {
     expect(messages).toEqual([]);
 
     // A name that is wrong to begin with is reported
-    const typo = check(
+    const typo = await check(
       { node: node.with(2, { name: 'x', condition: { field: 'child.oops', eq: 'a' } }) },
       [{ include: 'node' }],
     );
@@ -1109,7 +1116,7 @@ describe('expandConfigFieldsets() and the configuration parser', () => {
     expect(typo.messages).toEqual([['condition_unknown_field', 'x']]);
   });
 
-  test('leaves out a field outside the repeated part whose condition names a removed one', () => {
+  test('leaves out a field outside the repeated part whose condition names a removed one', async () => {
     const node = [
       {
         name: 'a',
@@ -1122,7 +1129,7 @@ describe('expandConfigFieldsets() and the configuration parser', () => {
       { name: 'c' },
     ];
 
-    const { fields, messages } = check({ node }, [{ include: 'node' }]);
+    const { fields, messages } = await check({ node }, [{ include: 'node' }]);
 
     // The inner `a` would only have `g`, which depends on another `a`
     expect(fields.slice(1)).toEqual([
@@ -1132,7 +1139,7 @@ describe('expandConfigFieldsets() and the configuration parser', () => {
     expect(messages).toEqual([]);
   });
 
-  test('leaves out the nested fields whose condition names a removed outer field', () => {
+  test('leaves out the nested fields whose condition names a removed outer field', async () => {
     const condition = { field: 'kind', eq: 'a' };
     const include = { include: 'node', max_depth: 2 };
 
@@ -1178,7 +1185,7 @@ describe('expandConfigFieldsets() and the configuration parser', () => {
       },
     ];
 
-    const { fields, messages } = check({ node }, [{ include: 'node' }]);
+    const { fields, messages } = await check({ node }, [{ include: 'node' }]);
     const [, , child] = fields;
 
     expect(child.fields.map((/** @type {any} */ { name }) => name)).toEqual([
@@ -1228,7 +1235,7 @@ describe('expandConfigFieldsets() and the configuration parser', () => {
     ]);
   });
 
-  test('drops a `thumbnail` option whose key path has lost its end', () => {
+  test('drops a `thumbnail` option whose key path has lost its end', async () => {
     const include = { include: 'node', max_depth: 2 };
 
     const node = [
@@ -1247,7 +1254,7 @@ describe('expandConfigFieldsets() and the configuration parser', () => {
       },
     ];
 
-    const { fields, messages } = check({ node }, [{ include: 'node' }]);
+    const { fields, messages } = await check({ node }, [{ include: 'node' }]);
     const inner = fields[2].fields[0].fields;
 
     expect(fields[2].thumbnail).toBe('child.pic');
@@ -1256,14 +1263,14 @@ describe('expandConfigFieldsets() and the configuration parser', () => {
     expect(messages).toEqual([]);
   });
 
-  test('describes a circular condition the same way at every depth', () => {
+  test('describes a circular condition the same way at every depth', async () => {
     const node = [
       { name: 'p', condition: { field: 'q', eq: 1 } },
       { name: 'q', condition: { field: 'p', eq: 1 } },
       { name: 'c', widget: 'object', fields: [{ name: 'y' }, { include: 'node', max_depth: 3 }] },
     ];
 
-    check({ node }, [{ include: 'node' }]);
+    await check({ node }, [{ include: 'node' }]);
 
     const calls = mockAddMessage.mock.calls.map(([{ strKey, values }]) => [strKey, values?.path]);
 
@@ -1273,7 +1280,7 @@ describe('expandConfigFieldsets() and the configuration parser', () => {
     );
   });
 
-  test('handles the `thumbnail` and `map_key_field` options naming a removed subfield', () => {
+  test('handles the `thumbnail` and `map_key_field` options naming a removed subfield', async () => {
     const include = { include: 'node', max_depth: 2 };
 
     const node = [
@@ -1296,7 +1303,7 @@ describe('expandConfigFieldsets() and the configuration parser', () => {
       { name: 'e', widget: 'list', map_key_field: 'id', fields: [{ name: 'id' }, { name: 'z' }] },
     ];
 
-    const { fields, messages } = check({ node }, [{ include: 'node' }]);
+    const { fields, messages } = await check({ node }, [{ include: 'node' }]);
     const [, , , a] = fields;
     const inner = a.fields.slice(1);
 
@@ -1307,11 +1314,11 @@ describe('expandConfigFieldsets() and the configuration parser', () => {
     expect(messages).toEqual([]);
   });
 
-  test('locates a mistake in a repeated field where it first appears', () => {
+  test('locates a mistake in a repeated field where it first appears', async () => {
     const select = { name: 'sel', widget: 'select', options: [] };
     const box = { name: 'box', widget: 'object', fields: [select, getChildren()] };
 
-    check({ blocks: [text, box] });
+    await check({ blocks: [text, box] });
 
     const contexts = mockAddMessage.mock.calls.map(([{ context }]) => context);
 
@@ -1323,19 +1330,19 @@ describe('expandConfigFieldsets() and the configuration parser', () => {
     expect(new Set(contexts.map(getFirstKeyPath))).toEqual(new Set(['content.*<box>.sel']));
   });
 
-  test('reports a fieldset with nothing but its own recursion', () => {
+  test('reports a fieldset with nothing but its own recursion', async () => {
     const box = { name: 'box', widget: 'object', fields: [getChildren()] };
-    const { fields, messages } = check({ blocks: [box] });
+    const { fields, messages } = await check({ blocks: [box] });
 
     expect(fields[1].types[0].fields).toEqual([{ name: 'children', widget: 'list', types: [] }]);
     expect(messages).toEqual([['list_field_no_subfields', 'content.*<box>.children']]);
   });
 
-  test('gives a configuration the parser accepts', () => {
+  test('gives a configuration the parser accepts', async () => {
     const found = { errors: new Set(), warnings: new Set() };
 
     const config = /** @type {any} */ (
-      checkConfig(
+      await checkConfig(
         /** @type {any} */ ({
           backend: { name: 'github', repo: 'owner/repo' },
           media_folder: 'static',
@@ -1345,6 +1352,7 @@ describe('expandConfigFieldsets() and the configuration parser', () => {
           ],
         }),
         /** @type {any} */ (found),
+        { validateSchema: vi.fn() },
       )
     );
 

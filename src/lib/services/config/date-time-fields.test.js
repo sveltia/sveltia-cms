@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import { getDefaultValues } from '$lib/services/contents/draft/defaults';
 import { createCollectors } from '$lib/test/config-parser';
@@ -275,7 +275,7 @@ describe('resolveDateTimeKeyPath()', () => {
     expect(resolveDateTimeKeyPath(fields, 'events.0.at')).toBe('events.0.at.datetime');
   });
 
-  test('leaves anything else as it is', () => {
+  test('leaves anything else as it is', async () => {
     expect(resolveDateTimeKeyPath(fields, 'title')).toBe('title');
     expect(resolveDateTimeKeyPath(fields, 'start.when')).toBe('start.when');
     expect(resolveDateTimeKeyPath(fields, 'nope')).toBe('nope');
@@ -287,19 +287,20 @@ describe('checkConfig()', () => {
   /**
    * Check a configuration with one field.
    * @param {Record<string, any>} field Field.
-   * @returns {{ field: any, errors: string[], warnings: string[] }} Result.
+   * @returns {Promise<{ field: any, errors: string[], warnings: string[] }>} Result.
    */
-  const check = (field) => {
+  const check = async (field) => {
     const collectors = createCollectors();
 
     const config = /** @type {any} */ (
-      checkConfig(
+      await checkConfig(
         /** @type {any} */ ({
           backend: { name: 'github', repo: 'owner/repo' },
           media_folder: 'static',
           collections: [{ name: 'posts', folder: 'posts', fields: [{ name: 'title' }, field] }],
         }),
         collectors,
+        { validateSchema: vi.fn() },
       )
     );
 
@@ -310,8 +311,8 @@ describe('checkConfig()', () => {
     };
   };
 
-  test('accepts a DateTime field with `fields` and expands it', () => {
-    const { field, errors, warnings } = check({
+  test('accepts a DateTime field with `fields` and expands it', async () => {
+    const { field, errors, warnings } = await check({
       name: 'start',
       widget: 'datetime',
       input_timezone: 'America/New_York',
@@ -328,9 +329,9 @@ describe('checkConfig()', () => {
     expect(field.fields.map((/** @type {any} */ f) => f.name)).toEqual(['datetime', 'tz']);
   });
 
-  test('leaves a DateTime field without `fields` as it is', () => {
+  test('leaves a DateTime field without `fields` as it is', async () => {
     const plain = { name: 'start', widget: 'datetime', default: '{{now}}' };
-    const { field, errors } = check(plain);
+    const { field, errors } = await check(plain);
 
     expect(errors).toEqual([]);
     expect(field).toEqual(plain);

@@ -11,7 +11,7 @@
   import { flushSync, tick } from 'svelte';
   import { flip } from 'svelte/animate';
 
-  import SelectAssetsDialog from '$lib/components/assets/browser/select-assets-dialog.svelte';
+  import SelectAssetsDialog from '$lib/components/assets/browser/select-assets-dialog-loader.svelte';
   import DropZone from '$lib/components/assets/shared/drop-zone.svelte';
   import FileEditorItem from '$lib/components/contents/details/fields/file/file-editor-item.svelte';
   import SelectionFeedbackDialogs from '$lib/components/contents/details/fields/file/selection-feedback-dialogs.svelte';

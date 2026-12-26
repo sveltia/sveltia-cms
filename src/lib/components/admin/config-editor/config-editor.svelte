@@ -96,6 +96,11 @@
   let validation = $state();
   let showCommentsDialog = $state(false);
   let showDiscardDialog = $state(false);
+  /**
+   * The configuration checked last, which is the one saved, so nothing unchecked can be.
+   * @type {Record<string, any>}
+   */
+  let checkedConfig = {};
   /** Whether the draft holds changes kept from an earlier visit to the section. */
   let restored = $state(false);
 
@@ -139,7 +144,7 @@
     saveError = undefined;
 
     try {
-      await saveConfig({ source: ready.source, file: ready.file, config: cloneConfig(draft) });
+      await saveConfig({ source: ready.source, file: ready.file, config: checkedConfig });
 
       /* v8 ignore next -- reloading the page would tear the test down */
       window.location.reload();
@@ -155,9 +160,11 @@
    * Check the configuration, and save it unless it has errors, asking first if the file has
    * comments, which will be lost.
    */
-  const requestSave = () => {
-    const { next, ...messages } = checkConfigBeforeSave({
-      config: cloneConfig(draft),
+  const requestSave = async () => {
+    checkedConfig = cloneConfig(draft);
+
+    const { next, ...messages } = await checkConfigBeforeSave({
+      config: checkedConfig,
       hasComments: !!ready?.hasComments,
     });
 

@@ -3,7 +3,7 @@
   import { Button } from '@sveltia/ui';
   import { getPathInfo } from '@sveltia/utils/file';
 
-  import EditMetadataDialog from '$lib/components/assets/shared/edit-metadata-dialog.svelte';
+  import EditMetadataDialog from '$lib/components/assets/shared/edit-metadata-dialog-loader.svelte';
   import FileExtensionChangeDialog from '$lib/components/assets/shared/file-extension-change-dialog.svelte';
   import EditableText from '$lib/components/common/editable-text.svelte';
   import ReorderControls from '$lib/components/common/reorder-controls.svelte';

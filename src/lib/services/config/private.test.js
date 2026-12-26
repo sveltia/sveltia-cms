@@ -252,6 +252,23 @@ describe('config/private', () => {
       expect(applyRawConfig).toHaveBeenLastCalledWith(PUBLIC_CONFIG, { partial: true });
     });
 
+    test('doesn’t show the errors in the file if the user signs out meanwhile', async () => {
+      // Not after reading the file, nor after loading the parser, but once applying the file fails
+      const isStale = vi
+        .fn()
+        .mockReturnValueOnce(false)
+        .mockReturnValueOnce(false)
+        .mockReturnValueOnce(true);
+
+      vi.mocked(applyRawConfig).mockRejectedValueOnce(new Error('Invalid'));
+
+      await expect(
+        loadPrivateConfig(createBackend('app_title: Private'), { isStale }),
+      ).resolves.toBe(false);
+      expect(applyRawConfig).toHaveBeenLastCalledWith(PUBLIC_CONFIG, { partial: true });
+      expect(cmsConfigErrors.current).toEqual([]);
+    });
+
     test('discards the file once the user has signed out', async () => {
       await expect(
         loadPrivateConfig(createBackend('app_title: Private'), { isStale: vi.fn(() => true) }),

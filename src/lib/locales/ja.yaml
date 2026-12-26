@@ -1472,6 +1472,9 @@ edit_asset: アセットを編集
 # {$name} is the selected asset name
 edit_x: '{$name} を編集'
 
+# Shown when the Asset Library’s dialogs, e.g. to select or upload assets, can’t be loaded
+asset_tools_load_failed: アセットツールを読み込めませんでした。もう一度お試しください。
+
 # Shown when the image editor or a panel to create an image can’t be loaded
 image_tools_load_failed: 画像ツールを読み込めませんでした。もう一度お試しください。
 

@@ -98,18 +98,18 @@ describe('saveConfigFile()', () => {
 });
 
 describe('checkConfigBeforeSave()', () => {
-  test('tells what to do next', () => {
-    mockValidateConfig.mockReturnValue({ errors: [], warnings: ['w'] });
+  test('tells what to do next', async () => {
+    mockValidateConfig.mockResolvedValue({ errors: [], warnings: ['w'] });
 
-    expect(checkConfigBeforeSave({ config: {}, hasComments: false })).toEqual({
+    expect(await checkConfigBeforeSave({ config: {}, hasComments: false })).toEqual({
       errors: [],
       next: 'save',
     });
-    expect(checkConfigBeforeSave({ config: {}, hasComments: true }).next).toBe('confirm');
+    expect((await checkConfigBeforeSave({ config: {}, hasComments: true })).next).toBe('confirm');
 
-    mockValidateConfig.mockReturnValue({ errors: ['e'], warnings: [] });
+    mockValidateConfig.mockResolvedValue({ errors: ['e'], warnings: [] });
 
-    expect(checkConfigBeforeSave({ config: {}, hasComments: true })).toEqual({
+    expect(await checkConfigBeforeSave({ config: {}, hasComments: true })).toEqual({
       errors: ['e'],
       next: 'none',
     });

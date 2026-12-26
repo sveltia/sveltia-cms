@@ -7,7 +7,7 @@
 <script>
   import { onDestroy } from 'svelte';
 
-  import SelectAssetsDialog from '$lib/components/assets/browser/select-assets-dialog.svelte';
+  import SelectAssetsDialog from '$lib/components/assets/browser/select-assets-dialog-loader.svelte';
   import RejectedFilesAlertDialog from '$lib/components/assets/shared/rejected-files-alert-dialog.svelte';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import {

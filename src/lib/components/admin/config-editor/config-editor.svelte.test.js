@@ -112,7 +112,7 @@ const tryToLeave = () => {
 describe('ConfigEditor', () => {
   beforeEach(() => {
     vi.mocked(getRawConfigSchema).mockReturnValue(SCHEMA);
-    vi.mocked(validateConfig).mockReturnValue({ errors: [], warnings: [] });
+    vi.mocked(validateConfig).mockResolvedValue({ errors: [], warnings: [] });
     Object.assign(rawCmsConfig, { site_url: 'https://example.com' });
   });
 
@@ -315,7 +315,7 @@ describe('ConfigEditor', () => {
     await siteURL.fill('https://example.org');
     await expect.element(saveButton).toBeEnabled();
 
-    vi.mocked(validateConfig).mockReturnValueOnce({ errors: ['Bad thing.'], warnings: [] });
+    vi.mocked(validateConfig).mockResolvedValueOnce({ errors: ['Bad thing.'], warnings: [] });
     await saveButton.click();
     await expect
       .element(page.getByRole('alert').filter({ hasText: 'has errors' }))
@@ -411,7 +411,7 @@ describe('ConfigEditor', () => {
     await renderEditor(createReadySession());
     await siteURL.fill('https://example.org');
 
-    vi.mocked(validateConfig).mockReturnValueOnce({ errors: ['Bad thing.'], warnings: [] });
+    vi.mocked(validateConfig).mockResolvedValueOnce({ errors: ['Bad thing.'], warnings: [] });
     await saveButton.click();
     await expect.element(page.getByText('Bad thing.')).toBeVisible();
 

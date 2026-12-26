@@ -130,7 +130,12 @@ export const loadPrivateConfig = async (backend, { isStale = () => false } = {})
     const errors = getConfigErrors(ex);
 
     await restorePublicConfig();
-    cmsConfigErrors.current = errors;
+
+    // The errors have been cleared if the user has signed out while the configuration was being
+    // applied, and mustn’t come back on the sign-in page
+    if (!isStale()) {
+      cmsConfigErrors.current = errors;
+    }
 
     return false;
   }

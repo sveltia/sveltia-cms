@@ -10,6 +10,7 @@ import {
   syncServiceWorker,
 } from '$lib/services/app/service-worker/registration';
 import { settingsChunk } from '$lib/services/app/settings-loader';
+import { assetsChunk } from '$lib/services/assets/assets-loader';
 import { imageToolsChunk } from '$lib/services/assets/image-tools-loader';
 
 vi.mock('$lib/services/app', async (importOriginal) => ({
@@ -21,6 +22,7 @@ vi.mock('$lib/services/config/loader', async (importOriginal) => ({
   getConfigLinks: vi.fn(() => [{ href: '/admin/config.yml' }]),
 }));
 vi.mock('$lib/services/app/settings-loader', () => ({ settingsChunk: { load: vi.fn() } }));
+vi.mock('$lib/services/assets/assets-loader', () => ({ assetsChunk: { load: vi.fn() } }));
 vi.mock('$lib/services/assets/image-tools-loader', () => ({ imageToolsChunk: { load: vi.fn() } }));
 vi.mock('@sveltia/utils/storage', () => ({
   LocalStorage: { get: vi.fn(), set: vi.fn(), delete: vi.fn() },
@@ -131,7 +133,7 @@ describe('syncServiceWorker()', () => {
     });
   });
 
-  test('keeps the chunks of the settings and the image tools without the rest waiting for them', async () => {
+  test('keeps the chunks of the settings and the asset tools without the rest waiting for them', async () => {
     const { promise, resolve } = /** @type {PromiseWithResolvers<any>} */ (Promise.withResolvers());
     let loadedURLs = [{ name: 'https://example.com/dist/chunks/github.js' }];
 
@@ -147,6 +149,7 @@ describe('syncServiceWorker()', () => {
     const syncing = sync('sw.js');
 
     await vi.waitFor(() => expect(settingsChunk.load).toHaveBeenCalledOnce());
+    expect(assetsChunk.load).toHaveBeenCalledOnce();
     expect(imageToolsChunk.load).toHaveBeenCalledOnce();
     expect(active.postMessage).toHaveBeenCalledOnce();
     expect(active.postMessage.mock.lastCall[0].urls).toContain(loadedURLs[0].name);
@@ -170,6 +173,7 @@ describe('syncServiceWorker()', () => {
     await sync(undefined);
 
     expect(settingsChunk.load).not.toHaveBeenCalled();
+    expect(assetsChunk.load).not.toHaveBeenCalled();
     expect(imageToolsChunk.load).not.toHaveBeenCalled();
   });
 

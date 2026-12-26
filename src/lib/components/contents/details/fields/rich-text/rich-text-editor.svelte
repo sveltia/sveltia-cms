@@ -9,7 +9,7 @@
   import { Alert, TextEditor, Toast } from '@sveltia/ui';
   import { sleep } from '@sveltia/utils/misc';
 
-  import SelectAssetsDialog from '$lib/components/assets/browser/select-assets-dialog.svelte';
+  import SelectAssetsDialog from '$lib/components/assets/browser/select-assets-dialog-loader.svelte';
   import SelectionFeedbackDialogs from '$lib/components/contents/details/fields/file/selection-feedback-dialogs.svelte';
   import { EditorComponent } from '$lib/components/contents/details/fields/rich-text/custom-node-features';
   import EquationDialog from '$lib/components/contents/details/fields/rich-text/equation-dialog.svelte';

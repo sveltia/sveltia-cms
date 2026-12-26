@@ -94,8 +94,8 @@ test('loads its own chunk, before offering the sign-in', async ({ cms, page }) =
   await cms.open();
   await expect(page.getByRole('textbox', { name: 'Username' })).toBeVisible();
   // The page runs on localhost, so it also offers the local backend, and loads the chunk holding it
-  // ahead of a click
-  expect(chunks.toSorted()).toEqual(['additions.js', 'fs.js']);
+  // ahead of a click. The configuration is validated on the first visit, which takes the schema
+  expect(chunks.toSorted()).toEqual(['additions.js', 'config-schema.js', 'fs.js']);
 });
 
 test.describe('without Sveltia CMS Additions', () => {

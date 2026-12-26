@@ -2,17 +2,15 @@
   import { onMount } from 'svelte';
 
   import AdminPage from '$lib/components/admin/admin-page.svelte';
-  import AssetsPage from '$lib/components/assets/assets-page.svelte';
-  import CloudinaryIframe from '$lib/components/assets/browser/cloudinary-iframe.svelte';
-  import ImagekitIframe from '$lib/components/assets/browser/imagekit-iframe.svelte';
   import AssetUpdatesToast from '$lib/components/assets/shared/asset-updates-toast.svelte';
-  import UploadAssetsConfirmDialog from '$lib/components/assets/shared/upload-assets-confirm-dialog.svelte';
+  import UploadAssetsConfirmDialog from '$lib/components/assets/shared/upload-assets-confirm-dialog-loader.svelte';
   import UploadAssetsDialog from '$lib/components/assets/shared/upload-assets-dialog.svelte';
   import ContentsPage from '$lib/components/contents/contents-page.svelte';
   import TranslatorApiKeyDialog from '$lib/components/contents/details/editor/translator-api-key-dialog.svelte';
   import ContentUpdatesToast from '$lib/components/contents/shared/content-updates-toast.svelte';
   import EntryParseErrorsToast from '$lib/components/contents/shared/entry-parse-errors-toast.svelte';
   import CustomPage from '$lib/components/custom-pages/custom-page.svelte';
+  import AssetsPageLoader from '$lib/components/global/assets-page-loader.svelte';
   import DemoWelcomeDialog from '$lib/components/global/demo-welcome-dialog.svelte';
   import ChangeSetInfobar from '$lib/components/global/infobars/change-set-infobar.svelte';
   import LiveReloadInfobar from '$lib/components/global/infobars/live-reload-infobar.svelte';
@@ -21,6 +19,7 @@
   import OtherBranchInfobar from '$lib/components/global/infobars/other-branch-infobar.svelte';
   import PendingConfigInfobar from '$lib/components/global/infobars/pending-config-infobar.svelte';
   import LocalGitNoticeToast from '$lib/components/global/local-git-notice-toast.svelte';
+  import MediaLibraryWidgetsLoader from '$lib/components/global/media-library-widgets-loader.svelte';
   import NotFoundPage from '$lib/components/global/not-found-page.svelte';
   import RejectedBranchToast from '$lib/components/global/rejected-branch-toast.svelte';
   import SettingsPageLoader from '$lib/components/global/settings-page-loader.svelte';
@@ -52,11 +51,11 @@
   /** @type {Record<string, any>} */
   const pages = $derived({
     collections: ContentsPage,
-    assets: AssetsPage,
+    assets: AssetsPageLoader,
     search: env.isSmallScreen
       ? SearchPage
       : searchMode.current
-        ? { contents: ContentsPage, assets: AssetsPage }[searchMode.current]
+        ? { contents: ContentsPage, assets: AssetsPageLoader }[searchMode.current]
         : SearchPage,
     workflow: WorkflowPageLoader,
     pages: CustomPage,
@@ -167,8 +166,7 @@
 <LocalGitNoticeToast />
 <RejectedBranchToast />
 <DemoWelcomeDialog />
-<CloudinaryIframe />
-<ImagekitIframe />
+<MediaLibraryWidgetsLoader />
 
 <style>
   .page-root {

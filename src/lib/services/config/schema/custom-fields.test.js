@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { customFieldTypeRegistry } from '$lib/services/api/registries';
 
-import { applyCustomFieldSchemas, getCustomFieldSchemaSignature } from './custom-fields';
+import { applyCustomFieldSchemas } from './custom-fields';
 
 /**
  * A stand-in for the published schema, holding only what the function touches.
@@ -122,21 +122,23 @@ describe('config/schema/custom-fields', () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('`broken` field type'));
   });
 
+  test('tells about each schema left out', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    register('broken', { type: 'nope' });
+    register('rating', { properties: { max: { type: 'integer' } } });
+
+    const onIgnored = vi.fn();
+
+    applyCustomFieldSchemas(baseSchema(), { onIgnored });
+
+    expect(onIgnored).toHaveBeenCalledOnce();
+  });
+
   test('leaves the schema alone when it has no custom field definition', () => {
     register('array', { properties: { separator: { type: 'string' } } });
 
     const schema = { definitions: { CmsConfig: { type: 'object' } } };
 
     expect(applyCustomFieldSchemas(schema)).toBe(schema);
-  });
-
-  test('lists the field types registered with a schema, each followed by its schema', () => {
-    const schema = { properties: { max: { type: 'integer' } } };
-
-    register('plain');
-    register('rating', schema);
-
-    expect(getCustomFieldSchemaSignature()).toEqual(['rating', schema]);
-    expect(getCustomFieldSchemaSignature()[1]).toBe(schema);
   });
 });

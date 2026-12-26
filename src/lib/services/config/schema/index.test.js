@@ -85,13 +85,79 @@ describe('config/schema/index', () => {
       /** @type {any} */
       const collectors = { errors: new Set(), warnings: new Set() };
 
-      validateConfigSchema({
+      const status = validateConfigSchema({
         config: /** @type {any} */ ({ media_folder: 42 }),
         schemas: undefined,
         collectors,
       });
 
+      expect(status).toBe('failed');
       expect([...collectors.errors]).toEqual([]);
+    });
+
+    test('tells that the configuration has been checked, with or without violations', () => {
+      const collectors = /** @type {any} */ ({ errors: new Set(), warnings: new Set() });
+      const config = /** @type {any} */ ({ media_folder: 'static' });
+
+      expect(validateConfigSchema({ config, schemas, collectors })).toBe('checked');
+      config.media_folder = 42;
+      expect(validateConfigSchema({ config, schemas, collectors })).toBe('checked');
+    });
+
+    test('tells that the configuration couldn’t be checked', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const collectors = /** @type {any} */ ({ errors: new Set(), warnings: new Set() });
+      const config = /** @type {any} */ ({});
+
+      vi.mocked(compileSchema).mockImplementationOnce(() => {
+        throw new Error('Broken schema');
+      });
+
+      expect(
+        validateConfigSchema({ config, schemas: prepare({ type: 'object' }), collectors }),
+      ).toBe('failed');
+      expect(warn).toHaveBeenCalledOnce();
+      warn.mockRestore();
+    });
+
+    test('tells that the schema of a custom field type was left out', async () => {
+      const { customFieldTypeRegistry } = await import('$lib/services/api/registries');
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const collectors = /** @type {any} */ ({ errors: new Set(), warnings: new Set() });
+
+      customFieldTypeRegistry.set('broken', {
+        /**
+         * Stand-in control component.
+         * @returns {undefined} Nothing.
+         */
+        control: () => undefined,
+        schema: /** @type {any} */ ({ type: 'nope' }),
+      });
+
+      const fieldSchemas = prepare({
+        type: 'object',
+        definitions: { CustomField: { type: 'object' } },
+      });
+
+      const config = /** @type {any} */ ({ media_folder: 'static' });
+
+      // The second call takes the validator from the cache
+      expect(validateConfigSchema({ config, schemas: fieldSchemas, collectors })).toBe(
+        'incomplete',
+      );
+      expect(validateConfigSchema({ config, schemas: fieldSchemas, collectors })).toBe(
+        'incomplete',
+      );
+
+      // With a violation as well
+      const invalid = /** @type {any} */ ([]);
+
+      expect(validateConfigSchema({ config: invalid, schemas: fieldSchemas, collectors })).toBe(
+        'incomplete',
+      );
+
+      customFieldTypeRegistry.clear();
+      warn.mockRestore();
     });
 
     test('validates a custom field type against its registered schema', async () => {

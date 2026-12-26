@@ -68,12 +68,12 @@ export const saveConfigFile = async ({ source, path, baseText, text }) => {
  * @param {object} args Arguments.
  * @param {Record<string, any>} args.config Edited configuration.
  * @param {boolean} args.hasComments Whether the file has comments.
- * @returns {{ errors: string[], next: 'none' | 'confirm' | 'save' }} Errors found in the
+ * @returns {Promise<{ errors: string[], next: 'none' | 'confirm' | 'save' }>} Errors found in the
  * configuration, and what to do next. Warnings are left to the CMS, which logs them once the saved
  * configuration is loaded, as the page is reloaded right after saving.
  */
-export const checkConfigBeforeSave = ({ config, hasComments }) => {
-  const { errors } = validateConfig(config);
+export const checkConfigBeforeSave = async ({ config, hasComments }) => {
+  const { errors } = await validateConfig(config);
   /** @type {'none' | 'confirm' | 'save'} */
   let next = 'save';
 
