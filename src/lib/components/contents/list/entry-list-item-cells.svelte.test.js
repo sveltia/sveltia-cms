@@ -1,8 +1,10 @@
+import { createElement } from 'react';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import { entryLocks, getLockKey } from '$lib/services/additions/locks.svelte';
+import { customEntrySummaryRegistry } from '$lib/services/api/registries';
 import { loadAdditions } from '$lib/services/app/additions';
 import { cmsConfig } from '$lib/services/config';
 import { getCollection } from '$lib/services/contents/collection';
@@ -304,4 +306,57 @@ describe('EntryListItemCells', () => {
       Object.assign(entryLocks, { connection: '', locks: {}, presence: {} });
     }
   });
+
+  test.each(['list', 'grid', 'table'])(
+    'replaces the summary text with the registered component in the %s view',
+    async (viewType) => {
+      env.isSmallScreen = false;
+      env.isMediumScreen = false;
+
+      const props = {
+        collection: /** @type {any} */ (getCollection('pages')),
+        entry: createMockEntry({
+          slug: '_index',
+          folder: 'content/pages',
+          content: { _default: { title: 'Home' } },
+        }),
+        viewType: /** @type {any} */ (viewType),
+        showCheckbox: true,
+        columns: /** @type {any} */ ([{ key: '_summary', label: 'Title' }]),
+      };
+
+      customEntrySummaryRegistry.set('pages', ({ data, viewType: type }) =>
+        createElement('strong', { className: 'custom' }, `${data.title} (${type})`),
+      );
+
+      try {
+        const { container } = await render(EntryListItemCells, props);
+
+        await expect
+          .poll(() => container.querySelector('.custom')?.textContent)
+          .toBe(`Home (${viewType})`);
+        expect(container.querySelector('.title .label')).toHaveClass('custom-summary');
+        // The index file is still marked, and the checkbox still named by the text
+        expect(container.querySelector('.title .icon.home')).not.toBeNull();
+
+        const checkbox = page.getByRole('checkbox', { name: /Select/ });
+
+        await expect.element(checkbox).toBeInTheDocument();
+        expect(checkbox.element().getAttribute('aria-label')).not.toContain(`(${viewType})`);
+
+        // Another collection isn’t affected
+        const { container: other } = await render(EntryListItemCells, {
+          ...props,
+          collection: /** @type {any} */ (getCollection('posts')),
+          entry: createMockEntry({ slug: 'a', content: { _default: { title: 'Hello' } } }),
+        });
+
+        await expect.poll(() => other.querySelector('.title .label')).not.toBeNull();
+        expect(other.querySelector('.title .label')).not.toHaveClass('custom-summary');
+        expect(other.querySelector('.title bdi')).toHaveTextContent('Hello by');
+      } finally {
+        customEntrySummaryRegistry.clear();
+      }
+    },
+  );
 });

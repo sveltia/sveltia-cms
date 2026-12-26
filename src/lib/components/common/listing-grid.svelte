@@ -126,6 +126,16 @@
           }
         }
 
+        /* A custom entry summary takes the height it needs */
+        .title .label.custom-summary {
+          height: auto;
+        }
+
+        /* Without a thumbnail, keep the checkbox over the corner clear of the content */
+        &:not(:has(.grid-cell.image)) .checkbox ~ .title .label {
+          margin-block-start: 36px;
+        }
+
         /* Editorial Workflow status, shown below the title on a tile */
         .status {
           margin: -4px 12px 12px;
@@ -234,6 +244,13 @@
               white-space: normal;
               line-height: var(--sui-line-height-normal);
             }
+          }
+
+          /* A custom entry summary wraps, and takes the height it needs */
+          .label.custom-summary {
+            padding-block: 4px;
+            white-space: normal;
+            line-height: var(--sui-line-height-normal);
           }
 
           &.image {

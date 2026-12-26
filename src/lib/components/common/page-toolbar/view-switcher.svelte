@@ -29,7 +29,7 @@
   const ICONS = { table: 'table', list: 'format_list_bulleted', grid: 'grid_view' };
 
   // The first type is the default one, which applies until the user picks a view, and also to a
-  // saved view that isn’t offered anymore, e.g. the grid view of a collection without thumbnails
+  // saved view that isn’t offered anymore, e.g. the grid view of a collection without it
   const selectedType = $derived(pickOfferedViewType(currentView.current.type, types));
   const isGridView = $derived(selectedType === 'grid');
   // A smaller screen only switches between the list and grid views; the table view is shown as a

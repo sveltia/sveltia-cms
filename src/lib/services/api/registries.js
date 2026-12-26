@@ -15,6 +15,7 @@ import { SvelteMap } from 'svelte/reactivity';
  * StringTransformer,
  * CustomValidator,
  * CustomDefaultValueProvider,
+ * CustomEntrySummary,
  * } from '$lib/types/public';
  */
 
@@ -34,6 +35,15 @@ export const customComponentRegistry = new Map();
  * @see https://sveltiacms.app/docs/api/custom-pages
  */
 export const customPageRegistry = new SvelteMap();
+
+/**
+ * Custom entry summary components registered with the `CMS.registerEntrySummary` API, keyed by the
+ * collection name. It’s reactive, as a component can be registered after the entry list has been
+ * rendered.
+ * @type {SvelteMap<string, CustomEntrySummary>}
+ * @see https://sveltiacms.app/docs/api/entry-summaries
+ */
+export const customEntrySummaryRegistry = new SvelteMap();
 
 /**
  * Custom field types registered using the `CMS.registerField` API.

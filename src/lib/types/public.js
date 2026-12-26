@@ -4484,6 +4484,43 @@
  */
 
 /**
+ * Props for custom entry summary React components.
+ * @typedef {object} CustomEntrySummaryProps
+ * @property {Record<string, any>} data Content of the entry as a plain nested object, e.g.
+ * `data.title` or `data.authors`, in the default locale, or another locale if the entry has no
+ * content in the default one. It’s an empty object if there is no content.
+ * @property {string} summary Text summary of the entry, formatted with the collection’s `summary`
+ * option if defined, as shown in the entry list without a custom summary.
+ * @property {string} collection Collection name.
+ * @property {string} slug Entry slug.
+ * @property {LocaleCode | undefined} locale Locale code of the content, e.g. `en`. It’s
+ * `undefined` if i18n isn’t configured.
+ * @property {'list' | 'grid' | 'table'} viewType View type of the entry list.
+ * @property {GetAsset} getAsset Function that returns the asset item for a given path. Returns
+ * `undefined` if the asset is not found, the path is empty, or the row hasn’t been shown yet; the
+ * component is rendered again once it has been, and once the asset’s blob URL is available.
+ */
+
+/**
+ * Custom entry summary React component, which replaces the text of an entry in the entry list: a
+ * function or class component, or a component wrapped with `memo()` or `forwardRef()`.
+ * Hooks such as `useState` work when taken from the React instance bundled with the CMS, which is
+ * available as `CMS.React` or the `React` export of the npm package, not from another copy of
+ * React.
+ * @typedef {ComponentType<CustomEntrySummaryProps>} CustomEntrySummary
+ * @see https://sveltiacms.app/docs/api/entry-summaries
+ */
+
+/**
+ * Options for `CMS.registerEntrySummary()`.
+ * @typedef {object} CustomEntrySummaryOptions
+ * @property {string} collection Name of the entry collection whose entries are shown with the
+ * component.
+ * @property {CustomEntrySummary} component React component.
+ * @see https://sveltiacms.app/docs/api/entry-summaries
+ */
+
+/**
  * Options for the `addFile` prop of a custom field control.
  * @typedef {object} CustomFieldAddFileOptions
  * @property {string} [name] File name, including the extension. Required when a `Blob` is given

@@ -2,6 +2,7 @@
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { customEntrySummaryRegistry } from '$lib/services/api/registries';
 import { initViewSettingsStorage } from '$lib/services/common/view';
 import { selectedCollection } from '$lib/services/contents/collection';
 
@@ -73,6 +74,18 @@ describe('Test getEntryViewTypes()', () => {
       'list',
       'grid',
     ]);
+  });
+
+  test('offers the grid view with a custom entry summary, even without thumbnails', () => {
+    const collection = /** @type {any} */ ({ name: 'people', _thumbnailFieldNames: [] });
+
+    expect(getEntryViewTypes(collection)).toEqual(['list']);
+    customEntrySummaryRegistry.set('people', () => null);
+    expect(getEntryViewTypes(collection)).toEqual(['list', 'grid']);
+    // A folder view of a nested collection is a copy with the same name
+    expect(getEntryViewTypes({ ...collection, summary: '{{title}}' })).toEqual(['list', 'grid']);
+    customEntrySummaryRegistry.delete('people');
+    expect(getEntryViewTypes(collection)).toEqual(['list']);
   });
 
   test('offers the list view only without a collection', () => {
