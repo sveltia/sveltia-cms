@@ -688,7 +688,7 @@ additions:
     invalid_repository: Le dépôt doit être au format `owner/name`.
     invalid_bot_credentials: Le service Git n’accepte pas le nom d’utilisateur et le mot de passe d’un compte bot. Un compte bot ne peut pas utiliser l’authentification à deux facteurs.
     repository_not_found: Un compte bot ne peut pas voir le dépôt. Ajoutez-le au dépôt en tant que collaborateur.
-    bot_is_admin: Un compte bot ne doit pas être administrateur du dépôt. Donnez uniquement l’accès en écriture au bot éditeur et l’accès en lecture au bot lecteur.
+    bot_is_admin: Un compte bot ne doit pas être administrateur du dépôt. Donnez un accès en écriture au bot éditeur et un accès en lecture seule au bot lecteur.
     bot_cannot_write: Le bot éditeur a besoin d’un accès en écriture au dépôt.
     bot_can_write: Le bot lecteur doit uniquement avoir un accès en lecture au dépôt.
     same_bot: L’éditeur et le lecteur ont chacun besoin d’un compte bot distinct.
@@ -1402,7 +1402,7 @@ image_editor:
   rotation: Rotation
   # Accessible label of the floating toolbar
   tools: Outils de retouche d’image
-  aspect_ratio: Format d’image
+  aspect_ratio: Proportions
   # Aspect ratio option that allows any ratio
   freeform: Libre
   width: Largeur
@@ -2869,7 +2869,7 @@ seo_properties:
 # SEO field: length of the title or description compared with the recommended range
 seo_length:
   # {$status} is one of the strings below; {$count} is the current character count; {$min} and {$max} are the recommended limits
-  count: '{$status} – {$count} sur {$min} à {$max} caractères'
+  count: '{$status} – {$count} sur {$min}–{$max} caractères'
   status:
     empty: Non renseigné
     too_short: Trop court
