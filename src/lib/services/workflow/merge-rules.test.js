@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { PUBLISH_REFUSED } from '$lib/services/workflow/errors';
+import { PUBLISH_REFUSED } from '$lib/services/backends/git/shared/publish-refusal';
 import { assertListedFiles, assertMergeable } from '$lib/services/workflow/merge-rules';
 
 describe('workflow/merge-rules', () => {

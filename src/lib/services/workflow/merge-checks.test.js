@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { getAssetFolder } from '$lib/services/assets/folders';
 import { assetMetadataFiles } from '$lib/services/assets/metadata';
 import { allAssets } from '$lib/services/assets/state';
+import { PUBLISH_REFUSED } from '$lib/services/backends/git/shared/publish-refusal';
 import { allEntries, findEntryByPaths } from '$lib/services/contents';
 import { getCollection } from '$lib/services/contents/collection';
 import { buildNestedMoveChanges } from '$lib/services/contents/collection/nested/move';
@@ -16,7 +17,6 @@ import {
   getDisplayedAssetPaths,
   getPublishableAssetPaths,
 } from '$lib/services/workflow/displayed-assets';
-import { PUBLISH_REFUSED } from '$lib/services/workflow/errors';
 import {
   checkReviewedHead,
   findUnexpectedChanges,

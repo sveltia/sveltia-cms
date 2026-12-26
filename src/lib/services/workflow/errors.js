@@ -1,16 +1,11 @@
 import { _ } from '@sveltia/i18n';
 
 import { getErrorMessage } from '$lib/services/backends/git/shared/errors';
+import { PUBLISH_REFUSED } from '$lib/services/backends/git/shared/publish-refusal';
 
 /**
- * @import { PublishRefusal } from '$lib/services/workflow/merge-rules';
+ * @import { PublishRefusal } from '$lib/services/backends/git/shared/publish-refusal';
  */
-
-/**
- * Message of the error thrown when publishing is refused, whose `cause` is a
- * {@link PublishRefusal}.
- */
-export const PUBLISH_REFUSED = 'publish_refused';
 
 /**
  * Messages for a refused publish of an entry, by {@link PublishRefusal} reason.

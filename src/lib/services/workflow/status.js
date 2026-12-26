@@ -1,5 +1,5 @@
 import { getAdditions } from '$lib/services/app/additions';
-import { PUBLISH_REFUSED } from '$lib/services/workflow/errors';
+import { PUBLISH_REFUSED } from '$lib/services/backends/git/shared/publish-refusal';
 import { isEntryAlreadyPublished, openAuthoring } from '$lib/services/workflow/open-authoring';
 import { isPullRequestAuthor } from '$lib/services/workflow/pull-request-author';
 import { isTakenBack } from '$lib/services/workflow/schedule';

@@ -7,6 +7,10 @@ import {
 } from '$lib/services/assets/metadata';
 import { isInCmsFolder } from '$lib/services/assets/reserved';
 import { allAssets } from '$lib/services/assets/state';
+import {
+  createEntryChangedRefusal,
+  createRefusal,
+} from '$lib/services/backends/git/shared/publish-refusal';
 import { findEntryByPaths } from '$lib/services/contents';
 import { getCollection } from '$lib/services/contents/collection';
 import { getCollectionFile } from '$lib/services/contents/collection/files';
@@ -25,7 +29,6 @@ import {
 } from '$lib/services/workflow/displayed-assets';
 import {
   assertMergeable,
-  createRefusal,
   isAssetUpload,
   REGULAR_FILE_MODES,
 } from '$lib/services/workflow/merge-rules';
@@ -44,7 +47,8 @@ import { classifyPath } from '$lib/services/workflow/verify';
  * WorkflowFile,
  * WorkflowMergeState,
  * } from '$lib/types/private';
- * @import { PathChange, PublishRefusal } from '$lib/services/workflow/merge-rules';
+ * @import { PublishRefusal } from '$lib/services/backends/git/shared/publish-refusal';
+ * @import { PathChange } from '$lib/services/workflow/merge-rules';
  */
 
 /**
@@ -510,7 +514,7 @@ const getRefusalReason = async (entry, files, paths) => {
  * @param {WorkflowMergeState} state Pull request state read right before the merge.
  * @param {WorkflowBackendService['fetchUnchangedPaths']} fetchUnchangedPaths Function to find the
  * files that are the same at the head commit as on the configured branch.
- * @throws {Error} A {@link PUBLISH_REFUSED} error when the pull request can’t be merged.
+ * @throws {Error} A `PUBLISH_REFUSED` error when the pull request can’t be merged.
  */
 export const verifyMergeState = async (entry, state, fetchUnchangedPaths) => {
   const { headSHA } = entry.workflow.pullRequest;
@@ -546,10 +550,10 @@ export const verifyMergeState = async (entry, state, fetchUnchangedPaths) => {
  * @param {string | undefined} headSHA Head commit the user has reviewed. `undefined` if the user
  * hasn’t seen any version of the pull request, e.g. when the editor was opened before it existed,
  * which has the publish refused as well.
- * @throws {Error} A {@link PUBLISH_REFUSED} error when the entry is another version.
+ * @throws {Error} A `PUBLISH_REFUSED` error when the entry is another version.
  */
 export const checkReviewedHead = (entry, headSHA) => {
   if (entry.workflow.pullRequest.headSHA !== headSHA) {
-    throw createRefusal({ reason: 'entry_changed', paths: [] });
+    throw createEntryChangedRefusal();
   }
 };

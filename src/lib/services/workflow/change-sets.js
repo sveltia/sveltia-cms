@@ -12,6 +12,7 @@ import { backend } from '$lib/services/backends';
 import { mergeLockedBranch } from '$lib/services/backends/branch-access';
 import { changeSet, getBaseBranch, switchChangeSet } from '$lib/services/backends/branch-selection';
 import { createDraftPullRequest } from '$lib/services/backends/git/shared/fork-requests';
+import { createEntryChangedRefusal } from '$lib/services/backends/git/shared/publish-refusal';
 import { cmsConfig } from '$lib/services/config';
 import { getPublicRawConfig } from '$lib/services/config/init';
 import { getPrivateConfigFile } from '$lib/services/config/private-path';
@@ -47,11 +48,7 @@ import {
   isExternalReviewCollection,
 } from '$lib/services/workflow/external-review';
 import { reloadUnpublishedEntries } from '$lib/services/workflow/load';
-import {
-  assertListedFiles,
-  assertMergeable,
-  createRefusal,
-} from '$lib/services/workflow/merge-rules';
+import { assertListedFiles, assertMergeable } from '$lib/services/workflow/merge-rules';
 import { openAuthoring } from '$lib/services/workflow/open-authoring';
 import { getWorkflowService } from '$lib/services/workflow/service';
 import { getWorkflowStages, resolveStage } from '$lib/services/workflow/stages';
@@ -364,7 +361,7 @@ export const canDiscardChangeSet = (request) =>
  */
 const assertSeen = (request) => {
   if (hasUnseenChanges(request)) {
-    throw createRefusal({ reason: 'entry_changed', paths: [] });
+    throw createEntryChangedRefusal();
   }
 };
 

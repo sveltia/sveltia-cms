@@ -4,6 +4,7 @@ import { planAssetDeletion } from '$lib/services/assets/data/cascade';
 import { applyMergedAssetMetadata } from '$lib/services/assets/metadata-changes';
 import { allAssets, focusedAsset, selectedAssets } from '$lib/services/assets/state';
 import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
+import { PUBLISH_REFUSED } from '$lib/services/backends/git/shared/publish-refusal';
 import { forgetDeployments } from '$lib/services/deployments';
 import { followMergedCommit } from '$lib/services/deployments/resolve';
 import { assetRequests } from '$lib/services/workflow/asset-branch';
@@ -22,7 +23,6 @@ import {
   syncAssetRequests,
 } from '$lib/services/workflow/asset-requests';
 import { canManageAssetRequest, canPublishAssetRequest } from '$lib/services/workflow/asset-stages';
-import { PUBLISH_REFUSED } from '$lib/services/workflow/errors';
 import { getWorkflowService } from '$lib/services/workflow/service';
 
 const BRANCH = 'cms/=assets/aaaa1111';
@@ -84,7 +84,6 @@ vi.mock('$lib/services/workflow/asset-list', async (importOriginal) => ({
 }));
 vi.mock('$lib/services/workflow/merge-rules', async (importOriginal) => ({
   ...(await importOriginal()),
-  createRefusal: vi.fn((cause) => new Error('publish_refused', { cause })),
   isAssetUpload: vi.fn(
     ({ path, mode }) => ['100644', '100755'].includes(mode) && !path.startsWith('admin/'),
   ),

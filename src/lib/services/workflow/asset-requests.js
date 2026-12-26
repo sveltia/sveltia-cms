@@ -10,6 +10,7 @@ import { isInCmsFolder } from '$lib/services/assets/reserved';
 import { allAssets } from '$lib/services/assets/state';
 import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
+import { createEntryChangedRefusal } from '$lib/services/backends/git/shared/publish-refusal';
 import { toRepoChanges } from '$lib/services/backends/root-dir';
 import { getCommitAuthor } from '$lib/services/backends/save';
 import { forgetDeployments, productionSHA } from '$lib/services/deployments';
@@ -30,11 +31,7 @@ import {
 import { canManageAssetRequest, canPublishAssetRequest } from '$lib/services/workflow/asset-stages';
 import { getBranchName, parseBranchName } from '$lib/services/workflow/branch';
 import { removeByBranch, upsertByBranch } from '$lib/services/workflow/branch-list';
-import {
-  assertListedFiles,
-  assertMergeable,
-  createRefusal,
-} from '$lib/services/workflow/merge-rules';
+import { assertListedFiles, assertMergeable } from '$lib/services/workflow/merge-rules';
 import { getWorkflowService } from '$lib/services/workflow/service';
 import { createPullRequestTitle } from '$lib/services/workflow/title';
 import { applyCommitToFiles } from '$lib/services/workflow/unpublished-store';
@@ -241,7 +238,7 @@ export const publishAssetRequest = async (pullRequest) => {
 
   // Nothing is merged that the user hasn’t seen
   if (!current || current.headSHA !== pullRequest.headSHA) {
-    throw createRefusal({ reason: 'entry_changed', paths: [] });
+    throw createEntryChangedRefusal();
   }
 
   // The stage and the permission may have changed since the user was shown the button
@@ -277,7 +274,7 @@ export const moveAssetRequest = async (pullRequest, status) => {
   const current = assetRequests.current.find(({ branch }) => branch === pullRequest.branch);
 
   if (!current) {
-    throw createRefusal({ reason: 'entry_changed', paths: [] });
+    throw createEntryChangedRefusal();
   }
 
   assertAllowed(canManageAssetRequest(current));

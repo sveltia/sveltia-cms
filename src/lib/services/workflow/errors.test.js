@@ -1,11 +1,11 @@
 import { describe, expect, test, vi } from 'vitest';
 
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
+import { PUBLISH_REFUSED } from '$lib/services/backends/git/shared/publish-refusal';
 import {
   getAssetRequestErrorMessage,
   getChangeSetErrorMessage,
   getWorkflowErrorMessage,
-  PUBLISH_REFUSED,
 } from '$lib/services/workflow/errors';
 
 vi.mock('@sveltia/i18n', async () =>

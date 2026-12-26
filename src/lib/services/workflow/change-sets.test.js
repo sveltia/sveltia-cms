@@ -7,6 +7,7 @@ import { getAssetFoldersByPath } from '$lib/services/assets/folders';
 import { isInCmsFolder } from '$lib/services/assets/reserved';
 import { mergeLockedBranch } from '$lib/services/backends/branch-access';
 import { changeSet } from '$lib/services/backends/branch-selection';
+import { PUBLISH_REFUSED } from '$lib/services/backends/git/shared/publish-refusal';
 import { cmsConfig } from '$lib/services/config';
 import { getPrivateConfigFile } from '$lib/services/config/private-path';
 import { allEntries } from '$lib/services/contents';
@@ -38,7 +39,6 @@ import {
   syncChangeSetRequest,
   verifyChangeSet,
 } from '$lib/services/workflow/change-sets';
-import { PUBLISH_REFUSED } from '$lib/services/workflow/errors';
 import { reloadUnpublishedEntries } from '$lib/services/workflow/load';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 import { getWorkflowService } from '$lib/services/workflow/service';
@@ -110,7 +110,6 @@ vi.mock('$lib/services/workflow/stages', async (importOriginal) => ({
 }));
 vi.mock('$lib/services/workflow/merge-rules', async (importOriginal) => ({
   ...(await importOriginal()),
-  createRefusal: vi.fn((cause) => new Error('publish_refused', { cause })),
   isAssetUpload: vi.fn(({ mode }) => mode === '100644'),
 }));
 vi.mock('$lib/services/workflow/verify', async (importOriginal) => ({

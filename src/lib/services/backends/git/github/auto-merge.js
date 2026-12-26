@@ -1,8 +1,8 @@
 import { repository } from '$lib/services/backends/git/github/repository';
 import { fetchGraphQL } from '$lib/services/backends/git/shared/api';
 import { pollUntil, SETTLE_POLL } from '$lib/services/backends/git/shared/poll';
+import { createEntryChangedRefusal } from '$lib/services/backends/git/shared/publish-refusal';
 import { cancelAutoMergeSafely, waitForMerge } from '$lib/services/backends/git/shared/workflow';
-import { createRefusal } from '$lib/services/workflow/merge-rules';
 
 /**
  * @import { WorkflowPullRequest } from '$lib/types/private';
@@ -220,7 +220,7 @@ const isMerged = (pullRequest, node) => {
  */
 const getMovedHeadRefusal = (pullRequest, node) =>
   node?.state === 'OPEN' && hasMovedHead(pullRequest, node)
-    ? createRefusal({ reason: 'entry_changed', paths: [] })
+    ? createEntryChangedRefusal()
     : undefined;
 
 /**
