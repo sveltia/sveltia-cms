@@ -10,7 +10,6 @@
   import ContentUpdatesToast from '$lib/components/contents/shared/content-updates-toast.svelte';
   import EntryParseErrorsToast from '$lib/components/contents/shared/entry-parse-errors-toast.svelte';
   import CustomPage from '$lib/components/custom-pages/custom-page.svelte';
-  import AssetsPageLoader from '$lib/components/global/assets-page-loader.svelte';
   import DemoWelcomeDialog from '$lib/components/global/demo-welcome-dialog.svelte';
   import ChangeSetInfobar from '$lib/components/global/infobars/change-set-infobar.svelte';
   import LiveReloadInfobar from '$lib/components/global/infobars/live-reload-infobar.svelte';
@@ -21,14 +20,13 @@
   import LocalGitNoticeToast from '$lib/components/global/local-git-notice-toast.svelte';
   import MediaLibraryWidgetsLoader from '$lib/components/global/media-library-widgets-loader.svelte';
   import NotFoundPage from '$lib/components/global/not-found-page.svelte';
+  import PageLoader from '$lib/components/global/page-loader.svelte';
   import RejectedBranchToast from '$lib/components/global/rejected-branch-toast.svelte';
-  import SettingsPageLoader from '$lib/components/global/settings-page-loader.svelte';
   import BottomNavigation from '$lib/components/global/toolbar/bottom-navigation.svelte';
   import GlobalToolbar from '$lib/components/global/toolbar/global-toolbar.svelte';
   import MenuPage from '$lib/components/menu/menu-page.svelte';
   import MobileSignInDialog from '$lib/components/menu/mobile-sign-in-dialog.svelte';
   import SearchPage from '$lib/components/search/search-page.svelte';
-  import WorkflowPageLoader from '$lib/components/workflow/workflow-page-loader.svelte';
   import { getAdditions } from '$lib/services/app/additions';
   import { getAdminSections } from '$lib/services/app/admin';
   import { getCustomPageId, selectedCustomPageId } from '$lib/services/app/custom-pages';
@@ -43,27 +41,34 @@
   import { env } from '$lib/services/user/env.svelte';
 
   /**
+   * @import { Component, ComponentProps } from 'svelte';
+   */
+
+  /**
    * Page name used while the URL matches none of the routes below. It’s deliberately not a route
    * itself, so `#/not-found` is a dead link like any other unknown path.
    */
   const NOT_FOUND_PAGE_NAME = 'not-found';
 
-  /** @type {Record<string, any>} */
+  /**
+   * Component of each page, or the name of a page {@link PageLoader} renders.
+   * @type {Record<string, Component<any> | ComponentProps<typeof PageLoader>['name']>}
+   */
   const pages = $derived({
     collections: ContentsPage,
-    assets: AssetsPageLoader,
+    assets: 'assets',
     search: env.isSmallScreen
       ? SearchPage
       : searchMode.current
-        ? { contents: ContentsPage, assets: AssetsPageLoader }[searchMode.current]
+        ? /** @type {const} */ ({ contents: ContentsPage, assets: 'assets' })[searchMode.current]
         : SearchPage,
-    workflow: WorkflowPageLoader,
+    workflow: 'workflow',
     pages: CustomPage,
     // Only for those who can see any of its sections; for anyone else, it’s a dead link
     ...(getAdminSections().length ? { admin: AdminPage } : {}),
     // For small screens
     menu: MenuPage,
-    settings: SettingsPageLoader,
+    settings: 'settings',
   });
 
   const SelectedPage = $derived.by(() => {
@@ -150,7 +155,11 @@
 {/if}
 
 <div role="none" class="page-root">
-  <SelectedPage />
+  {#if typeof SelectedPage === 'string'}
+    <PageLoader name={SelectedPage} />
+  {:else}
+    <SelectedPage />
+  {/if}
 </div>
 
 {#if env.isSmallScreen}

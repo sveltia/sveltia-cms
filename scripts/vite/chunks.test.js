@@ -5,7 +5,8 @@ import { buildChunks } from './chunks.js';
 
 vi.mock('vite', async (importOriginal) => ({ ...(await importOriginal()), build: vi.fn() }));
 
-describe('buildChunks()', () => {
+// It reads the whole source, which takes a while on a busy machine
+describe('buildChunks()', { timeout: 30000 }, () => {
   it('names no file with a leading underscore, which Jekyll leaves out', async () => {
     await /** @type {() => Promise<void>} */ (buildChunks({ resolve: {} }).closeBundle)();
 

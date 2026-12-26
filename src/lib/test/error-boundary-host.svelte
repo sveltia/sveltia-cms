@@ -8,13 +8,13 @@
 
   /**
    * @typedef {object} Props
-   * @property {import('svelte').Component<any>} component Component to render.
+   * @property {import('svelte').Component<any>} component Component to render with the other props.
    */
 
-  /** @type {Props} */
-  let { component: Component } = $props();
+  /** @type {Props & Record<string, any>} */
+  let { component: Component, ...props } = $props();
 </script>
 
 <ErrorBoundary scope="page">
-  <Component />
+  <Component {...props} />
 </ErrorBoundary>

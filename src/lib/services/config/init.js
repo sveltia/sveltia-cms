@@ -32,6 +32,7 @@ import { optionCacheMap } from '$lib/services/contents/fields/relation/helpers';
 import { prefs } from '$lib/services/user/prefs.svelte';
 import { stripLeadingDotSlash } from '$lib/services/utils/file';
 import { isNetworkError } from '$lib/services/utils/networking';
+import { createTaskQueue } from '$lib/services/utils/queue';
 
 /**
  * @import { InternalCmsConfig } from '$lib/types/private';
@@ -259,10 +260,9 @@ const applyRawConfigNow = async (rawConfig, { partial = false } = {}) => {
 };
 
 /**
- * Settles once the configuration being applied, if any, has been.
- * @type {Promise<unknown>}
+ * Queue of the configurations to apply.
  */
-let pendingApply = Promise.resolve();
+const applyQueue = createTaskQueue();
 
 /**
  * Validate and parse a raw configuration, then make it the current one. The calls run one at a
@@ -277,13 +277,8 @@ let pendingApply = Promise.resolve();
  * @throws {Error} When the configuration has errors, which are collected in `collectors.errors`.
  * The current configuration is then unset if it was this one.
  */
-export const applyRawConfig = (rawConfig, options) => {
-  const result = pendingApply.then(() => applyRawConfigNow(rawConfig, options));
-
-  pendingApply = result.catch(() => undefined);
-
-  return result;
-};
+export const applyRawConfig = (rawConfig, options) =>
+  applyQueue.run(() => applyRawConfigNow(rawConfig, options));
 
 /**
  * Apply the raw configuration loaded from the configuration file(s) and given with `CMS.init()`. If
