@@ -62,6 +62,32 @@ describe('AdminPage', () => {
     window.location.hash = '';
   });
 
+  test('shows the site settings', async () => {
+    await initTestConfig({
+      singletons: [
+        {
+          name: 'site',
+          label: 'Site Info',
+          file: 'site.yml',
+          fields: [{ name: 'a' }],
+          admin: true,
+        },
+      ],
+    });
+    vi.mocked(getAdminSections).mockReturnValue([
+      { key: 'site', labelKey: 'site_settings', icon: 'tune' },
+    ]);
+    window.location.hash = '#/admin';
+
+    await render(AdminPage);
+
+    await expect.poll(() => window.location.hash).toBe('#/admin/site');
+    await expect
+      .element(page.getByRole('main', { name: 'Site Settings' }).getByRole('row'))
+      .toMatchTextContent(/Site Info/);
+    expect(checkForUpdate).not.toHaveBeenCalled();
+  });
+
   test('opens the first section, and follows the URL to another', async () => {
     window.location.hash = '#/admin';
 

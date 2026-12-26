@@ -73,6 +73,21 @@
  * @typedef {object} CmsConfigExtraProps
  * @property {string} _siteURL `site_url` or the current `location.origin` if it’s not set.
  * @property {string} _baseURL The base/origin of `_siteURL`.
+ * @property {CollectionGroupInfo[]} [_collectionGroups] Collection groups, whose items have been
+ * moved to the `collections` and `singletons` options.
+ */
+
+/**
+ * A collection group, without its items.
+ * @typedef {object} CollectionGroupInfo
+ * @property {string} name Group name.
+ * @property {string} label Group label, which is the name if the label isn’t given.
+ */
+
+/**
+ * Internal option of a collection, singleton or divider moved from a collection group.
+ * @typedef {object} CollectionGroupMemberProps
+ * @property {string} [_group] Name of the group.
  */
 
 /**

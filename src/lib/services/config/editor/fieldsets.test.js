@@ -129,6 +129,19 @@ describe('isFieldsetUsed()', () => {
   });
 });
 
+describe('fieldsets used in collection groups', () => {
+  test('are found and renamed there', () => {
+    const config = {
+      fieldsets: { link: [] },
+      collection_groups: [{ name: 'a', singletons: [{ fields: [{ include: 'link' }] }] }],
+    };
+
+    expect(isFieldsetUsed(config, 'link')).toBe(true);
+    renameFieldset(config, 'link', 'anchor');
+    expect(config.collection_groups[0].singletons[0].fields).toEqual([{ include: 'anchor' }]);
+  });
+});
+
 describe('renameFieldset()', () => {
   test('renames the fieldset in place, and every include of it', () => {
     const config = buildConfig();

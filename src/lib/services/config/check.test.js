@@ -251,3 +251,35 @@ describe('checkConfig() with nested field groups', () => {
     ]);
   });
 });
+
+describe('checkConfig() with collection groups', () => {
+  test('moves the items of collection groups before the empty values are removed', async () => {
+    const collectors = /** @type {any} */ ({ errors: new Set(), warnings: new Set() });
+
+    mockValidateConfigSchema.mockImplementation(() => {});
+
+    const config = await check(
+      {
+        collection_groups: [
+          { name: 'about', collections: [{ name: 'team', folder: 'team' }, null] },
+          { name: 'about', singletons: [{ name: 'x' }] },
+        ],
+      },
+      collectors,
+    );
+
+    expect(config.collections).toEqual([{ name: 'team', folder: 'team', _group: 'about' }]);
+    expect(config).not.toHaveProperty('singletons');
+    expect(config).not.toHaveProperty('collection_groups');
+    expect([...collectors.errors]).toHaveLength(1);
+  });
+
+  test('doesn’t report collection group names of a partial configuration', async () => {
+    const collectors = /** @type {any} */ ({ errors: new Set(), warnings: new Set() });
+
+    mockValidateConfigSchema.mockImplementation(() => {});
+    await check({ collection_groups: [{ name: 'a b' }] }, collectors, { partial: true });
+
+    expect([...collectors.errors]).toEqual([]);
+  });
+});

@@ -57,7 +57,7 @@ export const REMOVED_COLLECTION_OPTIONS = [removed('slug_length'), removed('yaml
 const REMOVED_OPTION_LOCATIONS = [
   [/^\/backend$/, REMOVED_BACKEND_OPTIONS],
   [/\/i18n$/, REMOVED_I18N_OPTIONS],
-  [/^\/collections\/\d+$/, REMOVED_COLLECTION_OPTIONS],
+  [/^(?:\/collection_groups\/\d+)?\/collections\/\d+$/, REMOVED_COLLECTION_OPTIONS],
 ];
 
 /**

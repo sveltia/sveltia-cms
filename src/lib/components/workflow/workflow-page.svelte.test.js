@@ -10,6 +10,7 @@ import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import { backupToastState } from '$lib/services/contents/draft/backup';
 import { deleteBackup, getBackups } from '$lib/services/contents/draft/backup/storage';
 import { deployments, productionSHA } from '$lib/services/deployments';
+import { user } from '$lib/services/user/account.svelte';
 import {
   allUnpublishedEntries,
   publishingBranches,
@@ -192,6 +193,36 @@ describe('WorkflowPage', () => {
     expect(announcedPageStatus.current).toBe(
       'You’re now viewing the Editorial Workflow board. Drafts: 2. In Review: 1. Ready: 1. Pending Deletion: 1.',
     );
+  });
+
+  test('leaves out a singleton with the `admin` option the user can’t see', async () => {
+    await initTestConfig({
+      publish_mode: 'editorial_workflow',
+      singletons: [
+        { name: 'site', file: 'data/site.yml', fields: [{ name: 'title' }], admin: true },
+      ],
+    });
+    unpublishedEntriesLoaded.current = true;
+    allUnpublishedEntries.current = [
+      createEntry('draft-1', 'draft'),
+      createMockWorkflowEntry({
+        slug: 'site',
+        collectionName: '_singletons',
+        workflow: { fileName: 'site' },
+      }),
+    ];
+    user.account = /** @type {any} */ ({ role: 'editor' });
+
+    try {
+      const { container } = await render(WorkflowPage);
+
+      await expect.poll(() => container.querySelectorAll('.card').length).toBe(1);
+
+      user.account = /** @type {any} */ ({ role: 'admin' });
+      await expect.poll(() => container.querySelectorAll('.card').length).toBe(2);
+    } finally {
+      user.account = undefined;
+    }
   });
 
   test('moves an entry to another stage by dragging', async () => {

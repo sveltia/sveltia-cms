@@ -9,6 +9,7 @@ import { checkI18nOverrides } from '$lib/services/config/parser/i18n';
 import { checkFolderTemplateTags } from '$lib/services/config/parser/media';
 import { forEachNamedItem } from '$lib/services/config/parser/utils/named-items';
 import { addMessage } from '$lib/services/config/parser/utils/validator';
+import { SINGLETONS_COLLECTION_NAME } from '$lib/services/contents/collection/constants';
 import { mergeI18nConfigs } from '$lib/services/contents/i18n/config/merge';
 import {
   canOmitLocalePlaceholder,
@@ -50,6 +51,15 @@ export const parseCollectionFile = (context, collectors) => {
       strKey: 'file_format_mismatch',
       context,
       values: { extension, format },
+      collectors,
+    });
+  }
+
+  if (collectionFile.admin !== undefined && collection.name !== SINGLETONS_COLLECTION_NAME) {
+    addMessage({
+      type: 'warning',
+      strKey: 'collection_file_admin_ignored',
+      context,
       collectors,
     });
   }

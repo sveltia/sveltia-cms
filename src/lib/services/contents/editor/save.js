@@ -1,6 +1,7 @@
 import { clearSaveProgress, startPreparing } from '$lib/services/backends/commit-progress';
 import { isCommitCancelled } from '$lib/services/backends/commit-prompt';
 import { hasSingletonList } from '$lib/services/contents/collection';
+import { isAdminSingleton } from '$lib/services/contents/collection/admin-singletons';
 import { isSingletonCollection } from '$lib/services/contents/collection/predicates';
 import { duplicateDraft } from '$lib/services/contents/draft/create/duplicate';
 import { saveEntry } from '$lib/services/contents/draft/save';
@@ -196,8 +197,14 @@ export const saveEntryDraftFlow = async ({
     // A singleton has no entry list of its own unless singletons are all there is, so its editor
     // stays open: closing it would only go back to wherever it was opened from, or without such a
     // page, to the first collection, which has nothing to do with it. A small screen shows the
-    // collection list instead, which lists the singletons too
-    const hasList = !isSingletonCollection(collection) || env.isSmallScreen || hasSingletonList();
+    // collection list instead, which lists the singletons too. One with the `admin` option is
+    // listed on the Administration page
+    const hasList =
+      !isSingletonCollection(collection) ||
+      env.isSmallScreen ||
+      hasSingletonList() ||
+      isAdminSingleton(collection.name, collectionFile);
+
     // The entry itself is saved, so a failed status change leaves the editor open rather than
     // navigating away from something the user may want to retry from the status menu. When the
     // editor stays open, the draft is reset: the next save compares the draft’s original entry with

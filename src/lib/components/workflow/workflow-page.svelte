@@ -56,6 +56,7 @@
     ASSET_REQUEST_MESSAGES,
     COLUMN_LABELS,
     getBoardAnnouncement,
+    getBoardEntries,
     getDiscardMessages,
     getPublishMessages,
     groupEntriesByStatus,
@@ -178,7 +179,11 @@
   // A pending deletion has a status of its own, so it never lands in a stage column. It’s listed
   // below the board instead, and its cards don’t drag: there are no stages to move it through
   const { columns, pendingDeletions } = $derived(
-    groupEntriesByStatus(boardStages.current, allUnpublishedEntries.current, getStageOfEntry),
+    groupEntriesByStatus(
+      boardStages.current,
+      getBoardEntries(allUnpublishedEntries.current),
+      getStageOfEntry,
+    ),
   );
   // The files uploaded from the Asset Library wait in a pull request of their own, in the column of
   // its status like an entry

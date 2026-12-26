@@ -3,6 +3,7 @@ import { untrack } from 'svelte';
 
 import { goto } from '$lib/services/app/navigation';
 import { getCollection } from '$lib/services/contents/collection';
+import { isHiddenSingleton } from '$lib/services/contents/collection/admin-singletons';
 import {
   getIndexFile,
   getIndexFileName,
@@ -227,7 +228,8 @@ const toLocalDraft = (collection, backup) => {
  * @param {InternalCollection} collection Collection.
  * @param {EntryDraftBackup} backup Backup.
  * @returns {LocalDraft | undefined} Draft, or `undefined` if there’s no way to open it, as when the
- * file has been removed from the configuration or its pull request has been closed.
+ * file has been removed from the configuration, its pull request has been closed, or it’s hidden
+ * from the user.
  */
 const toLocalFileDraft = (collection, { collectionName, slug: key, timestamp }) => {
   const { subPath: fileName = '', pullRequestNumber } = parseBackupKey(key);
@@ -235,6 +237,7 @@ const toLocalFileDraft = (collection, { collectionName, slug: key, timestamp }) 
 
   if (
     !file ||
+    isHiddenSingleton(collectionName, file) ||
     findRouteUnpublishedEntry({ collectionName, subPath: fileName, pullRequestNumber }).missing
   ) {
     return undefined;

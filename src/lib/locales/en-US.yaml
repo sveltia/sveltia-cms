@@ -880,6 +880,8 @@ editorial_workflow: Editorial Workflow
 # review stages, so the page only lists the drafts
 drafts: Drafts
 cms_config: CMS Configuration
+# Administration section listing the singletons with the `admin` option
+site_settings: Site Settings
 # Mobile menu page title (shown only on small screens)
 menu: Menu
 # Mobile menu page section heading listing the custom pages registered by the site
@@ -3468,6 +3470,11 @@ config:
     # {$name} is the invalid or duplicate collection name
     invalid_collection_name: The collection name `{$name}` is invalid. It must not contain special characters.
     duplicate_collection_name: Collection names must be unique, but `{$name}` is used more than once.
+    # {$count} is the 1-based collection group index; Don’t localize `name`
+    missing_collection_group_name: The collection group {$count} must have the `name` option defined as a non-empty string.
+    # {$name} is the invalid or duplicate collection group name
+    invalid_collection_group_name: The collection group name `{$name}` is invalid. It must not contain special characters.
+    duplicate_collection_group_name: Collection group names must be unique, but `{$name}` is used more than once.
     # {$count} is the 1-based file index inside a file collection; Don’t localize `name`
     missing_collection_file_name: The collection file {$count} must have the `name` option defined as a non-empty string.
     # {$name} is the invalid or duplicate collection file name
@@ -3780,6 +3787,8 @@ config:
     # `omit_default_locale_from_file_path` and the example paths. The curly brackets in the examples
     # are escaped with backslashes for MessageFormat 2
     locale_not_omitted_from_file_path: The `locale` placeholder can’t be removed from the `file` path `{$file}`, so the default locale is kept in it despite the `omit_default_locale_from_file_path` i18n option. To leave the locale out, use the placeholder as a whole folder name, like `\{\{locale\}\}/about.md`, or between the file name and the extension, like `about.\{\{locale\}\}.md`. To keep it, set the option to `false` in the file’s `i18n` option.
+    # Don’t localize `admin`
+    collection_file_admin_ignored: The `admin` option is only supported for singletons. It will be ignored.
     # Don’t localize `i18n`
     i18n_not_configured: The `i18n` option is enabled, but i18n is not configured at the top level of the configuration or in the collection, so the option has no effect.
     # Don’t localize `public_folder` and `media_folder`
@@ -3843,6 +3852,16 @@ config_editor:
   file_collection: File Collection
   singleton: Singleton
   divider: Divider
+  # Group of collections and singletons, shown under a heading in the collection list
+  collection_group: Collection Group
+  add_collection_group: Add Collection Group
+  # Item of the collection list standing for the settings of a collection group
+  group_settings: Group Settings
+  # Choice of the Collection Group list for an item that isn’t in a group
+  no_collection_group: None
+  # Action to move the items of a collection group out of it and remove the group
+  ungroup_collections: Ungroup
+  ungroup_collections_confirm: Move the items of this group out of it? The group and its options are removed.
   # Label of a collection list item without a name
   unnamed: Unnamed
   add_item: Add
@@ -3937,6 +3956,8 @@ config_editor:
   # {$name} is the collection or singleton name
   delete_confirm: Delete “{$name}”? Its content files are kept in the repository.
   delete_divider_confirm: Delete this divider?
+  # {$name} is the collection group label or name
+  delete_collection_group_confirm: Delete “{$name}” and everything in it? Content files are kept in the repository.
   # {$name} is the field or variable type label or name
   delete_field_confirm: Delete “{$name}”? Values entered in it are kept in the content files.
   # {$name} is the file label or name

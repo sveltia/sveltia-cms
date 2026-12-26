@@ -868,6 +868,8 @@ editorial_workflow: 編集ワークフロー
 # review stages, so the page only lists the drafts
 drafts: 下書き
 cms_config: CMS 設定
+# Administration section listing the singletons with the `admin` option
+site_settings: サイト設定
 # Mobile menu page title (shown only on small screens)
 menu: メニュー
 # Mobile menu page section heading listing the custom pages registered by the site
@@ -3292,6 +3294,11 @@ config:
     # {$name} is the invalid or duplicate collection name
     invalid_collection_name: コレクション名 `{$name}` は無効です。特殊文字を含めることはできません。
     duplicate_collection_name: コレクション名は一意でなければなりませんが、`{$name}` が複数回使用されています。
+    # {$count} is the 1-based collection group index; Don’t localize `name`
+    missing_collection_group_name: コレクショングループ {$count} には `name` オプションを空でない文字列として定義する必要があります。
+    # {$name} is the invalid or duplicate collection group name
+    invalid_collection_group_name: コレクショングループ名 `{$name}` は無効です。特殊文字を含めることはできません。
+    duplicate_collection_group_name: コレクショングループ名は一意である必要がありますが、`{$name}` が複数回使われています。
     # {$count} is the 1-based file index inside a file collection; Don’t localize `name`
     missing_collection_file_name: コレクションファイル {$count} には `name` オプションを空でない文字列として定義する必要があります。
     # {$name} is the invalid or duplicate collection file name
@@ -3604,6 +3611,8 @@ config:
     # `omit_default_locale_from_file_path` and the example paths. The curly brackets in the examples
     # are escaped with backslashes for MessageFormat 2
     locale_not_omitted_from_file_path: '`file` パス `{$file}` から `locale` プレースホルダーを取り除けないため、`omit_default_locale_from_file_path` i18n オプションが有効でもデフォルトロケールがパスに残ります。ロケールを省くには、プレースホルダーを `\{\{locale\}\}/about.md` のようにフォルダー名全体として、または `about.\{\{locale\}\}.md` のようにファイル名と拡張子の間に配置してください。ロケールを残す場合は、ファイルの `i18n` オプションでこのオプションを `false` に設定してください。'
+    # Don’t localize `admin`
+    collection_file_admin_ignored: '`admin` オプションはシングルトンでのみサポートされています。このオプションは無視されます。'
     # Don’t localize `i18n`
     i18n_not_configured: '`i18n` オプションが有効になっていますが、設定のトップレベルまたはコレクションで i18n が設定されていないため、このオプションは効果がありません。'
     # Don’t localize `public_folder` and `media_folder`
@@ -3667,6 +3676,16 @@ config_editor:
   file_collection: ファイルコレクション
   singleton: シングルトン
   divider: 区切り線
+  # Group of collections and singletons, shown under a heading in the collection list
+  collection_group: コレクショングループ
+  add_collection_group: コレクショングループを追加
+  # Item of the collection list standing for the settings of a collection group
+  group_settings: グループ設定
+  # Choice of the Collection Group list for an item that isn’t in a group
+  no_collection_group: なし
+  # Action to move the items of a collection group out of it and remove the group
+  ungroup_collections: グループ化を解除
+  ungroup_collections_confirm: このグループの項目をグループから出しますか？グループとそのオプションは削除されます。
   # Label of a collection list item without a name
   unnamed: 名前なし
   add_item: 追加
@@ -3761,6 +3780,8 @@ config_editor:
   # {$name} is the collection or singleton name
   delete_confirm: 「{$name}」を削除しますか？コンテンツファイルはリポジトリに残ります。
   delete_divider_confirm: この区切り線を削除しますか？
+  # {$name} is the collection group label or name
+  delete_collection_group_confirm: 「{$name}」とその中のすべての項目を削除しますか？コンテンツファイルはリポジトリに残ります。
   # {$name} is the field or variable type label or name
   delete_field_confirm: 「{$name}」を削除しますか？入力済みの値はコンテンツファイルに残ります。
   # {$name} is the file label or name

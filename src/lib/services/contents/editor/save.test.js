@@ -161,6 +161,29 @@ describe('saveEntryDraftFlow()', () => {
     }
   });
 
+  test('closes a singleton with the `admin` option, which has a list of its own', async () => {
+    const singletons = { name: '_singletons', files: [{ name: 'site' }] };
+
+    const args = getArgs(
+      createState({
+        collection: singletons,
+        collectionName: '_singletons',
+        collectionFile: { name: 'site', admin: true },
+      }),
+    );
+
+    vi.mocked(saveEntry).mockResolvedValue(/** @type {any} */ ({}));
+
+    try {
+      cmsConfig.current = /** @type {any} */ ({
+        collections: [{ name: 'posts', folder: 'content/posts', fields: [] }],
+      });
+      expect(await saveEntryDraftFlow(args)).toMatchObject({ type: 'saved', next: 'close' });
+    } finally {
+      cmsConfig.current = undefined;
+    }
+  });
+
   test('moves the AI Assistant chat along with an entry whose path has changed', async () => {
     vi.mocked(saveEntry).mockResolvedValue(/** @type {any} */ ({ subPath: 'hi' }));
     await saveEntryDraftFlow(getArgs(createState({ originalEntry: { subPath: 'hello' } })));

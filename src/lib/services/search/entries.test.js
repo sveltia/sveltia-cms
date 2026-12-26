@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { getListedCollections } from '$lib/services/contents/collection/entries';
 import { getCollectionFilesByEntry } from '$lib/services/contents/collection/files';
 import { getEntrySummary } from '$lib/services/contents/entry/summary';
+import { user } from '$lib/services/user/account.svelte';
 
 import { scanEntry, searchEntries } from './entries';
 
@@ -566,6 +567,32 @@ describe('searching a single collection', () => {
     expect(
       searchEntries({ entries: [entry], terms: 'sonata', collectionName: 'repertoire' }),
     ).toHaveLength(1);
+  });
+});
+
+describe('searching singletons with the `admin` option', () => {
+  const entry = /** @type {any} */ ({
+    id: 'hidden',
+    collectionName: '_singletons',
+    locales: { en: { path: '/site.yml', content: { title: 'Sonata' } } },
+  });
+
+  it('should only list them for those who can see them', () => {
+    vi.mocked(getCollectionFilesByEntry).mockReturnValue(
+      /** @type {any} */ ([{ name: 'site', label: 'Site', admin: true }]),
+    );
+    expect(searchEntries({ entries: [entry], terms: 'sonata' })).toHaveLength(1);
+
+    user.account = /** @type {any} */ ({ role: 'editor' });
+    expect(searchEntries({ entries: [entry], terms: 'sonata' })).toEqual([]);
+    user.account = undefined;
+  });
+
+  it('should still list an entry that isn’t among the listed singletons', () => {
+    user.account = /** @type {any} */ ({ role: 'editor' });
+    vi.mocked(getCollectionFilesByEntry).mockReturnValue([]);
+    expect(searchEntries({ entries: [entry], terms: 'sonata' })).toHaveLength(1);
+    user.account = undefined;
   });
 });
 

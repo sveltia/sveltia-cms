@@ -29,10 +29,10 @@ const replaceRegExps = (value) =>
 /**
  * Options of which the schema requires one, but which a private configuration file can hold.
  */
-const CONTENT_OPTIONS = ['collections', 'singletons'];
+const CONTENT_OPTIONS = ['collections', 'singletons', 'collection_groups'];
 
 /**
- * Check whether a schema violation is the lack of both `collections` and `singletons`, which the
+ * Check whether a schema violation is the lack of all the content options, which the
  * public part of a configuration may well have, as a private configuration file holds them.
  * @param {SchemaValidationError} error Violation.
  * @returns {boolean} Result.

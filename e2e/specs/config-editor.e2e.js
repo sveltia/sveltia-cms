@@ -754,3 +754,70 @@ test.describe('GitHub', () => {
     await expect(page).not.toHaveTitle(/Acme CMS/);
   });
 });
+
+test.describe('collection groups', () => {
+  const configText = stringify({
+    ...BASE_CONFIG,
+    singletons: [
+      { name: 'site', label: 'Site', file: 'data/site.yml', fields: [{ name: 'title' }] },
+    ],
+  });
+
+  test.use({ config: configText });
+
+  test('adds a group, moves items into it and saves the file', async ({ cms, page }) => {
+    await enableDevMode(page);
+    await cms.start({ [CONFIG_PATH]: configText });
+    await openConfigSection(page);
+    await page.getByRole('tab', { name: 'Collections' }).click();
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Collection Group' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Add Collection Group' });
+
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('about');
+    await dialog.getByRole('textbox', { name: 'Label' }).fill('About Page');
+    await dialog.getByRole('button', { name: 'Add' }).click();
+    await expect(dialog).toBeHidden();
+
+    const group = page.getByRole('group', { name: 'About Page' });
+
+    await expect(group.getByRole('option', { name: 'Group Settings' })).toBeVisible();
+
+    // Move the collection and the singleton into the group
+    // eslint-disable-next-line no-restricted-syntax
+    for (const name of ['Posts', 'Site']) {
+      // eslint-disable-next-line no-await-in-loop
+      await page.getByRole('option', { name, exact: true }).click();
+      // eslint-disable-next-line no-await-in-loop
+      await page.getByRole('combobox', { name: 'Collection Group' }).click();
+      // eslint-disable-next-line no-await-in-loop
+      await page.getByRole('option', { name: 'About Page', exact: true }).click();
+      // eslint-disable-next-line no-await-in-loop
+      await expect(group.getByRole('option', { name, exact: true })).toBeVisible();
+    }
+
+    // A singleton can be listed on the Administration page
+    await expect(page.getByRole('combobox', { name: 'admin' })).toBeVisible();
+
+    const reloaded = page.waitForEvent('load');
+
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await reloaded;
+
+    const saved = parse((await cms.readRepo())[CONFIG_PATH]);
+
+    expect(saved).not.toHaveProperty('collections');
+    expect(saved).not.toHaveProperty('singletons');
+    expect(saved.collection_groups).toEqual([
+      {
+        name: 'about',
+        label: 'About Page',
+        collections: BASE_CONFIG.collections,
+        singletons: [
+          { name: 'site', label: 'Site', file: 'data/site.yml', fields: [{ name: 'title' }] },
+        ],
+      },
+    ]);
+  });
+});

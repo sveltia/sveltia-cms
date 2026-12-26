@@ -217,6 +217,30 @@ describe('FileList', () => {
     await expect.element(grid.getByRole('row').nth(1)).toHaveTextContent('social');
   });
 
+  test('leaves out the singletons with the `admin` option', async () => {
+    await initTestConfig({
+      collections: [],
+      singletons: [
+        { name: 'about', label: 'About', file: 'data/about.yml', fields: [{ name: 'x' }] },
+        {
+          name: 'site',
+          label: 'Site',
+          file: 'data/site.yml',
+          fields: [{ name: 'x' }],
+          admin: true,
+        },
+      ],
+    });
+    selectedCollection.current = getCollection('_singletons');
+
+    await render(FileList, {});
+
+    const grid = page.getByRole('grid', { name: 'Files' });
+
+    await expect.element(grid).toHaveAttribute('aria-rowcount', '1');
+    await expect.element(grid.getByRole('row')).toHaveTextContent('About');
+  });
+
   test('reports an empty collection', async () => {
     selectedCollection.current = undefined;
 

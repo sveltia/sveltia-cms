@@ -9,6 +9,7 @@ import {
   selectedCollection,
 } from '$lib/services/contents/collection';
 import { searchMode, searchScope } from '$lib/services/search';
+import { user } from '$lib/services/user/account.svelte';
 
 import {
   ALL_SCOPE_KEY,
@@ -70,13 +71,27 @@ describe('getSearchScopeOptions', () => {
   });
 
   test('adds the singletons as Files', () => {
-    vi.mocked(getCollection).mockReturnValue(/** @type {any} */ ({}));
+    vi.mocked(getCollection).mockReturnValue(
+      /** @type {any} */ ({ _fileMap: { about: { name: 'about' } } }),
+    );
 
     expect(getSearchScopeOptions('contents').at(-1)).toEqual({
       key: '_singletons',
       label: 'files',
       scope: { collectionName: '_singletons' },
     });
+  });
+
+  test('leaves the singletons out when the user can see none of them', () => {
+    vi.mocked(getCollection).mockReturnValue(
+      /** @type {any} */ ({ _fileMap: { site: { name: 'site', admin: true } } }),
+    );
+    user.account = /** @type {any} */ ({ role: 'editor' });
+    expect(getSearchScopeOptions('contents').map(({ key }) => key)).not.toContain('_singletons');
+
+    user.account = /** @type {any} */ ({ role: 'admin' });
+    expect(getSearchScopeOptions('contents').map(({ key }) => key)).toContain('_singletons');
+    user.account = undefined;
   });
 
   test('lists the asset folders, starting with all assets', () => {

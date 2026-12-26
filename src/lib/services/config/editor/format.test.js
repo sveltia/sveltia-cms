@@ -155,6 +155,9 @@ describe('orderConfigOptions()', () => {
       Object.keys(orderConfigOptions(config, ['backend', 'app_title', 'collections', 'removed'])),
     ).toEqual(['backend', 'app_title', 'site_url', 'singletons', 'collections']);
     expect(Object.keys(orderConfigOptions({ b: 1, a: 2 }, []))).toEqual(['b', 'a']);
+    expect(
+      Object.keys(orderConfigOptions({ collection_groups: [], collections: [], a: 1 }, [])),
+    ).toEqual(['a', 'collections', 'collection_groups']);
   });
 });
 

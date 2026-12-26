@@ -9,10 +9,19 @@ import {
   hasSingletonList,
   selectedCollection,
 } from '$lib/services/contents/collection';
+import {
+  adminSingletonOpen,
+  canSeeAdminSingletons,
+  isAdminSingleton,
+  isHiddenSingleton,
+} from '$lib/services/contents/collection/admin-singletons';
+import { SINGLETONS_COLLECTION_NAME } from '$lib/services/contents/collection/constants';
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
 import {
+  getCollectionFile,
   getCollectionFileEntry,
   getCollectionFileLabel,
+  getCollectionFilesByEntry,
 } from '$lib/services/contents/collection/files';
 import {
   getMetaPathConfig,
@@ -204,8 +213,19 @@ const resolveListingRoute = ({
   // alone, so closing the editor returns the user to where they were.
   nestedFilterPath.current = view === 'folder' ? (subPath ?? '') : '';
   showContentOverlay.current = false;
+
+  // The singletons with the `admin` option aren’t listed
+  const count = isSingletonCollection(collection)
+    ? listedEntries.current.filter(
+        (entry) =>
+          !getCollectionFilesByEntry(collection, entry).some((file) =>
+            isAdminSingleton(collectionName, file),
+          ),
+      ).length
+    : listedEntries.current.length;
+
   announcedPageStatus.current = _('viewing_x_collection', {
-    values: { collection: collectionLabel, count: listedEntries.current.length },
+    values: { collection: collectionLabel, count },
   });
 
   return state;
@@ -304,7 +324,8 @@ const resolveFileRoute = ({
   // The file name comes from the URL, so it may be the name of an `Object.prototype` member
   const collectionFile = Object.hasOwn(fileMap, subPath) ? fileMap[subPath] : undefined;
 
-  if (!collectionFile) {
+  // A file hidden from the user is treated like one that doesn’t exist
+  if (!collectionFile || isHiddenSingleton(collectionName, collectionFile)) {
     // The URL names a file that isn’t part of this collection
     return clearEditor(state, entryDraft, 'file_not_found');
   }
@@ -512,6 +533,7 @@ export const resolveContentsRoute = ({ entryDraft }) => {
   }
 
   if (!route) {
+    adminSingletonOpen.current = false;
     showContentOverlay.current = false;
 
     // Check if it’s the search page, which has a different URL pattern (`#/search/{query}`)
@@ -519,6 +541,12 @@ export const resolveContentsRoute = ({ entryDraft }) => {
   }
 
   const { view, collectionName: routeCollectionName, routeType, subPath } = route;
+
+  adminSingletonOpen.current =
+    view === 'entry' &&
+    routeCollectionName === SINGLETONS_COLLECTION_NAME &&
+    canSeeAdminSingletons() &&
+    isAdminSingleton(routeCollectionName, getCollectionFile(routeCollectionName, subPath));
 
   if (view === 'index') {
     return resolveCollectionIndexRoute(state);

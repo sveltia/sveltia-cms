@@ -12,9 +12,11 @@
   import { goto } from '$lib/services/app/navigation';
   import { cmsConfig } from '$lib/services/config';
   import { hasSingletonList, selectedCollection } from '$lib/services/contents/collection';
+  import { isListedInContents } from '$lib/services/contents/collection/admin-singletons';
   import { SINGLETONS_COLLECTION_NAME } from '$lib/services/contents/collection/constants';
   import { hasNestedEntries } from '$lib/services/contents/collection/nested';
   import { isSingletonCollection } from '$lib/services/contents/collection/predicates';
+  import { getSidebarSections } from '$lib/services/contents/collection/sidebar';
   import { getCollectionPath } from '$lib/services/contents/editor/route';
   import { env } from '$lib/services/user/env.svelte';
 
@@ -26,12 +28,16 @@
   /** @type {Props} */
   let { isSearchPage = false } = $props();
 
-  // @ts-ignore Dividers can be included in the collection list
-  const collections = $derived(cmsConfig.current?.collections?.filter(({ hide }) => !hide) ?? []);
-  const singletons = $derived(cmsConfig.current?.singletons ?? []);
-  // The singletons get an entry list of their own, like a file collection, only when there is no
-  // visible collection to show instead; a small screen lists every collection and file
-  const singletonListShown = $derived(!env.isSmallScreen && hasSingletonList());
+  const sections = $derived(
+    getSidebarSections({
+      config: cmsConfig.current,
+      // The singletons get an entry list of their own, like a file collection, only when there is
+      // no visible collection to show instead; a small screen lists every collection and file
+      singletonListShown: !env.isSmallScreen && hasSingletonList(),
+      // Those with the `admin` option are on the Administration page
+      isSingletonListed: isListedInContents,
+    }),
+  );
   const singletonListSelected = $derived(
     !!selectedCollection.current && isSingletonCollection(selectedCollection.current),
   );
@@ -39,7 +45,9 @@
   // icon. Without one, nothing in the list can expand, so the space kept for the chevrons is
   // dropped.
   const hasAnyNestedEntries = $derived(
-    collections.some((collection) => !('divider' in collection) && hasNestedEntries(collection)),
+    sections.some(({ items }) =>
+      items.some((item) => item.type === 'collection' && hasNestedEntries(item.collection)),
+    ),
   );
 </script>
 
@@ -67,56 +75,40 @@
     aria-controls={isSearchPage || env.isSmallScreen ? undefined : 'collection-container'}
     expandOnSelect={false}
   >
-    {#if collections.length}
-      <OptionGroup label={_('collections')}>
-        {#each collections as collection, index (collection.name ?? index)}
-          {#await sleep() then}
-            {#if !('divider' in collection)}
-              <CollectionTreeItem {collection} {isSearchPage} />
-            {:else if collection.divider}
-              <Divider />
-            {/if}
-          {/await}
-        {/each}
-      </OptionGroup>
-    {/if}
-    {#if singletons.length}
-      {#if !singletonListShown}
-        <!-- Use the user-friendly “Files” label instead of “Singletons” -->
-        <OptionGroup label={_('files')}>
-          {#each singletons as file, index (file.name ?? index)}
+    {#each sections as section (section.id)}
+      <OptionGroup label={section.label}>
+        {#each section.items as item (item.id)}
+          {#if item.type === 'singleton-list'}
+            <TreeItem
+              label={_('files')}
+              selected={singletonListSelected}
+              onSelect={() => {
+                goto(getCollectionPath(SINGLETONS_COLLECTION_NAME), { transitionType: 'forwards' });
+              }}
+            >
+              {#snippet startIcon()}
+                <Icon name="bookmark_manager" />
+              {/snippet}
+              {#snippet endIcon()}
+                <span class="count" aria-label={_('x_entries', { values: { count: item.count } })}>
+                  {appNumberFormatter.current.format(item.count)}
+                </span>
+              {/snippet}
+            </TreeItem>
+          {:else}
             {#await sleep() then}
-              {#if !('divider' in file)}
-                <SingletonTreeItem {file} />
-              {:else if file.divider}
+              {#if item.type === 'collection'}
+                <CollectionTreeItem collection={item.collection} {isSearchPage} />
+              {:else if item.type === 'file'}
+                <SingletonTreeItem file={item.file} />
+              {:else if item.divider}
                 <Divider />
               {/if}
             {/await}
-          {/each}
-        </OptionGroup>
-      {:else}
-        <!-- Show the singletons just like a file collection -->
-        {const count = $derived(singletons.filter((file) => !('divider' in file)).length)}
-        <OptionGroup label={_('collections')}>
-          <TreeItem
-            label={_('files')}
-            selected={singletonListSelected}
-            onSelect={() => {
-              goto(getCollectionPath(SINGLETONS_COLLECTION_NAME), { transitionType: 'forwards' });
-            }}
-          >
-            {#snippet startIcon()}
-              <Icon name="bookmark_manager" />
-            {/snippet}
-            {#snippet endIcon()}
-              <span class="count" aria-label={_('x_entries', { values: { count } })}>
-                {appNumberFormatter.current.format(count)}
-              </span>
-            {/snippet}
-          </TreeItem>
-        </OptionGroup>
-      {/if}
-    {/if}
+          {/if}
+        {/each}
+      </OptionGroup>
+    {/each}
   </Tree>
 </nav>
 

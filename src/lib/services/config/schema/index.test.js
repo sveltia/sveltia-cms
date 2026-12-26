@@ -455,9 +455,14 @@ describe('config/schema/index', () => {
           backend: { type: 'object' },
           collections: { type: 'array' },
           singletons: { type: 'array' },
+          collection_groups: { type: 'array' },
         },
         required: ['backend'],
-        anyOf: [{ required: ['collections'] }, { required: ['singletons'] }],
+        anyOf: [
+          { required: ['collections'] },
+          { required: ['singletons'] },
+          { required: ['collection_groups'] },
+        ],
       });
 
       /**
@@ -476,6 +481,10 @@ describe('config/schema/index', () => {
 
       test('requires the collections or singletons of a whole configuration', () => {
         expect(validate({ backend: {} }, contentSchemas)).not.toEqual([]);
+      });
+
+      test('accepts collection groups alone in a whole configuration', () => {
+        expect(validate({ backend: {}, collection_groups: [] }, contentSchemas)).toEqual([]);
       });
 
       test('doesn’t require the collections or singletons', () => {

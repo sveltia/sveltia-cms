@@ -187,10 +187,11 @@ export const generateSchema = async () => {
   // CMS doesn’t use them, so they can hold YAML anchors and the like
   schema.definitions.CmsConfig.patternProperties = { '^(?:x-|_)': {} };
 
-  // Require at least one of `collections` or `singletons`
+  // Require at least one of `collections`, `singletons` or `collection_groups`
   schema.definitions.CmsConfig.anyOf = [
     { required: ['collections'] },
     { required: ['singletons'] },
+    { required: ['collection_groups'] },
   ];
 
   // Require either `fields` or `field_groups` where the groups can replace the fields, which the

@@ -1,6 +1,8 @@
 import { _ } from '@sveltia/i18n';
 
 import { getCollection, getCollectionLabel } from '$lib/services/contents/collection';
+import { isHiddenSingleton } from '$lib/services/contents/collection/admin-singletons';
+import { getCollectionFile } from '$lib/services/contents/collection/files';
 import { getEntrySummary } from '$lib/services/contents/entry/summary';
 import { getListFormatter } from '$lib/services/contents/i18n';
 import { WORKFLOW_STAGES, WORKFLOW_STATUS_LABELS } from '$lib/services/workflow/constants';
@@ -84,6 +86,19 @@ const PUBLISHING_MESSAGES = {
   success: 'workflow.entry_published',
   error: 'workflow.publishing_entry_failed',
 };
+
+/**
+ * Get the unpublished entries to show on the board, which leaves out the files hidden from the
+ * user, that is, the singletons with the `admin` option.
+ * @param {UnpublishedEntry[]} entries Unpublished entries.
+ * @returns {UnpublishedEntry[]} Entries.
+ */
+export const getBoardEntries = (entries) =>
+  entries.filter(({ workflow: { collectionName, fileName } }) => {
+    const file = fileName ? getCollectionFile(collectionName, fileName) : undefined;
+
+    return !isHiddenSingleton(collectionName, file);
+  });
 
 /**
  * Get the toast messages for discarding an unpublished entry. Discarding a pending deletion calls

@@ -188,7 +188,7 @@ const isYAMLSeqIndented = (text) => {
 /**
  * Options written last, as they’re usually the longest by far.
  */
-const LAST_OPTIONS = ['singletons', 'collections'];
+const LAST_OPTIONS = ['singletons', 'collections', 'collection_groups'];
 
 /**
  * Get the top-level option names of the current file, in their order.

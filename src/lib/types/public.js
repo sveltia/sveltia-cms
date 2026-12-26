@@ -2344,6 +2344,10 @@
  * @property {boolean} [readonly] Whether to make the file read-only. Default: `false`. The file can
  * be viewed but not edited, and its assets stored in a file-level media folder can’t be changed.
  * It’s also read-only if the collection-level or global `readonly` option is `true`.
+ * @property {boolean} [admin] Whether to list the file in the Site Settings section of the
+ * Administration page instead of the collection list. Default: `false`. Only for singletons. With
+ * Sveltia CMS Additions, only users with the `admin` role see the file; this hides it in the UI and
+ * isn’t access control.
  * @see https://decapcms.org/docs/collection-file/
  * @see https://decapcms.org/docs/deploy-preview-links/
  * @see https://sveltiacms.app/docs/collections/files
@@ -2714,6 +2718,21 @@
  * collection with the `divider` option set to `true`, and the `name` option was required.
  * @property {boolean} divider Whether to make this collection a divider UI in the collection list.
  * It must be `true` to be used as a divider.
+ */
+
+/**
+ * Group of collections and singletons, shown under a heading of its own in the collection list. The
+ * collections and singletons behave as if they were listed in the `collections` and `singletons`
+ * options, so their names must be unique across the groups and those options. A group can’t hold
+ * groups of its own.
+ * @typedef {object} CollectionGroup
+ * @property {string} name Unique identifier for the group among its sibling groups.
+ * @property {string} [label] Label of the group heading. Default: `name` option value.
+ * @property {(Collection | CollectionDivider)[]} [collections] Set of collections, which can
+ * include dividers.
+ * @property {(CollectionFile | CollectionDivider)[]} [singletons] Set of singleton files, which can
+ * include dividers.
+ * @see https://sveltiacms.app/docs/collections#groups
  */
 
 /**
@@ -3699,12 +3718,16 @@
  * folders created or renamed in a collection with nested entries. They also apply to uploaded asset
  * file names and new asset folder names if the `slugify_filename` media library option is enabled.
  * @property {(Collection | CollectionDivider)[]} [collections] Set of collections. The list can
- * also contain dividers, which are used to group collections in the collection list. Either
- * `collections` or `singletons` option must be defined.
+ * also contain dividers, which are used to group collections in the collection list. At least one
+ * of the `collections`, `singletons` or `collection_groups` options must be defined.
  * @property {(CollectionFile | CollectionDivider)[]} [singletons] Set of singleton files, such as
  * the CMS configuration file or the homepage file. They are not part of any collection and can be
  * accessed directly through the collection list. The list can also contain dividers. See the
  * [documentation](https://sveltiacms.app/docs/collections/singletons) for details.
+ * @property {CollectionGroup[]} [collection_groups] Set of collection groups, each shown under a
+ * heading of its own in the collection list, after the ungrouped `collections`. They can be used
+ * along with the `collections` and `singletons` options. See the
+ * [documentation](https://sveltiacms.app/docs/collections#groups) for details.
  * @property {AssetCollection[]} [asset_collections] Set of asset collections.
  * @property {I18nOptions} [i18n] Global i18n options.
  * @property {EditorOptions} [editor] Editor view options.

@@ -10,13 +10,14 @@ import {
   getValidCollections,
   selectedCollection,
 } from '$lib/services/contents/collection';
+import { isHiddenSingleton } from '$lib/services/contents/collection/admin-singletons';
 import { SINGLETONS_COLLECTION_NAME } from '$lib/services/contents/collection/constants';
 import { searchMode, searchScope } from '$lib/services/search';
 import { createDerivedState } from '$lib/services/utils/state.svelte';
 
 /**
  * @import { SearchScope } from '$lib/services/search';
- * @import { InternalCollection } from '$lib/types/private';
+ * @import { InternalCollection, InternalFileCollection } from '$lib/types/private';
  */
 
 /**
@@ -33,6 +34,23 @@ export const ALL_SCOPE_KEY = '*';
  */
 
 /**
+ * Check whether there’s any singleton the user can search, which the ones with the `admin` option
+ * aren’t for everyone.
+ * @returns {boolean} Result.
+ */
+const hasSearchableSingletons = () => {
+  // Cached, unlike `getSingletonCollection()`, as the options are needed on every keystroke
+  const collection = getCollection(SINGLETONS_COLLECTION_NAME);
+
+  return (
+    !!collection &&
+    Object.values(/** @type {InternalFileCollection} */ (collection)._fileMap).some(
+      (file) => !isHiddenSingleton(SINGLETONS_COLLECTION_NAME, file),
+    )
+  );
+};
+
+/**
  * Get the options to limit a content search with: all contents, the visible collections in the
  * order of the configuration, and the singletons.
  * @returns {SearchScopeOption[]} Options.
@@ -44,8 +62,7 @@ const getContentScopeOptions = () => [
     label: getCollectionLabel(/** @type {InternalCollection} */ (collection)),
     scope: { collectionName: collection.name },
   })),
-  // Cached, unlike `getSingletonCollection()`, as the options are needed on every keystroke
-  ...(getCollection(SINGLETONS_COLLECTION_NAME)
+  ...(hasSearchableSingletons()
     ? [
         {
           key: SINGLETONS_COLLECTION_NAME,

@@ -123,6 +123,17 @@ describe('getEntryEditorBackTarget()', () => {
     ).toBe('/collections/docs/filter/guides/getting%20started');
   });
 
+  test('goes back from a singleton with the `admin` option to Site Settings', () => {
+    const { path, returnTo } = getEntryEditorBackTarget({
+      collectionName: '_singletons',
+      isAdminFile: true,
+    });
+
+    expect(path).toBe('/admin/site');
+    expect(returnTo('/search/hello')).toBe(true);
+    expect(returnTo('/collections/posts/entries/a')).toBe(false);
+  });
+
   test('goes back from a singleton to any page other than an editor', () => {
     const { path, returnTo } = getEntryEditorBackTarget({
       collectionName: '_singletons',

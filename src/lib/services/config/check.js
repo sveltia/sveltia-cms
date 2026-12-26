@@ -1,3 +1,4 @@
+import { flattenCollectionGroups } from '$lib/services/config/collection-groups';
 import { expandConfigDateTimeFields } from '$lib/services/config/date-time-fields';
 import { removeEmptyValues } from '$lib/services/config/empty-values';
 import { flattenConfigFieldGroups } from '$lib/services/config/field-groups';
@@ -22,13 +23,15 @@ import { normalizeConfigTemplates } from '$lib/services/config/templates';
 
 /**
  * Check a raw configuration, collecting the errors and warnings, and prepare it for the app. A copy
- * is checked against the JSON schema as the user wrote it, then cleared of the empty values the
- * schema has reported, see {@link removeEmptyValues}. Its fieldsets are put where they’re included,
- * see {@link expandConfigFieldsets}, its SEO fields, and its Image and DateTime fields with the
- * `fields` option, are expanded, see {@link expandConfigSeoFields},
- * {@link expandConfigImageFields} and {@link expandConfigDateTimeFields}, the fields of its field
- * groups are moved to the `fields` option, see {@link flattenConfigFieldGroups}, and its template
- * tags put in their canonical form, e.g. `{{ slug }}` as `{{slug}}`, before it’s parsed.
+ * is checked against the JSON schema as the user wrote it, the items of its collection groups are
+ * moved to the `collections` and `singletons` options, see {@link flattenCollectionGroups}, and
+ * it’s then cleared of the empty values the schema has reported, see {@link removeEmptyValues}. Its
+ * fieldsets are put where they’re included, see {@link expandConfigFieldsets}, its SEO fields, and
+ * its Image and DateTime fields with the `fields` option, are expanded, see
+ * {@link expandConfigSeoFields}, {@link expandConfigImageFields} and
+ * {@link expandConfigDateTimeFields}, the fields of its field groups are moved to the `fields`
+ * option, see {@link flattenConfigFieldGroups}, and its template tags put in their canonical form,
+ * e.g. `{{ slug }}` as `{{slug}}`, before it’s parsed.
  * The configuration editor checks a configuration before saving it the same way, so it finds what
  * the CMS would.
  *
@@ -50,6 +53,8 @@ export const checkConfig = async (rawConfig, collectors, { validateSchema, parti
   const config = structuredClone(rawConfig);
 
   await validateSchema({ config, collectors, partial });
+  // A partial configuration’s collections aren’t checked until the private file has been read
+  flattenCollectionGroups(config, partial ? undefined : collectors);
   removeEmptyValues(config);
   // The fieldsets may be in the private configuration file, which hasn’t been read yet
   expandConfigFieldsets(config, partial ? undefined : collectors);

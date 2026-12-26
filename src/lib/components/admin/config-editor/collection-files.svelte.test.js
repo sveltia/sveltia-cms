@@ -22,6 +22,7 @@ const SCHEMA = {
         name: { type: 'string' },
         file: { type: 'string' },
         fields: { type: 'array' },
+        admin: { type: 'boolean' },
       },
     },
   },
@@ -133,6 +134,23 @@ describe('CollectionFiles', () => {
       .element(page.getByRole('textbox', { name: 'file' }))
       .toHaveValue('content/about.md');
     await expect.element(page.getByText('There are no fields.')).toBeVisible();
+  });
+
+  test('offers the `admin` option only for a file that already has it', async () => {
+    await renderFiles({
+      name: 'pages',
+      files: [
+        { name: 'home', file: 'content/home.md' },
+        { name: 'about', file: 'content/about.md', admin: true },
+      ],
+    });
+
+    await listbox.getByRole('option', { name: 'home' }).click();
+    await expect.element(page.getByRole('textbox', { name: 'file' })).toBeVisible();
+    await expect.element(page.getByRole('combobox', { name: 'admin' })).not.toBeInTheDocument();
+
+    await listbox.getByRole('option', { name: 'about' }).click();
+    await expect.element(page.getByRole('combobox', { name: 'admin' })).toBeVisible();
   });
 
   test('moves the selected file up and down', async () => {

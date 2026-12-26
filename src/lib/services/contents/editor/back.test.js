@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { goBack } from '$lib/services/app/navigation';
 import { getCollection, selectedCollection } from '$lib/services/contents/collection';
+import { adminSingletonOpen } from '$lib/services/contents/collection/admin-singletons';
 import { hasNestedEntries, nestedFilterPath } from '$lib/services/contents/collection/nested';
 import { goBackFromEntryEditor } from '$lib/services/contents/editor/back';
 
@@ -19,6 +20,14 @@ describe('goBackFromEntryEditor()', () => {
   beforeEach(() => {
     nestedFilterPath.current = 'guides/getting started';
     vi.mocked(getCollection).mockReturnValue(/** @type {any} */ ({ name: 'docs' }));
+    adminSingletonOpen.current = false;
+  });
+
+  test('goes back to Site Settings from a singleton with the `admin` option', () => {
+    adminSingletonOpen.current = true;
+    goBackFromEntryEditor('_singletons');
+
+    expect(goBack).toHaveBeenLastCalledWith('/admin/site', { returnTo: expect.any(Function) });
   });
 
   test('goes back to the folder being browsed in a collection with nested entries', () => {

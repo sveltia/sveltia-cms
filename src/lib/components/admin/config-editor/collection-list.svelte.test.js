@@ -20,6 +20,15 @@ const SCHEMA = {
     EntryCollection: { properties: { name: { type: 'string' }, folder: { type: 'string' } } },
     FileCollection: { properties: { name: { type: 'string' } } },
     CollectionFile: { properties: { name: { type: 'string' }, file: { type: 'string' } } },
+    CollectionGroup: {
+      properties: {
+        name: { type: 'string' },
+        label: { type: 'string' },
+        collections: { type: 'array' },
+        singletons: { type: 'array' },
+      },
+      required: ['name'],
+    },
     CollectionIndexFile: { type: 'object', properties: { label: { type: 'string' } } },
   },
 };
@@ -483,5 +492,211 @@ describe('CollectionList', () => {
       .element(page.getByRole('tab', { name: 'Settings' }))
       .toHaveAttribute('aria-selected', 'true');
     await expect.element(page.getByRole('textbox', { name: 'folder' })).toBeVisible();
+  });
+});
+
+describe('CollectionList with collection groups', () => {
+  beforeEach(() => {
+    vi.mocked(getRawConfigSchema).mockReturnValue(SCHEMA);
+  });
+
+  afterEach(() => {
+    vi.mocked(getRawConfigSchema).mockReset();
+  });
+
+  /**
+   * Render a list with two groups.
+   * @returns {Promise<{ config: Record<string, any> }>} Configuration.
+   */
+  const renderGroups = () =>
+    renderList({
+      collections: [{ name: 'posts', folder: 'content/posts', fields: [] }],
+      collection_groups: [
+        {
+          name: 'about',
+          label: 'About Page',
+          collections: [{ name: 'team', folder: 'content/team', fields: [] }],
+          singletons: [{ name: 'history', file: 'content/history.md', fields: [] }],
+        },
+        { name: 'blog' },
+      ],
+      singletons: [{ name: 'site', file: 'content/site.md', fields: [] }],
+    });
+
+  /**
+   * Get the option standing for the settings of the first group.
+   * @returns {import('vitest/browser').Locator} Option.
+   */
+  const groupSettings = () =>
+    listbox
+      .getByRole('group', { name: 'About Page' })
+      .getByRole('option', { name: 'Group Settings' });
+
+  /**
+   * Choose an item in the Collection Group list.
+   * @param {string} name Choice.
+   */
+  const chooseGroup = async (name) => {
+    await page.getByRole('combobox', { name: 'Collection Group' }).click();
+    await page.getByRole('option', { name, exact: true }).click();
+  };
+
+  /**
+   * Add an item with the Add menu.
+   * @param {string} name Menu item.
+   */
+  const openAddMenu = async (name) => {
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await page.getByRole('menuitem', { name, exact: true }).click();
+  };
+
+  test('lists the groups between the root collections and singletons', async () => {
+    await renderGroups();
+
+    await expect.element(listbox).toBeVisible();
+    expect(
+      listbox
+        .getByRole('option')
+        .elements()
+        .map((option) => /** @type {string} */ (option.textContent).trim()),
+    ).toEqual(['posts', 'Group Settings', 'team', 'history', 'Group Settings', 'site']);
+    expect(getOptionLabels('About Page')).toEqual(['Group Settings', 'team', 'history']);
+    expect(getOptionLabels('blog')).toEqual(['Group Settings']);
+  });
+
+  test('edits the settings of a group, and moves it up and down', async () => {
+    const { config } = await renderGroups();
+
+    await groupSettings().click();
+    await expect.element(page.getByRole('heading', { name: 'About Page' })).toBeVisible();
+    await expect.element(moveUp).toBeDisabled();
+    await expect.element(moveDown).toBeEnabled();
+    await expect.element(page.getByRole('textbox', { name: 'name' })).toHaveValue('about');
+    await expect
+      .element(page.getByRole('textbox', { name: 'collections' }))
+      .not.toBeInTheDocument();
+
+    await page.getByRole('textbox', { name: 'label' }).fill('About');
+    expect(config.collection_groups[0].label).toBe('About');
+    await expect.element(listbox.getByRole('group', { name: 'About' })).toBeVisible();
+
+    await moveDown.click();
+    expect(config.collection_groups.map((/** @type {any} */ g) => g.name)).toEqual([
+      'blog',
+      'about',
+    ]);
+    await expect.element(moveDown).toBeDisabled();
+    await moveUp.click();
+    expect(config.collection_groups[0].name).toBe('about');
+  });
+
+  test('reorders groups by dragging their settings', async () => {
+    const { config } = await renderGroups();
+    const blog = listbox.getByRole('group', { name: 'blog' }).getByRole('option');
+
+    await expect.element(blog).toBeVisible();
+    dragOnto(blog.element(), groupSettings().element(), { position: 'before' });
+    await expect
+      .poll(() => config.collection_groups.map((/** @type {any} */ g) => g.name))
+      .toEqual(['blog', 'about']);
+  });
+
+  test('adds a group, checking its name', async () => {
+    const { config } = await renderGroups();
+
+    await openAddMenu('Collection Group');
+
+    const dialog = page.getByRole('dialog', { name: 'Add Collection Group' });
+
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('about');
+    await dialog.getByRole('button', { name: 'Add' }).click();
+    await expect.element(dialog.getByRole('alert')).toHaveTextContent('This name is already used.');
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('docs');
+    await dialog.getByRole('button', { name: 'Add' }).click();
+
+    await expect.poll(() => config.collection_groups).toHaveLength(3);
+    expect(config.collection_groups[2]).toEqual({ name: 'docs' });
+    await expect.element(page.getByRole('heading', { name: 'docs' })).toBeVisible();
+  });
+
+  test('adds new items to the selected group', async () => {
+    const { config } = await renderGroups();
+
+    await listbox.getByRole('option', { name: 'team' }).click();
+    await openAddMenu('Divider');
+    expect(config.collection_groups[0].collections[1]).toEqual({ divider: true });
+
+    await listbox.getByRole('group', { name: 'blog' }).getByRole('option').click();
+    await openAddMenu('Singleton');
+
+    const dialog = page.getByRole('dialog', { name: 'Add Singleton' });
+
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('intro');
+    await dialog.getByRole('textbox', { name: 'File' }).fill('content/intro.md');
+    await dialog.getByRole('button', { name: 'Add' }).click();
+
+    await expect.poll(() => config.collection_groups[1].singletons).toHaveLength(1);
+    expect(config.singletons).toHaveLength(1);
+  });
+
+  test('moves an item between the root and groups, keeping it selected', async () => {
+    const { config } = await renderGroups();
+
+    await listbox.getByRole('option', { name: 'posts' }).click();
+    await chooseGroup('blog');
+    await expect.poll(() => config).not.toHaveProperty('collections');
+    expect(config.collection_groups[1].collections.map((/** @type {any} */ c) => c.name)).toEqual([
+      'posts',
+    ]);
+    await expect
+      .element(listbox.getByRole('group', { name: 'blog' }).getByRole('option', { name: 'posts' }))
+      .toHaveAttribute('aria-selected', 'true');
+
+    await chooseGroup('None');
+    await expect.poll(() => config.collections).toHaveLength(1);
+    expect(config.collection_groups[1]).toEqual({ name: 'blog' });
+  });
+
+  test('reorders and deletes an item within a group', async () => {
+    const { config } = await renderGroups();
+
+    await listbox.getByRole('option', { name: 'history' }).click();
+    await expect.element(moveUp).toBeDisabled();
+    await deleteButton.click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+    await expect.poll(() => config.collection_groups[0]).not.toHaveProperty('singletons');
+  });
+
+  test('deletes a group along with its items', async () => {
+    const { config } = await renderGroups();
+
+    await groupSettings().click();
+    await deleteButton.click();
+
+    const dialog = page.getByRole('alertdialog', { name: 'Delete' });
+
+    await expect
+      .element(dialog)
+      .toMatchTextContent('Delete “\u2068About Page\u2069” and everything in it?');
+    await dialog.getByRole('button', { name: 'Delete' }).click();
+    await expect.poll(() => config.collection_groups).toHaveLength(1);
+    expect(config.collections).toHaveLength(1);
+    await expect.element(deleteButton).toBeDisabled();
+  });
+
+  test('ungroups a group, keeping its items', async () => {
+    const { config } = await renderGroups();
+
+    await groupSettings().click();
+    await page.getByRole('button', { name: 'Ungroup' }).click();
+    await page
+      .getByRole('alertdialog', { name: 'Ungroup' })
+      .getByRole('button', { name: 'Ungroup' })
+      .click();
+
+    await expect.poll(() => config.collection_groups).toHaveLength(1);
+    expect(config.collections.map((/** @type {any} */ c) => c.name)).toEqual(['posts', 'team']);
+    expect(config.singletons.map((/** @type {any} */ c) => c.name)).toEqual(['site', 'history']);
+    await expect.element(page.getByRole('heading')).not.toBeInTheDocument();
   });
 });

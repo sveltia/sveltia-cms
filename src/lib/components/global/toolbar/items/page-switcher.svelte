@@ -18,6 +18,8 @@
   import { linkedAssets, linkedFilesService } from '$lib/services/assets/external/linked';
   import { allAssetFolders, selectedAssetFolder } from '$lib/services/assets/folders';
   import { getAssetLibraryPath } from '$lib/services/assets/route';
+  import { adminSingletonOpen } from '$lib/services/contents/collection/admin-singletons';
+  import { showContentOverlay } from '$lib/services/contents/editor';
   import { searchMode } from '$lib/services/search';
   import { env } from '$lib/services/user/env.svelte';
   import { workflowEnabled } from '$lib/services/workflow';
@@ -55,10 +57,14 @@
    */
   const customLinks = $derived(listedCustomPages.filter(({ newTab }) => newTab));
 
+  // The editor is on the Content Library page, while a singleton with the `admin` option belongs to
+  // Administration
+  const editingAdminSingleton = $derived(showContentOverlay.current && adminSingletonOpen.current);
+
   const pages = $derived(
     getToolbarPages({
-      selectedPageName: selectedPageName.current,
-      searchMode: searchMode.current,
+      selectedPageName: editingAdminSingleton ? 'admin' : selectedPageName.current,
+      searchMode: editingAdminSingleton ? null : searchMode.current,
       // Hide the Assets page if there is nothing to show: no asset folder, no external location and
       // no linked file
       hasAssets: !!(

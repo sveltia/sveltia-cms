@@ -349,10 +349,11 @@ export const parseCollections = (cmsConfig, collectors) => {
   // Validate that at least one collection is visible in the sidebar. A config where every
   // collection is hidden with the `hide` option — or where the list contains nothing but dividers —
   // leaves the user with an empty UI, which looks like a broken CMS rather than a configuration
-  // mistake. Singletons are always visible, so they satisfy the requirement on their own.
+  // mistake. Singletons are visible, so they satisfy the requirement on their own, except those
+  // with the `admin` option, which are on the Administration page instead.
   const hasVisibleCollection =
     !!collections?.some((collection) => !('divider' in collection) && !collection.hide) ||
-    !!singletons?.length;
+    !!singletons?.some((file) => !('divider' in file) && file.admin !== true);
 
   if (!hasVisibleCollection) {
     errors.add(_('config.error.no_visible_collection'));

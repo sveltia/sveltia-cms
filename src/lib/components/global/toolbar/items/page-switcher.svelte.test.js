@@ -9,6 +9,8 @@ import { selectedCloudService } from '$lib/services/assets/external';
 import { allAssetFolders, selectedAssetFolder } from '$lib/services/assets/folders';
 import { backendName, loadBackendService } from '$lib/services/backends';
 import { cmsConfig } from '$lib/services/config';
+import { adminSingletonOpen } from '$lib/services/contents/collection/admin-singletons';
+import { showContentOverlay } from '$lib/services/contents/editor';
 import { searchMode } from '$lib/services/search';
 import { env } from '$lib/services/user/env.svelte';
 import { prefs } from '$lib/services/user/prefs.svelte';
@@ -47,6 +49,23 @@ describe('PageSwitcher', () => {
   afterEach(() => {
     customPageRegistry.clear();
     prefs.devModeEnabled = false;
+  });
+
+  test('highlights Administration while a singleton with the `admin` option is open', async () => {
+    prefs.devModeEnabled = true;
+    searchMode.current = 'contents';
+    showContentOverlay.current = true;
+    adminSingletonOpen.current = true;
+
+    try {
+      await render(PageSwitcher, {});
+
+      await expect.element(page.getByRole('radio', { name: 'Administration' })).toBeChecked();
+      await expect.element(page.getByRole('radio', { name: 'Contents' })).not.toBeChecked();
+    } finally {
+      showContentOverlay.current = false;
+      adminSingletonOpen.current = false;
+    }
   });
 
   test('switches between the contents and assets pages', async () => {

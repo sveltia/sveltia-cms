@@ -1,9 +1,12 @@
 import { describe, expect, test, vi } from 'vitest';
 
 import { getCollection } from '$lib/services/contents/collection';
+import { getCollectionFile } from '$lib/services/contents/collection/files';
+import { user } from '$lib/services/user/account.svelte';
 import {
   COLUMN_LABELS,
   getBoardAnnouncement,
+  getBoardEntries,
   getCompanionNotes,
   getDiscardMessages,
   getPublishMessages,
@@ -24,6 +27,7 @@ vi.mock('$lib/services/contents/collection', () => ({
   getCollection: vi.fn(),
   getCollectionLabel: vi.fn((collection) => collection.label_singular),
 }));
+vi.mock('$lib/services/contents/collection/files', () => ({ getCollectionFile: vi.fn() }));
 vi.mock('$lib/services/contents/entry/summary', () => ({
   getEntrySummary: vi.fn((_collection, entry) => entry.locales._default.content.title),
 }));
@@ -48,6 +52,25 @@ describe('toast messages', () => {
   test('reports publishing an entry or carrying a deletion out', () => {
     expect(getPublishMessages(false).success).toBe('workflow.entry_published');
     expect(getPublishMessages(true).success).toBe('workflow.entry_deleted');
+  });
+});
+
+describe('getBoardEntries()', () => {
+  test('leaves out the singletons with the `admin` option the user can’t see', () => {
+    const entries = /** @type {any[]} */ ([
+      { id: 'site', workflow: { collectionName: '_singletons', fileName: 'site' } },
+      { id: 'about', workflow: { collectionName: '_singletons', fileName: 'about' } },
+      { id: 'post', workflow: { collectionName: 'posts' } },
+    ]);
+
+    vi.mocked(getCollectionFile).mockImplementation(
+      (_collection, name) => /** @type {any} */ ({ name, admin: name === 'site' }),
+    );
+    expect(getBoardEntries(entries)).toEqual(entries);
+
+    user.account = /** @type {any} */ ({ role: 'editor' });
+    expect(getBoardEntries(entries).map(({ id }) => id)).toEqual(['about', 'post']);
+    user.account = undefined;
   });
 });
 

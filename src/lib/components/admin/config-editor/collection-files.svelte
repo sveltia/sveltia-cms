@@ -98,7 +98,12 @@
     {#if selectedFile}
       {#key selectedFile}
         <h4>{getItemLabel(selectedFile)}</h4>
-        <SchemaForm definitionName="CollectionFile" target={selectedFile} exclude={['fields']} />
+        <!-- `admin` is for singletons; one already set is shown, so it can be removed -->
+        <SchemaForm
+          definitionName="CollectionFile"
+          target={selectedFile}
+          exclude={'admin' in selectedFile ? ['fields'] : ['fields', 'admin']}
+        />
         <h5>{_('config_editor.fields')}</h5>
         <FieldTree holder={selectedFile} {config} {onOpenFieldset} />
       {/key}

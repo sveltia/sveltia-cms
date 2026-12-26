@@ -12,16 +12,20 @@ import {
   hasSingletonList,
   selectedCollection,
 } from '$lib/services/contents/collection';
+import { adminSingletonOpen } from '$lib/services/contents/collection/admin-singletons';
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
 import {
+  getCollectionFile,
   getCollectionFileEntry,
   getCollectionFileLabel,
+  getCollectionFilesByEntry,
 } from '$lib/services/contents/collection/files';
 import {
   getMetaPathConfig,
   isNestedFolder,
   nestedFilterPath,
 } from '$lib/services/contents/collection/nested';
+import { listedEntries } from '$lib/services/contents/collection/view';
 import { revokeDraftFileURLs } from '$lib/services/contents/draft';
 import { cancelRestoreCheck } from '$lib/services/contents/draft/backup';
 import { createDraft } from '$lib/services/contents/draft/create';
@@ -31,6 +35,7 @@ import { showContentOverlay } from '$lib/services/contents/editor';
 import { getEntrySummary } from '$lib/services/contents/entry/summary';
 import { resolveContentsRoute } from '$lib/services/contents/navigation';
 import { isSearchRoute } from '$lib/services/search/navigation';
+import { user } from '$lib/services/user/account.svelte';
 import { env } from '$lib/services/user/env.svelte';
 import {
   getForkUnpublishedEntry,
@@ -61,8 +66,10 @@ vi.mock('$lib/services/contents/collection/data', () => ({}));
 vi.mock('$lib/services/contents/collection/entries', () => ({ getEntriesByCollection: vi.fn() }));
 
 vi.mock('$lib/services/contents/collection/files', () => ({
+  getCollectionFile: vi.fn(),
   getCollectionFileEntry: vi.fn(),
   getCollectionFileLabel: vi.fn(),
+  getCollectionFilesByEntry: vi.fn(() => []),
 }));
 
 vi.mock('$lib/services/contents/collection/nested', () => ({
@@ -535,6 +542,67 @@ describe('resolveContentsRoute()', () => {
       resolve();
 
       expect(createDraft).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('singletons with the `admin` option', () => {
+    const site = /** @type {any} */ ({
+      name: 'site',
+      admin: true,
+      _i18n: { initialLocales: ['en'] },
+    });
+
+    const singletons = /** @type {any} */ ({
+      name: '_singletons',
+      _type: 'singleton',
+      files: [site],
+      _fileMap: { site },
+    });
+
+    beforeEach(() => {
+      vi.mocked(getCollection).mockReturnValue(singletons);
+      vi.mocked(getCollectionFile).mockReturnValue(site);
+      vi.mocked(getCollectionFileEntry).mockReturnValue(/** @type {any} */ ({ id: 'x' }));
+      user.account = undefined;
+      adminSingletonOpen.current = false;
+    });
+
+    test('open like any file, and are known to be open', () => {
+      visit('/collections/_singletons/entries/site');
+      resolve();
+
+      expect(createDraft).toHaveBeenCalled();
+      expect(adminSingletonOpen.current).toBe(true);
+
+      visit('/assets');
+      resolve();
+
+      expect(adminSingletonOpen.current).toBe(false);
+    });
+
+    test('can’t be found by someone who can’t see them', () => {
+      user.account = /** @type {any} */ ({ role: 'editor' });
+      visit('/collections/_singletons/entries/site');
+      resolve();
+
+      expect(createDraft).not.toHaveBeenCalled();
+      expect(announcedPageStatus.current).toBe('file_not_found');
+      expect(adminSingletonOpen.current).toBe(false);
+      user.account = undefined;
+    });
+
+    test('aren’t counted in the singleton list', () => {
+      /** @type {any} */ (listedEntries).current = [{ id: 'a' }, { id: 'b' }];
+      vi.mocked(getCollectionFilesByEntry).mockImplementation((_collection, entry) =>
+        entry.id === 'a' ? [site] : [],
+      );
+      visit('/collections/_singletons');
+      resolve();
+
+      expect(_).toHaveBeenCalledWith('viewing_x_collection', {
+        values: { collection: '_singletons', count: 1 },
+      });
+      /** @type {any} */ (listedEntries).current = [];
     });
   });
 

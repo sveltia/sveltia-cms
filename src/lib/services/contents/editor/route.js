@@ -1,3 +1,4 @@
+import { ADMIN_SINGLETONS_PATH } from '$lib/services/contents/collection/admin-singletons';
 import { SINGLETONS_COLLECTION_NAME } from '$lib/services/contents/collection/constants';
 import { isSearchResultsPath } from '$lib/services/search/navigation';
 import { encodeFilePath } from '$lib/services/utils/file';
@@ -177,17 +178,20 @@ const isReturnablePath = (path) => path === '/workflow' || isSearchResultsPath(p
  * is the collection list, which redirects to the first collection otherwise. As a singleton is
  * opened from the sidebar of whatever collection is shown, or from a link elsewhere, any previous
  * page is returned to instead, except another editor: going back to the entry a duplicate was made
- * from, for example, would be wrong.
+ * from, for example, would be wrong. One with the `admin` option has a list of its own, the Site
+ * Settings section of the Administration page, which is its fallback path instead.
  * @param {object} args Arguments.
  * @param {string | undefined} args.collectionName Name of the entry’s collection.
  * @param {string} [args.dirPath] Folder being browsed in a collection with nested entries, if any.
+ * @param {boolean} [args.isAdminFile] Whether the file is a singleton with the `admin` option that
+ * the user can see.
  * @returns {{ path: string, returnTo: (path: string) => boolean }} Fallback route path, and a
  * function that tells which other previous pages to return to, taking the previous page’s path.
  */
-export const getEntryEditorBackTarget = ({ collectionName, dirPath = '' }) => {
+export const getEntryEditorBackTarget = ({ collectionName, dirPath = '', isAdminFile = false }) => {
   if (collectionName === SINGLETONS_COLLECTION_NAME) {
     return {
-      path: '/collections',
+      path: isAdminFile ? ADMIN_SINGLETONS_PATH : '/collections',
       returnTo: isOutsideEntryEditor,
     };
   }

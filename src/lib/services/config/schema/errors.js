@@ -120,7 +120,25 @@ export const locateError = (config, instancePath) => {
     const next = segments[index + 1];
     const item = next !== undefined && isNumeric(next) ? node?.[key]?.[next] : undefined;
 
-    if (isObject(item) && node === config && (key === 'collections' || key === 'singletons')) {
+    if (isObject(item) && node === config && key === 'collection_groups') {
+      // A collection or singleton in a collection group is located like one at the root
+      const [listKey, position] = segments.slice(index + 2, index + 4);
+      const member = isNumeric(position ?? '') ? item[listKey]?.[position] : undefined;
+
+      if (isObject(member) && (listKey === 'collections' || listKey === 'singletons')) {
+        context[listKey === 'collections' ? 'collection' : 'collectionFile'] = /** @type {any} */ (
+          member
+        );
+        node = member;
+        index += 4;
+      } else {
+        structural = false;
+      }
+    } else if (
+      isObject(item) &&
+      node === config &&
+      (key === 'collections' || key === 'singletons')
+    ) {
       // A singleton is a file that doesn’t belong to a collection
       context[key === 'collections' ? 'collection' : 'collectionFile'] = /** @type {any} */ (item);
       node = item;
