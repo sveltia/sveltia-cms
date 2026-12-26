@@ -249,11 +249,15 @@ describe('saveEntryDraftFlow()', () => {
     const args = { ...getArgs(createState()), useWorkflow: vi.fn(() => true), publish: true };
 
     vi.mocked(saveEntry).mockResolvedValue(/** @type {any} */ (savedEntry));
+    // As changed by the `prePublish` hooks
+    vi.mocked(publishWorkflowEntry).mockResolvedValue(
+      /** @type {any} */ ({ ...savedEntry, slug: 'hooked' }),
+    );
 
     // The editor is reset to the published entry, without the pull request
     expect(await saveEntryDraftFlow(args)).toMatchObject({
       type: 'saved',
-      savedEntry: { id: 'a' },
+      savedEntry: { id: 'a', slug: 'hooked' },
       statusError: undefined,
       next: 'close',
     });
@@ -273,7 +277,12 @@ describe('saveEntryDraftFlow()', () => {
 
   test('keeps the draft saved when publishing it fails', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const savedEntry = { id: 'a', workflow: { status: 'draft' } };
+
+    const savedEntry = {
+      id: 'a',
+      workflow: { status: 'draft', pullRequest: { branch: 'cms/posts/a' } },
+    };
+
     const entryDraft = createState();
 
     vi.mocked(saveEntry).mockResolvedValue(/** @type {any} */ (savedEntry));
@@ -293,9 +302,25 @@ describe('saveEntryDraftFlow()', () => {
     });
     expect(error).toHaveBeenCalled();
 
+    // A failure after the hooks have been committed resets the editor to the entry as it is now
+    const committed = { id: 'a', slug: 'hooked', workflow: { status: 'draft' } };
+
+    vi.mocked(publishWorkflowEntry).mockRejectedValueOnce(
+      Object.assign(new Error('Refused'), { committedEntry: committed }),
+    );
+    expect(
+      await saveEntryDraftFlow({
+        ...getArgs(entryDraft),
+        useWorkflow: vi.fn(() => true),
+        publish: true,
+      }),
+    ).toMatchObject({ savedEntry: committed, next: 'reset' });
+
     // Publishing goes ahead even if the editor has been closed meanwhile
-    vi.mocked(publishWorkflowEntry).mockImplementation(async () => {
+    vi.mocked(publishWorkflowEntry).mockImplementation(async (entry) => {
       entryDraft.current = /** @type {any} */ ({});
+
+      return entry;
     });
     expect(
       await saveEntryDraftFlow({

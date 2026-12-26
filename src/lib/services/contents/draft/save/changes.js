@@ -25,6 +25,7 @@ import {
 import { setPermalink } from '$lib/services/contents/draft/save/permalink';
 import { getCanonicalSlug, getFillSlugOptions } from '$lib/services/contents/draft/slugs';
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
+import { refreshPermalinks } from '$lib/services/contents/entry/permalink';
 import { RICH_TEXT_FIELD_TYPES } from '$lib/services/contents/fields';
 import { resolveFileConfig } from '$lib/services/contents/file/config';
 import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
@@ -40,6 +41,7 @@ import { isDuplicatedField } from '$lib/services/contents/i18n/shared-values';
  * FileChange,
  * FlattenedEntryContent,
  * GetFieldArgs,
+ * InternalCollection,
  * InternalCollectionFile,
  * InternalEntryCollection,
  * InternalLocaleCode,
@@ -504,6 +506,36 @@ export const planMultiFileChange = ({ draft, savingEntry, locale, recreate = fal
 };
 
 /**
+ * Call the event hooks that can update an entry before its file changes are built: `preSave`, and
+ * then `prePublish` if the commit publishes the entry straight to the configured branch.
+ * @param {object} args Arguments.
+ * @param {boolean} args.directPublish Whether the commit publishes the entry, with no pull request.
+ * @param {Entry} args.entry Entry, which the hooks may update.
+ * @param {InternalCollection} args.collection Collection the entry belongs to.
+ * @param {InternalCollectionFile} [args.collectionFile] Collection file, if any.
+ * @param {boolean} [args.isIndexFile] Whether the entry is the collection’s index file.
+ * @param {boolean} [args.isNew] Whether the entry is being created rather than updated.
+ * @throws {Error} When a hook throws, which stops the save.
+ */
+const callBeforeCommitHooks = async ({ directPublish, isIndexFile = false, ...args }) => {
+  await callEventHooks({ type: 'preSave', ...args });
+
+  if (directPublish) {
+    const { entry, collection } = args;
+    const previousContents = Object.values(entry.locales).map(({ content }) => content);
+
+    await callEventHooks({ type: 'prePublish', ...args });
+
+    // The permalink stored with the entry can depend on a field the hooks have changed, like a date
+    if (
+      Object.values(entry.locales).some(({ content }, index) => content !== previousContents[index])
+    ) {
+      entry.locales = refreshPermalinks({ collection, isIndexFile, entry }).locales;
+    }
+  }
+};
+
+/**
  * Create saving entry data.
  * @param {object} args Arguments.
  * @param {EntryDraft} args.draft Entry draft.
@@ -513,7 +545,11 @@ export const planMultiFileChange = ({ draft, savingEntry, locale, recreate = fal
  * Its files are then created rather than updated, moved or deleted, as none of them exists anymore.
  * @param {boolean} [args.runPreSave] Whether to call the `preSave` event hooks. It’s `false` for an
  * entry created from a Relation field, which is only saved along with the entry referring to it;
- * the hooks are then called by {@link preparePendingEntryCommit} at that point.
+ * the hooks are then called by {@link preparePendingEntryCommit} at that point. It also holds back
+ * the `prePublish` hooks.
+ * @param {boolean} [args.directPublish] Whether the save publishes the entry straight to the
+ * configured branch, in which case the `prePublish` event hooks are called after the `preSave`
+ * ones. An entry saved to a pull request gets them when the pull request is published instead.
  * @param {ImageReplacement[]} [args.otherReplacements] Images replaced in the entries saved along
  * with the entry.
  * @returns {Promise<{ savingEntry: Entry, savingAssets: Asset[], changes: FileChange[] }>} Saving
@@ -524,6 +560,7 @@ export const createSavingEntryData = async ({
   slugs,
   recreate = false,
   runPreSave = true,
+  directPublish = false,
   otherReplacements = [],
 }) => {
   const { id, collection, collectionFile } = draft;
@@ -604,11 +641,12 @@ export const createSavingEntryData = async ({
   });
 
   if (runPreSave) {
-    await callEventHooks({
-      type: 'preSave',
+    await callBeforeCommitHooks({
+      directPublish,
       entry: savingEntry,
       collection,
       collectionFile,
+      isIndexFile: draft.isIndexFile,
       isNew: draft.isNew,
     });
   }
@@ -638,20 +676,25 @@ export const createSavingEntryData = async ({
 
 /**
  * Prepare an entry created or edited from a Relation field for the commit of the entry referring to
- * it: call the `preSave` event hooks, which are held back until then, so they don’t run for an
- * entry that is discarded along with the draft. The images in the entry whose files are replaced in
- * another entry of the commit are updated as well. If any of this updates the entry, its file
- * changes are built again from the updated content, each the same way as before: created for a new
- * entry, and updated for an existing one; the other changes, like the assets uploaded with the
- * entry, are kept.
+ * it: call the `preSave` event hooks, and the `prePublish` ones if the commit publishes it, which
+ * are held back until then, so they don’t run for an entry that is discarded along with the draft.
+ * The images in the entry whose files are replaced in another entry of the commit are updated as
+ * well. If any of this updates the entry, its file changes are built again from the updated
+ * content, each the same way as before: created for a new entry, and updated for an existing one;
+ * the other changes, like the assets uploaded with the entry, are kept.
  * The pending entry itself is left as is, so a retry after a failed commit starts over from it.
  * @param {PendingEntry} pendingEntry Pending entry.
  * @param {object} [options] Options.
  * @param {ImageReplacement[]} [options.otherReplacements] Images replaced in the other entries of
  * the commit.
+ * @param {boolean} [options.directPublish] Whether the commit publishes the entry straight to the
+ * configured branch.
  * @returns {Promise<PendingEntry>} Pending entry to commit.
  */
-export const preparePendingEntryCommit = async (pendingEntry, { otherReplacements = [] } = {}) => {
+export const preparePendingEntryCommit = async (
+  pendingEntry,
+  { otherReplacements = [], directPublish = false } = {},
+) => {
   const { collectionName, entry, changes, baseEntry } = pendingEntry;
 
   const { locales } = await updateImagesInSavingEntry({
@@ -673,7 +716,7 @@ export const preparePendingEntryCommit = async (pendingEntry, { otherReplacement
     ),
   };
 
-  await callEventHooks({ type: 'preSave', entry: savingEntry, collection, isNew });
+  await callBeforeCommitHooks({ directPublish, entry: savingEntry, collection, isNew });
 
   // A hook updating the entry replaces the content of the locales
   const updated = Object.entries(savingEntry.locales).some(

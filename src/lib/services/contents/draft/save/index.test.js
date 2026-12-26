@@ -521,6 +521,106 @@ describe('draft/save/index', () => {
         expect(saveWorkflowChanges).not.toHaveBeenCalled();
       });
 
+      /**
+       * Record the event hooks and commits in the order they happen.
+       * @returns {string[]} Calls, appended as they’re made.
+       */
+      const recordCalls = () => {
+        /** @type {string[]} */
+        const calls = [];
+
+        vi.mocked(callEventHooks).mockImplementation(async ({ type, entry }) => {
+          calls.push(`${type} ${entry.slug}`);
+        });
+        vi.mocked(saveChanges).mockImplementationOnce(async () => {
+          calls.push('commit');
+
+          return { savedEntries: [/** @type {any} */ ({})], savedAssets: [] };
+        });
+
+        return calls;
+      };
+
+      /**
+       * Add an entry created from a Relation field to the draft.
+       */
+      const addPendingEntry = () => {
+        vi.mocked(getOrderFieldKey).mockReturnValue(undefined);
+        mockDraft.currentValues = { en: { title: 'Test Post', 'tags.0': 'svelte' } };
+        mockDraft.pendingEntries = [
+          {
+            collectionName: 'tags',
+            entry: { id: 'id-svelte', slug: 'svelte', subPath: 'svelte', locales: {} },
+            changes: [],
+            savingAssets: [],
+            values: ['svelte'],
+          },
+        ];
+        // The pending entry is in a collection that can be published directly
+        vi.mocked(getCollection).mockImplementation((name) => ({ name, _type: 'entry' }));
+      };
+
+      it('should call the publish event hooks around a direct publish', async () => {
+        const calls = recordCalls();
+
+        addPendingEntry();
+        await saveEntry({ publish: true });
+
+        // The `preSave` and `prePublish` hooks of the entry itself are called by the mocked
+        // `createSavingEntryData()`
+        expect(createSavingEntryData).toHaveBeenCalledWith(
+          expect.objectContaining({ directPublish: true }),
+        );
+        expect(calls).toEqual([
+          'preSave svelte',
+          'prePublish svelte',
+          'commit',
+          'postSave test-post',
+          'postSave svelte',
+          'postPublish test-post',
+          'postPublish svelte',
+        ]);
+        expect(callEventHooks).toHaveBeenCalledWith(
+          expect.objectContaining({ type: 'postPublish', isNew: true }),
+        );
+      });
+
+      it.each([false, true])(
+        'should not call the publish event hooks for a plain save (workflow: %s)',
+        async (useWorkflow) => {
+          vi.mocked(isWorkflowDraft).mockReturnValue(useWorkflow);
+          vi.mocked(saveWorkflowChanges).mockResolvedValue({
+            savedEntries: [/** @type {any} */ ({})],
+            savedAssets: [],
+          });
+          addPendingEntry();
+
+          await saveEntry();
+
+          expect(createSavingEntryData).toHaveBeenCalledWith(
+            expect.objectContaining({ directPublish: false }),
+          );
+          expect(vi.mocked(callEventHooks).mock.calls.map(([{ type }]) => type)).toEqual([
+            'preSave',
+            'postSave',
+            'postSave',
+          ]);
+        },
+      );
+
+      it('should not commit when a pending entry’s prePublish hook throws', async () => {
+        addPendingEntry();
+        vi.mocked(callEventHooks).mockImplementation(async ({ type }) => {
+          if (type === 'prePublish') {
+            throw new Error('nope');
+          }
+        });
+
+        await expect(saveEntry({ publish: true })).rejects.toThrow('saving_failed');
+        expect(saveChanges).not.toHaveBeenCalled();
+        expect(deleteBackup).not.toHaveBeenCalled();
+      });
+
       it('should save a draft with a pull request to it, for the caller to merge', async () => {
         vi.mocked(isWorkflowDraft).mockReturnValue(true);
         mockDraft.isNew = false;
@@ -541,6 +641,13 @@ describe('draft/save/index', () => {
 
         expect(saveWorkflowChanges).toHaveBeenCalled();
         expect(saveChanges).not.toHaveBeenCalled();
+        // Merging the pull request calls the publish event hooks
+        expect(createSavingEntryData).toHaveBeenCalledWith(
+          expect.objectContaining({ directPublish: false }),
+        );
+        expect(callEventHooks).not.toHaveBeenCalledWith(
+          expect.objectContaining({ type: 'postPublish' }),
+        );
       });
     });
 

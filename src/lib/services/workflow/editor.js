@@ -1,5 +1,6 @@
 import { createUpdateToast } from '$lib/services/app/update-toast';
 import { contentUpdatesToast } from '$lib/services/contents/collection/data';
+import { recreateDraft } from '$lib/services/contents/draft/create';
 import { goBackFromEntryEditor } from '$lib/services/contents/editor/back';
 import { getWorkflowErrorMessage } from '$lib/services/workflow/errors';
 import { isEntryAlreadyPublished } from '$lib/services/workflow/open-authoring';
@@ -128,6 +129,18 @@ export const runWorkflowEditorAction = async ({
     if (!handleAlreadyPublished || !handleEntryAlreadyPublished(ex, args)) {
       // eslint-disable-next-line no-console
       console.error(ex);
+
+      // The action has failed after committing a change to the entry, made by a `prePublish` event
+      // hook. The draft is still based on the commit before it, so the user would be told that
+      // someone else has changed the entry when they try again. Unsaved changes are kept, however
+      if (ex?.committedEntry && draft && entryDraft.current === draft && !entryDraft.modified) {
+        recreateDraft({
+          entryDraft,
+          draft,
+          originalEntry: ex.committedEntry,
+          extraValues: draft.extraValues,
+        });
+      }
 
       return { blocked: false, errorMessage: getWorkflowErrorMessage(ex, failure) };
     }

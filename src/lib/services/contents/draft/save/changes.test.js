@@ -43,6 +43,10 @@ vi.mock('$lib/services/contents/draft/save/image-properties', () => ({
 }));
 vi.mock('$lib/services/contents/draft/save/serialize');
 vi.mock('$lib/services/contents/entry/fields');
+vi.mock('$lib/services/contents/entry/permalink', async (importOriginal) => ({
+  .../** @type {object} */ (await importOriginal()),
+  refreshPermalinks: vi.fn(({ entry }) => entry),
+}));
 vi.mock('$lib/services/contents/file/format');
 vi.mock('$lib/services/integrations/media-libraries/default');
 vi.mock('$lib/services/api/events', () => ({
@@ -664,6 +668,128 @@ describe('draft/save/changes', () => {
         }),
       );
       expect(callEventHooks).toHaveBeenCalledTimes(1);
+    });
+
+    /**
+     * Build a new entry draft in a single-locale entry collection.
+     * @returns {any} Draft.
+     */
+    const createSimpleDraft = () => ({
+      id: 'test-uuid',
+      isNew: true,
+      collection: {
+        _type: 'entry',
+        _file: { fullPathRegEx: null },
+        _i18n: {
+          i18nEnabled: false,
+          allLocales: ['en'],
+          defaultLocale: 'en',
+          structureMap: { i18nSingleFile: false },
+          canonicalSlug: { key: 'translationKey' },
+        },
+      },
+      collectionName: 'posts',
+      isIndexFile: false,
+      currentLocales: { en: true },
+      currentValues: { en: { title: 'Test' } },
+      files: {},
+    });
+
+    const simpleSlugs = /** @type {any} */ ({ defaultLocaleSlug: 'test-post' });
+
+    it('should write the changes made by the prePublish hooks for a direct publish', async () => {
+      const { createEntryPath } = await import('./entry-path');
+      const { serializeContent } = await import('./serialize');
+      const { formatEntryFile } = await import('$lib/services/contents/file/format');
+      const { callEventHooks } = await import('$lib/services/api/events');
+
+      vi.mocked(createEntryPath).mockReturnValue('posts/test-post.md');
+      vi.mocked(serializeContent).mockImplementation(({ valueMap }) => valueMap);
+      vi.mocked(formatEntryFile).mockImplementation(async ({ content }) => content.title);
+      vi.mocked(callEventHooks).mockImplementation(async ({ type, entry }) => {
+        entry.locales.en.content = { title: `${entry.locales.en.content.title} ${type}` };
+      });
+
+      const { changes } = await createSavingEntryData({
+        draft: createSimpleDraft(),
+        slugs: simpleSlugs,
+        directPublish: true,
+      });
+
+      expect(
+        vi.mocked(callEventHooks).mock.calls.map(([{ type, isNew }]) => [type, isNew]),
+      ).toEqual([
+        ['preSave', true],
+        ['prePublish', true],
+      ]);
+      expect(changes).toMatchObject([{ data: 'Test preSave prePublish' }]);
+      vi.mocked(callEventHooks).mockReset();
+    });
+
+    it('should refresh the permalink once the prePublish hooks have changed the entry', async () => {
+      const { createEntryPath } = await import('./entry-path');
+      const { serializeContent } = await import('./serialize');
+      const { formatEntryFile } = await import('$lib/services/contents/file/format');
+      const { callEventHooks } = await import('$lib/services/api/events');
+      const { refreshPermalinks } = await import('$lib/services/contents/entry/permalink');
+      const args = { draft: createSimpleDraft(), slugs: simpleSlugs, directPublish: true };
+
+      vi.mocked(createEntryPath).mockReturnValue('posts/test-post.md');
+      vi.mocked(serializeContent).mockImplementation(({ valueMap }) => valueMap);
+      vi.mocked(formatEntryFile).mockImplementation(async ({ content }) => content.url);
+
+      await createSavingEntryData(args);
+      expect(refreshPermalinks).not.toHaveBeenCalled();
+
+      vi.mocked(callEventHooks).mockImplementation(async ({ type, entry }) => {
+        if (type === 'prePublish') {
+          entry.locales.en.content = { title: 'Live' };
+        }
+      });
+      vi.mocked(refreshPermalinks).mockImplementationOnce(({ entry }) => ({
+        ...entry,
+        locales: { en: { ...entry.locales.en, content: { title: 'Live', url: '/live' } } },
+      }));
+
+      const { savingEntry, changes } = await createSavingEntryData(args);
+
+      expect(refreshPermalinks).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ collection: args.draft.collection, isIndexFile: false }),
+      );
+      expect(savingEntry.locales.en.content).toEqual({ title: 'Live', url: '/live' });
+      expect(changes).toMatchObject([{ data: '/live' }]);
+      vi.mocked(callEventHooks).mockReset();
+    });
+
+    it('should not call the prePublish hooks when the entry is only being prepared', async () => {
+      const { callEventHooks } = await import('$lib/services/api/events');
+
+      await createSavingEntryData({
+        draft: createSimpleDraft(),
+        slugs: simpleSlugs,
+        directPublish: true,
+        runPreSave: false,
+      });
+
+      expect(callEventHooks).not.toHaveBeenCalled();
+    });
+
+    it('should stop the save when a prePublish hook throws', async () => {
+      const { callEventHooks } = await import('$lib/services/api/events');
+      const { formatEntryFile } = await import('$lib/services/contents/file/format');
+
+      vi.mocked(callEventHooks)
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(new Error('nope'));
+
+      await expect(
+        createSavingEntryData({
+          draft: createSimpleDraft(),
+          slugs: simpleSlugs,
+          directPublish: true,
+        }),
+      ).rejects.toThrow('nope');
+      expect(formatEntryFile).not.toHaveBeenCalled();
     });
 
     it('should pass correct savingEntry to preSave event hooks', async () => {
@@ -3528,6 +3654,35 @@ describe('draft/save/changes', () => {
         { action: 'update', slug: 'svelte', path: 'tags/svelte.en.md', data: 'Svelte 5' },
         { action: 'create', slug: 'svelte', path: 'tags/svelte.fr.md', data: 'Svelte' },
       ]);
+    });
+
+    it('should write the changes made by the prePublish hooks for a direct publish', async () => {
+      const { getCollection } = await import('$lib/services/contents/collection');
+      const { callEventHooks } = await import('$lib/services/api/events');
+      const { serializeContent } = await import('./serialize');
+      const { formatEntryFile } = await import('$lib/services/contents/file/format');
+
+      vi.mocked(getCollection).mockReturnValue(createCollection(true));
+      vi.mocked(serializeContent).mockImplementation(({ valueMap }) => valueMap);
+      vi.mocked(formatEntryFile).mockImplementation(async ({ content }) => content.title);
+      vi.mocked(callEventHooks).mockImplementation(async ({ type, entry }) => {
+        if (type === 'prePublish') {
+          entry.locales.en.content = { title: 'Svelte 5' };
+        }
+      });
+
+      const result = await preparePendingEntryCommit(
+        createPendingEntry({
+          en: { slug: 'svelte', path: 'tags/svelte.en.md', content: { title: 'Svelte' } },
+        }),
+        { directPublish: true },
+      );
+
+      expect(vi.mocked(callEventHooks).mock.calls.map(([{ type }]) => type)).toEqual([
+        'preSave',
+        'prePublish',
+      ]);
+      expect(result.changes).toContainEqual(expect.objectContaining({ data: 'Svelte 5' }));
     });
 
     it('should skip a locale the entry has no file in', async () => {

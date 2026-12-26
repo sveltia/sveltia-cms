@@ -34,6 +34,7 @@ import {
  * @import {
  * Asset,
  * ChangeResults,
+ * CommitResults,
  * CompanionEntry,
  * Entry,
  * FileChange,
@@ -214,9 +215,8 @@ const getReplacedAssetChanges = async ({
 };
 
 /**
- * Save the given entry changes as a pull request instead of committing them directly to the
- * configured branch. The pull request and the workflow branch are created on the first save, and
- * updated on subsequent saves.
+ * Commit the given entry changes to a workflow branch, creating the branch and the pull request if
+ * they don’t exist yet, and bring the stores up to date with the commit.
  * @param {object} args Arguments.
  * @param {FileChange[]} args.changes Changes to be committed.
  * @param {Entry} args.savingEntry Entry being saved.
@@ -224,13 +224,17 @@ const getReplacedAssetChanges = async ({
  * @param {CommitOptions} args.options Commit options.
  * @param {string} args.collectionName Collection name.
  * @param {string} [args.fileName] Collection file name. File/singleton collection only.
- * @param {string} args.slug Entry slug used for the workflow branch name.
+ * @param {string} args.slug Slug of the entry, for the commit message.
+ * @param {UnpublishedEntry | undefined} args.existingEntry Unpublished entry the changes belong to,
+ * if the entry is already under review.
+ * @param {string} args.branch Branch to commit to.
  * @param {Entry} [args.originalEntry] Entry being edited, before the changes.
- * @param {CompanionEntry[]} [args.companions] New entries of other collections created from a
- * Relation field of the entry, whose changes are among the ones to be committed.
- * @returns {Promise<ChangeResults>} Change results.
+ * @param {CompanionEntry[]} args.companions New entries of other collections in the pull request
+ * after the commit.
+ * @returns {Promise<{ commit: CommitResults, unpublishedEntry: UnpublishedEntry,
+ * savedAssets: Asset[] }>} Commit results, the entry as stored, and the saved assets.
  */
-export const saveWorkflowChanges = async ({
+export const commitWorkflowChanges = async ({
   changes,
   savingEntry,
   savingAssets = [],
@@ -238,20 +242,12 @@ export const saveWorkflowChanges = async ({
   collectionName,
   fileName,
   slug,
+  existingEntry,
+  branch,
   originalEntry,
-  companions = [],
+  companions,
 }) => {
   const workflow = getWorkflowService();
-  // The message the user enters goes into the title of a new pull request as well as the commit
-  const commitOptions = await promptCommitMessage(changes, options);
-
-  const { existingEntry, branch } = resolveWorkflowBranch({
-    collectionName,
-    slug,
-    entry: originalEntry,
-  });
-
-  const allCompanions = mergeCompanions(existingEntry?.workflow.companions ?? [], companions);
 
   // The assets the draft no longer uses go along with the changes, but not into the commit message
   // or the title, which describe what the user has done
@@ -259,7 +255,7 @@ export const saveWorkflowChanges = async ({
     ? await getReplacedAssetChanges({
         existingEntry,
         savingEntry,
-        companions: allCompanions,
+        companions,
         changes,
         slug,
       })
@@ -279,11 +275,11 @@ export const saveWorkflowChanges = async ({
 
   const { commit, pullRequest } = await workflow.savePullRequest({
     changes: allChanges,
-    options: commitOptions,
+    options,
     branch,
     // The commit message the backend writes names the paths relative to the repository root, so
     // the title does as well
-    title: createPullRequestTitle(toRepoChanges(changes), commitOptions),
+    title: createPullRequestTitle(toRepoChanges(changes), options),
     status: 'draft',
     pullRequest: existingEntry?.workflow.pullRequest,
   });
@@ -331,19 +327,70 @@ export const saveWorkflowChanges = async ({
       collectionName,
       fileName,
       previousPaths,
-      companions: allCompanions,
+      companions,
     },
   );
 
   removeWorkflowAssetsAt(branch, new Set(replacedAssetChanges.map(({ path }) => path)));
   mergeWorkflowAssets(savedAssets);
+
+  return { commit: { ...commit, author: commitAuthor }, unpublishedEntry, savedAssets };
+};
+
+/**
+ * Save the given entry changes as a pull request instead of committing them directly to the
+ * configured branch. The pull request and the workflow branch are created on the first save, and
+ * updated on subsequent saves.
+ * @param {object} args Arguments.
+ * @param {FileChange[]} args.changes Changes to be committed.
+ * @param {Entry} args.savingEntry Entry being saved.
+ * @param {Asset[]} [args.savingAssets] Assets to be saved along with the entry.
+ * @param {CommitOptions} args.options Commit options.
+ * @param {string} args.collectionName Collection name.
+ * @param {string} [args.fileName] Collection file name. File/singleton collection only.
+ * @param {string} args.slug Entry slug used for the workflow branch name.
+ * @param {Entry} [args.originalEntry] Entry being edited, before the changes.
+ * @param {CompanionEntry[]} [args.companions] New entries of other collections created from a
+ * Relation field of the entry, whose changes are among the ones to be committed.
+ * @returns {Promise<ChangeResults>} Change results.
+ */
+export const saveWorkflowChanges = async ({
+  changes,
+  savingEntry,
+  savingAssets = [],
+  options,
+  collectionName,
+  fileName,
+  slug,
+  originalEntry,
+  companions = [],
+}) => {
+  // The message the user enters goes into the title of a new pull request as well as the commit
+  const commitOptions = await promptCommitMessage(changes, options);
+
+  const { existingEntry, branch } = resolveWorkflowBranch({
+    collectionName,
+    slug,
+    entry: originalEntry,
+  });
+
+  const { commit, unpublishedEntry, savedAssets } = await commitWorkflowChanges({
+    changes,
+    savingEntry,
+    savingAssets,
+    options: commitOptions,
+    collectionName,
+    fileName,
+    slug,
+    existingEntry,
+    branch,
+    originalEntry,
+    companions: mergeCompanions(existingEntry?.workflow.companions ?? [], companions),
+  });
+
   // A publish scheduled with Sveltia CMS Additions is pinned to the commit it was checked at, so it
   // follows the entry to the new one, once checked again. Not awaited, as the save is done
   getAdditions()?.renewEntrySchedule(unpublishedEntry);
 
-  return {
-    commit: { ...commit, author: commitAuthor },
-    savedEntries: [unpublishedEntry],
-    savedAssets,
-  };
+  return { commit, savedEntries: [unpublishedEntry], savedAssets };
 };

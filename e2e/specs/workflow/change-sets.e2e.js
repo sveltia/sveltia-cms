@@ -1,4 +1,11 @@
-import { expect, GITEA_CONFIG, GITHUB_CONFIG, GITLAB_CONFIG, test } from '../../fixtures/test.js';
+import {
+  addScripts,
+  expect,
+  GITEA_CONFIG,
+  GITHUB_CONFIG,
+  GITLAB_CONFIG,
+  test,
+} from '../../fixtures/test.js';
 import { getEditor, getOpenedURL, openBoard } from '../../fixtures/ui.js';
 
 /**
@@ -178,6 +185,40 @@ test.describe('GitHub', () => {
     await publishChangeSet(page);
     expect(github.readFile(POST_PATH)).toBe(POST);
     expect(github.readFile(SECTION_PATH)).toBe(SECTION);
+  });
+
+  test('commits the changes of `prePublish` listeners to the set in one commit', async ({
+    cms,
+    github,
+    page,
+  }) => {
+    await addScripts(page, {
+      after: `
+        CMS.registerEventListener({
+          name: 'prePublish',
+          handler: ({ entry }) =>
+            entry.get('data').set('title', entry.getIn(['data', 'title']) + ' (Live)'),
+        });
+      `,
+    });
+    await cms.open();
+
+    const branch = await createChangeSet(page);
+
+    await addSectionAndPost(page);
+    await expect.poll(() => github.readFile(POST_PATH, branch)).toBe(POST);
+    await expect.poll(() => github.pullRequests.length).toBe(1);
+
+    const { oid: head } = github.getHead(branch);
+
+    await publishChangeSet(page);
+    expect(github.readFile(POST_PATH)).toBe(POST.replace('Hello', 'Hello (Live)'));
+    expect(github.readFile(SECTION_PATH)).toBe(SECTION.replace('Guides', 'Guides (Live)'));
+
+    const commit = github.getCommit(github.pullRequests[0].lastHead);
+
+    expect(commit.parents).toEqual([head]);
+    expect([...commit.paths].sort()).toEqual([POST_PATH, SECTION_PATH]);
   });
 
   test('follows the build of the preview on the review screen', async ({ cms, github, page }) => {

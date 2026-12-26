@@ -4265,10 +4265,10 @@
  * @property {(args: { author: AppEventAuthor, entry: MapOf<ApiEntry> }) => void | MapOf<ApiEntry> |
  * MapOf<Record<string, any>> | Promise<void | MapOf<ApiEntry> | MapOf<Record<string, any>>>}
  * handler Event handler. Handlers are called one after another, each receiving the changes made by
- * the previous one. For the `preSave` event, the handler can return a modified entry Map, or a
- * modified `data` Map like `entry.get('data').set('title', 'New Title')`, to change the content
- * before it’s saved; only `data` and `i18n.*.data` are applied. For other events, the return value
- * is ignored.
+ * the previous one. For the `preSave` and `prePublish` events, the handler can return a modified
+ * entry Map, or a modified `data` Map like `entry.get('data').set('title', 'New Title')`, to change
+ * the content before it’s saved or published; only `data` and `i18n.*.data` are applied. For other
+ * events, the return value is ignored.
  * @see https://decapcms.org/docs/registering-events/
  * @see https://sveltiacms.app/docs/api/events
  */

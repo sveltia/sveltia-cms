@@ -115,13 +115,15 @@ export const saveEntryDraftFlow = async ({
     // entry saved as a draft, which is reported like a failed status change
     if (publish && savedDraft.workflow) {
       try {
-        await publishWorkflowEntry(savedDraft);
-
-        // The entry is now the published one, which the editor is reset to if it stays open
-        const { workflow: _workflow, ...publishedEntry } = savedDraft;
+        // The entry is now the published one, which the editor is reset to if it stays open. It can
+        // hold changes made by the `prePublish` event hooks
+        const { workflow: _workflow, ...publishedEntry } = await publishWorkflowEntry(savedDraft);
 
         savedEntry = publishedEntry;
       } catch (/** @type {any} */ ex) {
+        // The changes made by the hooks stay on the branch even if the merge has failed, and
+        // publishing the entry again takes them, so that’s the version the editor is reset to
+        savedEntry = ex?.committedEntry ?? savedEntry;
         statusError = getWorkflowErrorMessage(ex, 'workflow.publishing_entry_failed');
         // eslint-disable-next-line no-console
         console.error(ex);

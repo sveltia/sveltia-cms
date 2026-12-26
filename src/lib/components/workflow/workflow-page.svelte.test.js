@@ -160,7 +160,7 @@ describe('WorkflowPage', () => {
     vi.mocked(canMoveToStatus).mockResolvedValue(true);
     vi.mocked(canPublish).mockResolvedValue(true);
     vi.mocked(updateWorkflowStatus).mockResolvedValue(/** @type {any} */ ({}));
-    vi.mocked(publishReviewedEntry).mockResolvedValue(undefined);
+    vi.mocked(publishReviewedEntry).mockResolvedValue(/** @type {any} */ (undefined));
     vi.mocked(discardWorkflowEntry).mockResolvedValue(undefined);
   });
 

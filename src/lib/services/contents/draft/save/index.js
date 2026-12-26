@@ -117,13 +117,21 @@ const logSavingFailure = (ex) => {
  * it since the draft was opened. See {@link createSavingEntryData}.
  * @param {ImageReplacement[]} args.otherReplacements Images replaced in the pending entries saved
  * along with the entry.
+ * @param {boolean} args.directPublish Whether the save publishes the entry without a pull request.
  * @returns {Promise<{ savingEntry: Entry, changes: FileChange[], savingAssets: Asset[],
  * cascadeEntries: Entry[], movedEntries: Entry[] }>} Saving entry, file changes, assets, and the
  * other entries rewritten in the same commit.
  * @throws {Error} A `saving_failed` error when the changes could not be worked out, with the
  * original error as its `cause`, so the message can be shown to the user.
  */
-const buildChanges = async ({ draft, slugs, useWorkflow, recreate, otherReplacements }) => {
+const buildChanges = async ({
+  draft,
+  slugs,
+  useWorkflow,
+  recreate,
+  otherReplacements,
+  directPublish,
+}) => {
   const { collection, fileName, originalEntry } = draft;
 
   try {
@@ -132,6 +140,7 @@ const buildChanges = async ({ draft, slugs, useWorkflow, recreate, otherReplacem
       slugs,
       recreate,
       otherReplacements,
+      directPublish,
     });
 
     const replacements = [...getImageReplacements({ changes, savingAssets }), ...otherReplacements];
@@ -320,16 +329,18 @@ const checkSavable = async ({ draft, useWorkflow, overwrite, publish }) => {
  * other.
  * @param {PendingEntry[]} referencedEntries Pending entries the draft refers to.
  * @param {ImageReplacement[]} replacements Images replaced in the entry draft.
+ * @param {boolean} directPublish Whether the save publishes the entries without a pull request.
  * @returns {Promise<PendingEntry[]>} Pending entries, with their file changes and assets.
  * @throws {Error} A `saving_failed` error when an entry could not be prepared, with the original
  * error as its `cause`.
  */
-const preparePendingEntries = async (referencedEntries, replacements) => {
+const preparePendingEntries = async (referencedEntries, replacements, directPublish) => {
   /** @type {PendingEntry[]} */
   const pendingEntries = [];
 
   try {
-    // Call the `preSave` event hooks one entry after another, like for the hooks of a single entry
+    // Call the `preSave` and `prePublish` event hooks one entry after another, like for the hooks
+    // of a single entry
     // eslint-disable-next-line no-restricted-syntax
     for (const pendingEntry of referencedEntries) {
       const otherReplacements = [
@@ -339,8 +350,10 @@ const preparePendingEntries = async (referencedEntries, replacements) => {
           .flatMap(getImageReplacements),
       ];
 
-      // eslint-disable-next-line no-await-in-loop
-      pendingEntries.push(await preparePendingEntryCommit(pendingEntry, { otherReplacements }));
+      pendingEntries.push(
+        // eslint-disable-next-line no-await-in-loop
+        await preparePendingEntryCommit(pendingEntry, { otherReplacements, directPublish }),
+      );
     }
   } catch (ex) {
     throw logSavingFailure(ex);
@@ -502,7 +515,7 @@ const commitChanges = async ({
 
 /**
  * Clean up after the entry draft has been saved: delete its backup, call the `postSave` event
- * hooks and tell the user.
+ * hooks, and the `postPublish` ones if the save has published the entry, and tell the user.
  * @param {object} args Arguments.
  * @param {EntryDraft} args.draft Saved draft.
  * @param {Entry} args.savingEntry Saved entry.
@@ -510,8 +523,18 @@ const commitChanges = async ({
  * @param {boolean} args.useWorkflow Whether the changes went to a pull request.
  * @param {boolean | undefined} args.skipCI Whether automatic deployments were disabled.
  * @param {number} args.count Number of entries saved.
+ * @param {boolean} args.directPublish Whether the save has published the entries without a pull
+ * request.
  */
-const finishSave = async ({ draft, savingEntry, pendingEntries, useWorkflow, skipCI, count }) => {
+const finishSave = async ({
+  draft,
+  savingEntry,
+  pendingEntries,
+  useWorkflow,
+  skipCI,
+  count,
+  directPublish,
+}) => {
   const { isNew, collection, collectionName, originalEntry } = draft;
 
   // Delete the backup as soon as the changes are saved. A dev server that watches the content files
@@ -531,24 +554,36 @@ const finishSave = async ({ draft, savingEntry, pendingEntries, useWorkflow, ski
     console.error(ex);
   }
 
-  await callEventHooks({
-    type: 'postSave',
-    entry: savingEntry,
-    collection,
-    collectionFile: draft.collectionFile,
-    isNew,
-  });
+  /**
+   * Call the event hooks that follow the commit, for the entry and then the pending entries.
+   * @param {'postSave' | 'postPublish'} type Type of event.
+   */
+  const callAfterCommitHooks = async (type) => {
+    await callEventHooks({
+      type,
+      entry: savingEntry,
+      collection,
+      collectionFile: draft.collectionFile,
+      isNew,
+    });
 
-  await Promise.all(
-    pendingEntries.map(({ collectionName: pendingCollectionName, entry, baseEntry }) =>
-      callEventHooks({
-        type: 'postSave',
-        entry,
-        collection: /** @type {InternalCollection} */ (getCollection(pendingCollectionName)),
-        isNew: !baseEntry,
-      }),
-    ),
-  );
+    await Promise.all(
+      pendingEntries.map(({ collectionName: pendingCollectionName, entry, baseEntry }) =>
+        callEventHooks({
+          type,
+          entry,
+          collection: /** @type {InternalCollection} */ (getCollection(pendingCollectionName)),
+          isNew: !baseEntry,
+        }),
+      ),
+    );
+  };
+
+  await callAfterCommitHooks('postSave');
+
+  if (directPublish) {
+    await callAfterCommitHooks('postPublish');
+  }
 
   updateStores({ useWorkflow, skipCI, count });
 
@@ -582,7 +617,9 @@ const finishSave = async ({ draft, savingEntry, pendingEntries, useWorkflow, ski
  * @param {boolean} [args.publish] Whether to publish the entry along with the save, bypassing the
  * review: see the `direct_publish` publish mode option. A workflow draft without a pull request is
  * then committed straight to the configured branch. One with a pull request is still saved to it,
- * as the pull request may hold earlier changes too, and it’s up to the caller to merge it.
+ * as the pull request may hold earlier changes too, and it’s up to the caller to merge it. The
+ * `prePublish` and `postPublish` event hooks are only called here in the former case, as merging a
+ * pull request calls them itself.
  * @returns {Promise<Entry>} Saved entry.
  * @throws {Error} When the entry is read-only, could not be validated or saved, would overwrite
  * someone else’s change, or is to be published along with changes that have to be reviewed
@@ -597,6 +634,9 @@ export const saveEntry = async ({
   // A collection can opt in or out of Editorial Workflow on its own, but an entry that already has
   // a pull request stays in it
   const useWorkflow = publish ? !!getUnpublishedEntryByDraft(draft) : isWorkflowDraft(draft);
+  // Publishing without a pull request commits everything straight to the branch, so this commit is
+  // what publishes the entry
+  const directPublish = publish && !useWorkflow;
   const conflict = await checkSavable({ draft, useWorkflow, overwrite, publish });
 
   // The entries added to the same collection from a Relation field have already taken the orders
@@ -620,11 +660,13 @@ export const saveEntry = async ({
     useWorkflow,
     recreate,
     otherReplacements: referencedEntries.flatMap(getImageReplacements),
+    directPublish,
   });
 
   const pendingEntries = await preparePendingEntries(
     referencedEntries,
     getImageReplacements({ changes, savingAssets }),
+    directPublish,
   );
 
   changes.push(...pendingEntries.flatMap((pendingEntry) => pendingEntry.changes));
@@ -649,9 +691,9 @@ export const saveEntry = async ({
   changes.push(...imageChanges);
   otherSavingEntries.push(...imageEntries);
 
-  // Publishing without a pull request commits everything straight to the branch. The ordinary save
-  // of a collection without a workflow is left alone, as it has no pull request to fall back on
-  if (publish && !useWorkflow) {
+  // The ordinary save of a collection without a workflow is left alone, as it has no pull request
+  // to fall back on
+  if (directPublish) {
     checkDirectPublish({ draft, changes, savingEntry });
   }
 
@@ -679,6 +721,7 @@ export const saveEntry = async ({
     useWorkflow,
     skipCI,
     count: 1 + otherSavingEntries.length,
+    directPublish,
   });
 
   return results.savedEntries[0];

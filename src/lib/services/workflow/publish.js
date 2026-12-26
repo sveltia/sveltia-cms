@@ -10,10 +10,19 @@ import { publishingBranches } from '$lib/services/workflow';
 import { getDeletionTargets } from '$lib/services/workflow/deletion-targets';
 import { trackDeployingEntry } from '$lib/services/workflow/deploy';
 import { isReviewedExternally } from '$lib/services/workflow/external-review';
-import { checkReviewedHead } from '$lib/services/workflow/merge-checks';
+import { checkReviewedHead, verifyMergeState } from '$lib/services/workflow/merge-checks';
+import {
+  assertCommittedOnHead,
+  recheckPullRequest,
+  runPrePublishHook,
+} from '$lib/services/workflow/publish-update';
+import { commitWorkflowChanges } from '$lib/services/workflow/save';
 import { getWorkflowService } from '$lib/services/workflow/service';
 import { updateWorkflowStatus } from '$lib/services/workflow/status';
-import { settlePublishedEntry } from '$lib/services/workflow/unpublished-store';
+import {
+  settlePublishedEntry,
+  upsertUnpublishedEntry,
+} from '$lib/services/workflow/unpublished-store';
 import { verifyShownEntry } from '$lib/services/workflow/verify-entry';
 
 /**
@@ -23,6 +32,7 @@ import { verifyShownEntry } from '$lib/services/workflow/verify-entry';
  * InternalCollectionFile,
  * UnpublishedEntry,
  * WorkflowBackendService,
+ * WorkflowMergeState,
  * WorkflowPullRequest,
  * } from '$lib/types/private';
  */
@@ -65,7 +75,7 @@ const getCompanionHookArgs = (entry) =>
 
 /**
  * Publishes in flight, keyed by workflow branch. See {@link publishWorkflowEntry}.
- * @type {Map<string, Promise<void>>}
+ * @type {Map<string, Promise<UnpublishedEntry>>}
  */
 const pendingPublishes = new Map();
 
@@ -112,6 +122,72 @@ const callMergeHooks = async (type, hookArgs, companionHookArgs) => {
   }
 
   await Promise.all(companionHookArgs.map((args) => callEventHooks({ ...args, type })));
+};
+
+/**
+ * Call the `prePublish` hooks for the entry being merged, then for the new entries that ride along
+ * in its pull request, and commit whatever they have changed to the branch, all in one commit.
+ * @param {UnpublishedEntry} entry Unpublished entry.
+ * @param {ReturnType<typeof getEventHookArgs>} hookArgs Arguments for the entry, if its collection
+ * is still configured.
+ * @param {ReturnType<typeof getCompanionHookArgs>} companionHookArgs Arguments for each entry
+ * riding along.
+ * @returns {Promise<UnpublishedEntry>} Entry as committed, or the given entry if the hooks haven’t
+ * changed anything.
+ * @throws {Error} When a hook throws, the commit fails, or it has landed on top of someone else’s.
+ */
+const applyPrePublishHooks = async (entry, hookArgs, companionHookArgs) => {
+  const mainUpdate = hookArgs ? await runPrePublishHook(hookArgs) : undefined;
+  const companionUpdates = await Promise.all(companionHookArgs.map(runPrePublishHook));
+  const updates = [mainUpdate, ...companionUpdates].filter((update) => !!update);
+
+  if (!updates.length) {
+    return entry;
+  }
+
+  const { collectionName, fileName, pullRequest, companions = [] } = entry.workflow;
+
+  const updatedEntries = new Map(
+    updates.map(({ originalEntry, updatedEntry }) => [originalEntry, updatedEntry]),
+  );
+
+  const savingEntry = mainUpdate?.updatedEntry ?? entry;
+
+  // Unlike a save, this asks for no commit message, and leaves a scheduled publish alone, as the
+  // merge that follows cancels it
+  const { commit, unpublishedEntry } = await commitWorkflowChanges({
+    changes: updates.flatMap(({ changes }) => changes),
+    savingEntry,
+    options: {
+      commitType: 'update',
+      collection: hookArgs?.collection,
+      entry: savingEntry,
+      fileName,
+      // The entry is about to go live, and a required check has to run for the new head
+      skipCI: false,
+    },
+    collectionName,
+    fileName,
+    slug: entry.slug,
+    existingEntry: entry,
+    branch: pullRequest.branch,
+    companions: companions.map((companion) => ({
+      ...companion,
+      entry: updatedEntries.get(companion.entry) ?? companion.entry,
+    })),
+  });
+
+  try {
+    assertCommittedOnHead(commit, pullRequest.headSHA);
+  } catch (ex) {
+    // The entry goes back to the head it was loaded at, so the next reload notices that the branch
+    // has moved, and brings in the commit made elsewhere for the user to see
+    upsertUnpublishedEntry(entry);
+
+    throw ex;
+  }
+
+  return unpublishedEntry;
 };
 
 /**
@@ -165,30 +241,21 @@ const getRemovedPaths = (files) =>
   );
 
 /**
- * Merge the pull request of the given unpublished entry, and move the entry from the unpublished
- * entry list to the regular entry list once it has.
- * @param {UnpublishedEntry} entry Unpublished entry.
- * @returns {Promise<void>}
- * @throws {Error} When the pull request comes from a contributor’s fork or is reviewed externally.
+ * Merge the pull request of the given unpublished entry, once the hooks have let that go ahead, and
+ * move the entry from the unpublished entry list to the regular entry list.
+ * @param {object} args Arguments.
+ * @param {UnpublishedEntry} args.entry Unpublished entry.
+ * @param {WorkflowMergeState} args.mergeState State of the pull request as checked.
+ * @param {ReturnType<typeof getEventHookArgs>} args.hookArgs Arguments for the entry, if its
+ * collection is still configured.
+ * @param {ReturnType<typeof getCompanionHookArgs>} args.companionHookArgs Arguments for each entry
+ * riding along.
+ * @returns {Promise<UnpublishedEntry>} The given entry.
  */
-const mergeWorkflowEntry = async (entry) => {
-  const workflow = getWorkflowService();
+const completeMerge = async ({ entry, mergeState, hookArgs, companionHookArgs }) => {
   const { status } = entry.workflow;
-  let { pullRequest } = entry.workflow;
   const deletion = status === 'pending_deletion';
-  const hookArgs = getEventHookArgs(entry);
-  // A removal has taken any new entry off the branch along with it; see `deleteWorkflowEntry()`
-  const companionHookArgs = deletion ? [] : getCompanionHookArgs(entry);
-
-  // Merging a removal is what takes the entry off the configured branch, so that’s when the
-  // unpublish hooks fire. Nothing is being published, so the publish hooks don’t apply
-  const [preType, postType] = deletion
-    ? /** @type {const} */ (['preUnpublish', 'postUnpublish'])
-    : /** @type {const} */ (['prePublish', 'postPublish']);
-
-  const mergeState = await verifyWorkflowEntry(workflow, entry);
-
-  await callMergeHooks(preType, hookArgs, companionHookArgs);
+  let { pullRequest } = entry.workflow;
 
   // An entry in the drafting stage is kept as a draft pull request, which the Git service refuses
   // to merge. It’s published from there with Preview Workflow or direct publishing, so it’s marked
@@ -200,7 +267,7 @@ const mergeWorkflowEntry = async (entry) => {
 
   const previousSHA = productionSHA.current;
 
-  await mergePullRequest(workflow, entry, pullRequest);
+  await mergePullRequest(getWorkflowService(), entry, pullRequest);
 
   // A removal also rewrote other entries, so the store is brought up to date with those as well, or
   // they would show the stale references until the next reload. The references are worked out again
@@ -220,7 +287,72 @@ const mergeWorkflowEntry = async (entry) => {
   await followMergedCommit(previousSHA);
   trackDeployingEntry(entry);
 
-  await callMergeHooks(postType, hookArgs, companionHookArgs);
+  await callMergeHooks(deletion ? 'postUnpublish' : 'postPublish', hookArgs, companionHookArgs);
+
+  return entry;
+};
+
+/**
+ * Check the pull request of the given unpublished entry, call the hooks, commit what they have
+ * changed, and merge it.
+ * @param {UnpublishedEntry} entry Unpublished entry.
+ * @returns {Promise<UnpublishedEntry>} Entry published, which holds any changes made by the
+ * `prePublish` hooks.
+ * @throws {Error} When the pull request comes from a contributor’s fork or is reviewed externally.
+ * If the hooks’ changes have been committed by then, the error has the entry holding them as its
+ * `committedEntry`, as they stay on the branch.
+ */
+const mergeWorkflowEntry = async (entry) => {
+  const workflow = getWorkflowService();
+  const { status, pullRequest } = entry.workflow;
+  const deletion = status === 'pending_deletion';
+  const hookArgs = getEventHookArgs(entry);
+  // A removal has taken any new entry off the branch along with it; see `deleteWorkflowEntry()`
+  const companionHookArgs = deletion ? [] : getCompanionHookArgs(entry);
+  const mergeState = await verifyWorkflowEntry(workflow, entry);
+
+  // Merging a removal is what takes the entry off the configured branch, so that’s when the
+  // unpublish hooks fire. Nothing is being published, so the publish hooks don’t apply
+  if (deletion) {
+    await callMergeHooks('preUnpublish', hookArgs, companionHookArgs);
+
+    return completeMerge({ entry, mergeState, hookArgs, companionHookArgs });
+  }
+
+  const committedEntry = await applyPrePublishHooks(entry, hookArgs, companionHookArgs);
+
+  if (committedEntry === entry) {
+    return completeMerge({ entry, mergeState, hookArgs, companionHookArgs });
+  }
+
+  try {
+    return await completeMerge({
+      entry: committedEntry,
+      // What the hooks have changed is checked like the rest, and the merge is pinned to the new
+      // head
+      mergeState: await recheckPullRequest({
+        workflow,
+        pullRequest: committedEntry.workflow.pullRequest,
+        status,
+        previousHeadSHA: pullRequest.headSHA,
+        /**
+         * Check the entry at the new head.
+         * @param {WorkflowMergeState} state State of the pull request.
+         * @returns {Promise<void>} Result.
+         */
+        verify: (state) => verifyMergeState(committedEntry, state, workflow.fetchUnchangedPaths),
+      }),
+      hookArgs: getEventHookArgs(committedEntry),
+      companionHookArgs: getCompanionHookArgs(committedEntry),
+    });
+  } catch (/** @type {any} */ ex) {
+    // A publish scheduled for the entry is pinned to the commit before the one the hooks have made,
+    // and would be refused, so it follows the entry like after a save. Not awaited
+    getAdditions()?.renewEntrySchedule(committedEntry);
+    ex.committedEntry = committedEntry;
+
+    throw ex;
+  }
 };
 
 /**
@@ -230,7 +362,8 @@ const mergeWorkflowEntry = async (entry) => {
  * entry, so publishing it again meanwhile joins the merge in progress rather than starting another:
  * the hooks would otherwise fire twice, and so would everything after the merge.
  * @param {UnpublishedEntry} entry Unpublished entry.
- * @returns {Promise<void>}
+ * @returns {Promise<UnpublishedEntry>} Entry published, which holds any changes made by the
+ * `prePublish` hooks.
  */
 export const publishWorkflowEntry = async (entry) => {
   const { branch } = entry.workflow.pullRequest;
@@ -254,7 +387,7 @@ export const publishWorkflowEntry = async (entry) => {
  * @param {Entry | undefined} reviewed Version of the entry the user has reviewed, e.g. the one the
  * confirmation dialog was opened for, or the original entry of the draft being edited. An entry
  * without a pull request, or `undefined`, has the publish refused.
- * @returns {Promise<void>}
+ * @returns {Promise<UnpublishedEntry>} Entry published. See {@link publishWorkflowEntry}.
  */
 export const publishReviewedEntry = async (entry, reviewed) => {
   checkReviewedHead(

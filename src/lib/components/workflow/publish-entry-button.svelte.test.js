@@ -111,7 +111,7 @@ describe('PublishEntryButton', () => {
   });
 
   test('publishes the entry after confirmation, then leaves the editor', async () => {
-    vi.mocked(publishReviewedEntry).mockResolvedValue(undefined);
+    vi.mocked(publishReviewedEntry).mockResolvedValue(/** @type {any} */ (undefined));
 
     const entry = createEntry('pending_publish');
 
@@ -214,7 +214,7 @@ describe('PublishEntryButton', () => {
   });
 
   test('publishes the version the editor shows, not one a reload has brought in', async () => {
-    vi.mocked(publishReviewedEntry).mockResolvedValue(undefined);
+    vi.mocked(publishReviewedEntry).mockResolvedValue(/** @type {any} */ (undefined));
 
     // The editor was opened at one commit, and the pull requests have been read again since a
     // commit nobody has reviewed was pushed to the branch

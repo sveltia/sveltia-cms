@@ -8,6 +8,7 @@ import { isInCmsFolder } from '$lib/services/assets/reserved';
 import { mergeLockedBranch } from '$lib/services/backends/branch-access';
 import { changeSet } from '$lib/services/backends/branch-selection';
 import { PUBLISH_REFUSED } from '$lib/services/backends/git/shared/publish-refusal';
+import { saveChanges } from '$lib/services/backends/save';
 import { cmsConfig } from '$lib/services/config';
 import { getPrivateConfigFile } from '$lib/services/config/private-path';
 import { allEntries } from '$lib/services/contents';
@@ -18,6 +19,7 @@ import { getEntryFoldersByPath } from '$lib/services/contents/folders';
 import {
   changeSetRequests,
   getChangeSetName,
+  resetSeenHeads,
   reviewedHead,
   saveChangeSetCommit,
   saveChangeSetName,
@@ -56,6 +58,7 @@ const workflow = vi.hoisted(() => ({
   publish: vi.fn(),
   discard: vi.fn(),
   fetchBranchHead: vi.fn(),
+  savePullRequest: vi.fn(),
 }));
 
 vi.mock('$lib/services/backends', () => ({
@@ -63,6 +66,21 @@ vi.mock('$lib/services/backends', () => ({
 }));
 vi.mock('@sveltia/utils/crypto', () => ({ generateUUID: vi.fn(() => '3f2a9c00') }));
 vi.mock('$lib/services/api/events', () => ({ callEventHooks: vi.fn() }));
+vi.mock('$lib/services/backends/save', () => ({ saveChanges: vi.fn() }));
+vi.mock('$lib/services/contents/draft/save/file-changes', () => ({ resolveCacheDB: vi.fn() }));
+vi.mock('$lib/services/contents/collection/entries/index-file', () => ({
+  isCollectionIndexFile: vi.fn(() => false),
+}));
+vi.mock('$lib/services/contents/entry/changes', () => ({
+  createSyntheticDraft: vi.fn(() => ({})),
+  buildEntryUpdateChanges: vi.fn(async ({ entry }) =>
+    Object.values(entry.locales).map((/** @type {any} */ { path }) => ({
+      action: 'update',
+      path,
+      data: 'new',
+    })),
+  ),
+}));
 vi.mock('$lib/services/assets/folders', async (importOriginal) => ({
   .../** @type {object} */ (await importOriginal()),
   getAssetFoldersByPath: vi.fn(() => []),
@@ -660,6 +678,7 @@ describe('publishChangeSet()', () => {
     allEntries.current = /** @type {any} */ (
       ['a', 'file', 'gone', 'orphan', 'untouched'].map((name) => ({
         paths: [`content/${name}.md`],
+        locales: {},
       }))
     );
   });
@@ -706,6 +725,147 @@ describe('publishChangeSet()', () => {
     await expect(publishChangeSet(createRequest())).rejects.toThrow(PUBLISH_REFUSED);
     expect(callEventHooks).not.toHaveBeenCalled();
     expect(workflow.publish).not.toHaveBeenCalled();
+  });
+
+  describe('with entries changed by the hooks', () => {
+    beforeEach(() => {
+      allEntries.current = /** @type {any} */ (
+        ['a', 'file'].map((name) => ({
+          id: name,
+          paths: [`content/${name}.md`],
+          locales: { _default: { path: `content/${name}.md`, content: {} } },
+        }))
+      );
+      vi.mocked(callEventHooks).mockImplementation(async ({ type, entry }) => {
+        if (type === 'prePublish' && entry.id === 'a') {
+          entry.locales._default.content = { title: 'Published' };
+        }
+      });
+      workflow.savePullRequest.mockResolvedValue({ commit: { sha: 'bbb', files: {} } });
+      workflow.fetchMergeState.mockImplementation(async (request) =>
+        createState({ headSHA: request.headSHA }),
+      );
+      vi.mocked(saveChanges).mockImplementation(
+        async ({ changes, savingEntries = [], options, commit }) => ({
+          commit: await /** @type {any} */ (commit)(changes, options),
+          savedEntries: savingEntries.map((entry) => ({ ...entry, commitDate: new Date(0) })),
+          savedAssets: [],
+        }),
+      );
+    });
+
+    afterEach(() => {
+      vi.mocked(callEventHooks).mockReset();
+      resetSeenHeads();
+    });
+
+    test('commits them to the set, then checks, approves and publishes it', async () => {
+      const request = createRequest({
+        files: [{ path: 'content/a.md' }, { path: 'content/file.md' }],
+      });
+
+      changeSetRequests.current = [request];
+      reviewedHead.current = 'aaa';
+      workflow.fetchMergeState.mockImplementation(async ({ headSHA }) =>
+        createState({
+          headSHA,
+          files: request.files.map((/** @type {any} */ { path }) => ({
+            path,
+            status: 'modified',
+            mode: '100644',
+          })),
+        }),
+      );
+      await publishChangeSet(request);
+
+      expect(saveChanges).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          options: expect.objectContaining({ commitType: 'update', userMessage: '' }),
+        }),
+      );
+      expect(workflow.savePullRequest).toHaveBeenCalledWith(
+        expect.objectContaining({ branch: BRANCH, pullRequest: request }),
+      );
+      expect(reviewedHead.current).toBe('bbb');
+      expect(reviewPullRequest).toHaveBeenCalledWith(
+        expect.objectContaining({ headSHA: 'bbb' }),
+        true,
+        expect.any(Function),
+      );
+      // The callback has nothing left to check
+      await vi.mocked(reviewPullRequest).mock.calls[0][2]?.();
+      expect(workflow.publish).toHaveBeenCalledWith(
+        expect.objectContaining({
+          headSHA: 'bbb',
+          files: [
+            expect.objectContaining({ path: 'content/a.md', text: 'new' }),
+            { path: 'content/file.md' },
+          ],
+        }),
+      );
+      expect(callEventHooks).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'postPublish',
+          entry: expect.objectContaining({ id: 'a', commitDate: new Date(0) }),
+        }),
+      );
+      expect(callEventHooks).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'postPublish', entry: allEntries.current[1] }),
+      );
+    });
+
+    test('approves a draft set only when it’s moved on', async () => {
+      const request = createRequest({ status: 'draft' });
+
+      changeSetRequests.current = [request];
+      workflow.updateStatus.mockImplementation(async (r, status) => ({ ...r, status }));
+      await publishChangeSet(request);
+
+      expect(workflow.updateStatus).toHaveBeenCalledWith(
+        expect.objectContaining({ headSHA: 'bbb' }),
+        'pending_publish',
+      );
+      expect(reviewPullRequest).toHaveBeenCalledOnce();
+    });
+
+    test('keeps the new head when the merge fails', async () => {
+      const request = createRequest({ status: 'pending_review' });
+
+      changeSetRequests.current = [request];
+      workflow.publish.mockRejectedValueOnce(new Error('refused'));
+
+      await expect(publishChangeSet(request)).rejects.toThrow('refused');
+      expect(changeSetRequests.current[0].headSHA).toBe('bbb');
+      expect(reviewPullRequest).not.toHaveBeenCalled();
+    });
+
+    test('refuses a commit that has landed on top of one made elsewhere', async () => {
+      const request = createRequest();
+
+      changeSetRequests.current = [request];
+      reviewedHead.current = 'aaa';
+      workflow.savePullRequest.mockResolvedValueOnce({
+        commit: { sha: 'bbb', parentSha: 'pushed', files: {} },
+      });
+
+      await expect(publishChangeSet(request)).rejects.toThrow(
+        expect.objectContaining({ cause: { reason: 'entry_changed', paths: [] } }),
+      );
+      expect(reviewedHead.current).toBe('aaa');
+      expect(reviewPullRequest).not.toHaveBeenCalled();
+      expect(workflow.publish).not.toHaveBeenCalled();
+    });
+
+    test('changes nothing when the commit fails', async () => {
+      const request = createRequest();
+
+      changeSetRequests.current = [request];
+      workflow.savePullRequest.mockRejectedValueOnce(new Error('conflict'));
+
+      await expect(publishChangeSet(request)).rejects.toThrow('conflict');
+      expect(changeSetRequests.current).toEqual([request]);
+      expect(workflow.publish).not.toHaveBeenCalled();
+    });
   });
 });
 

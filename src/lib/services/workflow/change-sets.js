@@ -13,6 +13,7 @@ import { mergeLockedBranch } from '$lib/services/backends/branch-access';
 import { changeSet, getBaseBranch, switchChangeSet } from '$lib/services/backends/branch-selection';
 import { createDraftPullRequest } from '$lib/services/backends/git/shared/fork-requests';
 import { createEntryChangedRefusal } from '$lib/services/backends/git/shared/publish-refusal';
+import { saveChanges } from '$lib/services/backends/save';
 import { cmsConfig } from '$lib/services/config';
 import { getPublicRawConfig } from '$lib/services/config/init';
 import { getPrivateConfigFile } from '$lib/services/config/private-path';
@@ -50,15 +51,22 @@ import {
 import { reloadUnpublishedEntries } from '$lib/services/workflow/load';
 import { assertListedFiles, assertMergeable } from '$lib/services/workflow/merge-rules';
 import { openAuthoring } from '$lib/services/workflow/open-authoring';
+import {
+  assertCommittedOnHead,
+  recheckPullRequest,
+  runPrePublishHook,
+} from '$lib/services/workflow/publish-update';
 import { getWorkflowService } from '$lib/services/workflow/service';
 import { getWorkflowStages, resolveStage } from '$lib/services/workflow/stages';
 import { reviewPullRequest } from '$lib/services/workflow/status';
+import { applyCommitToFiles } from '$lib/services/workflow/unpublished-store';
 import { classifyPath } from '$lib/services/workflow/verify';
 
 /**
  * @import {
  * CommitResults,
  * Entry,
+ * FileChange,
  * EntryFolderInfo,
  * InternalCollection,
  * WorkflowFile,
@@ -455,7 +463,7 @@ export const moveChangeSet = async (request, status) => {
  * Get the event hook arguments for the entries a change set adds or changes, which the CMS has
  * loaded from its branch.
  * @param {WorkflowPullRequest} request Pull request.
- * @returns {Parameters<typeof callEventHooks>[0][]} Arguments, without the hook type.
+ * @returns {Parameters<typeof runPrePublishHook>[0][]} Arguments, without the hook type.
  */
 const getHookArgs = (request) => {
   const paths = new Set(request.files.filter((f) => !f.deleted).map(({ path }) => path));
@@ -471,13 +479,92 @@ const getHookArgs = (request) => {
     const { folder, collection } = match;
 
     return [
-      /** @type {Parameters<typeof callEventHooks>[0]} */ ({
+      /** @type {Parameters<typeof runPrePublishHook>[0]} */ ({
         entry,
         collection,
         collectionFile: getCollectionFile(collection, folder.fileName),
       }),
     ];
   });
+};
+
+/**
+ * Commit the changes the `prePublish` hooks have made to the entries of a change set to its branch,
+ * all in one commit, then check the pull request again. The commit is made like a save of the set,
+ * except that no commit message is asked for, and it’s pinned to the head the user has seen.
+ * @param {WorkflowPullRequest} request Pull request.
+ * @param {NonNullable<Awaited<ReturnType<typeof runPrePublishHook>>>[]} updates Changed entries.
+ * @returns {Promise<{ request: WorkflowPullRequest, savedEntries: Entry[] }>} Pull request at the
+ * new head, and the entries as saved, in the order of the updates.
+ * @throws {Error} When the commit fails, or the pull request can’t be merged afterwards.
+ */
+const commitChangeSetUpdates = async (request, updates) => {
+  const workflow = getWorkflowService();
+  const [{ updatedEntry, collection, collectionFile }] = updates;
+  /** @type {FileChange[]} */
+  let committedChanges = [];
+
+  const { commit, savedEntries } = await saveChanges({
+    changes: updates.flatMap(({ changes }) => changes),
+    savingEntries: updates.map((update) => update.updatedEntry),
+    options: {
+      commitType: 'update',
+      collection,
+      entry: updatedEntry,
+      fileName: collectionFile?.name,
+      // Taken as asked for and left empty, so the user isn’t prompted
+      userMessage: '',
+    },
+    /**
+     * Commit to the branch of the set, on top of the head that has been checked.
+     * @param {FileChange[]} changes Changes.
+     * @param {import('$lib/types/private').CommitOptions} options Commit options.
+     * @returns {Promise<CommitResults>} Commit results.
+     */
+    commit: async (changes, options) => {
+      committedChanges = changes;
+
+      const result = await workflow.savePullRequest({
+        changes,
+        options,
+        branch: request.branch,
+        title: request.title,
+        status: request.status,
+        pullRequest: request,
+      });
+
+      return result.commit;
+    },
+  });
+
+  // Before the new head is taken as seen
+  assertCommittedOnHead(commit, request.headSHA);
+
+  const next = {
+    ...request,
+    headSHA: commit.sha,
+    files: applyCommitToFiles(request.files, committedChanges, commit),
+  };
+
+  changeSetRequests.current = upsertByBranch(changeSetRequests.current, next, (r) => r.branch);
+  markHeadSeen(commit.sha);
+
+  await recheckPullRequest({
+    workflow,
+    pullRequest: next,
+    status: next.status,
+    previousHeadSHA: request.headSHA,
+    /**
+     * Check the change set at the new head.
+     * @param {WorkflowMergeState} mergeState State of the pull request.
+     */
+    verify: (mergeState) => {
+      assertSeen(next);
+      verifyChangeSet(next, mergeState);
+    },
+  });
+
+  return { request: next, savedEntries };
 };
 
 /**
@@ -497,14 +584,29 @@ const mergeChangeSet = async (request) => {
   assertSeen(request);
   verifyChangeSet(request, mergeState);
 
-  const hookArgs = getHookArgs(request);
+  let hookArgs = getHookArgs(request);
+  let current = request;
+  const results = await Promise.all(hookArgs.map(runPrePublishHook));
+  const updates = results.filter((update) => !!update);
 
-  await Promise.all(hookArgs.map((args) => callEventHooks({ ...args, type: 'prePublish' })));
+  if (updates.length) {
+    const { request: next, savedEntries } = await commitChangeSetUpdates(request, updates);
+
+    const savedEntryMap = new Map(
+      updates.map(({ originalEntry }, index) => [originalEntry, savedEntries[index]]),
+    );
+
+    current = next;
+    hookArgs = hookArgs.map((args) => ({
+      ...args,
+      entry: savedEntryMap.get(args.entry) ?? args.entry,
+    }));
+  }
 
   // A draft pull request can’t be merged, which it is when published straight from the drafting
   // stage, so it’s moved on first, which approves it as well
   const target =
-    request.status === 'draft' ? await moveChangeSet(request, 'pending_publish') : request;
+    current.status === 'draft' ? await moveChangeSet(current, 'pending_publish') : current;
 
   await workflow.publish(target);
   await Promise.all(hookArgs.map((args) => callEventHooks({ ...args, type: 'postPublish' })));

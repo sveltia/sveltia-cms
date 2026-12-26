@@ -201,12 +201,20 @@ export const updateStores = ({
  * @param {Entry[]} [args.savingEntries] Entries to be saved.
  * @param {Asset[]} [args.savingAssets] Assets to be saved.
  * @param {CommitOptions} args.options Options for committing changes, such as commit type.
+ * @param {BackendService['commitChanges']} [args.commit] Function making the commit, to pin it to a
+ * known head of the branch. Default: the backend’s `commitChanges()`.
  * @returns {Promise<ChangeResults>} Change results containing the commit information, saved
  * entries, and saved assets.
  * @throws {Error} When the changes can’t be committed, or the session has been started offline and
  * can’t be resumed yet.
  */
-export const saveChanges = async ({ changes, savingEntries = [], savingAssets = [], options }) => {
+export const saveChanges = async ({
+  changes,
+  savingEntries = [],
+  savingAssets = [],
+  options,
+  commit: makeCommit,
+}) => {
   // Nothing is committed on the word of a cached user, or on top of data that may be out of date
   await ensureVerifiedSession();
 
@@ -238,7 +246,7 @@ export const saveChanges = async ({ changes, savingEntries = [], savingAssets = 
 
     /** @type {CommitResults} */
     const commit = {
-      ...(await commitChanges(combinedChanges, commitOptions)),
+      ...(await (makeCommit ?? commitChanges)(combinedChanges, commitOptions)),
       author: getCommitAuthor(),
     };
 

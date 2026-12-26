@@ -188,7 +188,7 @@
       /**
        * Merge the pull request, pinned to the version the editor showed.
        * @param {UnpublishedEntry} currentEntry Entry as it is in the store.
-       * @returns {Promise<void>} Result.
+       * @returns {Promise<UnpublishedEntry>} Published entry.
        */
       action: (currentEntry) => publishReviewedEntry(currentEntry, reviewed),
       /**

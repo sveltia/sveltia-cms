@@ -1181,6 +1181,200 @@ test.describe('CMS.registerEventListener()', () => {
         // Before the merge takes the entry off the branch, and after
         .toEqual(['preUnpublish second-post published', 'postUnpublish second-post deleted']);
     });
+
+    test.describe('with a `prePublish` listener that changes the entry', () => {
+      const PATH = 'content/posts/second-post.md';
+      const BRANCH = 'cms/posts/second-post';
+      /** File content of the post once the listener has filled in `published`. */
+      const PUBLISHED = '---\ntitle: Second Post\npublished: On launch day\n---\n\nComing soon.\n';
+
+      /**
+       * Listeners that fill in an empty `published` field before publishing, and record the value
+       * the entry has once published.
+       */
+      const FILL_IN_PUBLISHED = `
+        window.events = [];
+        CMS.registerEventListener({
+          name: 'prePublish',
+          handler: ({ entry }) => {
+            const data = entry.get('data');
+
+            return data.get('published') ? data : data.set('published', 'On launch day');
+          },
+        });
+        CMS.registerEventListener({
+          name: 'postPublish',
+          handler: ({ entry }) => {
+            window.events.push('postPublish ' + entry.getIn(['data', 'published']));
+          },
+        });
+      `;
+
+      test.use({
+        config: {
+          ...WORKFLOW_CONFIG,
+          collections: [
+            {
+              ...WORKFLOW_CONFIG.collections[0],
+              fields: [
+                { name: 'title', label: 'Title' },
+                { name: 'published', label: 'Published', required: false },
+                { name: 'body', label: 'Body', widget: 'markdown' },
+              ],
+            },
+          ],
+        },
+      });
+
+      /**
+       * Open a pull request for a post that’s ready, then sign in and publish it from the editor.
+       * @param {object} args Arguments.
+       * @param {any} args.cms CMS fixture.
+       * @param {any} args.github GitHub mock.
+       * @param {Page} args.page Page.
+       * @param {string} [args.file] File content of the post.
+       * @returns {Promise<{ pullRequest: any, head: string }>} Pull request, and the commit its
+       * branch points at before publishing.
+       */
+      const publishReadyPost = async ({
+        cms,
+        github,
+        page,
+        file = post('Second Post', 'Coming soon.'),
+      }) => {
+        const pullRequest = openEntryPullRequest(github, {
+          slug: 'second-post',
+          files: { [PATH]: file },
+          status: 'pending_publish',
+        });
+
+        const { oid: head } = github.getHead(BRANCH);
+
+        await cms.open();
+        await page.getByRole('row', { name: /Second Post/ }).click();
+        await page.getByRole('button', { name: 'Publish Entry' }).click();
+        await page
+          .getByRole('alertdialog', { name: 'Publish Entry' })
+          .getByRole('button', { name: 'Publish', exact: true })
+          .click();
+
+        return { pullRequest, head };
+      };
+
+      test('commits the change to the branch, then merges it', async ({ cms, github, page }) => {
+        await addScripts(page, { after: FILL_IN_PUBLISHED });
+
+        const { pullRequest, head } = await publishReadyPost({ cms, github, page });
+
+        await expect.poll(() => pullRequest.state).toBe('merged');
+        expect(github.readFile(PATH)).toBe(PUBLISHED);
+        // Exactly one commit on top of the branch as it was
+        expect(github.getCommit(pullRequest.lastHead).parents).toEqual([head]);
+        await expect
+          .poll(() => page.evaluate(() => /** @type {any} */ (window).events))
+          .toEqual(['postPublish On launch day']);
+      });
+
+      test('makes no commit when the data is returned unchanged', async ({ cms, github, page }) => {
+        await addScripts(page, { after: FILL_IN_PUBLISHED });
+
+        const { pullRequest, head } = await publishReadyPost({
+          cms,
+          github,
+          page,
+          file: PUBLISHED,
+        });
+
+        await expect.poll(() => pullRequest.state).toBe('merged');
+        expect(pullRequest.lastHead).toBe(head);
+        expect(github.readFile(PATH)).toBe(PUBLISHED);
+      });
+
+      test('leaves the pull request open when the listener throws', async ({
+        cms,
+        github,
+        page,
+      }) => {
+        await addScripts(page, {
+          after: `
+            CMS.registerEventListener({
+              name: 'prePublish',
+              handler: () => {
+                throw new Error('Not today');
+              },
+            });
+          `,
+        });
+
+        const { pullRequest, head } = await publishReadyPost({ cms, github, page });
+
+        await expect(page.getByRole('alert').filter({ hasText: /Couldn’t publish/ })).toBeVisible();
+        expect(pullRequest.state).toBe('open');
+        expect(github.getHead(BRANCH).oid).toBe(head);
+        expect(github.readFile(PATH)).toBeUndefined();
+      });
+
+      test.describe('with direct publishing', () => {
+        test.use({
+          config: {
+            ...WORKFLOW_CONFIG,
+            publish_mode: { type: 'editorial_workflow', direct_publish: true },
+            collections: [
+              {
+                ...WORKFLOW_CONFIG.collections[0],
+                fields: [
+                  { name: 'title', label: 'Title' },
+                  { name: 'published', label: 'Published', required: false },
+                  { name: 'body', label: 'Body', widget: 'markdown' },
+                ],
+              },
+            ],
+          },
+        });
+
+        test('writes the change in the same commit as the save', async ({ cms, github, page }) => {
+          await addScripts(page, {
+            after: `
+              window.events = [];
+              ['preSave', 'prePublish', 'postSave', 'postPublish'].forEach((name) => {
+                CMS.registerEventListener({
+                  name,
+                  handler: ({ entry }) => {
+                    window.events.push(name);
+
+                    if (name === 'prePublish') {
+                      return entry.get('data').set('published', 'On launch day');
+                    }
+
+                    return undefined;
+                  },
+                });
+              });
+            `,
+          });
+          await cms.open();
+
+          const editor = await createPost(page, 'Second Post');
+
+          await editor.getByRole('textbox', { name: 'Body' }).click();
+          await page.keyboard.type('Coming soon.');
+
+          const commitCount = github.commits.length;
+
+          await cms.chooseMenuItem(
+            editor.getByRole('button', { name: 'More Options' }).first(),
+            page.getByRole('menuitem', { name: 'Save and Publish' }),
+          );
+
+          await expect.poll(() => github.readFile(PATH)).toBe(PUBLISHED);
+          await expect
+            .poll(() => page.evaluate(() => /** @type {any} */ (window).events))
+            .toEqual(['preSave', 'prePublish', 'postSave', 'postPublish']);
+          expect(github.commits.length).toBe(commitCount + 1);
+          expect(github.pullRequests).toEqual([]);
+        });
+      });
+    });
   });
 });
 

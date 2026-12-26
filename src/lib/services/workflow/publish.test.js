@@ -5,6 +5,7 @@ import { assetMetadataFiles, getAssetMetadata } from '$lib/services/assets/metad
 import { allAssets, focusedAsset, selectedAssets } from '$lib/services/assets/state';
 import { backend } from '$lib/services/backends';
 import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
+import { createCommitMessage } from '$lib/services/backends/git/shared/commits';
 import { cmsConfig } from '$lib/services/config';
 import { allEntries } from '$lib/services/contents';
 import { getCollection } from '$lib/services/contents/collection';
@@ -14,6 +15,7 @@ import { trackDeployingEntry } from '$lib/services/workflow/deploy';
 import { checkReviewedHead, verifyMergeState } from '$lib/services/workflow/merge-checks';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 import { publishReviewedEntry, publishWorkflowEntry } from '$lib/services/workflow/publish';
+import { reviewPullRequest } from '$lib/services/workflow/status';
 import { upsertUnpublishedEntry } from '$lib/services/workflow/unpublished-store';
 import { createCompanion, createEntry, workflowService } from '$lib/test/workflow';
 
@@ -64,6 +66,21 @@ vi.mock('$lib/services/backends/commit-prompt', () => ({
 vi.mock('$lib/services/backends/git/shared/commits');
 vi.mock('$lib/services/backends/save');
 vi.mock('$lib/services/contents/draft/save/file-changes', () => ({ resolveCacheDB: vi.fn() }));
+vi.mock('$lib/services/contents/entry/changes', () => ({
+  createSyntheticDraft: vi.fn(() => ({})),
+  buildEntryUpdateChanges: vi.fn(async ({ entry }) =>
+    Object.values(entry.locales).map((/** @type {any} */ { path, content }) => ({
+      action: 'update',
+      path,
+      data: JSON.stringify(content),
+    })),
+  ),
+}));
+vi.mock('$lib/services/workflow/status', async (importOriginal) => {
+  const actual = /** @type {any} */ (await importOriginal());
+
+  return { ...actual, reviewPullRequest: vi.fn(actual.reviewPullRequest) };
+});
 vi.mock('$lib/services/deployments/resolve');
 vi.mock('$lib/services/workflow/deploy');
 vi.mock('$lib/services/workflow/merge-checks', () => ({
@@ -589,6 +606,296 @@ describe('workflow/publish', () => {
       // The merge still happens; only the hooks are skipped
       expect(workflowService.publish).toHaveBeenCalled();
       expect(callEventHooks).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('entries changed by the `prePublish` hooks', () => {
+    /**
+     * Change the title of the entries with the given IDs.
+     * @param {string[]} ids Entry IDs.
+     */
+    const changeTitles = (ids) => {
+      vi.mocked(callEventHooks).mockImplementation(async ({ type, entry }) => {
+        if (type === 'prePublish' && ids.includes(entry.id)) {
+          entry.locales._default.content = { title: 'Published' };
+        }
+      });
+    };
+
+    /**
+     * Get the types of the hooks called with the IDs and titles of the entries.
+     * @returns {any[][]} Calls.
+     */
+    const getHookCalls = () =>
+      vi
+        .mocked(callEventHooks)
+        .mock.calls.map(([{ type, entry }]) => [type, entry.id, entry.locales._default.content]);
+
+    beforeEach(() => {
+      vi.mocked(getCollection).mockImplementation(
+        () => /** @type {any} */ ({ name: 'posts', _type: 'entry' }),
+      );
+      vi.mocked(createCommitMessage).mockReturnValue('Update');
+      workflowService.savePullRequest.mockImplementation(async ({ pullRequest }) => ({
+        commit: { sha: 'def', files: {} },
+        pullRequest,
+      }));
+      workflowService.fetchMergeState.mockImplementation(async () => ({
+        headSHA: allUnpublishedEntries.current[0].workflow.pullRequest.headSHA ?? 'abc',
+        onConfiguredBranches: true,
+        files: [],
+        complete: true,
+      }));
+      workflowService.updateStatus.mockImplementation(async (pullRequest, status) => ({
+        ...pullRequest,
+        status,
+      }));
+    });
+
+    afterEach(() => {
+      vi.mocked(callEventHooks).mockReset();
+    });
+
+    /**
+     * Add an entry with a head commit to the store.
+     * @param {string} status Status.
+     * @returns {any} Entry.
+     */
+    const addEntry = (status) => {
+      const entry = createEntry('cms/posts/hello', status);
+
+      entry.workflow.pullRequest.headSHA = 'abc';
+      upsertUnpublishedEntry(entry);
+
+      return entry;
+    };
+
+    test('are committed to the branch, checked and approved before the merge', async () => {
+      const entry = addEntry('pending_publish');
+
+      changeTitles([entry.id]);
+
+      const published = await publishWorkflowEntry(entry);
+
+      expect(published.locales._default.content).toEqual({ title: 'Published' });
+      expect(entry.locales._default.content).toEqual({});
+      expect(workflowService.savePullRequest).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          branch: 'cms/posts/hello',
+          options: expect.objectContaining({ commitType: 'update', entry: expect.anything() }),
+          pullRequest: entry.workflow.pullRequest,
+        }),
+      );
+      // No commit message is asked for, and a scheduled publish isn’t renewed
+      expect(promptCommitMessage).not.toHaveBeenCalled();
+      expect(additions.renewEntrySchedule).not.toHaveBeenCalled();
+      expect(verifyMergeState).toHaveBeenCalledTimes(2);
+      expect(reviewPullRequest).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ headSHA: 'def' }),
+        true,
+        expect.any(Function),
+      );
+      expect(workflowService.approve).toHaveBeenCalledBefore(workflowService.publish);
+      expect(workflowService.publish).toHaveBeenCalledWith(
+        expect.objectContaining({ headSHA: 'def' }),
+      );
+      expect(allEntries.current).toEqual([
+        expect.objectContaining({ id: entry.id, locales: published.locales }),
+      ]);
+      expect(getHookCalls().at(-1)).toEqual(['postPublish', entry.id, { title: 'Published' }]);
+    });
+
+    test('are reported with the error if the merge then fails', async () => {
+      const entry = addEntry('pending_publish');
+
+      changeTitles([entry.id]);
+      workflowService.publish.mockRejectedValueOnce(new Error('Refused'));
+
+      const error = await publishReviewedEntry(entry, entry).catch((ex) => ex);
+
+      expect(error.message).toBe('Refused');
+      expect(error.committedEntry).toBe(allUnpublishedEntries.current[0]);
+      expect(allUnpublishedEntries.current[0].workflow.pullRequest.headSHA).toBe('def');
+    });
+
+    test('move a scheduled publish to the new commit when the merge fails', async () => {
+      const entry = addEntry('pending_publish');
+
+      workflowService.publish.mockRejectedValue(new Error('Refused'));
+      onTestFinished(() => {
+        workflowService.publish.mockReset();
+      });
+
+      await expect(publishWorkflowEntry(entry)).rejects.toThrow('Refused');
+      expect(additions.renewEntrySchedule).not.toHaveBeenCalled();
+
+      changeTitles([entry.id]);
+      await expect(publishWorkflowEntry(entry)).rejects.toThrow('Refused');
+      expect(additions.renewEntrySchedule).toHaveBeenCalledExactlyOnceWith(
+        allUnpublishedEntries.current[0],
+      );
+    });
+
+    test('are not published on top of a commit made elsewhere meanwhile', async () => {
+      const entry = addEntry('pending_publish');
+
+      workflowService.savePullRequest.mockImplementationOnce(async ({ pullRequest }) => ({
+        commit: { sha: 'def', parentSha: 'pushed', files: {} },
+        pullRequest,
+      }));
+      changeTitles([entry.id]);
+
+      const error = await publishWorkflowEntry(entry).catch((ex) => ex);
+
+      expect(error.cause).toEqual({ reason: 'entry_changed', paths: [] });
+      expect(error.committedEntry).toBeUndefined();
+      expect(reviewPullRequest).not.toHaveBeenCalled();
+      expect(workflowService.publish).not.toHaveBeenCalled();
+      // Left at the earlier head, so a reload finds the branch has moved
+      expect(allUnpublishedEntries.current).toEqual([entry]);
+    });
+
+    test('are committed without skipping the checks', async () => {
+      const entry = addEntry('pending_publish');
+
+      changeTitles([entry.id]);
+      await publishWorkflowEntry(entry);
+
+      expect(workflowService.savePullRequest.mock.calls[0][0].options.skipCI).toBe(false);
+    });
+
+    test('are not reported if there are none', async () => {
+      workflowService.publish.mockRejectedValueOnce(new Error('Refused'));
+
+      const error = await publishWorkflowEntry(addEntry('pending_publish')).catch((ex) => ex);
+
+      expect(error.message).toBe('Refused');
+      expect(error.committedEntry).toBeUndefined();
+    });
+
+    test('marks a draft ready at the new head, approving it once', async () => {
+      const entry = addEntry('draft');
+
+      changeTitles([entry.id]);
+      await publishWorkflowEntry(entry);
+
+      expect(workflowService.updateStatus).toHaveBeenCalledWith(
+        expect.objectContaining({ headSHA: 'def' }),
+        'pending_publish',
+      );
+      expect(workflowService.publish).toHaveBeenCalledWith(
+        expect.objectContaining({ headSHA: 'def', status: 'pending_publish' }),
+      );
+    });
+
+    test('doesn’t approve an entry in another stage', async () => {
+      const entry = addEntry('pending_review');
+
+      changeTitles([entry.id]);
+      await publishWorkflowEntry(entry);
+
+      expect(reviewPullRequest).not.toHaveBeenCalled();
+      expect(workflowService.publish).toHaveBeenCalled();
+    });
+
+    test('go in one commit with the new entries, in their places', async () => {
+      const entry = createEntry('cms/posts/hello', 'pending_publish');
+      const guides = { ...createCompanion('guides'), edited: true };
+      const tips = createCompanion('tips');
+
+      entry.workflow.companions = [guides, tips];
+      upsertUnpublishedEntry(entry);
+      changeTitles([guides.entry.id]);
+
+      const published = await publishWorkflowEntry(entry);
+
+      expect(workflowService.savePullRequest).toHaveBeenCalledOnce();
+      expect(workflowService.savePullRequest.mock.calls[0][0].changes).toEqual([
+        expect.objectContaining({ path: 'content/sections/guides.md' }),
+      ]);
+      expect(published.id).toBe(entry.id);
+      expect(published.workflow.companions).toEqual([
+        {
+          ...guides,
+          entry: expect.objectContaining({
+            locales: expect.objectContaining({
+              _default: expect.objectContaining({ content: { title: 'Published' } }),
+            }),
+          }),
+        },
+        tips,
+      ]);
+      expect(getHookCalls()).toContainEqual([
+        'postPublish',
+        guides.entry.id,
+        { title: 'Published' },
+      ]);
+    });
+
+    test('are committed for an entry whose collection is gone', async () => {
+      const entry = createEntry('cms/posts/hello', 'pending_publish');
+      const guides = createCompanion('guides');
+
+      entry.workflow.companions = [guides];
+      upsertUnpublishedEntry(entry);
+      changeTitles([guides.entry.id]);
+      vi.mocked(getCollection)
+        .mockReturnValueOnce(undefined)
+        .mockReturnValueOnce(/** @type {any} */ ({ name: 'sections' }));
+
+      await publishWorkflowEntry(entry);
+
+      expect(workflowService.savePullRequest).toHaveBeenCalledWith(
+        expect.objectContaining({
+          options: expect.objectContaining({ collection: undefined }),
+        }),
+      );
+    });
+
+    test('leave everything as it was when the commit fails', async () => {
+      const entry = addEntry('pending_publish');
+
+      changeTitles([entry.id]);
+      workflowService.savePullRequest.mockRejectedValueOnce(new Error('conflict'));
+
+      await expect(publishWorkflowEntry(entry)).rejects.toThrow('conflict');
+      expect(allUnpublishedEntries.current).toEqual([entry]);
+      expect(entry.locales._default.content).toEqual({});
+      expect(workflowService.publish).not.toHaveBeenCalled();
+    });
+
+    test('are kept with the new head when the merge fails', async () => {
+      const entry = addEntry('pending_publish');
+
+      changeTitles([entry.id]);
+      workflowService.publish.mockRejectedValueOnce(new Error('refused'));
+
+      await expect(publishWorkflowEntry(entry)).rejects.toThrow('refused');
+
+      const [stored] = allUnpublishedEntries.current;
+
+      expect(stored.workflow.pullRequest.headSHA).toBe('def');
+      expect(stored.locales._default.content).toEqual({ title: 'Published' });
+    });
+
+    test('stop the publish when a hook throws', async () => {
+      const entry = addEntry('pending_publish');
+
+      vi.mocked(callEventHooks).mockRejectedValueOnce(new Error('stop'));
+
+      await expect(publishWorkflowEntry(entry)).rejects.toThrow('stop');
+      expect(workflowService.savePullRequest).not.toHaveBeenCalled();
+      expect(workflowService.publish).not.toHaveBeenCalled();
+    });
+
+    test('are never committed for a removal', async () => {
+      const entry = addEntry('pending_deletion');
+
+      changeTitles([entry.id]);
+      await publishWorkflowEntry(entry);
+
+      expect(workflowService.savePullRequest).not.toHaveBeenCalled();
+      expect(getHookCalls().map(([type]) => type)).toEqual(['preUnpublish', 'postUnpublish']);
     });
   });
 });

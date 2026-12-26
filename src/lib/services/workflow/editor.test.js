@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { UPDATE_TOAST_DEFAULT_STATE } from '$lib/services/app/update-toast';
 import { contentUpdatesToast } from '$lib/services/contents/collection/data';
+import { recreateDraft } from '$lib/services/contents/draft/create';
 import { goBackFromEntryEditor } from '$lib/services/contents/editor/back';
 import { allUnpublishedEntries } from '$lib/services/workflow';
 import {
@@ -11,6 +12,7 @@ import {
 } from '$lib/services/workflow/editor';
 import { ENTRY_ALREADY_PUBLISHED } from '$lib/services/workflow/open-authoring';
 
+vi.mock('$lib/services/contents/draft/create', () => ({ recreateDraft: vi.fn() }));
 vi.mock('$lib/services/contents/editor/back', () => ({ goBackFromEntryEditor: vi.fn() }));
 vi.mock('$lib/services/workflow/errors', () => ({
   getWorkflowErrorMessage: vi.fn((ex, fallback) => `${fallback}: ${ex.message}`),
@@ -386,6 +388,74 @@ describe('workflow/editor', () => {
       } finally {
         error.mockRestore();
       }
+    });
+
+    describe('when the action fails after committing a change', () => {
+      const committed = /** @type {any} */ ({ ...entry, commitAuthor: 'hook' });
+
+      /**
+       * Run an action that commits a change to the entry and then fails.
+       * @param {any} entryDraft Draft state.
+       * @param {() => void} [beforeFailure] Function called after the commit.
+       */
+      const runFailingAction = async (entryDraft, beforeFailure = () => {}) => {
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+        try {
+          await expect(
+            runWorkflowEditorAction({
+              entry,
+              entryDraft,
+              validate: passes,
+              /**
+               * Commit a change and fail.
+               */
+              action: async () => {
+                beforeFailure();
+                throw Object.assign(new Error('Refused'), { committedEntry: committed });
+              },
+              failure: 'workflow.publishing_entry_failed',
+              closeOnSuccess: true,
+            }),
+          ).resolves.toEqual({
+            blocked: false,
+            errorMessage: 'workflow.publishing_entry_failed: Refused',
+          });
+        } finally {
+          error.mockRestore();
+        }
+      };
+
+      test('resets the draft to the entry as committed', async () => {
+        const entryDraft = createEntryDraft();
+        const draft = entryDraft.current;
+
+        draft.extraValues = { _default: {} };
+        await runFailingAction(entryDraft);
+
+        expect(recreateDraft).toHaveBeenCalledExactlyOnceWith({
+          entryDraft,
+          draft,
+          originalEntry: committed,
+          extraValues: draft.extraValues,
+        });
+      });
+
+      test('keeps unsaved changes', async () => {
+        await runFailingAction({ ...createEntryDraft(), modified: true });
+
+        expect(recreateDraft).not.toHaveBeenCalled();
+      });
+
+      test('leaves a draft opened since alone', async () => {
+        const entryDraft = createEntryDraft();
+
+        await runFailingAction(entryDraft, () => {
+          entryDraft.current = createEntryDraft('cms/posts/other').current;
+        });
+
+        expect(recreateDraft).not.toHaveBeenCalled();
+      });
     });
   });
 });

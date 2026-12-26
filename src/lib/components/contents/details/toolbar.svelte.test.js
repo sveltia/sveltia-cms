@@ -1577,6 +1577,7 @@ describe('Toolbar', () => {
         collections: [postsCollection],
       });
 
+      vi.mocked(publishWorkflowEntry).mockResolvedValueOnce(unpublishedEntry);
       await renderToolbar();
       await page.getByRole('button', { name: 'More Options' }).first().click();
       await page.getByRole('menuitem', { name: 'Save and Publish' }).click();
@@ -1699,6 +1700,7 @@ describe('Toolbar', () => {
         collections: [postsCollection],
       });
 
+      vi.mocked(publishWorkflowEntry).mockResolvedValueOnce(unpublishedEntry);
       await renderToolbar();
       await page.getByRole('button', { name: 'Publish Entry' }).click();
 
