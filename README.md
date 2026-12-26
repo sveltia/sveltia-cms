@@ -6,7 +6,7 @@ Designed for content editors and developers alike, Sveltia CMS offers an excelle
 
 Sveltia CMS is a versatile tool suitable for a wide range of projects, including blogs, portfolios, marketing sites, knowledge bases and small e-commerce sites. It’s also [framework-agnostic](https://sveltiacms.app/docs/frameworks) and compatible with any static site generator (SSG), such as Astro, as well as vanilla JavaScript and custom tooling.
 
-As the [successor to Netlify/Decap CMS](https://sveltiacms.app/docs/successor-to-netlify-cms), we continue to deal with issues reported in their repository, of which 480 have now been solved in Sveltia CMS (980 including duplicates). It incorporates numerous enhancements while maintaining high backward compatibility. A growing number of projects, including U.S. government agencies, are [switching from Netlify/Decap CMS](https://sveltiacms.app/docs/migration/netlify-decap-cms) to Sveltia CMS to enjoy its significantly improved performance, security, reliability, and experience.
+As the [successor to Netlify/Decap CMS](https://sveltiacms.app/docs/successor-to-netlify-cms), we continue to deal with issues reported in their repository, of which 490 have now been solved in Sveltia CMS (990 including duplicates). It incorporates numerous enhancements while maintaining high backward compatibility. A growing number of projects, including U.S. government agencies, are [switching from Netlify/Decap CMS](https://sveltiacms.app/docs/migration/netlify-decap-cms) to Sveltia CMS to enjoy its significantly improved performance, security, reliability, and experience.
 
 Explore the largest [showcase](https://sveltiacms.app/showcase) of any Git-based CMS with 940 real-world examples, including 235 sites migrated from Netlify/Decap CMS and 145 from WordPress. You can also try out the CMS on a [live demo site](https://demo.sveltiacms.app/). Ready to get started? Visit the [documentation](https://sveltiacms.app/docs) to learn more.
 
@@ -14,7 +14,7 @@ Explore the largest [showcase](https://sveltiacms.app/showcase) of any Git-based
 
 [![Sveltia CMS vs. Decap CMS](https://sveltiacms.app/images/highlights/sveltia-vs-decap.webp?20261203)](https://sveltiacms.app/compare/decap-cms)
 
-[![980 Netlify/Decap CMS issues solved in Sveltia CMS (including duplicates)](https://sveltiacms.app/images/highlights/decap-issues.webp?20261225)](https://sveltiacms.app/docs/successor-to-netlify-cms)
+[![990 Netlify/Decap CMS issues solved in Sveltia CMS (including duplicates)](https://sveltiacms.app/images/highlights/decap-issues.webp?2026122520)](https://sveltiacms.app/docs/successor-to-netlify-cms)
 
 [![See it in action. Visit Sveltia CMS Showcase](https://sveltiacms.app/images/highlights/showcase.webp)](https://sveltiacms.app/showcase)
 
