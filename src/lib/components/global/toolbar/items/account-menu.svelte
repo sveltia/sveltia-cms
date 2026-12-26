@@ -4,7 +4,6 @@
 
   import AppInstallMenuItem from '$lib/components/global/toolbar/items/app-install-menu-item.svelte';
   import ShortcutsMenuItem from '$lib/components/help/shortcuts-menu-item.svelte';
-  import SettingsDialog from '$lib/components/settings/settings-dialog.svelte';
   import {
     getAdditions,
     getAdditionsProvider,
@@ -12,6 +11,7 @@
   } from '$lib/services/app/additions';
   import { goto, openProductionSite } from '$lib/services/app/navigation';
   import { canShowMobileSignInDialog, showMobileSignInDialog } from '$lib/services/app/onboarding';
+  import { settingsChunk } from '$lib/services/app/settings-loader';
   import { backend, backendName } from '$lib/services/backends';
   import { isDemoSite } from '$lib/services/backends/fs/demo';
   import { user } from '$lib/services/user/account.svelte';
@@ -23,12 +23,13 @@
   /**
    * @typedef {object} Props
    * @property {import('@sveltia/ui').MenuButton} [menuButton] Menu button.
+   * @property {() => void} onOpenSettings Function to open the Settings dialog, used on a large
+   * screen. The dialog has to be rendered outside of this menu, which may be in a popup.
    */
 
   /** @type {Props} */
-  let { menuButton } = $props();
+  let { menuButton, onOpenSettings } = $props();
 
-  let showPrefsDialog = $state(false);
   /** Why linking an account on the Git host failed, if it did. */
   let linkError = $state('');
 
@@ -41,6 +42,9 @@
   const isLocalRepo = $derived(backendName.current === 'local');
   const isTestRepo = $derived(backendName.current === 'test-repo');
   const isDemo = $derived(isDemoSite(backendName.current));
+
+  // The menu leads to the settings, so have them ready by the time they’re chosen
+  settingsChunk.preload();
 </script>
 
 <Menu ariaLabel={_('account')}>
@@ -106,7 +110,7 @@
       if (env.isSmallScreen) {
         goto('/settings', { transitionType: 'forwards' });
       } else {
-        showPrefsDialog = true;
+        onOpenSettings();
       }
     }}
   />
@@ -144,10 +148,3 @@
 >
   {linkError}
 </AlertDialog>
-
-<SettingsDialog
-  bind:open={showPrefsDialog}
-  onClose={() => {
-    menuButton?.focus();
-  }}
-/>

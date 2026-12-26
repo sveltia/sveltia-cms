@@ -1,7 +1,7 @@
 import equal from 'fast-deep-equal';
 
 import { ALL_ASSETS_FOLDER_PATH } from '$lib/services/assets/route';
-import { searchMode, searchScope, searchTerms } from '$lib/services/search';
+import { resetSearchOrigin, searchMode, searchScope, searchTerms } from '$lib/services/search';
 
 /**
  * @import { SearchScope } from '$lib/services/search';
@@ -83,8 +83,11 @@ export const isSearchRoute = (path, params = {}) => {
 
   const { terms } = groups;
 
+  // The search bar sets the terms before coming here, so different ones mean another search, e.g.
+  // one in the history or a typed URL, which doesn’t have the origin of the current one
   if (terms && terms !== searchTerms.current) {
     searchTerms.current = terms;
+    resetSearchOrigin();
   }
 
   const scope = readSearchScope(params);

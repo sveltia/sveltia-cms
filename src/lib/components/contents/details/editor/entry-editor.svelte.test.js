@@ -1,5 +1,5 @@
 import { flushSync } from 'svelte';
-import { describe, expect, test } from 'vitest';
+import { beforeAll, describe, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
 import { getCollection } from '$lib/services/contents/collection';
@@ -404,5 +404,79 @@ describe('EntryEditor', () => {
     });
 
     expect(container.querySelectorAll('[role="group"]')).toHaveLength(0);
+  });
+});
+
+describe('EntryEditor with on_demand fields', () => {
+  const onDemand = { required: false, on_demand: true };
+
+  /** @type {any[]} */
+  const onDemandFields = [
+    { name: 'title', label: 'Title', widget: 'string' },
+    { name: 'subtitle', label: 'Subtitle', widget: 'string', ...onDemand },
+    {
+      name: 'image',
+      label: 'Image',
+      widget: 'object',
+      ...onDemand,
+      fields: [{ name: 'alt', label: 'Alt', widget: 'string', ...onDemand }],
+    },
+    {
+      name: 'block',
+      label: 'Block',
+      widget: 'object',
+      ...onDemand,
+      types: [{ name: 'text', label: 'Text', fields: [{ name: 'body', widget: 'string' }] }],
+    },
+  ];
+
+  beforeAll(async () => {
+    await initTestConfig({ output: { unset_optional_fields: true } });
+  });
+
+  /**
+   * Choose a field from an Add Field menu.
+   * @param {string} name Field label.
+   * @param {number} [index] Index of the button.
+   */
+  const addField = async (name, index = 0) => {
+    await page.getByRole('button', { name: 'Add Field' }).nth(index).click();
+    await page.getByRole('menuitem', { name }).click();
+  };
+
+  test('adds fields, moving the focus to them, and takes them back', async () => {
+    const draft = createMockDraft({
+      fields: onDemandFields,
+      values: { _default: { title: 'Hello' } },
+    });
+
+    await renderWithDraft(EntryEditor, { draft, props: { locale: '_default' } });
+
+    const subtitle = page.getByRole('group', { name: /Subtitle.* Field/ });
+    const button = page.getByRole('button', { name: 'Add Field' });
+
+    await expect.element(button).toBeVisible();
+    await expect.element(subtitle).not.toBeInTheDocument();
+
+    await addField('Subtitle');
+    await expect.element(subtitle.getByRole('textbox')).toHaveFocus();
+
+    await subtitle.getByRole('button', { name: 'Show Field Options' }).click();
+    await page.getByRole('menuitem', { name: 'Unset' }).click();
+    await expect.element(subtitle).not.toBeInTheDocument();
+    await expect.element(button).toHaveFocus();
+    expect(draft.currentValues._default).toEqual({ title: 'Hello' });
+
+    // An Object field, whose subfields have a menu of their own
+    await addField('Image');
+    await expect.element(page.getByRole('button', { name: 'Add Field' }).nth(1)).toBeVisible();
+    await addField('Alt');
+    await expect.element(page.getByRole('textbox', { name: 'Alt' })).toHaveFocus();
+    expect(draft.currentValues._default).toMatchObject({ 'image.alt': '' });
+
+    // Only the menu of the entry is left
+    await addField('Block');
+    await expect.element(page.getByRole('button', { name: /Add .Block/ })).toBeVisible();
+    expect(draft.currentValues._default.block).toBeNull();
   });
 });

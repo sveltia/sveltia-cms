@@ -114,7 +114,11 @@ export const allowFieldsetIncludes = (declarations) =>
 /**
  * Types whose `fields` option can be replaced by the `field_groups` option.
  */
-const FIELD_GROUP_HOLDER_TYPES = ['CollectionFile', 'EntryCollectionProps'];
+const FIELD_GROUP_HOLDER_TYPES = [
+  'CollectionFile',
+  'EditorComponentDefinition',
+  'EntryCollectionProps',
+];
 
 /**
  * Make the `fields` option optional in the public types where the `field_groups` option can be
@@ -131,12 +135,13 @@ export const allowFieldGroups = (declarations) =>
     // The option within the type’s own block, which ends with a closing brace at the line start
     const regex = new RegExp(
       `(\\nexport type ${name} = \\{\\n(?:(?!\\n\\};)[\\s\\S])*?` +
-        '\\n    fields): FieldListItem\\[\\];',
+        // Editor components don’t take fieldset includes
+        '\\n    fields): (FieldListItem|Field)\\[\\];',
     );
 
     if (!regex.test(result)) {
       throw new Error(`The \`fields\` option of \`${name}\` wasn’t found in the public types`);
     }
 
-    return result.replace(regex, '$1?: FieldListItem[] | undefined;');
+    return result.replace(regex, '$1?: $2[] | undefined;');
   }, declarations);

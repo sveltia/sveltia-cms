@@ -1,4 +1,5 @@
 import { recordBranchAccess } from '$lib/services/backends/branch-access';
+import { getBaseBranch } from '$lib/services/backends/branch-selection';
 import { fetchAPI, fetchGraphQL } from '$lib/services/backends/git/shared/api';
 import {
   createPermissionError,
@@ -140,7 +141,7 @@ const FETCH_BRANCH_ACCESS_QUERY = `
  * @see https://docs.github.com/en/graphql/reference/objects#refupdaterule
  */
 export const checkBranchAccess = async () => {
-  await recordBranchAccess(repository.branch, async (branch) => {
+  await recordBranchAccess(getBaseBranch(repository), async (branch) => {
     const result = /** @type {{ repository?: { ref?: { refUpdateRule?: any } } }} */ (
       await fetchGraphQL(FETCH_BRANCH_ACCESS_QUERY, { qualifiedName: `refs/heads/${branch}` })
     );

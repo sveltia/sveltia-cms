@@ -203,6 +203,12 @@ export const generateSchema = async () => {
     ];
   });
 
+  // Require a Relation field to name its target, with either `collection` or `collections`, which
+  // the type can only make optional. Having both is reported by the configuration parser
+  schema.definitions.RelationField.allOf = [
+    { anyOf: [{ required: ['collection'] }, { required: ['collections'] }] },
+  ];
+
   // Disallow built-in field type names for custom fields. TypeScript can’t express this constraint:
   // `Exclude<string, …>` is still `string`.
   Object.assign(schema.definitions.CustomField.properties.widget, {
@@ -258,6 +264,8 @@ export const bundleSchema = () =>
       // two vague errors. The configuration parser reports it as one warning naming the accepted
       // names instead, and also checks that an asset collection folder names an existing one.
       delete schema.definitions.DefaultMediaLibraryFolder?.anyOf;
+      // Likewise, the configuration parser reports a Relation field without a collection by name
+      delete schema.definitions.RelationField?.allOf;
 
       return `export default ${JSON.stringify(schema)};`;
     },

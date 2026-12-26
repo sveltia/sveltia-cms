@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
+import { imageToolsChunk } from '$lib/services/assets/image-tools-loader';
 import { env } from '$lib/services/user/env.svelte';
 import { createMockVideoStream } from '$lib/test/capture';
 
@@ -31,6 +32,11 @@ afterEach(() => {
 });
 
 describe('CreateImageDialog', () => {
+  // Load the chunk up front, so the parts in it are there as soon as they’re needed
+  beforeAll(async () => {
+    await imageToolsChunk.load();
+  }, 30000);
+
   test('hands over the image once the dialog is closed', async () => {
     const props = await renderDialog();
 

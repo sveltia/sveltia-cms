@@ -3,6 +3,7 @@ import { customFieldTypeRegistry } from '$lib/services/api/registries';
 import { BUILTIN_FIELD_TYPES } from '$lib/services/contents/fields';
 import { getFieldConfigMap } from '$lib/services/contents/fields/custom/field-config';
 import { getPreviewData } from '$lib/services/contents/fields/custom/helpers';
+import { getPublicLocale } from '$lib/services/contents/i18n/public-locale';
 
 /**
  * @import { EntryDraft, InternalLocaleCode } from '$lib/types/private';
@@ -72,6 +73,8 @@ export const resolveControl = (ctrl, visited = new Set()) => {
  * The `pickFile` prop opens the Select Assets dialog, so that a control can let the user pick an
  * existing asset the way a built-in File/Image field does. The `getAsset` prop resolves a stored
  * path to a URL the control can display, just like the prop of the same name a preview receives.
+ * The `locale` prop tells a control which locale of the content is being edited; it’s `undefined`
+ * if i18n isn’t configured.
  * @param {object} args Arguments.
  * @param {string | null | undefined} args.fieldId Field ID.
  * @param {string | null | undefined} args.fieldClassName Class name for the wrapper element.
@@ -109,6 +112,7 @@ export const buildControlProps = ({
     classNameWrapper: fieldClassName ?? '',
     entry: previewData?.entryMap,
     getAsset: previewData?.getAsset,
+    locale: getPublicLocale(locale),
     onChange,
     addFile,
     pickFile,

@@ -1,3 +1,4 @@
+import { changeSet } from '$lib/services/backends/branch-selection';
 import { createRawState } from '$lib/services/utils/state.svelte';
 
 /**
@@ -44,6 +45,7 @@ export const recordBranchAccess = async (branch, fetchAccess) => {
     }
   }
 
-  lockedBranch.current = access.canPush === false ? branch : undefined;
+  // A change set is committed to its own branch, so only merging into the base branch matters
+  lockedBranch.current = !changeSet.current && access.canPush === false ? branch : undefined;
   mergeLockedBranch.current = access.canMerge === false ? branch : undefined;
 };

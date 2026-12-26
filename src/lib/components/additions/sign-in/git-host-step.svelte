@@ -8,7 +8,7 @@
   import { Button } from '@sveltia/ui';
 
   import ConnectionFields from '$lib/components/additions/admin/connection-fields.svelte';
-  import { getConnectionForm } from '$lib/services/additions/connection-form';
+  import { ConnectionFormState } from '$lib/services/additions/connection-form-state.svelte';
   import { connectGitHost, getConfiguredInstanceURL } from '$lib/services/additions/setup.svelte';
   import { getAdditionsProvider, getAdditionsProviderLabel } from '$lib/services/app/additions';
   import { cmsConfig } from '$lib/services/config';
@@ -38,16 +38,8 @@
   );
   const url = getConfiguredInstanceURL();
 
-  /** The Git host’s connection form. */
-  const form = getConnectionForm(getAdditionsProvider());
-  /**
-   * Values of the form, filled in from the configuration. They’re those of the Git host’s form,
-   * whose functions check them, so they aren’t typed here.
-   * @type {any}
-   */
-  let values = $state(form.create({ url, repository: repo }));
-
-  const ready = $derived(form.isReady(values));
+  /** The Git host’s connection form, filled in from the configuration. */
+  const form = new ConnectionFormState({ url, repository: repo });
 
   /**
    * Connect the service to the Git host, then forget the passwords, tokens and secret. The form
@@ -57,8 +49,8 @@
   const submit = async (event) => {
     event.preventDefault();
     await runner.run(async () => {
-      await connectGitHost(form.toRequest(values));
-      values = form.clearSecrets(values);
+      await connectGitHost(form.toRequest());
+      form.clearSecrets();
     });
   };
 </script>
@@ -91,12 +83,12 @@
         ? _('additions.setup.gitlab_description', { values: { repo } })
         : _('additions.setup.gitea_description', { values: { repo, service } })}
     </p>
-    <ConnectionFields bind:values disabled={runner.busy} />
+    <ConnectionFields bind:values={form.values} disabled={runner.busy} />
     <Button
       type="submit"
       variant="primary"
       label={_('additions.setup.connect_service', { values: { service } })}
-      disabled={!ready || runner.busy}
+      disabled={!form.ready || runner.busy}
     />
   </form>
 {/if}

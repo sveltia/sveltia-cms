@@ -6,6 +6,7 @@ import { reconcileAssets, reconcileEntries } from '$lib/services/backends/git/sh
 import { mergeEntries, planEntryReparse } from '$lib/services/backends/git/shared/reparse';
 import { allEntries, dataLoaded, entryParseErrors } from '$lib/services/contents';
 import { prepareEntries } from '$lib/services/contents/file/process';
+import { entryTemplateFiles } from '$lib/services/contents/templates';
 
 /**
  * @import {
@@ -14,10 +15,12 @@ import { prepareEntries } from '$lib/services/contents/file/process';
  * BaseAssetMetadataListItem,
  * BaseConfigListItem,
  * BaseEntryListItem,
+ * BaseEntryTemplateListItem,
  * BaseFileList,
  * BaseFileListItem,
  * Entry,
  * RepositoryContentsMap,
+ * RepositoryFileMetadata,
  * } from '$lib/types/private';
  * @import { RepositoryMetadataMap } from '$lib/services/backends/git/shared/fetch';
  * @import { ParsedFileMap } from '$lib/services/contents/file/process';
@@ -74,6 +77,7 @@ const getFilePaths = (item) =>
  * @param {Asset[]} args.assets List of asset files.
  * @param {BaseConfigListItem[]} args.configFiles List of Git config files.
  * @param {BaseAssetMetadataListItem[]} [args.metadataFiles] List of asset metadata files.
+ * @param {BaseEntryTemplateListItem[]} [args.templateFiles] List of entry template files.
  * @param {Error[]} [args.errors] List of errors encountered while parsing entries.
  * @param {Set<string>} [args.changedPaths] Paths of the files whose content differs from what was
  * fetched last time. Every file counts as changed if omitted.
@@ -83,6 +87,7 @@ export const updateStores = ({
   assets,
   configFiles,
   metadataFiles = [],
+  templateFiles = [],
   errors = [],
   changedPaths,
 }) => {
@@ -100,15 +105,50 @@ export const updateStores = ({
   });
   gitConfigFiles.current = configFiles;
   assetMetadataFiles.current = metadataFiles;
+  entryTemplateFiles.current = templateFiles;
   entryParseErrors.current = errors;
   dataLoaded.current = true;
 };
 
 /**
+ * Complete an entry or asset with the looked-up commit metadata, if it adds anything. One that
+ * already has both an author and a date — e.g. one saved while the metadata was on its way, whose
+ * commit is newer than the one looked up — is left alone. So is one with a date if no author has
+ * been found either, or it would be replaced on every fetch.
+ * @template {Entry | Asset} T
+ * @param {T} item Entry or asset.
+ * @param {RepositoryFileMetadata | undefined} meta Looked-up commit metadata, if any.
+ * @returns {T} Completed copy, or the given object if there’s nothing to add.
+ */
+const completeItem = (item, meta) =>
+  meta && (!item.commitDate || (!item.commitAuthor && !!meta.commitAuthor))
+    ? { ...item, ...meta }
+    : item;
+
+/**
+ * Complete an asset with the looked-up commit metadata, which is that of the published file. An
+ * Editorial Workflow draft shadowing the file keeps its own, and the published version kept aside
+ * is completed instead.
+ * @param {Asset} asset Asset.
+ * @param {RepositoryFileMetadata | undefined} meta Looked-up commit metadata, if any.
+ * @returns {Asset} Completed copy, or the given object if there’s nothing to add.
+ */
+const completeAsset = (asset, meta) => {
+  if (!asset.workflow) {
+    return completeItem(asset, meta);
+  }
+
+  const { replacedAsset } = asset.workflow;
+  const completed = replacedAsset && completeItem(replacedAsset, meta);
+
+  return completed === replacedAsset
+    ? asset
+    : { ...asset, workflow: { ...asset.workflow, replacedAsset: completed } };
+};
+
+/**
  * Fill in the commit metadata that was left out of the first fetch, once it has arrived. The
- * stores are only replaced if something actually changed, and an entry or asset that already has
- * its metadata — one saved while the metadata was on its way — is left alone, as its commit is
- * newer than the one looked up.
+ * stores are only replaced if something actually changed.
  * @param {object} args Arguments.
  * @param {RepositoryContentsMap} args.fetchedFileMap Map of fetched file data, updated in place so
  * the metadata is cached along with the text.
@@ -121,45 +161,26 @@ export const applyFileMetadata = ({ fetchedFileMap, metadataMap }) => {
     }
   });
 
-  let entriesChanged = false;
-  let assetsChanged = false;
+  const previousEntries = allEntries.current;
+  const previousAssets = allAssets.current;
 
-  const entries = allEntries.current.map((entry) => {
-    if (entry.commitDate) {
-      return entry;
-    }
+  // An entry takes its metadata from whichever of its files is known, as when it was parsed
+  const entries = previousEntries.map((entry) =>
+    completeItem(
+      entry,
+      Object.values(entry.locales)
+        .map(({ path }) => metadataMap[path])
+        .find(Boolean),
+    ),
+  );
 
-    // An entry takes its metadata from whichever of its files is known, as when it was parsed
-    const meta = Object.values(entry.locales)
-      .map(({ path }) => metadataMap[path])
-      .find(Boolean);
+  const assets = previousAssets.map((asset) => completeAsset(asset, metadataMap[asset.path]));
 
-    if (!meta) {
-      return entry;
-    }
-
-    entriesChanged = true;
-
-    return { ...entry, ...meta };
-  });
-
-  const assets = allAssets.current.map((asset) => {
-    const meta = asset.commitDate ? undefined : metadataMap[asset.path];
-
-    if (!meta) {
-      return asset;
-    }
-
-    assetsChanged = true;
-
-    return { ...asset, ...meta };
-  });
-
-  if (entriesChanged) {
+  if (entries.some((entry, index) => entry !== previousEntries[index])) {
     allEntries.current = entries;
   }
 
-  if (assetsChanged) {
+  if (assets.some((asset, index) => asset !== previousAssets[index])) {
     allAssets.current = assets;
   }
 };
@@ -199,11 +220,18 @@ const parseEntryFiles = async ({ entryFiles, changedPaths, parsedFileMap }) => {
  * @param {ParsedFileMap} [args.parsedFileMap] Map to add the content parsed from each entry file
  * to, so it can be cached. A file whose content comes from the cache isn’t added.
  * @returns {Promise<{ entries: Entry[], errors: Error[], assets: Asset[], configFiles:
- * BaseConfigListItem[], metadataFiles: BaseAssetMetadataListItem[] }>} Parsed entries, errors
- * encountered while parsing them, assets, config files and asset metadata files.
+ * BaseConfigListItem[], metadataFiles: BaseAssetMetadataListItem[], templateFiles:
+ * BaseEntryTemplateListItem[] }>} Parsed entries, errors encountered while parsing them, assets,
+ * config files, asset metadata files and entry template files.
  */
 export const parseFiles = async ({
-  fileList: { entryFiles, assetFiles, configFiles, assetMetadataFiles: metadataFileList },
+  fileList: {
+    entryFiles,
+    assetFiles,
+    configFiles,
+    assetMetadataFiles: metadataFileList,
+    entryTemplateFiles: templateFileList,
+  },
   fetchedFileMap,
   changedPaths,
   parsedFileMap,
@@ -231,5 +259,10 @@ export const parseFiles = async ({
       /** @type {BaseAssetMetadataListItem} */ (parseFileInfo({ fileInfo, fetchedFileMap })),
   );
 
-  return { entries, errors, assets, configFiles: configFileItems, metadataFiles };
+  const templateFiles = templateFileList.map(
+    (fileInfo) =>
+      /** @type {BaseEntryTemplateListItem} */ (parseFileInfo({ fileInfo, fetchedFileMap })),
+  );
+
+  return { entries, errors, assets, configFiles: configFileItems, metadataFiles, templateFiles };
 };

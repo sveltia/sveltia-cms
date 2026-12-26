@@ -9,16 +9,19 @@ import { checkBulkEditFields } from '$lib/services/config/parser/collections/bul
 import { checkCollectionFilter } from '$lib/services/config/parser/collections/filter';
 import { checkBodyField, isFormatMismatch } from '$lib/services/config/parser/collections/format';
 import { checkIdentifierField } from '$lib/services/config/parser/collections/identifier';
-import { checkPreviewPath } from '$lib/services/config/parser/collections/preview';
+import { checkNestedFolders } from '$lib/services/config/parser/collections/nested';
+import { checkPathOptions } from '$lib/services/config/parser/collections/preview';
 import { checkSlugOptions } from '$lib/services/config/parser/collections/slug';
 import {
   checkCollectionTemplates,
   checkSummaryTemplate,
 } from '$lib/services/config/parser/collections/templates';
 import { checkViewOptions } from '$lib/services/config/parser/collections/views';
+import { parseEditorOptions } from '$lib/services/config/parser/editor';
 import { parseFields } from '$lib/services/config/parser/fields';
 import { checkI18nOverrides } from '$lib/services/config/parser/i18n';
 import { checkFolderTemplateTags } from '$lib/services/config/parser/media';
+import { parsePagination } from '$lib/services/config/parser/pagination';
 import { parsePublishMode } from '$lib/services/config/parser/publish-mode';
 import { REMOVED_COLLECTION_OPTIONS } from '$lib/services/config/parser/removed';
 import { forEachNamedItem } from '$lib/services/config/parser/utils/named-items';
@@ -74,6 +77,7 @@ export const parseEntryCollection = (context, collectors) => {
     format,
     index_file,
     preview_path,
+    link_path,
     preview_path_date_field,
     reorder,
     bulk_edit: bulkEdit,
@@ -163,6 +167,14 @@ export const parseEntryCollection = (context, collectors) => {
 
     parseFields(indexFileFields, indexFileContext, collectors);
 
+    if (isObject(index_file)) {
+      parseEditorOptions({
+        editor: /** @type {CollectionIndexFile} */ (index_file).editor,
+        context: indexFileContext,
+        collectors,
+      });
+    }
+
     // The index file can have fields or a format of its own, unlike the collection’s checked above.
     // Its extension and format replace the collection’s together, as in `getIndexFileFormat()`
     if (isObject(index_file)) {
@@ -220,11 +232,13 @@ export const parseEntryCollection = (context, collectors) => {
   // edited in bulk, would silently be left out of the bulk editor
   checkBulkEditFields({ bulkEdit, fields, context, collectors });
 
-  // Validate the `preview_path` option against the fields that can fill in its date and time tags.
+  // Validate the `preview_path` and `link_path` options against the fields that can fill in their
+  // date and time tags.
   // An index file can define its own fields, and the preview path reads from those for that entry,
   // so a date field defined only there still counts
-  checkPreviewPath({
-    pathTemplate: preview_path,
+  checkPathOptions({
+    previewPath: preview_path,
+    linkPath: link_path,
     dateFieldName: preview_path_date_field,
     fields: [...(fields ?? []), ...(isObject(index_file) ? (index_file.fields ?? []) : [])],
     context,
@@ -234,6 +248,11 @@ export const parseEntryCollection = (context, collectors) => {
   // Validate the `sortable_fields`, `view_groups` and `view_filters` options, including the fields
   // they refer to and the view group and filter names
   checkViewOptions(context, collectors);
+
+  // Validate the `nested.folders` option, which overrides some of the options above for a folder
+  checkNestedFolders(context, collectors);
+
+  parsePagination({ value: collection.pagination, context, collectors });
 };
 
 /**
@@ -288,6 +307,12 @@ export const parseCollection = ({ cmsConfig, collection }, collectors) => {
 
   checkFolderTemplateTags({
     config: collection,
+    context: { cmsConfig, collection: /** @type {Collection} */ (collection) },
+    collectors,
+  });
+
+  parseEditorOptions({
+    editor: /** @type {Collection} */ (collection).editor,
     context: { cmsConfig, collection: /** @type {Collection} */ (collection) },
     collectors,
   });

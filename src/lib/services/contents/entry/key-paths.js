@@ -1,3 +1,4 @@
+import { isObject } from '@sveltia/utils/object';
 import { escapeRegExp } from '@sveltia/utils/string';
 
 import { isNumeric } from '$lib/services/utils/number';
@@ -52,6 +53,14 @@ export const isKeyPathWithin = (keyPath, root) =>
 export const getTopLevelKey = (keyPath) => keyPath.split('.')[0];
 
 /**
+ * Get the key path of the object or list holding the value at the given key path.
+ * @param {FieldKeyPath} keyPath Key path, e.g. `events.0.start`.
+ * @returns {FieldKeyPath} Key path, e.g. `events.0`, or an empty string for a top-level key.
+ */
+export const getParentKeyPath = (keyPath) =>
+  keyPath.slice(0, Math.max(keyPath.lastIndexOf('.'), 0));
+
+/**
  * Get the key path of every object and list item the given key path belongs to, from the outermost
  * one, e.g. `blocks`, `blocks.0` and `blocks.0.meta` for `blocks.0.meta.id`.
  * @param {FieldKeyPath} keyPath Key path.
@@ -62,6 +71,16 @@ export const getAncestorKeyPaths = (keyPath) => {
 
   return segments.slice(1).map((_segment, index) => segments.slice(0, index + 1).join('.'));
 };
+
+/**
+ * Check whether any optional object the given key path is in has been removed, which is stored as
+ * `null`, so the content has no place for the field.
+ * @param {FlattenedEntryContent} valueMap Flattened entry content.
+ * @param {FieldKeyPath} keyPath Key path.
+ * @returns {boolean} Result.
+ */
+export const isInRemovedObject = (valueMap, keyPath) =>
+  getAncestorKeyPaths(keyPath).some((ancestor) => valueMap[ancestor] === null);
 
 /**
  * Get the list items the given key path belongs to, from the outermost one: each numeric segment
@@ -113,6 +132,16 @@ export const hasChildKeyPaths = (valueMap, keyPath) => {
  */
 export const hasKeyPath = (valueMap, keyPath) =>
   keyPath in valueMap || hasChildKeyPaths(valueMap, keyPath);
+
+/**
+ * Check whether there’s an object or list item at a key path, even one that has nothing set and is
+ * held as an empty object. A `null` value, held by an optional object that isn’t added, is not one.
+ * @param {Record<string, any>} valueMap Flattened entry content.
+ * @param {string} keyPath Key path.
+ * @returns {boolean} Result.
+ */
+export const hasObject = (valueMap, keyPath) =>
+  isObject(valueMap[keyPath]) || hasChildKeyPaths(valueMap, keyPath);
 
 /**
  * Cache of key path indexes, keyed by the value map object. Each entry is the map’s key paths
@@ -267,6 +296,41 @@ export const getListItemKeys = (valueMap, keyPath, { live = false } = {}) => {
 };
 
 /**
+ * Get the key paths of the items of a list, whether an item holds a value itself, like `tags.0`, or
+ * only has values below it, like `batches.0.0` of a List field whose single subfield takes multiple
+ * values.
+ * @param {FlattenedEntryContent} valueMap Flattened entry content.
+ * @param {FieldKeyPath} keyPath Key path of the list field.
+ * @returns {FieldKeyPath[]} Item key paths, e.g. `['batches.0', 'batches.1']`.
+ */
+export const getListIndexKeys = (valueMap, keyPath) => {
+  const prefix = `${keyPath}.`;
+
+  const keys = getKeysByPrefix(valueMap, prefix).flatMap((key) => {
+    const [index] = key.slice(prefix.length).split('.');
+
+    return /^\d+$/.test(index) ? [`${prefix}${index}`] : [];
+  });
+
+  return [...new Set(keys)];
+};
+
+/**
+ * Get the key paths of the values held by the items of a list: that of an item itself, like
+ * `tags.0`, or those below it, like `batches.0.0`, if it holds multiple values of its own. An item
+ * holding an empty list of them has none.
+ * @param {FlattenedEntryContent} valueMap Flattened entry content.
+ * @param {FieldKeyPath} keyPath Key path of the list field.
+ * @returns {FieldKeyPath[]} Value key paths.
+ */
+export const getListValueKeys = (valueMap, keyPath) =>
+  getListIndexKeys(valueMap, keyPath).flatMap((key) => {
+    const nestedKeys = getListItemKeys(valueMap, key);
+
+    return nestedKeys.length || Array.isArray(valueMap[key]) ? nestedKeys : [key];
+  });
+
+/**
  * Count the items of a List field whose items are objects, which are only stored under the key
  * paths of their values.
  * @param {FlattenedEntryContent} valueMap Flattened entry content, which may be live.
@@ -282,3 +346,11 @@ export const countObjectListItems = (valueMap, keyPath) => {
     ),
   ).size;
 };
+
+/**
+ * Check if the given key path points to a List field item or a property of one, e.g. `tags.0` or
+ * `tags.0.name`.
+ * @param {string} keyPath Key path.
+ * @returns {boolean} Result.
+ */
+export const isArrayItemKeyPath = (keyPath) => /\.\d+(?:\.|$)/.test(keyPath);

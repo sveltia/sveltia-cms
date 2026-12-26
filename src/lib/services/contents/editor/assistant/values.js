@@ -2,6 +2,10 @@
  * Values written by the AI model, which are converted to the type of the field they’re for.
  */
 
+import {
+  getDateTimeParentField,
+  getDateTimeZoneForEdit,
+} from '$lib/services/contents/editor/assistant/date-time';
 import { restoreFileURLs } from '$lib/services/contents/editor/assistant/files';
 import { isFieldMultiple } from '$lib/services/contents/entry/fields';
 import {
@@ -9,10 +13,16 @@ import {
   parseColorFieldValue,
 } from '$lib/services/contents/fields/color/helpers';
 import { parseDateTimeConfig } from '$lib/services/contents/fields/date-time/config';
+import { matchTimeZone } from '$lib/services/contents/fields/date-time/default-zone';
+import {
+  getDateTimeProperty,
+  getDateTimeSubFields,
+} from '$lib/services/contents/fields/date-time/properties';
 import {
   getCurrentValue as getDateTimeValue,
   getInputValue,
 } from '$lib/services/contents/fields/date-time/value';
+import { getZonedFieldConfig } from '$lib/services/contents/fields/date-time/zoned';
 import {
   getNumberFieldValue,
   isInvalidNumberValue,
@@ -21,8 +31,20 @@ import {
 import { getEmptyOptionValue, getOptionValue } from '$lib/services/contents/fields/select/helpers';
 
 /**
- * @import { EntryDraft, InternalLocaleCode } from '$lib/types/private';
- * @import { ColorField, DateTimeField, Field, NumberField, SelectField } from '$lib/types/public';
+ * @import {
+ * DateTimePropertyField,
+ * EntryDraft,
+ * FlattenedEntryContent,
+ * InternalLocaleCode,
+ * } from '$lib/types/private';
+ * @import {
+ * ColorField,
+ * DateTimeField,
+ * Field,
+ * FieldKeyPath,
+ * NumberField,
+ * SelectField,
+ * } from '$lib/types/public';
  */
 
 /**
@@ -107,10 +129,21 @@ const convertOption = (value, { options }) => {
  * @param {Field} args.field Field, which the AI Assistant can change.
  * @param {InternalLocaleCode} args.locale Locale.
  * @param {EntryDraft} args.draft Entry draft.
+ * @param {FieldKeyPath} args.keyPath Key path of the field.
+ * @param {FlattenedEntryContent} args.valueMap Values in the locale.
  * @returns {any} Value, or `undefined` if it doesn’t suit the field.
  */
-export const convertValue = ({ value, field, locale, draft }) => {
+export const convertValue = ({ value, field, locale, draft, keyPath, valueMap }) => {
   const { widget = 'string' } = field;
+  const dateTimeProperty = getDateTimeProperty(field);
+
+  if (dateTimeProperty === 'timezone') {
+    const { timeZoneField } = getDateTimeSubFields(
+      getDateTimeParentField({ draft, keyPath, valueMap }),
+    );
+
+    return matchTimeZone(/** @type {DateTimePropertyField} */ (timeZoneField), value);
+  }
 
   if (widget === 'boolean') {
     return typeof value === 'boolean' ? value : undefined;
@@ -131,7 +164,23 @@ export const convertValue = ({ value, field, locale, draft }) => {
   }
 
   if (widget === 'datetime') {
-    return convertDateTime(value, /** @type {DateTimeField} */ (field), locale);
+    const dateTimeField = /** @type {DateTimeField} */ (field);
+
+    return convertDateTime(
+      value,
+      dateTimeProperty === 'datetime'
+        ? getZonedFieldConfig(
+            dateTimeField,
+            getDateTimeZoneForEdit({
+              draft,
+              field: /** @type {DateTimePropertyField} */ (/** @type {unknown} */ (field)),
+              keyPath,
+              valueMap,
+            }),
+          )
+        : dateTimeField,
+      locale,
+    );
   }
 
   if (widget === 'color') {

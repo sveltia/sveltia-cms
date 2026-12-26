@@ -4,6 +4,7 @@ import {
   decodeNumericCharacterReferences,
   escapeAttr,
   escapeHTML,
+  getPlainText,
   isHttpURL,
   isNonEmptyString,
   makeLink,
@@ -286,5 +287,14 @@ describe('decodeNumericCharacterReferences', () => {
       '&amp; &#; &#x; &#97 &#12345678; &#x1234567;',
     );
     expect(decodeNumericCharacterReferences('plain text')).toBe('plain text');
+  });
+});
+
+describe('getPlainText()', () => {
+  it('puts a text or number in a single line, and drops anything else', () => {
+    expect(getPlainText(' A\n  red barn ')).toBe('A red barn');
+    expect(getPlainText(1984)).toBe('1984');
+    expect(getPlainText(null)).toBe('');
+    expect(getPlainText(['a'])).toBe('');
   });
 });

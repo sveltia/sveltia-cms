@@ -33,6 +33,12 @@ const DEFINITIONS = {
 };
 
 describe('getSchemaInput()', () => {
+  test('offers no input for a list of preview sizes, so the value is left as it is', () => {
+    const items = { $ref: '#/definitions/Thing' };
+
+    expect(getSchemaInput({ type: 'array', items }, DEFINITIONS)).toBeUndefined();
+  });
+
   test('tells the input of a simple value', () => {
     expect(getSchemaInput({ type: 'string' }, DEFINITIONS)).toEqual({ kind: 'string' });
     expect(getSchemaInput({ type: 'boolean' }, DEFINITIONS)).toEqual({ kind: 'boolean' });
@@ -202,6 +208,27 @@ describe('getSchemaInput()', () => {
     ).toBeUndefined();
     expect(
       getSchemaInput({ anyOf: [{ $ref: '#/definitions/Options' }] }, DEFINITIONS),
+    ).toBeUndefined();
+  });
+
+  test('takes the collections of a Relation field as a list of names', () => {
+    expect(
+      getSchemaInput(
+        {
+          type: 'array',
+          minItems: 1,
+          items: {
+            anyOf: [{ type: 'string' }, { $ref: '#/definitions/RelationFieldCollection' }],
+          },
+        },
+        DEFINITIONS,
+      ),
+    ).toEqual({ kind: 'strings' });
+    expect(
+      getSchemaInput(
+        { type: 'array', items: { anyOf: [{ type: 'string' }, { $ref: '#/definitions/Other' }] } },
+        DEFINITIONS,
+      ),
     ).toBeUndefined();
   });
 

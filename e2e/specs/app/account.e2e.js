@@ -51,6 +51,8 @@ test('shows the keyboard shortcuts, which work', async ({ cms, page }) => {
     /View Content Library\s*Alt\s*1/,
     /View Asset Library\s*Alt\s*2/,
     /Search for entries and assets\s*(Ctrl|⌘)\s*F/,
+    /Go to the next page of a paginated list\s*Alt\s*N/,
+    /Go to the previous page of a paginated list\s*Alt\s*P/,
     /Create a new entry\s*(Ctrl|⌘)\s*E/,
     /Save an entry\s*(Ctrl|⌘)\s*S/,
     /Cancel entry editing\s*Escape/,

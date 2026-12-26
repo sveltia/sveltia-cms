@@ -14,6 +14,7 @@ import { page, userEvent } from 'vitest/browser';
 
 import { customFieldTypeRegistry } from '$lib/services/api/registries';
 import { globalAssetFolder } from '$lib/services/assets/folders';
+import { revealInvalidFields } from '$lib/services/contents/draft/validate/reveal';
 import { listItemClipboardToast } from '$lib/services/contents/editor';
 import { resetCopiedListItem } from '$lib/services/contents/fields/list/clipboard';
 import { env } from '$lib/services/user/env.svelte';
@@ -107,6 +108,49 @@ const getStoredItems = (draft, keyPath) => {
 };
 
 describe('ListEditorComplex', () => {
+  test('leaves values hidden by a condition out of an item summary', async () => {
+    const draft = createMockDraft({
+      fields: [
+        { name: 'mode', widget: 'string' },
+        {
+          name: 'links',
+          widget: 'list',
+          summary: '{{fields.label}} {{fields.url}}',
+          fields: [
+            { name: 'label', widget: 'string' },
+            // Refers to a field outside the item
+            { name: 'url', widget: 'string', condition: { field: 'mode', eq: 'on' } },
+          ],
+        },
+      ],
+      values: {
+        _default: { mode: 'off', 'links.0.label': 'Home', 'links.0.url': '/home' },
+      },
+    });
+
+    const { container } = await renderFieldEditor(ListEditorComplex, {
+      fieldConfig: /** @type {any} */ (draft.fields[1]),
+      locale: '_default',
+      props: {},
+      draft,
+    });
+
+    await page
+      .elementLocator(/** @type {HTMLElement} */ (container.querySelector('.item')))
+      .getByRole('button', { name: 'Collapse' })
+      .click();
+
+    /**
+     * Get the item summary.
+     * @returns {string | undefined} Text.
+     */
+    const summary = () => container.querySelector('.item-body .summary')?.textContent?.trim();
+
+    await expect.poll(summary).toBe('Home');
+    draft.currentValues._default.mode = 'on';
+    await expect.poll(summary).toBe('Home /home');
+  });
+
   test('shows an expandable item per entry with the subfield editors', async () => {
     const { draft, container } = await renderEditor(authorsField, {
       'authors.0.name': 'Melvin',
@@ -1761,6 +1805,24 @@ describe('ListEditorComplex with a custom field type', () => {
       .toEqual(['photo: b/2.jpg', 'photo: a/1.jpg', 'photo: c/3.jpg']);
   });
 
+  test('doesn’t give the summary component an `onChange` prop', async () => {
+    const summary = vi.fn(PhotoSummary);
+
+    customFieldTypeRegistry.set('photo-picker', { control: PickerControl, summary });
+
+    try {
+      const { container } = await renderEditor(photosField, { 'photos.0': 'a/1.jpg' });
+
+      await expect.poll(() => getSummaries(container)).toEqual(['photo: a/1.jpg']);
+      expect(summary.mock.calls.at(-1)?.[0]).not.toHaveProperty('onChange');
+    } finally {
+      customFieldTypeRegistry.set('photo-picker', {
+        control: PickerControl,
+        summary: PhotoSummary,
+      });
+    }
+  });
+
   test('draws the summary text for a type without a summary component', async () => {
     const { container } = await renderEditor(
       { ...photosField, field: { name: 'photo', widget: 'plain-picker' } },
@@ -1927,5 +1989,144 @@ describe('ListEditorComplex clipboard', () => {
       'There’s no copied item to paste. To copy one, open an item’s ⋮ (List Item Options) menu and select Copy.',
     );
     expect(getStoredItems(draft, 'sections')).toEqual([]);
+  });
+});
+
+describe('ListEditorComplex with field groups', () => {
+  /**
+   * Make a group.
+   * @param {string} name Name.
+   * @returns {any} Group.
+   */
+  const group = (name) => ({ name, label: name, hidden: false, readonly: false });
+
+  /** @type {any} */
+  const peopleField = {
+    name: 'people',
+    widget: 'list',
+    label_singular: 'Person',
+    fields: [
+      { name: 'name', widget: 'string', _fieldGroup: 'Profile' },
+      { name: 'role', widget: 'string', required: true, _fieldGroup: 'Work' },
+    ],
+    _fieldGroups: [group('Profile'), group('Work')],
+  };
+
+  const values = {
+    'people.0.name': 'Melvin',
+    'people.0.role': 'Editor',
+    'people.1.name': 'Elsie',
+    'people.1.role': 'Writer',
+  };
+
+  beforeAll(async () => {
+    // The fields are looked up in the site configuration when validating
+    await initTestConfig({
+      collections: [{ name: 'posts', folder: 'content/posts', fields: [peopleField] }],
+    });
+  });
+
+  /**
+   * Get a list item.
+   * @param {number} position Position, from 1.
+   * @returns {import('vitest/browser').Locator} Item.
+   */
+  const item = (position) => page.getByRole('group', { name: new RegExp(`Item ${position} of`) });
+  /**
+   * Get the selected tab of an item.
+   * @param {number} position Position, from 1.
+   * @returns {import('vitest/browser').Locator} Tab.
+   */
+  const selectedTab = (position) => item(position).getByRole('tab', { selected: true });
+
+  test('keeps a selection per item, which follows the item when moved', async () => {
+    const { draft } = await renderEditor(peopleField, values);
+
+    await item(2).getByRole('tab', { name: 'Work' }).click();
+
+    const role = item(2).getByRole('group', { name: /role/ }).getByRole('textbox');
+
+    await expect.element(role).toHaveValue('Writer');
+    await role.fill('Author');
+    await expect.poll(() => getStoredItems(draft, 'people')[1].role).toBe('Author');
+    await expect.element(selectedTab(1)).toHaveTextContent('Profile');
+
+    await item(2).getByRole('button', { name: 'Move Up' }).click();
+    await expect.element(selectedTab(1)).toHaveTextContent('Work');
+    await expect.element(selectedTab(2)).toHaveTextContent('Profile');
+    expect(draft.fieldGroupSelections).toEqual({ 'people.0': { '': 'Work' } });
+  });
+
+  test('brings back the selection of a restored item, and starts a new one at the first', async () => {
+    const { draft } = await renderEditor(peopleField, values);
+
+    await item(1).getByRole('tab', { name: 'Work' }).click();
+    await item(1).getByRole('button', { name: 'Remove' }).click();
+    await expect.element(page.getByRole('button', { name: 'Restore' })).toBeInTheDocument();
+    expect(draft.fieldGroupSelections).toEqual({});
+    await page.getByRole('button', { name: 'Restore' }).click();
+    await expect.element(selectedTab(1)).toHaveTextContent('Work');
+
+    await page
+      .getByRole('button', { name: /Add\W+Person/ })
+      .first()
+      .click();
+    await expect.poll(() => getStoredItems(draft, 'people')).toHaveLength(3);
+    await expect.element(selectedTab(3)).toHaveTextContent('Profile');
+  });
+
+  test('starts a duplicated item at its first group, and doesn’t move the others', async () => {
+    await renderEditor(peopleField, values);
+
+    await item(2).getByRole('tab', { name: 'Work' }).click();
+    await item(1).getByRole('button', { name: 'List Item Options' }).click();
+    await page.getByRole('menuitem', { name: 'Duplicate' }).click();
+
+    await expect.element(selectedTab(2)).toHaveTextContent('Profile');
+    await expect.element(selectedTab(3)).toHaveTextContent('Work');
+  });
+
+  test('doesn’t make an item draggable from a tab', async () => {
+    await renderEditor(peopleField, values);
+
+    const tab = item(1).getByRole('tab', { name: 'Work' });
+
+    await tab.click();
+    await expect.element(item(1)).toHaveAttribute('draggable', 'false');
+  });
+
+  test('selects the group with an error in each item after a failed save', async () => {
+    const { draft } = await renderEditor(peopleField, { ...values, 'people.1.role': '' });
+
+    await expect.element(item(2).getByRole('tab', { name: 'Work' })).toBeInTheDocument();
+    await revealInvalidFields({ draft });
+    await expect.element(item(2).getByRole('tab', { name: /Work.+error/i })).toBeInTheDocument();
+    await expect.element(selectedTab(2)).toHaveTextContent('Work');
+    await expect.element(selectedTab(1)).toHaveTextContent('Profile');
+  });
+
+  test('uses the groups of the type of each item', async () => {
+    await renderEditor(
+      /** @type {any} */ ({
+        name: 'blocks',
+        widget: 'list',
+        types: [
+          {
+            name: 'hero',
+            fields: [
+              { name: 'heading', widget: 'string', _fieldGroup: 'Text' },
+              { name: 'image', widget: 'string', _fieldGroup: 'Media' },
+            ],
+            _fieldGroups: [group('Text'), group('Media')],
+          },
+          { name: 'quote', fields: [{ name: 'text', widget: 'text' }] },
+        ],
+      }),
+      { 'blocks.0.type': 'hero', 'blocks.1.type': 'quote' },
+    );
+
+    await expect.element(item(1).getByRole('tab', { name: 'Media' })).toBeInTheDocument();
+    await expect.element(item(2).getByRole('group', { name: /text/ })).toBeInTheDocument();
+    expect(item(2).getByRole('tab').elements()).toHaveLength(0);
   });
 });

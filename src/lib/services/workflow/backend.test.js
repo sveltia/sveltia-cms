@@ -33,6 +33,9 @@ describe('getLazyWorkflowService()', () => {
       'fetchUnchangedPaths',
       'publish',
       'discard',
+      'createBranch',
+      'openRequest',
+      'deleteBranch',
     ]);
     expect(loadChunk).not.toHaveBeenCalled();
 

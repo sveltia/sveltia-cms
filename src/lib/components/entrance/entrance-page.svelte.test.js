@@ -5,6 +5,8 @@ import { render } from 'vitest-browser-svelte';
 
 import { missingBrowserFeatures } from '$lib/services/app/browser-support';
 import { announcedPageStatus } from '$lib/services/app/navigation';
+import { switchToConfiguredBranch } from '$lib/services/backends/branch-list';
+import { branchSelection } from '$lib/services/backends/branch-selection';
 import { inAuthPopup } from '$lib/services/backends/git/shared/auth';
 import { cmsConfig, cmsConfigErrors, cmsConfigUnreachable } from '$lib/services/config';
 import { retryCmsConfig } from '$lib/services/config/init';
@@ -38,6 +40,7 @@ vi.mock('$lib/services/user/auth.svelte', async () => {
   };
 });
 
+vi.mock('$lib/services/backends/branch-list', () => ({ switchToConfiguredBranch: vi.fn() }));
 vi.mock('$lib/services/config/init', () => ({ retryCmsConfig: vi.fn() }));
 
 describe('EntrancePage', () => {
@@ -68,6 +71,36 @@ describe('EntrancePage', () => {
       .toBeVisible();
     await expect.element(page.getByText('Powered by \u2068Sveltia CMS\u2069')).toBeVisible();
     expect(announcedPageStatus.current).toBe('Welcome to \u2068Acme CMS\u2069');
+  });
+
+  test('fits a wide logo in a small screen', async () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="100"></svg>';
+
+    cmsConfig.current = /** @type {any} */ ({
+      ...cmsConfig.current,
+      logo: { src: `data:image/svg+xml,${encodeURIComponent(svg)}` },
+    });
+
+    const { innerWidth, innerHeight } = window;
+
+    await page.viewport(375, 667);
+
+    try {
+      await render(EntrancePage, {});
+
+      const logo = /** @type {HTMLImageElement} */ (document.querySelector('.logo'));
+
+      await expect.poll(() => logo.naturalWidth).toBe(1000);
+
+      const { left, right } = logo.getBoundingClientRect();
+
+      // The padding of the container is kept on both sides
+      expect(left).toBeGreaterThanOrEqual(32);
+      expect(right).toBeLessThanOrEqual(375 - 32);
+      expect(getComputedStyle(logo).objectFit).toBe('contain');
+    } finally {
+      await page.viewport(innerWidth, innerHeight);
+    }
   });
 
   test('asks the user to update an unsupported browser', async () => {
@@ -103,6 +136,27 @@ describe('EntrancePage', () => {
     expect(alert.element().querySelector('code')).toHaveTextContent('backend');
   });
 
+  test('offers a way back from a branch that can’t be loaded', async () => {
+    auth.signInError = { message: 'No such branch.', context: 'dataFetch' };
+    branchSelection.current = { branch: 'typo', overridden: true };
+    await render(EntrancePage, {});
+    await page.getByRole('button', { name: 'Back to the Default Branch' }).click();
+
+    expect(switchToConfiguredBranch).toHaveBeenCalledOnce();
+    branchSelection.current = { branch: undefined, overridden: false };
+  });
+
+  test('offers no way back when the branch is the usual one', async () => {
+    auth.signInError = { message: 'No such branch.', context: 'dataFetch' };
+    branchSelection.current = { branch: undefined, overridden: false };
+    await render(EntrancePage, {});
+
+    await expect.element(page.getByRole('alert')).toBeVisible();
+    expect(
+      page.getByRole('button', { name: 'Back to the Default Branch' }).elements(),
+    ).toHaveLength(0);
+  });
+
   test('reports the loading progress once signed in', async () => {
     user.account = /** @type {any} */ ({ backendName: 'github', login: 'octocat' });
     auth.unauthenticated = false;
@@ -112,6 +166,16 @@ describe('EntrancePage', () => {
 
     await expect.element(page.getByRole('alert')).toHaveTextContent('Loading Site Data…');
     await expect.element(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '42');
+  });
+
+  test('shows no progress until it’s known', async () => {
+    user.account = /** @type {any} */ ({ backendName: 'github', login: 'octocat' });
+    auth.unauthenticated = false;
+
+    await render(EntrancePage, {});
+
+    await expect.element(page.getByRole('alert')).toHaveTextContent('Loading Site Data…');
+    expect(page.getByRole('progressbar').elements()).toHaveLength(0);
   });
 
   test('reports a data loading error along with the sign-in options', async () => {

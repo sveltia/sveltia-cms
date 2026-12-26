@@ -55,6 +55,7 @@ const getPlaceholder = ({
     draft: /** @type {EntryDraft} */ ({
       collectionName: 'posts',
       collection,
+      fields,
       currentValues: /** @type {Record<string, FlattenedEntryContent>} */ ({ en, de }),
     }),
     fieldConfig,
@@ -116,6 +117,20 @@ describe('Test getFallbackPlaceholder()', () => {
     expect(getPlaceholder({ fieldConfig, en: { title: '$10 USD' } })).toBe('10');
     // Nothing is left to show
     expect(getPlaceholder({ fieldConfig, en: { title: '$ USD' } })).toBeUndefined();
+  });
+
+  test('returns nothing for a value hidden by its condition in the default locale', () => {
+    const fieldConfig = { ...titleField, condition: { field: 'kind', eq: 'article' } };
+    /** @type {Field[]} */
+    const fields = [{ name: 'kind', i18n: true }, fieldConfig];
+    const de = { kind: 'article' };
+
+    expect(
+      getPlaceholder({ fieldConfig, fields, en: { kind: 'link', title: 'Hello' }, de }),
+    ).toBeUndefined();
+    expect(
+      getPlaceholder({ fieldConfig, fields, en: { kind: 'article', title: 'Hello' }, de }),
+    ).toBe('Hello');
   });
 
   test('returns nothing without a draft', () => {

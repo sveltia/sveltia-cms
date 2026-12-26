@@ -9,6 +9,7 @@ import { getDefaultValues } from '$lib/services/contents/draft/defaults';
 import { getInitialExpanderState } from '$lib/services/contents/editor/fields';
 import { tagListItems } from '$lib/services/contents/fields/list/helpers';
 import { getValueSubFields, mapSubValues } from '$lib/services/contents/fields/list/subfields';
+import { isFieldUnsettable } from '$lib/services/contents/fields/unset';
 import { isFieldMirrored } from '$lib/services/contents/i18n/fields';
 import { getOrCreate } from '$lib/services/utils/cache';
 import { flattenKeys, unflattenKeys } from '$lib/services/utils/object';
@@ -175,6 +176,9 @@ export const getInitialListExpanderStates = ({
  * every locale with it.
  * @param {Field['i18n']} [args.i18n] `i18n` option that applies to the list, which the subfields
  * without one of their own go along with.
+ * @param {boolean} [args.allowUnset] Whether the optional subfields without a default value can be
+ * left out, with the `unset_optional_fields` output option. They can’t within a rich text editor
+ * component.
  * @returns {any} New item.
  */
 export const createListItem = ({
@@ -193,6 +197,7 @@ export const createListItem = ({
   defaultLocale,
   defaultItem,
   i18n,
+  allowUnset = true,
 }) => {
   const newItem = (() => {
     const context = { renewedValues, locale, defaultLocale };
@@ -227,6 +232,16 @@ export const createListItem = ({
         : subFields,
       locale,
       defaultLocale,
+      // A single subfield holds the item itself, which can’t be left out, unless it’s an object
+      // with a default value of its own, which makes the item
+      allowUnset:
+        allowUnset &&
+        !(
+          hasSingleSubField &&
+          field &&
+          !(field.widget === 'object' && field.default !== undefined) &&
+          isFieldUnsettable({ fieldConfig: field, keyPath: field.name, locale })
+        ),
     });
 
     if (isSharing) {

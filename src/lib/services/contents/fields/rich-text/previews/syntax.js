@@ -1,3 +1,5 @@
+import { findBlockBoundaries } from '$lib/services/contents/fields/rich-text/previews/inline-blocks';
+
 /**
  * @typedef {[start: number, end: number]} TextRange A range of a string, with an exclusive end.
  */
@@ -12,10 +14,6 @@ const FENCE_OPEN_REGEX = /^([ \t]*)(`{3,}|~{3,})(.*)$/;
  * Regex to match a run of backticks.
  */
 const BACKTICKS_REGEX = /`+/g;
-/**
- * Regex to match a blank line, which ends a paragraph and therefore a code span.
- */
-const BLANK_LINE_REGEX = /\n[ \t]*\n/;
 
 /**
  * Regex to match the start of an HTML block that ends at a blank line: a block-level tag, which can
@@ -89,6 +87,17 @@ export const isFenceClose = (line, { char, length }) => {
 };
 
 /**
+ * Check if the given line starts an HTML block that runs until a blank line.
+ * @param {string} line Line.
+ * @param {object} [options] Options.
+ * @param {boolean} [options.afterParagraph] Whether the line follows a paragraph line, which only a
+ * block-level tag can interrupt.
+ * @returns {boolean} Result.
+ */
+export const startsHTMLBlock = (line, { afterParagraph = false } = {}) =>
+  BLOCK_TAG_REGEX.test(line) || (!afterParagraph && LONE_TAG_REGEX.test(line));
+
+/**
  * Get the ranges of the fenced code blocks and code spans in the given Markdown, where any other
  * syntax is literal text. Indented code blocks are not detected, as an indented line can also be
  * the continuation of a list item.
@@ -114,7 +123,19 @@ export const getCodeRanges = (markdown) => {
   const addCodeSpans = (start, end) => {
     const text = markdown.slice(start, end);
     const runs = [...text.matchAll(BACKTICKS_REGEX)];
+
+    const boundaries = findBlockBoundaries(text, {
+      /**
+       * Check if a line starts an HTML block that can interrupt a paragraph.
+       * @param {string} line Line.
+       * @returns {boolean} Result.
+       */
+      startsHTML: (line) => startsHTMLBlock(line, { afterParagraph: true }),
+    });
+
     let cursor = 0;
+    /** Index of the first block boundary after the current run. */
+    let next = 0;
 
     runs.forEach(({ 0: run, index }, runIndex) => {
       // Skip a run within a code span found already, or one escaped with a backslash
@@ -122,10 +143,21 @@ export const getCodeRanges = (markdown) => {
         return;
       }
 
-      // A code span ends with the next run of the same length, within the same paragraph
-      const closing = runs.find((r, i) => i > runIndex && r[0].length === run.length);
+      while (next < boundaries.length && boundaries[next] <= index) {
+        next += 1;
+      }
 
-      if (closing && !BLANK_LINE_REGEX.test(text.slice(index, closing.index))) {
+      // A code span ends with the next run of the same length, within the same block
+      let closingIndex = runIndex + 1;
+
+      // Search from the run on, not from the first one, as a long value has many runs
+      while (closingIndex < runs.length && runs[closingIndex][0].length !== run.length) {
+        closingIndex += 1;
+      }
+
+      const closing = runs[closingIndex];
+
+      if (closing && !(boundaries[next] <= closing.index)) {
         cursor = closing.index + run.length;
         ranges.push([start + index, start + cursor]);
       }
@@ -179,15 +211,17 @@ export const isWithinRanges = (index, ranges) =>
   ranges.some(([start, end]) => index > start && index < end);
 
 /**
- * Check if the given line starts an HTML block that runs until a blank line.
- * @param {string} line Line.
- * @param {object} [options] Options.
- * @param {boolean} [options.afterParagraph] Whether the line follows a paragraph line, which only a
- * block-level tag can interrupt.
- * @returns {boolean} Result.
+ * Replace the text in the given ranges, keeping the lines, so it’s not taken for anything else.
+ * @param {string} value Value.
+ * @param {TextRange[]} ranges Ranges, sorted by position.
+ * @returns {string} Text of the same length.
  */
-export const startsHTMLBlock = (line, { afterParagraph = false } = {}) =>
-  BLOCK_TAG_REGEX.test(line) || (!afterParagraph && LONE_TAG_REGEX.test(line));
+export const maskRanges = (value, ranges) =>
+  ranges.reduceRight(
+    (text, [start, end]) =>
+      text.slice(0, start) + text.slice(start, end).replace(/[^\n]/g, 'x') + text.slice(end),
+    value,
+  );
 
 /**
  * Check if the line at the given index is within an HTML block that runs until a blank line, as one

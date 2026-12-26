@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
+import { getCollection } from '$lib/services/contents/collection';
 import { createMockEntry, initTestConfig } from '$lib/test/config';
 
 import UsedEntries from './used-entries.svelte';
@@ -51,6 +52,35 @@ describe('UsedEntries', () => {
 
     await links.nth(0).click();
     await expect.poll(() => window.location.hash).toBe('#/collections/posts/entries/hello');
+  });
+
+  test('lists the templates using the asset', async () => {
+    window.location.hash = '#/assets';
+
+    const collection = /** @type {any} */ (getCollection('posts'));
+    const template = /** @type {any} */ ({ id: 'news item', label: 'News' });
+
+    await render(UsedEntries, {
+      entries: [],
+      templates: [
+        { template, collection },
+        { template, collection: { ...collection, name: 'closed', create: false } },
+      ],
+    });
+
+    const links = page.getByRole('link');
+
+    await expect
+      .element(links)
+      .toHaveTextContent('\u2068Posts\u2069 › \u2068News\u2069 (template)');
+    // No entry can be created in the other collection, so it’s plain text
+    expect(links.elements()).toHaveLength(1);
+    expect(page.getByRole('paragraph').elements()).toHaveLength(2);
+
+    await links.click();
+    await expect
+      .poll(() => window.location.hash)
+      .toBe('#/collections/posts/new?_template=news%20item');
   });
 
   test('shows a loading message until the entries are known', async () => {

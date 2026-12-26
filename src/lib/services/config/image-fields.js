@@ -453,9 +453,17 @@ export const expandConfigImageFields = (cmsConfig) => {
 
   // The list has been cleared of anything but objects
   cmsConfig.collections?.forEach((/** @type {any} */ collection) => {
-    const { fields, thumbnail } = collection;
+    const { field_groups: groups, thumbnail } = collection;
 
-    if (Array.isArray(fields) && thumbnail) {
+    // The field groups are only merged into `fields` later on
+    const fields = [
+      collection.fields,
+      ...(Array.isArray(groups) ? groups.map((group) => group?.fields) : []),
+    ]
+      .filter((list) => Array.isArray(list))
+      .flat();
+
+    if (thumbnail) {
       collection.thumbnail = Array.isArray(thumbnail)
         ? thumbnail.map((keyPath) => resolveImageKeyPath(fields, keyPath, '*'))
         : resolveImageKeyPath(fields, thumbnail, '*');

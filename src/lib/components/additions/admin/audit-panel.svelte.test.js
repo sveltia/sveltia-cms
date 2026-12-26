@@ -80,6 +80,32 @@ describe('AuditPanel', () => {
     expect(fetchAuditEvents).toHaveBeenLastCalledWith({ before: 2 });
   });
 
+  test('waits for the end of a long list to come into view', async () => {
+    vi.mocked(fetchAuditEvents)
+      .mockResolvedValueOnce({ events: createEvents(200, 100), hasMore: true })
+      .mockResolvedValueOnce({ events: createEvents(100, 1), hasMore: false });
+
+    const { container } = await render(AuditPanel, { title: 'Audit Log' });
+
+    await expect.element(page.getByRole('cell', { name: 'user.update_101' })).toBeInTheDocument();
+
+    const sentinel = /** @type {HTMLElement} */ (container.querySelector('.sentinel'));
+
+    // An observer reports where the element is as soon as it starts, so by the time this one has,
+    // so has the panel’s, which was created earlier
+    await new Promise((resolve) => {
+      new IntersectionObserver((entries, observer) => {
+        observer.disconnect();
+        resolve(entries);
+      }).observe(sentinel);
+    });
+    expect(fetchAuditEvents).toHaveBeenCalledTimes(1);
+
+    sentinel.scrollIntoView({ behavior: 'instant' });
+    await expect.element(page.getByRole('cell', { name: 'user.update_100' })).toBeInTheDocument();
+    expect(fetchAuditEvents).toHaveBeenLastCalledWith({ before: 101 });
+  });
+
   test('leaves the target empty for an event without one', async () => {
     vi.mocked(fetchAuditEvents).mockResolvedValue({
       events: [{ ...createEvents(1, 1)[0], target: null, meta: null }],

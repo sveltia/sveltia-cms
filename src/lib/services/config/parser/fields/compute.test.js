@@ -55,8 +55,80 @@ describe('parseComputeFieldConfig', () => {
     expect(addMessage).not.toHaveBeenCalled();
   });
 
-  test('ignores the index tag and other bare tags, which never read a field', () => {
-    check('{{index}}-{{title}}-{{slug}}');
+  test('accepts the index tag, the general tags and the UUID tags', () => {
+    check('{{index}}-{{datetime}}-{{author-email}}-{{author-login}}-{{author-name}}', {
+      typedKeyPath: undefined,
+    });
+    check("{{uuid}}-{{uuid_short}}-{{uuid_shorter | default('{{author-name}}')}}", {
+      typedKeyPath: undefined,
+    });
+    expect(addMessage).not.toHaveBeenCalled();
+  });
+
+  test('suggests a field tag for a bare tag, once per tag', () => {
+    const context = check("{{title}}-{{title | upper}}-{{datetime | default('{{title}}')}}");
+
+    expect(addMessage).toHaveBeenCalledExactlyOnceWith({
+      type: 'warning',
+      strKey: 'unsupported_template_tag_suggestion',
+      values: {
+        widget: 'Compute',
+        option: 'value',
+        tag: '{{title}}',
+        suggestion: '{{fields.title}}',
+      },
+      context,
+      collectors,
+    });
+  });
+
+  test('suggests no field tag for a field the entry doesn’t have', () => {
+    check('{{slug}}');
+    check('{{title}}', { collection: undefined, componentName: 'my-component' });
+
+    expect(vi.mocked(addMessage).mock.calls.map(([{ strKey }]) => strKey)).toEqual([
+      'unsupported_template_tag',
+      'unsupported_template_tag',
+    ]);
+  });
+
+  test('suggests the date transformation for a date and time tag', () => {
+    check('{{year}}');
+
+    expect(addMessage).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        values: expect.objectContaining({ suggestion: "{{datetime | date('YYYY')}}" }),
+      }),
+    );
+  });
+
+  test('reports an unsupported tag nested in a transformation argument or an expression', () => {
+    check("{{fields.title | default('{{title}}')}}");
+    check('{{month}} + 1', {}, { value_type: 'int' });
+    expect(addMessage).toHaveBeenCalledTimes(2);
+  });
+
+  test('ignores an escaped tag', () => {
+    check('\\{{title}}');
+    expect(addMessage).not.toHaveBeenCalled();
+  });
+
+  test('reports the locale tag in a collection without i18n', () => {
+    const context = check("{{fields.title | default('{{locale}}')}}");
+
+    expect(addMessage).toHaveBeenCalledExactlyOnceWith({
+      strKey: 'compute_field_locale_without_i18n',
+      context,
+      collectors,
+    });
+  });
+
+  test('accepts the locale tag with i18n or in an editor component', () => {
+    check('{{locale}}', {
+      cmsConfig: { i18n: { locales: ['en', 'fr'] } },
+      collection: { name: 'posts', folder: 'content/posts', fields, i18n: true },
+    });
+    check('{{locale}}', { collection: undefined, componentName: 'my-component' });
     expect(addMessage).not.toHaveBeenCalled();
   });
 

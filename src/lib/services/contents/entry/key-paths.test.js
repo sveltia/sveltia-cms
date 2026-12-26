@@ -5,12 +5,16 @@ import {
   getAncestorKeyPaths,
   getContentByPrefix,
   getKeysByPrefix,
+  getListIndexKeys,
   getListItemKeyPaths,
   getListItemKeys,
+  getListValueKeys,
+  getParentKeyPath,
   getTopLevelKey,
   getWildcardKeyPathPattern,
   hasChildKeyPaths,
   hasKeyPath,
+  isInRemovedObject,
   isKeyPathWithin,
   ITEM_INDEX_SUFFIX_REGEX,
 } from '$lib/services/contents/entry/key-paths';
@@ -146,6 +150,32 @@ describe('getListItemKeys()', () => {
   });
 });
 
+describe('getListIndexKeys() and getListValueKeys()', () => {
+  const valueMap = {
+    'tags.0': 'a',
+    'batches.0.0': 'b',
+    'batches.0.1': 'c',
+    'batches.1': [],
+    'batches.2': 'd',
+    'batches.extra': 'e',
+  };
+
+  test('return the items of a list, whether they hold a value or only have some below', () => {
+    expect(getListIndexKeys(valueMap, 'batches')).toEqual(['batches.0', 'batches.1', 'batches.2']);
+    expect(getListIndexKeys(valueMap, 'tags')).toEqual(['tags.0']);
+    expect(getListIndexKeys(valueMap, 'other')).toEqual([]);
+  });
+
+  test('return the key paths of the values held by the items', () => {
+    expect(getListValueKeys(valueMap, 'batches')).toEqual([
+      'batches.0.0',
+      'batches.0.1',
+      'batches.2',
+    ]);
+    expect(getListValueKeys(valueMap, 'tags')).toEqual(['tags.0']);
+  });
+});
+
 describe('isKeyPathWithin()', () => {
   test('matches the root itself and its descendants', () => {
     expect(isKeyPathWithin('tag', 'tag')).toBe(true);
@@ -172,6 +202,19 @@ describe('getAncestorKeyPaths()', () => {
 
   test('returns nothing for a top-level key path', () => {
     expect(getAncestorKeyPaths('title')).toEqual([]);
+  });
+});
+
+describe('isInRemovedObject()', () => {
+  test('returns whether any ancestor is held as `null`', () => {
+    expect(isInRemovedObject({ seo: null }, 'seo.title')).toBe(true);
+    expect(isInRemovedObject({ 'seo.image': null }, 'seo.image.meta.alt')).toBe(true);
+  });
+
+  test('ignores the value at the key path itself and objects that are there', () => {
+    expect(isInRemovedObject({ seo: null }, 'seo')).toBe(false);
+    expect(isInRemovedObject({ 'seo.title': 'Title' }, 'seo.title')).toBe(false);
+    expect(isInRemovedObject({}, 'seo.title')).toBe(false);
   });
 });
 
@@ -284,6 +327,15 @@ describe('countObjectListItems()', () => {
     expect(countObjectListItems(valueMap, 'gallery')).toBe(3);
     expect(countObjectListItems(valueMap, 'items.0.gallery')).toBe(1);
     expect(countObjectListItems({ gallery: [] }, 'gallery')).toBe(0);
+  });
+});
+
+describe('getParentKeyPath()', () => {
+  test('returns the key path of the object or list holding a value', () => {
+    expect(getParentKeyPath('start.datetime')).toBe('start');
+    expect(getParentKeyPath('events.0.start')).toBe('events.0');
+    expect(getParentKeyPath('title')).toBe('');
+    expect(getParentKeyPath('')).toBe('');
   });
 });
 

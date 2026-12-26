@@ -14,6 +14,7 @@ import {
   getEntryDraftByElement,
   setEntryDraftRoot,
 } from '$lib/services/contents/draft/state.svelte';
+import { revealInvalidFields } from '$lib/services/contents/draft/validate/reveal';
 import { trackPendingFieldUpdate } from '$lib/services/contents/editor/pending';
 import { createMockAsset, createMockImageFile, initTestConfig, setAssets } from '$lib/test/config';
 import { createMockDraft } from '$lib/test/draft';
@@ -462,6 +463,137 @@ describe('EditorComponent', () => {
           __sc_component_name: 'card',
         });
       expect(component.getElement()).toBe(wrapper.querySelector('.component'));
+    });
+
+    describe('summary in block mode', () => {
+      /**
+       * Get the summary element of the block.
+       * @returns {HTMLElement | null} Element.
+       */
+      const getSummary = () => document.body.querySelector('.component .summary');
+
+      test('shows the summary while collapsed and describes the block with it', async () => {
+        await renderComponent({ collapsed: true, values: { title: 'Hello', url: '' } });
+
+        const group = page.getByRole('group', { name: 'Card' });
+
+        await expect.poll(() => getSummary()?.textContent?.trim()).toBe('Hello');
+        await expect
+          .element(group)
+          .toHaveAttribute('aria-describedby', /** @type {string} */ (getSummary()?.id));
+      });
+
+      test('falls back to the first string field without a template', async () => {
+        await renderComponent({
+          collapsed: true,
+          summary: undefined,
+          values: { title: 'First', url: 'https://example.com' },
+        });
+
+        await expect.poll(() => getSummary()?.textContent?.trim()).toBe('First');
+      });
+
+      test('is not shown while expanded or when empty', async () => {
+        const { wrapper } = await renderComponent({ values: { title: 'Hello', url: '' } });
+
+        await expect.element(page.getByRole('button', { name: 'Collapse' })).toBeVisible();
+        expect(wrapper.querySelector('.summary')).toBeNull();
+
+        await page.getByRole('button', { name: 'Collapse' }).click();
+        await expect.poll(() => getSummary()?.textContent?.trim()).toBe('Hello');
+
+        await page.getByRole('button', { name: 'Expand' }).click();
+        await expect.poll(() => getSummary()).toBeNull();
+        await expect
+          .element(page.getByRole('group', { name: 'Card' }))
+          .not.toHaveAttribute('aria-describedby');
+      });
+
+      test('resolves the summaries of Object and List fields within a component', async () => {
+        const color = {
+          name: 'color',
+          widget: 'select',
+          options: [{ label: 'Crimson', value: 'r' }],
+        };
+
+        const boxFields = [
+          {
+            name: 'meta',
+            widget: 'object',
+            collapsed: true,
+            summary: '{{color}}',
+            fields: [color],
+          },
+          {
+            name: 'items',
+            widget: 'list',
+            collapsed: true,
+            summary: '{{color.@value}} is {{color}}',
+            field: color,
+          },
+        ];
+
+        customComponentRegistry.set(
+          'box',
+          /** @type {any} */ ({ id: 'box', label: 'Box', fields: boxFields }),
+        );
+
+        try {
+          await renderComponent({
+            componentName: 'box',
+            label: 'Box',
+            fields: boxFields,
+            summary: undefined,
+            values: { meta: { color: 'r' }, items: ['r'] },
+          });
+
+          await expect.element(page.getByText('Crimson', { exact: true })).toBeVisible();
+          await expect.element(page.getByText('r is Crimson')).toBeVisible();
+        } finally {
+          customComponentRegistry.delete('box');
+        }
+      });
+
+      test('shows Select option labels in the summary, or the values when asked', async () => {
+        const statusFields = [
+          {
+            name: 'status',
+            label: 'Status',
+            widget: 'select',
+            options: [{ label: 'In progress', value: 'wip' }],
+          },
+        ];
+
+        customComponentRegistry.set(
+          'status',
+          /** @type {any} */ ({ id: 'status', label: 'Status', fields: statusFields }),
+        );
+
+        try {
+          await renderComponent({
+            componentName: 'status',
+            label: 'Task',
+            fields: statusFields,
+            summary: '{{status}} ({{status.@value}})',
+            collapsed: true,
+            values: { status: 'wip' },
+          });
+
+          await expect.element(page.getByText('In progress (wip)')).toBeVisible();
+        } finally {
+          customComponentRegistry.delete('status');
+        }
+      });
+
+      test('shows nothing when the collapsed block has no summary', async () => {
+        const { wrapper } = await renderComponent({
+          collapsed: true,
+          values: { title: '', url: '' },
+        });
+
+        await expect.element(page.getByRole('button', { name: 'Expand' })).toBeVisible();
+        expect(wrapper.querySelector('.summary')).toBeNull();
+      });
     });
 
     test('reconciles the values with the field definitions', async () => {
@@ -1235,22 +1367,258 @@ describe('EditorComponent', () => {
         await expect.poll(() => placeholder.element().querySelector('.preview')).toBeNull();
       });
 
-      test('is not shown in block mode', async () => {
+      test('is shown in the collapsed block in block mode', async () => {
         await renderComponent({
           ...iconProps,
           mode: 'block',
-          // Collapsed, so the Image field editor and its own preview aren’t rendered either
           collapsed: true,
-          values: { icon: '/static/uploads/photo.png', title: '' },
+          values: { icon: '/static/uploads/photo.png', title: 'Star' },
         });
 
         const group = page.getByRole('group', { name: 'Icon' });
 
-        await expect.element(group).toBeVisible();
-        // Wait for the draft, which the thumbnail is looked up with, to be resolved
+        await expect
+          .poll(
+            () =>
+              /** @type {HTMLImageElement | null} */ (group.element().querySelector('.summary img'))
+                ?.src,
+          )
+          .toMatch(/^blob:/);
+        await expect
+          .element(/** @type {HTMLElement} */ (group.element().querySelector('.summary')))
+          .toHaveTextContent('Star');
+      });
+
+      test('is replaced with nothing in the collapsed block if it fails to load', async () => {
+        await renderComponent({
+          ...iconProps,
+          mode: 'block',
+          collapsed: true,
+          values: { icon: 'data:image/png;base64,AAAA', title: '' },
+        });
+
+        const group = page.getByRole('group', { name: 'Icon' });
+
         await expect.poll(() => group.element().dataset.keyPathPrefix).toMatch(/^body:/);
-        expect(group.element().querySelector('.preview')).toBeNull();
+        await expect.poll(() => group.element().querySelector('.summary')).toBeNull();
       });
     });
+  });
+});
+
+describe('EditorComponent with field groups', () => {
+  /**
+   * Make a group.
+   * @param {string} name Name.
+   * @param {boolean} [hidden] Whether it’s hidden.
+   * @returns {any} Group.
+   */
+  const group = (name, hidden = false) => ({ name, label: name, hidden, readonly: false });
+
+  const groupedFields = [
+    { name: 'title', label: 'Title', widget: 'string', required: false, _fieldGroup: 'Main' },
+    { name: 'url', label: 'URL', widget: 'string', required: true, _fieldGroup: 'Link' },
+    {
+      name: 'secret',
+      label: 'Secret',
+      widget: 'string',
+      _fieldGroup: 'Hidden',
+      _fieldGroupHidden: true,
+    },
+  ];
+
+  const fieldGroups = [group('Main'), group('Link'), group('Hidden', true)];
+  const groupedProps = { componentName: 'grouped', fields: groupedFields, fieldGroups };
+
+  beforeAll(async () => {
+    customComponentRegistry.set(
+      'grouped',
+      /** @type {any} */ ({
+        id: 'grouped',
+        label: 'Card',
+        fields: groupedFields,
+        _fieldGroups: fieldGroups,
+      }),
+    );
+
+    await initTestConfig({
+      collections: [
+        {
+          name: 'posts',
+          label: 'Posts',
+          folder: 'content/posts',
+          fields: [{ name: 'body', widget: 'markdown' }],
+        },
+      ],
+    });
+  });
+
+  afterEach(() => {
+    wrappers.forEach((wrapper) => wrapper.remove());
+    wrappers.length = 0;
+  });
+
+  afterAll(() => {
+    customComponentRegistry.delete('grouped');
+  });
+
+  test('switches tabs in block mode, keeping the values, without the hidden fields', async () => {
+    const { draft } = await renderComponent({
+      ...groupedProps,
+      values: { title: 'Hello', url: 'https://example.com' },
+    });
+
+    const card = page.getByRole('group', { name: 'Card' });
+    const title = card.getByRole('textbox', { name: 'Title' });
+    const url = card.getByRole('textbox', { name: 'URL' });
+
+    await expect.element(title).toHaveValue('Hello');
+    expect(card.getByRole('tab').elements()).toHaveLength(2);
+    expect(card.getByRole('textbox', { name: 'Secret' }).elements()).toHaveLength(0);
+    await title.fill('Hi');
+    await card.getByRole('tab', { name: 'Link' }).click();
+    await expect.element(url).toHaveValue('https://example.com');
+    await url.fill('https://example.org');
+    await expect.poll(() => getStoredValues(draft).url).toBe('https://example.org');
+    await card.getByRole('tab', { name: 'Main' }).click();
+    await expect.element(title).toHaveValue('Hi');
+  });
+
+  test('operates the tabs with the keyboard without the outer editor getting the keys', async () => {
+    const { wrapper } = await renderComponent({ ...groupedProps, values: { title: 'Hello' } });
+    const card = page.getByRole('group', { name: 'Card' });
+    const onKeyDown = vi.fn();
+
+    // Where the rich text editor listens
+    wrapper.addEventListener('keydown', onKeyDown);
+    await expect.element(card.getByRole('tab', { name: 'Main' })).toBeInTheDocument();
+
+    /** @type {HTMLElement} */ (card.getByRole('tab', { name: 'Main' }).element()).focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await expect
+      .element(card.getByRole('tab', { name: 'Link' }))
+      .toHaveAttribute('aria-selected', 'true');
+    await userEvent.keyboard('{Home}');
+    await expect
+      .element(card.getByRole('tab', { name: 'Main' }))
+      .toHaveAttribute('aria-selected', 'true');
+    await userEvent.keyboard('{End}');
+    await expect
+      .element(card.getByRole('tab', { name: 'Link' }))
+      .toHaveAttribute('aria-selected', 'true');
+    await userEvent.keyboard('{ArrowLeft}{ArrowRight}');
+    /** @type {HTMLElement} */ (card.getByRole('tab', { name: 'Main' }).element()).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect
+      .element(card.getByRole('tab', { name: 'Main' }))
+      .toHaveAttribute('aria-selected', 'true');
+    /** @type {HTMLElement} */ (card.getByRole('tab', { name: 'Link' }).element()).focus();
+    await userEvent.keyboard(' ');
+    await expect
+      .element(card.getByRole('tab', { name: 'Link' }))
+      .toHaveAttribute('aria-selected', 'true');
+    await userEvent.keyboard('{Backspace}');
+    expect(onKeyDown).not.toHaveBeenCalled();
+    await expect.element(card).toBeInTheDocument();
+  });
+
+  test('shows the group with an error after a failed save', async () => {
+    // A newly inserted component, which starts with the default values
+    const { draft } = await renderComponent(groupedProps);
+    const card = page.getByRole('group', { name: 'Card' });
+
+    await expect.element(card.getByRole('tab', { name: 'Main' })).toBeInTheDocument();
+    await expect.poll(() => getStoredValues(draft).url).toBe('');
+    await revealInvalidFields({ draft });
+    await expect.element(card.getByRole('tab', { name: /Link.+error/i })).toBeInTheDocument();
+    await expect
+      .element(card.getByRole('tab', { name: /Link/ }))
+      .toHaveAttribute('aria-selected', 'true');
+    await expect.element(card.getByRole('textbox', { name: 'URL' })).toBeVisible();
+  });
+
+  test('switches to the invalid tab when the dialog is confirmed', async () => {
+    const { draft, onChange } = await renderComponent({ ...groupedProps, mode: 'dialog' });
+    const dialog = page.getByRole('dialog');
+
+    await expect.element(dialog.getByRole('tab', { name: 'Main' })).toBeInTheDocument();
+    await dialog.getByRole('textbox', { name: 'Title' }).fill('Hello');
+    await dialog.getByRole('button', { name: 'Insert' }).click();
+
+    await expect
+      .element(dialog.getByRole('tab', { name: /Link/ }))
+      .toHaveAttribute('aria-selected', 'true');
+    await dialog.getByRole('textbox', { name: 'URL' }).fill('https://example.com');
+    await expect.poll(() => getStoredValues(draft).url).toBe('https://example.com');
+    await dialog.getByRole('button', { name: 'Insert' }).click();
+    await vi.waitFor(() =>
+      expect(onChange).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'update',
+          detail: expect.objectContaining({ title: 'Hello', url: 'https://example.com' }),
+        }),
+      ),
+    );
+  });
+
+  test('marks and selects the tab of an invalid value when the dialog is confirmed', async () => {
+    await renderComponent({
+      ...groupedProps,
+      mode: 'dialog',
+      values: { title: 'Hello', url: undefined },
+    });
+    await page.getByRole('button', { name: 'Card' }).click();
+
+    const dialog = page.getByRole('dialog');
+
+    await expect.element(dialog.getByRole('tab', { name: 'Main' })).toBeInTheDocument();
+    await dialog.getByRole('button', { name: 'Update' }).click();
+
+    await expect
+      .element(dialog.getByRole('tab', { name: /Link.+error/i }))
+      .toHaveAttribute('aria-selected', 'true');
+    await expect.element(dialog).toBeVisible();
+  });
+
+  // A UUID field only gets its value when its editor is rendered
+  const uuidProps = {
+    ...groupedProps,
+    fields: [groupedFields[0], { name: 'uid', widget: 'uuid', _fieldGroup: 'Link' }],
+    values: { title: 'Hello' },
+  };
+
+  test('renders the fields of an unvisited tab in block mode', async () => {
+    const { draft } = await renderComponent(uuidProps);
+
+    await expect.poll(() => getStoredValues(draft).uid).toMatch(/^[\da-f-]{36}$/);
+    await expect
+      .element(page.getByRole('tab', { name: 'Main' }))
+      .toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('renders the fields of an unvisited tab in a dialog', async () => {
+    const { onChange } = await renderComponent({ ...uuidProps, mode: 'dialog' });
+
+    await page.getByRole('button', { name: 'Card' }).click();
+
+    const dialog = page.getByRole('dialog');
+
+    await expect.element(dialog.getByRole('tab', { name: 'Main' })).toBeInTheDocument();
+    await dialog.getByRole('button', { name: 'Update' }).click();
+    await expect.poll(() => onChange.mock.lastCall?.[0].detail.uid).toMatch(/^[\da-f-]{36}$/);
+  });
+
+  test('shows no tabs in inline mode, nor the hidden fields', async () => {
+    await renderComponent({
+      ...groupedProps,
+      mode: 'inline',
+      inline: true,
+      fields: [groupedFields[0], groupedFields[2]],
+      values: { title: 'Hello' },
+    });
+
+    await expect.element(page.getByRole('textbox').first()).toHaveValue('Hello');
+    expect(page.getByRole('textbox').elements()).toHaveLength(1);
+    expect(page.getByRole('tab').elements()).toHaveLength(0);
   });
 });

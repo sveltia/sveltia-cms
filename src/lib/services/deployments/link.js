@@ -1,3 +1,4 @@
+import { isBranchOverridden } from '$lib/services/backends/branch-selection';
 import { getEntryPreviewURL } from '$lib/services/contents/entry';
 
 /**
@@ -37,8 +38,8 @@ export const refineState = (state, liveness) => {
 
 /**
  * Resolve the preview link for one entry and locale, combining the site configuration with the
- * deployment stores. This is a pure function, so components can call it inside a `$derived` with
- * the store values passed in and stay reactive.
+ * deployment stores. Components can call it inside a `$derived` with the store values passed in and
+ * stay reactive; the only other state it reads is whether the CMS works on another branch.
  *
  * The liveness of the composed URL is deliberately not taken into account here. A liveness check is
  * made from an effect that watches this URL, and it writes its result to the `pageLiveness` store,
@@ -126,6 +127,24 @@ export const getEntryPreviewLink = ({
   }
 
   const deploy = prodSHA ? deployMap[prodSHA] : undefined;
+
+  // While working on another branch, the head isn’t what the live site serves, so the entry is
+  // only on the branch’s own preview, if the provider has one; the configured site URL would lead
+  // to a page without the change
+  if (isBranchOverridden()) {
+    const previewURL = deploy?.url ? compose(deploy.url, true) : undefined;
+
+    return deploy && previewURL
+      ? {
+          url: previewURL,
+          state: deploy.state,
+          isDeployPreview: true,
+          awaitingPreview: false,
+          pingable: true,
+        }
+      : undefined;
+  }
+
   // The configured site URL wins; the deployment’s own URL fills in when `site_url` is unset
   const url = compose() ?? compose(deploy?.url);
 

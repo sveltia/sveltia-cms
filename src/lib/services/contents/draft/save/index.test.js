@@ -2,17 +2,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { callEventHooks } from '$lib/services/api/events';
+import { UPDATE_TOAST_DEFAULT_STATE } from '$lib/services/app/update-toast';
 import { collectImagePropertyChanges } from '$lib/services/assets/data/image-properties';
+import { getAssetFoldersByPath } from '$lib/services/assets/folders';
+import { backend } from '$lib/services/backends';
 import { lockedBranch } from '$lib/services/backends/branch-access';
 import { skipCIConfigured } from '$lib/services/backends/git/shared/integration';
 import { checkForRemoteChanges } from '$lib/services/backends/refresh';
 import { saveChanges } from '$lib/services/backends/save';
 import { allEntries } from '$lib/services/contents';
 import { getCollection } from '$lib/services/contents/collection';
-import {
-  contentUpdatesToast,
-  UPDATE_TOAST_DEFAULT_STATE,
-} from '$lib/services/contents/collection/data';
+import { contentUpdatesToast } from '$lib/services/contents/collection/data';
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
 import { getOrderFieldKey } from '$lib/services/contents/collection/entries/reorder/config';
 import { getDraftAssetMetadataChanges } from '$lib/services/contents/draft/asset-metadata';
@@ -33,6 +33,7 @@ import { buildCascadeChanges } from '$lib/services/contents/entry/relations/casc
 import { getEntrySummary } from '$lib/services/contents/entry/summary';
 import { assignAutoNowValues } from '$lib/services/contents/fields/date-time/auto-now';
 import { assignAutoIncrementValues } from '$lib/services/contents/fields/number/auto-increment';
+import { getEntryFoldersByPath } from '$lib/services/contents/folders';
 import { setLastCommitPublishHint } from '$lib/services/deployments';
 import { NetworkError } from '$lib/services/utils/networking';
 import {
@@ -60,6 +61,14 @@ vi.mock('$lib/services/assets/data/image-properties', async (importOriginal) => 
   collectImagePropertyChanges: vi.fn(async () => ({ changes: [], savingEntries: [] })),
 }));
 vi.mock('$lib/services/backends');
+vi.mock('$lib/services/assets/folders', async (importOriginal) => ({
+  .../** @type {object} */ (await importOriginal()),
+  getAssetFoldersByPath: vi.fn(() => []),
+}));
+vi.mock('$lib/services/contents/folders', async (importOriginal) => ({
+  .../** @type {object} */ (await importOriginal()),
+  getEntryFoldersByPath: vi.fn(() => []),
+}));
 // The partial drafts here have no collection to read the field groups from
 vi.mock('$lib/services/contents/editor/field-groups.svelte');
 vi.mock('$lib/services/backends/git/shared/integration', async () => {
@@ -181,7 +190,7 @@ describe('draft/save/index', () => {
     vi.mocked(getUnpublishedEntryByDraft).mockReturnValue(undefined);
     unpublishedEntries.current = [];
 
-    vi.mocked(validateEntry).mockReturnValue(true);
+    vi.mocked(validateEntry).mockResolvedValue(true);
     vi.mocked(getSlugs).mockReturnValue({
       defaultLocaleSlug: 'test-post',
       canonicalSlug: undefined,
@@ -229,6 +238,10 @@ describe('draft/save/index', () => {
       expect(createSavingEntryData).toHaveBeenCalled();
       expect(saveChanges).toHaveBeenCalled();
       expect(result.slug).toBe('test-post');
+      // The commit message takes the field values of the saved entry
+      expect(vi.mocked(saveChanges).mock.calls[0][0].options.entry).toEqual(
+        expect.objectContaining({ slug: 'test-post' }),
+      );
     });
 
     it('should save through Editorial Workflow when enabled', async () => {
@@ -398,6 +411,106 @@ describe('draft/save/index', () => {
     });
 
     describe('direct publishing', () => {
+      const reviewed = { type: 'editorial_workflow', external_review: true };
+
+      beforeEach(() => {
+        vi.mocked(isWorkflowDraft).mockReturnValue(true);
+        vi.mocked(getEntryFoldersByPath).mockImplementation((path) => {
+          const collectionName = path.split('/')[0];
+
+          return ['posts', 'authors', 'tags'].includes(collectionName) ? [{ collectionName }] : [];
+        });
+        vi.mocked(getAssetFoldersByPath).mockImplementation(() => []);
+        vi.mocked(getCollection).mockImplementation((name) => ({
+          name,
+          label: name.toUpperCase(),
+          ...(name === 'authors' || name === 'tags' ? { publish_mode: reviewed } : {}),
+        }));
+      });
+
+      /**
+       * Have a rename rewrite the given files.
+       * @param {string[]} paths Paths.
+       */
+      const mockCascade = (paths) => {
+        vi.mocked(buildCascadeChanges).mockResolvedValueOnce({
+          changes: paths.map((path) => ({ action: 'update', path, data: '' })),
+          savingEntries: [],
+        });
+      };
+
+      /**
+       * Save and publish, expecting a refusal.
+       * @returns {Promise<string>} Message shown to the user.
+       */
+      const getRefusal = async () => {
+        const error = await saveEntry({ publish: true }).catch((ex) => ex);
+
+        expect(error.message).toBe('saving_failed');
+        expect(saveChanges).not.toHaveBeenCalled();
+        expect(saveWorkflowChanges).not.toHaveBeenCalled();
+        expect(deleteBackup).not.toHaveBeenCalled();
+
+        return error.cause.message;
+      };
+
+      it('should refuse to publish a rename rewriting a reviewed collection', async () => {
+        const spy = vi
+          .spyOn(backend, 'current', 'get')
+          .mockReturnValue({ repository: { label: 'GitHub' } });
+
+        mockCascade(['authors/jane.md']);
+        expect(await getRefusal()).toBe('workflow.publish_changes_reviewed_externally');
+        spy.mockRestore();
+
+        // The plain save still works, going to a pull request
+        vi.mocked(saveWorkflowChanges).mockResolvedValue({ savedEntries: [{}], savedAssets: [] });
+        mockCascade(['authors/jane.md']);
+        await saveEntry();
+
+        expect(saveWorkflowChanges).toHaveBeenCalled();
+      });
+
+      it('should refuse to publish an upload to a reviewed media folder', async () => {
+        vi.mocked(getAssetFoldersByPath).mockImplementation(() => [
+          { collectionName: 'authors', internalPath: 'static/authors' },
+        ]);
+        vi.mocked(createSavingEntryData).mockResolvedValueOnce({
+          savingEntry: { id: 'test-id', slug: 'test-post', locales: {} },
+          changes: [{ action: 'create', path: 'static/authors/a.png' }],
+          savingAssets: [],
+        });
+
+        expect(await getRefusal()).toBe('workflow.publish_changes_reviewed_externally');
+      });
+
+      it('should publish own assets and changes to unreviewed collections', async () => {
+        vi.mocked(getAssetFoldersByPath).mockImplementation((path) =>
+          path.startsWith('posts/')
+            ? [
+                { collectionName: 'posts', internalPath: 'posts', entryRelative: true },
+                { collectionName: 'authors', internalPath: 'posts' },
+              ]
+            : [],
+        );
+        vi.mocked(getEntryFoldersByPath).mockImplementation((path) =>
+          path.endsWith('.md') ? [{ collectionName: 'posts' }] : [],
+        );
+        mockCascade(['posts/test-post/a.png', 'posts/other.md']);
+
+        await saveEntry({ publish: true });
+
+        expect(saveChanges).toHaveBeenCalled();
+      });
+
+      it('should leave an ordinary save without workflow alone', async () => {
+        vi.mocked(isWorkflowDraft).mockReturnValue(false);
+        mockCascade(['authors/jane.md']);
+
+        await saveEntry();
+
+        expect(saveChanges).toHaveBeenCalled();
+      });
       it('should commit a draft without a pull request straight to the branch', async () => {
         vi.mocked(isWorkflowDraft).mockReturnValue(true);
         unpublishedEntries.current = [];
@@ -406,6 +519,106 @@ describe('draft/save/index', () => {
 
         expect(saveChanges).toHaveBeenCalled();
         expect(saveWorkflowChanges).not.toHaveBeenCalled();
+      });
+
+      /**
+       * Record the event hooks and commits in the order they happen.
+       * @returns {string[]} Calls, appended as they’re made.
+       */
+      const recordCalls = () => {
+        /** @type {string[]} */
+        const calls = [];
+
+        vi.mocked(callEventHooks).mockImplementation(async ({ type, entry }) => {
+          calls.push(`${type} ${entry.slug}`);
+        });
+        vi.mocked(saveChanges).mockImplementationOnce(async () => {
+          calls.push('commit');
+
+          return { savedEntries: [/** @type {any} */ ({})], savedAssets: [] };
+        });
+
+        return calls;
+      };
+
+      /**
+       * Add an entry created from a Relation field to the draft.
+       */
+      const addPendingEntry = () => {
+        vi.mocked(getOrderFieldKey).mockReturnValue(undefined);
+        mockDraft.currentValues = { en: { title: 'Test Post', 'tags.0': 'svelte' } };
+        mockDraft.pendingEntries = [
+          {
+            collectionName: 'tags',
+            entry: { id: 'id-svelte', slug: 'svelte', subPath: 'svelte', locales: {} },
+            changes: [],
+            savingAssets: [],
+            values: ['svelte'],
+          },
+        ];
+        // The pending entry is in a collection that can be published directly
+        vi.mocked(getCollection).mockImplementation((name) => ({ name, _type: 'entry' }));
+      };
+
+      it('should call the publish event hooks around a direct publish', async () => {
+        const calls = recordCalls();
+
+        addPendingEntry();
+        await saveEntry({ publish: true });
+
+        // The `preSave` and `prePublish` hooks of the entry itself are called by the mocked
+        // `createSavingEntryData()`
+        expect(createSavingEntryData).toHaveBeenCalledWith(
+          expect.objectContaining({ directPublish: true }),
+        );
+        expect(calls).toEqual([
+          'preSave svelte',
+          'prePublish svelte',
+          'commit',
+          'postSave test-post',
+          'postSave svelte',
+          'postPublish test-post',
+          'postPublish svelte',
+        ]);
+        expect(callEventHooks).toHaveBeenCalledWith(
+          expect.objectContaining({ type: 'postPublish', isNew: true }),
+        );
+      });
+
+      it.each([false, true])(
+        'should not call the publish event hooks for a plain save (workflow: %s)',
+        async (useWorkflow) => {
+          vi.mocked(isWorkflowDraft).mockReturnValue(useWorkflow);
+          vi.mocked(saveWorkflowChanges).mockResolvedValue({
+            savedEntries: [/** @type {any} */ ({})],
+            savedAssets: [],
+          });
+          addPendingEntry();
+
+          await saveEntry();
+
+          expect(createSavingEntryData).toHaveBeenCalledWith(
+            expect.objectContaining({ directPublish: false }),
+          );
+          expect(vi.mocked(callEventHooks).mock.calls.map(([{ type }]) => type)).toEqual([
+            'preSave',
+            'postSave',
+            'postSave',
+          ]);
+        },
+      );
+
+      it('should not commit when a pending entry’s prePublish hook throws', async () => {
+        addPendingEntry();
+        vi.mocked(callEventHooks).mockImplementation(async ({ type }) => {
+          if (type === 'prePublish') {
+            throw new Error('nope');
+          }
+        });
+
+        await expect(saveEntry({ publish: true })).rejects.toThrow('saving_failed');
+        expect(saveChanges).not.toHaveBeenCalled();
+        expect(deleteBackup).not.toHaveBeenCalled();
       });
 
       it('should save a draft with a pull request to it, for the caller to merge', async () => {
@@ -428,6 +641,13 @@ describe('draft/save/index', () => {
 
         expect(saveWorkflowChanges).toHaveBeenCalled();
         expect(saveChanges).not.toHaveBeenCalled();
+        // Merging the pull request calls the publish event hooks
+        expect(createSavingEntryData).toHaveBeenCalledWith(
+          expect.objectContaining({ directPublish: false }),
+        );
+        expect(callEventHooks).not.toHaveBeenCalledWith(
+          expect.objectContaining({ type: 'postPublish' }),
+        );
       });
     });
 
@@ -438,7 +658,7 @@ describe('draft/save/index', () => {
       vi.mocked(awaitPendingFieldUpdates).mockImplementation(async () => {
         order.push('await');
       });
-      vi.mocked(validateEntry).mockImplementation(() => {
+      vi.mocked(validateEntry).mockImplementation(async () => {
         order.push('validate');
 
         return true;
@@ -450,7 +670,7 @@ describe('draft/save/index', () => {
     });
 
     it('should throw validation error when entry is invalid', async () => {
-      vi.mocked(validateEntry).mockReturnValue(false);
+      vi.mocked(validateEntry).mockResolvedValue(false);
 
       await expect(saveEntry()).rejects.toThrow('validation_failed');
       expect(expandInvalidFields).toHaveBeenCalledWith({ draft: mockDraft });
@@ -531,7 +751,7 @@ describe('draft/save/index', () => {
 
       // A Compute field referring to an auto-increment number or an `auto_now` date is saved with
       // the value just assigned rather than the one from before
-      expect(updateComputedValues).toHaveBeenCalledWith(mockDraft);
+      expect(updateComputedValues).toHaveBeenCalledWith(mockDraft, { saving: true });
       expect(order).toEqual(['autoIncrement', 'autoNow', 'compute', 'changes']);
     });
 

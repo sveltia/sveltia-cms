@@ -1,3 +1,4 @@
+import { getBaseBranch } from '$lib/services/backends/branch-selection';
 import { fetchAllPages } from '$lib/services/backends/git/gitea/api';
 import { getWorkflowRepository } from '$lib/services/backends/git/gitea/fork';
 import {
@@ -20,13 +21,14 @@ import {
   pruneForkBranches,
   toForkBranchEntry,
   updateForkStatusWith,
-} from '$lib/services/backends/git/shared/fork';
+} from '$lib/services/backends/git/shared/fork-requests';
 import {
   getPullRequestPath,
   getRepositoryPath,
   isSameRepository,
 } from '$lib/services/backends/git/shared/repository';
 import { applyForkPullRequestStatus } from '$lib/services/backends/git/shared/workflow';
+import { skipsFiles } from '$lib/services/backends/git/shared/workflow-reads';
 import { user } from '$lib/services/user/account.svelte';
 import { awaitLater, runConcurrently } from '$lib/services/utils/scheduling';
 import { encodePathSegments } from '$lib/services/utils/url';
@@ -79,7 +81,7 @@ export const isForkPullRequest = (item) => {
   return (
     !!fork &&
     isSameRepository(item.head?.repo?.full_name, fork) &&
-    item.base?.ref === repository.branch &&
+    item.base?.ref === getBaseBranch(repository) &&
     userId !== undefined &&
     item.user?.id === userId
   );
@@ -181,7 +183,7 @@ export const parseForkBranch = (node, pullRequest) => {
  * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoCompareDiff
  */
 export const fetchForkBranchFileList = async (pullRequest) => {
-  const base = encodePathSegments(/** @type {string} */ (repository.branch));
+  const base = encodePathSegments(/** @type {string} */ (getBaseBranch(repository)));
   const head = encodePathSegments(pullRequest.headSHA ?? pullRequest.branch);
 
   const { commits = [] } = /** @type {{ commits?: Record<string, any>[] }} */ (
@@ -255,7 +257,10 @@ export const fetchForkPullRequests = async () => {
       await fetchForkBranchFileList(pullRequest);
     }
 
-    await fetchPullRequestFileContents(pullRequest);
+    // The contents also tell which files have been deleted, so a set’s are read while it’s open
+    if (!skipsFiles(pullRequest)) {
+      await fetchPullRequestFileContents(pullRequest);
+    }
   });
 
   // A branch that no longer differs from the configured branch holds nothing to publish. That’s
@@ -316,7 +321,7 @@ const fetchOpenForkPullRequest = (branch) =>
     branch,
     (item) =>
       isSameRepository(item.head?.repo?.full_name, getWorkflowRepository()) &&
-      item.base?.ref === repository.branch,
+      item.base?.ref === getBaseBranch(repository),
   );
 
 /**

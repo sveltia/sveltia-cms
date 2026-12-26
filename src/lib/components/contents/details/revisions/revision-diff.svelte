@@ -13,7 +13,7 @@
     getRawDiffRows,
     hasChanges as hasValueChanges,
   } from '$lib/services/contents/entry/revisions/view';
-  import { getLocaleLabel } from '$lib/services/contents/i18n';
+  import { getLocaleName } from '$lib/services/contents/i18n';
 
   /**
    * @import { EntryDraft } from '$lib/types/private';
@@ -50,17 +50,16 @@
   <p class="message">{_('entry_sidebar.revisions.no_changes')}</p>
 {/if}
 {#each localeDiffs as { locale, values, others } (locale)}
-  {const lang = $derived(locale === '_default' ? undefined : locale)}
   {#if multipleLocales && (values.length || others.length)}
-    <h3 class="locale">{getLocaleLabel(locale) ?? locale}</h3>
+    <h3 class="locale">{getLocaleName(locale)}</h3>
   {/if}
   {#each values as { keyPath, labels, rows, media } (keyPath)}
-    <ValueDiff label={labels.join(' › ')} {rows} {media} {lang} />
+    <ValueDiff label={labels.join(' › ')} {rows} {media} {locale} />
   {/each}
   {#if others.length}
     <h3 class="others">{_('entry_sidebar.revisions.other_fields')}</h3>
     {#each others as { keyPath, labels, rows } (keyPath)}
-      <ValueDiff label={labels.join('.')} {rows} {lang} />
+      <ValueDiff label={labels.join('.')} {rows} {locale} />
     {/each}
   {/if}
 {/each}

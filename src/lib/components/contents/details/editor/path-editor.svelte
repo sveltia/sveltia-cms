@@ -2,6 +2,7 @@
   import { _ } from '@sveltia/i18n';
   import { Button, Dialog, Icon, Popup, TextInput, Tree } from '@sveltia/ui';
   import { stripSlashes } from '@sveltia/utils/string';
+  import { untrack } from 'svelte';
 
   import FieldEditorGroup from '$lib/components/contents/details/editor/field-editor-group.svelte';
   import ParentFolderTreeItem from '$lib/components/contents/details/editor/parent-folder-tree-item.svelte';
@@ -22,13 +23,14 @@
     getMovableFolderName,
     getParentFolderPickerTree,
   } from '$lib/services/contents/collection/nested/tree';
+  import { getMoveDestination } from '$lib/services/contents/draft/save/entry-path';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { getPathValidationMessages } from '$lib/services/contents/draft/validate/messages';
   import { createPath } from '$lib/services/utils/file';
 
   /**
    * @import { NestedTreeNode } from '$lib/services/contents/collection/nested/tree';
-   * @import { InternalCollection, InternalLocaleCode } from '$lib/types/private';
+   * @import { EntryDraft, InternalCollection, InternalLocaleCode } from '$lib/types/private';
    */
 
   /**
@@ -110,6 +112,22 @@
    */
   let newFolderPaths = $state([]);
 
+  /**
+   * Get the folder that will hold the entry’s own folder if the given one is picked, which has the
+   * folders the collection’s `path` option needs.
+   * @param {string} path Folder path.
+   * @returns {string} Folder path.
+   */
+  const getDestination = (path) =>
+    ownFolderName
+      ? getMoveDestination({
+          // Only an open draft has a folder to move
+          draft: /** @type {EntryDraft} */ (entryDraft.current),
+          dirPath: path,
+          ownFolderName,
+        })
+      : path;
+
   const rootNode = $derived.by(() => {
     /* v8 ignore next 3 -- only read once the collection’s path configuration is known */
     if (!collection) {
@@ -124,7 +142,9 @@
       // filed under it until it’s published. A pending move is reflected the same way, so the tree
       // shows the folders as they’ll be once the drafts land
       entries: getAllEntries(collection),
-      newFolderPaths,
+      // The folders added to the picked one may hold no other entry yet
+      newFolderPaths: ownFolderName ? [...newFolderPaths, selectedPath] : newFolderPaths,
+      getDestination,
       // An entry can’t be filed within itself
       excludePath: ownFolderName
         ? getEntryDirPath(/** @type {string} */ (entryDraft.current?.originalEntry?.subPath))
@@ -153,6 +173,12 @@
   /** @type {HTMLButtonElement | undefined} */
   let buttonElement = $state();
   let popupOpen = $state(false);
+  /**
+   * Number of times the picker has been opened. The tree is made again each time, because it marks
+   * the clicked folder as selected, which isn’t where the entry goes if folders are added to it,
+   * and the popup keeps its content if reopened while closing.
+   */
+  let openCount = $state(0);
   /** Names of the folders already in the folder the new one would be created in. */
   const takenFolderNames = $derived(getChildFolderNames(selectedNode));
 
@@ -169,13 +195,28 @@
 
   /**
    * File the entry in the given folder. An entry that owns a folder keeps its name and takes
-   * everything below it along.
+   * everything below it along, and gets the folders the `path` option needs, if the given folder
+   * lacks them.
    * @param {string} path Chosen folder path.
    */
   const selectPath = (path) => {
     /* v8 ignore next 3 -- the picker is only offered while the draft is there */
     if (entryDraft.current) {
-      entryDraft.current.currentPath = ownFolderName ? createPath([path, ownFolderName]) : path;
+      entryDraft.current.currentPath = ownFolderName
+        ? createPath([getDestination(path), ownFolderName])
+        : path;
+    }
+  };
+
+  /**
+   * Take the selected folder as picked by hand, so it’s used as is, and close the picker. Called
+   * for every choice, even that of the preselected folder, which leaves the selection as it was, so
+   * {@link selectPath} isn’t called.
+   */
+  const confirmPath = () => {
+    /* v8 ignore next 3 -- the picker is only offered while the draft is there */
+    if (entryDraft.current) {
+      entryDraft.current.pathPicked = true;
     }
 
     // The popup closes itself for a menu item or an option, so a tree has to say when it’s done
@@ -215,16 +256,33 @@
         {/snippet}
         <span role="none" class="label">{selectedLabel}</span>
       </Button>
-      <Popup bind:open={popupOpen} anchor={buttonElement} position="bottom-left">
+      <Popup
+        bind:open={
+          () => popupOpen,
+          (value) => {
+            // The popup writes this in an effect, which mustn’t depend on the state read here, or
+            // it would run again and undo the closing once a folder is picked
+            untrack(() => {
+              openCount += Number(value && !popupOpen);
+            });
+            popupOpen = value;
+          }
+        }
+        anchor={buttonElement}
+        position="bottom-left"
+      >
         <!-- Choosing a folder closes the popup, so it has to be a deliberate action rather than
         something that happens while arrowing through the tree -->
-        <Tree
-          ariaLabel={_('entry_parent_folder')}
-          class="parent-folder-tree"
-          selectionFollowsFocus={false}
-        >
-          <ParentFolderTreeItem node={rootNode} {selectedPath} onSelectPath={selectPath} />
-        </Tree>
+        {#key openCount}
+          <Tree
+            ariaLabel={_('entry_parent_folder')}
+            class="parent-folder-tree"
+            selectionFollowsFocus={false}
+            onChange={confirmPath}
+          >
+            <ParentFolderTreeItem node={rootNode} {selectedPath} onSelectPath={selectPath} />
+          </Tree>
+        {/key}
       </Popup>
       {#if canCreateFolder}
         <!-- A folder that holds no entry can’t be in the tree, so it has to be created here. It
@@ -258,6 +316,7 @@
 
       newFolderPaths = [...newFolderPaths, path];
       selectPath(path);
+      confirmPath();
     }}
   >
     <div role="none" class="new-parent-folder">
@@ -344,6 +403,23 @@
         height: var(--sui-textbox-height);
         white-space: nowrap;
       }
+    }
+  }
+
+  /* A disabled element dims everything in it and turns its pointer events off, but a folder that
+  can’t be picked can still hold ones that can, so only its own row is meant to be disabled */
+
+  :global(.parent-folder-tree [role='treeitem'][aria-disabled='true']) {
+    filter: none;
+
+    & > :global(.row) {
+      filter: grayscale(1) opacity(var(--sui-opacity-disabled));
+    }
+
+    & :global([role='treeitem']:not([aria-disabled='true']) > .row),
+    & :global([role='treeitem']:not([aria-disabled='true']) > .row *) {
+      cursor: pointer;
+      pointer-events: auto;
     }
   }
 

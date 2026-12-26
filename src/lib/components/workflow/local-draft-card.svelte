@@ -8,6 +8,7 @@
   import { Button, Icon } from '@sveltia/ui';
 
   import LocalDraftBadge from '$lib/components/contents/list/local-draft-badge.svelte';
+  import CardLayout from '$lib/components/workflow/card-layout.svelte';
   import { getCollection, getCollectionLabel } from '$lib/services/contents/collection';
   import { openLocalDraft } from '$lib/services/contents/draft/local-drafts';
   import { formatMonthDay } from '$lib/services/utils/date';
@@ -41,7 +42,7 @@
   /* v8 ignore stop */
 </script>
 
-<div role="listitem" class="card">
+<CardLayout>
   <button
     type="button"
     class="summary"
@@ -53,11 +54,11 @@
     <span role="none" class="collection"><bdi>{collectionLabel}</bdi></span>
     <span role="none" class="title"><bdi>{draft.title}</bdi></span>
   </button>
-  <footer role="none">
-    <div role="none" class="meta">
-      <span role="none">{formatMonthDay(draft.timestamp, appLocale.current)}</span>
-      <LocalDraftBadge timestamp={draft.timestamp} />
-    </div>
+  {#snippet meta()}
+    <span role="none">{formatMonthDay(draft.timestamp, appLocale.current)}</span>
+    <LocalDraftBadge timestamp={draft.timestamp} />
+  {/snippet}
+  {#snippet footerEnd()}
     <Button
       variant="ghost"
       size="small"
@@ -71,20 +72,10 @@
         <Icon name="delete" />
       {/snippet}
     </Button>
-  </footer>
-</div>
+  {/snippet}
+</CardLayout>
 
 <style>
-  .card {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    border: 1px solid var(--sui-color-border-secondary);
-    border-radius: var(--sui-control-md-border-radius);
-    padding: 8px 12px;
-    background-color: var(--sui-color-background);
-  }
-
   .summary {
     display: flex;
     flex-direction: column;
@@ -98,8 +89,7 @@
     cursor: pointer;
   }
 
-  .collection,
-  .meta {
+  .collection {
     color: var(--sui-color-text-secondary);
     font-size: var(--sui-font-size-sm);
   }
@@ -108,18 +98,5 @@
     font-size: var(--sui-font-size-md);
     line-height: 1.4;
     overflow-wrap: anywhere;
-  }
-
-  footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-
-  .meta {
-    display: flex;
-    align-items: center;
-    gap: 6px;
   }
 </style>

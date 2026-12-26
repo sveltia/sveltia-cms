@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { createRawSnippet } from 'svelte';
 import { describe, expect, test, vi } from 'vitest';
+import { page } from 'vitest/browser';
 
 import { createMockDraft, renderWithDraft } from '$lib/test/draft';
 
@@ -60,6 +61,53 @@ describe('EntryPreviewIframe', () => {
     expect(
       [...doc.querySelectorAll('link[rel="stylesheet"]')].map((el) => el.getAttribute('href')),
     ).toEqual(['https://example.com/a.css', 'https://example.com/b.css']);
+  });
+
+  test('adds the styles for the field previews, but not for a React component', async () => {
+    const styleURLs = ['https://example.com/a.css'];
+
+    const { container } = await renderWithDraft(EntryPreviewIframe, {
+      draft: createMockDraft(),
+      props: { locale: 'en', styleURLs, children },
+    });
+
+    /**
+     * Get a color token in the frame.
+     * @param {HTMLElement} root Element holding the frame.
+     * @returns {string} Value.
+     */
+    const getToken = (root) => {
+      const doc = /** @type {Document} */ (getDocument(root));
+      const { defaultView } = /** @type {{ defaultView: Window }} */ (doc);
+
+      return defaultView
+        .getComputedStyle(doc.documentElement)
+        .getPropertyValue('--sui-color-text-secondary');
+    };
+
+    await expect
+      .poll(() => getDocument(container)?.querySelector('.preview-content')?.textContent)
+      .toBe('Hello');
+    expect(getToken(container)).toContain('currentColor');
+
+    const { container: templateContainer } = await renderWithDraft(EntryPreviewIframe, {
+      draft: createMockDraft(),
+      props: {
+        locale: 'en',
+        styleURLs,
+        /**
+         * A component.
+         * @returns {any} React element.
+         */
+        reactComponent: () => createElement('p', { className: 'greeting' }, 'Hello'),
+        reactProps: {},
+      },
+    });
+
+    await expect
+      .poll(() => getDocument(templateContainer)?.querySelector('.greeting')?.textContent)
+      .toBe('Hello');
+    expect(getToken(templateContainer)).toBe('');
   });
 
   test('reports the frame once its content has been mounted', async () => {
@@ -190,6 +238,24 @@ describe('EntryPreviewIframe', () => {
     await expect
       .poll(() => getDocument(container)?.querySelector('.greeting')?.textContent)
       .toBe('Hello, Elsie ()');
+  });
+
+  test('marks the draft as interacted once the user does something in the frame', async () => {
+    const draft = createMockDraft();
+
+    const { container } = await renderWithDraft(EntryPreviewIframe, {
+      draft,
+      props: { locale: 'fr', styleURLs: [], children },
+    });
+
+    await expect.poll(() => getDocument(container)?.querySelector('.preview-content')).toBeTruthy();
+
+    // An event made by a script doesn’t count
+    getDocument(container)?.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    expect(draft.interacted).toBe(false);
+
+    await page.frameLocator(page.getByTitle('Content Preview')).getByText('Hello').click();
+    expect(draft.interacted).toBe(true);
   });
 
   test('highlights the Edit Pane field of an element marked in a React component', async () => {

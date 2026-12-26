@@ -176,8 +176,10 @@ test.describe('draft backup', () => {
         (await indexedDB.databases()).map(async ({ name }) => {
           /** @type {IDBDatabase} */
           const db = await getResult(indexedDB.open(/** @type {string} */ (name)));
+          // Each user has a store of their own
+          const storeName = [...db.objectStoreNames].find((n) => n.startsWith('draft-backups:'));
 
-          if (!db.objectStoreNames.contains('draft-backups')) {
+          if (!storeName) {
             db.close();
 
             return [];
@@ -185,7 +187,7 @@ test.describe('draft backup', () => {
 
           /** @type {{ collectionName: string, slug: string }[]} */
           const backups = await getResult(
-            db.transaction('draft-backups').objectStore('draft-backups').getAll(),
+            db.transaction(storeName).objectStore(storeName).getAll(),
           );
 
           db.close();

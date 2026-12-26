@@ -393,7 +393,9 @@ describe('Test checkViewOptions()', () => {
     check({ fields, view_filters: [{ label: 'Titled', field: 'title', pattern: '.' }] });
     check({
       fields,
-      view_filters: { filters: [{ name: 'titled', field: 'title', pattern: '.' }] },
+      view_filters: {
+        filters: [{ name: 'titled', label: 'Titled', field: 'title', pattern: '.' }],
+      },
     });
 
     expect(mockAddMessage).not.toHaveBeenCalled();
@@ -423,15 +425,16 @@ describe('Test checkViewOptions()', () => {
     expect(mockAddMessage).not.toHaveBeenCalled();
   });
 
-  it('should report a view filter without a pattern or comparison option', () => {
+  it('should report a fixed filter without a label', () => {
     check({
       fields,
       // A group without a pattern groups the entries by the field value
-      view_groups: [{ label: 'Title', field: 'title' }],
+      view_groups: [{ field: 'title' }],
       view_filters: [
-        { label: 'Titled', field: 'title' },
-        { label: 'Upcoming', field: 'title', gte: '{{today}}' },
-        { label: 'Empty', field: 'title', eq: undefined },
+        { field: 'title', pattern: '.' },
+        { field: 'title' },
+        { field: 'title', gte: '{{today}}' },
+        { label: '', field: 'title', pattern: true },
         'invalid',
       ],
     });
@@ -439,14 +442,121 @@ describe('Test checkViewOptions()', () => {
     expect(mockAddMessage).toHaveBeenCalledTimes(2);
     expect(mockAddMessage).toHaveBeenCalledWith(
       expect.objectContaining({
-        strKey: 'invalid_view_filter_no_condition',
+        strKey: 'missing_view_filter_label',
         values: { count: '1' },
       }),
     );
     expect(mockAddMessage).toHaveBeenCalledWith(
       expect.objectContaining({
-        strKey: 'invalid_view_filter_no_condition',
+        strKey: 'missing_view_filter_label',
         values: { count: '3' },
+      }),
+    );
+  });
+
+  it('should accept a value filter for a supported field', () => {
+    const valueFields = [
+      { name: 'title' },
+      { name: 'featured', widget: 'boolean' },
+      { name: 'author', widget: 'relation', collection: 'authors' },
+      { name: 'category', widget: 'select', options: ['a'] },
+      { name: 'tags', widget: 'list' },
+      { name: 'meta', widget: 'object', fields: [{ name: 'kind', widget: 'string' }] },
+    ];
+
+    const filters = ['title', 'featured', 'author', 'category', 'tags', 'meta.kind'].map(
+      (field) => ({ field }),
+    );
+
+    check({ fields: valueFields, view_filters: filters });
+    check({
+      fields: valueFields,
+      view_filters: {
+        filters: filters.map((filter) => ({ ...filter, name: filter.field.replace('.', '_') })),
+      },
+    });
+
+    expect(mockAddMessage).not.toHaveBeenCalled();
+  });
+
+  it('should report a value filter for an unsupported field', () => {
+    check({
+      fields,
+      view_filters: [{ field: 'author' }, { field: 'images' }, { field: 'thumbnail' }],
+    });
+
+    expect(mockAddMessage.mock.calls.map(([{ strKey, values }]) => [strKey, values])).toEqual([
+      ['unsupported_view_filter_field', { name: 'author' }],
+      ['unsupported_view_filter_field', { name: 'images' }],
+      ['unsupported_view_filter_field', { name: 'thumbnail' }],
+    ]);
+  });
+
+  it('should report a value filter for a subfield without a single value', () => {
+    const nestedFields = [
+      { name: 'authors', widget: 'list', fields: [{ name: 'name' }] },
+      { name: 'tags', widget: 'select', multiple: true, options: ['a'] },
+      { name: 'cta', widget: 'object', types: [{ name: 'button', fields: [{ name: 'label' }] }] },
+      { name: 'meta', widget: 'object', fields: [{ name: 'kind' }] },
+    ];
+
+    check({
+      fields: nestedFields,
+      view_filters: ['authors.*.name', 'authors.name', 'tags.*', 'cta.label'].map((field) => ({
+        field,
+      })),
+    });
+
+    expect(mockAddMessage.mock.calls.map(([{ strKey, values }]) => [strKey, values.name])).toEqual([
+      ['unsupported_view_filter_field', 'authors.*.name'],
+      ['unsupported_view_filter_field', 'authors.name'],
+      ['unsupported_view_filter_field', 'tags.*'],
+      ['unsupported_view_filter_field', 'cta.label'],
+    ]);
+
+    mockAddMessage.mockClear();
+    check({
+      fields: nestedFields,
+      view_filters: [{ field: 'authors.0.name' }, { field: 'meta.kind' }],
+    });
+
+    expect(mockAddMessage).not.toHaveBeenCalled();
+  });
+
+  it('should report a value filter for a special key', () => {
+    const keys = ['slug', 'commit_author', 'commit_date', '_locales', 'translationKey'];
+
+    check(
+      { fields, i18n: true, view_filters: keys.map((field) => ({ field })) },
+      { i18n: { locales: ['en', 'fr'] } },
+    );
+
+    expect(mockAddMessage.mock.calls.map(([{ strKey, values }]) => [strKey, values.name])).toEqual(
+      keys.map((key) => ['unsupported_view_filter_field', key]),
+    );
+  });
+
+  it('should only report a value filter for a nonexistent field as such', () => {
+    check({ fields, view_filters: [{ field: 'draft' }, { field: '_locales' }] });
+
+    expect(mockAddMessage.mock.calls.map(([{ strKey, values }]) => [strKey, values.name])).toEqual([
+      ['invalid_view_filter_field', 'draft'],
+      ['invalid_view_filter_field', '_locales'],
+    ]);
+  });
+
+  it('should report a default that names a value filter', () => {
+    check({
+      fields,
+      // A group without a pattern can be the default
+      view_groups: { groups: [{ name: 'title', field: 'title' }], default: 'title' },
+      view_filters: { filters: [{ name: 'title', field: 'title' }], default: 'title' },
+    });
+
+    expect(mockAddMessage).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        strKey: 'unsupported_view_filter_default',
+        values: { name: 'title' },
       }),
     );
   });
@@ -529,7 +639,7 @@ describe('Test checkViewOptions()', () => {
       fields,
       view_groups: { groups: [{ name: 'by_author', field: 'author.name' }], default: 'by_author' },
       view_filters: {
-        filters: [{ name: 'titled', field: 'title', pattern: '.' }],
+        filters: [{ name: 'titled', label: 'Titled', field: 'title', pattern: '.' }],
         default: 'titled',
       },
     });
@@ -542,7 +652,7 @@ describe('Test checkViewOptions()', () => {
       fields,
       view_groups: { groups: [{ name: 'by_author', field: 'author.name' }], default: 'by_title' },
       view_filters: {
-        filters: [{ name: 'titled', field: 'title', pattern: '.' }],
+        filters: [{ name: 'titled', label: 'Titled', field: 'title', pattern: '.' }],
         default: 'drafts',
       },
     });
@@ -566,9 +676,123 @@ describe('Test checkViewOptions()', () => {
     check({
       fields,
       view_groups: { groups: [{ name: 'by_author', field: 'author.name' }] },
-      view_filters: { filters: [{ name: 'titled', field: 'title', pattern: '.' }], default: 1 },
+      view_filters: {
+        filters: [{ name: 'titled', label: 'Titled', field: 'title', pattern: '.' }],
+        default: 1,
+      },
     });
 
     expect(mockAddMessage).not.toHaveBeenCalled();
+  });
+
+  it('should accept the `_locales` key in view groups and filters when i18n is enabled', () => {
+    check(
+      {
+        fields,
+        i18n: true,
+        view_groups: [{ label: 'Languages', field: '_locales' }],
+        view_filters: [{ label: 'English', field: '_locales', eq: 'en' }],
+      },
+      { i18n: { locales: ['en', 'fr'] } },
+    );
+
+    expect(mockAddMessage).not.toHaveBeenCalled();
+  });
+
+  it('should report the `_locales` key when i18n is not enabled for the collection', () => {
+    check(
+      {
+        fields,
+        view_groups: [{ label: 'Languages', field: '_locales' }],
+        view_filters: [{ label: 'English', field: '_locales', eq: 'en' }],
+      },
+      { i18n: { locales: ['en', 'fr'] } },
+    );
+
+    expect(mockAddMessage).toHaveBeenCalledTimes(2);
+
+    ['view_group', 'view_filter'].forEach((type) => {
+      expect(mockAddMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          strKey: `invalid_${type}_field`,
+          values: { name: '_locales' },
+        }),
+      );
+    });
+  });
+
+  it('should reject the `_locales` key in sortable fields and table columns', () => {
+    check(
+      { fields, i18n: true, sortable_fields: ['_locales'], table_columns: ['_locales'] },
+      { i18n: { locales: ['en', 'fr'] } },
+    );
+
+    expect(mockAddMessage).toHaveBeenCalledTimes(2);
+    expect(mockAddMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ strKey: 'invalid_sortable_field', values: { name: '_locales' } }),
+    );
+    expect(mockAddMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        strKey: 'invalid_table_column_field',
+        values: { option: 'table_columns', name: '_locales' },
+      }),
+    );
+  });
+
+  it('should check the field references in template keys like a summary template', () => {
+    check({
+      fields,
+      sortable_fields: [
+        '{{dirname}}',
+        { field: '{{fields.author.name}}', default_sort: true },
+        '{{missing_sort}}',
+      ],
+      view_groups: [
+        { label: 'Folder', field: '{{dirname}}' },
+        { label: 'Group', field: "{{missing_group | date('YYYY')}}" },
+      ],
+      view_filters: [{ label: 'Filter', field: '{{missing_filter}}', pattern: 'a' }],
+    });
+
+    expect(mockAddMessage).toHaveBeenCalledTimes(3);
+    [
+      ['sortable_fields', 'missing_sort'],
+      ['view_groups', 'missing_group'],
+      ['view_filters', 'missing_filter'],
+    ].forEach(([option, name]) => {
+      expect(mockAddMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          strKey: 'option_field_not_found',
+          values: { option, name },
+        }),
+      );
+    });
+  });
+
+  it('should check the template keys of the Static CMS format', () => {
+    check({
+      fields,
+      sortable_fields: { fields: ['{{filename}}'], default: { field: '{{missing}}' } },
+    });
+
+    expect(mockAddMessage).toHaveBeenCalledOnce();
+    expect(mockAddMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        strKey: 'option_field_not_found',
+        values: { option: 'sortable_fields', name: 'missing' },
+      }),
+    );
+  });
+
+  it('should report a value filter with a template', () => {
+    check({ fields, view_filters: [{ field: '{{dirname}}' }] });
+
+    expect(mockAddMessage).toHaveBeenCalledOnce();
+    expect(mockAddMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        strKey: 'unsupported_view_filter_field',
+        values: { name: '{{dirname}}' },
+      }),
+    );
   });
 });

@@ -88,6 +88,59 @@ describe('parseHiddenFieldConfig', () => {
     expect(addMessage).not.toHaveBeenCalled();
   });
 
+  test('reports an unsupported tag once, in the default and localized values', () => {
+    const context = check('{{title}}', {});
+
+    vi.mocked(addMessage).mockClear();
+    parseHiddenFieldConfig({
+      config: /** @type {any} */ ({
+        name: 'lang',
+        widget: 'hidden',
+        default: "{{title}}-{{datetime | default('{{title}}')}}",
+        default_localized: { en: '{{title}}-{{slug}}', fr: 1, de: '{{slug}}' },
+      }),
+      context,
+      collectors,
+    });
+
+    expect(addMessage).toHaveBeenCalledTimes(2);
+    expect(addMessage).toHaveBeenNthCalledWith(1, {
+      type: 'warning',
+      strKey: 'unsupported_template_tag',
+      values: { widget: 'Hidden', option: 'default', tag: '{{title}}', suggestion: undefined },
+      context,
+      collectors,
+    });
+    expect(addMessage).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        values: expect.objectContaining({ option: 'default_localized', tag: '{{slug}}' }),
+      }),
+    );
+  });
+
+  test('suggests what to use for a date and time tag, and explains a field tag', () => {
+    check('{{day}}');
+    check('{{fields.title}}');
+
+    expect(addMessage).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        strKey: 'unsupported_template_tag_suggestion',
+        values: expect.objectContaining({ suggestion: "{{datetime | date('DD')}}" }),
+      }),
+    );
+    expect(addMessage).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ strKey: 'hidden_field_unsupported_field_tag' }),
+    );
+  });
+
+  test('ignores an escaped tag', () => {
+    check('\\{{title}}');
+    expect(addMessage).not.toHaveBeenCalled();
+  });
+
   test('leaves the field of an editor component alone', () => {
     check('{{locale}}', { collection: undefined, componentName: 'youtube' });
     expect(addMessage).not.toHaveBeenCalled();

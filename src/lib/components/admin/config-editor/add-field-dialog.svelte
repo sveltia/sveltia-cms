@@ -27,8 +27,7 @@
   /** @type {Props} */
   let { open = $bindable(), isType, siblings, fieldsets = [], onAdd, onInclude } = $props();
 
-  /** @type {'new' | 'fieldset'} */
-  let kind = $state('new');
+  let kind = $state(/** @type {'new' | 'fieldset'} */ ('new'));
   let type = $state('string');
   // Changed as the user chooses another one
   let fieldset = $derived(fieldsets[0]);

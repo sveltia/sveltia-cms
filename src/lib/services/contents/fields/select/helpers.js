@@ -168,3 +168,42 @@ export const getOptionValueType = (value) => (value === null ? 'number' : typeof
  */
 export const getEmptyOptionValue = (firstValue) =>
   firstValue === undefined || typeof firstValue === 'string' ? '' : null;
+
+/**
+ * Add the group of each option that has one to its label, e.g. `About (Pages)`, for a selector that
+ * can’t show the groups, so two options with the same label can be told apart.
+ * @template {{ label: string, group?: string }} T
+ * @param {T[]} options Options.
+ * @returns {T[]} Options. The given list is returned if no option has a group.
+ */
+export const addGroupToLabels = (options) =>
+  options.some(({ group }) => group)
+    ? options.map((option) =>
+        option.group ? { ...option, label: `${option.label} (${option.group})` } : option,
+      )
+    : options;
+
+/**
+ * Split a list of options into runs of consecutive options that share a group, keeping their order,
+ * for a selector that shows the groups.
+ * @template {{ group?: string }} T
+ * @param {T[]} options Options.
+ * @returns {{ group: string | undefined, items: { option: T, index: number }[] }[]} Runs, each with
+ * the position of each option in the given list.
+ */
+export const groupOptions = (options) => {
+  /** @type {{ group: string | undefined, items: { option: T, index: number }[] }[]} */
+  const runs = [];
+
+  options.forEach((option, index) => {
+    const lastRun = runs.at(-1);
+
+    if (lastRun && lastRun.group === option.group) {
+      lastRun.items.push({ option, index });
+    } else {
+      runs.push({ group: option.group, items: [{ option, index }] });
+    }
+  });
+
+  return runs;
+};

@@ -1,7 +1,8 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 
 import { _resetApiSettings } from '$lib/services/backends/git/gitea/api';
 import { commitChanges } from '$lib/services/backends/git/gitea/commits';
+import { repository } from '$lib/services/backends/git/gitea/repository';
 import giteaWorkflow, {
   approve,
   discard,
@@ -91,6 +92,9 @@ describe('Gitea Editorial Workflow service', () => {
       fetchUnchangedPaths: expect.any(Function),
       publish: expect.any(Function),
       discard: expect.any(Function),
+      createBranch: expect.any(Function),
+      openRequest: expect.any(Function),
+      deleteBranch: expect.any(Function),
     });
   });
 
@@ -1011,6 +1015,19 @@ describe('Gitea Editorial Workflow service', () => {
       expect(fetchAPI).toHaveBeenCalledWith(`${REPO_PATH}/contents/same.md?ref=main`);
       expect(fetchAPI).toHaveBeenCalledWith(`${REPO_PATH}/contents/same.md?ref=abc123`);
     });
+
+    test('compares with the base branch, which differs while a change set is open', async () => {
+      Object.assign(repository, { baseBranch: 'production' });
+      onTestFinished(() => {
+        delete (/** @type {any} */ (repository).baseBranch);
+      });
+      vi.mocked(fetchAPI).mockResolvedValue({ sha: 'a' });
+
+      await fetchUnchangedPaths({ headSHA: 'abc123', paths: ['same.md'] });
+
+      expect(fetchAPI).toHaveBeenCalledWith(`${REPO_PATH}/contents/same.md?ref=production`);
+      expect(fetchAPI).not.toHaveBeenCalledWith(`${REPO_PATH}/contents/same.md?ref=main`);
+    });
   });
 
   describe('publish', () => {
@@ -1378,5 +1395,44 @@ describe('Gitea Editorial Workflow service', () => {
         responseType: 'text',
       });
     });
+  });
+
+  describe('change sets', () => {
+    test('opens a pull request for the branch', async () => {
+      vi.mocked(fetchAPI).mockResolvedValue({ number: 1, iid: 1, labels: [], head: {} });
+
+      await giteaWorkflow.openRequest({ branch: 'cms/=changes/a', title: 'A' }).catch(() => {});
+
+      expect(fetchAPI).toHaveBeenCalledWith(
+        expect.stringMatching(/pulls$|merge_requests$/),
+        expect.objectContaining({ method: 'POST' }),
+      );
+    });
+
+    test('creates the branch from the base branch', async () => {
+      vi.mocked(fetchAPI).mockResolvedValue({});
+      await giteaWorkflow.createBranch('cms/=changes/a');
+
+      expect(fetchAPI).toHaveBeenCalledWith(
+        expect.stringMatching(/branches$/),
+        expect.objectContaining({ method: 'POST' }),
+      );
+    });
+  });
+});
+
+describe('Gitea change set branch of a contributor', () => {
+  test('is created in the fork, from its copy of the base branch', async () => {
+    vi.clearAllMocks();
+    forkedRepository.current = { owner: 'contributor', repo: 'repo' };
+    vi.mocked(fetchAPI).mockResolvedValue({});
+
+    await giteaWorkflow.createBranch('cms/=changes/a');
+
+    expect(fetchAPI).toHaveBeenCalledWith('/repos/contributor/repo/branches', {
+      method: 'POST',
+      body: { new_branch_name: 'cms/=changes/a', old_ref_name: 'main' },
+    });
+    forkedRepository.current = undefined;
   });
 });

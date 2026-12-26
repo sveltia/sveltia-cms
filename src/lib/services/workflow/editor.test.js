@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import {
-  contentUpdatesToast,
-  UPDATE_TOAST_DEFAULT_STATE,
-} from '$lib/services/contents/collection/data';
+import { UPDATE_TOAST_DEFAULT_STATE } from '$lib/services/app/update-toast';
+import { contentUpdatesToast } from '$lib/services/contents/collection/data';
+import { recreateDraft } from '$lib/services/contents/draft/create';
 import { goBackFromEntryEditor } from '$lib/services/contents/editor/back';
+import { allUnpublishedEntries } from '$lib/services/workflow';
 import {
   closeWorkflowEntryEditor,
   handleEntryAlreadyPublished,
@@ -12,6 +12,7 @@ import {
 } from '$lib/services/workflow/editor';
 import { ENTRY_ALREADY_PUBLISHED } from '$lib/services/workflow/open-authoring';
 
+vi.mock('$lib/services/contents/draft/create', () => ({ recreateDraft: vi.fn() }));
 vi.mock('$lib/services/contents/editor/back', () => ({ goBackFromEntryEditor: vi.fn() }));
 vi.mock('$lib/services/workflow/errors', () => ({
   getWorkflowErrorMessage: vi.fn((ex, fallback) => `${fallback}: ${ex.message}`),
@@ -117,8 +118,24 @@ describe('workflow/editor', () => {
   });
 
   describe('runWorkflowEditorAction', () => {
+    /**
+     * Validate a complete draft.
+     * @returns {Promise<boolean>} `true`.
+     */
+    const passes = async () => true;
+    /**
+     * Validate an incomplete draft.
+     * @returns {Promise<boolean>} `false`.
+     */
+    const fails = async () => false;
+
     const entry = /** @type {any} */ ({
-      workflow: { collectionName: 'posts', pullRequest: { branch: BRANCH } },
+      id: 'posts/hello',
+      workflow: { collectionName: 'posts', status: 'draft', pullRequest: { branch: BRANCH } },
+    });
+
+    beforeEach(() => {
+      allUnpublishedEntries.current = [entry];
     });
 
     test('refuses the action when the draft hasn’t passed the validation', async () => {
@@ -128,7 +145,7 @@ describe('workflow/editor', () => {
         runWorkflowEditorAction({
           entry,
           entryDraft: createEntryDraft(),
-          valid: false,
+          validate: fails,
           action,
           failure: 'workflow.publishing_entry_failed',
         }),
@@ -144,7 +161,7 @@ describe('workflow/editor', () => {
         runWorkflowEditorAction({
           entry,
           entryDraft,
-          valid: true,
+          validate: passes,
           action,
           failure: 'workflow.status_change_failed',
         }),
@@ -154,18 +171,127 @@ describe('workflow/editor', () => {
       expect(goBackFromEntryEditor).not.toHaveBeenCalled();
     });
 
-    test('calls the action synchronously', () => {
+    test('gives the action the entry as it is in the store once validated', async () => {
+      const updated = { ...entry, commitAuthor: 'someone' };
       const action = vi.fn(async () => {});
 
-      runWorkflowEditorAction({
+      await runWorkflowEditorAction({
         entry,
         entryDraft: createEntryDraft(),
-        valid: true,
+        /**
+         * Replace the entry in the store while validating.
+         * @returns {Promise<boolean>} `true`.
+         */
+        validate: async () => {
+          allUnpublishedEntries.current = [updated];
+
+          return true;
+        },
         action,
         failure: 'workflow.status_change_failed',
       });
 
-      expect(action).toHaveBeenCalledOnce();
+      expect(action).toHaveBeenCalledExactlyOnceWith(updated);
+    });
+
+    test.each([
+      [
+        'another draft has been opened',
+        (/** @type {any} */ entryDraft) => {
+          entryDraft.current = createEntryDraft().current;
+        },
+      ],
+      [
+        'the editor has been closed',
+        (/** @type {any} */ entryDraft) => {
+          entryDraft.current = null;
+        },
+      ],
+      [
+        'the entry has left the board',
+        () => {
+          allUnpublishedEntries.current = [];
+        },
+      ],
+      [
+        'the entry has changed stage',
+        () => {
+          allUnpublishedEntries.current = [
+            { ...entry, workflow: { ...entry.workflow, status: 'pending_publish' } },
+          ];
+        },
+      ],
+    ])('drops the action if %s while validating', async (_name, change) => {
+      const entryDraft = createEntryDraft();
+      const action = vi.fn();
+
+      await expect(
+        runWorkflowEditorAction({
+          entry,
+          entryDraft,
+          /**
+           * Make the change while validating.
+           * @returns {Promise<boolean>} `false`.
+           */
+          validate: async () => {
+            change(entryDraft);
+
+            return false;
+          },
+          action,
+          failure: 'workflow.status_change_failed',
+        }),
+      ).resolves.toEqual({ blocked: false, skipped: true, errorMessage: undefined });
+      expect(action).not.toHaveBeenCalled();
+    });
+
+    test('drops the action if it has become outdated otherwise', async () => {
+      const action = vi.fn();
+
+      await expect(
+        runWorkflowEditorAction({
+          entry,
+          entryDraft: createEntryDraft(),
+          validate: passes,
+          action,
+          /**
+           * Say that the action is outdated.
+           * @returns {boolean} `true`.
+           */
+          isStale: () => true,
+          failure: 'workflow.status_change_failed',
+        }),
+      ).resolves.toMatchObject({ skipped: true });
+      expect(action).not.toHaveBeenCalled();
+    });
+
+    test('reports a validation that fails', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const action = vi.fn();
+
+      try {
+        await expect(
+          runWorkflowEditorAction({
+            entry,
+            entryDraft: createEntryDraft(),
+            /**
+             * Fail to validate.
+             * @throws {Error} Always.
+             */
+            validate: async () => {
+              throw new Error('Boom');
+            },
+            action,
+            failure: 'workflow.status_change_failed',
+          }),
+        ).resolves.toEqual({
+          blocked: false,
+          errorMessage: 'workflow.status_change_failed: Boom',
+        });
+        expect(action).not.toHaveBeenCalled();
+      } finally {
+        error.mockRestore();
+      }
     });
 
     test('closes the editor once the action has succeeded, if asked', async () => {
@@ -176,7 +302,7 @@ describe('workflow/editor', () => {
       await runWorkflowEditorAction({
         entry: leavingEntry,
         entryDraft,
-        valid: true,
+        validate: passes,
         action: vi.fn(async () => {
           leavingEntry.workflow = undefined;
         }),
@@ -198,7 +324,7 @@ describe('workflow/editor', () => {
           runWorkflowEditorAction({
             entry,
             entryDraft,
-            valid: true,
+            validate: passes,
             action: vi.fn(async () => {
               throw ex;
             }),
@@ -224,7 +350,7 @@ describe('workflow/editor', () => {
         const { errorMessage } = await runWorkflowEditorAction({
           entry,
           entryDraft: createEntryDraft(),
-          valid: true,
+          validate: passes,
           action: vi.fn(async () => {
             throw new Error(ENTRY_ALREADY_PUBLISHED);
           }),
@@ -247,7 +373,7 @@ describe('workflow/editor', () => {
           runWorkflowEditorAction({
             entry,
             entryDraft,
-            valid: true,
+            validate: passes,
             action: vi.fn(async () => {
               throw new Error(ENTRY_ALREADY_PUBLISHED);
             }),
@@ -262,6 +388,74 @@ describe('workflow/editor', () => {
       } finally {
         error.mockRestore();
       }
+    });
+
+    describe('when the action fails after committing a change', () => {
+      const committed = /** @type {any} */ ({ ...entry, commitAuthor: 'hook' });
+
+      /**
+       * Run an action that commits a change to the entry and then fails.
+       * @param {any} entryDraft Draft state.
+       * @param {() => void} [beforeFailure] Function called after the commit.
+       */
+      const runFailingAction = async (entryDraft, beforeFailure = () => {}) => {
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+        try {
+          await expect(
+            runWorkflowEditorAction({
+              entry,
+              entryDraft,
+              validate: passes,
+              /**
+               * Commit a change and fail.
+               */
+              action: async () => {
+                beforeFailure();
+                throw Object.assign(new Error('Refused'), { committedEntry: committed });
+              },
+              failure: 'workflow.publishing_entry_failed',
+              closeOnSuccess: true,
+            }),
+          ).resolves.toEqual({
+            blocked: false,
+            errorMessage: 'workflow.publishing_entry_failed: Refused',
+          });
+        } finally {
+          error.mockRestore();
+        }
+      };
+
+      test('resets the draft to the entry as committed', async () => {
+        const entryDraft = createEntryDraft();
+        const draft = entryDraft.current;
+
+        draft.extraValues = { _default: {} };
+        await runFailingAction(entryDraft);
+
+        expect(recreateDraft).toHaveBeenCalledExactlyOnceWith({
+          entryDraft,
+          draft,
+          originalEntry: committed,
+          extraValues: draft.extraValues,
+        });
+      });
+
+      test('keeps unsaved changes', async () => {
+        await runFailingAction({ ...createEntryDraft(), modified: true });
+
+        expect(recreateDraft).not.toHaveBeenCalled();
+      });
+
+      test('leaves a draft opened since alone', async () => {
+        const entryDraft = createEntryDraft();
+
+        await runFailingAction(entryDraft, () => {
+          entryDraft.current = createEntryDraft('cms/posts/other').current;
+        });
+
+        expect(recreateDraft).not.toHaveBeenCalled();
+      });
     });
   });
 });

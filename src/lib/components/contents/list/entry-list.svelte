@@ -6,18 +6,14 @@
 
   import ListContainer from '$lib/components/common/list-container.svelte';
   import ListingGrid from '$lib/components/common/listing-grid.svelte';
+  import PaginationBar from '$lib/components/common/pagination-bar.svelte';
   import EntryBulkEditList from '$lib/components/contents/list/entry-bulk-edit-list.svelte';
   import EntryListItem from '$lib/components/contents/list/entry-list-item.svelte';
   import EntryReorderList from '$lib/components/contents/list/entry-reorder-list.svelte';
   import EntryTableHead from '$lib/components/contents/list/entry-table-head.svelte';
   import LocalDraftList from '$lib/components/contents/list/local-draft-list.svelte';
   import CreateEntryButton from '$lib/components/contents/toolbar/create-entry-button.svelte';
-  import {
-    getGroupLabel,
-    isCollapsedByDefault,
-    isGroupCollapsed,
-    setGroupCollapsed,
-  } from '$lib/services/common/view';
+  import { getGroupLabel, isCollapsedByDefault, isGroupCollapsed } from '$lib/services/common/view';
   import { selectedCollection } from '$lib/services/contents/collection';
   import {
     bulkEditing,
@@ -27,6 +23,16 @@
     reordering,
   } from '$lib/services/contents/collection/view';
   import { viewGroups } from '$lib/services/contents/collection/view/group';
+  import { listCollection } from '$lib/services/contents/collection/view/list-collection';
+  import {
+    listableGroups,
+    pageLayout,
+    pageSize,
+    pageSizes,
+    setGroupExpanded,
+    setPage,
+    setPageSize,
+  } from '$lib/services/contents/collection/view/pagination';
   import {
     currentView,
     getEntryOrderKey,
@@ -36,10 +42,9 @@
   import { sortKeys } from '$lib/services/contents/collection/view/sort-keys';
   import { getTableColumns } from '$lib/services/contents/collection/view/table';
   import { getLocalDrafts, watchStoredBackups } from '$lib/services/contents/draft/local-drafts';
-  import { getEntryLocaleFile } from '$lib/services/contents/entry/paths';
   import { retainDeployPolling } from '$lib/services/deployments/poll';
   import { env } from '$lib/services/user/env.svelte';
-  import { openAuthoring } from '$lib/services/workflow/open-authoring';
+  import { isContributorRestricted } from '$lib/services/workflow/write-access';
 
   /**
    * @import { Entry, EntryTableColumn, InternalEntryCollection } from '$lib/types/private';
@@ -48,18 +53,24 @@
   const collection = $derived(
     /** @type {InternalEntryCollection | undefined} */ (selectedCollection.current),
   );
+  // The collection with the list options of the folder being browsed. It’s only undefined when
+  // `collection` is, in which case none of the parts below that read it are rendered
+  const viewCollection = $derived(/** @type {InternalEntryCollection} */ (listCollection.current));
   const viewType = $derived(
     getEntryViewType({
       type: currentView.current.type,
-      types: getEntryViewTypes(collection),
+      types: getEntryViewTypes(viewCollection),
       isLargeScreen: env.isLargeScreen,
       reordering: reordering.current,
     }),
   );
   /** @type {EntryTableColumn[]} */
   const columns = $derived(
-    viewType === 'table' && collection
-      ? getTableColumns({ collection, sortKeys: sortKeys.current.map(({ key }) => key) })
+    viewType === 'table' && viewCollection
+      ? getTableColumns({
+          collection: viewCollection,
+          sortKeys: sortKeys.current.map(({ key }) => key),
+        })
       : [],
   );
   const collapsedByDefault = $derived(
@@ -70,6 +81,15 @@
   // again from the top: the rows are rendered anew a chunk at a time, rather than every row loaded
   // so far being rendered at once in the new order, and the list is scrolled back to the top
   const orderKey = $derived(getEntryOrderKey(currentView.current));
+  // The current page, if the list is paginated
+  const layout = $derived(pageLayout.current);
+  const shownGroups = $derived(layout ? layout.groups : listableGroups.current);
+  // The drafts and the unpublished entries are pinned to the top of the first page
+  const showsPinned = $derived(!layout || layout.page === 1);
+  // Likewise, the rows of another page are rendered anew, from the top
+  const renderKey = $derived(
+    layout ? `${orderKey}\n${layout.page}\n${pageSize.current}` : orderKey,
+  );
 
   /**
    * Get a promise that defers rendering the rows of a group by a tick, so the toolbar stays
@@ -81,6 +101,25 @@
    * @returns {Promise<void> | undefined} Promise, or `undefined` to render right away.
    */
   const deferRows = () => (untrack(() => viewType) === 'table' ? undefined : sleep());
+
+  /**
+   * Name of the group to focus once it’s rendered anew. A plain variable, as nothing reacts to it.
+   * @type {string | undefined}
+   */
+  let groupToFocus;
+
+  /**
+   * Give the focus back to the header of a group that has just been collapsed or expanded, if that
+   * took the user to another page, whose rows are rendered anew.
+   * @param {HTMLElement} element Row group.
+   * @param {string} name Group name.
+   */
+  const restoreGroupFocus = (element, name) => {
+    if (groupToFocus === name) {
+      groupToFocus = undefined;
+      /** @type {HTMLElement | null} */ (element.querySelector('.expander'))?.focus();
+    }
+  };
 
   // Drafts that only exist in this browser. They aren’t sorted, filtered or grouped with the other
   // entries, nor can they be reordered or bulk edited, as they aren’t in the repository yet
@@ -109,30 +148,26 @@
   /** @type {string} */ name,
   /** @type {Entry[]} */ entries,
 )}
-  {const { defaultLocale } = $derived(_collection._i18n)}
   <GridBody
     label={name !== '*'
       ? getGroupLabel(name)
-      : listedUnpublishedEntries.current.length
+      : showsPinned && listedUnpublishedEntries.current.length
         ? _('workflow.published_entries')
-        : localDrafts.length
+        : showsPinned && localDrafts.length
           ? _('local_draft.saved_entries')
           : undefined}
     collapsible={name !== '*'}
     expanded={!isGroupCollapsed(currentView.current, name, collapsedByDefault)}
+    {@attach (/** @type {HTMLElement} */ element) => {
+      restoreGroupFocus(element, name);
+    }}
     onChange={({ detail: { expanded } }) => {
-      currentView.current = setGroupCollapsed(
-        currentView.current,
-        name,
-        !expanded,
-        collapsedByDefault,
-      );
+      if (setGroupExpanded(name, expanded)) {
+        groupToFocus = name;
+      }
     }}
   >
-    <InfiniteScroll
-      items={entries.filter((entry) => !!getEntryLocaleFile(entry, { defaultLocale })?.content)}
-      itemKey="id"
-    >
+    <InfiniteScroll items={entries} itemKey="id">
       {#snippet renderItem(/** @type {Entry} */ entry)}
         <EntryListItem collection={_collection} {entry} {viewType} {columns} {rowOffset} />
       {/snippet}
@@ -140,16 +175,19 @@
   </GridBody>
 {/snippet}
 
-<ListContainer aria-label={_('entry_list')}>
+<!--
+  The toolbar controls refer to this container by ID rather than the grid, which isn’t rendered when
+  there is nothing to list, e.g. because of a filter
+-->
+<ListContainer id="entry-list" aria-label={_('entry_list')}>
   {#if collection}
     {#if bulkEditing.current}
       <EntryBulkEditList {collection} />
     {:else if hasEntries || listedUnpublishedEntries.current.length || localDrafts.length}
       <ListingGrid
         {viewType}
-        id="entry-list"
         aria-label={_('entries')}
-        scrollKey={orderKey}
+        scrollKey={renderKey}
         aria-rowcount={listedEntries.current.length +
           listedUnpublishedEntries.current.length +
           rowOffset}
@@ -159,26 +197,30 @@
         {:else}
           {#if viewType === 'table'}
             <!-- The table view is only shown on a large screen, where the rows have checkboxes -->
-            <EntryTableHead {collection} {columns} showCheckbox={!openAuthoring.current} />
+            <EntryTableHead
+              collection={viewCollection}
+              {columns}
+              showCheckbox={!isContributorRestricted()}
+            />
           {/if}
-          {#if localDrafts.length}
+          {#if showsPinned && localDrafts.length}
             <LocalDraftList
               {collection}
               drafts={localDrafts}
               {viewType}
               {columns}
-              showCheckbox={!openAuthoring.current}
+              showCheckbox={!isContributorRestricted()}
             />
           {/if}
-          {#if listedUnpublishedEntries.current.length}
+          {#if showsPinned && listedUnpublishedEntries.current.length}
             <GridBody label={_('workflow.unpublished_entries')}>
               {#each listedUnpublishedEntries.current as entry (entry.id)}
                 <EntryListItem {collection} {entry} {viewType} {columns} {rowOffset} />
               {/each}
             </GridBody>
           {/if}
-          {#key orderKey}
-            {#each entryGroups.current as { name, entries } (name)}
+          {#key renderKey}
+            {#each shownGroups as { name, entries } (name)}
               {#await deferRows() then}
                 {@render group(collection, name, entries)}
               {/await}
@@ -206,3 +248,18 @@
     </EmptyState>
   {/if}
 </ListContainer>
+
+{#if collection && layout}
+  <PaginationBar
+    page={layout.page}
+    pageCount={layout.pageCount}
+    first={layout.first}
+    last={layout.last}
+    total={layout.total}
+    pageSize={pageSize.current}
+    pageSizes={pageSizes.current}
+    onPageChange={setPage}
+    onPageSizeChange={setPageSize}
+    aria-controls="entry-list"
+  />
+{/if}

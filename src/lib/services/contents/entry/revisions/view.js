@@ -1,6 +1,7 @@
 import { toRaw } from '@sveltia/utils/object';
 import equal from 'fast-deep-equal';
 
+import { getVisibleValues } from '$lib/services/contents/draft/conditions';
 import { normalizeContentMap } from '$lib/services/contents/draft/create/normalize';
 import { getDraftFieldArgs } from '$lib/services/contents/entry/fields';
 import { getEntryContentMap } from '$lib/services/contents/entry/revisions/adapt';
@@ -47,7 +48,8 @@ export const isSameContent = (revision, entry) =>
 
 /**
  * Create a revision holding the unsaved draft, so the user’s edits can be compared with the saved
- * revisions. It has the content of the locales enabled in the draft.
+ * revisions. It has the content of the locales enabled in the draft, without the values of fields
+ * hidden by their `condition` option, which aren’t going to be saved.
  * @param {EntryDraft} draft Entry draft of an existing entry.
  * @returns {Revision} Revision.
  */
@@ -64,7 +66,10 @@ export const createDraftRevision = (draft) => {
           .map(([locale, content]) => [
             locale,
             // The value map is wrapped in a proxy, which can’t be cloned
-            { ...entry.locales[locale], content: toRaw(content) },
+            {
+              ...entry.locales[locale],
+              content: getVisibleValues(draft, locale, toRaw(content)),
+            },
           ]),
       ),
     },

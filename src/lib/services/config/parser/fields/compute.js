@@ -1,10 +1,14 @@
 import { FIELD_TAG_PREFIX_REGEX, UUID_TYPES } from '$lib/services/common/template/constants';
-import { processNestedTemplates } from '$lib/services/common/template/nested';
+import { getAllTagNames } from '$lib/services/common/template/tag-names';
 import { splitTemplateTags } from '$lib/services/common/template/tags';
 import { stripFieldTagPrefix } from '$lib/services/common/template/utils';
 import { parseTransformations } from '$lib/services/common/transformations';
 import { getRootFields } from '$lib/services/config/parser/utils/fields';
 import { checkFieldReferences } from '$lib/services/config/parser/utils/references';
+import {
+  checkLocaleTag,
+  checkUnsupportedTags,
+} from '$lib/services/config/parser/utils/template-tags';
 import { addMessage } from '$lib/services/config/parser/utils/validator';
 import { parseExpression } from '$lib/services/contents/fields/compute/expression';
 import { forEachSubFieldConfig } from '$lib/services/contents/fields/list/subfields';
@@ -85,26 +89,13 @@ const LIST_INDEX_REGEX = /(?<=^|\.)\d+(?=\.|$)/g;
  * `fields.lines.0.price`, and the key path it refers to, with a `*` for every list index as in the
  * key path of the field, e.g. `lines.*.price`.
  */
-const getFieldReferences = (content) => {
-  const { value: tagName, transformations } = parseTransformations(content);
-  /** @type {{ tagName: string, keyPath: string }[]} */
-  const references = [];
-
-  if (FIELD_TAG_PREFIX_REGEX.test(tagName)) {
-    references.push({
+const getFieldReferences = (content) =>
+  getAllTagNames(`{{${content}}}`)
+    .filter((tagName) => FIELD_TAG_PREFIX_REGEX.test(tagName))
+    .map((tagName) => ({
       tagName,
       keyPath: stripFieldTagPrefix(tagName).replace(LIST_INDEX_REGEX, '*'),
-    });
-  }
-
-  processNestedTemplates(transformations, (innerTag) => {
-    references.push(...getFieldReferences(innerTag));
-
-    return '';
-  });
-
-  return references;
-};
+    }));
 
 /**
  * Check the `{{fields.*}}` tags of a Compute field. A tag referring to the field itself, like
@@ -325,8 +316,9 @@ const getReferenceCycles = (fields) =>
  * Parse and validate a Compute field configuration. The `value` template reads other fields of the
  * entry through `{{fields.*}}` tags, and a tag that names no field yields an empty string, so the
  * computed value silently comes out wrong. Bare tags are not field references: `{{index}}` is the
- * position of the item in a list, `{{uuid}}` and its shorter variants are generated, and any other
- * one yields nothing, so there is no point checking them against the fields. With a numeric
+ * position of the item in a list, `{{uuid}}` and its shorter variants are generated, `{{locale}}`,
+ * `{{datetime}}` and the author tags are filled in, and any other one yields nothing, so it’s
+ * reported rather than checked against the fields. With a numeric
  * `value_type`, the `value` is also checked as an arithmetic expression. A tag is checked not to
  * refer to the field itself, and a `*` in it to stand for an item the field is in. A reference
  * cycle among the Compute fields of the collection or file is reported for one of its fields.
@@ -344,6 +336,19 @@ export const parseComputeFieldConfig = ({ config, context, collectors }) => {
     if (numeric) {
       checkExpression({ config, context, collectors });
     }
+
+    checkLocaleTag({
+      template: value,
+      strKey: 'compute_field_locale_without_i18n',
+      context,
+      collectors,
+    });
+    checkUnsupportedTags({
+      widget: 'Compute',
+      templates: [['value', value]],
+      context,
+      collectors,
+    });
 
     // The key path of a field of a custom editor component is relative to the component, while a
     // tag can refer to a field of the entry as well

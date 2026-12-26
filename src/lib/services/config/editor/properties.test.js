@@ -58,6 +58,15 @@ describe('getUnusedOptions()', () => {
   });
 });
 
+describe('getUnusedOptions() for a DateTime field', () => {
+  test('hides the time zone choices from the date', () => {
+    const properties = ['datetime', 'timezone'];
+
+    expect(getUnusedOptions('datetime', properties)).toEqual(['options']);
+    expect(getUnusedOptions({ name: 'tz', property: 'timezone' }, properties)).toEqual([]);
+  });
+});
+
 describe('getAvailableProperties()', () => {
   test('leaves out those in the list, also under another name', () => {
     expect(
@@ -70,6 +79,13 @@ describe('createPropertyList()', () => {
   test('starts with the image itself', () => {
     expect(createPropertyList('alt', IMAGE_PROPERTIES)).toEqual(['src', 'alt']);
     expect(createPropertyList('src', IMAGE_PROPERTIES)).toEqual(['src']);
+  });
+
+  test('starts with the date for a DateTime field', () => {
+    const properties = ['datetime', 'timezone'];
+
+    expect(createPropertyList('timezone', properties)).toEqual(['datetime', 'timezone']);
+    expect(createPropertyList('datetime', properties)).toEqual(['datetime']);
   });
 
   test('keeps the default properties of an SEO field', () => {

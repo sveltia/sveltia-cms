@@ -121,4 +121,25 @@ describe('SettingsDialog', () => {
     await page.getByRole('button', { name: 'Close' }).click();
     await expect.poll(() => props.open).toBe(false);
   });
+
+  test('starts from the first panel when opened again', async () => {
+    cmsConfig.current = /** @type {any} */ ({});
+
+    const onClose = vi.fn();
+    const props = $state({ open: true, onClose });
+
+    await render(SettingsDialog, props);
+
+    const dialog = page.getByRole('dialog', { name: 'Settings' });
+
+    await dialog.getByRole('tab', { name: 'Data Management' }).click();
+    await expect.element(dialog.getByRole('heading', { name: 'Clear Data' })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+
+    props.open = true;
+    await expect
+      .element(dialog.getByRole('tab', { name: 'Appearance' }))
+      .toHaveAttribute('aria-selected', 'true');
+  });
 });

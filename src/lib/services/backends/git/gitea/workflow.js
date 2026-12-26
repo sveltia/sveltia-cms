@@ -1,7 +1,9 @@
+import { getBaseBranch } from '$lib/services/backends/branch-selection';
 import { fetchAllPages } from '$lib/services/backends/git/gitea/api';
 import { commitChanges } from '$lib/services/backends/git/gitea/commits';
 import {
   getBranchRepository,
+  getWorkflowRepository,
   isOpenAuthoringConfigured,
 } from '$lib/services/backends/git/gitea/fork';
 import {
@@ -26,7 +28,7 @@ import {
   updateForkStatus,
 } from '$lib/services/backends/git/gitea/workflow-fork';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
-import { checkPublishAllowed } from '$lib/services/backends/git/shared/fork';
+import { checkPublishAllowed } from '$lib/services/backends/git/shared/fork-requests';
 import {
   getPullRequestPath,
   getRepositoryPath,
@@ -35,6 +37,7 @@ import {
   approvePullRequest,
   assertBranchAtHead,
   commitToNewWorkflowBranch,
+  createRequestOpener,
   discardPullRequest,
   getParentDirs,
   isPullRequestMerged,
@@ -46,10 +49,14 @@ import {
   updatePullRequestDescription,
   withdrawOwnApprovals,
 } from '$lib/services/backends/git/shared/workflow';
+import {
+  fetchOpenRequests,
+  skipsFileContents,
+  skipsFiles,
+} from '$lib/services/backends/git/shared/workflow-reads';
 import { runConcurrently } from '$lib/services/utils/scheduling';
 import { encodePathSegments } from '$lib/services/utils/url';
 import { getAllStatusLabels } from '$lib/services/workflow/labels';
-import { openAuthoring } from '$lib/services/workflow/open-authoring';
 
 /**
  * @import {
@@ -81,7 +88,7 @@ const fetchForkPullRequestItems = async () => {
 
   const items = await fetchAllPages(
     `${getRepositoryPath(repository)}/pulls?state=open&sort=recentupdate` +
-      `&base_branch=${encodeURIComponent(/** @type {string} */ (repository.branch))}`,
+      `&base_branch=${encodeURIComponent(/** @type {string} */ (getBaseBranch(repository)))}`,
   );
 
   return items.filter((item) => parseForkPullRequest(item));
@@ -129,6 +136,11 @@ export const fetchLabelledPullRequests = async () => {
 
   /** @type {WorkflowPullRequest[]} */
   const pullRequests = [];
+  /**
+   * Base branch of each pull request, along with its current commit.
+   * @type {Map<WorkflowPullRequest, string>}
+   */
+  const bases = new Map();
 
   await runConcurrently(numbers, async (number) => {
     const item = /** @type {Record<string, any>} */ (
@@ -143,15 +155,26 @@ export const fetchLabelledPullRequests = async () => {
 
     if (pullRequest) {
       pullRequests.push(pullRequest);
+
+      // A single pull request reports the commit its base branch points at now
+      if (item.base?.sha) {
+        bases.set(pullRequest, `${item.base.ref} ${item.base.sha}`);
+      }
     }
   });
 
   pullRequests.sort((a, b) => b.updatedDate.getTime() - a.updatedDate.getTime());
 
-  await runConcurrently(pullRequests, async (pullRequest) => {
-    await fetchPullRequestFileList(pullRequest);
-    await fetchPullRequestFileContents(pullRequest);
-  });
+  await runConcurrently(
+    pullRequests.filter((pullRequest) => !skipsFiles(pullRequest)),
+    async (pullRequest) => {
+      await fetchPullRequestFileList(pullRequest, bases.get(pullRequest));
+
+      if (!skipsFileContents()) {
+        await fetchPullRequestFileContents(pullRequest);
+      }
+    },
+  );
 
   return pullRequests;
 };
@@ -163,7 +186,7 @@ export const fetchLabelledPullRequests = async () => {
  * @returns {Promise<WorkflowPullRequest[]>} Pull requests.
  */
 export const fetchPullRequests = async () =>
-  openAuthoring.current ? fetchForkPullRequests() : fetchLabelledPullRequests();
+  fetchOpenRequests({ fetchLabelled: fetchLabelledPullRequests, fetchFork: fetchForkPullRequests });
 
 /**
  * Fetch the open pull request from the given branch of the configured repository, whichever branch
@@ -188,7 +211,7 @@ const commitToNewBranch = async (changes, options) => {
   const { branch = '' } = options;
   // The configured branch is resolved by the time anything is saved, so it’s always there. With
   // Open Authoring it names the fork’s copy of the branch, which is where the new branch starts
-  const startBranch = /** @type {string} */ (repository.branch);
+  const startBranch = /** @type {string} */ (getBaseBranch(repository));
   // A branch created from the start branch starts with the same files, so their SHAs are the ones
   // to commit against
   const freshChanges = await resolveChangeSHAs(changes, startBranch);
@@ -405,7 +428,7 @@ export const fetchMergeState = async (pullRequest) => {
   // definition. Its name isn’t compared: the instance redirects a renamed repository, whose new
   // name the pull request would carry
   const onConfiguredBranches =
-    item.base?.ref === repository.branch && isSameRepositoryPullRequest(item);
+    item.base?.ref === getBaseBranch(repository) && isSameRepositoryPullRequest(item);
 
   return resolveMergeState({
     pullRequest,
@@ -433,7 +456,7 @@ export const fetchMergeState = async (pullRequest) => {
 };
 
 /**
- * Find which of the given files are the same at the given commit as on the configured branch, by
+ * Find which of the given files are the same at the given commit as on the base branch, by
  * comparing the Git object IDs of their blobs. A file missing from both counts as the same.
  * @param {object} args Arguments.
  * @param {string} args.headSHA Git object ID of the commit.
@@ -442,7 +465,7 @@ export const fetchMergeState = async (pullRequest) => {
  * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetContents
  */
 export const fetchUnchangedPaths = async ({ headSHA, paths }) => {
-  const { branch } = /** @type {{ branch: string }} */ (repository);
+  const branch = /** @type {string} */ (getBaseBranch(repository));
   /** @type {Set<string>} */
   const unchanged = new Set();
 
@@ -532,6 +555,25 @@ export const discard = (pullRequest) =>
   });
 
 /**
+ * Create the branch of a change set from the head of the base branch. An Open Authoring
+ * contributor’s is created in their fork, from the fork’s own copy of the base branch, which
+ * signing in has just synced, as the instance can’t start a branch from a commit of another
+ * repository.
+ * @param {string} branch Branch name.
+ */
+export const createBranch = async (branch) => {
+  await fetchAPI(`${getRepositoryPath(getWorkflowRepository())}/branches`, {
+    method: 'POST',
+    body: { new_branch_name: branch, old_ref_name: getBaseBranch(repository) },
+  });
+};
+
+/**
+ * Open the pull request of a change set.
+ */
+export const openRequest = createRequestOpener(createPullRequest);
+
+/**
  * Gitea/Forgejo’s Editorial Workflow implementation.
  * @type {import('$lib/types/private').WorkflowBackendService}
  */
@@ -546,4 +588,7 @@ export default {
   fetchUnchangedPaths,
   publish,
   discard,
+  createBranch,
+  openRequest,
+  deleteBranch,
 };

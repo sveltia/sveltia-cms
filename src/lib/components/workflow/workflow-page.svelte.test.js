@@ -1,9 +1,11 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import { announcedPageStatus } from '$lib/services/app/navigation';
+import { allAssets } from '$lib/services/assets/state';
 import { backendName } from '$lib/services/backends';
+import { changeSet } from '$lib/services/backends/branch-selection';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import { backupToastState } from '$lib/services/contents/draft/backup';
 import { deleteBackup, getBackups } from '$lib/services/contents/draft/backup/storage';
@@ -13,12 +15,21 @@ import {
   publishingBranches,
   unpublishedEntriesLoaded,
 } from '$lib/services/workflow';
+import { assetRequests } from '$lib/services/workflow/asset-branch';
+import {
+  discardAssetRequest,
+  moveAssetRequest,
+  publishAssetRequest,
+} from '$lib/services/workflow/asset-requests';
+import { changeSetRequests } from '$lib/services/workflow/change-set-state';
+import { createChangeSet } from '$lib/services/workflow/change-sets';
 import { resetDeployingEntries, trackDeployingEntry } from '$lib/services/workflow/deploy';
 import { reloadUnpublishedEntries } from '$lib/services/workflow/load';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
+import { publishReviewedEntry } from '$lib/services/workflow/publish';
 import { discardWorkflowEntry } from '$lib/services/workflow/removal';
-import { publishReviewedEntry, updateWorkflowStatus } from '$lib/services/workflow/save';
 import { isUnscheduledByMove } from '$lib/services/workflow/schedule';
+import { updateWorkflowStatus } from '$lib/services/workflow/status';
 import { canMoveToStatus, canPublish } from '$lib/services/workflow/validate';
 import {
   createMockEntry,
@@ -32,6 +43,7 @@ import WorkflowPage from './workflow-page.svelte';
 
 vi.mock('$lib/services/contents/draft/backup/storage', () => ({
   backupRevision: { current: 0 },
+  backupStoreId: { current: 'test' },
   deleteBackup: vi.fn(),
   getBackups: vi.fn(async () => []),
 }));
@@ -42,24 +54,42 @@ vi.mock('$lib/services/deployments/poll', () => ({
 vi.mock('$lib/services/deployments/resolve', () => ({
   canResolveDeployments: vi.fn(() => true),
 }));
+vi.mock('$lib/services/workflow/change-sets', () => ({
+  createChangeSet: vi.fn(),
+  getChangeSetStage: vi.fn(() => 'draft'),
+  getChangeSetStages: vi.fn(() => []),
+  canPublishChangeSet: vi.fn(() => false),
+  canReviewChangeSetExternally: vi.fn(() => false),
+  isChangeSetReviewedExternally: vi.fn(() => false),
+  canDiscardChangeSet: vi.fn(() => true),
+  discardChangeSet: vi.fn(),
+  moveChangeSet: vi.fn(),
+  publishChangeSet: vi.fn(),
+  recoverChangeSetRequest: vi.fn(async () => {}),
+}));
 vi.mock('$lib/services/workflow/load', () => ({ reloadUnpublishedEntries: vi.fn() }));
-vi.mock('$lib/services/workflow/save', () => ({
+vi.mock('$lib/services/workflow/unpublished-store', () => ({
   upsertUnpublishedEntry: vi.fn(),
   removeUnpublishedEntry: vi.fn(),
-  saveWorkflowChanges: vi.fn(),
-  updateWorkflowStatus: vi.fn(),
-  publishReviewedEntry: vi.fn(),
 }));
+vi.mock('$lib/services/workflow/save', () => ({ saveWorkflowChanges: vi.fn() }));
+vi.mock('$lib/services/workflow/status', () => ({ updateWorkflowStatus: vi.fn() }));
+vi.mock('$lib/services/workflow/publish', () => ({ publishReviewedEntry: vi.fn() }));
 vi.mock('$lib/services/workflow/removal', () => ({
   discardWorkflowEntry: vi.fn(),
   deleteWorkflowEntry: vi.fn(),
   discardWorkflowEntries: vi.fn(),
   deleteWorkflowEntries: vi.fn(),
 }));
+vi.mock('$lib/services/workflow/asset-requests', () => ({
+  moveAssetRequest: vi.fn(),
+  publishAssetRequest: vi.fn(),
+  discardAssetRequest: vi.fn(),
+}));
 vi.mock('$lib/services/workflow/schedule', () => ({ isUnscheduledByMove: vi.fn(() => false) }));
 vi.mock('$lib/services/workflow/validate', () => ({
-  canMoveToStatus: vi.fn(() => true),
-  canPublish: vi.fn(() => true),
+  canMoveToStatus: vi.fn(async () => true),
+  canPublish: vi.fn(async () => true),
 }));
 
 /**
@@ -127,10 +157,10 @@ describe('WorkflowPage', () => {
       createEntry('ready-1', 'pending_publish'),
       createEntry('gone-1', 'pending_deletion'),
     ];
-    vi.mocked(canMoveToStatus).mockReturnValue(true);
-    vi.mocked(canPublish).mockReturnValue(true);
+    vi.mocked(canMoveToStatus).mockResolvedValue(true);
+    vi.mocked(canPublish).mockResolvedValue(true);
     vi.mocked(updateWorkflowStatus).mockResolvedValue(/** @type {any} */ ({}));
-    vi.mocked(publishReviewedEntry).mockResolvedValue(undefined);
+    vi.mocked(publishReviewedEntry).mockResolvedValue(/** @type {any} */ (undefined));
     vi.mocked(discardWorkflowEntry).mockResolvedValue(undefined);
   });
 
@@ -181,6 +211,7 @@ describe('WorkflowPage', () => {
       expect(updateWorkflowStatus).toHaveBeenCalledWith(
         expect.objectContaining({ slug: 'draft-1' }),
         'pending_review',
+        { reviewedHeadSHA: undefined },
       ),
     );
     await expect
@@ -346,7 +377,7 @@ describe('WorkflowPage', () => {
   });
 
   test('refuses to move an invalid entry forward', async () => {
-    vi.mocked(canMoveToStatus).mockReturnValue(false);
+    vi.mocked(canMoveToStatus).mockResolvedValue(false);
 
     const { container } = await render(WorkflowPage);
 
@@ -361,6 +392,147 @@ describe('WorkflowPage', () => {
       .toHaveTextContent(
         'error Error The entry has errors. Please correct them before changing the status.',
       );
+    expect(updateWorkflowStatus).not.toHaveBeenCalled();
+  });
+
+  test('keeps a card busy while validating, so it isn’t moved twice', async () => {
+    const { promise, resolve } = Promise.withResolvers();
+
+    vi.mocked(canMoveToStatus).mockReturnValue(/** @type {any} */ (promise));
+
+    const { container } = await render(WorkflowPage);
+
+    await expect.poll(() => container.querySelectorAll('.card').length).toBe(5);
+
+    const card = /** @type {HTMLElement} */ (container.querySelector('.card'));
+
+    const column = /** @type {HTMLElement} */ (
+      page.getByRole('list', { name: 'In Review' }).element()
+    );
+
+    dragTo(card, column);
+    await expect.poll(() => card.getAttribute('draggable')).toBe('false');
+    dragTo(card, column);
+    resolve(true);
+
+    await vi.waitFor(() => expect(updateWorkflowStatus).toHaveBeenCalledOnce());
+    expect(canMoveToStatus).toHaveBeenCalledOnce();
+  });
+
+  test('approves the version that was moved, not one pushed while validating', async () => {
+    const { promise, resolve } = Promise.withResolvers();
+
+    /**
+     * Replace the head commit of the entry in the store.
+     * @param {string} headSHA Commit.
+     */
+    const setHead = (headSHA) => {
+      allUnpublishedEntries.current = allUnpublishedEntries.current.map((entry) => {
+        const { workflow } = entry;
+
+        return entry.slug === 'draft-1'
+          ? {
+              ...entry,
+              workflow: { ...workflow, pullRequest: { ...workflow.pullRequest, headSHA } },
+            }
+          : entry;
+      });
+    };
+
+    setHead('reviewed');
+    vi.mocked(canMoveToStatus).mockReturnValue(/** @type {any} */ (promise));
+
+    const { container } = await render(WorkflowPage);
+
+    await expect.poll(() => container.querySelectorAll('.card').length).toBe(5);
+    dragTo(
+      /** @type {HTMLElement} */ (container.querySelector('.card')),
+      /** @type {HTMLElement} */ (page.getByRole('list', { name: 'Ready' }).element()),
+    );
+    setHead('pushed');
+    resolve(true);
+
+    await vi.waitFor(() =>
+      expect(updateWorkflowStatus).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ slug: 'draft-1' }),
+        'pending_publish',
+        { reviewedHeadSHA: 'reviewed' },
+      ),
+    );
+  });
+
+  test('doesn’t move an entry that has changed stage while being validated', async () => {
+    const { promise, resolve } = Promise.withResolvers();
+
+    vi.mocked(canMoveToStatus).mockReturnValue(/** @type {any} */ (promise));
+
+    const { container } = await render(WorkflowPage);
+
+    await expect.poll(() => container.querySelectorAll('.card').length).toBe(5);
+    dragTo(
+      /** @type {HTMLElement} */ (container.querySelector('.card')),
+      /** @type {HTMLElement} */ (page.getByRole('list', { name: 'In Review' }).element()),
+    );
+    allUnpublishedEntries.current = allUnpublishedEntries.current.map((entry) =>
+      entry.slug === 'draft-1'
+        ? { ...entry, workflow: { ...entry.workflow, status: 'pending_publish' } }
+        : entry,
+    );
+    resolve(true);
+    await new Promise((done) => {
+      setTimeout(done, 100);
+    });
+
+    expect(updateWorkflowStatus).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['gone', () => []],
+    ['still there', () => allUnpublishedEntries.current],
+  ])('publishes once validated only if the entry is %s', async (name, getEntries) => {
+    const { promise, resolve } = Promise.withResolvers();
+
+    vi.mocked(canPublish).mockReturnValue(/** @type {any} */ (promise));
+    await render(WorkflowPage);
+
+    const button = page
+      .getByRole('list', { name: 'Ready' })
+      .getByRole('button', { name: 'Publish Entry' });
+
+    await button.click();
+    await page
+      .getByRole('alertdialog', { name: 'Publish Entry' })
+      .getByRole('button', { name: 'Publish' })
+      .click();
+    await expect.element(button).toBeDisabled();
+    allUnpublishedEntries.current = getEntries();
+    resolve(true);
+    await new Promise((done) => {
+      setTimeout(done, 100);
+    });
+
+    expect(publishReviewedEntry).toHaveBeenCalledTimes(name === 'gone' ? 0 : 1);
+  });
+
+  test('reports a validation that fails, freeing the card', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(canMoveToStatus).mockRejectedValueOnce(new Error('Boom'));
+
+    const { container } = await render(WorkflowPage);
+
+    await expect.poll(() => container.querySelectorAll('.card').length).toBe(5);
+
+    const card = /** @type {HTMLElement} */ (container.querySelector('.card'));
+
+    dragTo(
+      card,
+      /** @type {HTMLElement} */ (page.getByRole('list', { name: 'In Review' }).element()),
+    );
+
+    await expect
+      .element(page.getByRole('alert'))
+      .toHaveTextContent('error Error Couldn’t change the status. Please try again.');
+    await expect.poll(() => card.getAttribute('draggable')).toBe('true');
     expect(updateWorkflowStatus).not.toHaveBeenCalled();
   });
 
@@ -381,7 +553,7 @@ describe('WorkflowPage', () => {
       );
 
     // An invalid entry can’t be published
-    vi.mocked(canPublish).mockReturnValueOnce(false);
+    vi.mocked(canPublish).mockResolvedValueOnce(false);
     await dialog.getByRole('button', { name: 'Publish' }).click();
     await expect
       .element(page.getByRole('alert'))
@@ -811,6 +983,7 @@ describe('WorkflowPage', () => {
       expect(updateWorkflowStatus).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ slug: 'draft-1' }),
         'pending_publish',
+        { reviewedHeadSHA: undefined },
       ),
     );
   });
@@ -878,5 +1051,198 @@ describe('WorkflowPage', () => {
     const groups = [...document.querySelectorAll('[role="group"]')];
 
     expect(groups.indexOf(unsaved.element())).toBeLessThan(groups.indexOf(saved.element()));
+  });
+
+  describe('files uploaded from the Asset Library', () => {
+    /**
+     * Wait for the card of the files and get it.
+     * @param {HTMLElement} container Container.
+     * @returns {Promise<HTMLElement>} Card.
+     */
+    const findCard = async (container) => {
+      await expect.poll(() => container.querySelector('[data-asset-request]')).not.toBeNull();
+
+      return /** @type {HTMLElement} */ (container.querySelector('[data-asset-request]'));
+    };
+
+    /**
+     * Open a pull request of the files.
+     * @param {string} status Status.
+     */
+    const openRequest = (status) => {
+      assetRequests.current = /** @type {any} */ ([
+        {
+          branch: 'cms/=assets/aaaa1111',
+          status,
+          headSHA: 'head1',
+          files: [{ path: 'static/a.png' }],
+          updatedDate: new Date(),
+        },
+      ]);
+      allAssets.current = /** @type {any} */ ([
+        { name: 'a.png', workflow: { branch: 'cms/=assets/aaaa1111' } },
+      ]);
+    };
+
+    afterEach(() => {
+      assetRequests.current = [];
+      allAssets.current = [];
+    });
+
+    test('moves the files to another stage by dragging or with the button', async () => {
+      openRequest('draft');
+
+      const { container } = await render(WorkflowPage);
+      const card = await findCard(container);
+
+      await expect
+        .element(page.getByRole('list', { name: 'Drafts' }).getByText('Changed file'))
+        .toBeVisible();
+
+      dragTo(
+        card,
+        /** @type {HTMLElement} */ (page.getByRole('list', { name: 'In Review' }).element()),
+      );
+
+      await vi.waitFor(() =>
+        expect(moveAssetRequest).toHaveBeenCalledWith(
+          expect.objectContaining({ branch: 'cms/=assets/aaaa1111' }),
+          'pending_review',
+        ),
+      );
+
+      // Dropping it where it is moves nothing
+      vi.mocked(moveAssetRequest).mockClear();
+      dragTo(
+        card,
+        /** @type {HTMLElement} */ (page.getByRole('list', { name: 'Drafts' }).element()),
+      );
+      expect(moveAssetRequest).not.toHaveBeenCalled();
+
+      await page.getByRole('button', { name: /Move to .*In Review/ }).click();
+      await vi.waitFor(() => expect(moveAssetRequest).toHaveBeenCalledTimes(1));
+    });
+
+    test('discards the files after confirmation', async () => {
+      openRequest('draft');
+      await render(WorkflowPage);
+
+      await page.getByRole('button', { name: 'Discard' }).last().click();
+      await page
+        .getByRole('alertdialog', { name: 'Discard Changes' })
+        .getByRole('button', { name: 'Discard' })
+        .click();
+
+      await vi.waitFor(() => expect(discardAssetRequest).toHaveBeenCalled());
+    });
+
+    test('publishes the files from the last stage after confirmation', async () => {
+      openRequest('pending_publish');
+      await render(WorkflowPage);
+
+      await page
+        .getByRole('list', { name: 'Ready' })
+        .getByRole('button', { name: 'Publish' })
+        .click();
+      await page
+        .getByRole('alertdialog', { name: 'Publish Changes' })
+        .getByRole('button', { name: 'Publish' })
+        .click();
+
+      await vi.waitFor(() => expect(publishAssetRequest).toHaveBeenCalled());
+    });
+
+    test('says why a publish of the files was refused, in terms of files', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.mocked(publishAssetRequest).mockRejectedValueOnce(
+        new Error('publish_refused', { cause: { reason: 'other_changes', paths: ['src/app.js'] } }),
+      );
+      openRequest('pending_publish');
+      await render(WorkflowPage);
+
+      await page
+        .getByRole('list', { name: 'Ready' })
+        .getByRole('button', { name: 'Publish' })
+        .click();
+      await page
+        .getByRole('alertdialog', { name: 'Publish Changes' })
+        .getByRole('button', { name: 'Publish' })
+        .click();
+
+      await expect
+        .element(page.getByRole('alert'))
+        .toHaveTextContent(
+          'error Error These files can’t be published here, because they come with other changes the CMS can’t show you. Ask a developer to review them.',
+        );
+    });
+  });
+
+  describe('change sets', () => {
+    afterEach(() => {
+      changeSet.current = undefined;
+      changeSetRequests.current = [];
+    });
+
+    /**
+     * Enable change sets and show the page.
+     */
+    const renderWithChangeSets = async () => {
+      await initTestConfig({
+        backend: { name: 'github', repo: 'owner/repo' },
+        publish_mode: { type: 'editorial_workflow', change_sets: true },
+      });
+      unpublishedEntriesLoaded.current = true;
+      await render(WorkflowPage);
+    };
+
+    test('creates a change set from the dialog', async () => {
+      await renderWithChangeSets();
+      await page.getByRole('button', { name: 'New Change Set' }).click();
+      await page.getByRole('textbox', { name: 'Change set name' }).fill('Spring');
+      await page.getByRole('button', { name: 'Create' }).click();
+
+      await vi.waitFor(() => expect(createChangeSet).toHaveBeenCalledWith('Spring'));
+    });
+
+    test('reports a failure to create a change set', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.mocked(createChangeSet).mockRejectedValueOnce(new Error('Failed'));
+      await renderWithChangeSets();
+      await page.getByRole('button', { name: 'New Change Set' }).click();
+      await page.getByRole('textbox', { name: 'Change set name' }).fill('Spring');
+      await page.getByRole('button', { name: 'Create' }).click();
+
+      await expect
+        .element(page.getByText('Couldn’t create the change set', { exact: false }))
+        .toBeVisible();
+      await waitForToastsToHide();
+    });
+
+    test('lists the open change sets', async () => {
+      changeSetRequests.current = [
+        /** @type {any} */ ({
+          branch: 'cms/=changes/spring',
+          title: 'Spring',
+          status: 'draft',
+          files: [],
+          updatedDate: new Date(),
+        }),
+      ];
+      await renderWithChangeSets();
+
+      await expect
+        .element(page.getByRole('list', { name: 'Change Sets' }))
+        .toMatchTextContent('Spring');
+    });
+
+    test('shows the review of the change set being worked on', async () => {
+      changeSet.current = { id: 'spring', branch: 'cms/=changes/spring' };
+      await renderWithChangeSets();
+
+      await expect.element(page.getByText('No changes yet', { exact: false })).toBeVisible();
+      await expect
+        .element(page.getByRole('button', { name: 'New Change Set' }))
+        .not.toBeInTheDocument();
+    });
   });
 });

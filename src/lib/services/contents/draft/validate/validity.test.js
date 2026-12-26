@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_VALIDITY,
   finalizeValidity,
+  setValidatorMessages,
   validateItemCount,
 } from '$lib/services/contents/draft/validate/validity';
 
@@ -90,5 +91,27 @@ describe('validateItemCount', () => {
   it('should leave the state alone within the limits or without numeric limits', () => {
     expect(check({ count: 2, required: true, min: 1, max: 3 })).toEqual({});
     expect(check({ count: 0, required: false, min: '2', max: '1' })).toEqual({});
+  });
+});
+
+describe('setValidatorMessages', () => {
+  it('should set the messages and update the validity', () => {
+    const validity = setValidatorMessages({ ...DEFAULT_VALIDITY, valid: true }, ['No']);
+
+    expect(validity).toMatchObject({ valid: false, validatorMessages: ['No'] });
+  });
+
+  it('should remove the messages, leaving the other flags alone', () => {
+    const invalid = setValidatorMessages({ ...DEFAULT_VALIDITY, valueMissing: true }, ['No']);
+
+    expect(setValidatorMessages(invalid)).toEqual({
+      ...DEFAULT_VALIDITY,
+      valueMissing: true,
+      valid: false,
+    });
+    expect(setValidatorMessages({ ...DEFAULT_VALIDITY }, [])).toEqual({
+      ...DEFAULT_VALIDITY,
+      valid: true,
+    });
   });
 });

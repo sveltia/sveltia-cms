@@ -446,5 +446,30 @@ export const restoreFirstRevision = async (page, message) => {
  */
 export const selectSearchTarget = async (page, name) => {
   await page.getByRole('combobox', { name: 'Search In' }).click();
-  await page.getByRole('option', { name }).click();
+  // The Asset Library sidebar has options of the same names
+  await page.getByRole('listbox', { name: 'Search In' }).getByRole('option', { name }).click();
 };
+
+/**
+ * Get the rows of the search results, leaving out the headings of the result groups, which are
+ * rows too.
+ * @param {Page} page Page.
+ * @param {'Entries' | 'Assets'} [name] Name of the results grid.
+ * @returns {Locator} Rows.
+ */
+export const getSearchResults = (page, name = 'Entries') =>
+  page
+    .getByRole('main')
+    .getByRole('grid', { name })
+    .getByRole('row')
+    .and(page.locator(':not(.row-group-caption)'));
+
+/**
+ * Get the groups of the search results: the matches in the collection or folder the search started
+ * from, and the others. There’s none when the results aren’t grouped.
+ * @param {Page} page Page.
+ * @param {'Entries' | 'Assets'} [name] Name of the results grid.
+ * @returns {Locator} Row groups.
+ */
+export const getSearchGroups = (page, name = 'Entries') =>
+  page.getByRole('main').getByRole('grid', { name }).getByRole('rowgroup');

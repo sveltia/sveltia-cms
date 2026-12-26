@@ -1,7 +1,7 @@
 import { ADDITIONS_URL, MockAdditions } from '../fixtures/additions.js';
 import { MockS3 } from '../fixtures/cloud/s3.js';
 import { expect, GITHUB_CONFIG, test } from '../fixtures/test.js';
-import { chooseFiles, getEditor, openFirstPost } from '../fixtures/ui.js';
+import { chooseFiles, getEditor, openFirstPost, saveEntry } from '../fixtures/ui.js';
 
 /**
  * @import { Page } from '@playwright/test';
@@ -85,20 +85,17 @@ test('loads its own chunk, before offering the sign-in', async ({ cms, page }) =
   page.on('request', (request) => {
     const { pathname } = new URL(request.url());
 
-    if (pathname.includes('/chunks/')) {
+    // Leave out the parts several chunks share, which the build puts in the `assets` folder
+    if (/\/chunks\/[^/]+$/.test(pathname)) {
       chunks.push(pathname.split('/').pop() ?? '');
     }
   });
 
   await cms.open();
   await expect(page.getByRole('textbox', { name: 'Username' })).toBeVisible();
-  // Leaving out the modules the build splits off for several chunks to share, whose names start
-  // with an underscore. The page runs on localhost, so it also offers the local backend, and loads
-  // the chunk holding it ahead of a click
-  expect(chunks.filter((name) => !name.startsWith('_')).toSorted()).toEqual([
-    'additions.js',
-    'fs.js',
-  ]);
+  // The page runs on localhost, so it also offers the local backend, and loads the chunk holding it
+  // ahead of a click
+  expect(chunks.toSorted()).toEqual(['additions.js', 'fs.js']);
 });
 
 test.describe('without Sveltia CMS Additions', () => {
@@ -393,6 +390,42 @@ test('commits as the person who made the change, not the app', async ({ cms, git
     date: expect.any(String),
   });
   expect(github.received.at(-1)).toMatchObject({ committer: { name: 'Editor' } });
+});
+
+test.describe('with the commit author in entry summaries', () => {
+  test.use({
+    config: {
+      ...ADDITIONS_CONFIG,
+      collections: [
+        { ...ADDITIONS_CONFIG.collections[0], summary: '{{title}} by {{commit_author}}' },
+      ],
+    },
+  });
+
+  test('names a user without an email address, also after a reload', async ({
+    cms,
+    github,
+    page,
+  }) => {
+    // The account has no email address; the commit carries the noreply one from the service
+    await additions.addUser({ username: 'editor', password: 'editor password' });
+    await cms.open();
+    await signIn(page, 'editor', 'editor password');
+
+    const summary = page.getByRole('gridcell', { name: 'First Post by Editor' });
+    const editor = await openFirstPost(page);
+
+    await editor.getByRole('textbox', { name: 'Body' }).fill('Hello from Editor!');
+    await saveEntry(editor);
+
+    await expect
+      .poll(() => github.readFile('content/posts/first-post.md'))
+      .toBe('---\ntitle: First Post\n---\n\nHello from Editor!\n');
+    await expect(summary).toBeVisible();
+
+    await page.reload();
+    await expect(summary).toBeVisible();
+  });
 });
 
 test('signs in again on its own with the stored session', async ({ cms, page }) => {

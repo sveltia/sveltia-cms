@@ -8,6 +8,7 @@ import {
   combineArrayFileChanges,
   createArrayFileEntries,
   getArrayFileCollection,
+  labelArrayFileChanges,
 } from '$lib/services/contents/file/array';
 import { formatEntryFile } from '$lib/services/contents/file/format';
 import { arrayFileItems, createArrayItemEntry } from '$lib/services/contents/file/process';
@@ -578,5 +579,39 @@ describe('Test createArrayFileEntries()', () => {
       entries: [],
       savedEntries: new Map(),
     });
+  });
+});
+
+describe('Test labelArrayFileChanges()', () => {
+  test('names the changes to a file after the first item changed', () => {
+    registerArrayFile();
+    arrayFileItems.set(path, [{ title: 'A' }, { title: 'B' }]);
+
+    const other = { action: 'create', slug: 'x', path: 'static/x.jpg' };
+
+    expect(
+      labelArrayFileChanges(
+        /** @type {any} */ ([
+          other,
+          { action: 'delete', slug: '1', path, arrayItem: { index: 1 } },
+          { action: 'delete', slug: '0', path, arrayItem: { index: 0 } },
+        ]),
+      ).map(({ slug }) => slug),
+    ).toEqual(['x', 'B', 'B']);
+  });
+
+  test('keeps the slug without a label, e.g. when the items aren’t known', () => {
+    registerArrayFile();
+
+    expect(
+      labelArrayFileChanges(
+        /** @type {any} */ ([{ action: 'update', slug: '3', path, data: '{}' }]),
+      )[0].slug,
+    ).toBe('3');
+    expect(
+      labelArrayFileChanges(
+        /** @type {any} */ ([{ action: 'delete', slug: '0', path, arrayItem: { index: 0 } }]),
+      )[0].slug,
+    ).toBe('0');
   });
 });

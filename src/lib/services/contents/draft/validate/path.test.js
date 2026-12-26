@@ -502,4 +502,82 @@ describe('validatePath()', () => {
       expect(validatePath().valid).toBe(false);
     });
   });
+
+  describe('with a `path` template', () => {
+    /**
+     * Set a draft of a new entry dated on the given day, filed in the `2077` folder.
+     * @param {string} date Entry date.
+     */
+    const setDatedDraft = async (date) => {
+      vi.mocked(getSlugs).mockReturnValue({ defaultLocaleSlug: 'asdfas' });
+      vi.mocked(getEntriesInCollectionFolder).mockReturnValue(
+        /** @type {any} */ ([{ id: 'other', subPath: '2077/2077-07-03-asdfas/index' }]),
+      );
+
+      const fields = [
+        { name: 'date', widget: 'datetime', format: 'YYYY-MM-DD', time_format: false },
+      ];
+
+      await setDraft({
+        collection: {
+          ...createCollection({ indexFile: 'index' }),
+          _type: 'entry',
+          fields,
+          _file: { subPath: '{{year}}-{{month}}-{{day}}-{{slug}}/index' },
+        },
+        fields,
+        currentLocales: { en: true },
+        currentValues: { en: { date } },
+        isNew: true,
+        originalEntry: undefined,
+        originalPath: '2077',
+        currentPath: '2077',
+      });
+    };
+
+    test('rejects a collision at the dated path', async () => {
+      await setDatedDraft('2077-07-03');
+
+      expect(validatePath().validities.en._path.duplicateError).toBe(true);
+    });
+
+    test('allows the same title on another date', async () => {
+      await setDatedDraft('2077-07-04');
+
+      expect(validatePath().valid).toBe(true);
+    });
+
+    test.each([
+      [false, false],
+      [true, true],
+    ])('checks the trimmed browsed folder unless picked: %s', async (pathPicked, valid) => {
+      vi.mocked(getSlugs).mockReturnValue({ defaultLocaleSlug: 'asdfas' });
+      vi.mocked(getEntriesInCollectionFolder).mockReturnValue(
+        /** @type {any} */ ([{ id: 'other', subPath: '2077/asdfas/index' }]),
+      );
+
+      const fields = [
+        { name: 'date', widget: 'datetime', format: 'YYYY-MM-DD', time_format: false },
+      ];
+
+      await setDraft({
+        collection: {
+          ...createCollection({ indexFile: 'index' }),
+          _type: 'entry',
+          fields,
+          _file: { subPath: '{{year}}/{{slug}}/index' },
+        },
+        fields,
+        currentLocales: { en: true },
+        currentValues: { en: { date: '2077-07-03' } },
+        isNew: true,
+        originalEntry: undefined,
+        originalPath: '2077',
+        currentPath: '2077',
+        pathPicked,
+      });
+
+      expect(validatePath().valid).toBe(valid);
+    });
+  });
 });

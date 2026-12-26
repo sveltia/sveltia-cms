@@ -1,3 +1,4 @@
+import { getBaseBranch } from '$lib/services/backends/branch-selection';
 import {
   fetchDefaultBranchName,
   fetchRepositoryAccess,
@@ -277,7 +278,7 @@ export const createFork = async () => {
  * @param {RepositoryPath} fork Fork to update.
  * @returns {Promise<void>} Nothing.
  */
-export const syncFork = (fork) => syncForkWith(fork, repository.branch);
+export const syncFork = (fork) => syncForkWith(fork, getBaseBranch(repository));
 
 /**
  * Work out how the signed-in user is going to write to the repository, and set up a fork for them

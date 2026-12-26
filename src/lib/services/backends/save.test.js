@@ -3,13 +3,16 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { assetMetadataFiles, getAssetMetadata } from '$lib/services/assets/metadata';
 import { allAssets } from '$lib/services/assets/state';
 import { backend } from '$lib/services/backends';
+import { changeSet } from '$lib/services/backends/branch-selection';
 import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
 import { checkForRemoteChanges, suspendChecksWhile } from '$lib/services/backends/refresh';
 import { cmsConfig } from '$lib/services/config';
 import { allEntries } from '$lib/services/contents';
 import { combineArrayFileChanges, createArrayFileEntries } from '$lib/services/contents/file/array';
-import { lastCommitPublishHint, productionSHA } from '$lib/services/deployments';
+import { entryTemplateFiles } from '$lib/services/contents/templates';
+import { lastCommitPublishHint, productionSHA, siteBuildTracked } from '$lib/services/deployments';
+import { syncChangeSetRequest } from '$lib/services/workflow/operations';
 import { createMockAssetFolder } from '$lib/test/factories';
 
 import { getCommitAuthor, saveChanges, updateCache, updateStores } from './save.js';
@@ -28,6 +31,10 @@ import { getCommitAuthor, saveChanges, updateCache, updateStores } from './save.
  */
 
 // Mock external dependencies
+vi.mock('$lib/services/workflow/operations', () => ({
+  syncChangeSetRequest: vi.fn(async () => {}),
+}));
+
 vi.mock('@sveltia/utils/storage', () => ({
   IndexedDB: vi.fn(() => ({
     delete: vi.fn(),
@@ -92,8 +99,13 @@ vi.mock('$lib/services/user/prefs.svelte', () => ({
   prefs: mockPrefs,
 }));
 
-vi.mock('$lib/services/utils/file', () => ({
+vi.mock('$lib/services/utils/file', async (importOriginal) => ({
+  .../** @type {object} */ (await importOriginal()),
   getByteSize: vi.fn(() => 1024),
+}));
+
+vi.mock('$lib/services/workflow/operations', () => ({
+  syncChangeSetRequest: vi.fn(async () => {}),
 }));
 
 vi.mock('@sveltia/utils/storage');
@@ -151,43 +163,56 @@ describe('save', () => {
       });
     });
 
-    test('should return undefined when user has no name', () => {
-      mockUserState.account = {
-        name: '',
-        email: 'john@example.com',
-        id: 'user123',
-        login: 'johndoe',
-      };
+    test.each([
+      [
+        'the login in place of a missing name',
+        { name: null, email: 'john@example.com', login: 'johndoe' },
+        { name: 'johndoe', email: 'john@example.com', login: 'johndoe' },
+      ],
+      [
+        'an empty email when there is none',
+        { name: 'John Doe', email: null, login: 'johndoe' },
+        { name: 'John Doe', email: '', login: 'johndoe' },
+      ],
+      [
+        'the login when there is neither name nor email',
+        { name: '', email: '', login: 'johndoe' },
+        { name: 'johndoe', email: '', login: 'johndoe' },
+      ],
+      [
+        'only the email',
+        { email: 'john@example.com' },
+        { name: '', email: 'john@example.com', login: undefined },
+      ],
+      [
+        'what the commit carries, over the account’s own',
+        {
+          name: 'John',
+          email: 'john@example.com',
+          login: 'johndoe',
+          commitAuthor: { mode: 'user', name: 'John Doe', email: 'john@noreply.example.com' },
+        },
+        { name: 'John Doe', email: 'john@noreply.example.com', login: 'johndoe' },
+      ],
+      [
+        'the account’s own where the commit author is empty',
+        {
+          name: 'John',
+          email: 'john@example.com',
+          commitAuthor: { mode: 'bot', name: '', email: '' },
+        },
+        { name: 'John', email: 'john@example.com', login: undefined },
+      ],
+    ])('should return %s', (_, account, expected) => {
+      mockUserState.account = account;
 
-      const result = getCommitAuthor();
-
-      expect(result).toBeUndefined();
+      expect(getCommitAuthor()).toEqual({ ...expected, id: undefined });
     });
 
-    test('should return undefined when user has no email', () => {
-      mockUserState.account = {
-        name: 'John Doe',
-        email: '',
-        id: 'user123',
-        login: 'johndoe',
-      };
+    test('should return undefined when user has no name, login or email', () => {
+      mockUserState.account = { backendName: 'local' };
 
-      const result = getCommitAuthor();
-
-      expect(result).toBeUndefined();
-    });
-
-    test('should return undefined when user has neither name nor email', () => {
-      mockUserState.account = {
-        name: '',
-        email: '',
-        id: 'user123',
-        login: 'johndoe',
-      };
-
-      const result = getCommitAuthor();
-
-      expect(result).toBeUndefined();
+      expect(getCommitAuthor()).toBeUndefined();
     });
 
     test('should return undefined when user is null', () => {
@@ -241,6 +266,28 @@ describe('save', () => {
       });
 
       // Test passes if no error is thrown
+    });
+
+    test('should not write into a cache that reflects another branch', async () => {
+      /** @type {any} */ (backend).current = {
+        repository: { databaseName: 'test-db', branch: 'main' },
+      };
+      mockCacheDB.get.mockImplementation(async (/** @type {string} */ key) =>
+        key === 'branch' ? 'staging' : undefined,
+      );
+
+      await updateCache({
+        changes: [{ action: /** @type {CommitAction} */ ('create'), path: 'a.md', data: 'a' }],
+        commit: {
+          sha: 'commit-sha',
+          files: { 'a.md': { sha: 'a' } },
+          author: undefined,
+          date: new Date(),
+        },
+      });
+
+      expect(mockCacheDB.set).not.toHaveBeenCalled();
+      expect(mockCacheDB.delete).not.toHaveBeenCalled();
     });
 
     test('should return early when backend is null', async () => {
@@ -489,6 +536,21 @@ describe('save', () => {
   describe('updateStores', () => {
     beforeEach(() => {
       vi.clearAllMocks();
+    });
+
+    test('should update the entry template files', () => {
+      const path = '.sveltia/templates/posts/rfc.json';
+
+      updateStores({
+        changes: [{ action: 'create', path, data: '{}' }],
+        savedEntries: [],
+        savedAssets: [],
+        files: { [path]: { sha: 'abc' } },
+      });
+      expect(entryTemplateFiles.current).toMatchObject([{ path, sha: 'abc', text: '{}' }]);
+
+      updateStores({ changes: [{ action: 'delete', path }], savedEntries: [], savedAssets: [] });
+      expect(entryTemplateFiles.current).toEqual([]);
     });
 
     test('should update allEntries store by replacing saved entries', () => {
@@ -759,6 +821,22 @@ describe('save', () => {
     /** @type {CommitOptions} */
     const simpleOptions = { commitType: /** @type {CommitType} */ ('create') };
 
+    test('updates the pull request of the change set after a commit', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+      changeSet.current = { id: 'a', branch: 'cms/=changes/a' };
+      vi.mocked(syncChangeSetRequest).mockRejectedValueOnce(new Error('No pull request'));
+      await saveChanges({ changes: simpleChanges, options: simpleOptions });
+      await vi.waitFor(() => expect(error).toHaveBeenCalled());
+
+      expect(syncChangeSetRequest).toHaveBeenCalledWith(
+        expect.objectContaining({ sha: 'commit123' }),
+        { previousHead: expect.any(String) },
+      );
+      changeSet.current = undefined;
+      error.mockRestore();
+    });
+
     test('records whether the commit is expected to start a deployment', async () => {
       cmsConfig.current = /** @type {any} */ ({ backend: { name: 'github', skip_ci: true } });
       lastCommitPublishHint.current = { published: true, time: 0 };
@@ -768,10 +846,13 @@ describe('save', () => {
       await saveChanges({ changes: simpleChanges, options: { commitType: 'uploadMedia' } });
       expect(productionSHA.current).toBe('commit123');
       expect(lastCommitPublishHint.current.published).toBe(false);
+      // The toolbar follows the build only of a commit expected to start one
+      expect(siteBuildTracked.current).toBe(false);
 
       // A deletion is always deployed, so the content doesn’t stay online
       await saveChanges({ changes: simpleChanges, options: { commitType: 'delete' } });
       expect(lastCommitPublishHint.current.published).toBe(true);
+      expect(siteBuildTracked.current).toBe(true);
 
       await saveChanges({
         changes: simpleChanges,
@@ -1012,6 +1093,29 @@ describe('save', () => {
       expect(repositoryHead.current).toBe('head0');
       // Once before committing, once after to fetch the colleague’s commit
       expect(checkForRemoteChanges).toHaveBeenCalledTimes(2);
+    });
+
+    test('tells a change set that a commit landed on someone else’s', async () => {
+      /** @type {any} */ (backend).current = {
+        commitChanges: mockCommitChanges,
+        fetchLastCommit: vi.fn(),
+        repository: { databaseName: 'test-db' },
+      };
+      repositoryHead.current = 'head0';
+      changeSet.current = { id: 'a', branch: 'cms/=changes/a' };
+      mockCommitChanges.mockResolvedValue({
+        sha: 'commit123',
+        date: new Date(),
+        parentSha: 'colleague1',
+        files: {},
+      });
+
+      await saveChanges({ changes: simpleChanges, options: simpleOptions });
+
+      expect(syncChangeSetRequest).toHaveBeenCalledWith(expect.anything(), {
+        previousHead: undefined,
+      });
+      changeSet.current = undefined;
     });
 
     test('should report a failed check after a commit landing on someone else’s', async () => {
@@ -1486,13 +1590,8 @@ describe('save', () => {
     });
 
     test('should handle missing user information', async () => {
-      // Setup user with empty name/email
-      mockUserState.account = {
-        name: '', // Empty name
-        email: '', // Empty email
-        id: 'user123',
-        login: 'testuser',
-      };
+      // An account without any identity, as with the local backend
+      mockUserState.account = { backendName: 'local' };
 
       /** @type {any} */ (backend).current = {
         commitChanges: mockCommitChanges,

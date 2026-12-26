@@ -215,4 +215,22 @@ describe('DeveloperPanel', () => {
       sharedCredentials.deployHook = null;
     }
   });
+
+  test('offers to re-save the content in developer mode', async () => {
+    await render(DeveloperPanel, {});
+
+    const button = page.getByRole('button', { name: 'Re-save All Content' });
+
+    expect(button.elements()).toHaveLength(0);
+    prefs.devModeEnabled = true;
+    await expect.element(button).toBeVisible();
+    await button.click();
+
+    const dialog = page.getByRole('dialog', { name: 'Re-save All Content' });
+
+    await expect.element(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
+    prefs.devModeEnabled = false;
+  });
 });

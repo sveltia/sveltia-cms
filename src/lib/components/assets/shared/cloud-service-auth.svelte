@@ -81,11 +81,8 @@
   </p>
   {#if authType === 'api_key'}
     <div role="none" class="input-outer">
-      <TextInput
-        dir="ltr"
+      <SecretInput
         flex
-        monospace
-        spellcheck="false"
         ariaLabel={_('prefs.assets.stock_photos.field_label', {
           values: { service: serviceLabel },
         })}

@@ -35,14 +35,13 @@ export const SUPPORTED_EVENT_TYPES = [
 /**
  * Event types whose handler can return updated entry data, which is then written to the file.
  *
- * `prePublish` is deliberately absent: by the time an Editorial Workflow entry is published, its
- * content has already been committed to the pull request branch, and publishing only merges that
- * branch. Applying an update here would change the in-memory entry without changing the file,
- * leaving the two out of sync. Supporting it means re-serializing the entry and committing it to
- * the branch before the merge.
+ * An Editorial Workflow entry has already been committed to its pull request by the time it’s
+ * published, so the caller of the `prePublish` hooks has to commit an update to the branch before
+ * merging it. Until that’s done, the entry in memory must not change, so the hooks are called with
+ * a copy.
  * @type {AppEventType[]}
  */
-export const UPDATABLE_EVENT_TYPES = ['preSave'];
+export const UPDATABLE_EVENT_TYPES = ['preSave', 'prePublish'];
 
 /**
  * Call the registered event hooks.

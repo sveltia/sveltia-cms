@@ -1,7 +1,8 @@
 import { getField } from '$lib/services/contents/entry/fields';
-import { getAncestorKeyPaths, hasChildKeyPaths } from '$lib/services/contents/entry/key-paths';
+import { hasObject, isInRemovedObject } from '$lib/services/contents/entry/key-paths';
 import { hasUuidTag } from '$lib/services/contents/fields/compute/helpers';
 import { getDefaultValueMap as getHiddenFieldDefaultValueMap } from '$lib/services/contents/fields/hidden/defaults';
+import { isInUnsetObject } from '$lib/services/contents/fields/unset';
 import { getInitialValue } from '$lib/services/contents/fields/uuid/helpers';
 import { isFieldTranslatable } from '$lib/services/contents/i18n/fields';
 import { isDuplicatedField, isFieldInLocale } from '$lib/services/contents/i18n/shared-values';
@@ -107,8 +108,9 @@ const copyDuplicatedValues = ({
     const canAdd = (locale, content) =>
       isFieldInLocale({ getFieldArgs, locale, defaultLocale, keyPath }) &&
       // A `null` value means the optional object is collapsed
-      !getAncestorKeyPaths(keyPath).some((_keyPath) => content[_keyPath] === null) &&
-      (!listItemKeyPath || hasChildKeyPaths(content, listItemKeyPath));
+      !isInRemovedObject(content, keyPath) &&
+      !isInUnsetObject({ getFieldArgs, valueMap: content, locale, exceptMirrored: true }) &&
+      (!listItemKeyPath || hasObject(content, listItemKeyPath));
 
     Object.entries(contentMap).forEach(([locale, content]) => {
       if (

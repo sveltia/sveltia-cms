@@ -28,12 +28,22 @@
    * @property {boolean} [text] Whether to offer entering any text.
    * @property {boolean} [list] Whether to offer entering a list of strings.
    * @property {boolean} [custom] Whether to offer an object, whose form the containing form shows.
+   * @property {string} [emptyLabel] Label of the choice leaving the option out. Default: “Default”.
    * @property {(value: string | boolean | string[] | Record<string, any> | undefined) => void}
    * onChange Function called with the new value, or `undefined` to leave the option out.
    */
 
   /** @type {Props} */
-  let { labelId, value, values, text = false, list = false, custom = false, onChange } = $props();
+  let {
+    labelId,
+    value,
+    values,
+    text = false,
+    list = false,
+    custom = false,
+    emptyLabel,
+    onChange,
+  } = $props();
 
   /**
    * Text or a list chosen, which keeps its input shown while it’s empty, when the option is left
@@ -71,7 +81,11 @@
     }
   }}
 >
-  <Option value="" label={_('config_editor.default')} selected={selectedValue === ''} />
+  <Option
+    value=""
+    label={emptyLabel ?? _('config_editor.default')}
+    selected={selectedValue === ''}
+  />
   {#each getSelectValues({ kind: 'select', values }) as choice (choice)}
     <Option value={choice} label={choice} selected={selectedValue === choice} />
   {/each}

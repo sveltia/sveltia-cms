@@ -28,10 +28,12 @@
   /** Whether the clipboard has refused to copy the username or the password. */
   let copyFailed = $state(false);
 
+  /* v8 ignore start -- only read while the dialog is open, which takes a password */
   /** @type {IssuedPassword} */
   const shown = $derived(
     issued ?? { username: '', name: '', email: '', password: '', reset: false },
   );
+  /* v8 ignore stop */
 
   /** The username and the temporary password, each to copy on its own. */
   const credentials = $derived([

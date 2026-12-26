@@ -1,6 +1,7 @@
 // @ts-nocheck
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { changeSet } from '$lib/services/backends/branch-selection';
 import { MAX_CONCURRENT_REQUESTS } from '$lib/services/utils/scheduling';
 import { createConcurrencyProbe } from '$lib/test/concurrency';
 
@@ -111,6 +112,20 @@ describe('git/shared/commits', () => {
 
       expect(createCommitMessage([{ path: 'static/$`.jpg' }], { commitType: 'uploadMedia' })).toBe(
         'Upload static/$`.jpg',
+      );
+    });
+
+    it('should create a message for re-saving all the content', () => {
+      const changes = [{ path: 'content/a.md' }, { path: 'content/b.md' }];
+
+      expect(createCommitMessage(changes, { commitType: 'resave' })).toBe(
+        'Re-save content with the current configuration +1',
+      );
+
+      mockCmsConfig.backend.commit_messages = { resave: 'Re-save by {{author-login}}' };
+
+      expect(createCommitMessage([changes[0]], { commitType: 'resave' })).toBe(
+        'Re-save by test-user',
       );
     });
 
@@ -757,6 +772,57 @@ describe('git/shared/commits', () => {
   });
 
   describe('createBaseCommitMessage', () => {
+    const collection = {
+      name: 'blog',
+      _i18n: { defaultLocale: '_default' },
+      commit_messages: { update: 'Edit {{slug}}', uploadMedia: 'Never used' },
+    };
+
+    it('should take the collection template over the backend one, key by key', () => {
+      mockCmsConfig.backend = {
+        commit_messages: { create: 'New {{slug}}', update: 'Change {{slug}}' },
+      };
+
+      const changes = [{ slug: 'a', path: 'a.md' }];
+
+      expect(createBaseCommitMessage(changes, { commitType: 'update', collection })).toBe('Edit a');
+      expect(createBaseCommitMessage(changes, { commitType: 'create', collection })).toBe('New a');
+      expect(createBaseCommitMessage(changes, { commitType: 'delete', collection })).toBe(
+        'Delete Blog Post “a”',
+      );
+    });
+
+    it('should keep the media templates global', () => {
+      expect(
+        createBaseCommitMessage([{ path: 'a.jpg' }], { commitType: 'uploadMedia', collection }),
+      ).toBe('Upload “a.jpg”');
+    });
+
+    it('should name the entry whose field values are used, even if not changed first', () => {
+      const entry = { slug: 'main', locales: { _default: { path: 'content/main.md' } } };
+
+      const changes = [
+        { slug: 'other', path: 'content/other.md' },
+        { slug: 'main', path: 'content/main.md' },
+      ];
+
+      expect(createBaseCommitMessage(changes, { commitType: 'update', collection, entry })).toBe(
+        'Edit main +1',
+      );
+
+      // The path is that of the same entry
+      mockCmsConfig.backend = { commit_messages: { delete: 'Remove {{slug}} ({{path}})' } };
+      expect(createBaseCommitMessage(changes, { commitType: 'delete', collection, entry })).toBe(
+        'Remove main (content/main.md) +1',
+      );
+    });
+
+    it('should leave the field tags empty without an entry', () => {
+      mockCmsConfig.backend = { commit_messages: { update: '[{{fields.title}}]' } };
+
+      expect(createBaseCommitMessage([{ path: 'a.md' }], { commitType: 'update' })).toBe('[]');
+    });
+
     it('should create the message from the template without the prefixes or wrapping', () => {
       mockState.openAuthoring = true;
       mockCmsConfig.backend = {
@@ -1237,5 +1303,65 @@ describe('getCommitBody()', () => {
       ),
     ).toBe('Fix the typos.\nAnd more.');
     expect(getCommitBody('Update\r\rFix the typos.')).toBe('Fix the typos.');
+  });
+});
+
+describe('isDeployingCommit() in a change set', () => {
+  it('should deploy every commit, for the preview', () => {
+    changeSet.current = { id: 'a', branch: 'cms/=changes/a' };
+    expect(isDeployingCommit({ commitType: 'update', skipCI: true })).toBe(true);
+    changeSet.current = undefined;
+  });
+});
+
+describe('createCommitMessage with untrusted values', () => {
+  beforeEach(() => {
+    mockCmsConfig.backend = { skip_ci: false, commit_messages: {} };
+  });
+
+  it.each([
+    ['deleteMedia', 'Delete “images/skip ci.png”'],
+    ['uploadMedia', 'Upload “images/skip ci.png”'],
+    ['updateMedia', 'Update “images/skip ci.png”'],
+    ['saveTemplate', 'Save entry template “images/skip ci.png”'],
+    ['deleteTemplate', 'Delete entry template “images/skip ci.png”'],
+  ])('should keep a file name from skipping CI (%s)', (commitType, expected) => {
+    const message = createCommitMessage([{ path: 'images/[skip ci].png' }], {
+      commitType: /** @type {any} */ (commitType),
+    });
+
+    expect(message).toBe(expected);
+  });
+
+  it('should keep a file name from adding a line or a trailer', () => {
+    const message = createCommitMessage([{ path: 'images/a\r\n\nSigned-off-by: x\u0007.png' }], {
+      commitType: 'deleteMedia',
+    });
+
+    expect(message).toBe('Delete “images/a Signed-off-by: x .png”');
+  });
+
+  it('should clean the slug and path of an entry', () => {
+    mockCmsConfig.backend.commit_messages = { delete: 'Delete {{slug}} at {{path}}' };
+
+    const message = createCommitMessage(
+      [{ slug: '[CI\nskip]', path: 'posts/[cf-pages-skip].md' }],
+      { commitType: 'delete' },
+    );
+
+    expect(message).toBe('Delete CI skip at posts/cf-pages-skip.md');
+  });
+
+  it('should clean the author values, including in the Open Authoring wrapper', () => {
+    const { name } = mockUser;
+
+    mockUser.name = '[skip ci]\nSigned-off-by: x';
+    mockCmsConfig.backend.commit_messages = { resave: 'Re-save by {{author-name}}' };
+
+    expect(createCommitMessage([{ path: 'a.md' }], { commitType: 'resave' })).toBe(
+      'Re-save by skip ci Signed-off-by: x',
+    );
+
+    mockUser.name = name;
   });
 });

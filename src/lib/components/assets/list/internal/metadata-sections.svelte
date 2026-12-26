@@ -16,7 +16,7 @@
     getFieldValueLabel,
   } from '$lib/services/assets/metadata-fields';
   import { getAssetTagLabels } from '$lib/services/assets/tags';
-  import { getLocaleLabel as getLanguageName } from '$lib/services/contents/i18n';
+  import { getLocaleName } from '$lib/services/contents/i18n';
   import { DEFAULT_LOCALE_KEY } from '$lib/services/contents/i18n/config/constants';
   import { getStockServiceLabel } from '$lib/services/integrations/media-libraries/stock';
 
@@ -50,7 +50,7 @@
       <p>
         {#if locale !== DEFAULT_LOCALE_KEY}
           <!-- The language name, in the UI language, as a user may not know the locale code -->
-          <bdi class="locale">{getLanguageName(locale) ?? locale}</bdi>
+          <bdi class="locale">{getLocaleName(locale)}</bdi>
         {/if}
         <bdi class="text" lang={locale === DEFAULT_LOCALE_KEY ? undefined : locale} dir="auto">
           {text}

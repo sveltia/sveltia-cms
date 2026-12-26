@@ -51,6 +51,12 @@ describe('RevisionSummary', () => {
     expect(time.title).toContain(String(now.getFullYear()));
   });
 
+  test('flags an unpublished revision', async () => {
+    await render(RevisionSummary, { commit: { ...commit, unpublished: true } });
+
+    await expect.element(page.getByText('Unpublished')).toBeVisible();
+  });
+
   test('flags the current revision and shows a label', async () => {
     const { container } = await render(RevisionSummary, {
       commit: { ...commit, message: '', body: undefined, authorAvatarURL: undefined },

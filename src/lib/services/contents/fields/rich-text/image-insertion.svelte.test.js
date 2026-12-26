@@ -300,7 +300,7 @@ describe('createImageInsertion()', () => {
   test('does nothing more once the editor is destroyed, e.g. with the entry', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const source = $state({ draft: /** @type {any} */ ({}) });
-    /** @type {ReturnType<typeof createImageInsertion>} */
+    /** @type {any} */
     let destroyable;
 
     vi.mocked(processSelectedImages).mockImplementationOnce(async (args) => {
@@ -313,7 +313,9 @@ describe('createImageInsertion()', () => {
     });
 
     const cleanupOther = $effect.root(() => {
-      const assetOptions = $derived({ folder, libraryConfig, draft: source.draft });
+      const assetOptions = $derived(
+        /** @type {any} */ ({ folder, libraryConfig, draft: source.draft }),
+      );
 
       destroyable = createImageInsertion(
         () => [image],

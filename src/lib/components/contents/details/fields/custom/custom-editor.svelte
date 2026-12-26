@@ -57,6 +57,7 @@
   } from '$lib/services/contents/editor/field-context';
   import { buildControlProps, resolveControl } from '$lib/services/contents/fields/custom/editor';
   import { addFileToDraft } from '$lib/services/contents/fields/custom/files';
+  import { convertImmutable } from '$lib/services/utils/immutable';
 
   /**
    * @import { FieldEditorProps, InternalLocaleCode } from '$lib/types/private';
@@ -127,7 +128,8 @@
 
   /**
    * Handle value changes from the React component. Don’t use two-way binding here to avoid
-   * unexpected behavior.
+   * unexpected behavior. A control written for Netlify/Decap CMS may give an Immutable collection,
+   * which is stored as plain data, like the value of a loaded entry.
    * @param {any} value New value from the React component.
    */
   const handleChange = (value) => {
@@ -137,7 +139,14 @@
       return;
     }
 
-    updateFieldValue({ draft, valueStoreKey, locale, keyPath, i18n, value });
+    updateFieldValue({
+      draft,
+      valueStoreKey,
+      locale,
+      keyPath,
+      i18n,
+      value: convertImmutable(value),
+    });
   };
 
   /**

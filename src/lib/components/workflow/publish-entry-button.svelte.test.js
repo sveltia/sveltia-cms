@@ -7,16 +7,19 @@ import { loadAdditions } from '$lib/services/app/additions';
 import { mergeLockedBranch } from '$lib/services/backends/branch-access';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import { cmsConfig } from '$lib/services/config';
+import { fetchEntryHistory } from '$lib/services/contents/entry/history';
 import { user } from '$lib/services/user/account.svelte';
 import { openNewTab } from '$lib/services/utils/window';
-import { publishingBranches } from '$lib/services/workflow';
+import { allUnpublishedEntries, publishingBranches } from '$lib/services/workflow';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 import { publishReviewedEntry } from '$lib/services/workflow/operations';
 import { canPublish } from '$lib/services/workflow/validate';
 import {
+  createMockEntry,
   createMockForkPullRequest,
   createMockWorkflowEntry,
   initTestConfig,
+  setEntries,
 } from '$lib/test/config';
 import { createMockDraft, renderWithDraft } from '$lib/test/draft';
 import { storeSchedule } from '$lib/test/schedules';
@@ -28,7 +31,19 @@ vi.mock('$lib/services/workflow/operations', async (importOriginal) => ({
   .../** @type {object} */ (await importOriginal()),
   publishReviewedEntry: vi.fn(),
 }));
-vi.mock('$lib/services/workflow/validate', () => ({ canPublish: vi.fn(() => true) }));
+vi.mock('$lib/services/workflow/validate', () => ({ canPublish: vi.fn(async () => true) }));
+vi.mock('$lib/services/contents/entry/history', () => ({
+  fetchEntryHistory: vi.fn(),
+  clearEntryHistoryCache: vi.fn(),
+}));
+vi.mock('$lib/services/contents/entry/revisions/fetch', () => ({
+  fetchRevision: vi.fn(async () => ({
+    entry: createMockEntry({ slug: 'hello', content: { _default: { title: 'Old' } } }),
+    files: {},
+    deleted: false,
+    unparsable: false,
+  })),
+}));
 vi.mock('$lib/services/utils/window', () => ({ openNewTab: vi.fn() }));
 
 /**
@@ -38,8 +53,16 @@ vi.mock('$lib/services/utils/window', () => ({ openNewTab: vi.fn() }));
  * @param {Record<string, any>} [pullRequest] Pull request properties to override.
  * @returns {any} Entry.
  */
-const createEntry = (status, slug = 'hello', pullRequest = {}) =>
-  createMockWorkflowEntry({ status, slug, pullRequest });
+const createEntry = (status, slug = 'hello', pullRequest = {}) => {
+  const entry = createMockWorkflowEntry({ status, slug, pullRequest });
+
+  allUnpublishedEntries.current = [
+    ...allUnpublishedEntries.current.filter(({ id }) => id !== entry.id),
+    entry,
+  ];
+
+  return entry;
+};
 
 /**
  * Build a draft editing the given unpublished entry.
@@ -58,7 +81,8 @@ describe('PublishEntryButton', () => {
     forkedRepository.current = undefined;
     mergeLockedBranch.current = undefined;
     publishingBranches.current = [];
-    vi.mocked(canPublish).mockReturnValue(true);
+    allUnpublishedEntries.current = [];
+    vi.mocked(canPublish).mockResolvedValue(true);
     window.location.hash = '#/collections/posts/entries/hello';
   });
 
@@ -87,7 +111,7 @@ describe('PublishEntryButton', () => {
   });
 
   test('publishes the entry after confirmation, then leaves the editor', async () => {
-    vi.mocked(publishReviewedEntry).mockResolvedValue(undefined);
+    vi.mocked(publishReviewedEntry).mockResolvedValue(/** @type {any} */ (undefined));
 
     const entry = createEntry('pending_publish');
 
@@ -112,8 +136,85 @@ describe('PublishEntryButton', () => {
     await expect.poll(() => window.location.hash).toBe('#/collections/posts');
   });
 
+  describe('comparing with the published version', () => {
+    afterEach(() => {
+      setEntries([]);
+    });
+
+    test('offers to compare the changes with the published entry, keeping the confirmation', async () => {
+      setEntries([createMockEntry({ slug: 'hello', content: { _default: { title: 'Old' } } })]);
+      vi.mocked(fetchEntryHistory).mockResolvedValue({
+        commits: [{ sha: 'c1', message: 'Create', authorName: 'Ada', date: new Date() }],
+        loading: false,
+        error: false,
+      });
+
+      const entry = createEntry('pending_publish');
+
+      await renderWithDraft(PublishEntryButton, {
+        draft: createEntryDraft(entry),
+        props: { entry },
+      });
+      await page.getByRole('button', { name: 'Publish Entry' }).click();
+
+      const confirmation = page.getByRole('alertdialog', { name: 'Publish Entry' });
+
+      await confirmation.getByRole('button', { name: 'Compare with Published' }).click();
+
+      const revisions = page.getByRole('dialog', { name: /^Revisions/ });
+
+      await expect.element(revisions.getByText('Unpublished changes')).toBeVisible();
+      await revisions.getByRole('button', { name: 'Close' }).click();
+      await expect.element(revisions).not.toBeInTheDocument();
+      await expect.element(confirmation).toBeVisible();
+      expect(publishReviewedEntry).not.toHaveBeenCalled();
+    });
+
+    test('can’t publish over unsaved changes, such as a restored revision', async () => {
+      const entry = createEntry('pending_publish');
+      const props = $state({ entry, modified: false });
+
+      await renderWithDraft(PublishEntryButton, { draft: createEntryDraft(entry), props });
+      await page.getByRole('button', { name: 'Publish Entry' }).click();
+
+      const publish = page
+        .getByRole('alertdialog', { name: 'Publish Entry' })
+        .getByRole('button', { name: 'Publish', exact: true });
+
+      await expect.element(publish).toBeEnabled();
+      props.modified = true;
+      await expect.element(publish).toBeDisabled();
+    });
+
+    test('has nothing to compare a new entry with', async () => {
+      const entry = createEntry('pending_publish');
+
+      await renderWithDraft(PublishEntryButton, {
+        draft: createEntryDraft(entry),
+        props: { entry },
+      });
+      await page.getByRole('button', { name: 'Publish Entry' }).click();
+      await expect.element(page.getByRole('alertdialog')).toBeVisible();
+      expect(page.getByRole('button', { name: 'Compare with Published' }).query()).toBeNull();
+    });
+
+    test('has nothing to compare a removal with', async () => {
+      setEntries([createMockEntry({ slug: 'hello' })]);
+
+      const entry = createEntry('pending_deletion');
+
+      await renderWithDraft(PublishEntryButton, {
+        draft: createEntryDraft(entry),
+        props: { entry },
+      });
+      await page.getByRole('button', { name: 'Delete Entry' }).click();
+      await expect.element(page.getByRole('alertdialog')).toBeVisible();
+      expect(page.getByRole('button', { name: 'Compare with Published' }).query()).toBeNull();
+    });
+  });
+
   test('publishes the version the editor shows, not one a reload has brought in', async () => {
-    vi.mocked(publishReviewedEntry).mockResolvedValue(undefined);
+    vi.mocked(publishReviewedEntry).mockResolvedValue(/** @type {any} */ (undefined));
 
     // The editor was opened at one commit, and the pull requests have been read again since a
     // commit nobody has reviewed was pushed to the branch
@@ -410,10 +511,14 @@ describe('PublishEntryButton', () => {
   });
 
   test('blocks publishing an invalid entry', async () => {
-    vi.mocked(canPublish).mockReturnValue(false);
+    vi.mocked(canPublish).mockResolvedValue(false);
 
     await renderWithDraft(PublishEntryButton, {
-      draft: createMockDraft(),
+      draft: createMockDraft({
+        draft: /** @type {any} */ ({
+          validities: { _default: { _entry: { validatorMessages: ['No photo'] } } },
+        }),
+      }),
       props: { entry: createEntry('pending_publish') },
     });
 
@@ -424,9 +529,56 @@ describe('PublishEntryButton', () => {
     await expect
       .element(page.getByRole('alert'))
       .toHaveTextContent(
-        'error Error The entry has errors. Please correct them before publishing it.',
+        'error Error The entry has errors. Please correct them before publishing it. No photo',
       );
     await waitForToastsToHide();
+  });
+
+  /**
+   * Render the button and confirm publishing, with the validation left pending.
+   * @returns {Promise<any>} The entry, its draft state and the function settling the validation.
+   */
+  const publishWhileValidating = async () => {
+    const { promise, resolve } = Promise.withResolvers();
+
+    vi.mocked(canPublish).mockReturnValue(/** @type {any} */ (promise));
+
+    const entry = createEntry('pending_publish');
+
+    const { entryDraft } = await renderWithDraft(PublishEntryButton, {
+      draft: createEntryDraft(entry),
+      props: { entry },
+    });
+
+    await page.getByRole('button', { name: 'Publish Entry' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Publish' }).click();
+
+    return { entry, entryDraft, resolve };
+  };
+
+  test('publishes only once while validating', async () => {
+    // Left pending: once published, the editor is closed with a view transition, which would still
+    // be running, with the page not rendered for a moment, during one of the next tests
+    vi.mocked(publishReviewedEntry).mockReturnValue(new Promise(() => {}));
+
+    const { resolve } = await publishWhileValidating();
+
+    // The control is busy until the validation has settled
+    await expect.element(page.getByRole('button', { name: 'Publish Entry' })).toBeDisabled();
+    expect(publishReviewedEntry).not.toHaveBeenCalled();
+    resolve(true);
+    await vi.waitFor(() => expect(publishReviewedEntry).toHaveBeenCalledOnce());
+    expect(canPublish).toHaveBeenCalledOnce();
+  });
+
+  test('doesn’t publish an entry that has gone while being validated', async () => {
+    const { resolve } = await publishWhileValidating();
+
+    allUnpublishedEntries.current = [];
+    resolve(true);
+
+    await expect.element(page.getByRole('button', { name: 'Publish Entry' })).toBeEnabled();
+    expect(publishReviewedEntry).not.toHaveBeenCalled();
   });
 
   test('is hidden for an Open Authoring contributor', async () => {
@@ -568,5 +720,25 @@ describe('PublishEntryButton', () => {
       await expect.element(page.getByRole('menuitem', { name: 'Save' })).toBeVisible();
       expect(page.getByRole('menuitem', { name: 'Schedule' }).elements()).toHaveLength(0);
     });
+  });
+
+  test('links to the pull request of an entry reviewed externally, once it has left drafting', async () => {
+    cmsConfig.current = /** @type {any} */ ({
+      ...cmsConfig.current,
+      publish_mode: { type: 'editorial_workflow', external_review: true },
+    });
+
+    const entry = createEntry('pending_review', 'hello', { url: 'https://example.com/pull/2' });
+
+    await renderWithDraft(PublishEntryButton, {
+      draft: createEntryDraft(entry),
+      props: { entry },
+    });
+
+    await expect
+      .element(page.getByRole('button', { name: 'Publish Entry' }))
+      .not.toBeInTheDocument();
+    await page.getByRole('button', { name: /^Review on/ }).click();
+    expect(openNewTab).toHaveBeenCalledWith('https://example.com/pull/2');
   });
 });

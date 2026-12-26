@@ -3,13 +3,20 @@
  * reviewed and applied them.
  */
 
+import { isDraftFieldShown } from '$lib/services/contents/draft/conditions';
 import { updateNonPrimitiveValue } from '$lib/services/contents/draft/update';
 import { getListItemStates, isSameListItems } from '$lib/services/contents/draft/update/copy';
 import { forEachTargetLocale } from '$lib/services/contents/draft/update/locale';
 import { getFieldValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
+import { getFieldEditAccess } from '$lib/services/contents/editor/access';
+import {
+  applyDateTimeEdit,
+  getDateTimeInfo,
+  isAddedWithDate,
+  isLockedTimeZone,
+  undoDateTimeEdit,
+} from '$lib/services/contents/editor/assistant/date-time';
 import { convertValue, EDITABLE_FIELD_TYPES } from '$lib/services/contents/editor/assistant/values';
-import { getFieldEditorFlags } from '$lib/services/contents/editor/field-flags';
-import { getFieldLocaleAccess } from '$lib/services/contents/editor/locale';
 import {
   getCurrentValue,
   getDraftFieldArgs,
@@ -17,17 +24,13 @@ import {
   isFieldMultiple,
 } from '$lib/services/contents/entry/fields';
 import {
-  getAncestorKeyPaths,
   getTopLevelKey,
   hasChildKeyPaths,
-  hasKeyPath,
+  hasObject,
   isKeyPathWithin,
   ITEM_INDEX_SUFFIX_REGEX,
 } from '$lib/services/contents/entry/key-paths';
-import { isAutoNowField } from '$lib/services/contents/fields/date-time/auto-now';
-import { isInHiddenFieldGroup } from '$lib/services/contents/fields/field-groups';
 import { getListFieldInfo } from '$lib/services/contents/fields/list/helpers';
-import { isAutoIncrementField } from '$lib/services/contents/fields/number/auto-increment';
 import { getSnapshot } from '$lib/services/utils/state.svelte';
 import { isDraftLocked } from '$lib/services/workflow';
 
@@ -55,6 +58,11 @@ import { isDraftLocked } from '$lib/services/workflow';
  * @property {FlattenedEntryContent} [previous] Flattened values the change has replaced, to undo
  * it.
  * @property {any} [applied] Value the field was given.
+ * @property {any} [otherApplied] For a date with a time zone, or the zone, the value the other one
+ * was left with.
+ * @property {boolean} [addedObject] For the date of a field with the `fields` option, whether the
+ * change has added the object holding it.
+ * @property {boolean} [removedObject] Likewise, whether the change has removed the object.
  * @property {number} [draftCreatedAt] Creation time of the draft the change was applied to. It can
  * only be undone there: another draft of the entry starts from what’s been saved.
  */
@@ -117,39 +125,42 @@ const getValue = (field, valueMap, keyPath) =>
  * @returns {Field | undefined} Field, if any.
  */
 const getEditableField = ({ draft, locale, keyPath, valueMap }) => {
-  const { collection, isNew, isIndexFile, currentLocales } = draft;
-  const getFieldArgs = getDraftFieldArgs(draft, { keyPath, valueMap });
+  const { currentLocales } = draft;
+
   // A type or a wildcard is only for describing the fields
-  const field = /[<>*]/.test(keyPath) ? undefined : getField(getFieldArgs);
+  const access = /[<>*]/.test(keyPath)
+    ? undefined
+    : getFieldEditAccess({ draft, locale, keyPath, valueMap });
+
+  if (!access) {
+    return undefined;
+  }
+
+  const { fieldConfig: field, parentConfig: parent, missingKeyPath, isShown, readonly } = access;
 
   if (
-    !field ||
     !Object.hasOwn(currentLocales, locale) ||
     !currentLocales[locale] ||
     isDraftLocked(draft) ||
-    isInHiddenFieldGroup(getField({ ...getFieldArgs, keyPath: getTopLevelKey(keyPath) })) ||
+    !isDraftFieldShown({ draft, locale, keyPath, reactive: true }) ||
     !EDITABLE_FIELD_TYPES.includes(field.widget ?? 'string') ||
-    (field.widget === 'list' && getListFieldInfo(/** @type {ListField} */ (field)).hasSubFields)
+    (field.widget === 'list' && getListFieldInfo(/** @type {ListField} */ (field)).hasSubFields) ||
+    // An object or list item that isn’t there has to be added by the user first
+    (missingKeyPath !== undefined &&
+      !isAddedWithDate({ field, keyPath, missingKeyPath, valueMap })) ||
+    isLockedTimeZone({ draft, field, keyPath, valueMap }) ||
+    !isShown ||
+    readonly
   ) {
     return undefined;
   }
 
-  const ancestorKeyPaths = getAncestorKeyPaths(keyPath);
-
-  // An object or list item that isn’t there has to be added by the user first
-  if (!ancestorKeyPaths.every((path) => hasChildKeyPaths(valueMap, path))) {
-    return undefined;
-  }
-
-  const ancestors = ancestorKeyPaths.map((path) => getField({ ...getFieldArgs, keyPath: path }));
-  const parent = ancestors.at(-1);
-
-  // An item of a List field can be changed if it’s there and made of a single subfield. With
-  // variable types, it’s the type that is found in place of a field, and a field with several
-  // values is changed as a whole
+  // An item of a List field can be changed if it’s made of a single subfield. With variable types,
+  // it’s the type that is found in place of a field, and a field with several values is changed as
+  // a whole
   if (
     ITEM_INDEX_SUFFIX_REGEX.test(keyPath) &&
-    (parent === field || (!!parent && 'types' in parent) || !hasKeyPath(valueMap, keyPath))
+    (parent === field || (!!parent && 'types' in parent))
   ) {
     return undefined;
   }
@@ -159,28 +170,7 @@ const getEditableField = ({ draft, locale, keyPath, valueMap }) => {
     return undefined;
   }
 
-  const { isShown, isDuplicated } = getFieldLocaleAccess({
-    draft,
-    fieldConfig: field,
-    keyPath,
-    locale,
-    valueMap,
-  });
-
-  const { hidden, readonly } = getFieldEditorFlags({
-    fieldConfig: field,
-    autoSet:
-      isAutoNowField(field) ||
-      isAutoIncrementField({ fieldConfig: field, collection, isIndexFile, keyPath }),
-    locked: false,
-    isDuplicated,
-    isNew,
-    parentReadonly: ancestors.some(
-      (ancestor) => /** @type {{ readonly?: boolean }} */ (ancestor)?.readonly === true,
-    ),
-  });
-
-  return isShown && !hidden && !readonly ? field : undefined;
+  return field;
 };
 
 /**
@@ -200,7 +190,14 @@ export const getEditState = (draft, edit) => {
   const current = getValue(field, valueMap, keyPath);
 
   const value = editable
-    ? convertValue({ value: edit.value, field: /** @type {Field} */ (field), locale, draft })
+    ? convertValue({
+        value: edit.value,
+        field: /** @type {Field} */ (field),
+        locale,
+        draft,
+        keyPath,
+        valueMap,
+      })
     : edit.value;
 
   /** @type {EditProblem | undefined} */
@@ -284,6 +281,22 @@ export const createEdits = ({ draft, locale, proposals, baseValues, truncatedKey
 };
 
 /**
+ * Get the key paths of the values a change writes, which are taken back to undo it.
+ * @param {object} args Arguments.
+ * @param {FieldKeyPath} args.keyPath Key path of the field being changed.
+ * @param {ReturnType<typeof getDateTimeInfo>} args.dateTime What goes with a DateTime field.
+ * @param {boolean} args.addedObject Whether the object of a DateTime field is added.
+ * @returns {FieldKeyPath[]} Key paths.
+ */
+const getEditedKeyPaths = ({ keyPath, dateTime, addedObject }) => {
+  if (dateTime && addedObject) {
+    return [dateTime.objectKeyPath];
+  }
+
+  return dateTime?.otherKeyPath ? [keyPath, dateTime.otherKeyPath] : [keyPath];
+};
+
+/**
  * Apply a change to the entry draft, if it can be.
  * @param {EntryDraft} draft Entry draft.
  * @param {AssistantEdit} edit Change, whose status is updated in place.
@@ -297,16 +310,22 @@ export const applyEdit = (draft, edit) => {
 
   const { locale, keyPath } = edit;
   const { i18n } = /** @type {Field} */ (field);
-  const valueMap = getFieldValueMapSnapshot(draft, locale, keyPath);
+  const valueMap = getFieldValueMapSnapshot(draft, locale, getTopLevelKey(keyPath));
+  const dateTime = getDateTimeInfo(draft, /** @type {Field} */ (field), keyPath, valueMap);
+  // A date can be written to an object that isn’t there, which is then taken back as a whole
+  const addedObject = !!dateTime && !hasObject(valueMap, dateTime.objectKeyPath);
+  const keyPaths = getEditedKeyPaths({ keyPath, dateTime, addedObject });
 
   const previous = Object.fromEntries(
     Object.entries(valueMap)
-      .filter(([path]) => isKeyPathWithin(path, keyPath))
+      .filter(([path]) => keyPaths.some((key) => isKeyPathWithin(path, key)))
       // The placeholder of a list in a snapshot may have been filled in. See `getSubtree()`
       .map(([path, val]) => [path, Array.isArray(val) ? [] : val]),
   );
 
-  if (Array.isArray(value)) {
+  if (dateTime) {
+    applyDateTimeEdit({ draft, locale, keyPath, field, valueMap, dateTime, value });
+  } else if (Array.isArray(value)) {
     updateNonPrimitiveValue({
       draft,
       valueStoreKey: 'currentValues',
@@ -326,7 +345,32 @@ export const applyEdit = (draft, edit) => {
     base: current,
     applied: value,
     previous,
+    // What the other one of a date and its time zone holds now
+    otherApplied: dateTime?.otherKeyPath
+      ? draft.currentValues[locale][dateTime.otherKeyPath]
+      : undefined,
+    addedObject,
+    removedObject:
+      !!dateTime && !addedObject && draft.currentValues[locale][dateTime.objectKeyPath] === null,
     draftCreatedAt: draft.createdAt,
+  });
+};
+
+/**
+ * Make a change that has been undone proposed again.
+ * @param {EntryDraft} draft Entry draft.
+ * @param {AssistantEdit} edit Change, updated in place.
+ */
+const resetEdit = (draft, edit) => {
+  Object.assign(edit, {
+    status: 'proposed',
+    applied: undefined,
+    previous: undefined,
+    otherApplied: undefined,
+    addedObject: undefined,
+    removedObject: undefined,
+    draftCreatedAt: undefined,
+    base: getEditState(draft, edit).current,
   });
 };
 
@@ -345,6 +389,16 @@ export const undoEdit = (draft, edit) => {
   const { locale, keyPath } = edit;
   const { i18n } = /** @type {Field} */ (field);
   const previous = /** @type {FlattenedEntryContent} */ (getSnapshot(edit.previous));
+  const valueMapNow = getFieldValueMapSnapshot(draft, locale, getTopLevelKey(keyPath));
+  const dateTime = getDateTimeInfo(draft, /** @type {Field} */ (field), keyPath, valueMapNow);
+  const { addedObject = false } = edit;
+  const keyPaths = getEditedKeyPaths({ keyPath, dateTime, addedObject });
+
+  if (dateTime && undoDateTimeEdit({ draft, edit, dateTime, previous, valueMap: valueMapNow })) {
+    resetEdit(draft, edit);
+
+    return;
+  }
 
   /**
    * Restore the values in a locale.
@@ -352,7 +406,7 @@ export const undoEdit = (draft, edit) => {
    */
   const restore = (valueMap) => {
     Object.keys(valueMap).forEach((path) => {
-      if (isKeyPathWithin(path, keyPath) && !(path in previous)) {
+      if (keyPaths.some((key) => isKeyPathWithin(path, key)) && !(path in previous)) {
         delete valueMap[path];
       }
     });
@@ -366,11 +420,5 @@ export const undoEdit = (draft, edit) => {
     restore(draft.currentValues[locale]);
   }
 
-  Object.assign(edit, {
-    status: 'proposed',
-    applied: undefined,
-    previous: undefined,
-    draftCreatedAt: undefined,
-    base: getEditState(draft, edit).current,
-  });
+  resetEdit(draft, edit);
 };

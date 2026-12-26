@@ -51,15 +51,10 @@ vi.mock('@sveltia/utils/file', () => ({
 }));
 
 vi.mock('$lib/services/backends/git/gitea/fork', async () => {
-  const { parseForkBranchName } = await import('$lib/services/workflow/forks');
   const getRepository = vi.fn(() => ({ owner: 'test-owner', repo: 'test-repo' }));
 
   return {
     getWorkflowRepository: getRepository,
-    // Resolve the repository a workflow branch lives in, as the real module does
-    getBranchRepository: vi.fn(
-      (branch) => parseForkBranchName(branch) ?? { ...getRepository(), branch },
-    ),
     initOpenAuthoring: vi.fn(),
     isOpenAuthoringConfigured: vi.fn(() => false),
   };
@@ -80,6 +75,7 @@ vi.mock('$lib/services/backends/git/gitea/repository', () => ({
   checkRepositoryAccess: vi.fn(),
   fetchDefaultBranchName: vi.fn(),
   fetchLastCommit: vi.fn(),
+  getBaseURLs: vi.fn(),
 }));
 
 vi.mock('$lib/services/backends/git/shared/api', () => ({
@@ -1261,7 +1257,7 @@ describe('Gitea Files Service', () => {
     });
 
     test('should read a contributor’s unpublished asset from their fork', async () => {
-      vi.mocked(getWorkflowRepository).mockReturnValue({ owner: 'me', repo: 'fork' });
+      forkedRepository.current = { owner: 'me', repo: 'fork' };
       vi.mocked(fetchAPI).mockResolvedValue(new Blob(['binary data']));
 
       await fetchBlob(
@@ -1414,6 +1410,14 @@ describe('Gitea Files Service', () => {
     test('makes no request for an empty path list', async () => {
       await expect(fetchFilesAtCommit('abc123', [])).resolves.toEqual([]);
       expect(fetchAPI).not.toHaveBeenCalled();
+    });
+
+    test('reads a commit of a workflow branch from the repository holding it', async () => {
+      vi.mocked(fetchAPI).mockResolvedValue('text');
+
+      await fetchFilesAtCommit('abc123', ['content/a.md'], { branch: 'acme/site:cms/a' });
+
+      expect(vi.mocked(fetchAPI).mock.calls[0][0]).toContain('/repos/acme/site/');
     });
   });
 });

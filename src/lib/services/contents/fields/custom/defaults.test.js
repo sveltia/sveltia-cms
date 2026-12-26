@@ -233,7 +233,7 @@ describe('with the rest of the draft functions', () => {
     resetField(args);
     expect(currentValues.en).toEqual({ tags: '' });
 
-    resetField({ ...args, restore: true });
+    resetField({ ...args, action: 'restore' });
     expect(currentValues.en).toEqual({ tags: [], 'tags.0': 'a', 'tags.1': 'b' });
   });
 });

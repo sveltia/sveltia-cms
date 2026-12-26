@@ -1,6 +1,40 @@
 import { describe, expect, test } from 'vitest';
 
-import { getPairedListKeyPaths, hasDuplicatedSubField, isPairedList } from './pairing';
+import {
+  getPairedListKeyPaths,
+  hasDuplicatedSubField,
+  hasLocalizedSubField,
+  isPairedList,
+} from './pairing';
+
+describe('Test hasLocalizedSubField()', () => {
+  test('should find a subfield with a value of its own in each locale at any depth', () => {
+    ['translate', true, 'duplicate_if_empty', 'duplicate_keys'].forEach((i18n) => {
+      const subField = { name: 'a', widget: 'keyvalue', i18n };
+
+      /** @type {any[]} */
+      const fieldConfigs = [
+        { field: subField },
+        { fields: [{ name: 'b', widget: 'object', fields: [subField] }] },
+        { types: [{ name: 'c' }, { name: 'd', fields: [subField] }] },
+      ];
+
+      fieldConfigs.forEach((fieldConfig) => {
+        expect(hasLocalizedSubField(fieldConfig)).toBe(true);
+      });
+    });
+  });
+
+  test('should ignore the field itself and shared or default locale only subfields', () => {
+    ['duplicate', 'sync', false, undefined].forEach((i18n) => {
+      expect(
+        hasLocalizedSubField(
+          /** @type {any} */ ({ i18n: true, fields: [{ name: 'a', widget: 'string', i18n }] }),
+        ),
+      ).toBe(false);
+    });
+  });
+});
 
 describe('Test hasDuplicatedSubField()', () => {
   /** @type {any} */

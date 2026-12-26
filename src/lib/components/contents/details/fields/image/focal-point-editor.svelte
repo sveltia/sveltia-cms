@@ -27,13 +27,18 @@
   import { watchAsync } from '$lib/services/utils/state.svelte';
 
   /**
-   * @import { AssetFocalPoint, EntryDraft, FieldEditorProps } from '$lib/types/private';
+   * @import {
+   * AssetFocalPoint,
+   * EntryDraft,
+   * FieldEditorProps,
+   * ImagePropertyFieldProps,
+   * } from '$lib/types/private';
    * @import { ObjectFieldWithSubFields } from '$lib/types/public';
    */
 
   /**
    * @typedef {object} Props
-   * @property {ObjectFieldWithSubFields} fieldConfig Field configuration.
+   * @property {ObjectFieldWithSubFields & ImagePropertyFieldProps} fieldConfig Field configuration.
    */
 
   const entryDraft = getEntryDraftContext();

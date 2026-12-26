@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createUpdateToast } from '$lib/services/app/update-toast';
 import { assetMetadataFiles } from '$lib/services/assets/metadata';
 import { createMockAssetFolder } from '$lib/test/factories';
 
@@ -53,15 +54,6 @@ vi.mock('$lib/services/assets/file-name', () => ({
   formatFileName: vi.fn((fileName) => fileName),
 }));
 
-vi.mock('$lib/services/contents/collection/data', () => ({
-  UPDATE_TOAST_DEFAULT_STATE: {
-    saved: false,
-    published: false,
-    deleted: false,
-    count: 0,
-  },
-}));
-
 vi.mock('$lib/services/backends/git/shared/integration', async () => {
   const { isDeployingCommit } = await import('$lib/services/backends/git/shared/commits');
   const configured = { current: false };
@@ -103,6 +95,14 @@ vi.mock('$lib/services/assets/kinds', () => ({
   getAssetKind: vi.fn().mockReturnValue('image'),
 }));
 
+vi.mock('$lib/services/workflow/asset-review', () => ({
+  isAssetReviewRequired: vi.fn(() => false),
+}));
+
+vi.mock('$lib/services/workflow/operations', () => ({
+  saveAssetRequest: vi.fn(),
+}));
+
 vi.mock('$lib/services/backends/save', () => ({
   saveChanges: vi.fn(),
 }));
@@ -128,15 +128,6 @@ vi.mock('$lib/services/assets/subfolders', () => ({
       ? [folder.internalPath, subfolderPath].filter(Boolean).join('/')
       : undefined,
   ),
-}));
-
-vi.mock('$lib/services/contents/collection/data', () => ({
-  UPDATE_TOAST_DEFAULT_STATE: {
-    saved: false,
-    published: false,
-    deleted: false,
-    count: 0,
-  },
 }));
 
 describe('assets/data/create', () => {
@@ -730,12 +721,15 @@ describe('assets/data/create', () => {
 
       updateStores({ count: 3, options: { commitType: 'uploadMedia' } });
 
-      expect(assetUpdatesToast.current).toEqual({
-        saved: true,
-        published: false,
-        deleted: false,
-        count: 3,
-      });
+      expect(assetUpdatesToast.current).toEqual(
+        createUpdateToast({
+          saved: true,
+          submitted: false,
+          published: false,
+          deleted: false,
+          count: 3,
+        }),
+      );
     });
 
     it('should set published to true when skipCIConfigured is true and skipCI is disabled', async () => {
@@ -883,6 +877,87 @@ describe('assets/data/create', () => {
   });
 
   describe('saveAssets', () => {
+    describe('under review', () => {
+      const folder = createMockAssetFolder({ internalPath: 'images', publicPath: '/images' });
+      const file = new File(['content'], 'new.jpg', { type: 'image/jpeg' });
+
+      beforeEach(async () => {
+        const { isAssetReviewRequired } = await import('$lib/services/workflow/asset-review');
+
+        vi.mocked(isAssetReviewRequired).mockReturnValue(true);
+      });
+
+      afterEach(async () => {
+        const { isAssetReviewRequired } = await import('$lib/services/workflow/asset-review');
+
+        vi.mocked(isAssetReviewRequired).mockReturnValue(false);
+      });
+
+      it('should save the files to a pull request instead of the configured branch', async () => {
+        const { saveChanges } = await import('$lib/services/backends/save');
+        const { saveAssetRequest } = await import('$lib/services/workflow/operations');
+        const { isAssetReviewRequired } = await import('$lib/services/workflow/asset-review');
+        const { assetUpdatesToast } = await import('$lib/services/assets/data');
+
+        await saveAssets({ files: [file], folder }, { commitType: 'uploadMedia' });
+
+        expect(isAssetReviewRequired).toHaveBeenCalledWith(folder);
+        expect(saveChanges).not.toHaveBeenCalled();
+
+        expect(saveAssetRequest).toHaveBeenCalledWith({
+          changes: [
+            { action: 'create', path: 'images/new.jpg', previousSha: undefined, data: file },
+          ],
+          savingAssets: [expect.objectContaining({ path: 'images/new.jpg' })],
+          options: { commitType: 'uploadMedia' },
+        });
+
+        expect(assetUpdatesToast.current).toMatchObject({
+          saved: false,
+          submitted: true,
+          published: false,
+          count: 1,
+        });
+      });
+
+      it('should refuse to overwrite a file whose deletion is waiting for review', async () => {
+        const { assetRequests } = await import('$lib/services/workflow/asset-branch');
+        const { saveAssetRequest } = await import('$lib/services/workflow/operations');
+
+        assetRequests.current = /** @type {any[]} */ ([
+          { branch: 'cms/=assets/bbbb2222', files: [{ path: 'images/new.jpg', deleted: true }] },
+        ]);
+
+        await expect(
+          saveAssets({ files: [file], folder }, { commitType: 'uploadMedia' }),
+        ).rejects.toThrow('changes waiting for review');
+
+        assetRequests.current = [];
+
+        expect(saveAssetRequest).not.toHaveBeenCalled();
+      });
+
+      it('should refuse a replacement that rewrites entries rather than commit them unreviewed', async () => {
+        const { saveChanges } = await import('$lib/services/backends/save');
+        const { saveAssetRequest } = await import('$lib/services/workflow/operations');
+
+        const { collectImagePropertyChanges } =
+          await import('$lib/services/assets/data/image-properties');
+
+        vi.mocked(collectImagePropertyChanges).mockResolvedValueOnce({
+          changes: [{ action: 'update', path: 'content/post.md', data: 'text' }],
+          savingEntries: [],
+        });
+
+        await expect(
+          saveAssets({ files: [file], folder }, { commitType: 'uploadMedia' }),
+        ).rejects.toThrow('cannot be reviewed from the Asset Library yet');
+
+        expect(saveChanges).not.toHaveBeenCalled();
+        expect(saveAssetRequest).not.toHaveBeenCalled();
+      });
+    });
+
     it('should refuse to upload to a folder the CMS is served from', async () => {
       const { saveChanges } = await import('$lib/services/backends/save');
 

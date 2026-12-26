@@ -1,4 +1,5 @@
 import { customPreviewTemplateRegistry } from '$lib/services/api/registries';
+import { PREVIEW_FRAME_HINT_STYLES } from '$lib/services/contents/editor/preview-frame-styles';
 import { escapeAttr } from '$lib/services/utils/string';
 
 /**
@@ -16,43 +17,25 @@ export const getPreviewTemplate = ({ collectionName, fileName }) =>
   customPreviewTemplateRegistry.get(/** @type {string} */ (fileName ?? collectionName));
 
 /**
- * Styles that show which element Click-to-Highlight would select. Of the elements marked with
- * `data-key-path` under the pointer, only the innermost one, which a click picks, gets a
- * translucent tint of the CMS accent color, faded in and out over 200ms, except on a touch screen,
- * where the hover state sticks after a tap; a focused one gets a focus ring. Wrapped in `:where()`
- * so that any rule of the preview styles or template overrides them, including the transition.
- */
-export const PREVIEW_FRAME_HINT_STYLES = [
-  ':where([data-key-path]) {',
-  '  transition: background-color 200ms;',
-  '}',
-  '@media (hover: hover) {',
-  '  :where([data-key-path]:hover:not(:has([data-key-path]:hover))) {',
-  '    background-color: hsl(210 80% 50% / 6%);',
-  '  }',
-  '}',
-  ':where([data-key-path]:focus-visible) {',
-  '  outline: 2px solid hsl(210 80% 40%); outline-offset: 2px;',
-  '}',
-].join('\n');
-
-/**
  * Build the HTML document loaded into the iframe of a preview that uses custom preview styles or a
  * custom preview template.
  * @param {object} args Arguments.
  * @param {string} [args.lang] Language of the document, if any.
  * @param {'ltr' | 'rtl' | 'auto'} [args.dir] Text direction of the document, if any.
  * @param {string[]} args.styleURLs Custom stylesheet URLs to apply.
+ * @param {string} [args.fieldStyles] CSS code for the built-in field previews, if they are rendered
+ * in the frame. See `getPreviewFrameFieldStyles()`.
  * @param {string} args.origin Origin of the CMS, used as the base URL of the document.
  * @returns {string} HTML string.
  */
-export const buildPreviewFrameHTML = ({ lang, dir, styleURLs, origin }) => `
+export const buildPreviewFrameHTML = ({ lang, dir, styleURLs, fieldStyles, origin }) => `
     <!DOCTYPE html>
     <html${lang ? ` lang="${escapeAttr(lang)}"` : ''}${dir ? ` dir="${dir}"` : ''}>
     <head>
       <meta charset="UTF-8">
       <base href="${escapeAttr(origin)}" target="_blank">
       <style>${PREVIEW_FRAME_HINT_STYLES}</style>
+      ${fieldStyles ? `<style>${fieldStyles}</style>` : ''}
       ${styleURLs.map((url) => `<link rel="stylesheet" href="${escapeAttr(url)}">`).join('\n')}
     </head>
     <body></body>

@@ -3140,8 +3140,6 @@ config:
     duplicate_view_group_name: 'A nézetcsoportok nevének egyedinek kell lennie, de a következő név többször is szerepel: `{$name}`.'
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: A sorban {$count}. nézetszűrőnek nem üres karakterláncként megadott `name` beállítással kell rendelkeznie.
-    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `pattern`, `eq` and `gte`
-    invalid_view_filter_no_condition: A sorban {$count}. nézetszűrőnek rendelkeznie kell a `pattern` beállítással vagy egy összehasonlító beállítással, például `eq` vagy `gte`, amelyhez a bejegyzéseket illeszteni lehet.
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: 'Érvénytelen nézetszűrőnév: `{$name}`. Nem tartalmazhat különleges karaktereket.'
     duplicate_view_filter_name: 'A nézetszűrők nevének egyedinek kell lennie, de a következő név többször is szerepel: `{$name}`.'
@@ -3906,7 +3904,7 @@ prefs:
       api_keys:
         title: Stockfotó-szolgáltatások API-kulcsai
         description: A <a>stockfotó-szolgáltatások</a> API-kulcsainak kezelése.
-      # API key input label, e.g., “Unsplash API Key”
+      # API key input label, e.g., “Pexels API Key”
       # {$service} is the stock photo service name
       field_label: '{$service} API-kulcs'
       # Description with embedded links

@@ -52,7 +52,7 @@ test.describe('with Preview Workflow', () => {
     await editor.getByRole('button', { name: 'Publish Entry' }).click();
     await page
       .getByRole('alertdialog', { name: 'Publish Entry' })
-      .getByRole('button', { name: 'Publish' })
+      .getByRole('button', { name: 'Publish', exact: true })
       .click();
 
     await expect.poll(() => github.pullRequests[0].state).toBe('merged');
@@ -95,7 +95,7 @@ test.describe('with Preview Workflow and direct publishing', () => {
     await editor.getByRole('button', { name: 'Publish Entry' }).click();
     await page
       .getByRole('alertdialog', { name: 'Publish Entry' })
-      .getByRole('button', { name: 'Publish' })
+      .getByRole('button', { name: 'Publish', exact: true })
       .click();
 
     await expect

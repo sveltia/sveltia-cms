@@ -1,7 +1,13 @@
 import { getOrderFieldKey } from '$lib/services/contents/collection/entries/reorder/config';
-import { getEntryDirPath, getSharedEntryFileName } from '$lib/services/contents/collection/nested';
+import { getSharedEntryFileName } from '$lib/services/contents/collection/nested';
+import { getDuplicateParentPath } from '$lib/services/contents/collection/nested/template';
 import { STATIC_DRAFT_KEYS } from '$lib/services/contents/draft';
 import { getSlugEditorProp } from '$lib/services/contents/draft/create';
+import { runDefaultValueProviders } from '$lib/services/contents/draft/create/default-value-providers';
+import {
+  isSameVariableType,
+  processDefaultValues,
+} from '$lib/services/contents/draft/create/default-values';
 import { copyEntryRelativeAssets } from '$lib/services/contents/draft/create/duplicate-assets';
 import { createProxy } from '$lib/services/contents/draft/create/proxy.svelte';
 import {
@@ -11,8 +17,10 @@ import {
 import { showDuplicateToast } from '$lib/services/contents/editor';
 import { getAliasesKey, removeAliases } from '$lib/services/contents/entry/aliases';
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
-import { getAncestorKeyPaths } from '$lib/services/contents/entry/key-paths';
+import { isArrayItemKeyPath } from '$lib/services/contents/entry/key-paths';
 import { getEntryDisplayLocale } from '$lib/services/contents/entry/paths';
+import { pickSubtree } from '$lib/services/contents/entry/subtree';
+import { findHiddenField } from '$lib/services/contents/fields/hidden/helpers';
 import { getInitialValue as getInitialUuidValue } from '$lib/services/contents/fields/uuid/helpers';
 import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
 import { isFieldTranslatable } from '$lib/services/contents/i18n/fields';
@@ -25,30 +33,12 @@ import { createState, getSnapshot } from '$lib/services/utils/state.svelte';
  * EntryDraft,
  * FlattenedEntryContent,
  * GetFieldArgs,
+ * InternalEntryCollection,
  * InternalLocaleCode,
  * LocaleContentMap,
  * } from '$lib/types/private';
  * @import { FieldKeyPath, HiddenField, UuidField } from '$lib/types/public';
  */
-
-/**
- * Find the Hidden field the given key path belongs to. A Hidden field takes a value of any shape,
- * and an object or array value is flattened into key paths below the field’s own, like `tags.0`,
- * which no field configuration describes, so look for the field along the key path from the top.
- * @param {GetFieldArgs} args Arguments.
- * @returns {{ fieldConfig: HiddenField, keyPath: FieldKeyPath } | undefined} The field and its key
- * path, or `undefined` if the key path doesn’t belong to a Hidden field.
- */
-const findHiddenField = ({ keyPath, ...getFieldArgs }) => {
-  const result = [...getAncestorKeyPaths(keyPath), keyPath]
-    .map((_keyPath) => ({
-      fieldConfig: getField({ ...getFieldArgs, keyPath: _keyPath }),
-      keyPath: _keyPath,
-    }))
-    .find(({ fieldConfig }) => fieldConfig?.widget === 'hidden');
-
-  return /** @type {{ fieldConfig: HiddenField, keyPath: FieldKeyPath } | undefined} */ (result);
-};
 
 /**
  * Reset the values of a locale that must be unique to each entry: remove the canonical slug, the
@@ -66,6 +56,8 @@ const findHiddenField = ({ keyPath, ...getFieldArgs }) => {
  * @param {string} args.canonicalSlugKey Property name of the canonical slug.
  * @param {string | undefined} args.aliasesKey Property name of the entry’s URL aliases.
  * @param {string | undefined} args.orderFieldKey Property name of the entry order field.
+ * @param {FlattenedEntryContent} [args.providedValues] Values of the default value providers for
+ * the locale, which Hidden fields take in place of the default values.
  * @returns {{ duplicatedHiddenKeyPaths: Set<FieldKeyPath>, clearedUuidFields: Map<FieldKeyPath,
  * UuidField> }} Key paths of the duplicated Hidden fields, which take the source locale’s new
  * values once those are in place, and the duplicated UUID fields cleared for the same reason, along
@@ -80,6 +72,7 @@ export const resetUniqueValues = ({
   canonicalSlugKey,
   aliasesKey,
   orderFieldKey,
+  providedValues = {},
 }) => {
   /** @type {Set<FieldKeyPath>} */
   const duplicatedHiddenKeyPaths = new Set();
@@ -151,7 +144,20 @@ export const resetUniqueValues = ({
   // Fill in the defaults once all the old values are gone, so a key path that comes after its own
   // items, like `tags` after `tags.0`, doesn’t take the default away again
   hiddenFields.forEach((fieldConfig, keyPath) => {
-    valueMap[keyPath] = getRenewedUniqueValue({ fieldConfig, keyPath, locale, defaultLocale });
+    // The items of a list are the original entry’s, not those the providers gave the values for
+    const provided = isArrayItemKeyPath(keyPath) ? {} : pickSubtree(providedValues, keyPath);
+
+    if (
+      Object.keys(provided).length &&
+      isSameVariableType({
+        getFieldArgs: { ...getFieldArgs, keyPath },
+        defaultValues: providedValues,
+      })
+    ) {
+      Object.assign(valueMap, provided);
+    } else {
+      valueMap[keyPath] = getRenewedUniqueValue({ fieldConfig, keyPath, locale, defaultLocale });
+    }
   });
 
   return { duplicatedHiddenKeyPaths, clearedUuidFields };
@@ -185,9 +191,7 @@ export const propagateDuplicatedValues = ({
   // locale’s new value rather than keeping the original entry’s or getting one of their own
   duplicatedHiddenFieldMap.forEach((keyPaths, locale) => {
     keyPaths.forEach((keyPath) => {
-      if (keyPath in sourceValueMap) {
-        currentValues[locale][keyPath] = structuredClone(sourceValueMap[keyPath]);
-      }
+      Object.assign(currentValues[locale], pickSubtree(sourceValueMap, keyPath));
     });
   });
 
@@ -211,14 +215,16 @@ export const propagateDuplicatedValues = ({
  * @param {EntryDraft} args.draft Original draft, which is discarded.
  * @param {LocaleContentMap} args.currentValues Reset values of the duplicate.
  * @param {EntryDraft['files']} args.files Files of the duplicate.
+ * @param {LocaleContentMap} [args.defaultValues] Values of the default value providers for the
+ * duplicate.
  * @returns {EntryDraft} New draft.
  */
-export const createDuplicateDraftState = ({ draft, currentValues, files }) => {
+export const createDuplicateDraftState = ({ draft, currentValues, files, defaultValues }) => {
   const { collection, collectionFile, currentPath } = draft;
 
   const duplicatePath =
     currentPath !== undefined && getSharedEntryFileName(collection)
-      ? getEntryDirPath(currentPath)
+      ? getDuplicateParentPath({ collection, dirPath: currentPath })
       : currentPath;
 
   // The original draft is discarded, so the rest of its state can be carried over as is
@@ -226,6 +232,7 @@ export const createDuplicateDraftState = ({ draft, currentValues, files }) => {
   const newDraft = createState(
     {
       ...draft,
+      ...(defaultValues ? { defaultValues } : {}),
       id: crypto.randomUUID(),
       createdAt: Date.now(),
       isNew: true,
@@ -234,9 +241,12 @@ export const createDuplicateDraftState = ({ draft, currentValues, files }) => {
       currentSlugs: {},
       // The duplicate is filed alongside the original, not inside it. Where every entry owns a
       // folder, `currentPath` is the original’s own folder, so the copy has to start from its
-      // parent and get a folder of its own there
+      // parent and get folders of its own there
       originalPath: duplicatePath,
       currentPath: duplicatePath,
+      // The folder has been worked out exactly, so none of it is taken to be added by the `path`
+      // option again
+      pathPicked: true,
       // The duplicate starts from its own values and locales, not the original’s, so that a revert
       // doesn’t bring back the original’s UUIDs, aliases or asset paths. The draft is new, so it
       // can still be saved without any change
@@ -250,6 +260,11 @@ export const createDuplicateDraftState = ({ draft, currentValues, files }) => {
       validities: Object.fromEntries(Object.keys(draft.validities).map((locale) => [locale, {}])),
       slugEditor: getSlugEditorProp({ collection, collectionFile, originalSlugs: {} }),
       interacted: false,
+      // The duplicate isn’t started from a template, not even the default one
+      templateId:
+        /** @type {InternalEntryCollection} */ (collection).default_template === undefined
+          ? undefined
+          : '',
     },
     STATIC_DRAFT_KEYS,
   );
@@ -262,14 +277,49 @@ export const createDuplicateDraftState = ({ draft, currentValues, files }) => {
 };
 
 /**
+ * Run the default value providers again for a duplicate of the given draft, if any apply.
+ * @param {EntryDraft} draft Original draft.
+ * @param {AbortSignal} signal Signal passed to the providers.
+ * @returns {Promise<LocaleContentMap | undefined>} Values of each locale.
+ */
+const getDuplicateDefaultValues = async (draft, signal) => {
+  const { collection, collectionFile, fields, defaultLocale } = draft;
+  const providerValues = await runDefaultValueProviders({ collection, collectionFile, signal });
+
+  if (!providerValues) {
+    return undefined;
+  }
+
+  return processDefaultValues({
+    providerValues,
+    fields,
+    locales: (collectionFile ?? collection)._i18n.allLocales,
+    defaultLocale,
+    getFieldArgs: getDraftFieldArgs(draft),
+  });
+};
+
+/**
  * Duplicate the entry draft open in the editor, replacing it with the duplicate.
  * @param {EntryDraftState} entryDraft Entry draft state.
+ * @param {object} [options] Options.
+ * @param {AbortSignal} [options.signal] Signal aborted once the editor is closed. The draft is kept
+ * then, so it doesn’t tell.
  * @returns {Promise<EntryDraft | undefined>} Duplicated draft, or `undefined` if the editor was
- * closed or given another draft while the original’s assets were being copied.
+ * closed or given another draft while the default values were being provided or the original’s
+ * assets copied.
  */
-export const duplicateDraft = async (entryDraft) => {
+export const duplicateDraft = async (
+  entryDraft,
+  { signal = new AbortController().signal } = {},
+) => {
   const draft = /** @type {EntryDraft} */ (entryDraft.current);
   const { collection, fields } = draft;
+  const defaultValues = await getDuplicateDefaultValues(draft, signal);
+
+  if (signal.aborted || entryDraft.current !== draft) {
+    return undefined;
+  }
 
   const {
     defaultLocale,
@@ -312,6 +362,7 @@ export const duplicateDraft = async (entryDraft) => {
       canonicalSlugKey,
       aliasesKey,
       orderFieldKey,
+      providedValues: defaultValues?.[locale],
     });
 
     duplicatedHiddenFieldMap.set(locale, duplicatedHiddenKeyPaths);
@@ -331,11 +382,11 @@ export const duplicateDraft = async (entryDraft) => {
   // @see https://github.com/sveltia/sveltia-cms/issues/526
   const files = { ...draft.files, ...(await copyEntryRelativeAssets({ draft, currentValues })) };
 
-  if (entryDraft.current !== draft) {
+  if (signal.aborted || entryDraft.current !== draft) {
     return undefined;
   }
 
-  const newDraft = createDuplicateDraftState({ draft, currentValues, files });
+  const newDraft = createDuplicateDraftState({ draft, currentValues, files, defaultValues });
 
   entryDraft.current = newDraft;
   showDuplicateToast.current = true;

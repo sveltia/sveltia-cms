@@ -956,6 +956,27 @@ describe('draft/update/index', () => {
       expect(draft.currentValues.en).toEqual({ tags: 'z', 'tagsExtra.0': 'b', tagsMore: 'c' });
     });
 
+    it('should not write an object value a locale already holds', () => {
+      const en = { location: {}, 'location.lat': 1, title: 'Post' };
+      const ja = { location: {}, 'location.lat': 2, title: '投稿' };
+      const set = vi.fn(Reflect.set);
+      /** @type {any} */
+      const draft = { currentValues: { en: new Proxy(en, { set }), ja } };
+
+      updateFieldValue({
+        draft,
+        valueStoreKey: 'currentValues',
+        locale: 'en',
+        keyPath: 'location',
+        i18n: 'duplicate',
+        value: { lat: 1 },
+      });
+
+      expect(set).not.toHaveBeenCalled();
+      // Another locale that has fallen behind is still updated
+      expect(ja).toEqual({ location: {}, 'location.lat': 1, title: '投稿' });
+    });
+
     it('should write a primitive to the target locales only', () => {
       /** @type {any} */
       const draft = {

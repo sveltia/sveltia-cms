@@ -4,7 +4,7 @@
 
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { copyFromLocale, getCopyingFieldMap } from '$lib/services/contents/draft/update/copy';
-  import { getLocaleLabel } from '$lib/services/contents/i18n';
+  import { getLocaleName } from '$lib/services/contents/i18n';
   import { translator } from '$lib/services/integrations/translators';
 
   /**
@@ -67,7 +67,7 @@
 
 {#snippet localeItems()}
   {#each otherLocales as otherLocale (otherLocale)}
-    {const localeLabel = $derived(getLocaleLabel(otherLocale) ?? otherLocale)}
+    {const localeLabel = $derived(getLocaleName(otherLocale))}
     {const languagePair = $derived({ sourceLanguage: otherLocale, targetLanguage: locale })}
     {#await isMenuDisabled(languagePair) then disabled}
       <MenuItem

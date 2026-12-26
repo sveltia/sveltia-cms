@@ -20,7 +20,7 @@ const publishEntry = async (page) => {
   await page.getByRole('button', { name: 'Publish Entry' }).click();
   await page
     .getByRole('alertdialog', { name: 'Publish Entry' })
-    .getByRole('button', { name: 'Publish' })
+    .getByRole('button', { name: 'Publish', exact: true })
     .click();
 };
 

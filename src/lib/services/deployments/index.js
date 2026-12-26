@@ -5,6 +5,13 @@ import { createRawState } from '$lib/services/utils/state.svelte';
  */
 
 /**
+ * @typedef {object} RebuildRequest
+ * @property {string} sha Commit SHA.
+ * @property {string[]} ignoredIds IDs of the runs to disregard while they’re finished.
+ * @property {number} time When the request was made, as a Unix timestamp in milliseconds.
+ */
+
+/**
  * Deployments reported by the CI/CD provider connected to the Git backend, keyed by commit SHA.
  * They’re kept here rather than on the pull request objects, because a pull request is rebuilt on
  * every status change while a deployment is refreshed on its own schedule.
@@ -32,6 +39,40 @@ export const lastCommitPublishHint = createRawState({ published: true, time: 0 }
 export const deployPollTimedOut = createRawState(false);
 
 /**
+ * Whether the toolbar follows the build of the production site because of a change made in this
+ * session. See `services/deployments/site.js` for what it reports.
+ */
+export const siteBuildTracked = createRawState(false);
+
+/**
+ * The last time the user asked for the production commit to be deployed again. The rebuild runs on
+ * the same commit, so the runs that had already finished, listed in `ignoredIds`, must not speak
+ * for the new one. It applies for as long as that commit is the head. A run found to have been
+ * started again under its old ID is taken off the list. The `time` only identifies the request, so
+ * that a second one is noticed.
+ * @type {{ current: RebuildRequest | undefined }}
+ */
+export const requestedRebuild = createRawState(
+  /** @type {RebuildRequest | undefined} */ (undefined),
+);
+
+/**
+ * Whether a deployment has reached a state that won’t change on its own, so there’s no need to look
+ * it up again. A finished one isn’t settled while another deployment of the same commit is running,
+ * or while the deployment may be yet to start.
+ * @param {DeployStatus} [status] Recorded deployment.
+ * @returns {boolean} Result.
+ */
+export const isDeploySettled = (status) => {
+  const { state, othersPending = false, provisionalUntil } = status ?? {};
+
+  return (
+    state === 'unknown' ||
+    ((state === 'ready' || state === 'error') && !othersPending && !provisionalUntil)
+  );
+};
+
+/**
  * Drop the deployments recorded for the given commits. Called when a pull request is closed, so the
  * state doesn’t grow for the lifetime of the session.
  * @param {(string | undefined)[]} shas Commit SHAs to forget. A pull request opened in an older
@@ -57,6 +98,31 @@ export const resetDeployments = () => {
   productionSHA.current = '';
   deployPollTimedOut.current = false;
   lastCommitPublishHint.current = { published: true, time: 0 };
+  siteBuildTracked.current = false;
+  requestedRebuild.current = undefined;
+};
+
+/**
+ * Start or stop following the build of the production site in the toolbar.
+ * @param {boolean} deploying `true` after a commit made here that should start a deployment,
+ * `false` after one made with a skip-CI option.
+ */
+export const trackSiteBuild = (deploying) => {
+  siteBuildTracked.current = deploying;
+
+  // A new commit is worth watching even if the re-checks gave up on an earlier one. Left set, the
+  // flag would keep the toolbar from asking for the re-checks, which are what clear it
+  if (deploying) {
+    deployPollTimedOut.current = false;
+  }
+};
+
+/**
+ * Stop following the build of the production site, e.g. when the user closes the toolbar control.
+ * The next commit made here starts it again.
+ */
+export const dismissSiteBuild = () => {
+  siteBuildTracked.current = false;
 };
 
 /**

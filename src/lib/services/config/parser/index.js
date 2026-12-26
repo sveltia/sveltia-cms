@@ -3,8 +3,10 @@ import { warnDeprecation } from '$lib/services/config/deprecations';
 import { parseAiProviders } from '$lib/services/config/parser/ai-providers';
 import { parseBackendConfig } from '$lib/services/config/parser/backend';
 import { parseCollections } from '$lib/services/config/parser/collections';
+import { parseEditorOptions } from '$lib/services/config/parser/editor';
 import { parseEditorComponent } from '$lib/services/config/parser/editor-components';
 import { parseFields } from '$lib/services/config/parser/fields';
+import { checkFieldConditions } from '$lib/services/config/parser/fields/condition';
 import { parseI18nConfig } from '$lib/services/config/parser/i18n';
 import { parseMediaConfig } from '$lib/services/config/parser/media';
 import { parseMediaLibraries } from '$lib/services/config/parser/media-libraries';
@@ -85,12 +87,14 @@ export const parseCmsConfig = (cmsConfig, collectors, { partial = false } = {}) 
     return;
   }
 
+  parseEditorOptions({ editor: cmsConfig.editor, context: { cmsConfig }, collectors });
   parsePublishMode({ value: cmsConfig.publish_mode, context: { cmsConfig }, collectors });
   parseMediaConfig(cmsConfig, collectors);
   parseMediaLibraries({ config: cmsConfig, context: { cmsConfig }, collectors });
   parseSlugConfig(cmsConfig, collectors);
   parseI18nConfig(cmsConfig, collectors);
   parseCollections(cmsConfig, collectors);
+  checkFieldConditions(cmsConfig, collectors);
   parseAiProviders(cmsConfig, collectors);
 
   checkUnsupportedOptions({

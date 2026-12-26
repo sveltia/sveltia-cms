@@ -54,8 +54,8 @@ class SyntaxNode extends TextNode {
   }
 }
 
-vi.mock(import('@sveltia/ui'), async (importOriginal) => ({
-  ...(await importOriginal()),
+vi.mock('@sveltia/ui', async (importOriginal) => ({
+  .../** @type {Record<string, any>} */ (await importOriginal()),
   /**
    * Create a stand-in node.
    * @param {string} source Source.
@@ -72,6 +72,7 @@ vi.mock(import('@sveltia/ui'), async (importOriginal) => ({
 
 /**
  * Stand-in for the node of a block component, which has no children.
+ * @augments {DecoratorNode<null>}
  */
 class BlockNode extends DecoratorNode {
   /**
@@ -189,7 +190,7 @@ const mount = (paragraphs, draft) => {
  * @returns {any} Syntax.
  */
 const createSyntax = () => ({
-  onInsertComponent: vi.fn(({ statements }) =>
+  onInsertComponent: vi.fn((/** @type {{ statements: string[] }} */ { statements }) =>
     statements.some((text) => text.includes('added'))
       ? undefined
       : statements.length
@@ -199,7 +200,7 @@ const createSyntax = () => ({
 });
 
 const draft = { id: 'a' };
-const component = { id: 'c', tag: { syntax: 's', name: 'C' } };
+const component = /** @type {any} */ ({ id: 'c', tag: { syntax: 's', name: 'C' } });
 
 describe('updateStatements()', () => {
   afterEach(() => {

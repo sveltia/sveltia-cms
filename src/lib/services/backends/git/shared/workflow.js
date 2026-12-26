@@ -2,12 +2,12 @@ import { sleep } from '@sveltia/utils/misc';
 
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
-import { createDraftPullRequest } from '$lib/services/backends/git/shared/fork';
+import { createDraftPullRequest } from '$lib/services/backends/git/shared/fork-requests';
 import {
-  getDeletionGroup,
   getPullRequestDescription,
   setDeletionGroup,
-} from '$lib/services/backends/git/shared/pull-requests';
+} from '$lib/services/backends/git/shared/pull-request-helpers';
+import { getDeletionGroup } from '$lib/services/backends/git/shared/pull-requests';
 import { getPullRequestPath } from '$lib/services/backends/git/shared/repository';
 import { cmsConfig } from '$lib/services/config';
 import { user } from '$lib/services/user/account.svelte';
@@ -27,6 +27,46 @@ import { openAuthoring } from '$lib/services/workflow/open-authoring';
  * WorkflowStatus,
  * } from '$lib/types/private';
  */
+
+/**
+ * Most pages of a list to get. GitHub lists up to 3,000 files of a pull request, which is 30 pages.
+ */
+const MAX_LIST_PAGES = 30;
+
+/**
+ * Get every page of a list the REST API returns in pages, e.g. the files of a pull request with
+ * more of them than fit in one.
+ * @param {string} path Request path of the first page, which has a query string.
+ * @param {number} pageSize Number of items in a full page.
+ * @param {number} [page] Page to start with.
+ * @returns {Promise<Record<string, any>[]>} Items.
+ */
+export const fetchAllListPages = async (path, pageSize, page = 1) => {
+  const items = /** @type {Record<string, any>[]} */ (
+    await fetchAPI(page === 1 ? path : `${path}&page=${page}`)
+  );
+
+  return items.length >= pageSize && page < MAX_LIST_PAGES
+    ? [...items, ...(await fetchAllListPages(path, pageSize, page + 1))]
+    : items;
+};
+
+/**
+ * Create the function that opens the pull request of a change set, whose branch already holds a
+ * commit. It starts as a draft.
+ * @param {(args: { branch: string, title: string, status: WorkflowStatus, description: string })
+ * => Promise<WorkflowPullRequest>} createPullRequest Function of the service opening a request.
+ * @returns {(args: { branch: string, title: string }) => Promise<WorkflowPullRequest>} Function.
+ */
+export const createRequestOpener =
+  (createPullRequest) =>
+  ({ branch, title }) =>
+    createPullRequest({
+      branch,
+      title,
+      status: 'draft',
+      description: getPullRequestDescription(),
+    });
 
 /**
  * Function to open a pull request with the given description on the service.
@@ -677,6 +717,22 @@ export const isPermanentClientError = (ex) => {
 };
 
 /**
+ * Cancel the auto-merge of a pull request, reporting a failure rather than throwing it, as a pull
+ * request that has just been merged or closed has no auto-merge left to cancel.
+ * @param {() => Promise<any>} cancel Function to cancel the auto-merge.
+ * @param {string} label Name of the pull request for the message, e.g. `pull request #1`.
+ * @returns {Promise<void>}
+ */
+export const cancelAutoMergeSafely = async (cancel, label) => {
+  try {
+    await cancel();
+  } catch (/** @type {any} */ ex) {
+    // eslint-disable-next-line no-console
+    console.warn(`Failed to cancel the auto-merge on ${label}.`, ex);
+  }
+};
+
+/**
  * Wait for the service to merge a pull request that has been set to auto-merge. The pull request is
  * read every so often and handed to `check`, until it’s merged, in which case this resolves, or
  * until it’s clear that the merge won’t happen on its own, or the wait has run out, in which case
@@ -689,11 +745,12 @@ export const isPermanentClientError = (ex) => {
  * @template T
  * @param {object} args Arguments.
  * @param {() => Promise<T>} args.read Function to read the pull request.
- * @param {(item: T) => { merged?: boolean, failure?: string, armed?: boolean }} args.check
+ * @param {(item: T) => { merged?: boolean, failure?: string | Error, armed?: boolean }} args.check
  * Function to check the pull request read: whether it has been merged, if not, a summary of why it
- * won’t be merged on its own, `undefined` to keep waiting, and whether its auto-merge is still on.
- * @param {() => Promise<any>} args.cancel Function to cancel the auto-merge. A failure is ignored,
- * as a pull request that has just been merged or closed has no auto-merge left to cancel.
+ * won’t be merged on its own, or the error to throw as is, `undefined` to keep waiting, and whether
+ * its auto-merge is still on.
+ * @param {() => Promise<any>} args.cancel Function to cancel the auto-merge. A failure is only
+ * logged: see {@link cancelAutoMergeSafely}.
  * @param {string} args.label Name of the pull request for the messages, e.g. `pull request #1`.
  * @param {number} [args.deadline] Time to give up at, as a Unix timestamp in milliseconds.
  * @returns {Promise<void>}
@@ -702,20 +759,8 @@ export const isPermanentClientError = (ex) => {
 export const waitForMerge = async (args) => {
   const { read, check, cancel, label, deadline = Date.now() + AUTO_MERGE_POLL.maxDuration } = args;
 
-  /**
-   * Cancel the auto-merge, reporting a failure rather than throwing it.
-   */
-  const cancelSafely = async () => {
-    try {
-      await cancel();
-    } catch (/** @type {any} */ ex) {
-      // eslint-disable-next-line no-console
-      console.warn(`Failed to cancel the auto-merge on ${label}.`, ex);
-    }
-  };
-
   if (Date.now() >= deadline) {
-    await cancelSafely();
+    await cancelAutoMergeSafely(cancel, label);
 
     throw new Error(`Timed out waiting for ${label} to be merged`);
   }
@@ -745,7 +790,11 @@ export const waitForMerge = async (args) => {
 
     if (failure) {
       if (armed) {
-        await cancelSafely();
+        await cancelAutoMergeSafely(cancel, label);
+      }
+
+      if (failure instanceof Error) {
+        throw failure;
       }
 
       throw new Error(`${label[0].toUpperCase()}${label.slice(1)} was not merged: ${failure}`);

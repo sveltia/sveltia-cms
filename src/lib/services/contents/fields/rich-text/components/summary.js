@@ -1,27 +1,45 @@
 import { processNestedTemplates } from '$lib/services/common/template/nested';
 import { replaceTemplateTags } from '$lib/services/common/template/tags';
 import { stripFieldTagPrefix } from '$lib/services/common/template/utils';
-import { applyTransformations, parseTransformations } from '$lib/services/common/transformations';
+import { parseTransformations } from '$lib/services/common/transformations';
+import { getFieldDisplayValue } from '$lib/services/contents/entry/values';
 import { flattenKeys } from '$lib/services/utils/object';
 
 /**
- * @import { Field, RawEntryContent } from '$lib/types/public';
+ * @import { InternalLocaleCode, UnlistedEntry } from '$lib/types/private';
+ * @import { Field, FieldKeyPath, RawEntryContent } from '$lib/types/public';
+ */
+
+/**
+ * @typedef {object} ComponentFieldArgs
+ * @property {string} collectionName Collection name.
+ * @property {string} [fileName] Collection file name. File/singleton collection only.
+ * @property {boolean} [isIndexFile] Whether the entry is the collection’s index file.
+ * @property {string} componentName Editor component name.
+ * @property {UnlistedEntry[]} [pendingEntries] Entries not yet among the saved ones.
  */
 
 /**
  * Format the summary template of a rich text editor component, replacing `{{fieldName}}`
- * placeholders with the component’s values. Nested properties and transformations are supported
- * like the summary of an Object field, but the values are looked up in the component’s own values
- * rather than in the entry draft, so there is no key path to resolve.
+ * placeholders with the component’s values. Nested properties, references like `{{author.@name}}`
+ * and transformations are supported like the summary of an Object field, and values are displayed
+ * the same way, e.g. a Select field option by its label. The values are looked up in the
+ * component’s own values rather than in the entry draft, so there is no key path to resolve.
  * @param {object} args Arguments.
  * @param {string} [args.template] Summary template, e.g. `{{title}} - {{linkType.url | upper}}`.
  * @param {RawEntryContent} [args.values] Current values (unflattened).
- * @param {Field[]} args.fields Field definitions of the component.
- * @param {string} [args.locale] Locale code passed to the transformations.
+ * @param {ComponentFieldArgs} [args.fieldArgs] Where the component is, to find its field
+ * definitions.
+ * @param {InternalLocaleCode} [args.locale] Locale code.
  * @returns {string | null} Formatted summary, or `null` if the template is blank or every
  * placeholder resolved to an empty value. A template without placeholders is returned as is.
  */
-export const formatComponentSummary = ({ template, values, fields, locale }) => {
+export const formatComponentSummary = ({
+  template,
+  values,
+  fieldArgs = { collectionName: '', componentName: '' },
+  locale = '_default',
+}) => {
   if (!template) {
     return null;
   }
@@ -49,26 +67,15 @@ export const formatComponentSummary = ({ template, values, fields, locale }) => 
     const { value: tag, transformations: parsedTransformations } =
       parseTransformations(placeholder);
 
-    const fieldName = stripFieldTagPrefix(tag);
-    let value = flatValues[fieldName];
-
-    if (value === undefined || value === null) {
-      return '';
-    }
-
-    // Resolve the tags in the transformation arguments, e.g. `ternary('{{url}}', '{{title}}')`
-    const transformations = processNestedTemplates(parsedTransformations, resolvePlaceholder);
-
-    if (transformations.length) {
-      value = applyTransformations({
-        fieldConfig: fields.find((f) => f.name === fieldName),
-        value,
-        transformations,
-        locale,
-      });
-    }
-
-    return String(value);
+    return getFieldDisplayValue({
+      ...fieldArgs,
+      valueMap: flatValues,
+      keyPath: /** @type {FieldKeyPath} */ (stripFieldTagPrefix(tag)),
+      locale,
+      // Tags in the arguments are resolved too, e.g. `ternary('{{url}}', '{{title}}')`
+      transformations: processNestedTemplates(parsedTransformations, resolvePlaceholder),
+      plainText: true,
+    });
   };
 
   const result = replaceTemplateTags(template, (__, placeholder) =>
@@ -85,9 +92,9 @@ export const formatComponentSummary = ({ template, values, fields, locale }) => 
 };
 
 /**
- * Get the values to display in the placeholder of a rich text editor component in `dialog` mode:
- * the values stored in the entry draft, or the values parsed from the document while the draft has
- * no field values yet, e.g. on the initial render.
+ * Get the values to display in the placeholder (`dialog` mode) or collapsed block (`block` mode) of
+ * a rich text editor component: the values stored in the entry draft, or the values parsed from
+ * the document while the draft has no field values yet, e.g. on the initial render.
  * @param {object} args Arguments.
  * @param {RawEntryContent} [args.currentValues] Values stored in the entry draft.
  * @param {RawEntryContent} [args.values] Values parsed from the document.
@@ -98,32 +105,30 @@ export const getComponentDisplayValues = ({ currentValues, values, fields }) =>
   fields.some((f) => currentValues?.[f.name] !== undefined) ? currentValues : values;
 
 /**
- * Get the text shown in the placeholder of a rich text editor component in `dialog` mode: the
- * formatted summary template if it produces anything, the value of the first string or text field
- * otherwise, or the component label as a last resort. The label is omitted if a thumbnail is shown
- * instead, as the image identifies the component well enough.
+ * Get the summary of a rich text editor component: the formatted summary template if it produces
+ * anything, or the value of the first string or text field otherwise. Unlike the placeholder text
+ * in `dialog` mode, there is no label fallback, because the header of a collapsed `block` mode
+ * component shows the label already.
  * @param {object} args Arguments.
  * @param {string} [args.template] Summary template, e.g. `{{title}}`.
  * @param {RawEntryContent} [args.currentValues] Values stored in the entry draft.
  * @param {RawEntryContent} [args.values] Values parsed from the document, used while the entry
  * draft has no field values yet, e.g. on the initial render.
  * @param {Field[]} args.fields Field definitions of the component.
- * @param {string} [args.locale] Locale code passed to the transformations.
- * @param {string} args.label Component label.
- * @param {boolean} [args.hasThumbnail] Whether the placeholder shows a thumbnail.
- * @returns {string} Text, which can be empty if {@link args.hasThumbnail} is `true`.
+ * @param {ComponentFieldArgs} [args.fieldArgs] Where the component is.
+ * @param {InternalLocaleCode} [args.locale] Locale code.
+ * @returns {string} Summary, which can be empty.
  */
-export const getComponentDisplayText = ({
+export const getComponentSummary = ({
   template,
   currentValues,
   values,
   fields,
+  fieldArgs,
   locale,
-  label,
-  hasThumbnail = false,
 }) => {
   const _values = getComponentDisplayValues({ currentValues, values, fields });
-  const formatted = formatComponentSummary({ template, values: _values, fields, locale });
+  const formatted = formatComponentSummary({ template, values: _values, fieldArgs, locale });
 
   if (formatted) {
     return formatted;
@@ -141,5 +146,5 @@ export const getComponentDisplayText = ({
     }
   }
 
-  return hasThumbnail ? '' : label;
+  return '';
 };

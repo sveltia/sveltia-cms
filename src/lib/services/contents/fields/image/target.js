@@ -1,7 +1,7 @@
 import { getMediaFieldSource } from '$lib/services/assets/media-field';
 import { getDraftAssetMetadata } from '$lib/services/contents/draft/asset-metadata';
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
-import { getContentByPrefix } from '$lib/services/contents/entry/key-paths';
+import { getContentByPrefix, getParentKeyPath } from '$lib/services/contents/entry/key-paths';
 import { getImageKeyPathPrefix } from '$lib/services/contents/fields/image/properties';
 import { stripComponentNamePrefix } from '$lib/services/contents/fields/rich-text';
 import { getComponentDef } from '$lib/services/contents/fields/rich-text/components/definitions';
@@ -80,7 +80,7 @@ export const getImageFile = (
  * @param {ImageTarget} target Target.
  * @returns {FieldKeyPath} Key path, e.g. `cover` for `cover.src`.
  */
-export const getImageKeyPath = ({ keyPath }) => keyPath.slice(0, keyPath.lastIndexOf('.'));
+export const getImageKeyPath = ({ keyPath }) => getParentKeyPath(keyPath);
 
 /**
  * Get the field holding the image whose source is held at the given key path.

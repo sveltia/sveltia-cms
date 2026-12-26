@@ -10,6 +10,7 @@ import { getSubFields } from '$lib/services/config/parser/utils/fields';
 import { checkThumbnailField } from '$lib/services/config/parser/utils/references';
 import { addMessage } from '$lib/services/config/parser/utils/validator';
 import { BUILTIN_FIELD_TYPES } from '$lib/services/contents/fields';
+import { hasCondition } from '$lib/services/contents/fields/condition-shape';
 
 /**
  * @import {
@@ -222,6 +223,16 @@ export const checkMapKeyField = ({ config, context, collectors }) => {
       });
     }
 
+    // The value of a hidden subfield isn’t saved, which would leave the item without a key
+    if (hasCondition(subfield)) {
+      addMessage({
+        strKey: 'list_field_map_key_conditional',
+        values: { name },
+        context,
+        collectors,
+      });
+    }
+
     // A subfield that only exists in the default locale would leave the items in the other locales
     // without a key
     if (i18n === false || i18n === 'none') {
@@ -284,6 +295,7 @@ export const parseListFieldConfig = (args) => {
       config: subfield,
       context: { ...context, typedKeyPath: `${typedKeyPath}.*` },
       collectors,
+      isSingleSubField: true,
     });
   }
 

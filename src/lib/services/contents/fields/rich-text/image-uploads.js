@@ -238,7 +238,7 @@ export const processSelectedImages = async ({
       value
         ? [
             {
-              src: toImageSrc(value),
+              src: /** @type {string} */ (toImageSrc(value)),
               alt: getAltTextForLocale(alt, locale) ?? '',
               ...(credit ? { credit } : {}),
             },

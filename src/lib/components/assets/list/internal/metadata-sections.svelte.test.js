@@ -144,6 +144,14 @@ describe('MetadataSections', () => {
     expect(page.getByRole('button', { name: 'Edit Metadata' }).elements()).toHaveLength(0);
   });
 
+  test('falls back to the locale code for a language without a name', async () => {
+    setMetadata(asset.path, { alt: { l10n: 'A red barn' } });
+
+    const { container } = await renderPanel(asset);
+
+    expect(container.querySelector('.locale')).toHaveTextContent('l10n');
+  });
+
   test('shows the focal point of an image after the tags, before the credit', async () => {
     setMetadata(asset.path, {
       credit: 'Photo by Jane',

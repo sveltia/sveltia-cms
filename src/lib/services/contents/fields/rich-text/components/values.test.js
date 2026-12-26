@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from 'vitest';
 
+import { expandDateTimeField } from '$lib/services/config/date-time-fields';
 import {
   deleteKeysByPrefix,
   deleteOwnKeysByPrefix,
@@ -124,6 +125,21 @@ describe('contents/fields/rich-text/components/values', () => {
       ).toEqual({ cover: { url: '/a.jpg' }, __sc_component_name: 'image' });
     });
 
+    test('keeps a date left empty, saved as a string, without the default value', () => {
+      const dateFields = /** @type {any[]} */ ([
+        expandDateTimeField({
+          name: 'start',
+          widget: 'datetime',
+          default: '{{now}}',
+          fields: ['datetime', 'timezone'],
+        }),
+      ]);
+
+      expect(
+        reconcileComponentValues({ ...args, fields: dateFields, values: { start: '' } }),
+      ).toEqual({ start: { datetime: '' }, __sc_component_name: 'image' });
+    });
+
     test('gives a new component the initial values over the default values', () => {
       expect(
         reconcileComponentValues({ ...args, values: undefined, initialValues: { alt: 'Text' } }),
@@ -235,6 +251,7 @@ describe('contents/fields/rich-text/components/values', () => {
            * Never settle.
            * @returns {void}
            */
+          // oxlint-disable-next-line unicorn/no-thenable -- a thenable is what the test is about
           then: () => undefined,
         })),
       ).toBeUndefined();

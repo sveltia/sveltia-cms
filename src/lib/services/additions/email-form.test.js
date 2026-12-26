@@ -221,6 +221,7 @@ describe('getSignInSettingsChanges', () => {
     emailOnlyPage: false,
     emailProvider: 'platform',
     emailApiKey: '',
+    signUpsAllowed: true,
   };
 
   /** @type {any} */
@@ -236,7 +237,13 @@ describe('getSignInSettingsChanges', () => {
   const options = { provider: 'github', cmsPage: 'https://example.com/admin/' };
 
   test('saves the methods, the trimmed rules and this page, but not an unedited sender', () => {
-    expect(getSignInSettingsChanges(values, { email, signInPage: 'default' }, options)).toEqual({
+    expect(
+      getSignInSettingsChanges(
+        values,
+        { email, signInPage: 'default', signUpPaused: undefined },
+        options,
+      ),
+    ).toEqual({
       signInMethods: { github: true, email: true },
       signUpRules: [{ type: 'github_org', org: 'sveltia', role: 'editor' }],
       cmsPage: 'https://example.com/admin/',
@@ -248,14 +255,14 @@ describe('getSignInSettingsChanges', () => {
     expect(
       getSignInSettingsChanges(
         { ...values, senderAddress: ' new@example.com ', senderName: ' New ' },
-        { email, signInPage: 'default' },
+        { email, signInPage: 'default', signUpPaused: undefined },
         options,
       ).emailSender,
     ).toEqual({ address: 'new@example.com', name: 'New' });
     expect(
       getSignInSettingsChanges(
         { ...values, senderAddress: ' ', senderName: 'CMS' },
-        { email, signInPage: 'default' },
+        { email, signInPage: 'default', signUpPaused: undefined },
         options,
       ),
     ).toHaveProperty('emailSender', null);
@@ -265,7 +272,7 @@ describe('getSignInSettingsChanges', () => {
     expect(
       getSignInSettingsChanges(
         { ...values, emailOnlyPage: true, emailProvider: 'resend', emailApiKey: ' re_1 ' },
-        { email, signInPage: 'default' },
+        { email, signInPage: 'default', signUpPaused: undefined },
         options,
       ),
     ).toMatchObject({ signInPage: 'email', emailProvider: 'resend', emailApiKey: 're_1' });
@@ -276,7 +283,11 @@ describe('getSignInSettingsChanges', () => {
     expect(
       getSignInSettingsChanges(
         { ...values, emailProvider: 'resend', senderAddress: 'new@example.com' },
-        { email: { available: true, sender: null }, signInPage: undefined },
+        {
+          email: { available: true, sender: null },
+          signInPage: undefined,
+          signUpPaused: undefined,
+        },
         options,
       ),
     ).toEqual({
@@ -289,12 +300,36 @@ describe('getSignInSettingsChanges', () => {
     expect(
       getSignInSettingsChanges(
         { ...values, senderAddress: 'new@example.com' },
-        { email: undefined, signInPage: undefined },
+        { email: undefined, signInPage: undefined, signUpPaused: undefined },
         options,
       ),
     ).toEqual({
       signInMethods: { github: true },
       signUpRules: [{ type: 'github_org', org: 'sveltia', role: 'editor' }],
     });
+  });
+
+  test('sends whether sign-ups are paused only once changed', () => {
+    const saveContext = { provider: 'github', cmsPage: 'https://cms.example/admin/' };
+
+    /**
+     * Get the changes with the switch and the saved state given.
+     * @param {boolean} signUpsAllowed Switch.
+     * @param {boolean | undefined} signUpPaused Saved state.
+     * @returns {boolean | undefined} What’s sent.
+     */
+    const getSent = (signUpsAllowed, signUpPaused) =>
+      getSignInSettingsChanges(
+        { ...values, signUpsAllowed },
+        { email: undefined, signInPage: undefined, signUpPaused },
+        saveContext,
+      ).signUpPaused;
+
+    expect(getSent(true, true)).toBe(false);
+    expect(getSent(false, false)).toBe(true);
+    expect(getSent(true, false)).toBeUndefined();
+    expect(getSent(false, true)).toBeUndefined();
+    // An older release of the service can’t pause them
+    expect(getSent(false, undefined)).toBeUndefined();
   });
 });

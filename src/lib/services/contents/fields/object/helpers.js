@@ -3,6 +3,8 @@ import { replaceTemplateTags } from '$lib/services/common/template/tags';
 import { stripFieldTagPrefix } from '$lib/services/common/template/utils';
 import { parseTransformations } from '$lib/services/common/transformations';
 import { getField } from '$lib/services/contents/entry/fields';
+import { getContentByPrefix } from '$lib/services/contents/entry/key-paths';
+import { transformToString } from '$lib/services/contents/entry/reference';
 import {
   getFieldDisplayValue,
   getVisibleFieldDisplayValue,
@@ -15,6 +17,7 @@ import {
  * InternalLocaleCode,
  * StringTransformation,
  * TypedFieldKeyPath,
+ * UnlistedEntry,
  * } from '$lib/types/private';
  * @import { Field, FieldKeyPath, ListField, VariableFieldType } from '$lib/types/public';
  */
@@ -35,24 +38,59 @@ import {
  * @param {string} [args.summaryTemplate] Summary template, e.g. `{{fields.slug}}`.
  * @param {boolean} [args.hasSingleSubField] Whether the field is a List field with a single `field`
  * instead of multiple `fields`, so the item is the value itself.
+ * @param {UnlistedEntry[]} [args.pendingEntries] Entries not yet among the saved ones, which a
+ * Relation field value can refer to.
+ * @param {string} [args.componentName] Name of the rich text editor component the field belongs to.
+ * @param {(keyPath: FieldKeyPath) => boolean} [args.isFieldHidden] Function to check whether the
+ * field at a key path, as given in the arguments, is hidden because of its `condition` option. The
+ * value of a hidden field is treated as missing.
  * @returns {string} Formatted summary.
  */
 export const formatSummary = ({
   collectionName,
   fileName,
-  keyPath,
-  itemKeyPath = keyPath,
-  valueMap,
+  componentName = undefined,
+  keyPath: draftKeyPath,
+  itemKeyPath: draftItemKeyPath = draftKeyPath,
+  valueMap: draftValueMap,
   isIndexFile = false,
   locale,
   summaryTemplate,
   hasSingleSubField = false,
+  pendingEntries = undefined,
+  isFieldHidden = undefined,
 }) => {
-  /** @type {GetFieldArgs} */
-  const getFieldArgs = { collectionName, fileName, keyPath: '', valueMap, isIndexFile };
+  // The values of an editor component’s fields are stored under the component’s key path prefix,
+  // e.g. `body:c1:meta`, while the field definitions are found without it
+  const prefix = componentName ? draftKeyPath.slice(0, draftKeyPath.lastIndexOf(':') + 1) : '';
+  const keyPath = /** @type {FieldKeyPath} */ (draftKeyPath.slice(prefix.length));
+  const itemKeyPath = /** @type {FieldKeyPath} */ (draftItemKeyPath.slice(prefix.length));
+  const valueMap = prefix ? getContentByPrefix(draftValueMap, prefix) : draftValueMap;
+
+  /** @type {GetFieldArgs & { pendingEntries?: UnlistedEntry[] }} */
+  const getFieldArgs = {
+    collectionName,
+    fileName,
+    componentName,
+    keyPath: '',
+    valueMap,
+    isIndexFile,
+    pendingEntries,
+  };
+
+  /**
+   * Check whether the field at a key path without the component prefix is hidden.
+   * @param {FieldKeyPath} _keyPath Key path.
+   * @returns {boolean} Result.
+   */
+  const isHidden = (_keyPath) => !!isFieldHidden?.(`${prefix}${_keyPath}`);
 
   if (!summaryTemplate) {
     if (hasSingleSubField) {
+      if (isHidden(itemKeyPath)) {
+        return '';
+      }
+
       return getFieldDisplayValue({
         ...getFieldArgs,
         keyPath: itemKeyPath,
@@ -68,6 +106,7 @@ export const formatSummary = ({
       keyPathPrefix: `${itemKeyPath}.`,
       getFieldArgs,
       plainText: true,
+      isFieldHidden: isHidden,
     });
   }
 
@@ -80,26 +119,44 @@ export const formatSummary = ({
    */
   const getDisplayValue = (tag, parsedTransformations) => {
     const fieldName = stripFieldTagPrefix(tag);
+    // The name of the field itself, before any `.@` reaching into what it refers to
+    const [ownFieldName] = fieldName.split('.@');
 
     if (hasSingleSubField) {
       // For single-field lists, check if the requested field name matches the actual field name
       const listFieldConfig = /** @type {ListField} */ (getField({ ...getFieldArgs, keyPath }));
 
-      if (!('field' in listFieldConfig) || listFieldConfig.field.name !== fieldName) {
+      if (!('field' in listFieldConfig) || listFieldConfig.field.name !== ownFieldName) {
         return '';
       }
     }
 
+    const tagKeyPath = hasSingleSubField
+      ? `${itemKeyPath}${fieldName.slice(ownFieldName.length)}`
+      : `${itemKeyPath}.${fieldName}`;
+
+    const transformations = parsedTransformations
+      ? processNestedTemplates(parsedTransformations, (innerTag) =>
+          getDisplayValue(parseTransformations(innerTag).value),
+        )
+      : undefined;
+
+    // A hidden value isn’t saved, so it’s treated as missing, e.g. for `default()`
+    if (isHidden(tagKeyPath)) {
+      return transformations?.length
+        ? transformToString('', transformations, {
+            fieldConfig: getField({ ...getFieldArgs, keyPath: tagKeyPath }),
+            locale,
+          })
+        : '';
+    }
+
     return getFieldDisplayValue({
       ...getFieldArgs,
-      keyPath: hasSingleSubField ? itemKeyPath : `${itemKeyPath}.${fieldName}`,
+      keyPath: tagKeyPath,
       locale,
       plainText: true,
-      transformations: parsedTransformations
-        ? processNestedTemplates(parsedTransformations, (innerTag) =>
-            getDisplayValue(parseTransformations(innerTag).value),
-          )
-        : undefined,
+      transformations,
     });
   };
 

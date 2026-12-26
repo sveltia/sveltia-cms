@@ -1,3 +1,4 @@
+import { getBaseBranch } from '$lib/services/backends/branch-selection';
 import { fetchBlobText } from '$lib/services/backends/git/github/blobs';
 import {
   getBranchRepository,
@@ -11,12 +12,13 @@ import {
   parseRestFiles,
   parseRestPullRequest,
   toCommitAuthor,
-} from '$lib/services/backends/git/shared/pull-requests';
+} from '$lib/services/backends/git/shared/pull-request-helpers';
 import {
   getPullRequestPath,
   getRepositoryPath,
 } from '$lib/services/backends/git/shared/repository';
-import { deleteRemoteBranch } from '$lib/services/backends/git/shared/workflow';
+import { deleteRemoteBranch, fetchAllListPages } from '$lib/services/backends/git/shared/workflow';
+import { openReadCache } from '$lib/services/backends/git/shared/workflow-reads';
 import { runConcurrently } from '$lib/services/utils/scheduling';
 import { encodePathSegments } from '$lib/services/utils/url';
 import { getStatusLabel, replaceStatusLabel } from '$lib/services/workflow/labels';
@@ -66,18 +68,18 @@ export const parseFileNodes = (nodes) =>
 
 /**
  * Re-fetch the list of files changed in the given pull request with the REST API, which is the only
- * one that reports the path a renamed file had before. The GraphQL API used by
- * `fetchPullRequests()` has a `RENAMED` change type but no matching previous-path field, so
- * this is called only for a pull request that contains a rename. The response is much larger,
- * because it embeds a `patch` for every file and that can’t be turned off.
+ * one that reports the path a renamed file had before, and lists more files than fit in one page.
+ * The GraphQL API used by `fetchPullRequests()` has a `RENAMED` change type but no matching
+ * previous-path field, so this is called only for a pull request that contains a rename or a full
+ * page of files. The response is much larger, because it embeds a `patch` for every file and that
+ * can’t be turned off.
  * @param {WorkflowPullRequest} pullRequest Pull request to complete.
  * @see https://docs.github.com/en/rest/pulls/pulls#list-pull-requests-files
  */
 export const fetchPullRequestFileList = async (pullRequest) => {
-  const files = /** @type {Record<string, any>[]} */ (
-    await fetchAPI(
-      `${getPullRequestPath(repository, pullRequest.number)}/files?per_page=${MAX_ITEMS.files}`,
-    )
+  const files = await fetchAllListPages(
+    `${getPullRequestPath(repository, pullRequest.number)}/files?per_page=${MAX_ITEMS.files}`,
+    MAX_ITEMS.files,
   );
 
   pullRequest.files = parseRestFiles(files, { removedStatus: 'removed' });
@@ -100,10 +102,12 @@ const FILES_CHUNK_SIZE = 100;
 export const fetchPullRequestFiles = async (pullRequests) => {
   /** @type {{ pullRequest: WorkflowPullRequest, file: WorkflowFile }[]} */
   const targets = [];
+  const cache = openReadCache();
 
   pullRequests.forEach((pullRequest) => {
     pullRequest.files.forEach((file) => {
-      if (!file.deleted) {
+      // A file read at the same commit before isn’t read again
+      if (!file.deleted && !cache.restoreFile(pullRequest, file)) {
         targets.push({ pullRequest, file });
       }
     });
@@ -165,6 +169,9 @@ export const fetchPullRequestFiles = async (pullRequests) => {
   await runConcurrently(truncatedFiles, async (file) => {
     file.text = await fetchBlobText({ ...workflowRepository, sha: file.sha });
   });
+
+  // Only once everything has been read in full
+  targets.forEach(({ pullRequest, file }) => cache.rememberFile(pullRequest, file));
 };
 
 const FETCH_BRANCH_HEAD_QUERY = `
@@ -300,7 +307,7 @@ export const createPullRequest = async (
   { branch, title, status, description },
   { findOpenPullRequest } = {},
 ) => {
-  const { branch: baseBranch } = repository;
+  const baseBranch = getBaseBranch(repository);
   const repoPath = getRepositoryPath(repository);
   const fork = forkedRepository.current;
 

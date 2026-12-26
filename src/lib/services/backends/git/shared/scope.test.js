@@ -279,6 +279,9 @@ describe('scopeBackendService()', () => {
 
       await expect(scoped.fetchFileText?.('cms/config.yml')).resolves.toBe('app_title: Acme');
       expect(fetchFileText).toHaveBeenCalledWith('apps/site/cms/config.yml');
+
+      await scoped.fetchFileText?.('a.md', { working: true });
+      expect(fetchFileText).toHaveBeenCalledWith('apps/site/a.md', { working: true });
     });
 
     it('should fetch the file commits with paths relative to the repository root', async () => {

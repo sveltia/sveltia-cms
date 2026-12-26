@@ -123,3 +123,47 @@ describe('getYouTubeEmbedURL', () => {
     expect(result).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
   });
 });
+
+describe('YouTube embed path traversal', () => {
+  const payloads = [
+    'https://www.youtube.com/watch?v=..%2F..%2Fredirect%3Fq%3Dhttps%3A%2F%2Fevil.example%2F',
+    'https://www.youtube-nocookie.com/watch?v=%2E%2E%2Fredirect',
+    'https://www.youtube.com/watch',
+    'https://www.youtube.com/watch?v=',
+    `https://www.youtube.com/watch?v=${'a'.repeat(65)}`,
+    'https://youtu.be/%2e%2e%2Fredirect',
+    'https://youtu.be/abc/def',
+    'https://youtu.be/',
+    'https://www.youtube.com/embed/..%2Fredirect',
+    'https://www.youtube.com/embed/%2e%2e%2f%2e%2e%2fredirect',
+    'https://www.youtube.com/embed/abc/def',
+  ];
+
+  test.each(payloads)('should not embed %s', async (url) => {
+    const { isURL } = await import('@sveltia/utils/string');
+
+    vi.mocked(isURL).mockReturnValue(true);
+
+    expect(getYouTubeEmbedURL(url)).toBe('');
+    expect(isYouTubeVideoURL(url)).toBe(false);
+  });
+
+  test('should never leave the embed player through dot segments', () => {
+    // The browser resolves these before the path is used, leaving a single harmless segment
+    expect(getYouTubeEmbedURL('https://youtu.be/%2e%2e/redirect')).toBe(
+      'https://www.youtube-nocookie.com/embed/redirect',
+    );
+    expect(getYouTubeEmbedURL('https://www.youtube.com/embed/%2e%2e/redirect')).toBe(
+      'https://www.youtube-nocookie.com/embed/redirect',
+    );
+  });
+
+  test('should keep the parameters of normal URLs', () => {
+    expect(getYouTubeEmbedURL('https://youtu.be/dQw4w9WgXcQ?t=30')).toBe(
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?t=30',
+    );
+    expect(getYouTubeEmbedURL('https://www.youtube.com/embed/a_b-C?start=5')).toBe(
+      'https://www.youtube-nocookie.com/embed/a_b-C?start=5',
+    );
+  });
+});

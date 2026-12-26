@@ -1,8 +1,12 @@
 import { getIdentifierFieldName } from '$lib/services/contents/collection/identifier';
+import { getVisibleFieldValue } from '$lib/services/contents/draft/conditions';
 import { getFieldValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
-import { isFieldRequired } from '$lib/services/contents/entry/fields';
+import { getDraftFieldArgs, getField, isFieldRequired } from '$lib/services/contents/entry/fields';
 import { getSeoProperty } from '$lib/services/contents/fields/seo/properties';
+import { isUnsetOptionEnabled } from '$lib/services/contents/fields/unset';
+import { isFieldTranslatable } from '$lib/services/contents/i18n/fields';
 import { isValueEmpty } from '$lib/services/utils/object';
+import { getPlainText } from '$lib/services/utils/string';
 
 /**
  * @import {
@@ -38,18 +42,9 @@ export const getFallbackKeyPaths = ({ _seoProperty: property, fallback }, { coll
 };
 
 /**
- * Get a value as text in a single line. A title like `1984` is a number in a hand-written file.
- * @param {any} value Value.
- * @returns {string} Text, or an empty string if the value can’t be shown as text.
- */
-export const getPlainText = (value) =>
-  typeof value === 'string' || typeof value === 'number'
-    ? String(value).replace(/\s+/g, ' ').trim()
-    : '';
-
-/**
  * Get the value of a field in a locale. A field that isn’t translated only has a value in the
- * default locale, so it’s taken from there.
+ * default locale, so it’s taken from there. One hidden by its `condition` option has no value, as
+ * it isn’t saved.
  * @param {EntryDraft} draft Entry draft.
  * @param {InternalLocaleCode} locale Locale.
  * @param {FieldKeyPath} keyPath Key path of the field.
@@ -59,9 +54,21 @@ export const getValueWithLocaleFallback = (draft, locale, keyPath) => {
   // Only the field itself is depended on, not the whole entry
   const valueMap = getFieldValueMapSnapshot(draft, locale, keyPath);
 
-  return keyPath in valueMap
-    ? valueMap[keyPath]
-    : getFieldValueMapSnapshot(draft, draft.defaultLocale, keyPath)[keyPath];
+  if (keyPath in valueMap) {
+    return getVisibleFieldValue(draft, locale, keyPath);
+  }
+
+  // With the `unset_optional_fields` output option, a translated field can be left unset, which
+  // leaves it without a value of its own
+  if (
+    isUnsetOptionEnabled() &&
+    locale !== draft.defaultLocale &&
+    isFieldTranslatable(getField(getDraftFieldArgs(draft, { keyPath, valueMap }))?.i18n)
+  ) {
+    return undefined;
+  }
+
+  return getVisibleFieldValue(draft, draft.defaultLocale, keyPath);
 };
 
 /**

@@ -1,13 +1,13 @@
 import { cmsConfig } from '$lib/services/config';
+import { getVisibleValueSnapshot } from '$lib/services/contents/draft/conditions';
 import { getDraftEntryLocation } from '$lib/services/contents/draft/save/entry-path';
-import {
-  getFieldValueMapSnapshot,
-  getValueMapSnapshot,
-} from '$lib/services/contents/draft/value-map.svelte';
+import { getFieldValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
 import { getPreviewPath } from '$lib/services/contents/entry';
-import { getPlainText, getSeoFallback } from '$lib/services/contents/fields/seo/fallback';
+import { getSeoFallback } from '$lib/services/contents/fields/seo/fallback';
 import { findSeoPropertyField } from '$lib/services/contents/fields/seo/properties';
 import { isFieldI18nDisabled } from '$lib/services/contents/i18n/fields';
+import { getPlainText } from '$lib/services/utils/string';
+import { decodeURIComponentSafely } from '$lib/services/utils/url';
 
 /**
  * @import {
@@ -32,7 +32,8 @@ import { isFieldI18nDisabled } from '$lib/services/contents/i18n/fields';
 /**
  * Get the path the entry being edited will have on the site, based on the `preview_path` option.
  * The slug and the file path are the ones the entry would be saved with now, so the path follows an
- * edited slug.
+ * edited slug. The values of fields hidden by their `condition` option aren’t used, as they aren’t
+ * saved.
  * @param {EntryDraft} draft Entry draft.
  * @param {InternalLocaleCode} locale Locale.
  * @returns {string} Path, or an empty string if it can’t be determined.
@@ -57,24 +58,11 @@ export const getDraftSitePath = (draft, locale) => {
       locale,
       slug,
       path,
-      content: getValueMapSnapshot(draft, locale),
-      defaultContent: getValueMapSnapshot(draft, defaultLocale),
+      content: getVisibleValueSnapshot(draft, locale),
+      defaultContent: getVisibleValueSnapshot(draft, defaultLocale),
       isIndexFile,
     }) ?? ''
   );
-};
-
-/**
- * Decode a segment of a path, so a name in another script can be read.
- * @param {string} segment Segment.
- * @returns {string} Decoded segment, or the segment as is if it’s malformed.
- */
-const decodeSegment = (segment) => {
-  try {
-    return decodeURIComponent(segment);
-  } catch {
-    return segment;
-  }
 };
 
 /**
@@ -125,7 +113,7 @@ export const getSearchResult = ({ draft, locale, keyPath, fieldConfig }) => {
 
   return {
     siteName: fieldConfig.site_name || (baseURL && new URL(baseURL).hostname),
-    breadcrumbs: [baseURL, ...path.split('/').map(decodeSegment)].filter(Boolean),
+    breadcrumbs: [baseURL, ...path.split('/').map(decodeURIComponentSafely)].filter(Boolean),
     title: getText('title'),
     description: getText('description'),
     noindex: getValue('noindex') === true,

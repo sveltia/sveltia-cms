@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
+import { createUpdateToast } from '$lib/services/app/update-toast';
 import { cmsConfig } from '$lib/services/config';
 
 import {
@@ -56,17 +57,6 @@ vi.mock('$lib/services/backends/save', () => ({
 
 vi.mock('$lib/services/config', () => ({
   cmsConfig: { current: undefined },
-}));
-
-vi.mock('$lib/services/contents/collection/data', () => ({
-  UPDATE_TOAST_DEFAULT_STATE: {
-    saved: false,
-    published: false,
-    deleted: false,
-    moved: false,
-    renamed: false,
-    count: 0,
-  },
 }));
 
 // Matched by the public URL the `getAssetPublicURL` mock gives, or else by the asset. A plain
@@ -532,6 +522,33 @@ describe('assets/data/move', () => {
       expect(newURL('photo%20(1).png')).toBe('photo%20(2).png');
     });
 
+    it('should rewrite a reference with only the spaces of a non-ASCII name encoded', async () => {
+      const { getAssetPublicURL } = await import('$lib/services/assets/info');
+      const { getEntriesByAssets } = await import('$lib/services/assets/references');
+
+      const asset = {
+        path: 'content/posts/hello/写真 1.png',
+        folder: { internalPath: 'content/posts', publicPath: '', entryRelative: true },
+      };
+
+      const entry = { id: 'post', locales: { _default: { content: {} } } };
+
+      vi.mocked(getAssetPublicURL).mockReturnValue(undefined);
+      vi.mocked(getEntriesByAssets).mockResolvedValue([[entry]]);
+
+      await collectEntryChangesFromAssets({
+        _globalAssetFolder: { publicPath: '/images' },
+        movingAssets: [{ asset, path: 'content/posts/hello/写真 2.png' }],
+        updatingEntryMap: new Map(),
+      });
+
+      const [[{ newURL }]] = vi.mocked(getEntriesByAssets).mock.lastCall;
+
+      // The form the CMS saves in a Markdown image
+      expect(newURL('images/写真%201.png')).toBe('images/写真%202.png');
+      expect(newURL('images/写真 1.png')).toBe('images/写真 2.png');
+    });
+
     it('should keep the form of a reference to an asset renamed in a shared entry-relative folder', async () => {
       const { getAssetPublicURL } = await import('$lib/services/assets/info');
       const { getEntriesByAssets } = await import('$lib/services/assets/references');
@@ -829,14 +846,16 @@ describe('assets/data/move', () => {
       expect(getAssetByInternalPath).toHaveBeenCalledWith('new2.jpg');
       expect(focusedAsset.current).toEqual(mockNewAsset1);
       expect(overlaidAsset.current).toEqual(mockNewAsset2);
-      expect(assetUpdatesToast.current).toEqual({
-        saved: false,
-        published: false,
-        deleted: false,
-        moved: true,
-        renamed: false,
-        count: 2,
-      });
+      expect(assetUpdatesToast.current).toEqual(
+        createUpdateToast({
+          saved: false,
+          published: false,
+          deleted: false,
+          moved: true,
+          renamed: false,
+          count: 2,
+        }),
+      );
     });
 
     it('should update stores after renaming assets', async () => {
@@ -845,14 +864,16 @@ describe('assets/data/move', () => {
 
       updateStores({ action: 'rename', movedAssets });
 
-      expect(assetUpdatesToast.current).toEqual({
-        saved: false,
-        published: false,
-        deleted: false,
-        moved: false,
-        renamed: true,
-        count: 1,
-      });
+      expect(assetUpdatesToast.current).toEqual(
+        createUpdateToast({
+          saved: false,
+          published: false,
+          deleted: false,
+          moved: false,
+          renamed: true,
+          count: 1,
+        }),
+      );
     });
 
     it('should handle focused asset not in movedAssets', async () => {

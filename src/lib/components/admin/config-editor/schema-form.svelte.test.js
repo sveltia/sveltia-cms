@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import { getRawConfigSchema } from '$lib/services/config/schema/loader';
+import { entryTemplateFiles } from '$lib/services/contents/templates';
 import { dragOnto } from '$lib/test/drag';
 
 import SchemaForm from './schema-form.svelte';
@@ -139,6 +140,48 @@ describe('SchemaForm', () => {
       'mode',
       'enabled',
     ]);
+  });
+
+  test('edits the collections of a Relation field, leaving a list with options alone', async () => {
+    vi.mocked(getRawConfigSchema).mockReturnValue({
+      definitions: {
+        RelationField: {
+          properties: {
+            collection: { type: 'string' },
+            file: { type: 'string' },
+            collections: {
+              type: 'array',
+              items: {
+                anyOf: [{ type: 'string' }, { $ref: '#/definitions/RelationFieldCollection' }],
+              },
+            },
+          },
+        },
+        RelationFieldCollection: { type: 'object', properties: {} },
+      },
+    });
+
+    const target = $state(/** @type {Record<string, any>} */ ({ collections: ['posts'] }));
+
+    await render(SchemaForm, { props: { definitionName: 'RelationField', target } });
+
+    const list = page.getByRole('textbox', { name: 'collections' });
+
+    await expect.element(list).toHaveValue('posts');
+    expect(page.getByRole('textbox', { name: 'collection', exact: true }).elements()).toHaveLength(
+      0,
+    );
+
+    await userEvent.fill(list, 'posts\npages');
+    expect(target.collections).toEqual(['posts', 'pages']);
+
+    const withOptions = $state({ collections: ['posts', { collection: 'pages' }] });
+
+    await render(SchemaForm, { props: { definitionName: 'RelationField', target: withOptions } });
+
+    // Only the form above has the input
+    expect(page.getByRole('textbox', { name: 'collections' }).elements()).toHaveLength(1);
+    expect(withOptions.collections).toEqual(['posts', { collection: 'pages' }]);
   });
 
   test('marks the required options', async () => {
@@ -641,5 +684,30 @@ describe('SchemaForm', () => {
     });
 
     await expect.element(page.getByText('There is nothing to edit here.')).toBeVisible();
+  });
+
+  test('offers the templates of an entry collection for its default template', async () => {
+    vi.mocked(getRawConfigSchema).mockReturnValue({
+      definitions: { EntryCollection: { properties: { default_template: { type: 'string' } } } },
+    });
+
+    entryTemplateFiles.current = /** @type {any[]} */ ([
+      { path: '.sveltia/templates/posts/review.json', text: '{"content":{}}' },
+    ]);
+    onTestFinished(() => {
+      entryTemplateFiles.current = [];
+    });
+
+    /** @type {Record<string, any>} */
+    const target = $state({ name: 'posts', default_template: 'review' });
+
+    await render(SchemaForm, { props: { definitionName: 'EntryCollection', target } });
+
+    const list = page.getByRole('combobox', { name: 'default_template' });
+
+    await expect.element(list).toHaveTextContent('review');
+    await list.click();
+    await page.getByRole('option', { name: 'Default' }).click();
+    await expect.poll(() => target).toEqual({ name: 'posts' });
   });
 });

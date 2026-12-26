@@ -1,8 +1,9 @@
 <!--
   @component
-  The input of an option listing the properties of an image or a page, like the `fields` option of
-  an Image or SEO field: a list to add, reorder and remove properties in, and the options of the one
-  selected. The fields and fieldsets an SEO field can also have are edited in the field tree.
+  The input of an option listing the properties of an image, a page or a date, like the `fields`
+  option of an Image, SEO or DateTime field: a list to add, reorder and remove properties in, and
+  the options of the one selected. The fields and fieldsets an SEO field can also have are edited
+  in the field tree.
 -->
 <script>
   import { _ } from '@sveltia/i18n';

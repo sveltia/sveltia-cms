@@ -1,6 +1,8 @@
 import { checkCommonFieldOptions } from '$lib/services/config/parser/fields/common';
 import { parseCustomFieldConfig } from '$lib/services/config/parser/fields/custom';
+import { checkDateTimeProperties } from '$lib/services/config/parser/fields/date-time-properties';
 import { checkImageProperties } from '$lib/services/config/parser/fields/image';
+import { checkOnDemandOption } from '$lib/services/config/parser/fields/on-demand';
 import { checkSeoProperties } from '$lib/services/config/parser/fields/seo';
 import { forEachNamedItem } from '$lib/services/config/parser/utils/named-items';
 import { addMessage } from '$lib/services/config/parser/utils/validator';
@@ -48,7 +50,9 @@ export const parseFieldConfig = (args) => {
 
   checkCommonFieldOptions(newArgs);
   checkImageProperties(newArgs);
+  checkDateTimeProperties(newArgs);
   checkSeoProperties(newArgs);
+  checkOnDemandOption(newArgs);
   parser?.(newArgs);
 
   if (fieldType === 'date') {
@@ -84,7 +88,10 @@ export const parseFields = (fields, context, collectors) => {
 export const parseVariableTypes = ({ types, typeKeyPath, context, collectors, checkType }) => {
   forEachNamedItem(
     { items: types, strKeyBase: 'variable_type', collectors },
-    ({ name }) => ({ ...context, typedKeyPath: `${typeKeyPath}<${name}>` }),
+    (/** @type {VariableFieldType} */ { name }) => ({
+      ...context,
+      typedKeyPath: `${typeKeyPath}<${name}>`,
+    }),
     (/** @type {VariableFieldType} */ type, newContext) => {
       if ((checkType?.(type, newContext) ?? true) && type.fields) {
         parseFields(type.fields, newContext, collectors);

@@ -7,6 +7,7 @@
 <script>
   import { _ } from '@sveltia/i18n';
   import { Checkbox } from '@sveltia/ui';
+  import { isObject } from '@sveltia/utils/object';
   import { onMount, tick } from 'svelte';
 
   import RemoveButton from '$lib/components/common/remove-button.svelte';
@@ -14,6 +15,7 @@
   import ObjectBody from '$lib/components/contents/details/fields/object/object-body.svelte';
   import ObjectHeader from '$lib/components/contents/details/fields/object/object-header.svelte';
   import RemovedItemNotice from '$lib/components/contents/details/fields/object/removed-item-notice.svelte';
+  import { createHiddenFieldCheck } from '$lib/services/contents/draft/conditions';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import {
     addObjectFields,
@@ -28,6 +30,7 @@
     syncExpanderStates,
   } from '$lib/services/contents/editor/fields';
   import { getKeysByPrefix } from '$lib/services/contents/entry/key-paths';
+  import { getShownFields } from '$lib/services/contents/fields/field-groups';
   import {
     formatSummary,
     getTypedSubKeyPath,
@@ -35,12 +38,15 @@
     warnUnknownType,
   } from '$lib/services/contents/fields/object/helpers';
   import { getDraftObjectThumbnail } from '$lib/services/contents/fields/object/thumbnail';
+  import { getUnlistedEntries } from '$lib/services/contents/fields/relation/quick-add/host';
+  import { isUnsetOptionEnabled } from '$lib/services/contents/fields/unset';
   import { getFieldLabel } from '$lib/services/contents/i18n/options';
 
   /**
    * @import {
    * EntryDraft,
    * FieldEditorProps,
+   * FieldGroupInfo,
    * InternalLocaleCode,
    * MediaFieldSource,
    * RemovedObjectValues,
@@ -111,15 +117,18 @@
     getFieldValueMapSnapshot(entryDraft.current, locale, keyPath, valueStoreKey),
   );
   const getFieldArgs = $derived({ collectionName, fileName, valueMap, isIndexFile });
+  const hasVariableTypes = $derived(Array.isArray(types));
   // Ask the shared key path index rather than scanning the whole value map: the editor renders one
   // component per field, and a large entry would otherwise be walked once per Object field on
   // every keystroke
+  // With the `unset_optional_fields` output option, an object whose subfields are all left unset is
+  // an empty one
   const hasValues = $derived(
-    getKeysByPrefix(valueMap, `${keyPath}.`).some((_keyPath) => valueMap[_keyPath] !== undefined),
+    getKeysByPrefix(valueMap, `${keyPath}.`).some((_keyPath) => valueMap[_keyPath] !== undefined) ||
+      (isUnsetOptionEnabled() && !hasVariableTypes && isObject(valueMap[keyPath])),
   );
   const parentExpandedKeyPath = $derived(`${keyPath}#`);
   const parentExpanded = $derived(isExpanded(entryDraft.current, parentExpandedKeyPath));
-  const hasVariableTypes = $derived(Array.isArray(types));
   const typeKeyPath = $derived(`${keyPath}.${typeKey}`);
   // The editor isn’t created again for another locale, so the removed values are only offered in
   // the locale they were removed in
@@ -129,6 +138,12 @@
   /* v8 ignore stop */
   const { typeConfig, unknownType, subFields, summaryTemplate } = $derived(
     resolveVariableType({ types: hasVariableTypes ? types : undefined, fields, summary, type }),
+  );
+  // The groups of the value are those of its variable type, if it has one
+  const { _fieldGroups: fieldGroups } = $derived(
+    /** @type {{ _fieldGroups?: FieldGroupInfo[] }} */ (
+      (hasVariableTypes ? typeConfig : fieldConfig) ?? {}
+    ),
   );
   // An unknown type is labelled with its name
   const typeLabel = $derived(typeConfig ? getFieldLabel({ config: typeConfig, locale }) : type);
@@ -240,7 +255,16 @@
    * Format the summary template.
    * @returns {string} Formatted summary.
    */
-  const _formatSummary = () => formatSummary({ ...getFieldArgs, keyPath, locale, summaryTemplate });
+  const _formatSummary = () =>
+    formatSummary({
+      ...getFieldArgs,
+      componentName,
+      keyPath,
+      locale,
+      summaryTemplate,
+      pendingEntries: getUnlistedEntries(entryDraft.current),
+      isFieldHidden: createHiddenFieldCheck(entryDraft.current, locale),
+    });
 
   /**
    * Get the thumbnail of the collapsed object.
@@ -323,7 +347,7 @@
         label={hasVariableTypes ? typeLabel : ''}
         controlId="object-{fieldId}-item-list"
         expanded={parentExpanded}
-        expandable={subFields.length > 0}
+        expandable={getShownFields(subFields).length > 0}
         toggleExpanded={() =>
           syncExpanderStates({
             draft: /** @type {EntryDraft} */ (entryDraft.current),
@@ -354,6 +378,9 @@
         {unknownType}
         {typeConfig}
         {readonly}
+        {fieldGroups}
+        groupsKey={keyPath}
+        groupsType={type}
         getSummary={() => summaryText}
         getThumbnail={() => thumbnailSource}
         {summaryId}

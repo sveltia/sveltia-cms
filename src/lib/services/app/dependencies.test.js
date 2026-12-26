@@ -4,6 +4,7 @@ import { offline } from '$lib/services/app/connectivity';
 import { NetworkError } from '$lib/services/utils/networking';
 
 import {
+  findScriptURL,
   getChunkURLs,
   getLeafletMarkerIconURL,
   getScriptVersionSpec,
@@ -203,6 +204,37 @@ describe('dependencies', () => {
     });
   });
 
+  describe('findScriptURL', () => {
+    const moduleURL = 'https://example.com/admin/sveltia-cms.mjs';
+    const elementURL = 'https://unpkg.com/@sveltia/cms/dist/sveltia-cms.js';
+    const querySelector = vi.fn(() => ({ src: elementURL }));
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('should return the module’s URL without a document', () => {
+      expect(findScriptURL(moduleURL)).toBe(moduleURL);
+    });
+
+    it('should prefer the running classic script, then the module’s URL', () => {
+      vi.stubGlobal('document', { currentScript: { src: elementURL }, querySelector });
+      expect(findScriptURL(moduleURL)).toBe(elementURL);
+
+      vi.stubGlobal('document', { currentScript: null, querySelector });
+      expect(findScriptURL(moduleURL)).toBe(moduleURL);
+    });
+
+    it('should look up the element of the IIFE build given `type="module"`', () => {
+      vi.stubGlobal('document', { currentScript: null, querySelector });
+      expect(findScriptURL(undefined)).toBe(elementURL);
+      expect(querySelector).toHaveBeenCalledWith('script[src$="/sveltia-cms.js"]');
+
+      vi.stubGlobal('document', { currentScript: null, querySelector: vi.fn() });
+      expect(findScriptURL(undefined)).toBeUndefined();
+    });
+  });
+
   describe('getScriptVersionSpec', () => {
     it('should return an empty string for a CDN URL without a version', () => {
       expect(getScriptVersionSpec('https://unpkg.com/@sveltia/cms/dist/sveltia-cms.js')).toBe('');
@@ -245,6 +277,12 @@ describe('dependencies', () => {
       const module = await loadChunk('react-dom');
 
       expect(module.createRoot).toBeTypeOf('function');
+    });
+
+    it('should load the WebP encoder chunk from its source entry in development', async () => {
+      const module = await loadChunk('webp');
+
+      expect(module.default).toBeTypeOf('function');
     });
 
     it('should load the QR code chunk from its source entry in development', async () => {

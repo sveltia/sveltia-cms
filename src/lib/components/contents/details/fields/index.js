@@ -10,6 +10,8 @@ import CustomEditor from '$lib/components/contents/details/fields/custom/custom-
 import CustomPreview from '$lib/components/contents/details/fields/custom/custom-preview.svelte';
 import DateTimeEditor from '$lib/components/contents/details/fields/date-time/date-time-editor.svelte';
 import DateTimePreview from '$lib/components/contents/details/fields/date-time/date-time-preview.svelte';
+import ZonedDateTimeEditor from '$lib/components/contents/details/fields/date-time/zoned-date-time-editor.svelte';
+import ZonedDateTimePreview from '$lib/components/contents/details/fields/date-time/zoned-date-time-preview.svelte';
 import FileEditor from '$lib/components/contents/details/fields/file/file-editor.svelte';
 import FilePreview from '$lib/components/contents/details/fields/file/file-preview.svelte';
 import FocalPointEditor from '$lib/components/contents/details/fields/image/focal-point-editor.svelte';
@@ -37,6 +39,7 @@ import TextEditor from '$lib/components/contents/details/fields/text/text-editor
 import TextPreview from '$lib/components/contents/details/fields/text/text-preview.svelte';
 import UuidEditor from '$lib/components/contents/details/fields/uuid/uuid-editor.svelte';
 import UuidPreview from '$lib/components/contents/details/fields/uuid/uuid-preview.svelte';
+import { isExpandedDateTimeField } from '$lib/services/contents/fields/date-time/properties';
 import {
   getImageProperty,
   isExpandedImageField,
@@ -99,9 +102,9 @@ export const previews = {
 };
 
 /**
- * Get the editor of a built-in field type. An Image field with the `fields` option is an Object
- * field internally, with editors of its own for the image and the focal point, while one taking
- * multiple images uses the List field editor.
+ * Get the editor of a built-in field type. An Image or DateTime field with the `fields` option is
+ * an Object field internally, with editors of its own: for the image and the focal point, or for
+ * the date and its time zone. An Image field taking multiple images uses the List field editor.
  * @param {Field} fieldConfig Field configuration.
  * @returns {Component<any>} Editor component.
  */
@@ -116,6 +119,10 @@ export const getEditor = (fieldConfig) => {
     if (getImageProperty(fieldConfig) === 'focus') {
       return FocalPointEditor;
     }
+
+    if (isExpandedDateTimeField(fieldConfig)) {
+      return ZonedDateTimeEditor;
+    }
   }
 
   return editors[fieldType];
@@ -123,13 +130,21 @@ export const getEditor = (fieldConfig) => {
 
 /**
  * Get the preview of a built-in field type. An SEO field is an Object field internally, but shows
- * what a search result would look like rather than its subfields.
+ * what a search result would look like rather than its subfields, while a DateTime field with a
+ * time zone shows the date in it.
  * @param {Field} fieldConfig Field configuration.
  * @returns {Component<any> | undefined} Preview component, or `undefined` if the field type has
  * none.
  */
-export const getPreview = (fieldConfig) =>
-  isExpandedSeoField(fieldConfig) ? SeoPreview : previews[fieldConfig.widget ?? 'string'];
+export const getPreview = (fieldConfig) => {
+  if (isExpandedSeoField(fieldConfig)) {
+    return SeoPreview;
+  }
+
+  return isExpandedDateTimeField(fieldConfig)
+    ? ZonedDateTimePreview
+    : previews[fieldConfig.widget ?? 'string'];
+};
 
 // Export custom field components for use in field editor
 export { CustomEditor, CustomPreview };

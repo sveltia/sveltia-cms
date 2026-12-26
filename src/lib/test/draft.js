@@ -89,6 +89,7 @@ export const createMockDraft = ({
       validationMessages: perLocale(() => ({})),
       // The expander states are shared by the locales
       expanderStates: { _: {} },
+      fieldGroupSelections: {},
       slugEditor: {},
       interacted: false,
       pendingEntries: [],

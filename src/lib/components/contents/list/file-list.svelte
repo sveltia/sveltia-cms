@@ -46,6 +46,7 @@
     ),
   );
 
+  /* v8 ignore start -- only read in a row, which takes a collection */
   /**
    * Time of the last edit of each file with edits that only exist in this browser, keyed by file
    * name. The editor offers to restore them.
@@ -58,6 +59,7 @@
         : [],
     ),
   );
+  /* v8 ignore stop */
 
   $effect(watchStoredBackups);
 

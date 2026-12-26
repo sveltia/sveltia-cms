@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { getAdditions } from '$lib/services/app/additions';
+import { UPDATE_TOAST_DEFAULT_STATE } from '$lib/services/app/update-toast';
 
 import { deleteEntries, updateStores } from './delete';
 
@@ -26,12 +27,6 @@ vi.mock('$lib/services/contents/collection', () => ({
 
 vi.mock('$lib/services/contents/collection/data', () => ({
   contentUpdatesToast: { current: null },
-  UPDATE_TOAST_DEFAULT_STATE: {
-    count: 0,
-    created: false,
-    deleted: false,
-    updated: false,
-  },
 }));
 
 vi.mock('$lib/services/backends', () => ({
@@ -116,8 +111,7 @@ describe('Test updateStores()', () => {
   });
 
   test('updates contentUpdatesToast with deletion count', async () => {
-    const { contentUpdatesToast, UPDATE_TOAST_DEFAULT_STATE } =
-      await import('$lib/services/contents/collection/data');
+    const { contentUpdatesToast } = await import('$lib/services/contents/collection/data');
 
     updateStores({ ids: ['1', '2', '3'], assetPaths: [] });
 
@@ -230,8 +224,34 @@ describe('Test deleteEntries()', () => {
       options: {
         commitType: 'delete',
         collection: { name: 'posts' },
+        entry: expect.objectContaining({ id: '1' }),
       },
     });
+  });
+
+  test('lists the changes in the order of the entries, however long each one takes', async () => {
+    const { saveChanges } = await import('$lib/services/backends/save');
+    const { getPreviousSha } = await import('$lib/services/contents/draft/save/file-changes');
+
+    vi.mocked(getPreviousSha).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(() => resolve('slow'), 10);
+        }),
+    );
+
+    const entries = ['first', 'second'].map((slug) => ({
+      id: slug,
+      slug,
+      locales: { en: { path: `content/posts/${slug}.md` } },
+    }));
+
+    await deleteEntries(/** @type {any} */ (entries));
+
+    const [{ changes, options }] = vi.mocked(saveChanges).mock.calls[0];
+
+    expect(changes.map(({ slug }) => slug)).toEqual(['first', 'second']);
+    expect(options.entry).toBe(entries[0]);
   });
 
   test('deletes the comments of many entries a few at a time', async () => {
@@ -336,6 +356,7 @@ describe('Test deleteEntries()', () => {
       options: {
         commitType: 'delete',
         collection: expect.any(Object),
+        entry: expect.objectContaining({ id: '1' }),
       },
     });
   });
@@ -370,6 +391,7 @@ describe('Test deleteEntries()', () => {
       options: {
         commitType: 'delete',
         collection: expect.any(Object),
+        entry: expect.objectContaining({ id: '1' }),
       },
     });
   });
@@ -457,6 +479,7 @@ describe('Test deleteEntries()', () => {
       options: {
         commitType: 'delete',
         collection: expect.any(Object),
+        entry: expect.objectContaining({ id: '2' }),
       },
     });
   });

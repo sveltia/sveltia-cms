@@ -102,6 +102,43 @@ describe('getEditorEntryValues()', () => {
     expect(getValues('en')).toEqual({ title: 'Hello' });
   });
 
+  test('tells whether a field is hidden in the locale its value is read from', () => {
+    const conditionalDraft = /** @type {EntryDraft} */ (
+      /** @type {unknown} */ ({
+        defaultLocale: 'en',
+        collection: { _i18n: { i18nEnabled: true, defaultLocale: 'en' } },
+        fields: [
+          { name: 'kind', i18n: true },
+          { name: 'team', condition: { field: 'kind', eq: 'a' } },
+          { name: 'title', i18n: true, condition: { field: 'kind', eq: 'a' } },
+        ],
+        currentValues: {
+          en: { kind: 'b', team: 'red', title: 'x' },
+          ja: { kind: 'a', title: 'y' },
+        },
+      })
+    );
+
+    const isShared = vi.fn((/** @type {string} */ keyPath) => keyPath === 'team');
+
+    vi.mocked(getDraftSharedValues).mockImplementation((_draft, locale) =>
+      locale === 'en' ? undefined : { values: {}, isShared },
+    );
+    contexts['entry-draft'] = { current: conditionalDraft };
+
+    const { isFieldHidden } = getEditorEntryValues();
+
+    expect(isFieldHidden('en', 'title')).toBe(true);
+    expect(isFieldHidden('ja', 'title')).toBe(false);
+    expect(isFieldHidden('ja', 'team')).toBe(true);
+
+    // Neither the subfields of a component nor a row of the bulk editor can be hidden
+    contexts['field-editor'] = { valueStoreKey: 'extraValues' };
+    expect(getEditorEntryValues().isFieldHidden('en', 'title')).toBe(false);
+    contexts = {};
+    expect(getEditorEntryValues().isFieldHidden('en', 'title')).toBe(false);
+  });
+
   test('returns nothing without a draft or a row', () => {
     const { getValues, getSlug } = getEditorEntryValues();
 

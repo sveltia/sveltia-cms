@@ -4,6 +4,7 @@ import equal from 'fast-deep-equal';
 
 import { getReferencedEditedEntries } from '$lib/services/contents/draft/pending-entries';
 import { getKeysByPrefix } from '$lib/services/contents/entry/key-paths';
+import { isPlaceholder } from '$lib/services/contents/entry/subtree';
 import { INTERNAL_PROP_PREFIX } from '$lib/services/contents/fields/internal-props';
 import { isPairOrderModified } from '$lib/services/contents/fields/key-value/order';
 
@@ -13,13 +14,19 @@ import { isPairOrderModified } from '$lib/services/contents/fields/key-value/ord
 export const INTERNAL_PROP_REGEX = new RegExp(`\\.${INTERNAL_PROP_PREFIX}\\w+$`);
 
 /**
- * Draft properties holding the collection configuration and the entry being edited, which are fixed
- * for the lifetime of a draft. Every function building a draft hands these to `createState()` as
- * static keys, so that all the drafts opened for one collection hand out the very same objects
- * rather than a reactive proxy each.
+ * Draft properties holding the collection configuration, the entry being edited and the default
+ * values, which are fixed for the lifetime of a draft. Every function building a draft hands these
+ * to `createState()` as static keys, so that all the drafts opened for one collection hand out the
+ * very same objects rather than a reactive proxy each.
  * @see https://github.com/sveltia/sveltia-cms/issues/1006
  */
-export const STATIC_DRAFT_KEYS = ['collection', 'collectionFile', 'fields', 'originalEntry'];
+export const STATIC_DRAFT_KEYS = [
+  'collection',
+  'collectionFile',
+  'defaultValues',
+  'fields',
+  'originalEntry',
+];
 
 /**
  * @import {
@@ -183,8 +190,32 @@ export const collectFieldValues = (
 export const isValueMapModified = (originalValueMap, currentValueMap) => {
   let realKeyCount = 0;
 
+  /**
+   * Check whether a key counts. An empty object or array kept for an object, list item or list
+   * that has values again makes no difference.
+   * @param {FlattenedEntryContent} valueMap Values.
+   * @param {string} key Key.
+   * @returns {boolean} Result.
+   */
+  const counts = (valueMap, key) => {
+    if (!isRealKey(valueMap, key)) {
+      return false;
+    }
+
+    if (!isPlaceholder(valueMap[key])) {
+      return true;
+    }
+
+    const prefix = `${key}.`;
+
+    // An internal property, like the ID of a list item, is not a value
+    return !Object.keys(valueMap).some(
+      (_key) => _key.startsWith(prefix) && isRealKey(valueMap, _key),
+    );
+  };
+
   const anyValueChanged = Object.keys(currentValueMap).some((key) => {
-    if (!isRealKey(currentValueMap, key)) {
+    if (!counts(currentValueMap, key)) {
       return false;
     }
 
@@ -198,7 +229,7 @@ export const isValueMapModified = (originalValueMap, currentValueMap) => {
   // Also catch keys that only exist in the original map, which the loop above cannot see
   return (
     anyValueChanged ||
-    Object.keys(originalValueMap).filter((key) => isRealKey(originalValueMap, key)).length !==
+    Object.keys(originalValueMap).filter((key) => counts(originalValueMap, key)).length !==
       realKeyCount
   );
 };
@@ -289,16 +320,19 @@ export const isDraftModified = (draft) => {
 export const getDraftValues = ({
   currentLocales = {},
   currentPath,
+  pathPicked,
   currentSlugs = {},
   currentValues = {},
   files,
   assetMetadata = {},
   prefilled = false,
+  templateId,
 }) => ({
   currentLocales: /** @type {LocaleStateMap} */ (toRaw(currentLocales)),
   currentSlugs: /** @type {LocaleSlugMap} */ (toRaw(currentSlugs)),
   // The folder chosen with the path editor, which only a collection with `meta.path` has
   ...(currentPath !== undefined ? { currentPath } : {}),
+  ...(pathPicked ? { pathPicked } : {}),
   currentValues: /** @type {LocaleContentMap} */ (toRaw(currentValues)),
   files: Object.fromEntries(
     Object.entries(files).map(
@@ -327,6 +361,8 @@ export const getDraftValues = ({
   ),
   // So the preview is still sanitized once the values are restored
   ...(prefilled ? { prefilled } : {}),
+  // So a revert brings back the template the entry was started from, or a blank entry
+  ...(templateId !== undefined ? { templateId } : {}),
   // The metadata edits made to the saved assets the entry uses
   ...(Object.keys(assetMetadata).length
     ? {

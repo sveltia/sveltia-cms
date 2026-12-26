@@ -61,7 +61,7 @@ describe('TranslatorSelector', () => {
         .getByRole('option')
         .elements()
         .map((option) => option.textContent?.trim()),
-    ).toEqual(['Claude Haiku 5.5', 'Claude Sonnet 5.5', 'Claude Opus 5.5', 'Claude Fable 5.2']);
+    ).toEqual(['Claude Haiku 5.5', 'Claude Sonnet 5.6', 'Claude Opus 5.6', 'Claude Fable 5.2']);
   });
 
   test('saves the service and the model picked in a group', async () => {
@@ -72,12 +72,12 @@ describe('TranslatorSelector', () => {
     await select.click();
     await page
       .getByRole('group', { name: 'Anthropic', exact: true })
-      .getByRole('option', { name: 'Claude Opus 5.5' })
+      .getByRole('option', { name: 'Claude Opus 5.6' })
       .click();
 
     await expect.poll(() => prefs.defaultTranslationService).toBe('anthropic');
-    expect(prefs.defaultTranslationModel).toBe('claude-opus-5-5');
-    await expect.element(select).toHaveTextContent('Claude Opus 5.5');
+    expect(prefs.defaultTranslationModel).toBe('claude-opus-5-6');
+    await expect.element(select).toHaveTextContent('Claude Opus 5.6');
 
     // Back to the machine translation service, which has no model
     await select.click();

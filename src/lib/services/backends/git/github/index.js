@@ -3,6 +3,7 @@ import {
   normalizeRestBaseURL,
 } from '$lib/services/backends/git/github/api';
 import { getTokenPageURL, signIn, signOut } from '$lib/services/backends/git/github/auth';
+import { fetchBranches } from '$lib/services/backends/git/github/branches';
 import {
   commitChanges,
   fetchFileCommits,
@@ -27,7 +28,11 @@ import {
   fetchFilesAtCommit,
   fetchFileText,
 } from '$lib/services/backends/git/github/files';
-import { getBaseURLs, repository } from '$lib/services/backends/git/github/repository';
+import {
+  fetchDefaultBranchName,
+  getBaseURLs,
+  repository,
+} from '$lib/services/backends/git/github/repository';
 import { checkStatus, STATUS_DASHBOARD_URL } from '$lib/services/backends/git/github/status';
 import { initGitBackend } from '$lib/services/backends/git/shared/init';
 import { toRepositoryPath } from '$lib/services/backends/git/shared/repository';
@@ -128,6 +133,8 @@ export default {
   fetchFilesAtCommit,
   triggerDeployment,
   fetchBranchHeadSHA,
+  fetchBranches,
+  fetchDefaultBranchName,
   fetchDeployments,
   workflow: getLazyWorkflowService('githubWorkflow'),
 };

@@ -7,11 +7,15 @@ import { isObject } from '@sveltia/utils/object';
 
 import { getCollectionLabel } from '$lib/services/contents/collection';
 import { getCollectionFileLabel } from '$lib/services/contents/collection/files';
+import {
+  getVisibleValues,
+  isDraftFieldInHiddenGroup,
+} from '$lib/services/contents/draft/conditions';
 import { EDITS_LANGUAGE } from '$lib/services/contents/editor/assistant/answer';
 import { replaceFileURLs } from '$lib/services/contents/editor/assistant/files';
 import { EDITABLE_FIELD_TYPES } from '$lib/services/contents/editor/assistant/values';
 import { isFieldMultiple, isFieldRequired } from '$lib/services/contents/entry/fields';
-import { getTopLevelKey } from '$lib/services/contents/entry/key-paths';
+import { getDateTimeProperty } from '$lib/services/contents/fields/date-time/properties';
 import { getShownFields, isInHiddenFieldGroup } from '$lib/services/contents/fields/field-groups';
 import { isInternalPropKey } from '$lib/services/contents/fields/internal-props';
 import { forEachSubFieldConfig } from '$lib/services/contents/fields/list/subfields';
@@ -49,6 +53,13 @@ const MAX_HINT_LENGTH = 300;
 const MAX_OPTIONS = 50;
 
 /**
+ * Maximum number of fields described to the model, so a deeply nested configuration, e.g. with a
+ * fieldset including itself, doesn’t bloat every request. The top-level fields are all described,
+ * even if there are more of them.
+ */
+export const MAX_FIELD_LINES = 500;
+
+/**
  * Cut a string short if it’s longer than the given length, telling the model so.
  * @param {string} str String.
  * @param {number} length Maximum length.
@@ -80,14 +91,16 @@ const getOptionValues = (field) => {
  * list item, and the name of a variable type follows it in angle brackets, e.g. `blocks.*<image>`.
  * @param {InternalLocaleCode} args.locale Locale whose labels are used.
  * @param {boolean} args.i18nEnabled Whether the entry has several locales.
+ * @param {number} args.depth Number of levels of subfields to describe.
  * @param {string[]} args.lines Lines to add to.
  */
-const describeField = ({ field, keyPath, locale, i18nEnabled, lines }) => {
+const describeField = ({ field, keyPath, locale, i18nEnabled, depth, lines }) => {
   const {
     widget = 'string',
     hint,
     readonly,
     i18n,
+    condition,
   } = /** @type {Field & Record<string, any>} */ (field);
 
   const notes = [
@@ -100,8 +113,17 @@ const describeField = ({ field, keyPath, locale, i18nEnabled, lines }) => {
       ? 'in HTML'
       : '',
     widget === 'hidden' ? 'not shown to the user' : '',
+    condition === undefined ? '' : `condition: ${JSON.stringify(condition)}`,
     i18nEnabled && !isFieldTranslatable(i18n) ? 'same in every locale' : '',
     widget === 'select' ? `options: ${JSON.stringify(getOptionValues(field))}` : '',
+    ...(getDateTimeProperty(field) === 'timezone'
+      ? [
+          'IANA time zone name of the date next to it',
+          Array.isArray(/** @type {any} */ (field).options)
+            ? `options: ${JSON.stringify(/** @type {any} */ (field).options)}`
+            : '',
+        ]
+      : []),
     typeof hint === 'string' && hint.trim()
       ? `hint: ${JSON.stringify(truncate(hint.trim(), MAX_HINT_LENGTH))}`
       : '',
@@ -109,19 +131,78 @@ const describeField = ({ field, keyPath, locale, i18nEnabled, lines }) => {
 
   lines.push(`- ${keyPath}: ${notes.join(', ')}`);
 
+  if (!depth) {
+    return;
+  }
+
   forEachSubFieldConfig(
     field,
     keyPath,
     (subField, subKeyPath) => {
-      describeField({ field: subField, keyPath: subKeyPath, locale, i18nEnabled, lines });
+      if (isInHiddenFieldGroup(subField)) {
+        return;
+      }
+
+      describeField({
+        field: subField,
+        keyPath: subKeyPath,
+        locale,
+        i18nEnabled,
+        depth: depth - 1,
+        lines,
+      });
     },
     true,
   );
 };
 
 /**
+ * Find how many levels of subfields can be described within {@link MAX_FIELD_LINES}, keeping whole
+ * levels from the top. The fields are counted a level at a time, and no further than the limit, as
+ * a configuration can have thousands of them.
+ * @param {Field[]} fields Top-level fields.
+ * @returns {{ depth: number, omitted: boolean }} Number of levels, and whether deeper fields are
+ * left out.
+ */
+const getDescribedDepth = (fields) => {
+  let level = fields;
+  let count = fields.length;
+  let depth = 0;
+
+  for (;;) {
+    /** @type {Field[]} */
+    const subFields = [];
+    // The top level alone can exceed the limit
+    const room = Math.max(MAX_FIELD_LINES - count, 0);
+
+    // Stop looking once the level doesn’t fit
+    level.some((field) => {
+      // The key path doesn’t matter here
+      forEachSubFieldConfig(field, '', (subField) => {
+        if (!isInHiddenFieldGroup(subField)) {
+          subFields.push(subField);
+        }
+      });
+
+      return subFields.length > room;
+    });
+
+    count += subFields.length;
+
+    if (!subFields.length || count > MAX_FIELD_LINES) {
+      return { depth, omitted: !!subFields.length };
+    }
+
+    level = subFields;
+    depth += 1;
+  }
+};
+
+/**
  * Describe the fields of an entry, short of those in a hidden field group, which the user can’t see
- * and wouldn’t know are sent.
+ * and wouldn’t know are sent. Past {@link MAX_FIELD_LINES}, the deepest levels are left out, and a
+ * line at the end says so. It only limits what the model is told: the edits it proposes are checked
+ * against the configuration, so a field left out can still be changed.
  * @param {object} args Arguments.
  * @param {Field[]} args.fields Fields.
  * @param {InternalLocaleCode} args.locale Locale whose labels are used.
@@ -131,10 +212,16 @@ const describeField = ({ field, keyPath, locale, i18nEnabled, lines }) => {
 export const describeFields = ({ fields, locale, i18nEnabled }) => {
   /** @type {string[]} */
   const lines = [];
+  const shownFields = getShownFields(fields);
+  const { depth, omitted } = getDescribedDepth(shownFields);
 
-  getShownFields(fields).forEach((field) => {
-    describeField({ field, keyPath: field.name, locale, i18nEnabled, lines });
+  shownFields.forEach((field) => {
+    describeField({ field, keyPath: field.name, locale, i18nEnabled, depth, lines });
   });
+
+  if (omitted) {
+    lines.push('Fields nested deeper than these aren’t listed.');
+  }
 
   return lines.join('\n');
 };
@@ -142,8 +229,9 @@ export const describeFields = ({ fields, locale, i18nEnabled }) => {
 /**
  * Get the values of an entry to send to the model: a reference stands in for the URL of a file that
  * hasn’t been saved yet, and the properties the CMS adds to list items are left out, as well as the
- * fields in a hidden field group, see {@link describeFields}. A long value is cut short, and so are
- * those left once the limit for all the values is reached.
+ * fields in a hidden field group, see {@link describeFields}, and those hidden by their
+ * condition. A long value is cut short, and so are those left once the limit for all the values is
+ * reached.
  * @param {EntryDraft} draft Entry draft.
  * @param {InternalLocaleCode} locale Locale.
  * @returns {{ values: Record<FieldKeyPath, any>, truncatedKeyPaths: FieldKeyPath[] }} Values keyed
@@ -152,15 +240,15 @@ export const describeFields = ({ fields, locale, i18nEnabled }) => {
 export const getEntryValues = (draft, locale) => {
   /** @type {FieldKeyPath[]} */
   const truncatedKeyPaths = [];
-  const hiddenFieldNames = draft.fields.filter(isInHiddenFieldGroup).map(({ name }) => name);
   let remaining = MAX_VALUES_LENGTH;
 
   const values = Object.fromEntries(
-    Object.entries(getSnapshot(draft.currentValues[locale] ?? {}))
+    // The values of fields hidden by their `condition` option are left out as well
+    Object.entries(getVisibleValues(draft, locale, getSnapshot(draft.currentValues[locale] ?? {})))
       .filter(
         ([keyPath]) =>
-          !hiddenFieldNames.includes(getTopLevelKey(keyPath)) &&
-          !keyPath.split('.').some(isInternalPropKey),
+          !keyPath.split('.').some(isInternalPropKey) &&
+          !isDraftFieldInHiddenGroup(draft, keyPath, { locale }),
       )
       .map(([keyPath, value]) => {
         if (typeof value !== 'string') {
@@ -267,6 +355,7 @@ const describeEdits = (locale) =>
       'field with multiple values.',
     '- A read-only field, a list with subfields as a whole, and a value that is truncated can’t be ' +
       'changed. List items can’t be added or removed, except in a list without subfields.',
+    '- A field with a `condition` is hidden while it isn’t met, so it can’t be changed then.',
     '- An attached image can’t be added to the entry.',
     '- Keep a file reference starting with `unsaved-file:` exactly as it is.',
     ...(locale === DEFAULT_LOCALE_KEY

@@ -8,7 +8,7 @@ import {
   SIMPLE_VALUE_FIELD_TYPES,
   STRING_VALUE_FIELD_TYPES,
 } from '$lib/services/contents/fields';
-import { convertImageValues } from '$lib/services/contents/fields/image/convert';
+import { convertExpandedValues } from '$lib/services/contents/fields/expanded';
 import { getTypeSubFields } from '$lib/services/contents/fields/list/subfields';
 import { getNumberFieldValue, parseNumber } from '$lib/services/contents/fields/number/helpers';
 import { unflattenKeys } from '$lib/services/utils/object';
@@ -97,6 +97,8 @@ const conformPrimitiveValue = (value, fieldConfig) => {
  * @property {InternalLocaleCode} defaultLocale Default locale of the draft.
  * @property {{ dropped: number }} stats Number of the values left out because the fields they’re
  * pasted into don’t have them, or don’t take them.
+ * @property {boolean} [allowUnset] Whether a subfield the object doesn’t have can be left out,
+ * with the `unset_optional_fields` output option. It can’t within a rich text editor component.
  */
 
 /**
@@ -149,9 +151,9 @@ const conformValue = (value, fieldConfig, options) => {
  * the properties taken.
  */
 export const conformObject = (_obj, fields, options) => {
-  // An image copied from a field without the `fields` option is a string
-  const obj = convertImageValues(_obj, fields);
-  const { locale, defaultLocale, stats } = options;
+  // An image or date copied from a field without the `fields` option is a string
+  const obj = convertExpandedValues(_obj, fields);
+  const { locale, defaultLocale, stats, allowUnset } = options;
   /** @type {Record<string, any>} */
   const value = {};
   let matched = 0;
@@ -171,7 +173,7 @@ export const conformObject = (_obj, fields, options) => {
     }
 
     const defaults = unflattenKeys(
-      getDefaultValues({ fields: [fieldConfig], locale, defaultLocale }),
+      getDefaultValues({ fields: [fieldConfig], locale, defaultLocale, allowUnset }),
     );
 
     if (name in defaults) {

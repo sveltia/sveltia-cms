@@ -47,6 +47,7 @@ vi.mock('$lib/services/backends/git/github/files', () => ({
 }));
 vi.mock('$lib/services/backends/git/github/repository', () => ({
   repository: {},
+  fetchDefaultBranchName: vi.fn(),
   getBaseURLs: vi.fn(() => ({})),
 }));
 vi.mock('$lib/services/backends/git/github/status', () => ({
@@ -92,6 +93,8 @@ describe('GitHub backend service', () => {
       fetchFilesAtCommit: expect.any(Function),
       triggerDeployment: expect.any(Function),
       fetchBranchHeadSHA: expect.any(Function),
+      fetchBranches: expect.any(Function),
+      fetchDefaultBranchName: expect.any(Function),
       fetchDeployments: expect.any(Function),
       workflow: expect.any(Object),
     });
@@ -199,6 +202,31 @@ describe('GitHub backend service', () => {
       });
 
       expect(result).toBe(repository);
+    });
+
+    test('works on the branch the URL asks for when allowed', () => {
+      vi.stubGlobal('location', { search: '?branch=staging' });
+      cmsConfig.current = /** @type {any} */ ({
+        backend: {
+          name: BACKEND_NAME,
+          repo: 'owner/repo',
+          branch: 'main',
+          other_branches: ['staging'],
+        },
+      });
+
+      init();
+
+      expect(Object.assign).toHaveBeenCalledWith(
+        repository,
+        expect.objectContaining({ branch: 'staging' }),
+        expect.any(Object),
+      );
+      expect(Object.assign).toHaveBeenCalledWith(
+        graphqlVars,
+        expect.objectContaining({ branch: 'staging' }),
+      );
+      vi.unstubAllGlobals();
     });
 
     test('initializes with custom configuration', () => {

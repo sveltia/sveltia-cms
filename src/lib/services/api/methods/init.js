@@ -3,14 +3,13 @@ import { mount } from 'svelte';
 
 import App from '$lib/components/app.svelte';
 import { assertOption } from '$lib/services/api/validate';
+import { isCmsInitialized, setCmsInitialized, waitForTasks } from '$lib/services/app/init-state';
 import { prefetchCmsConfig } from '$lib/services/config/loader';
 
 /**
  * @import { CmsConfig } from '../../../types/public';
  */
 // Don’t use `$lib` in `from` above, or type declarations will not be exported
-
-let initialized = false;
 
 /**
  * Initialize the CMS, optionally with the given CMS configuration. When the CMS is loaded with a
@@ -34,11 +33,15 @@ let initialized = false;
 const init = async ({ config } = {}) => {
   assertOption(config === undefined || isObject(config), 'init', 'config', 'an object');
 
-  if (initialized) {
+  if (isCmsInitialized()) {
     return;
   }
 
-  initialized = true;
+  setCmsInitialized();
+
+  // A `CMS.validateContent()` call made before this one may still be using a configuration of its
+  // own, which mustn’t be applied over the one the app is going to load
+  await waitForTasks();
 
   if (document.readyState === 'loading' && !document.querySelector('#nc-root')) {
     // A custom mount element (`<div id="nc-root">`) could appear after the CMS `<script>`, so just

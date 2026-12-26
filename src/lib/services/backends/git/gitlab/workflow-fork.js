@@ -1,3 +1,4 @@
+import { getBaseBranch } from '$lib/services/backends/branch-selection';
 import { getWorkflowRepository, projectIds } from '$lib/services/backends/git/gitlab/fork';
 import {
   createPullRequest,
@@ -21,7 +22,8 @@ import {
   toForkBranchEntry,
   updateForkStatusWith,
   warnIfForkBranchListCapped,
-} from '$lib/services/backends/git/shared/fork';
+} from '$lib/services/backends/git/shared/fork-requests';
+import { skipsFileContents } from '$lib/services/backends/git/shared/workflow-reads';
 import { user } from '$lib/services/user/account.svelte';
 import { runConcurrently } from '$lib/services/utils/scheduling';
 import { getBranchListPrefix } from '$lib/services/workflow/branch';
@@ -64,7 +66,7 @@ export const fetchForkBranchList = async () => {
  * @returns {boolean} Result.
  */
 const isFromForkToBranch = (item) =>
-  item.source_project_id === projectIds.fork && item.target_branch === repository.branch;
+  item.source_project_id === projectIds.fork && item.target_branch === getBaseBranch(repository);
 
 /**
  * Check whether the given merge request is one the CMS manages for the contributor: opened by them,
@@ -191,7 +193,8 @@ export const parseForkBranch = (branchInfo, mergeRequest) => {
  * @see https://docs.gitlab.com/api/repositories/#compare-branches-tags-or-commits
  */
 export const fetchForkBranchFileList = async (pullRequest) => {
-  const { branch: baseBranch = '' } = repository;
+  // The branch is resolved before the merge requests are listed
+  const baseBranch = /** @type {string} */ (getBaseBranch(repository));
 
   // The comparison runs on the project that holds the branch being compared — the fork — and names
   // the configured project as the one the base branch belongs to
@@ -236,7 +239,9 @@ export const fetchForkPullRequests = async () => {
   // what a branch left behind by a squash-merged merge request looks like
   const entries = pending.filter(({ files }) => files.length);
 
-  await runConcurrently(entries, fetchMergeRequestFileContents);
+  if (!skipsFileContents()) {
+    await runConcurrently(entries, fetchMergeRequestFileContents);
+  }
 
   return entries;
 };

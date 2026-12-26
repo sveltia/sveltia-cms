@@ -261,6 +261,33 @@ describe('createDraftRevision()', () => {
     values.en.title = 'A3';
     expect(revision.entry.locales.en.content.title).toBe('A2');
   });
+
+  test('leaves out the values of fields hidden by their condition', () => {
+    const fields = [
+      { name: 'title', widget: 'string', i18n: true },
+      { name: 'count', widget: 'number', i18n: true, condition: { field: 'title', eq: 'A' } },
+    ];
+
+    const saved = createRevision({ en: { title: 'A', count: 3 } });
+
+    const draft = createDraft({
+      fields,
+      defaultLocale: 'en',
+      files: {},
+      originalEntry: saved.entry,
+      currentLocales: { en: true },
+      currentValues: { en: { title: 'B', count: 3 } },
+    });
+
+    const unsaved = createDraftRevision(draft);
+
+    expect(unsaved.entry.locales.en.content).toEqual({ title: 'B' });
+
+    // The value is shown as removed, as it’s going to be
+    const [diff] = getLocaleDiffs({ draft, from: saved, to: unsaved });
+
+    expect(diff.values.map(({ keyPath }) => keyPath)).toEqual(['title', 'count']);
+  });
 });
 
 describe('getLocaleDiffs() with the unsaved changes', () => {

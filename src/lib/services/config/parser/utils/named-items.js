@@ -12,15 +12,16 @@ import { checkName } from '$lib/services/config/parser/utils/validator';
  * `checkName()`, which reports the invalid ones. Anything but a list, and an item that isn’t an
  * object, has been reported against the JSON schema, so it’s skipped here.
  * @template {Record<string, any>} T
+ * @template {ConfigParserContext} C
  * @param {object} args Arguments.
  * @param {unknown} args.items Items.
  * @param {string} args.strKeyBase I18n string key for the name messages. See `checkName()`.
  * @param {ConfigParserCollectors} args.collectors Collectors.
  * @param {boolean} [args.skipDividers] Whether to skip the dividers in the list, which have no
  * name, as in the collection and collection file lists.
- * @param {(item: T) => ConfigParserContext} getContext Function to get the context of an item,
+ * @param {(item: T) => C} getContext Function to get the context of an item,
  * which goes with the messages about its name and to the parser.
- * @param {(item: T, context: ConfigParserContext) => void} parse Function to parse an item.
+ * @param {(item: T, context: C) => void} parse Function to parse an item.
  */
 export const forEachNamedItem = (
   { items, strKeyBase, collectors, skipDividers = false },

@@ -6,7 +6,7 @@ import {
   getSlugValidationMessage,
   validateSlug,
 } from '$lib/services/contents/draft/validate/slugs';
-import { getLocaleLabel } from '$lib/services/contents/i18n';
+import { getLocaleName } from '$lib/services/contents/i18n';
 import { getBaseName } from '$lib/services/utils/file';
 
 /**
@@ -50,7 +50,7 @@ export const getSlugEditRows = ({ draft, ownFolderPaths }) => {
 
     return shared
       ? { label: _(ownFolderPaths ? 'folder' : 'slug'), showLabel: false }
-      : { label: getLocaleLabel(locale) ?? locale, showLabel: true };
+      : { label: getLocaleName(locale), showLabel: true };
   };
 
   if (ownFolderPaths) {

@@ -16,7 +16,7 @@
   import ErrorMessage from '$lib/components/additions/common/error-message.svelte';
   import MainArea from '$lib/components/admin/main-area.svelte';
   import { getErrorMessage } from '$lib/services/additions/api';
-  import { getConnectionForm } from '$lib/services/additions/connection-form';
+  import { ConnectionFormState } from '$lib/services/additions/connection-form-state.svelte';
   import { formatTokenExpiry } from '$lib/services/additions/gitlab-connection-form';
   import { getConfiguredInstanceURL } from '$lib/services/additions/setup.svelte';
   import { loadConnectionStatus, replaceConnection } from '$lib/services/additions/site-settings';
@@ -43,19 +43,11 @@
 
   /** Whether the service is connected to GitLab with tokens, rather than with bot accounts. */
   const isGitLab = getAdditionsProvider() === 'gitlab';
-  /** The Git host’s connection form. */
-  const form = getConnectionForm(getAdditionsProvider());
-
-  /**
-   * Values of the Replace Connection form, filled in once the status has loaded. They’re those of
-   * the Git host’s form, whose functions check them, so they aren’t typed here.
-   */
-  /** @type {any} */
-  let values = $state(form.create());
+  /** The Replace Connection form, which is the Git host’s, filled in once the status has loaded. */
+  const form = new ConnectionFormState();
 
   const connection = $derived(additionsUsers.connection);
   const service = getAdditionsProviderLabel();
-  const ready = $derived(form.isReady(values));
   /* v8 ignore start -- only read once the status has loaded */
   /**
    * Message key of the connection state. GitLab has tokens rather than bot accounts, which the
@@ -77,7 +69,7 @@
    * @param {AdditionsConnectionStatus} status Connection status.
    */
   const fillForm = ({ url = getConfiguredInstanceURL(), repository = '', bots }) => {
-    values = form.create({ url, repository, bots });
+    form.fill({ url, repository, bots });
   };
 
   /**
@@ -89,7 +81,7 @@
     event.preventDefault();
     await runner.run(
       async () => {
-        await replaceConnection(form.toRequest(values));
+        await replaceConnection(form.toRequest());
         fillForm(/** @type {AdditionsConnectionStatus} */ (additionsUsers.connection));
       },
       { doneMessageKey: CONNECTION_REPLACED },
@@ -166,7 +158,9 @@
           })}
         </p>
       {/if}
-      {#if connection.repository_tokens !== undefined}
+      {#if connection.repository_tokens_unverified}
+        <p class="warning">{_('additions.users.connection.repository_tokens_unverified')}</p>
+      {:else if connection.repository_tokens !== undefined}
         <p>
           {connection.repository_tokens
             ? _('additions.users.connection.repository_tokens')
@@ -195,12 +189,12 @@
                 : 'additions.users.connection.replace_description',
             )}
           </p>
-          <ConnectionFields bind:values replacing disabled={runner.busy} />
+          <ConnectionFields bind:values={form.values} replacing disabled={runner.busy} />
           <Button
             type="submit"
             variant="primary"
             label={_('additions.users.connection.replace')}
-            disabled={!ready || runner.busy}
+            disabled={!form.ready || runner.busy}
           />
           <DoneStatus {runner} messageKey={CONNECTION_REPLACED} />
         </form>

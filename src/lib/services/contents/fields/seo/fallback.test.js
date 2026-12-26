@@ -86,6 +86,31 @@ describe('getSeoFallback()', () => {
   });
 });
 
+describe('getSeoFallback() with a condition', () => {
+  test('skips a field hidden in the locale its value is taken from', () => {
+    const draft = {
+      ...createDraft(
+        { kind: 'link', intro: 'Hidden', name: 'Shown' },
+        { kind: 'article', intro: 'Sichtbar' },
+      ),
+      fields: [
+        { name: 'kind', i18n: true },
+        { name: 'intro', i18n: true, condition: { field: 'kind', eq: 'article' } },
+        { name: 'name' },
+      ],
+    };
+
+    const fieldConfig = { ...titleField, fallback: ['intro', 'name'] };
+
+    expect(getSeoFallback({ draft, fieldConfig, locale: 'en' })).toBe('Shown');
+    expect(getSeoFallback({ draft, fieldConfig, locale: 'de' })).toBe('Sichtbar');
+
+    // Taken from the default locale, where it’s hidden
+    delete draft.currentValues.de.intro;
+    expect(getSeoFallback({ draft, fieldConfig, locale: 'de' })).toBe('Shown');
+  });
+});
+
 describe('getSeoPlaceholder()', () => {
   const args = {
     draft: createDraft({ title: 'Hello' }),

@@ -124,6 +124,24 @@ describe('ObjectEditor', () => {
     expect(page.getByRole('textbox').elements()).toHaveLength(2);
   });
 
+  test('leaves values hidden by a condition out of the summary', async () => {
+    const { container } = await renderEditor(
+      {
+        name: 'link',
+        widget: 'object',
+        summary: '{{fields.kind}} {{fields.url}}',
+        fields: [
+          { name: 'kind', widget: 'string' },
+          { name: 'url', widget: 'string', condition: { field: 'kind', eq: 'link' } },
+        ],
+      },
+      { 'link.kind': 'text', 'link.url': 'https://x' },
+    );
+
+    await page.getByRole('button', { name: 'Collapse' }).click();
+    await expect.poll(() => container.querySelector('.summary')?.textContent?.trim()).toBe('text');
+  });
+
   test('is labelled by its summary only while one is shown', async () => {
     await renderEditor(authorField, { 'author.name': 'Melvin' });
 
@@ -707,5 +725,159 @@ describe('ObjectEditor', () => {
     await expect.poll(() => draft.expanderStates._['hero#']).toBe(false);
     expect(container.querySelector('.summary')).toHaveTextContent('Notes');
     expect(container.querySelector('.summary img')).toBeNull();
+  });
+});
+
+describe('ObjectEditor with the unset_optional_fields option', () => {
+  test('shows the subfields of an empty object, all of them unset', async () => {
+    await initTestConfig({ output: { unset_optional_fields: true } });
+
+    await renderEditor(
+      {
+        name: 'seo',
+        widget: 'object',
+        required: false,
+        fields: [{ name: 'description', widget: 'string', required: false }],
+      },
+      { seo: {} },
+    );
+
+    await expect.element(page.getByText('Not set')).toBeInTheDocument();
+  });
+});
+
+describe('ObjectEditor with field groups', () => {
+  /**
+   * Make a group.
+   * @param {string} name Name.
+   * @param {boolean} [hidden] Whether it’s hidden.
+   * @returns {any} Group.
+   */
+  const group = (name, hidden = false) => ({ name, label: name, hidden, readonly: false });
+
+  /** @type {any} */
+  const groupedField = {
+    name: 'author',
+    widget: 'object',
+    label: 'Author',
+    fields: [
+      { name: 'name', widget: 'string', _fieldGroup: 'Profile' },
+      { name: 'email', widget: 'string', _fieldGroup: 'Contact' },
+      { name: 'secret', widget: 'string', _fieldGroup: 'Internal', _fieldGroupHidden: true },
+    ],
+    _fieldGroups: [group('Profile'), group('Contact'), group('Empty'), group('Internal', true)],
+  };
+
+  test('shows the subfields of a group at a time, keeping them once shown', async () => {
+    const { draft } = await renderEditor(groupedField, {
+      'author.name': 'Melvin',
+      'author.email': 'a@example.com',
+    });
+
+    const name = page.getByRole('group', { name: /name/ }).getByRole('textbox');
+    const email = page.getByRole('group', { name: /email/ }).getByRole('textbox');
+
+    expect(page.getByRole('tab').elements()).toHaveLength(2);
+    await expect.element(name).toHaveValue('Melvin');
+    expect(page.getByRole('group', { name: /secret/ }).elements()).toHaveLength(0);
+    await name.fill('Elsie');
+
+    await page.getByRole('tab', { name: 'Contact' }).click();
+    await expect.element(email).toHaveValue('a@example.com');
+    await email.fill('b@example.com');
+    await expect.poll(() => draft.currentValues._default['author.email']).toBe('b@example.com');
+    expect(draft.fieldGroupSelections.author).toEqual({ '': 'Contact' });
+
+    await page.getByRole('tab', { name: 'Profile' }).click();
+    await expect.element(name).toHaveValue('Elsie');
+  });
+
+  test('keeps the group of each type apart', async () => {
+    /** @type {any} */
+    const field = {
+      name: 'block',
+      widget: 'object',
+      types: [
+        {
+          name: 'hero',
+          fields: [
+            { name: 'heading', widget: 'string', _fieldGroup: 'Text' },
+            { name: 'image', widget: 'string', _fieldGroup: 'Media' },
+          ],
+          _fieldGroups: [group('Text'), group('Media')],
+        },
+        {
+          name: 'quote',
+          fields: [
+            { name: 'quote', widget: 'string', _fieldGroup: 'Text' },
+            { name: 'by', widget: 'string', _fieldGroup: 'Media' },
+          ],
+          _fieldGroups: [group('Text'), group('Media')],
+        },
+      ],
+    };
+
+    const { draft } = await renderEditor(field, { 'block.type': 'hero', 'block.heading': '' });
+
+    await page.getByRole('tab', { name: 'Media' }).click();
+    await expect.element(page.getByRole('group', { name: /image/ })).toBeInTheDocument();
+    await page.getByRole('button', { name: 'Remove' }).click();
+    await page.getByRole('button', { name: /Add/ }).click();
+    await page.getByRole('menuitem', { name: 'quote' }).click();
+
+    // The same group names, but the other type starts with its first one
+    await expect.element(page.getByRole('group', { name: /quote/ }).first()).toBeInTheDocument();
+    await expect
+      .element(page.getByRole('tab', { name: 'Text' }))
+      .toHaveAttribute('aria-selected', 'true');
+    expect(draft.fieldGroupSelections.block).toEqual({ hero: 'Media' });
+  });
+
+  test('marks the tab of an invalid field and shows the group selected elsewhere', async () => {
+    const { draft } = await renderEditor(groupedField, { 'author.name': '' });
+
+    await expect.element(page.getByRole('tab', { name: 'Profile' })).toBeInTheDocument();
+    draft.validities._default['author.email'] = /** @type {any} */ ({ valid: false });
+    await expect.element(page.getByRole('tab', { name: /Contact.+error/i })).toHaveClass('error');
+
+    // A group revealed by a service, e.g. the Validation panel
+    draft.fieldGroupSelections.author = { '': 'Contact' };
+    await expect.element(page.getByRole('group', { name: /email/ })).toBeVisible();
+  });
+
+  test('offers the on-demand fields of each group in that group', async () => {
+    await renderEditor(
+      {
+        ...groupedField,
+        fields: [
+          groupedField.fields[0],
+          { ...groupedField.fields[1], required: false, on_demand: true },
+        ],
+      },
+      { 'author.name': 'Melvin' },
+    );
+
+    const addButton = page.getByRole('button', { name: /Add Field/ });
+
+    await expect.element(page.getByRole('tab', { name: 'Contact' })).toBeInTheDocument();
+    expect(addButton.elements()).toHaveLength(0);
+    await page.getByRole('tab', { name: 'Contact' }).click();
+    await addButton.click();
+    await page.getByRole('menuitem', { name: /email/ }).click();
+    await expect.element(page.getByRole('group', { name: /email/ })).toBeVisible();
+  });
+
+  test('shows no tabs for a single group, and never the fields of a hidden one', async () => {
+    await renderEditor(
+      {
+        ...groupedField,
+        fields: [groupedField.fields[0], groupedField.fields[2]],
+      },
+      { 'author.name': 'Melvin', 'author.secret': 'x' },
+    );
+
+    await expect.element(page.getByRole('group', { name: /name/ })).toBeInTheDocument();
+    expect(page.getByRole('tab').elements()).toHaveLength(0);
+    expect(page.getByRole('group', { name: /secret/ }).elements()).toHaveLength(0);
   });
 });

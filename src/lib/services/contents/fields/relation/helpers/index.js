@@ -6,11 +6,7 @@ import { isManuallyOrdered } from '$lib/services/contents/collection/entries/reo
 import { sortEntriesByOrderField } from '$lib/services/contents/collection/entries/reorder/sort';
 import { getCollectionFileEntry } from '$lib/services/contents/collection/files';
 import { getIdentifierFieldName } from '$lib/services/contents/collection/identifier';
-import { getListItemKeys } from '$lib/services/contents/entry/key-paths';
-import {
-  getObjectId,
-  getOptionLabelMap,
-} from '$lib/services/contents/fields/relation/helpers/cache';
+import { getObjectId } from '$lib/services/contents/fields/relation/helpers/cache';
 import { processEntry } from '$lib/services/contents/fields/relation/helpers/entries';
 import {
   filterAndPrepareEntries,
@@ -30,7 +26,7 @@ import { getOrCreateBounded } from '$lib/services/utils/cache';
  * RelationOptionGroup,
  * UnlistedEntry,
  * } from '$lib/types/private';
- * @import { FieldKeyPath, RelationField, RelationFieldFilterOptions } from '$lib/types/public';
+ * @import { RelationField, RelationFieldFilterOptions } from '$lib/types/public';
  * @import { SharedValues } from '$lib/services/contents/i18n/shared-values';
  */
 
@@ -40,7 +36,8 @@ import { getOrCreateBounded } from '$lib/services/utils/cache';
 export const optionCacheMap = new Map();
 
 /**
- * Maximum number of option sets to retain in {@link optionCacheMap}.
+ * Maximum number of option sets to retain in {@link optionCacheMap}, and in the cache of combined
+ * options in `field-options.js`.
  *
  * Two parts of the cache key keep changing while the app is running: the identity of the referenced
  * entry list, which is replaced every time the entries are loaded again or an entry is saved, and
@@ -51,7 +48,8 @@ export const optionCacheMap = new Map();
  * The live working set is only a few option sets (one per visible relation field per locale), so
  * this is generous headroom; eviction is least-recently-used, keeping the hot ones cached.
  */
-const MAX_OPTION_CACHE_SIZE = 100;
+export const MAX_OPTION_CACHE_SIZE = 100;
+
 /**
  * Cache keys of the option sets being built. A label template can refer to another Relation field
  * of the referenced entry, which resolves its own options; if that field leads back to the one
@@ -128,7 +126,7 @@ const mergeEntries = (entries, collectionName, pendingEntries) => {
  * collection.
  * @returns {Entry[]} Entries.
  */
-const withPendingEntries = (entries, collectionName, pendingEntries = []) => {
+export const withPendingEntries = (entries, collectionName, pendingEntries = []) => {
   if (!pendingEntries.length) {
     return entries;
   }
@@ -163,6 +161,8 @@ const withPendingEntries = (entries, collectionName, pendingEntries = []) => {
  * @param {UnlistedEntry[]} [args.pendingEntries] Entries not yet among the saved ones. A label
  * template can refer to another Relation field of the referenced entry, and the entry that one
  * points at may be one of them too.
+ * @param {boolean} [args.forDisplay] Whether the labels are to be displayed rather than stored. See
+ * `getFieldDisplayValue()`.
  * @returns {RelationOptionGroup[]} Options grouped by referenced entry, unsorted.
  */
 const buildOptionGroups = ({
@@ -171,8 +171,11 @@ const buildOptionGroups = ({
   refEntries,
   entryFilters = [],
   pendingEntries = undefined,
+  forDisplay = true,
 }) => {
-  const { collection: collectionName, file: fileName } = fieldConfig;
+  const { file: fileName } = fieldConfig;
+  // A field with the `collections` option has no collection of its own, so it gives no options
+  const collectionName = /** @type {string} */ (fieldConfig.collection);
   const collection = getCollection(collectionName);
 
   if (!collection) {
@@ -207,6 +210,7 @@ const buildOptionGroups = ({
       locale,
       identifierField,
       pendingEntries,
+      forDisplay,
     }),
   }));
 };
@@ -224,7 +228,9 @@ const buildOptions = (args) => buildOptionGroups(args).flatMap(({ options }) => 
  * @param {RelationField} fieldConfig Field configuration.
  * @returns {Entry[]} Entries. Empty if the referenced file is not found.
  */
-export const getRefEntries = ({ collection: collectionName, file: fileName }) => {
+export const getRefEntries = ({ collection, file: fileName }) => {
+  const collectionName = /** @type {string} */ (collection);
+
   if (fileName) {
     const entry = getCollectionFileEntry(collectionName, fileName);
 
@@ -251,6 +257,11 @@ export const getRefEntries = ({ collection: collectionName, file: fileName }) =>
  * @param {SharedValues} [args.sharedValues] Values of the fields of the entry being edited that
  * aren’t localized, to resolve `{{fields.fieldName}}` template strings referring to one of them in
  * another locale than the default.
+ * @param {(keyPath: string) => boolean} [args.isFieldHidden] Function to check whether a field of
+ * the entry being edited is hidden by its `condition` option. The `{{fields.fieldName}}` template
+ * strings referring to it are then ignored.
+ * @param {boolean} [args.forDisplay] Whether the labels are to be displayed rather than stored. See
+ * `getFieldDisplayValue()`.
  * @returns {RelationOption[]} Options, sorted as the `sort_by` option defines, or by label unless
  * the field references a file or a collection kept in a manual order.
  */
@@ -262,8 +273,11 @@ export const getOptions = ({
   currentSlug = undefined,
   pendingEntries = undefined,
   sharedValues = undefined,
+  isFieldHidden = undefined,
+  forDisplay = true,
 }) => {
-  const { collection: collectionName, file: fileName, filters, sort_by: sortBy } = fieldConfig;
+  const { file: fileName, filters, sort_by: sortBy } = fieldConfig;
+  const collectionName = /** @type {string} */ (fieldConfig.collection);
 
   // Resolve template strings in filter values against the current entry’s locale content and slug.
   // The resolved values are also baked into the cache key so stale options are not returned when
@@ -273,6 +287,7 @@ export const getOptions = ({
     currentLocaleValues,
     currentSlug,
     sharedValues,
+    isFieldHidden,
   );
 
   // Use object identity for `fieldConfig` and `refEntries` instead of `JSON.stringify`, which would
@@ -284,7 +299,8 @@ export const getOptions = ({
   const ids = `${getObjectId(fieldConfig)}|${getObjectId(refEntries)}`;
   // The pending entries are held in a reactive array that changes in place, so its identity doesn’t
   // tell them apart; theirs do, as an entry opened again and changed is replaced with a new object
-  const cacheKey = `${locale}|${ids}|${getPendingEntriesKey(pendingEntries)}|${resolvedKey}`;
+  const pendingKey = getPendingEntriesKey(pendingEntries);
+  const cacheKey = `${locale}|${forDisplay}|${ids}|${pendingKey}|${resolvedKey}`;
 
   // The options are requested again while being built: no option is available at this level, so
   // a reference is shown with its stored value
@@ -311,6 +327,7 @@ export const getOptions = ({
               refEntries,
               entryFilters: resolvedFilters,
               pendingEntries,
+              forDisplay,
             }),
             collection: /** @type {InternalEntryCollection} */ (collection),
             sortBy,
@@ -333,6 +350,7 @@ export const getOptions = ({
             : refEntries,
           entryFilters: resolvedFilters,
           pendingEntries,
+          forDisplay,
         });
 
         return fileName || manuallyOrdered
@@ -363,48 +381,3 @@ export const getOptions = ({
  */
 export const getEntryOptions = ({ locale, fieldConfig, refEntry, pendingEntries = undefined }) =>
   buildOptions({ locale, fieldConfig, refEntries: [refEntry], pendingEntries });
-
-/**
- * Resolve the display value(s) for a relation field.
- * @param {object} args Arguments.
- * @param {RelationField} args.fieldConfig Field configuration.
- * @param {FlattenedEntryContent} args.valueMap Object holding current entry values.
- * @param {FieldKeyPath} args.keyPath Field key path, e.g. `author.name`.
- * @param {InternalLocaleCode} args.locale Locale.
- * @param {UnlistedEntry[]} [args.pendingEntries] Entries not yet among the saved ones, which the
- * value can refer to.
- * @returns {any | any[]} Resolved field value(s).
- */
-export const getReferencedOptionLabel = ({
-  fieldConfig,
-  valueMap,
-  keyPath,
-  locale,
-  pendingEntries = undefined,
-}) => {
-  const { multiple, collection } = fieldConfig;
-
-  const refEntries = withPendingEntries(
-    getEntriesByCollection(collection),
-    collection,
-    pendingEntries,
-  );
-
-  const refOptions = getOptions({ locale, fieldConfig, refEntries, pendingEntries });
-  const optionLabelMap = getOptionLabelMap(refOptions);
-
-  /**
-   * Get the label by value. The option values are strings, while a stored value can be a number
-   * read from a file, e.g. `author: 3`, so it’s looked up as a string, like the preview does.
-   * @param {any} _value Stored value.
-   * @returns {string} Label.
-   */
-  const getLabel = (_value) =>
-    (_value !== null && _value !== undefined && optionLabelMap.get(String(_value))) || _value;
-
-  if (multiple) {
-    return getListItemKeys(valueMap, keyPath).map((key) => getLabel(valueMap[key]));
-  }
-
-  return getLabel(valueMap[keyPath]);
-};

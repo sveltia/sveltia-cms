@@ -1,4 +1,5 @@
 import { customComponentRegistry } from '$lib/services/api/registries';
+import { createDelimitedPattern } from '$lib/services/contents/fields/rich-text/components/delimiters';
 import {
   getCustomImageComponentDef,
   getImageComponentDefs,
@@ -22,6 +23,34 @@ import {
  */
 
 /**
+ * Prefix of the IDs of custom components, which avoids conflicts with the built-in components and
+ * Lexical’s built-in node types, such as `code`.
+ */
+const CUSTOM_COMPONENT_ID_PREFIX = 'x-';
+
+/**
+ * Get the ID of the definition of a custom component.
+ * @param {string} name Name registered with the `CMS.registerEditorComponent()` API.
+ * @returns {string} ID, like `x-youtube`.
+ */
+export const getCustomComponentId = (name) => `${CUSTOM_COMPONENT_ID_PREFIX}${name}`;
+
+/**
+ * Check if the given ID is of a custom component, rather than a built-in one.
+ * @param {string} id ID of a component definition.
+ * @returns {boolean} Result.
+ */
+export const isCustomComponentId = (id) => id.startsWith(CUSTOM_COMPONENT_ID_PREFIX);
+
+/**
+ * Remove the prefix from the ID of a custom component.
+ * @param {string} id ID of a component definition.
+ * @returns {string} Name, or the given string if it has no prefix.
+ */
+export const stripCustomComponentPrefix = (id) =>
+  isCustomComponentId(id) ? id.slice(CUSTOM_COMPONENT_ID_PREFIX.length) : id;
+
+/**
  * Resolve a custom component name, which is either the name registered with the
  * `CMS.registerEditorComponent()` API, like `youtube`, or the ID of its definition returned by
  * {@link getComponentDef}, like `x-youtube`. The latter is stored as the `__sc_component_name`
@@ -39,7 +68,7 @@ export const getCustomComponentName = (name) => {
     return name;
   }
 
-  const unprefixedName = name.replace(/^x-/, '');
+  const unprefixedName = stripCustomComponentPrefix(name);
 
   return unprefixedName !== name && customComponentRegistry.has(unprefixedName)
     ? unprefixedName
@@ -57,9 +86,16 @@ const resolveCustomComponent = (definition) => {
     return resolveInlinePatternComponent(definition);
   }
 
-  return isTagComponent(definition)
-    ? resolveTagComponent(definition)
-    : /** @type {ResolvedEditorComponentDefinition} */ (definition);
+  if (isTagComponent(definition)) {
+    return resolveTagComponent(definition);
+  }
+
+  const resolved = /** @type {ResolvedEditorComponentDefinition} */ (definition);
+  const { pattern, delimiters } = resolved;
+
+  return delimiters
+    ? { ...resolved, pattern: createDelimitedPattern(pattern, delimiters) }
+    : resolved;
 };
 
 /**
@@ -68,7 +104,8 @@ const resolveCustomComponent = (definition) => {
  * registered with the API or the prefixed ID of its definition. See {@link getCustomComponentName}.
  * @returns {ResolvedEditorComponentDefinition | undefined} Definition. A pattern-based inline
  * component is converted to the shape of a field-based one with `resolveInlinePatternComponent()`,
- * and one with the `tag` or `jsx` option with `resolveTagComponent()`.
+ * one with the `tag` or `jsx` option with `resolveTagComponent()`, and one with the `delimiters`
+ * option gets a pattern from `createDelimitedPattern()`.
  */
 export const getComponentDef = (name) => {
   const customComponentName = getCustomComponentName(name);
@@ -80,14 +117,12 @@ export const getComponentDef = (name) => {
       /** @type {CustomEditorComponentDefinition} */ (registeredDef),
     );
 
-    // Add a prefix to the component ID to avoid conflicts with built-in components and Lexical’s
-    // built-in node types, such as `code`.
     return {
       ...customComponentDef,
       // Only the built-in More Tag component is shown as a divider, so ignore a property of the
       // same name that a custom definition may have
       ...('divider' in customComponentDef && { divider: false }),
-      id: `x-${customComponentName}`,
+      id: getCustomComponentId(customComponentName),
       // The label is optional; fall back to the registered name
       label: customComponentDef.label ?? customComponentName,
     };

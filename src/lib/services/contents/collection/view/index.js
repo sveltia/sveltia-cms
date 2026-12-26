@@ -10,6 +10,7 @@ import { selectedCollection } from '$lib/services/contents/collection';
 import { getEntriesByCollection, selectedEntries } from '$lib/services/contents/collection/entries';
 import { getBulkEditableFields } from '$lib/services/contents/collection/entries/bulk-edit/config';
 import { countQuotaEntries } from '$lib/services/contents/collection/entries/count';
+import { canCreateEntry } from '$lib/services/contents/collection/entries/creation';
 import { isManuallyOrdered } from '$lib/services/contents/collection/entries/reorder/config';
 import { getCollectionFilesByEntry } from '$lib/services/contents/collection/files';
 import { filterNestedEntries, nestedFilterPath } from '$lib/services/contents/collection/nested';
@@ -21,13 +22,23 @@ import {
   parseGroupConfig,
 } from '$lib/services/contents/collection/view/group';
 import {
+  listCollection,
+  listViewKey,
+} from '$lib/services/contents/collection/view/list-collection';
+import {
   currentView,
   entryListSettings,
   initSettings,
   viewBeforeReorder,
+  viewOwner,
 } from '$lib/services/contents/collection/view/settings';
 import { sortEntries } from '$lib/services/contents/collection/view/sort';
 import { getSortConfig } from '$lib/services/contents/collection/view/sort-keys';
+import {
+  filterEntriesByValues,
+  getValueFilterChoices,
+  valueFilterFields,
+} from '$lib/services/contents/collection/view/value-filters';
 import { prefs } from '$lib/services/user/prefs.svelte';
 import {
   createDerivedState,
@@ -36,7 +47,7 @@ import {
   createStableDerivedState,
 } from '$lib/services/utils/state.svelte';
 import { swapUnpublishedEntries, unpublishedEntries } from '$lib/services/workflow';
-import { openAuthoring } from '$lib/services/workflow/open-authoring';
+import { isContributorRestricted } from '$lib/services/workflow/write-access';
 
 /**
  * @import {
@@ -48,6 +59,7 @@ import { openAuthoring } from '$lib/services/workflow/open-authoring';
  * EntryListView,
  * GroupingConditions,
  * InternalEntryCollection,
+ * ValueFilterMenu,
  * } from '$lib/types/private';
  */
 
@@ -172,6 +184,10 @@ const sortConditions = createStableDerivedState(() => currentView.current.sort);
  */
 const filterConditions = createStableDerivedState(() => currentView.current.filters);
 /**
+ * Values picked in the value filters of the current view. See {@link sortConditions}.
+ */
+const valueFilterConditions = createStableDerivedState(() => currentView.current.valueFilters);
+/**
  * Grouping conditions of the current view. See {@link sortConditions}.
  */
 const groupConditions = createStableDerivedState(() => currentView.current.group);
@@ -247,6 +263,50 @@ const newUnpublishedEntries = createDerivedState(() => {
 });
 
 /**
+ * All the entries the list can show, published or not, before any view filter is applied. The
+ * choices of the value filters come from these.
+ * @type {{ readonly current: Entry[] }}
+ */
+const unfilteredEntries = createDerivedState(() => [
+  ...listedEntries.current,
+  ...newUnpublishedEntries.current,
+]);
+
+/**
+ * Value filters of the selected entry collection, each with its choices. A filter without any
+ * choice is left out.
+ * @type {{ readonly current: ValueFilterMenu[] }}
+ */
+export const valueFilterMenus = createDerivedState(() => {
+  const collection = /** @type {InternalEntryCollection} */ (listCollection.current);
+
+  return valueFilterFields.current
+    .map((valueFilter) => ({
+      ...valueFilter,
+      choices: getValueFilterChoices({
+        entries: unfilteredEntries.current,
+        collection,
+        valueFilter,
+      }),
+    }))
+    .filter(({ choices }) => choices.length);
+});
+
+/**
+ * Apply the value filters of the current view, if any, to the given entries.
+ * @param {Entry[]} entries Entries.
+ * @param {InternalEntryCollection} collection Collection.
+ * @returns {Entry[]} Filtered entries.
+ */
+const applyValueFilters = (entries, collection) => {
+  const { current: valueFilters } = valueFilterConditions;
+
+  return valueFilters
+    ? filterEntriesByValues(entries, collection, valueFilters, unfilteredEntries.current)
+    : entries;
+};
+
+/**
  * List of unpublished entries for the selected entry collection that have never been published,
  * sorted and filtered with the same view settings as {@link entryGroups}. See
  * {@link newUnpublishedEntries}.
@@ -259,7 +319,7 @@ export const listedUnpublishedEntries = createDerivedState(() => {
     return [];
   }
 
-  const _collection = /** @type {InternalEntryCollection} */ (selectedCollection.current);
+  const _collection = /** @type {InternalEntryCollection} */ (listCollection.current);
   const { current: sort } = sortConditions;
   const { current: filters } = filterConditions;
 
@@ -271,7 +331,7 @@ export const listedUnpublishedEntries = createDerivedState(() => {
     entries = filterEntries(entries, _collection, filters, viewTime.current);
   }
 
-  return entries;
+  return applyValueFilters(entries, _collection);
 });
 
 /**
@@ -306,10 +366,10 @@ export const collectionState = createDerivedState(() => {
     const canCreate = (_selectedCollection.create ?? true) && _selectedCollection.limit !== 0;
     const canDelete = !readonly && (_selectedCollection.delete ?? true);
     // Reordering writes the new order straight to the configured branch rather than going through
-    // review, even in a collection using Editorial Workflow, so it’s not something an Open
-    // Authoring contributor or a user who can’t push to the branch can do. An entry collection
-    // storing all the entries in one file can always be reordered
-    const canWriteToBranch = !readonly && !openAuthoring.current && !lockedBranch.current;
+    // review, even in a collection using Editorial Workflow, so it’s not something a user who can’t
+    // push to the branch or an Open Authoring contributor without a change set open can do. An
+    // entry collection storing all the entries in one file can always be reordered
+    const canWriteToBranch = !readonly && !isContributorRestricted() && !lockedBranch.current;
     const canReorder = canWriteToBranch && isManuallyOrdered(_selectedCollection);
     // Bulk editing writes straight to the configured branch as well, for the same reasons
     const canBulkEdit = canWriteToBranch && !!getBulkEditableFields(_selectedCollection).length;
@@ -329,7 +389,7 @@ export const collectionState = createDerivedState(() => {
       quota,
       remaining,
       nearingQuota: remaining > 0 && remaining <= QUOTA_WARNING_THRESHOLD,
-      creationDisabled: !canCreate || readonly || remaining <= 0,
+      creationDisabled: !canCreateEntry(_selectedCollection),
     };
   }
 
@@ -355,7 +415,7 @@ export const collectionState = createDerivedState(() => {
  * @type {{ readonly current: Entry[] }}
  */
 const sortedEntries = createDerivedState(() => {
-  const collection = /** @type {InternalEntryCollection} */ (selectedCollection.current);
+  const collection = /** @type {InternalEntryCollection} */ (listCollection.current);
   const { current: entries } = listedEntries;
   const { current: sort } = sortConditions;
 
@@ -367,11 +427,14 @@ const sortedEntries = createDerivedState(() => {
  * @type {{ readonly current: Entry[] }}
  */
 const filteredEntries = createDerivedState(() => {
-  const collection = /** @type {InternalEntryCollection} */ (selectedCollection.current);
+  const collection = /** @type {InternalEntryCollection} */ (listCollection.current);
   const { current: entries } = sortedEntries;
   const { current: filters } = filterConditions;
 
-  return filters ? filterEntries(entries, collection, filters, viewTime.current) : entries;
+  return applyValueFilters(
+    filters ? filterEntries(entries, collection, filters, viewTime.current) : entries,
+    collection,
+  );
 });
 
 /**
@@ -382,7 +445,7 @@ const filteredEntries = createDerivedState(() => {
  * @type {{ readonly current: { name: string, entries: Entry[] }[] }}
  */
 export const entryGroups = createDerivedState(() => {
-  const collection = /** @type {InternalEntryCollection} */ (selectedCollection.current);
+  const collection = /** @type {InternalEntryCollection} */ (listCollection.current);
   const { current: entries } = listedEntries;
 
   // Reset the groups if the current collection is empty or a file/singleton collection. This is
@@ -393,9 +456,14 @@ export const entryGroups = createDerivedState(() => {
 
   const { current: group } = groupConditions;
 
+  // The reorder group is one of the collection’s own `view_groups`, which a folder may replace
+  const groupCollection = reordering.current
+    ? /** @type {InternalEntryCollection} */ (selectedCollection.current)
+    : collection;
+
   return groupEntries(
     filteredEntries.current,
-    collection,
+    groupCollection,
     group,
     viewTime.current,
     sortConditions.current,
@@ -430,15 +498,18 @@ export const listedEntryIndexMap = createDerivedState(
 /**
  * Restore the view settings of the given entry collection from {@link entryListSettings}, falling
  * back to the collection’s default sort, filter and grouping options where the saved view has none.
- * @param {InternalEntryCollection} collection Collection.
+ * @param {InternalEntryCollection} collection Collection, with the options of the folder browsed.
  * @param {Entry[]} _allEntries All the entries.
+ * @param {string} viewKey Key the view settings are saved under. See `listViewKey`.
  */
-const restoreView = (collection, _allEntries) => {
+const restoreView = (collection, _allEntries, viewKey) => {
+  viewOwner.current = { collectionName: collection.name, viewKey };
+
   const { view_filters: viewFilters, view_groups: viewGroups } = collection;
   /** @type {EntryListView} */
   // The view type is only set once the user picks one; until then, the default applies. See
   // `getEntryViewType()`
-  const view = { ...entryListSettings.current?.[collection.name] };
+  const view = { ...entryListSettings.current?.[viewKey] };
 
   const { default: defaultSort } = getSortConfig({
     collection,
@@ -504,10 +575,26 @@ export const setReorderMode = (value) => {
     reorderedEntries.current = [];
     reorderDirty.current = false;
 
-    // Restore the snapshot taken when entering reorder mode, if any.
-    if (viewBeforeReorder.current) {
-      currentView.current = viewBeforeReorder.current.view;
+    // Restore the snapshot taken when entering reorder mode, if any. If another folder with its own
+    // options has been opened since, restore that folder’s view instead
+    const snapshot = viewBeforeReorder.current;
+    const owner = viewOwner.current;
+
+    if (snapshot) {
       viewBeforeReorder.current = undefined;
+
+      if (
+        owner?.collectionName === selectedCollection.current?.name &&
+        owner?.viewKey !== listViewKey.current
+      ) {
+        restoreView(
+          /** @type {InternalEntryCollection} */ (listCollection.current),
+          allEntries.current,
+          /** @type {string} */ (listViewKey.current),
+        );
+      } else {
+        currentView.current = snapshot.view;
+      }
     }
 
     reordering.current = false;
@@ -544,6 +631,10 @@ export const setReorderMode = (value) => {
     overrides.filters = [];
   }
 
+  if (view.valueFilters) {
+    overrides.valueFilters = undefined;
+  }
+
   if (reorderGroup) {
     if (getGroupingKey(view.group) !== getGroupingKey(reorderGroup)) {
       overrides.group = reorderGroup;
@@ -573,19 +664,25 @@ export const setBulkEditMode = (value) => {
   bulkEditing.current = value;
 };
 
-// Restore the view settings when a different entry collection is selected. The entries are also
-// tracked, because the available sort keys depend on them. While the collection is being reordered,
-// the saved view is the one from before reordering, which exiting the mode restores, so a change to
-// the entries, like an asset upload or the commit metadata arriving, mustn’t restore it midway. The
-// snapshot is only there in reorder mode, and switching collections discards it after this runs
+// Restore the view settings when a different entry collection is selected, or a folder with its own
+// list options is opened. The entries are also tracked, because the available sort keys depend on
+// them. While the collection is being reordered, the saved view is the one from before reordering,
+// which exiting the mode restores, so a change to the entries, like an asset upload or the commit
+// metadata arriving, mustn’t restore it midway. The snapshot is only there in reorder mode, and
+// switching collections discards it after this runs
 createRootEffect(() => {
   const collection = selectedCollection.current;
+  const { current: viewKey } = listViewKey;
   const { current: _allEntries } = allEntries;
 
   if (collection?._type === 'entry') {
     untrack(() => {
       if (viewBeforeReorder.current?.collectionName !== collection.name) {
-        restoreView(collection, _allEntries);
+        restoreView(
+          /** @type {InternalEntryCollection} */ (listCollection.current),
+          _allEntries,
+          /** @type {string} */ (viewKey),
+        );
       }
     });
   }
@@ -623,6 +720,7 @@ createRootEffect(() => {
   const entries = listedEntries.current;
 
   void filterConditions.current;
+  void valueFilterConditions.current;
   selectedEntries.current = [];
 
   if (untrack(() => prefs.devModeEnabled)) {

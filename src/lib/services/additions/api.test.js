@@ -65,6 +65,19 @@ describe('getErrorMessage', () => {
     );
   });
 
+  test('localizes the errors of the admin secret, the data key, comments and large requests', () => {
+    ['admin_secret_weak', 'data_key_changed', 'too_many_comments', 'body_too_large'].forEach(
+      (code) => {
+        expect(getErrorMessage(code)).toBe(`additions.error.${code}`);
+      },
+    );
+
+    vi.mocked(getAdditionsProviderLabel).mockReturnValue('GitHub');
+    expect(getErrorMessage('provider_access_required')).toBe(
+      'additions.error.provider_access_required {"provider":"GitHub"}',
+    );
+  });
+
   test('falls back to a generic name for the Git host', () => {
     expect(getErrorMessage('invalid_provider_login')).toBe(
       'additions.error.invalid_provider_login {"provider":"Git"}',

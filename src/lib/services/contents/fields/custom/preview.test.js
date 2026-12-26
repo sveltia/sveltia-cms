@@ -6,6 +6,15 @@ import { customFieldTypeRegistry } from '$lib/services/api/registries';
 
 import { buildPreviewProps, getCustomFieldSummary } from './preview';
 
+vi.mock('$lib/services/api/preview-references', () => ({
+  // Drop the List item indices, naming the single subfield of the `tags` List field `tag`
+  getMetaDataPath: vi.fn(({ keyPath }) =>
+    keyPath === 'tags.0'
+      ? ['tags', 'tag']
+      : keyPath.split('.').filter((/** @type {string} */ segment) => !/^\d+$/.test(segment)),
+  ),
+}));
+
 vi.mock('$lib/services/api/preview-data', () => ({
   convertEntryToMap: vi.fn(({ entry, locale, collectionName, content }) => ({
     __mocked: true,
@@ -16,13 +25,6 @@ vi.mock('$lib/services/api/preview-data', () => ({
   })),
   createEntryMap: vi.fn((args) => ({ ...args, __mocked: true })),
   createGetAsset: vi.fn(() => vi.fn()),
-  getMetaData: vi.fn(() => ({ getIn: vi.fn(() => undefined) })),
-  // Drop the List item indices, naming the single subfield of the `tags` List field `tag`
-  getMetaDataPath: vi.fn(({ keyPath }) =>
-    keyPath === 'tags.0'
-      ? ['tags', 'tag']
-      : keyPath.split('.').filter((/** @type {string} */ segment) => !/^\d+$/.test(segment)),
-  ),
   buildPreviewData: vi.fn(({ draft, locale }) => ({
     entryMap: {
       __mocked: true,
@@ -99,6 +101,21 @@ describe('contents/fields/custom/preview-helpers', () => {
     expect(props?.entry).toMatchObject({ __mocked: true });
     expect(props?.getAsset).toBeTypeOf('function');
     expect(props?.fieldsMetaData).toBeDefined();
+    expect(props?.locale).toBe('en');
+  });
+
+  it('passes no locale when i18n is disabled', () => {
+    const props = buildPreviewProps({
+      preview: vi.fn(),
+      currentValue: 'value',
+      keyPath: 'title',
+      fieldConfig: { widget: 'custom', name: 'title' },
+      locale: '_default',
+      draft: /** @type {any} */ ({ originalEntry: { locales: {} }, collectionName: 'posts' }),
+    });
+
+    expect(props).toBeDefined();
+    expect(props?.locale).toBeUndefined();
   });
 
   it('uses fallback values when locale metadata and field details are missing', () => {
@@ -190,6 +207,43 @@ describe('contents/fields/custom/preview-helpers', () => {
     it('with no metadata', () => {
       expect(getMetadata('details.summary')).toEqual({});
     });
+  });
+});
+
+describe('buildPreviewProps() onChange', () => {
+  /**
+   * A preview component.
+   * @returns {null} Nothing.
+   */
+  const PreviewComponent = () => null;
+
+  /**
+   * Build props for a preview.
+   * @param {((value: any) => void) | undefined} onChange Change handler.
+   * @returns {any} Props.
+   */
+  const build = (onChange) =>
+    buildPreviewProps({
+      locale: 'en',
+      keyPath: 'title',
+      fieldConfig: /** @type {any} */ ({ name: 'title', widget: 'custom' }),
+      currentValue: 'a',
+      draft: /** @type {any} */ ({ originalEntry: { locales: {} }, collectionName: 'posts' }),
+      /**
+       *
+       */
+      preview: PreviewComponent,
+      onChange,
+    });
+
+  it('passes the handler through', () => {
+    const onChange = vi.fn();
+
+    expect(build(onChange).onChange).toBe(onChange);
+  });
+
+  it('leaves it out for a summary component', () => {
+    expect(build(undefined)).not.toHaveProperty('onChange');
   });
 });
 

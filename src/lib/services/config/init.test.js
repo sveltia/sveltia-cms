@@ -9,6 +9,14 @@ import {
 } from '$lib/services/config';
 import { NetworkError } from '$lib/services/utils/networking';
 
+import {
+  applyRawConfig,
+  getConfigErrors,
+  getPublicRawConfig,
+  initCmsConfig,
+  retryCmsConfig,
+} from './init';
+
 // Mock external dependencies
 vi.mock('@sveltia/utils/crypto', () => ({
   getHash: vi.fn().mockResolvedValue('mock-hash'),
@@ -146,8 +154,6 @@ describe('config/init', () => {
     });
 
     it('should throw error when not in secure context', async () => {
-      const { initCmsConfig } = await import('./init');
-
       if (typeof window !== 'undefined') {
         Object.defineProperty(window, 'isSecureContext', { value: false, writable: true });
       } else {
@@ -163,7 +169,6 @@ describe('config/init', () => {
     });
 
     it('should say the config is unreachable while offline, and load it again', async () => {
-      const { initCmsConfig, retryCmsConfig } = await import('./init');
       const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
 
       const manualConfig = /** @type {any} */ ({
@@ -203,8 +208,6 @@ describe('config/init', () => {
     });
 
     it('should load config from file when no manual config provided', async () => {
-      const { initCmsConfig } = await import('./init');
-
       const mockConfig = {
         backend: { name: 'github', repo: 'owner/repo' },
         media_folder: 'uploads',
@@ -232,7 +235,6 @@ describe('config/init', () => {
     });
 
     it('should use a change saved with the config editor until it’s deployed', async () => {
-      const { initCmsConfig } = await import('./init');
       const { getPendingConfig } = await import('$lib/services/config/pending');
       const { addConfigFileSource, configSource } = await import('$lib/services/config/source');
 
@@ -259,8 +261,6 @@ describe('config/init', () => {
     });
 
     it('should fall back to the served config when the saved one has errors', async () => {
-      const { initCmsConfig } = await import('./init');
-
       const { dropFailedPendingConfig, getPendingConfig } =
         await import('$lib/services/config/pending');
 
@@ -285,8 +285,6 @@ describe('config/init', () => {
     });
 
     it('should keep the saved config when it fails for another reason', async () => {
-      const { initCmsConfig } = await import('./init');
-
       const { dropFailedPendingConfig, getPendingConfig } =
         await import('$lib/services/config/pending');
 
@@ -316,7 +314,6 @@ describe('config/init', () => {
     });
 
     it('should report the errors of the served config as usual', async () => {
-      const { initCmsConfig } = await import('./init');
       const { dropFailedPendingConfig } = await import('$lib/services/config/pending');
 
       vi.mocked(dropFailedPendingConfig).mockClear();
@@ -329,7 +326,6 @@ describe('config/init', () => {
     });
 
     it('should record a manual config, which no change saved with the editor replaces', async () => {
-      const { initCmsConfig } = await import('./init');
       const { getPendingConfig } = await import('$lib/services/config/pending');
       const { configSource } = await import('$lib/services/config/source');
 
@@ -349,8 +345,6 @@ describe('config/init', () => {
     });
 
     it('should use manual config when provided and load_config_file is false', async () => {
-      const { initCmsConfig } = await import('./init');
-
       /** @type {any} */
       const manualConfig = {
         backend: { name: 'github', repo: 'owner/repo' },
@@ -377,8 +371,6 @@ describe('config/init', () => {
     });
 
     it('should merge manual config with file config when load_config_file is not false', async () => {
-      const { initCmsConfig } = await import('./init');
-
       const fileConfig = {
         backend: { name: 'github', repo: 'owner/repo' },
         media_folder: 'uploads',
@@ -412,8 +404,6 @@ describe('config/init', () => {
     });
 
     it('should append manual config arrays to file config arrays like Decap CMS', async () => {
-      const { initCmsConfig } = await import('./init');
-
       const fileConfig = {
         backend: { name: 'github', repo: 'owner/repo' },
         media_folder: 'uploads',
@@ -449,7 +439,6 @@ describe('config/init', () => {
     });
 
     it('should normalize the template tags without changing the raw config', async () => {
-      const { initCmsConfig } = await import('./init');
       const { rawCmsConfig } = await import('$lib/services/config');
       const { validateConfigSchema } = await import('$lib/services/config/schema');
 
@@ -480,7 +469,6 @@ describe('config/init', () => {
     });
 
     it('should not let the file config set the prototype of the merged config', async () => {
-      const { initCmsConfig } = await import('./init');
       const { validateConfigSchema } = await import('$lib/services/config/schema');
 
       // `JSON.parse()` creates own `__proto__` keys, unlike an object literal
@@ -502,8 +490,6 @@ describe('config/init', () => {
     });
 
     it('should throw error when manual config is not an object', async () => {
-      const { initCmsConfig } = await import('./init');
-
       await initCmsConfig(/** @type {any} */ ('not-an-object'));
 
       const errors = cmsConfigErrors.current;
@@ -513,8 +499,6 @@ describe('config/init', () => {
     });
 
     it('should call fetchCmsConfig with manualInit option when merging with explicit load_config_file true', async () => {
-      const { initCmsConfig } = await import('./init');
-
       const fileConfig = {
         backend: { name: 'github', repo: 'owner/repo' },
         media_folder: 'uploads',
@@ -547,8 +531,6 @@ describe('config/init', () => {
     });
 
     it('should set _siteURL from site_url config', async () => {
-      const { initCmsConfig } = await import('./init');
-
       const mockConfig = {
         backend: { name: 'github', repo: 'owner/repo' },
         media_folder: 'uploads',
@@ -574,8 +556,6 @@ describe('config/init', () => {
     });
 
     it('should use DEV_SITE_URL in development when site_url is not provided', async () => {
-      const { initCmsConfig } = await import('./init');
-
       const mockConfig = {
         backend: { name: 'github', repo: 'owner/repo' },
         media_folder: 'uploads',
@@ -600,8 +580,6 @@ describe('config/init', () => {
     });
 
     it('should reject a site_url that is not a URL', async () => {
-      const { initCmsConfig } = await import('./init');
-
       const mockConfig = {
         backend: { name: 'github', repo: 'owner/repo' },
         media_folder: 'uploads',
@@ -626,8 +604,6 @@ describe('config/init', () => {
     });
 
     it('should handle root collection folder variants', async () => {
-      const { initCmsConfig } = await import('./init');
-
       const mockConfig = {
         backend: { name: 'github', repo: 'owner/repo' },
         media_folder: 'uploads',
@@ -665,8 +641,6 @@ describe('config/init', () => {
     });
 
     it('should remove a leading `./` from a collection folder', async () => {
-      const { initCmsConfig } = await import('./init');
-
       fetchcmsConfigMock.mockResolvedValue({
         backend: { name: 'github', repo: 'owner/repo' },
         media_folder: 'uploads',
@@ -695,7 +669,6 @@ describe('config/init', () => {
     });
 
     it('should refuse a config with a path outside the root directory', async () => {
-      const { initCmsConfig } = await import('./init');
       const { checkRootDirPaths } = await import('$lib/services/config/parser/root-dir');
 
       vi.mocked(checkRootDirPaths).mockImplementationOnce(({ collectors }) => {
@@ -724,8 +697,6 @@ describe('config/init', () => {
     });
 
     it('should set cmsConfigVersion with hash of config', async () => {
-      const { initCmsConfig } = await import('./init');
-
       const mockConfig = {
         backend: { name: 'github', repo: 'owner/repo' },
         media_folder: 'uploads',
@@ -750,8 +721,6 @@ describe('config/init', () => {
     });
 
     it('should hash a configuration holding a big integer', async () => {
-      const { initCmsConfig } = await import('./init');
-
       fetchcmsConfigMock.mockResolvedValue({
         backend: { name: 'github', repo: 'owner/repo' },
         media_folder: 'uploads',
@@ -770,8 +739,6 @@ describe('config/init', () => {
     });
 
     it('should handle validation errors', async () => {
-      const { initCmsConfig } = await import('./init');
-
       const invalidConfig = {
         // Missing required fields
         backend: { name: 'github' },
@@ -787,8 +754,6 @@ describe('config/init', () => {
     });
 
     it('should handle unexpected errors with generic message', async () => {
-      const { initCmsConfig } = await import('./init');
-
       fetchcmsConfigMock.mockRejectedValue(new TypeError('Network error'));
 
       await initCmsConfig();
@@ -800,8 +765,6 @@ describe('config/init', () => {
     });
 
     it('should handle folder normalization for root folders', async () => {
-      const { initCmsConfig } = await import('./init');
-
       const mockConfig = {
         backend: { name: 'github', repo: 'owner/repo' },
         media_folder: 'uploads',
@@ -840,7 +803,6 @@ describe('config/init', () => {
     });
 
     it('should log config to console in dev mode', async () => {
-      const { initCmsConfig } = await import('./init');
       const consoleSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
 
       const mockConfig = {
@@ -882,7 +844,6 @@ describe('config/init', () => {
     });
 
     it('should log console.warn when config has deprecated/unsupported options', async () => {
-      const { initCmsConfig } = await import('./init');
       const consoleSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
       // `local_backend` is an unsupported option that triggers a warning during parsing
@@ -916,7 +877,6 @@ describe('config/init', () => {
     ])(
       'loads the transliterator when `clean_accents` is %s: %i times',
       async (cleanAccents, times) => {
-        const { initCmsConfig } = await import('./init');
         const { loadTransliterator } = await import('$lib/services/common/slug/transliterate');
 
         fetchcmsConfigMock.mockResolvedValue({
@@ -940,7 +900,6 @@ describe('config/init', () => {
       },
     );
     it('should only check the sign-in options of a config pointing to a private config file', async () => {
-      const { initCmsConfig, getPublicRawConfig } = await import('./init');
       const { rawCmsConfig } = await import('$lib/services/config');
 
       const publicConfig = {
@@ -959,8 +918,6 @@ describe('config/init', () => {
     });
 
     it('should still check the backend of a config pointing to a private config file', async () => {
-      const { initCmsConfig } = await import('./init');
-
       fetchcmsConfigMock.mockResolvedValue({
         backend: { name: 'github', private_config: '.sveltia/config.yml' },
       });
@@ -972,8 +929,6 @@ describe('config/init', () => {
     });
 
     it('should only report an invalid private config file path', async () => {
-      const { initCmsConfig } = await import('./init');
-
       fetchcmsConfigMock.mockResolvedValue({
         backend: { name: 'github', repo: 'owner/repo', private_config: 'cms/config.txt' },
       });
@@ -985,8 +940,6 @@ describe('config/init', () => {
     });
 
     it('should forget the public config when loading fails', async () => {
-      const { initCmsConfig, getPublicRawConfig } = await import('./init');
-
       fetchcmsConfigMock.mockResolvedValueOnce({
         backend: { name: 'github', repo: 'owner/repo', private_config: '.sveltia/config.yml' },
       });
@@ -1001,7 +954,6 @@ describe('config/init', () => {
 
   describe('applyRawConfig', () => {
     it('should drop the collections and fields resolved from the config applied before', async () => {
-      const { applyRawConfig } = await import('./init');
       const { collectionCacheMap } = await import('$lib/services/contents/collection');
       const { fieldConfigCacheMap } = await import('$lib/services/contents/entry/fields');
       const { optionCacheMap } = await import('$lib/services/contents/fields/relation/helpers');
@@ -1021,7 +973,6 @@ describe('config/init', () => {
     });
 
     it('should replace the raw config applied before', async () => {
-      const { applyRawConfig } = await import('./init');
       const { rawCmsConfig } = await import('$lib/services/config');
       const backend = { name: 'github', repo: 'owner/repo', private_config: 'config.yml' };
 
@@ -1033,7 +984,6 @@ describe('config/init', () => {
     });
 
     it('should check the whole config unless it is partial', async () => {
-      const { applyRawConfig } = await import('./init');
       const { collectors } = await import('$lib/services/config');
 
       await expect(
@@ -1045,7 +995,6 @@ describe('config/init', () => {
 
   describe('getConfigErrors', () => {
     it('should return the collected errors, or the message of the exception', async () => {
-      const { getConfigErrors } = await import('./init');
       const { collectors } = await import('$lib/services/config');
       const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 

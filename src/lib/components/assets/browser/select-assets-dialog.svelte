@@ -20,7 +20,7 @@
   import WidgetPanel from '$lib/components/assets/browser/widget-panel.svelte';
   import CreateSubfolderDialog from '$lib/components/assets/list/create-subfolder-dialog.svelte';
   import NewFolderButton from '$lib/components/assets/list/new-folder-button.svelte';
-  import ImageCreationPanel from '$lib/components/assets/shared/image-creation/image-creation-panel.svelte';
+  import ImageCreationPanel from '$lib/components/assets/shared/image-creation-panel-loader.svelte';
   import ViewSwitcher from '$lib/components/common/page-toolbar/view-switcher.svelte';
   import { keepFocusIn } from '$lib/services/app/focus';
   import { createFolderBrowser } from '$lib/services/assets/browser/folder-browser.svelte';
@@ -140,6 +140,12 @@
         : _('assets_dialog.title.file'),
   );
   const searchTerms = $derived(normalize(rawSearchTerms));
+  /**
+   * Milliseconds to wait after the last key before searching an external service. The default of
+   * the search bar, 300, is shorter than the pause a slow typist makes between keys, so each letter
+   * would send a request, which counts toward the API usage limit.
+   */
+  const externalSearchDelay = 600;
   /** Whether the URL input is offered. A folder can only be picked from the repository. */
   const showURLInput = $derived(canEnterURL && !selectFolder);
   const locations = createLocations(
@@ -347,8 +353,6 @@
       return;
     }
 
-    // A stock asset service may need to know which of its assets have been used
-    externalAssetsPanel?.trackDownloads();
     onSelect?.(
       getInsertedResources({ resources: selectedResources, targetFolderPath: folderPath }),
     );
@@ -405,7 +409,11 @@
 {#snippet headerItems()}
   {#if isDefaultLibrary || canBrowseCloudLibrary || (isStockLibrary && libraryName !== 'picsum')}
     {#if selectAssetsView.current}
-      <ViewSwitcher {currentView} aria-controls="select-assets-grid" />
+      <!--
+        This refers to the content pane rather than the asset list, which isn’t always there, e.g.
+        while the assets are being loaded or when the folder only has subfolders
+      -->
+      <ViewSwitcher {currentView} aria-controls="{elementIdPrefix}-content-pane" />
     {/if}
     <!-- A search lists matching files rather than folders, so it’s not offered for a folder -->
     {#if !selectFolder}
@@ -413,8 +421,7 @@
         dir="auto"
         flex={env.isSmallScreen}
         bind:value={rawSearchTerms}
-        debounce={!isDefaultLibrary}
-        disabled={selectedResources.some((r) => r.file)}
+        debounce={isDefaultLibrary ? false : externalSearchDelay}
         ariaLabel={_(`assets_dialog.search_for_${kind ?? 'file'}`)}
       />
     {/if}

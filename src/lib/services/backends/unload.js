@@ -1,5 +1,6 @@
 import { lockedBranch, mergeLockedBranch } from '$lib/services/backends/branch-access';
 import { dataGeneration, repositoryHead } from '$lib/services/backends/git/shared/head';
+import { unbornSetBranch } from '$lib/services/backends/git/shared/working-repository';
 import { endOfflineSession } from '$lib/services/backends/offline-session';
 import { stopRemoteChangePolling } from '$lib/services/backends/poll';
 import { dataLoaded } from '$lib/services/contents';
@@ -11,6 +12,7 @@ import {
   publishingBranches,
   unpublishedEntriesLoaded,
 } from '$lib/services/workflow';
+import { changeSetRequests, resetSeenHeads } from '$lib/services/workflow/change-set-state';
 import { resetDeployingEntries } from '$lib/services/workflow/deploy';
 import {
   forkedRepository,
@@ -40,12 +42,15 @@ export const discardSiteData = () => {
   lockedBranch.current = undefined;
   mergeLockedBranch.current = undefined;
   allUnpublishedEntries.current = [];
+  changeSetRequests.current = [];
+  resetSeenHeads();
   unpublishedEntriesLoaded.current = false;
   publishingBranches.current = [];
   // The fork belongs to the signed-out user, so the next user needs Open Authoring set up again
   forkPermissionRequest.current?.respond(false);
   forkedRepository.current = undefined;
   openAuthoringInitialized.current = false;
+  unbornSetBranch.current = false;
   resetDeployingEntries();
   resetDeployments();
   resetPageLiveness();

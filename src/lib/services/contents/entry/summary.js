@@ -23,8 +23,11 @@ import {
   getCollectionFileLabel,
 } from '$lib/services/contents/collection/files';
 import { getIdentifierFieldName } from '$lib/services/contents/collection/identifier';
+import { getEntryFolderCollection } from '$lib/services/contents/collection/nested/folder-options';
+import { resolveDateTimeValue } from '$lib/services/contents/entry/date-time';
 import { getField } from '$lib/services/contents/entry/fields';
 import { getEntryDirName } from '$lib/services/contents/entry/paths';
+import { parseReference } from '$lib/services/contents/entry/reference';
 import { getFieldDisplayValue } from '$lib/services/contents/entry/values';
 import { getOrCreate } from '$lib/services/utils/cache';
 import { getCommitAuthorName } from '$lib/services/utils/commit-author';
@@ -35,11 +38,13 @@ import { getCommitAuthorName } from '$lib/services/utils/commit-author';
  * Entry,
  * FlattenedEntryContent,
  * InternalCollection,
+ * InternalEntryCollection,
  * InternalCollectionFile,
  * InternalLocaleCode,
  * } from '$lib/types/private';
  * @import {
  * Field,
+ * FieldKeyPath,
  * ListFieldWithSubField,
  * ListFieldWithSubFields,
  * ListFieldWithTypes,
@@ -73,6 +78,9 @@ import { getCommitAuthorName } from '$lib/services/utils/commit-author';
  * @property {InternalLocaleCode} locale Locale of the content, which a field value is displayed
  * and transformed in: a DateTime field value may be written in it.
  * @property {string | undefined} [fallbackSummary] Fallback summary for the entry.
+ * @property {(tag: string) => string} [resolveNestedTag] Function to resolve a tag nested in a
+ * transformation argument, for a template whose tags aren’t those of a summary. Default:
+ * {@link replace} itself.
  */
 
 /**
@@ -400,6 +408,7 @@ export const replace = (placeholder, context) => {
     replaceSubContext,
     locale,
     fallbackSummary,
+    resolveNestedTag,
   } = context;
 
   const { value: tag, transformations: parsedTransformations } = parseTransformations(placeholder);
@@ -408,9 +417,27 @@ export const replace = (placeholder, context) => {
   let value = replaceSub(tag, replaceSubContext);
 
   // Process nested templates in transformation arguments
-  const transformations = processNestedTemplates(parsedTransformations, (innerTag) =>
-    replace(innerTag, context),
+  const transformations = processNestedTemplates(
+    parsedTransformations,
+    resolveNestedTag ?? ((innerTag) => replace(innerTag, context)),
   );
+
+  // A reference like `author.@name` is read from another entry or an option, with the
+  // transformations applied to what is found there
+  if (keyPath.includes('.@') && parseReference(getFieldArgs)) {
+    relationLabelResolved = true;
+
+    return getFieldDisplayValue({ ...getFieldArgs, locale, transformations });
+  }
+
+  /**
+   * Get the field the tag refers to, along with where its value is, which differs for a DateTime
+   * field with the `fields` option.
+   * @returns {{ fieldConfig: Field | undefined, keyPath: FieldKeyPath }} Field configuration, in
+   * the time zone stored next to a date, and key path of the value.
+   */
+  const getTarget = () =>
+    resolveDateTimeValue({ fieldConfig: getField(getFieldArgs), keyPath, valueMap });
 
   if (value === undefined) {
     // If the `date` transformation is defined, e.g. `{{publish_date | date('YYYY-MM')}}`, use the
@@ -419,6 +446,14 @@ export const replace = (placeholder, context) => {
     // Also use raw value for ternary transformations to preserve boolean truthiness.
     if (transformations.some(({ method }) => method === 'date' || method === 'ternary')) {
       value = Object.hasOwn(valueMap, keyPath) ? valueMap[keyPath] : undefined;
+
+      if (value === undefined || value === null) {
+        const { keyPath: valueKeyPath } = getTarget();
+
+        if (valueKeyPath !== keyPath) {
+          value = Object.hasOwn(valueMap, valueKeyPath) ? valueMap[valueKeyPath] : undefined;
+        }
+      }
     } else {
       // A Relation field is displayed with a label taken from the referenced entry
       if (isDisplayValueFromOtherEntries(getField(getFieldArgs))) {
@@ -446,10 +481,11 @@ export const replace = (placeholder, context) => {
 
   if (transformations.length) {
     value = applyTransformations({
-      fieldConfig: getField({ ...getFieldArgs }),
+      fieldConfig: getTarget().fieldConfig,
       value,
       transformations,
       locale,
+      forDisplay: true,
     });
   }
 
@@ -504,7 +540,7 @@ const getEntriesGeneration = () => {
  * template. The label is `undefined` for a regular entry.
  */
 const getOwnSummaryOptions = (collection, entry, fileName) => {
-  const collectionFile = fileName ? getCollectionFile(collection, fileName) : undefined;
+  const collectionFile = getCollectionFile(collection, fileName);
 
   if (collectionFile) {
     return {
@@ -522,6 +558,60 @@ const getOwnSummaryOptions = (collection, entry, fileName) => {
 };
 
 /**
+ * Create the context to replace the tags of a template with an entry’s values, using
+ * {@link replace}. The entry may lack the requested locale, e.g. one only written in another
+ * locale, whose content is then used instead.
+ * @param {object} args Arguments.
+ * @param {InternalCollection} args.collection Entry’s collection.
+ * @param {InternalCollectionFile} [args.collectionFile] Collection file. File collection only.
+ * @param {boolean} args.isIndexFile Whether the entry is the collection’s index file.
+ * @param {Entry} args.entry Entry.
+ * @param {InternalLocaleCode} [args.locale] Requested locale. Default: the default locale.
+ * @returns {ReplaceContext} Context, without a fallback summary.
+ */
+export const createReplaceContext = ({
+  collection,
+  collectionFile,
+  isIndexFile,
+  entry,
+  locale,
+}) => {
+  // A collection file has an i18n configuration of its own
+  const config = collectionFile ?? collection;
+
+  const { _file: { basePath, fullPathRegEx } = {} } =
+    collection._type === 'entry' ? collection : {};
+
+  const { locales, slug, commitDate, commitAuthor } = entry;
+  const localeCodes = Object.keys(locales);
+  const requestedLocale = locale ?? config._i18n.defaultLocale;
+
+  const contentLocale = Object.hasOwn(locales, requestedLocale)
+    ? requestedLocale
+    : (localeCodes[0] ?? requestedLocale);
+
+  const { content = {}, path: entryPath = '' } = locales[contentLocale] ?? {};
+
+  return {
+    content,
+    collectionName: collection.name,
+    fileName: collectionFile?.name,
+    isIndexFile,
+    replaceSubContext: {
+      slug,
+      entryPath,
+      basePath,
+      fullPathRegEx,
+      locales: localeCodes,
+      localeSuffixes: getFileNameLocaleSuffixes(config),
+      commitDate,
+      commitAuthor,
+    },
+    locale: contentLocale,
+  };
+};
+
+/**
  * Format the given entry’s summary. This is the uncached implementation of
  * {@link getEntrySummary}.
  * @param {InternalCollection} collection Entry’s collection.
@@ -532,10 +622,15 @@ const getOwnSummaryOptions = (collection, entry, fileName) => {
  * @param {boolean} [options.useTemplate] Whether to use the collection’s `summary` template if
  * available.
  * @param {boolean} [options.allowMarkdown] Whether to allow Markdown and return HTML string.
+ * @param {boolean} [options.sanitized] Whether to remove the Markdown syntax and HTML tags from a
+ * formatted template. Default: `true`. Turn it off to compare the result with other values, e.g. a
+ * folder named `__drafts__`, rather than to display it as a summary.
  * @param {string} [options.template] Summary template that overrides the collection’s `summary`
  * option.
  * @param {boolean} [options.useIndexFileLabel] Whether to use the label of the collection’s index
  * file as its summary. Default: `true`.
+ * @param {boolean} [options.useFolderTemplate] Whether the `summary` of the folder listing the
+ * entry comes before the collection’s, in a collection with nested entries. Default: `true`.
  * @param {string} [options.fileName] Name of the collection file the entry belongs to. File
  * collection only.
  * @returns {string} Formatted entry summary.
@@ -547,12 +642,14 @@ const formatEntrySummary = (
     locale,
     useTemplate = false,
     allowMarkdown = false,
+    sanitized = true,
     template,
     useIndexFileLabel = true,
+    useFolderTemplate = true,
     fileName,
   } = {},
 ) => {
-  const { _type, name: collectionName } = collection;
+  const { _type } = collection;
 
   const {
     collectionFile,
@@ -569,57 +666,34 @@ const formatEntrySummary = (
     return /** @type {string} */ (label);
   }
 
-  // A collection file has an i18n configuration of its own
-  const { defaultLocale } = (collectionFile ?? collection)._i18n;
-
-  const { _file: { basePath, fullPathRegEx } = {}, summary: collectionSummaryTemplate } =
-    _type === 'entry' ? collection : {};
+  // A folder of a nested collection can have its own template for the entries it lists
+  const { summary: collectionSummaryTemplate } =
+    _type === 'entry'
+      ? /** @type {InternalEntryCollection} */ (
+          useFolderTemplate ? getEntryFolderCollection(collection, entry) : collection
+        )
+      : {};
 
   const identifierField = getIdentifierFieldName(_type === 'entry' ? collection : undefined);
   const summaryTemplate = template ?? ownTemplate ?? collectionSummaryTemplate;
-  const { locales, slug, commitDate, commitAuthor } = entry;
-  const requestedLocale = locale ?? defaultLocale;
-
-  // An entry may lack the locale, e.g. one only written in another locale
-  const contentLocale = Object.hasOwn(locales, requestedLocale)
-    ? requestedLocale
-    : (Object.keys(locales)[0] ?? requestedLocale);
-
-  const { content = {}, path: entryPath = '' } = locales[contentLocale] ?? {};
+  const context = createReplaceContext({ collection, collectionFile, isIndexFile, entry, locale });
 
   const fallbackSummary =
-    getEntrySummaryFromContent(content, { identifierField }) || label || slug.replaceAll('-', ' ');
+    getEntrySummaryFromContent(context.content, { identifierField }) ||
+    label ||
+    entry.slug.replaceAll('-', ' ');
 
   if (!useTemplate || !summaryTemplate) {
     return sanitizeEntrySummary(fallbackSummary, { allowMarkdown });
   }
 
-  /** @type {ReplaceContext} */
-  const replaceContext = {
-    content,
-    collectionName,
-    fileName: collectionFile?.name,
-    isIndexFile,
-    replaceSubContext: {
-      slug,
-      entryPath,
-      basePath,
-      fullPathRegEx,
-      locales: Object.keys(locales),
-      localeSuffixes: getFileNameLocaleSuffixes(collectionFile ?? collection),
-      commitDate,
-      commitAuthor,
-    },
-    locale: contentLocale,
-    fallbackSummary,
-  };
+  const replaceContext = { ...context, fallbackSummary };
 
-  return sanitizeEntrySummary(
-    replaceTemplateTags(summaryTemplate, (_match, placeholder) =>
-      replace(placeholder, replaceContext),
-    ),
-    { allowMarkdown },
+  const summary = replaceTemplateTags(summaryTemplate, (_match, placeholder) =>
+    replace(placeholder, replaceContext),
   );
+
+  return sanitized ? sanitizeEntrySummary(summary, { allowMarkdown }) : summary.trim();
 };
 
 /**
@@ -635,8 +709,11 @@ const formatEntrySummary = (
  * @param {InternalLocaleCode} [options.locale] Target locale. The default locale is used if
  * omitted.
  * @param {boolean} [options.useTemplate] Whether to use the collection’s `summary` template if
- * available.
+ * available. In a nested collection, the template of the folder listing the entry comes first.
  * @param {boolean} [options.allowMarkdown] Whether to allow Markdown and return HTML string.
+ * @param {boolean} [options.sanitized] Whether to remove the Markdown syntax and HTML tags from a
+ * formatted template. Default: `true`. Turn it off to compare the result with other values, e.g. a
+ * folder named `__drafts__`, rather than to display it as a summary.
  * @param {string} [options.template] Summary template that overrides the collection’s `summary`
  * option. Used for the folder labels in the tree of nested entries, which have their own
  * `nested.summary` option, and the template columns of the entry list’s table view.
@@ -644,6 +721,8 @@ const formatEntrySummary = (
  * file as its summary, instead of formatting it. Default: `true`. A table view column showing a
  * template, such as `{{filename}}`, formats it for the index file too. With `useTemplate`, the
  * index file’s own `summary` template is used instead of the label if defined.
+ * @param {boolean} [options.useFolderTemplate] Whether the `summary` of the folder listing the
+ * entry comes before the collection’s, in a collection with nested entries. Default: `true`.
  * @param {string} [options.fileName] Name of the collection file the entry belongs to. File
  * collection only. The file’s label is returned, or with `useTemplate`, the file’s own `summary`
  * template is formatted with its fields if defined.
@@ -656,8 +735,10 @@ export const getEntrySummary = (collection, entry, options = {}) => {
     locale,
     useTemplate = false,
     allowMarkdown = false,
+    sanitized = true,
     template,
     useIndexFileLabel = true,
+    useFolderTemplate = true,
     fileName,
   } = options;
 
@@ -673,8 +754,10 @@ export const getEntrySummary = (collection, entry, options = {}) => {
     locale ?? '',
     useTemplate ? '1' : '0',
     allowMarkdown ? '1' : '0',
+    sanitized ? '1' : '0',
     template ?? '',
     useIndexFileLabel ? '1' : '0',
+    useFolderTemplate ? '1' : '0',
     fileName ?? '',
     // `Array.join()` turns an unset locale into an empty string
     appLocale.current,

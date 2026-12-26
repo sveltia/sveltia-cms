@@ -5,6 +5,8 @@
  * in pixels of the original image.
  */
 
+import { getTrigonometry, rotatePoint } from '$lib/services/assets/rotation';
+
 /**
  * @import { MediaDimensions } from '$lib/types/private';
  */
@@ -34,21 +36,6 @@
  * Tolerance for the rounding errors of the trigonometric functions, in pixels.
  */
 const EPSILON = 1e-6;
-
-/**
- * Get the sine and cosine of an angle, which are exact for a right angle, unlike those of the
- * `Math` functions, so that an upright image stays aligned to the pixel grid.
- * @param {number} angle Angle in degrees.
- * @returns {{ sin: number, cos: number }} Sine and cosine.
- */
-export const getTrigonometry = (angle) => {
-  const radians = (angle * Math.PI) / 180;
-  const sin = Math.sin(radians);
-  const cos = Math.cos(radians);
-
-  // Adding zero turns a negative zero into a positive one
-  return angle % 90 === 0 ? { sin: Math.round(sin) + 0, cos: Math.round(cos) + 0 } : { sin, cos };
-};
 
 /**
  * Normalize an angle to a value greater than -180 and up to 180 degrees.
@@ -84,18 +71,6 @@ export const snapAngle = (angle, coarse = false) => {
   return normalizeAngle(
     Math.abs(normalizedAngle - rightAngle) < 1 ? rightAngle : Math.round(normalizedAngle * 10) / 10,
   );
-};
-
-/**
- * Rotate a point around the origin.
- * @param {Point} point Point.
- * @param {number} angle Angle in degrees, clockwise.
- * @returns {Point} Rotated point.
- */
-export const rotatePoint = ({ x, y }, angle) => {
-  const { sin, cos } = getTrigonometry(angle);
-
-  return { x: x * cos - y * sin, y: x * sin + y * cos };
 };
 
 /**

@@ -1,4 +1,3 @@
-import { getBranchRepository } from '$lib/services/backends/git/gitea/fork';
 import {
   fetchBranchCommit,
   fetchCommit,
@@ -24,11 +23,15 @@ import {
   MAX_FILE_COMMITS,
   signOffCommitMessage,
 } from '$lib/services/backends/git/shared/commits';
-import { checkDirectCommitAllowed } from '$lib/services/backends/git/shared/fork';
+import {
+  checkDirectCommitAllowed,
+  resolveSourceRepository,
+} from '$lib/services/backends/git/shared/fork';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
 import { getRepositoryPath } from '$lib/services/backends/git/shared/repository';
 import { user } from '$lib/services/user/account.svelte';
 import { getGitHash } from '$lib/services/utils/file';
+import { getChangedPaths } from '$lib/services/utils/file-changes';
 import {
   FILE_READ_CONCURRENCY,
   mapConcurrently,
@@ -37,6 +40,7 @@ import {
 import { encodePathSegments } from '$lib/services/utils/url';
 
 /**
+ * @import { WorkflowRef } from '$lib/types/private';
  * @import { CommitOptions, CommitResults, FileChange, FileCommit, User } from '$lib/types/private';
  * @import { RepositoryPath } from '$lib/types/private';
  * @import { FileAddition } from '$lib/services/backends/git/shared/commit-split';
@@ -74,9 +78,9 @@ const getKnownSha = async ({ action, path, previousPath, previousSha }, workflow
   // A workflow branch has moved on from the configured one, so the file is looked up on the branch
   // the commit lands on, in the repository it lives in. The Editorial Workflow service resolves
   // these ahead of the commit, so this is a fallback rather than the usual path
-  const target = workflowBranch ? getBranchRepository(workflowBranch) : undefined;
-  const repoPath = getRepositoryPath(target ?? repository);
-  const ref = target?.branch ?? repositoryHead.current;
+  const source = resolveSourceRepository(repository, workflowBranch);
+  const repoPath = getRepositoryPath(source);
+  const ref = workflowBranch ? source.branch : repositoryHead.current;
   const knownPath = (action === 'move' && previousPath) || path;
 
   if (!ref) {
@@ -166,10 +170,7 @@ export const findLandedCommit = async ({ ex, repoPath, branch, baseHead, message
   const headCommit = await fetchCommit(head, repoPath, { files: true });
   /** @type {string[] | undefined} */
   const changedPaths = headCommit.files?.map((/** @type {any} */ { filename }) => filename);
-
-  const touchedPaths = new Set(
-    changes.flatMap(({ path, previousPath }) => (previousPath ? [path, previousPath] : [path])),
-  );
+  const touchedPaths = new Set(getChangedPaths(changes));
 
   const landed =
     headCommit.parents?.length === 1 &&
@@ -362,15 +363,17 @@ export const buildCommitFiles = async ({ changes, workflowBranch, landed }) => {
  * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoChangeFiles
  */
 export const commitChanges = async (changes, options) => {
-  checkDirectCommitAllowed(options);
+  checkDirectCommitAllowed(options, repository);
 
   // A workflow branch lives in the contributor’s fork with Open Authoring, or in the fork of the
   // contributor whose pull request a maintainer is editing, while the configured branch is only
   // ever committed to by someone who can write to the configured repository
-  const target = options.branch ? getBranchRepository(options.branch) : undefined;
-  const repoPath = getRepositoryPath(target ?? repository);
+  // Without a workflow branch, the commit lands on the branch being worked on, which is in the fork
+  // while a contributor has a change set open
+  const source = resolveSourceRepository(repository, options.branch);
+  const repoPath = getRepositoryPath(source);
   // An Editorial Workflow change lands on a workflow branch rather than the configured one
-  const branch = /** @type {string} */ (target?.branch ?? repository.branch);
+  const { branch } = /** @type {{ branch: string }} */ (source);
   const { startBranch } = options;
   const commitMessage = signOffCommitMessage(createCommitMessage(changes, options));
   // With Sveltia CMS Additions, the token belongs to a bot account, and the service says how to
@@ -401,7 +404,7 @@ export const commitChanges = async (changes, options) => {
      * Look the branch’s head up.
      * @returns {Promise<string | undefined>} Commit SHA.
      */
-    fetchBranchHead: async () => (await fetchBranchCommit(branch, target))?.id,
+    fetchBranchHead: async () => (await fetchBranchCommit(branch, source))?.id,
     fetchLastCommit,
     /**
      * Check whether a commit has been refused over a file changed since, which comes with a 409
@@ -437,7 +440,7 @@ export const commitChanges = async (changes, options) => {
       // Every file is on the branch already, as a failed save has left them behind, so there is
       // nothing to commit. A branch the commit is to create has no head yet, so it’s still created
       if (!indexes.length && previousHead) {
-        return getCommitResponse(previousHead, target ?? repository);
+        return getCommitResponse(previousHead, source);
       }
 
       const body = {
@@ -475,7 +478,7 @@ export const commitChanges = async (changes, options) => {
         (ex) =>
           findLandedCommit({
             ex,
-            repoPath: target ?? repository,
+            repoPath: source,
             branch,
             baseHead: previousHead,
             message: commitMessage,
@@ -533,13 +536,15 @@ const MAX_FILE_COMMIT_PAGES = 10;
  * default, so the further pages are read while the `X-HasMore` header says there are any. The
  * header is exposed to cross-origin requests; without it, only the first page is read.
  * @param {string} path File path.
+ * @param {WorkflowRef} [workflowRef] Commit of a workflow branch to start from.
  * @returns {Promise<any[]>} Raw commit list.
  * @throws {Error} When the instance responded with an error.
  * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetAllCommits
  * @see https://docs.gitea.com/administration/config-cheat-sheet#git-git
  */
-const fetchFileHistory = async (path) => {
-  const { branch } = repository;
+const fetchFileHistory = async (path, workflowRef) => {
+  const branch = workflowRef?.sha ?? repository.branch;
+  const source = resolveSourceRepository(repository, workflowRef?.branch);
   /** @type {any[]} */
   const commits = [];
 
@@ -548,7 +553,7 @@ const fetchFileHistory = async (path) => {
     const response = /** @type {Response} */ (
       // eslint-disable-next-line no-await-in-loop
       await fetchAPI(
-        `${getRepositoryPath(repository)}/commits` +
+        `${getRepositoryPath(source)}/commits` +
           `?sha=${encodeURIComponent(branch ?? '')}` +
           `&path=${encodeURIComponent(path)}&limit=${MAX_FILE_COMMITS}&page=${page}`,
         { responseType: 'raw' },
@@ -573,20 +578,26 @@ const fetchFileHistory = async (path) => {
 /**
  * Fetch commit history for the given file paths.
  * @param {string[]} paths File paths to fetch commit history for.
+ * @param {WorkflowRef} [workflowRef] Commit of a workflow branch to start from, rather than the
+ * configured branch.
  * @returns {Promise<FileCommit[]>} Deduplicated and sorted list of commits.
  * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetAllCommits
  */
-export const fetchFileCommits = async (paths) =>
-  fetchPerPathCommits(paths, fetchFileHistory, (commit) => ({
-    sha: commit.sha,
-    // A message written on Windows can have CRLF line breaks
-    message: (commit.commit?.message ?? '').split(/\r?\n/)[0],
-    body: getCommitBody(commit.commit?.message),
-    authorName: commit.commit?.author?.name ?? '',
-    authorEmail: commit.commit?.author?.email,
-    authorAvatarURL: commit.author?.avatar_url,
-    authorLogin: commit.author?.login,
-    // Date it by when it was committed, like GitHub and GitLab do, rather than authored, as a
-    // rebased or cherry-picked commit keeps its author date
-    date: new Date(commit.commit?.committer?.date ?? commit.created),
-  }));
+export const fetchFileCommits = async (paths, workflowRef) =>
+  fetchPerPathCommits(
+    paths,
+    (path) => fetchFileHistory(path, workflowRef),
+    (commit) => ({
+      sha: commit.sha,
+      // A message written on Windows can have CRLF line breaks
+      message: (commit.commit?.message ?? '').split(/\r?\n/)[0],
+      body: getCommitBody(commit.commit?.message),
+      authorName: commit.commit?.author?.name ?? '',
+      authorEmail: commit.commit?.author?.email,
+      authorAvatarURL: commit.author?.avatar_url,
+      authorLogin: commit.author?.login,
+      // Date it by when it was committed, like GitHub and GitLab do, rather than authored, as a
+      // rebased or cherry-picked commit keeps its author date
+      date: new Date(commit.commit?.committer?.date ?? commit.created),
+    }),
+  );

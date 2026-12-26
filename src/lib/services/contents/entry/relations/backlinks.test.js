@@ -214,7 +214,9 @@ describe('getBacklinks()', () => {
 
   test('only considers the field’s own file in a file collection', () => {
     getCollection.mockReturnValue({ name: 'config', label: 'Config', _type: 'file' });
-    getCollectionFile.mockReturnValue({ name: 'general', _i18n: { defaultLocale: '_default' } });
+    getCollectionFile.mockImplementation((_collection, fileName) =>
+      fileName ? { name: 'general', _i18n: { defaultLocale: '_default' } } : undefined,
+    );
     registerTagRelation({
       context: { collection: { name: 'config' }, collectionFile: { name: 'general' } },
     });

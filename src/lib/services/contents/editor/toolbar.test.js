@@ -178,7 +178,7 @@ describe('getEntryToolbarState', () => {
     discardsDraft: false,
     pendingDeletion: false,
     readonly: false,
-    openAuthoring: false,
+    contributorRestricted: false,
     creationDisabled: false,
   };
 
@@ -274,14 +274,16 @@ describe('getEntryToolbarState', () => {
   });
 
   test('lets an Open Authoring contributor delete only their own draft', () => {
-    expect(getEntryToolbarState({ ...args, openAuthoring: true }).removalMenuItems).toEqual({
-      discard: false,
-      delete: false,
-    });
+    expect(getEntryToolbarState({ ...args, contributorRestricted: true }).removalMenuItems).toEqual(
+      {
+        discard: false,
+        delete: false,
+      },
+    );
     expect(
       getEntryToolbarState({
         ...args,
-        openAuthoring: true,
+        contributorRestricted: true,
         hasPullRequest: true,
         discardsDraft: true,
       }).removalMenuItems,

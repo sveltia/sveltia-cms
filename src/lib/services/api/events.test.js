@@ -44,14 +44,8 @@ describe('events module', () => {
   });
 
   describe('UPDATABLE_EVENT_TYPES', () => {
-    it('should contain only preSave', async () => {
-      expect(UPDATABLE_EVENT_TYPES).toEqual(['preSave']);
-    });
-
-    it('should not include prePublish, whose update cannot be persisted', async () => {
-      expect(UPDATABLE_EVENT_TYPES).toHaveLength(1);
-      expect(UPDATABLE_EVENT_TYPES).toContain('preSave');
-      expect(UPDATABLE_EVENT_TYPES).not.toContain('prePublish');
+    it('should contain preSave and prePublish', async () => {
+      expect(UPDATABLE_EVENT_TYPES).toEqual(['preSave', 'prePublish']);
     });
   });
 
@@ -988,7 +982,7 @@ describe('events module', () => {
       expect(savingEntry.locales.en.content).toEqual(originalContent);
     });
 
-    it('should not modify entry content for prePublish event', async () => {
+    it('should update entry content for prePublish event', async () => {
       const modifiedEntry = fromJS({
         data: { title: 'Modified Title' },
         i18n: {},
@@ -1029,9 +1023,8 @@ describe('events module', () => {
         }),
       );
 
-      // The content is already committed to the workflow branch by publish time, so an update
-      // returned here would leave the entry and the file out of sync
-      expect(savingEntry.locales.en.content).toEqual({ title: 'Original Title' });
+      // The caller passes a copy and commits the change to the workflow branch
+      expect(savingEntry.locales.en.content).toEqual({ title: 'Modified Title' });
     });
 
     it('should not modify entry content for unmodifiable events like postPublish', async () => {
@@ -1468,53 +1461,6 @@ describe('events module', () => {
 
       // Entry should not be modified if hook returns non-Map
       expect(savingEntry.locales.en.content).toEqual(originalContent);
-    });
-
-    it('should ignore an updated entry returned by a prePublish hook', async () => {
-      const updatedData = { title: 'Published Title' };
-
-      const handler = vi.fn(async () =>
-        fromJS({
-          data: updatedData,
-          i18n: {},
-        }),
-      );
-
-      // @ts-expect-error - test mock handler returns modified entry
-      eventHookRegistry.add({ name: 'prePublish', handler });
-
-      const draft = {
-        collection: {
-          name: 'posts',
-          _i18n: { defaultLocale: 'en' },
-        },
-        collectionFile: null,
-        isNew: false,
-        collectionName: 'posts',
-        fileName: null,
-      };
-
-      const savingEntry = {
-        slug: 'test-post',
-        locales: {
-          en: {
-            content: { title: 'Draft Title', body: 'Content' },
-            path: 'posts/test-post.md',
-          },
-        },
-      };
-
-      await callEventHooks(
-        /** @type {any} */ ({
-          type: 'prePublish',
-          entry: savingEntry,
-          collection: draft.collection,
-          collectionFile: draft.collectionFile,
-          isNew: draft.isNew,
-        }),
-      );
-
-      expect(handler).toHaveBeenCalledOnce();
     });
 
     it('should handle partial i18n updates from hook', async () => {

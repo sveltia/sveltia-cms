@@ -55,7 +55,7 @@ vi.mock('$lib/services/contents/editor/assistant/model', () => ({
   },
 }));
 vi.mock('$lib/services/contents/editor/assistant/storage', () => ({
-  getChatDatabaseName: vi.fn(() => 'github:a/b'),
+  getChatStore: vi.fn(() => ({ id: 'github:a/b' })),
   getOpenChatId: vi.fn((key) => JSON.stringify(key)),
   openChats: new Map(),
   readChat: vi.fn(async () => []),
@@ -468,7 +468,7 @@ describe('getAssistantChat()', () => {
     chat.input = 'Hi';
     await chat.send({ draft, locale: 'en' });
     expect(vi.mocked(writeChat).mock.lastCall?.[0]).toEqual(['posts', 'z']);
-    // The repository it was opened in, even if the user has signed in to another one
-    expect(vi.mocked(writeChat).mock.lastCall?.[2]).toBe('github:a/b');
+    // The store it was opened with, even if the user has signed in to another repository
+    expect(vi.mocked(writeChat).mock.lastCall?.[2]).toEqual({ id: 'github:a/b' });
   });
 });

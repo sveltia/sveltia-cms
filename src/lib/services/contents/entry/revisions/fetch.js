@@ -3,7 +3,7 @@ import { getPathInfo } from '@sveltia/utils/file';
 import { backend } from '$lib/services/backends';
 import { isArrayFileCollection } from '$lib/services/contents/collection/predicates';
 import { getEarlierEntryPaths } from '$lib/services/contents/entry/earlier-paths';
-import { getEntryPaths } from '$lib/services/contents/entry/paths';
+import { getEntryPaths, getPublishedPaths } from '$lib/services/contents/entry/paths';
 import { getEntrySummaryFromContent } from '$lib/services/contents/entry/summary';
 import { prepareEntries } from '$lib/services/contents/file/process';
 import { getEntryFoldersByPath } from '$lib/services/contents/folders';
@@ -47,18 +47,23 @@ export const _resetRevisionCache = () => {
 };
 
 /**
- * List the sets of file paths the entry may have had at a commit: its current paths first, then
- * those it had before it was renamed outside the CMS.
+ * List the sets of file paths the entry may have had at a commit.
  * @param {object} args Arguments.
  * @param {Entry} args.entry Entry as it is now.
  * @param {InternalCollection} args.collection Collection of the entry.
  * @param {Field[]} [args.fields] Field list of the entry.
- * @returns {string[][]} Path sets.
+ * @returns {{ own: string[][], earlier: string[][] }} The entry’s current paths and, for a draft
+ * that renamed it, the ones still published, followed by those it had before it was renamed outside
+ * the CMS.
  */
-export const getCandidatePathSets = ({ entry, collection, fields }) => [
-  getEntryPaths(entry),
-  ...getEarlierEntryPaths({ collection, fields, entry }).map(({ paths }) => paths),
-];
+export const getCandidatePathSets = ({ entry, collection, fields }) => {
+  const publishedPaths = getPublishedPaths(entry);
+
+  return {
+    own: [getEntryPaths(entry), ...(publishedPaths.length ? [publishedPaths] : [])],
+    earlier: getEarlierEntryPaths({ collection, fields, entry }).map(({ paths }) => paths),
+  };
+};
 
 /**
  * Create an entry file list item for a file of the given collection.
@@ -145,10 +150,11 @@ const mergeEntries = ([first, ...others]) =>
  * @param {InternalCollection} args.collection Collection of the entry.
  * @param {Field[]} [args.fields] Field list of the entry.
  * @param {string} args.sha Commit SHA.
+ * @param {string} [args.branch] Workflow branch the commit is on, for an unpublished one.
  * @returns {Promise<Revision>} Revision.
  * @throws {Error} When the backend can’t read files at a commit, or the files can’t be fetched.
  */
-export const fetchRevision = ({ entry, collection, fields, sha }) => {
+export const fetchRevision = ({ entry, collection, fields, sha, branch }) => {
   const cacheKey = `${sha}:${entry.id}`;
   const cached = revisionCache.get(cacheKey);
 
@@ -163,9 +169,9 @@ export const fetchRevision = ({ entry, collection, fields, sha }) => {
       throw new Error('The backend can’t read files at a commit.');
     }
 
-    const pathSets = getCandidatePathSets({ entry, collection, fields });
-    const paths = [...new Set(pathSets.flat())];
-    const texts = await fetchFilesAtCommit(sha, paths);
+    const { own, earlier } = getCandidatePathSets({ entry, collection, fields });
+    const paths = [...new Set([...own, ...earlier].flat())];
+    const texts = await fetchFilesAtCommit(sha, paths, ...(branch ? [{ branch }] : []));
 
     /** @type {Record<string, string>} */
     const found = Object.fromEntries(
@@ -176,8 +182,17 @@ export const fetchRevision = ({ entry, collection, fields, sha }) => {
       }),
     );
 
-    // The first set of paths that had a file then: the current one unless the entry was renamed
-    const pathSet = pathSets.find((set) => set.some((path) => path in found));
+    /**
+     * Count the files of a path set found at the commit.
+     * @param {string[]} set Paths.
+     * @returns {number} Count.
+     */
+    const countFound = (set) => set.filter((path) => path in found).length;
+    // A draft can rename or remove only some of its files, so of its current paths and those it had
+    // before, the set with more files then is taken, or the current one on a tie
+    const ownByCount = own.toSorted((a, b) => countFound(b) - countFound(a));
+    // The first set of paths that had a file then: an own one unless renamed outside the CMS
+    const pathSet = [...ownByCount, ...earlier].find((set) => countFound(set));
 
     if (!pathSet) {
       return { files: {}, deleted: true, unparsable: false };

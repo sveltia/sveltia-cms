@@ -95,7 +95,7 @@ vi.mock('$lib/services/contents/collection/files', () => ({
 }));
 
 vi.mock('$lib/services/assets/state', () => ({
-  publishedAssets: _publishedAssets,
+  libraryAssets: _publishedAssets,
   selectedAssets: _selectedAssets,
   focusedAsset: _focusedAsset,
   uploadingAssets: _uploadingAssets,
@@ -398,7 +398,6 @@ describe('assets/view/index', () => {
       const result = getFolderLabelByCollection(folder);
 
       expect(result).toBe('nonexistent › some-file');
-      expect(getCollectionFile).not.toHaveBeenCalled();
     });
 
     it('should return provided label without calling collection functions', async () => {

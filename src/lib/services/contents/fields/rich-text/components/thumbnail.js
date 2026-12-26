@@ -7,8 +7,9 @@ import { flattenKeys } from '$lib/services/utils/object';
  */
 
 /**
- * Get the thumbnail shown in the placeholder of a rich text editor component in `dialog` mode,
- * which is the image held by the field named with the component’s `thumbnail` option.
+ * Get the thumbnail shown in the placeholder (`dialog` mode) or the collapsed block (`block` mode)
+ * of a rich text editor component, which is the image held by the field named with the
+ * component’s `thumbnail` option.
  * @param {object} args Arguments.
  * @param {string} [args.thumbnailFieldName] The `thumbnail` option: the name of a field, or the key
  * path of a nested one like `mobile.src`, optionally prefixed with `fields.`.

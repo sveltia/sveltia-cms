@@ -158,6 +158,16 @@ describe('getNewEntryPath()', () => {
       '/collections/docs/new?path=guides/getting%20started',
     );
   });
+
+  test('names the entry template, which can be empty for a blank entry', () => {
+    expect(getNewEntryPath('posts', { template: 'a b&c' })).toBe(
+      '/collections/posts/new?_template=a%20b%26c',
+    );
+    expect(getNewEntryPath('posts', { template: '' })).toBe('/collections/posts/new?_template=');
+    expect(getNewEntryPath('docs', { dirPath: 'guides', template: 'x' })).toBe(
+      '/collections/docs/new?path=guides&_template=x',
+    );
+  });
 });
 
 describe('parseContentsPath()', () => {

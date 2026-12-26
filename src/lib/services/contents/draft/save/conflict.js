@@ -1,7 +1,7 @@
 import { _ } from '@sveltia/i18n';
 import equal from 'fast-deep-equal';
 
-import { checkForRemoteChanges } from '$lib/services/backends/refresh';
+import { tryCheckForRemoteChanges } from '$lib/services/backends/remote-check';
 import { allEntries } from '$lib/services/contents';
 import { getCommitAuthorName } from '$lib/services/utils/commit-author';
 import { formatDate } from '$lib/services/utils/date';
@@ -79,12 +79,7 @@ export const detectEntryConflict = async (draft) => {
     return undefined;
   }
 
-  try {
-    await checkForRemoteChanges();
-  } catch (ex) {
-    // eslint-disable-next-line no-console
-    console.error('Failed to check the repository for changes.', ex);
-  }
+  await tryCheckForRemoteChanges();
 
   return compareWithStore(originalEntry);
 };

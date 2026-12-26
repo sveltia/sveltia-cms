@@ -1,11 +1,13 @@
 import { sleep } from '@sveltia/utils/misc';
-import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
+import { flushSync } from 'svelte';
+import { beforeAll, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import { retrieveFileFromURL } from '$lib/services/assets/browser/url-retrieval';
 import { createSubfolder } from '$lib/services/assets/data/subfolder';
 import { globalAssetFolder } from '$lib/services/assets/folders';
+import { imageToolsChunk } from '$lib/services/assets/image-tools-loader';
 import { selectAssetsView, showContentOverlay } from '$lib/services/contents/editor';
 import { duplicatesRequest } from '$lib/services/contents/fields/file/duplicates.svelte';
 import {
@@ -134,6 +136,11 @@ const waitForGrid = async (count) => {
 };
 
 describe('SelectAssetsDialog', () => {
+  // Load the chunk up front, so the parts in it are there as soon as they’re needed
+  beforeAll(async () => {
+    await imageToolsChunk.load();
+  }, 30000);
+
   beforeEach(async () => {
     await initTestConfig({ media_libraries: { stock_assets: { providers: ['picsum'] } } });
 
@@ -952,6 +959,119 @@ describe('SelectAssetsDialog', () => {
     );
   });
 
+  test('searches an external service only once the user has stopped typing', async () => {
+    const search = vi.fn().mockResolvedValue([]);
+
+    await renderDialog({}, { search });
+    await page.getByRole('option', { name: 'Test Cloud' }).click();
+
+    const searchBar = page.getByRole('searchbox', { name: 'Search for Images' });
+
+    await expect.element(searchBar).toBeVisible();
+
+    const input = /** @type {HTMLInputElement} */ (searchBar.element());
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    try {
+      // A slow typist
+      ['c', 'ca', 'cat'].forEach((value) => {
+        input.value = value;
+        input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+        vi.advanceTimersByTime(500);
+        flushSync();
+        expect(search).not.toHaveBeenCalled();
+      });
+
+      vi.advanceTimersByTime(100);
+      flushSync();
+    } finally {
+      vi.useRealTimers();
+    }
+
+    await expect.poll(() => search.mock.calls.map(([query]) => query)).toEqual(['cat']);
+  });
+
+  test('can search an external service again once a file has been downloaded', async () => {
+    // Served from memory, so the files can be downloaded
+    const [a, b] = ['a.png', 'b.png'].map((fileName) => {
+      const url = URL.createObjectURL(new File([fileName], fileName, { type: 'image/png' }));
+
+      onTestFinished(() => URL.revokeObjectURL(url));
+
+      return createMockExternalAsset({ fileName, asset: { previewURL: url, downloadURL: url } });
+    });
+
+    const { onSelect } = await renderDialog(
+      {},
+      {
+        hotlinking: false,
+        list: vi.fn().mockResolvedValue([a]),
+        search: vi.fn().mockResolvedValue([b]),
+      },
+    );
+
+    const dialog = page.getByRole('dialog');
+    /**
+     * Get the option holding the given file, which may not be listed yet.
+     * @param {string} name File name.
+     * @returns {import('vitest/browser').Locator} Locator.
+     */
+    const getExternalOption = (name) => dialog.getByRole('option', { name: `images/${name}` });
+    const insert = dialog.getByRole('button', { name: 'Insert' });
+
+    await dialog.getByRole('option', { name: 'Test Cloud' }).click();
+    await getExternalOption('a.png').click();
+    await expect.element(insert).toBeEnabled();
+
+    const searchBar = page.getByRole('searchbox', { name: 'Search for Images' });
+
+    await expect.element(searchBar).toBeEnabled();
+    await searchBar.fill('b');
+
+    // The new pick replaces the one hidden by the search
+    await getExternalOption('b.png').click();
+    await insert.click();
+    await vi.waitFor(() => expect(onSelect).toHaveBeenCalledTimes(1));
+    expect(onSelect.mock.calls[0][0].map((/** @type {{ url: string }} */ { url }) => url)).toEqual([
+      b.downloadURL,
+    ]);
+  });
+
+  test('has the view switcher control an element that exists even without an asset list', async () => {
+    // The radio group is only rendered on a large screen
+    env.isLargeScreen = true;
+    onTestFinished(() => {
+      env.isLargeScreen = false;
+    });
+
+    await renderDialog();
+    await waitForGrid(2);
+
+    const viewSwitcher = page.getByRole('radiogroup', { name: 'Switch View' });
+
+    /**
+     * Get the element the view switcher controls.
+     * @returns {HTMLElement | null} Element.
+     */
+    const getControlled = () =>
+      document.getElementById(viewSwitcher.element().getAttribute('aria-controls') ?? '');
+
+    expect(getControlled()).toContainElement(document.querySelector('#select-assets-grid'));
+
+    // No matching files
+    await page.getByRole('searchbox', { name: 'Search for Images' }).fill('nothing');
+    await expect.element(page.getByText('No files found.')).toBeVisible();
+    expect(document.querySelector('#select-assets-grid')).toBeNull();
+    expect(getControlled()).toContainElement(page.getByText('No files found.').element());
+
+    // No files on the cloud storage service
+    await page.getByRole('option', { name: 'Test Cloud' }).click();
+    await expect.element(page.getByRole('alert')).toHaveTextContent('No files found.');
+    expect(document.querySelector('#select-assets-grid')).toBeNull();
+    expect(getControlled()).toContainElement(page.getByRole('alert').element());
+  });
+
   test('accepts a URL', async () => {
     const { onSelect } = await renderDialog({ kind: undefined });
     const dialog = page.getByRole('dialog', { name: 'Select File' });
@@ -1688,49 +1808,6 @@ describe('SelectAssetsDialog', () => {
     }
   });
 
-  test('lets a stock photo service know which photo has been inserted', async () => {
-    const { picsum } = allStockAssetProviders;
-
-    const photos = [
-      createMockExternalAsset({ fileName: 'a.jpg', folder: 'photos' }),
-      createMockExternalAsset({ fileName: 'b.jpg', folder: 'photos' }),
-    ];
-
-    // A failure doesn’t get in the way of the insertion
-    const trackDownload = vi.fn().mockRejectedValue(new Error('Boom'));
-
-    allStockAssetProviders.picsum = {
-      ...picsum,
-      list: vi.fn().mockResolvedValue(photos),
-      trackDownload,
-    };
-
-    try {
-      const { onSelect } = await renderDialog();
-      const dialog = page.getByRole('dialog');
-
-      await dialog.getByRole('option', { name: 'Lorem Picsum' }).click();
-      await waitForGrid(2);
-      // A photo picked and then replaced by another is not reported
-      await getOption('photos/a.jpg').click();
-      await getOption('photos/b.jpg').click();
-      await expect.element(getOption('photos/b.jpg')).toHaveAttribute('aria-selected', 'true');
-      expect(trackDownload).not.toHaveBeenCalled();
-
-      await dialog.getByRole('button', { name: 'Insert' }).click();
-
-      await vi.waitFor(() =>
-        expect(onSelect).toHaveBeenCalledWith([
-          { url: 'https://cdn.example.com/photos/b.jpg', credit: undefined },
-        ]),
-      );
-      expect(trackDownload).toHaveBeenCalledTimes(1);
-      expect(trackDownload).toHaveBeenCalledWith(photos[1], expect.anything());
-    } finally {
-      allStockAssetProviders.picsum = picsum;
-    }
-  });
-
   test('leaves out the disabled folders, the stock photos and the view switcher', async () => {
     await initTestConfig({ media_libraries: { stock_assets: { providers: [] } } });
     selectAssetsView.current = undefined;
@@ -2197,9 +2274,17 @@ describe('SelectAssetsDialog', () => {
       await dialog.getByRole('option', { name: 'Cloudinary' }).click();
       expect(cloudinaryDialogOpen.current).toBe(true);
 
+      // Only the widget’s own iframe is listened to, which another component renders
+      const widgetFrame = document.createElement('iframe');
+
+      widgetFrame.id = 'cloudinary-iframe';
+      document.body.append(widgetFrame);
+      onTestFinished(() => widgetFrame.remove());
+
       window.dispatchEvent(
         new MessageEvent('message', {
           origin: CLOUDINARY_ORIGIN,
+          source: widgetFrame.contentWindow,
           data: {
             type: 'ML_WIDGET_INSERT_DATA',
             data: { assets: [{ secure_url: 'https://res.cloudinary.com/demo/a.png' }] },
@@ -2220,7 +2305,8 @@ describe('SelectAssetsDialog', () => {
     await initTestConfig({
       media_libraries: { imagekit: { url_endpoint: 'https://ik.imagekit.io/demo' } },
     });
-    imagekitWidgetRequest.current = undefined;
+    // Keep TypeScript from narrowing the value to `undefined`
+    imagekitWidgetRequest.current = /** @type {any} */ (undefined);
 
     const { props, onSelect } = await renderDialog({
       enabledCloudServiceEntries: [

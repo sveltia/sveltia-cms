@@ -32,6 +32,30 @@ describe('CMS.registerEditorComponent()', () => {
     expect(() => registerEditorComponent(validDefinition)).not.toThrow();
   });
 
+  test('rejects a function given as a default value of a field, however nested', () => {
+    const bad = { name: 'a', default: () => '' };
+
+    [
+      [[bad], 'definition.fields.a.default'],
+      [[{ name: 'o', fields: [bad] }], 'definition.fields.o.fields.a.default'],
+      [[{ name: 'l', field: bad }], 'definition.fields.l.field.a.default'],
+      [[{ name: 't', types: [{ name: 'x', fields: [bad] }] }], 'fields.t.types.x.fields.a.default'],
+    ].forEach(([fields, path]) => {
+      expect(() =>
+        registerEditorComponent(/** @type {any} */ ({ ...validDefinition, fields })),
+      ).toThrow(/** @type {string} */ (path));
+    });
+
+    expect(() =>
+      registerEditorComponent(
+        /** @type {any} */ ({
+          ...validDefinition,
+          fields: [null, { name: 't', types: [{ name: 'x' }], default: 'ok' }],
+        }),
+      ),
+    ).not.toThrow();
+  });
+
   test('normalizes the template tags of a field-based component', () => {
     const definition = {
       ...validDefinition,
@@ -63,6 +87,20 @@ describe('CMS.registerEditorComponent()', () => {
     expect(definition.fields[0]).toMatchObject({
       widget: 'object',
       fields: [{ name: 'title', widget: 'string' }, { value: '{{fields.key}}' }],
+    });
+  });
+
+  test('expands a DateTime field with the `fields` option', () => {
+    const definition = {
+      ...validDefinition,
+      id: 'date-time-component',
+      fields: [{ name: 'start', widget: 'datetime', fields: ['timezone'] }],
+    };
+
+    registerEditorComponent(/** @type {any} */ (definition));
+    expect(definition.fields[0]).toMatchObject({
+      widget: 'object',
+      fields: [{ name: 'datetime' }, { name: 'timezone', widget: 'string' }],
     });
   });
 
@@ -477,5 +515,136 @@ describe('CMS.registerEditorComponent()', () => {
         registerEditorComponent({ ...inlineDefinition, pattern: /** @type {any} */ ('x') }),
       ).toThrow('The `definition.pattern` must be a RegExp');
     });
+  });
+
+  describe('with `delimiters`', () => {
+    const definition = {
+      id: 'details',
+      fields: [],
+      pattern: /^<details>(.*?)<\/details>$/ms,
+      delimiters: { open: '<details>', close: '</details>' },
+      toBlock: () => '',
+    };
+
+    /**
+     * Register the definition with the given properties.
+     * @param {Record<string, any>} props Properties.
+     * @returns {() => void} Function to register it.
+     */
+    const register = (props) => () =>
+      registerEditorComponent(/** @type {any} */ ({ ...definition, ...props }));
+
+    test('accepts strings and regular expressions', () => {
+      expect(register({})).not.toThrow();
+      expect(register({ delimiters: { open: /<a>/, close: /<\/a>/ } })).not.toThrow();
+    });
+
+    test('throws if it’s not an object', () => {
+      expect(register({ delimiters: '<a>' })).toThrow(
+        'The `definition.delimiters` must be an object',
+      );
+    });
+
+    test.each(['open', 'close'])('throws if `%s` is invalid', (key) => {
+      [undefined, '', 1].forEach((value) => {
+        expect(register({ delimiters: { ...definition.delimiters, [key]: value } })).toThrow(
+          `The \`definition.delimiters.${key}\` must be a non-empty string or a RegExp`,
+        );
+      });
+    });
+
+    test('throws if the two strings are the same', () => {
+      expect(register({ delimiters: { open: '---', close: '---' } })).toThrow('must be different');
+    });
+
+    test.each([
+      { type: 'inline', toInline: () => '' },
+      { jsx: { name: 'A' } },
+      { tag: { syntax: 'mdx', name: 'A' } },
+    ])('throws if used with %o', (props) => {
+      expect(register(props)).toThrow('The `definition.delimiters` can’t be used with');
+    });
+  });
+});
+
+describe('CMS.registerEditorComponent() with field groups', () => {
+  const definition = { id: 'grouped', pattern: /x/, toBlock: () => '' };
+  /**
+   * Make a field group.
+   * @param {string} name Name.
+   * @param {any[]} fields Fields.
+   * @param {Record<string, any>} [options] Other options.
+   * @returns {any} Group.
+   */
+  const group = (name, fields, options = {}) => ({ name, fields, ...options });
+
+  test('turns the groups into `fields`, at any depth, and can be registered again', () => {
+    const def = /** @type {any} */ ({
+      ...definition,
+      field_groups: [
+        group('main', [
+          { name: 'o', widget: 'object', field_groups: [group('a', [{ name: 'x' }])] },
+          {
+            name: 'l',
+            widget: 'list',
+            field: { name: 'o', widget: 'object', field_groups: [group('b', [])] },
+          },
+          {
+            name: 't',
+            widget: 'list',
+            types: [{ name: 'hero', field_groups: [group('c', [{ name: 'y' }])] }],
+          },
+          { name: 'seo', widget: 'seo' },
+        ]),
+        group('hidden', [{ name: 'z' }], { hidden: true, readonly: true }),
+      ],
+    });
+
+    registerEditorComponent(def);
+    registerEditorComponent(def);
+
+    expect(def).not.toHaveProperty('field_groups');
+    expect(def._fieldGroups.map((/** @type {any} */ { name }) => name)).toEqual(['main', 'hidden']);
+    expect(def.fields.at(-1)).toEqual({
+      name: 'z',
+      readonly: true,
+      _fieldGroup: 'hidden',
+      _fieldGroupHidden: true,
+    });
+    expect(def.fields[0].fields).toEqual([{ name: 'x', _fieldGroup: 'a' }]);
+    expect(def.fields[0]._fieldGroups).toHaveLength(1);
+    expect(def.fields[1].field.fields).toEqual([]);
+    expect(def.fields[2].types[0].fields).toEqual([{ name: 'y', _fieldGroup: 'c' }]);
+    expect(def.fields[3]).toMatchObject({ widget: 'object', _fieldGroup: 'main' });
+  });
+
+  test('checks the default values of the fields in groups', () => {
+    expect(() =>
+      registerEditorComponent(
+        /** @type {any} */ ({
+          ...definition,
+          field_groups: [group('a', [{ name: 'x', default: () => '' }])],
+        }),
+      ),
+    ).toThrow('definition.fields.x.default');
+  });
+
+  test.each([
+    ['not a list', { field_groups: {} }, 'definition.field_groups` must be an array'],
+    ['not an object', { field_groups: [null] }, 'definition.field_groups.0` must be an object'],
+    ['without a name', { field_groups: [{ fields: [] }] }, 'field_groups.0.name`'],
+    ['with an invalid name', { field_groups: [group('a.b', [])] }, 'field_groups.0.name`'],
+    ['with a duplicate name', { field_groups: [group('a', []), group('a', [])] }, 'unique'],
+    ['without fields', { field_groups: [{ name: 'a' }] }, 'field_groups.0.fields` must be'],
+    ['along with `fields`', { fields: [], field_groups: [] }, 'can’t be used together'],
+    [
+      'in a nested field',
+      { fields: [{ name: 'o', widget: 'object', field_groups: 1 }] },
+      'definition.fields.o.field_groups` must be an array',
+    ],
+  ])('rejects groups %s', (_label, options, message) => {
+    expect(() =>
+      registerEditorComponent(/** @type {any} */ ({ ...definition, ...options })),
+    ).toThrow(message);
   });
 });

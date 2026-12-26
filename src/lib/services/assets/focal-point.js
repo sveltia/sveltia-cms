@@ -1,6 +1,6 @@
 import { isObject } from '@sveltia/utils/object';
 
-import { rotatePoint } from '$lib/services/assets/image-editor/geometry';
+import { rotatePoint } from '$lib/services/assets/rotation';
 import { getArrowKeyDirection, hasShortcutModifier } from '$lib/services/utils/keyboard';
 
 /**

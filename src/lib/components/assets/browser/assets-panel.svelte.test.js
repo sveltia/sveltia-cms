@@ -3,7 +3,13 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import { env } from '$lib/services/user/env.svelte';
-import { createMockAsset } from '$lib/test/config';
+import {
+  createMockAsset,
+  createMockEntry,
+  initTestConfig,
+  setAssets,
+  setEntries,
+} from '$lib/test/config';
 
 import AssetsPanel from './assets-panel.svelte';
 
@@ -135,6 +141,46 @@ describe('AssetsPanel', () => {
 
     props.searchTerms = 'missing';
     await expect.element(page.getByText('No files found.')).toBeInTheDocument();
+  });
+
+  test('finds an asset by the entry text next to it, and shows the text', async () => {
+    await initTestConfig({
+      media_folder: 'static/uploads',
+      public_folder: '/uploads',
+      collections: [
+        {
+          name: 'posts',
+          folder: 'content/posts',
+          fields: [{ name: 'title' }, { name: 'cover', widget: 'image' }],
+        },
+      ],
+    });
+
+    setAssets(assets);
+    setEntries([
+      createMockEntry({
+        slug: 'barn',
+        content: { _default: { title: 'The Old Barn', cover: '/uploads/photo.png' } },
+      }),
+    ]);
+
+    const props = $state({ assets, basePath: 'static/uploads', searchTerms: 'barn' });
+    const { container } = await render(AssetsPanel, props);
+
+    await expect
+      .poll(() => container.querySelector('.match')?.textContent?.trim())
+      .toBe('The Old Barn');
+    expect(getOption('static/uploads/photo.png').element()).toHaveAttribute(
+      'aria-description',
+      'The Old Barn',
+    );
+
+    // Nothing to explain when the name matches
+    props.searchTerms = 'photo';
+    await expect.poll(() => container.querySelector('.match')).toBeNull();
+
+    setEntries([]);
+    setAssets([]);
   });
 
   test('selects a single asset', async () => {

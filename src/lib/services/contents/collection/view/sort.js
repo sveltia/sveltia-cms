@@ -4,8 +4,9 @@ import { isManualOrderKey } from '$lib/services/contents/collection/entries/reor
 import { getOrderValueGetter } from '$lib/services/contents/collection/entries/reorder/sort';
 import { getSortKeyType } from '$lib/services/contents/collection/view/sort-keys';
 import { SUMMARY_COLUMN_KEY } from '$lib/services/contents/collection/view/table-keys';
+import { getViewEntryValue } from '$lib/services/contents/collection/view/template-values';
 import {
-  getListedEntryValue,
+  getListedDateTimeFieldConfig,
   isEmptyValue,
   normalizeMultiValue,
 } from '$lib/services/contents/collection/view/values';
@@ -72,9 +73,22 @@ export const getSortKeyGetter = ({
   }
 
   if (dateFieldConfig) {
+    // A date with a time zone next to it is read in that zone, which takes a lookup for each entry
+    const hasTimeZone = /** @type {any} */ (dateFieldConfig)._timeZoneName !== undefined;
+
     return (/** @type {Entry} */ entry) => {
-      const raw = getListedEntryValue({ entry, locale, collectionName, key });
-      const time = getDate(raw, dateFieldConfig, locale)?.getTime() ?? NaN;
+      const raw = getViewEntryValue({ entry, locale, collectionName, key });
+
+      const fieldConfig = hasTimeZone
+        ? getListedDateTimeFieldConfig({
+            entry,
+            locale,
+            fieldConfig: dateFieldConfig,
+            keyPath: key,
+          })
+        : dateFieldConfig;
+
+      const time = getDate(raw, fieldConfig, locale)?.getTime() ?? NaN;
 
       // A date that can’t be parsed is no better than a missing one
       return Number.isNaN(time) ? undefined : time;
@@ -83,7 +97,7 @@ export const getSortKeyGetter = ({
 
   if (type === String) {
     return (/** @type {Entry} */ entry) => {
-      const raw = normalizeMultiValue(getListedEntryValue({ entry, locale, collectionName, key }));
+      const raw = normalizeMultiValue(getViewEntryValue({ entry, locale, collectionName, key }));
 
       if (isEmptyValue(raw)) {
         return undefined;
@@ -99,7 +113,7 @@ export const getSortKeyGetter = ({
 
   if (type === Boolean) {
     return (/** @type {Entry} */ entry) => {
-      const raw = getListedEntryValue({ entry, locale, collectionName, key });
+      const raw = getViewEntryValue({ entry, locale, collectionName, key });
 
       return raw === true ? 1 : 0;
     };
@@ -107,7 +121,7 @@ export const getSortKeyGetter = ({
 
   // A number, or the commit date, which is a `Date`
   return (/** @type {Entry} */ entry) => {
-    const raw = normalizeMultiValue(getListedEntryValue({ entry, locale, collectionName, key }));
+    const raw = normalizeMultiValue(getViewEntryValue({ entry, locale, collectionName, key }));
     const num = isEmptyValue(raw) ? NaN : Number(raw);
 
     return Number.isNaN(num) ? undefined : num;

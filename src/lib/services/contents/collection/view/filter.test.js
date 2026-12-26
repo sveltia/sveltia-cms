@@ -5,7 +5,7 @@ import { selectedCollection } from '$lib/services/contents/collection';
 import { filterEntries, parseFilterConfig, viewFilters } from './filter';
 
 /**
- * @import { Entry, FilteringConditions, InternalCollection } from '$lib/types/private';
+ * @import { Entry, FilteringConditions, InternalEntryCollection } from '$lib/types/private';
  */
 
 // Mock dependencies
@@ -33,7 +33,7 @@ describe('Test filterEntries()', async () => {
   const { getPropertyValue } = await import('$lib/services/contents/entry/values');
   const { getRegex } = await import('$lib/services/utils/regex');
 
-  /** @type {InternalCollection} */
+  /** @type {InternalEntryCollection} */
   const mockCollection = {
     name: 'posts',
     _type: 'entry',
@@ -53,6 +53,7 @@ describe('Test filterEntries()', async () => {
       canonicalSlug: { key: 'translationKey', value: '{{slug}}' },
       omitDefaultLocaleFromFilePath: false,
       omitDefaultLocaleFromPreviewPath: false,
+      fallbackPlaceholders: false,
     },
     view_filters: [
       { field: 'status', pattern: 'published', label: 'Published' },
@@ -650,6 +651,44 @@ describe('Test parseFilterConfig()', () => {
     const result = parseFilterConfig(/** @type {any} */ ('invalid'));
 
     expect(result).toEqual({ options: [] });
+  });
+});
+
+describe('value filters', () => {
+  const fixed = { name: 'drafts', field: 'draft', pattern: true, label: 'Drafts' };
+  const valueFilter = { name: 'tags', field: 'tags', label: 'Tags' };
+
+  test('are left out of the parsed options', () => {
+    expect(parseFilterConfig([fixed, valueFilter])).toEqual({ options: [fixed] });
+  });
+
+  test('can’t be the default', () => {
+    const result = parseFilterConfig({ default: 'tags', filters: [fixed, valueFilter] });
+
+    expect(result.options).toEqual([fixed]);
+    expect(result.default).toBeUndefined();
+  });
+
+  test('are left out of viewFilters', () => {
+    selectedCollection.current = /** @type {any} */ ({
+      name: 'posts',
+      _type: 'entry',
+      view_filters: [fixed, valueFilter],
+    });
+
+    expect(viewFilters.current).toEqual([fixed]);
+  });
+
+  test('are ignored by filterEntries() when saved as a condition', () => {
+    const entries = /** @type {any} */ ([{ id: '1', locales: {} }]);
+
+    const collection = /** @type {any} */ ({
+      name: 'posts',
+      _i18n: { defaultLocale: 'en' },
+      view_filters: [valueFilter],
+    });
+
+    expect(filterEntries(entries, collection, [{ field: 'tags' }])).toEqual(entries);
   });
 });
 

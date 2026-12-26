@@ -7,7 +7,7 @@ import { createPath, getDirPrefix, resolvePath } from '$lib/services/utils/file'
 
 /**
  * @import { Asset, AssetFolderInfo } from '$lib/types/private';
- * @import { AssetReferenceTarget } from '$lib/services/assets/references';
+ * @import { AssetReferenceTarget } from '$lib/services/assets/reference-matcher';
  */
 
 /**

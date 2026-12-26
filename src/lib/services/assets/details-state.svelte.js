@@ -4,6 +4,7 @@ import {
   defaultAssetDetails,
   getAssetDetails,
   getAssetUsedEntries,
+  getAssetUsedTemplates,
 } from '$lib/services/assets/details';
 
 /**
@@ -69,6 +70,13 @@ export const createAssetDetailsState = (getAsset, { withUsedEntries = false } = 
         }
 
         if (!stale) {
+          try {
+            state.current.usedTemplates = getAssetUsedTemplates(asset);
+          } catch (/** @type {any} */ ex) {
+            // eslint-disable-next-line no-console
+            console.error(ex);
+          }
+
           state.current.usedEntries = usedEntries;
         }
       })();

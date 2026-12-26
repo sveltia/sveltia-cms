@@ -25,6 +25,7 @@ import { replaceTemplateFields } from '$lib/services/contents/fields/relation/he
  * @typedef {object} ReplacementContext
  * @property {string} slug The slug of the entry.
  * @property {InternalLocaleCode} locale The current locale.
+ * @property {string} [collectionName] Value of the `{{collection}}` tag, if any.
  * @property {(keyPath: FieldKeyPath, _locale?: InternalLocaleCode) => string} getDisplayValue
  * Function to get the display value of a field.
  */
@@ -44,6 +45,7 @@ import { replaceTemplateFields } from '$lib/services/contents/fields/relation/he
  * @property {string} _searchField Normalized search field template.
  * @property {string[]} allFieldNames All field names extracted from templates.
  * @property {boolean} hasListFields Whether any field names include a list wildcard (*).
+ * @property {string} [collectionName] Value of the `{{collection}}` tag, if any.
  */
 
 /**
@@ -67,6 +69,8 @@ const excludeOptionsWithoutValue = (options) => options.filter(({ value }) => !!
  * @param {string} params.identifierField Identifier field.
  * @param {UnlistedEntry[]} [params.pendingEntries] Entries not yet among the saved ones, which a
  * Relation field of the entry can refer to.
+ * @param {boolean} [params.forDisplay] Whether the labels are to be displayed rather than stored.
+ * See `getFieldDisplayValue()`.
  * @returns {RelationOption[]} Array of relation options.
  */
 export const processEntry = ({
@@ -78,6 +82,7 @@ export const processEntry = ({
   locale,
   identifierField,
   pendingEntries = undefined,
+  forDisplay = true,
 }) => {
   const { locales } = refEntry;
 
@@ -109,9 +114,16 @@ export const processEntry = ({
       valueMap: _locale ? (locales[_locale]?.content ?? {}) : content,
       locale: _locale ?? locale,
       pendingEntries,
+      forDisplay,
     });
 
-  const context = { slug, locale, getDisplayValue };
+  const context = {
+    slug,
+    locale,
+    collectionName: templates.collectionName,
+    getDisplayValue,
+  };
+
   const fallbackContext = { content, locales, defaultLocale, identifierField };
 
   if (!hasListFields) {

@@ -108,13 +108,25 @@ describe('assets/external/linked', () => {
       expect(createLinkedAsset('https://example.com/report.pdf', true).kind).toBe('document');
     });
 
+    it('should keep a stray % sign in the file name', () => {
+      expect(createLinkedAsset('https://example.com/a/50%off.jpg', false)).toEqual(
+        expect.objectContaining({ fileName: '50%off.jpg', kind: 'image' }),
+      );
+    });
+
+    it('should keep a malformed escape sequence as is', () => {
+      expect(createLinkedAsset('https://example.com/%E0%A4%A', false).fileName).toBe('%E0%A4%A');
+    });
+
+    it('should ignore trailing slashes', () => {
+      expect(createLinkedAsset('https://example.com/a/', false).fileName).toBe('a');
+    });
+
     it('should fall back to the URL as the name', () => {
       expect(createLinkedAsset('https://example.com/', false).fileName).toBe(
         'https://example.com/',
       );
-      expect(createLinkedAsset('https://example.com/%E0%A4%A', false).fileName).toBe(
-        'https://example.com/%E0%A4%A',
-      );
+      expect(createLinkedAsset('https://', false).fileName).toBe('https://');
     });
   });
 

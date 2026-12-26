@@ -5,7 +5,7 @@ import dayjsLocalizedFormat from 'dayjs/plugin/localizedFormat';
 import dayjsTimeZone from 'dayjs/plugin/timezone';
 import dayjsUTC from 'dayjs/plugin/utc';
 
-import { parseDateTimeConfig } from './config.js';
+import { isZonePicked, parseDateTimeConfig } from './config.js';
 import { getFormatLocale } from './locales.js';
 
 /**
@@ -50,6 +50,12 @@ const FORMAT_OFFSET_TOKEN_REGEX = /[XxZ]/;
 // cspell:disable-next-line
 const FORMAT_TIME_TOKEN_REGEX = /[AaHhkmSsXx]|LT|LLL|lll/;
 /**
+ * Match a date token in a Day.js format, including a localized format with a date (`LT` and `LTS`
+ * are times only) and a Unix timestamp, once the escaped text in square brackets has been removed.
+ */
+// cspell:disable-next-line
+const FORMAT_DATE_TOKEN_REGEX = /[YMDQXxl]|L(?!T)/;
+/**
  * Remove the escaped text in square brackets from a Day.js format, leaving its tokens.
  * @param {string} format Format string.
  * @returns {string} Tokens.
@@ -77,6 +83,78 @@ export const hasOffsetOutsideFormat = (value, format) =>
   OFFSET_SUFFIX_REGEX.test(value) &&
   FORMAT_TIME_TOKEN_REGEX.test(getFormatTokens(format)) &&
   !hasOffsetToken(format);
+
+/**
+ * Match an ISO 8601 date, with or without a time, that has no UTC offset.
+ */
+const NAIVE_ISO_REGEX = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)?$/;
+
+/**
+ * Check if a stored value is an instant on its own, rather than a wall-clock time to be read in
+ * some time zone: a `Date`, or a value with a UTC offset or a Unix timestamp. A value written in a
+ * custom format that has no offset token, such as one with an escaped `[Z]`, is not.
+ * @param {unknown} value Stored value.
+ * @param {string | undefined} format Format of the field, if any.
+ * @param {string} [localeKey] Day.js locale the value is written in.
+ * @returns {boolean} Result.
+ */
+export const isInstantValue = (value, format, localeKey) => {
+  if (value instanceof Date) {
+    return true;
+  }
+
+  const sValue = String(value);
+
+  if (!format) {
+    return OFFSET_SUFFIX_REGEX.test(sValue);
+  }
+
+  return hasOffsetToken(format)
+    ? !NAIVE_ISO_REGEX.test(sValue)
+    : hasOffsetOutsideFormat(sValue, format) && !dayjs(sValue, format, localeKey, true).isValid();
+};
+
+/**
+ * Check if the given Day.js format has both a date and a time, so a value in it is a point in time
+ * that depends on a time zone.
+ * @param {string} format Format string.
+ * @returns {boolean} Result.
+ */
+export const hasDateAndTime = (format) => {
+  const tokens = getFormatTokens(format);
+
+  return FORMAT_DATE_TOKEN_REGEX.test(tokens) && FORMAT_TIME_TOKEN_REGEX.test(tokens);
+};
+
+/**
+ * Match a UTC marker written as text in a Day.js format, e.g. `[Z]`. `UTC` and an offset like
+ * `+0000` have no token in them, so they’re also written as they are without the square brackets.
+ */
+const FORMAT_UTC_MARKER_REGEX = /\[[^\]]*\b(?:Z|GMT)\b[^\]]*]|UTC|[+-]00:?00/;
+
+/**
+ * Check whether a value in a custom format with a date and a time is stored in UTC, and has to be
+ * converted to the time zone of the field to be shown. That’s always the case if the zone was
+ * picked next to the date, as the zone is shown with it. Otherwise, only a value to be displayed is
+ * converted: one used in a Compute field, slug or path keeps the stored time, so what’s already
+ * saved or linked to doesn’t change. It’s also kept if the output says it’s in UTC.
+ * @param {DateTimeField} fieldConfig Field configuration.
+ * @param {object} options Options.
+ * @param {string} options.outputFormat Format the value is shown in.
+ * @param {boolean} options.forDisplay Whether the value is to be displayed.
+ * @returns {boolean} Result.
+ */
+export const isConvertedFromUTC = (fieldConfig, { outputFormat, forDisplay }) => {
+  const { format, dateOnly, timeOnly, utc, outputUTC } = parseDateTimeConfig(fieldConfig);
+
+  if (!outputUTC || !format || dateOnly || timeOnly || !hasDateAndTime(format)) {
+    return false;
+  }
+
+  return (
+    isZonePicked(fieldConfig) || (forDisplay && !utc && !FORMAT_UTC_MARKER_REGEX.test(outputFormat))
+  );
+};
 
 /**
  * Parse a value in the given format with a Day.js parser. A value with a UTC offset is parsed

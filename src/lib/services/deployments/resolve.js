@@ -1,8 +1,21 @@
 import { backend } from '$lib/services/backends';
+import { isBranchOverridden } from '$lib/services/backends/branch-selection';
 import { skipCIConfigured } from '$lib/services/backends/git/shared/integration';
 import { cmsConfig } from '$lib/services/config';
-import { deployments, productionSHA } from '$lib/services/deployments';
-import { DEPLOY_TTL } from '$lib/services/deployments/constants';
+import { canShowPreviewLinks } from '$lib/services/config/preview-links';
+import {
+  deployments,
+  isDeploySettled,
+  productionSHA,
+  requestedRebuild,
+  trackSiteBuild,
+} from '$lib/services/deployments';
+import {
+  DEPLOY_TTL,
+  REBUILD_LOOKUP_TIMEOUT,
+  UNKNOWN_GRACE_DURATION,
+} from '$lib/services/deployments/constants';
+import { keepSiteURL, stopIgnoring } from '$lib/services/deployments/rebuild';
 import { prefs } from '$lib/services/user/prefs.svelte';
 import { createDerivedState } from '$lib/services/utils/state.svelte';
 import { allUnpublishedEntries } from '$lib/services/workflow';
@@ -65,7 +78,20 @@ export const getDeployTargets = () => {
   const prodSHA = productionSHA.current;
 
   if (prodSHA) {
-    targets.push({ sha: prodSHA, branch, kind: 'production' });
+    const rebuild = requestedRebuild.current;
+
+    // The head of another branch is only a preview: the production site isn’t built from it
+    if (isBranchOverridden()) {
+      targets.push({ sha: prodSHA, branch, kind: 'preview' });
+    } else {
+      targets.push({
+        sha: prodSHA,
+        branch,
+        kind: 'production',
+        ...(rebuild?.sha === prodSHA ? { ignoredIds: rebuild.ignoredIds } : {}),
+      });
+    }
+
     seen.add(prodSHA);
   }
 
@@ -101,13 +127,14 @@ export const deployTargets = createDerivedState(() => getDeployTargets());
 
 /**
  * Whether it’s worth asking the backend about deployments at all. There’s nothing to look up when
- * the service can’t report one. Preview links being turned off isn’t enough on its own: with
- * `skip_ci` configured, the answer also tells the Publish Changes button whether the last commit
- * ever went out, which is worth a request even when no link is shown for it.
+ * the service can’t report one. Preview links being turned off everywhere (see
+ * {@link canShowPreviewLinks}) isn’t enough on its own: with `skip_ci` configured, the answer also
+ * tells the Publish Changes button whether the last commit ever went out, which is worth a request
+ * even when no link is shown for it.
  * @returns {boolean} Result.
  */
 export const canResolveDeployments = () => {
-  const { show_preview_links: showLinks = true } = cmsConfig.current ?? {};
+  const showLinks = canShowPreviewLinks({ config: cmsConfig.current });
 
   return (showLinks || skipCIConfigured.current) && !!backend.current?.fetchDeployments;
 };
@@ -144,6 +171,70 @@ const markChecking = (targets) => {
 };
 
 /**
+ * Mark a result of the production commit as provisional for a while if only a job not named like a
+ * deployment has finished. A CI workflow can build the site in one job and deploy it in the next,
+ * which isn’t reported until the first is done, so stopping there would miss the deployment. The
+ * mark is dropped once the time is up, rather than compared with the clock by each reader, so that
+ * everything waiting for the deployment stops on the same result.
+ * @param {DeployTarget} target Commit looked up.
+ * @param {DeployStatus} status Result.
+ * @returns {DeployStatus} Result with the mark, if it applies.
+ */
+const markProvisional = ({ sha, kind }, status) => {
+  const { state, recognized } = status;
+
+  if (kind !== 'production' || recognized !== false || (state !== 'ready' && state !== 'error')) {
+    return status;
+  }
+
+  const now = Date.now();
+
+  const provisionalUntil =
+    deployments.current[sha]?.provisionalUntil ?? now + UNKNOWN_GRACE_DURATION;
+
+  return now < provisionalUntil ? { ...status, provisionalUntil } : status;
+};
+
+/**
+ * Look one commit up afresh to learn which runs have finished for it, without recording the result.
+ * A run found running again is left out, and is no longer ignored. A failure is only reported, and
+ * the IDs already on record are returned on their own, so it can’t get in the way of a deployment;
+ * neither can a slow answer, which isn’t waited for beyond {@link REBUILD_LOOKUP_TIMEOUT}.
+ * They’re also added to a successful answer, as a backend leaves out a source it couldn’t read
+ * instead of failing.
+ * @param {string} sha Commit SHA.
+ * @returns {Promise<string[]>} IDs of the finished candidates.
+ */
+export const fetchFinishedDeploymentIds = async (sha) => {
+  const recorded = deployments.current[sha]?.finishedIds ?? [];
+  /** @type {PromiseWithResolvers<undefined>} */
+  const { promise: timeout, resolve: giveUp } = Promise.withResolvers();
+  const timer = globalThis.setTimeout(() => giveUp(undefined), REBUILD_LOOKUP_TIMEOUT);
+
+  try {
+    const results = await Promise.race([
+      /** @type {BackendService} */ (backend.current).fetchDeployments?.(
+        getDeployTargets().filter((target) => target.sha === sha),
+      ),
+      timeout,
+    ]);
+
+    const { finishedIds = [], restartedIds = [] } = results?.[sha] ?? {};
+
+    stopIgnoring(sha, restartedIds);
+
+    return [...new Set([...recorded, ...finishedIds])].filter((id) => !restartedIds.includes(id));
+  } catch (ex) {
+    // eslint-disable-next-line no-console
+    console.error('Failed to fetch the deployment info.', ex);
+
+    return recorded;
+  } finally {
+    globalThis.clearTimeout(timer);
+  }
+};
+
+/**
  * Record that a lookup is about to happen for any commit nothing is known about yet. This runs
  * synchronously, so the control reports the wait from the moment a save moves the tracked commit
  * rather than showing a live site link until the first result lands.
@@ -161,7 +252,8 @@ export const markLookupPending = () => {
  * @param {boolean} [options.pendingOnly] Whether to look only at commits whose build hasn’t
  * finished. Used by the re-check loop, which would otherwise keep asking about every commit on the
  * board just because one of them is still building, and which ignores the freshness window because
- * re-reading is the point.
+ * re-reading is the point. A commit with nothing reported against it is the exception: it’s looked
+ * up only once the window has passed.
  * @returns {Promise<void>}
  */
 export const resolveDeployments = async ({ force = false, pendingOnly = false } = {}) => {
@@ -187,14 +279,17 @@ export const resolveDeployments = async ({ force = false, pendingOnly = false } 
 
     const state = cached[sha]?.state;
 
-    if (pendingOnly) {
-      // A finished build won’t change on its own; only a forced re-check looks at one again.
-      // Everything else is re-read however recently it was seen — noticing a change is the whole
-      // reason the loop is running, so treating a recent answer as good enough would throttle the
-      // checks to the freshness window and leave the interval doing nothing
-      return state !== 'ready' && state !== 'error';
+    // A finished build won’t change on its own; only a forced re-check looks at one again.
+    // Anything else still settling is re-read however recently it was seen — noticing a change is
+    // the whole reason the loop is running, so treating a recent answer as good enough would
+    // throttle the checks to the freshness window and leave the interval doing nothing
+    if (pendingOnly && state !== 'unknown') {
+      return !isDeploySettled(cached[sha]);
     }
 
+    // A commit concluded as `unknown` has already had its grace period, and a board can hold many
+    // of them. A status posted late is still noticed, but asking once per freshness window is
+    // enough for that
     return !isFresh(cached[sha]);
   });
 
@@ -223,8 +318,12 @@ export const resolveDeployments = async ({ force = false, pendingOnly = false } 
     // eslint-disable-next-line no-console
     console.error('Failed to fetch the deployment info.', ex);
 
+    // A failed request tells nothing about a build already on record, so that is left as it is, and
+    // a running one is looked up again on the next check
     results = Object.fromEntries(
-      targets.map(({ sha }) => [sha, { state: 'unknown', checkedTime: Date.now() }]),
+      targets
+        .filter(({ sha }) => ['checking', 'unknown'].includes(cached[sha]?.state ?? 'unknown'))
+        .map(({ sha }) => [sha, { state: 'unknown', checkedTime: Date.now() }]),
     );
   }
 
@@ -239,6 +338,16 @@ export const resolveDeployments = async ({ force = false, pendingOnly = false } 
 
     return;
   }
+
+  targets.forEach((target) => {
+    if (results[target.sha]) {
+      results[target.sha] = keepSiteURL(target, markProvisional(target, results[target.sha]));
+    }
+  });
+
+  targets.forEach(({ sha }) => {
+    stopIgnoring(sha, results[sha]?.restartedIds);
+  });
 
   report('resolved', results);
   deployments.current = { ...deployments.current, ...results };
@@ -267,6 +376,24 @@ export const refreshProductionSHA = async () => {
 };
 
 /**
+ * Refresh the head commit of the configured branch after a pull request has been merged into it,
+ * and have the toolbar follow its build. Nothing is followed when the head is still the same, e.g.
+ * because it couldn’t be read, or the finished build of the previous commit would be reported as
+ * the merged change being live.
+ * @param {string} previousSHA Head commit as of just before the merge. A merge can take minutes,
+ * and the check for remote changes may have moved the head to the merge commit by the time it
+ * returns, so the current head can’t be taken for the previous one here.
+ * @returns {Promise<void>}
+ */
+export const followMergedCommit = async (previousSHA) => {
+  await refreshProductionSHA();
+
+  if (productionSHA.current !== previousSHA) {
+    trackSiteBuild(true);
+  }
+};
+
+/**
  * Look the production deployment target up and resolve whatever is known so far. Called once the
  * user is signed in and the content has been loaded.
  *
@@ -288,6 +415,13 @@ export const initDeployments = async ({ head } = {}) => {
     }
 
     await resolveDeployments();
+
+    // The CMS may have been reloaded right after a save, so a build still running is followed
+    const { state, othersPending } = deployments.current[productionSHA.current] ?? {};
+
+    if (state === 'pending' || othersPending) {
+      trackSiteBuild(true);
+    }
   } catch (ex) {
     // eslint-disable-next-line no-console
     console.error('Failed to look up the deployment info.', ex);

@@ -106,6 +106,8 @@ describe('MobileSignInDialog', () => {
     user.account = /** @type {any} */ ({ backendName: 'github', login: 'octocat', token: 'abc' });
     prefs.devModeEnabled = true;
     prefs.deployHookURL = deployHookURL;
+    // Not carried by a link, the reader of which only takes what the builder puts in
+    prefs.magicLinkPrefKeys = ['aiProviders'];
     showMobileSignInDialog.current = true;
 
     try {
@@ -119,10 +121,12 @@ describe('MobileSignInDialog', () => {
         token: 'abc',
         prefs: { deployHookURL },
       });
+      expect(decodeMagicLinkData(encodedData).prefs).not.toHaveProperty('magicLinkPrefKeys');
       expect(error).not.toHaveBeenCalled();
     } finally {
       prefs.devModeEnabled = false;
       delete prefs.deployHookURL;
+      delete prefs.magicLinkPrefKeys;
       showMobileSignInDialog.current = false;
     }
   });

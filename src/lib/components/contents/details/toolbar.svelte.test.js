@@ -1,20 +1,20 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import { cleanup } from 'vitest-browser-svelte';
 
 import { getConversationCount } from '$lib/services/additions/conversation.svelte';
 import { entryLocks, getLockKey } from '$lib/services/additions/locks.svelte';
 import { additionsSchedules } from '$lib/services/additions/schedules.svelte';
 import { loadAdditions } from '$lib/services/app/additions';
+import { UPDATE_TOAST_DEFAULT_STATE } from '$lib/services/app/update-toast';
 import { allAssetFolders } from '$lib/services/assets/folders';
 import { backendName } from '$lib/services/backends';
+import { changeSet } from '$lib/services/backends/branch-selection';
 import { reportCommits } from '$lib/services/backends/commit-progress';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import { cmsConfig } from '$lib/services/config';
 import { getCollection } from '$lib/services/contents/collection';
-import {
-  contentUpdatesToast,
-  UPDATE_TOAST_DEFAULT_STATE,
-} from '$lib/services/contents/collection/data';
+import { contentUpdatesToast } from '$lib/services/contents/collection/data';
 import { deleteEntries } from '$lib/services/contents/collection/data/delete';
 import { nestedFilterPath } from '$lib/services/contents/collection/nested';
 import { duplicateDraft } from '$lib/services/contents/draft/create/duplicate';
@@ -23,12 +23,14 @@ import { copyFromLocaleToast, listItemClipboardToast } from '$lib/services/conte
 import { trackPendingFieldUpdate } from '$lib/services/contents/editor/pending';
 import { entryEditorSettings } from '$lib/services/contents/editor/settings';
 import { sidebarSheetPanel } from '$lib/services/contents/editor/sidebar';
+import { canManageEntryTemplates, saveEntryTemplate } from '$lib/services/contents/templates/save';
 import { deployPollTimedOut } from '$lib/services/deployments';
 import { recheckDeployments } from '$lib/services/deployments/poll';
 import { user } from '$lib/services/user/account.svelte';
 import { env } from '$lib/services/user/env.svelte';
 import { prefs } from '$lib/services/user/prefs.svelte';
 import { formatDate } from '$lib/services/utils/date';
+import { openNewTab } from '$lib/services/utils/window';
 import { allUnpublishedEntries, publishingBranches } from '$lib/services/workflow';
 import {
   deleteWorkflowEntries,
@@ -52,6 +54,10 @@ import { getShownToastText, waitForToastsToHide } from '$lib/test/toast';
 import Toolbar from './toolbar.svelte';
 
 vi.mock('$lib/services/contents/draft/save', () => ({ saveEntry: vi.fn() }));
+vi.mock('$lib/services/utils/window', async (importOriginal) => ({
+  ...(await importOriginal()),
+  openNewTab: vi.fn(),
+}));
 // Comments are kept by Sveltia CMS Additions, which only one test turns on
 vi.mock('$lib/services/additions/conversation.svelte', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -62,6 +68,12 @@ vi.mock('$lib/services/contents/collection/data/delete', () => ({
   deleteEntries: vi.fn(),
 }));
 vi.mock('$lib/services/contents/draft/create/duplicate', () => ({ duplicateDraft: vi.fn() }));
+vi.mock('$lib/services/contents/templates/save', () => ({
+  canManageEntryTemplates: vi.fn(() => false),
+  findEntryTemplateByLabel: vi.fn(),
+  hasUnsavableTemplateReferences: vi.fn(() => false),
+  saveEntryTemplate: vi.fn(),
+}));
 vi.mock('$lib/services/deployments/poll', () => ({
   retainDeployPolling: vi.fn(() => () => {}),
   recheckDeployments: vi.fn(),
@@ -156,6 +168,7 @@ describe('Toolbar', () => {
     copyFromLocaleToast.current = { ...copyFromLocaleToast.current, show: false };
     window.location.hash = '#/collections/posts/new';
     vi.mocked(saveEntry).mockResolvedValue(/** @type {any} */ (helloEntry));
+    vi.mocked(canManageEntryTemplates).mockReturnValue(false);
   });
 
   test('saves a new entry and goes back to the list', async () => {
@@ -517,6 +530,73 @@ describe('Toolbar', () => {
     expect(entryDraft.current).toBe(draft);
   });
 
+  test('opens the Save as Template dialog for a new entry, then returns the focus', async () => {
+    vi.mocked(canManageEntryTemplates).mockReturnValue(true);
+    await renderToolbar();
+    await (await openMenu()).getByRole('menuitem', { name: 'Save as Template…' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Save as Template' });
+
+    await expect.element(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect.element(page.getByRole('button', { name: 'Show Editor Options' })).toHaveFocus();
+  });
+
+  test('locks the controls while saving a template, then returns the focus', async () => {
+    const { promise, resolve } = Promise.withResolvers();
+
+    vi.mocked(canManageEntryTemplates).mockReturnValue(true);
+    vi.mocked(saveEntryTemplate).mockReturnValue(/** @type {any} */ (promise));
+    await renderToolbar();
+    await (await openMenu()).getByRole('menuitem', { name: 'Save as Template…' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Save as Template' });
+    const options = page.getByRole('button', { name: 'Show Editor Options' });
+
+    await dialog.getByRole('textbox', { name: 'Template Name' }).fill('Weekly');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
+    await expect.element(options).toBeDisabled();
+    // The disabled button can’t hold the focus
+    await expect.poll(() => document.activeElement).toBe(document.body);
+
+    resolve(undefined);
+    await expect.element(options).toBeEnabled();
+    await expect.element(options).toHaveFocus();
+    await waitForToastsToHide();
+  });
+
+  test('offers to save an existing entry as a template on a small screen', async () => {
+    vi.mocked(canManageEntryTemplates).mockReturnValue(true);
+    env.isSmallScreen = true;
+    await renderExisting();
+
+    await expect
+      .element((await openMenu()).getByRole('menuitem', { name: 'Save as Template…' }))
+      .toBeEnabled();
+  });
+
+  test.each([
+    ['an index file', { isIndexFile: true }],
+    ['a collection file', { collectionFile: { name: 'about', label: 'About' } }],
+  ])('doesn’t offer to save %s as a template', async (_name, draftProps) => {
+    vi.mocked(canManageEntryTemplates).mockReturnValue(true);
+
+    const { collectionFile } = /** @type {any} */ (draftProps);
+
+    await renderExisting({
+      ...draftProps,
+      ...(collectionFile && {
+        collectionFile: { ...collectionFile, _i18n: getCollection('posts')?._i18n },
+      }),
+    });
+
+    const menu = await openMenu();
+
+    await expect.element(menu.getByRole('menuitem', { name: 'Edit Slug' })).toBeInTheDocument();
+    expect(menu.getByRole('menuitem', { name: 'Save as Template…' }).elements()).toHaveLength(0);
+  });
+
   test('duplicates the entry once its assets are copied, then opens the duplicate', async () => {
     const { promise, resolve } = Promise.withResolvers();
 
@@ -537,6 +617,24 @@ describe('Toolbar', () => {
     resolve(draft);
     await expect.poll(() => window.location.hash).toBe('#/collections/posts/new');
     await expect.element(options).toBeEnabled();
+  });
+
+  test('calls off the duplication when the editor is closed', async () => {
+    const { promise, resolve } = Promise.withResolvers();
+
+    vi.mocked(duplicateDraft).mockReturnValue(/** @type {any} */ (promise));
+
+    await renderExisting();
+
+    await (await openMenu()).getByRole('menuitem', { name: 'Duplicate Entry' }).click();
+    await vi.waitFor(() => expect(duplicateDraft).toHaveBeenCalledOnce());
+
+    const { signal } = /** @type {any} */ (vi.mocked(duplicateDraft).mock.calls[0][1]);
+
+    expect(signal.aborted).toBe(false);
+    await cleanup();
+    expect(signal.aborted).toBe(true);
+    resolve(undefined);
   });
 
   test('stays put when the editor is left while duplicating', async () => {
@@ -834,6 +932,24 @@ describe('Toolbar', () => {
         publish: false,
       }),
     );
+  });
+
+  test('only offers to save in a change set, even when CI can be skipped', async () => {
+    await initTestConfig({
+      backend: { name: 'github', repo: 'me/site', skip_ci: false },
+      collections: [postsCollection],
+    });
+    backendName.current = 'github';
+    changeSet.current = { id: 'a', branch: 'cms/=changes/a' };
+
+    try {
+      await renderToolbar();
+
+      await expect.element(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
+      await expect.element(page.getByRole('button', { name: 'Publish' })).not.toBeInTheDocument();
+    } finally {
+      changeSet.current = undefined;
+    }
   });
 
   test('goes back from a singleton to the page it was opened from, or the collection list', async () => {
@@ -1382,6 +1498,39 @@ describe('Toolbar', () => {
       vi.mocked(updateWorkflowStatus).mockResolvedValue(unpublishedEntry);
     });
 
+    test.each([
+      ['external review', true, false],
+      ['developer mode', false, true],
+    ])('opens the pull request from the menu with %s', async (_label, external, devMode) => {
+      const url = 'https://example.com/pull/1';
+
+      await initTestConfig({
+        backend: { name: 'github', repo: 'me/site' },
+        publish_mode: { type: 'editorial_workflow', external_review: external },
+        collections: [postsCollection],
+      });
+      allUnpublishedEntries.current = [
+        /** @type {any} */ ({
+          ...unpublishedEntry,
+          workflow: {
+            ...unpublishedEntry.workflow,
+            status: 'pending_review',
+            pullRequest: { ...unpublishedEntry.workflow.pullRequest, url },
+          },
+        }),
+      ];
+      prefs.devModeEnabled = devMode;
+      onTestFinished(() => {
+        prefs.devModeEnabled = false;
+      });
+      await renderExisting();
+
+      // The ordinary Save button stays next to the link
+      await expect.element(page.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+      await (await openMenu()).getByRole('menuitem', { name: /^View on/ }).click();
+      expect(openNewTab).toHaveBeenCalledWith(url);
+    });
+
     test('offers to send a saved draft for review', async () => {
       const { draft } = await renderToolbar();
 
@@ -1428,6 +1577,7 @@ describe('Toolbar', () => {
         collections: [postsCollection],
       });
 
+      vi.mocked(publishWorkflowEntry).mockResolvedValueOnce(unpublishedEntry);
       await renderToolbar();
       await page.getByRole('button', { name: 'More Options' }).first().click();
       await page.getByRole('menuitem', { name: 'Save and Publish' }).click();
@@ -1550,6 +1700,7 @@ describe('Toolbar', () => {
         collections: [postsCollection],
       });
 
+      vi.mocked(publishWorkflowEntry).mockResolvedValueOnce(unpublishedEntry);
       await renderToolbar();
       await page.getByRole('button', { name: 'Publish Entry' }).click();
 
@@ -1975,7 +2126,7 @@ describe('Toolbar', () => {
           status: 'draft',
           collectionName: 'tags',
           previousPaths: ['content/tags/travel.md'],
-          pullRequest: { number: 2, branch: 'cms/tags/travel' },
+          pullRequest: { number: 2, branch: 'cms/tags/travel', files: [] },
         },
       };
 

@@ -7,6 +7,7 @@ import {
   describeEntry,
   describeFields,
   getEntryValues,
+  MAX_FIELD_LINES,
   MAX_VALUE_LENGTH,
   MAX_VALUES_LENGTH,
 } from './context';
@@ -84,7 +85,119 @@ describe('describeFields()', () => {
   });
 });
 
+describe('describeFields() with many fields', () => {
+  /**
+   * Describe some fields.
+   * @param {any[]} list Fields.
+   * @returns {string[]} Lines.
+   */
+  const describeLines = (list) =>
+    describeFields({ fields: list, locale: '_default', i18nEnabled: false }).split('\n');
+
+  /**
+   * Create String fields.
+   * @param {number} length Number of fields.
+   * @returns {any[]} Fields.
+   */
+  const createFields = (length) => Array.from({ length }, (_, i) => ({ name: `f${i}` }));
+  const note = 'Fields nested deeper than these aren’t listed.';
+
+  test('keeps every level as long as it fits', () => {
+    const lines = describeLines([
+      { name: 'a', widget: 'object', fields: createFields(MAX_FIELD_LINES - 1) },
+    ]);
+
+    expect(lines).toHaveLength(MAX_FIELD_LINES);
+    expect(lines).not.toContain(note);
+  });
+
+  test('leaves out the deepest levels, keeping the document order', () => {
+    const lines = describeLines([
+      {
+        name: 'a',
+        widget: 'object',
+        fields: [
+          { name: 'b', widget: 'object', fields: createFields(MAX_FIELD_LINES) },
+          { name: 'c' },
+        ],
+      },
+      { name: 'd', widget: 'list', field: { name: 'e' } },
+    ]);
+
+    expect(lines.map((line) => line.split(':')[0])).toEqual([
+      '- a',
+      '- a.b',
+      '- a.c',
+      '- d',
+      '- d.*',
+      note,
+    ]);
+  });
+
+  test('keeps the top level whole even if it doesn’t fit', () => {
+    const lines = describeLines([
+      { name: 'a', widget: 'object', fields: [{ name: 'b' }] },
+      ...createFields(MAX_FIELD_LINES),
+    ]);
+
+    expect(lines).toHaveLength(MAX_FIELD_LINES + 2);
+    expect(lines.at(-1)).toBe(note);
+  });
+
+  test('tells that subfields are left out wherever they are in a long top level', () => {
+    const lines = describeLines([
+      ...createFields(MAX_FIELD_LINES),
+      { name: 'a', widget: 'object', fields: [{ name: 'b' }] },
+    ]);
+
+    expect(lines).toHaveLength(MAX_FIELD_LINES + 2);
+    expect(lines.at(-1)).toBe(note);
+  });
+
+  test('doesn’t look further than the level that doesn’t fit', () => {
+    let reads = 0;
+
+    /** @type {any} */
+    const unread = {
+      name: 'x',
+      widget: 'object',
+      // eslint-disable-next-line jsdoc/require-jsdoc
+      get fields() {
+        reads += 1;
+
+        return [];
+      },
+    };
+
+    describeLines([
+      { name: 'a', widget: 'object', fields: createFields(MAX_FIELD_LINES) },
+      { name: 'b', widget: 'object', fields: [unread] },
+    ]);
+
+    expect(reads).toBe(0);
+  });
+});
+
 describe('getEntryValues()', () => {
+  test('describes a condition and leaves out the values of the fields it hides', () => {
+    /** @type {any[]} */
+    const conditionFields = [
+      { name: 'title' },
+      { name: 'note', condition: { field: 'title', eq: 'x' } },
+    ];
+
+    expect(describeFields({ fields: conditionFields, locale: 'en', i18nEnabled: false })).toContain(
+      'condition: {"field":"title","eq":"x"}',
+    );
+
+    const draft = createDraft({
+      fields: conditionFields,
+      currentValues: { en: { title: 'y', note: 'secret' } },
+    });
+
+    expect(JSON.stringify(getEntryValues(draft, 'en'))).not.toContain('secret');
+  });
+
   test('leaves out the fields in a hidden field group, like the description of the fields', () => {
     /** @type {any[]} */
     const groupedFields = [
@@ -104,6 +217,30 @@ describe('getEntryValues()', () => {
         'en',
       ).values,
     ).toEqual({ title: 'Hello' });
+  });
+
+  test('leaves out the nested fields in a hidden field group', () => {
+    /** @type {any[]} */
+    const groupedFields = [
+      {
+        name: 'meta',
+        widget: 'object',
+        fields: [{ name: 'title' }, { name: 'secret', _fieldGroupHidden: true }],
+      },
+    ];
+
+    expect(describeFields({ fields: groupedFields, locale: 'en', i18nEnabled: false })).toBe(
+      ['- meta: object, "meta", required', '- meta.title: string, "title", required'].join('\n'),
+    );
+    expect(
+      getEntryValues(
+        createDraft({
+          fields: groupedFields,
+          currentValues: { en: { meta: null, 'meta.title': 'A', 'meta.secret': 'B' } },
+        }),
+        'en',
+      ).values,
+    ).toEqual({ meta: null, 'meta.title': 'A' });
   });
 
   test('refers to new files by name, and leaves out internal properties', () => {

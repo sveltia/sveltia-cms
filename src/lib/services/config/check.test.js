@@ -176,3 +176,49 @@ describe('checkConfig()', () => {
     expect(mockParseCmsConfig).toHaveBeenCalledWith({}, collectors, { partial: false });
   });
 });
+
+describe('checkConfig() with nested field groups', () => {
+  test('keeps the group properties of expanded SEO and Image fields', () => {
+    const collectors = /** @type {any} */ ({ errors: new Set(), warnings: new Set() });
+
+    const config = /** @type {any} */ (
+      checkConfig(
+        /** @type {any} */ ({
+          collections: [
+            {
+              name: 'posts',
+              folder: 'posts',
+              fields: [
+                {
+                  name: 'o',
+                  widget: 'object',
+                  field_groups: [
+                    {
+                      name: 'meta',
+                      hidden: true,
+                      readonly: true,
+                      fields: [
+                        { name: 'seo', widget: 'seo' },
+                        { name: 'img', widget: 'image', fields: ['src', 'alt'] },
+                        { name: 'imgs', widget: 'image', multiple: true, fields: ['src'] },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        }),
+        collectors,
+      )
+    );
+
+    const props = { readonly: true, _fieldGroup: 'meta', _fieldGroupHidden: true };
+
+    expect(config.collections[0].fields[0].fields).toEqual([
+      expect.objectContaining({ widget: 'object', ...props }),
+      expect.objectContaining({ widget: 'object', ...props }),
+      expect.objectContaining({ widget: 'list', ...props }),
+    ]);
+  });
+});

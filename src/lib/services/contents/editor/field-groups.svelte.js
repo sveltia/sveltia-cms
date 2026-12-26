@@ -1,6 +1,10 @@
 import { getFieldHolder } from '$lib/services/contents/collection/entries/field-holder';
 import { getTopLevelKey } from '$lib/services/contents/entry/key-paths';
-import { getShownFields } from '$lib/services/contents/fields/field-groups';
+import {
+  getFieldsInGroup,
+  getShownFieldGroups,
+  getShownFields,
+} from '$lib/services/contents/fields/field-groups';
 
 /**
  * @import {
@@ -14,8 +18,8 @@ import { getShownFields } from '$lib/services/contents/fields/field-groups';
 
 /**
  * Part of an entry draft the field groups depend on. The functions taking one also take
- * `undefined`, as a draft without groups, since a component can ask for the groups while its draft
- * is being closed.
+ * `null` or `undefined`, as a draft without groups, since a component can ask for the groups
+ * while its draft is being closed.
  * @typedef {Pick<EntryDraft, 'collection' | 'collectionFile' | 'collectionName' | 'fileName' |
  * 'isIndexFile' | 'fields'>} FieldGroupDraft
  */
@@ -40,7 +44,7 @@ const getHolderKey = ({ collectionName, fileName, isIndexFile }) =>
  * Get the field groups of a draft that are shown in the editor: those that aren’t hidden and have
  * a field. The groups are kept on the collection file, the index file with fields of its own, or
  * the collection, whose fields an index file without them uses.
- * @param {FieldGroupDraft | undefined} draft Entry draft.
+ * @param {FieldGroupDraft | null | undefined} draft Entry draft.
  * @returns {FieldGroupInfo[]} Groups, or an empty list if the fields aren’t grouped.
  */
 export const getFieldGroups = (draft) => {
@@ -48,21 +52,17 @@ export const getFieldGroups = (draft) => {
     return [];
   }
 
-  const { _fieldGroups: groups = [] } = /** @type {{ _fieldGroups?: FieldGroupInfo[] }} */ (
+  const { _fieldGroups: groups } = /** @type {{ _fieldGroups?: FieldGroupInfo[] }} */ (
     getFieldHolder(draft)
   );
 
-  const groupNames = getShownFields(draft.fields).map(
-    (field) => /** @type {FieldGroupMemberProps} */ (field)._fieldGroup,
-  );
-
-  return groups.filter(({ hidden, name }) => !hidden && groupNames.includes(name));
+  return getShownFieldGroups(draft.fields, groups);
 };
 
 /**
  * Get the field group selected in the editor for a draft: the one the user last selected for the
  * collection, collection file or index file during the session, or the first one.
- * @param {FieldGroupDraft | undefined} draft Entry draft.
+ * @param {FieldGroupDraft | null | undefined} draft Entry draft.
  * @returns {FieldGroupInfo | undefined} Group, or `undefined` if the fields aren’t grouped.
  */
 export const getSelectedFieldGroup = (draft) => {
@@ -75,7 +75,7 @@ export const getSelectedFieldGroup = (draft) => {
 /**
  * Select a field group in the editor for a draft, and for the next drafts of the same collection,
  * collection file or index file during the session.
- * @param {FieldGroupDraft | undefined} draft Entry draft.
+ * @param {FieldGroupDraft | null | undefined} draft Entry draft.
  * @param {string} name Group name.
  */
 export const selectFieldGroup = (draft, name) => {
@@ -86,19 +86,16 @@ export const selectFieldGroup = (draft, name) => {
 
 /**
  * Get the fields of a field group.
- * @param {FieldGroupDraft | undefined} draft Entry draft.
+ * @param {FieldGroupDraft | null | undefined} draft Entry draft.
  * @param {string} name Group name.
  * @returns {Field[]} Fields. Empty for a hidden group, whose fields are never shown.
  */
-export const getGroupFields = (draft, name) =>
-  getShownFields(draft?.fields ?? []).filter(
-    (field) => /** @type {FieldGroupMemberProps} */ (field)._fieldGroup === name,
-  );
+export const getGroupFields = (draft, name) => getFieldsInGroup(draft?.fields ?? [], name);
 
 /**
  * Get the fields shown for a draft: those of the selected field group, or all of them if the fields
  * aren’t grouped. The fields of a hidden group are never shown.
- * @param {FieldGroupDraft | undefined} draft Entry draft.
+ * @param {FieldGroupDraft | null | undefined} draft Entry draft.
  * @returns {Field[]} Fields.
  */
 export const getSelectedGroupFields = (draft) => {
@@ -110,7 +107,7 @@ export const getSelectedGroupFields = (draft) => {
 /**
  * Get the field group a field or other editor item belongs to. The path editor is shown in the
  * first group, so its validation key `_path` belongs there.
- * @param {FieldGroupDraft | undefined} draft Entry draft.
+ * @param {FieldGroupDraft | null | undefined} draft Entry draft.
  * @param {FieldKeyPath} keyPath Key path of a field at any depth, or a validation key like
  * `_path`.
  * @returns {FieldGroupInfo | undefined} Group, or `undefined` if the fields aren’t grouped or the
@@ -123,7 +120,8 @@ export const getFieldGroupOf = (draft, keyPath) => {
     return groups[0];
   }
 
-  const name = getTopLevelKey(keyPath);
+  // A rich text editor component value, e.g. `body:c12:image`, goes with the field holding it
+  const [name] = getTopLevelKey(keyPath).split(':');
 
   const field = /** @type {(Field & FieldGroupMemberProps) | undefined} */ (
     draft?.fields.find((item) => item.name === name)
@@ -148,7 +146,7 @@ export const revealFieldGroup = (draft, keyPath) => {
 
 /**
  * Get the key paths of the invalid fields of a draft, in one locale or all of them.
- * @param {Pick<EntryDraft, 'validities'> | undefined} draft Entry draft.
+ * @param {Pick<EntryDraft, 'validities'> | null | undefined} draft Entry draft.
  * @param {InternalLocaleCode} [locale] Locale. All of them if omitted.
  * @returns {FieldKeyPath[]} Key paths.
  */
@@ -164,14 +162,16 @@ const getInvalidKeyPaths = (draft, locale) => {
 
 /**
  * Get the names of the field groups of a draft that have an invalid field, in the given locale.
- * @param {(FieldGroupDraft & Pick<EntryDraft, 'validities'>) | undefined} draft Entry draft.
+ * @param {(FieldGroupDraft & Pick<EntryDraft, 'validities'>) | null | undefined} draft Entry draft.
  * @param {InternalLocaleCode} [locale] Locale. All of them if omitted.
  * @returns {string[]} Group names, each listed once.
  */
 export const getInvalidFieldGroupNames = (draft, locale) =>
-  getInvalidKeyPaths(draft, locale)
-    .map((keyPath) => getFieldGroupOf(draft, keyPath)?.name)
-    .filter((name, index, names) => name !== undefined && names.indexOf(name) === index);
+  /** @type {string[]} */ (
+    getInvalidKeyPaths(draft, locale)
+      .map((keyPath) => getFieldGroupOf(draft, keyPath)?.name)
+      .filter((name, index, names) => name !== undefined && names.indexOf(name) === index)
+  );
 
 /**
  * Select the first field group with an invalid field, in any locale, unless the selected group has

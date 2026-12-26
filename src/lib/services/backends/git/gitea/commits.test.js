@@ -67,15 +67,10 @@ vi.mock('$lib/services/backends/git/shared/head', () => ({
 }));
 
 vi.mock('$lib/services/backends/git/gitea/fork', async () => {
-  const { parseForkBranchName } = await import('$lib/services/workflow/forks');
   const getRepository = vi.fn(() => ({ owner: 'test-owner', repo: 'test-repo' }));
 
   return {
     getWorkflowRepository: getRepository,
-    // Resolve the repository a workflow branch lives in, as the real module does
-    getBranchRepository: vi.fn(
-      (branch) => parseForkBranchName(branch) ?? { ...getRepository(), branch },
-    ),
   };
 });
 
@@ -2030,6 +2025,14 @@ describe('Gitea Commits Service', () => {
       );
 
       repository.branch = 'main';
+    });
+
+    test('reads the history of a workflow branch from the given commit', async () => {
+      fetchAPIMock.mockResolvedValueOnce(toResponse([]));
+
+      await fetchFileCommits(['content/post.md'], { sha: 'head1', branch: 'cms/a' });
+
+      expect(fetchAPIMock.mock.calls[0][0]).toContain('/commits?sha=head1&');
     });
   });
 });

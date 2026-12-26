@@ -182,7 +182,7 @@ describe('integrations/media-libraries/cloud/uploadcare-api', () => {
       });
 
       const [result] = parseResults(
-        [
+        /** @type {any} */ ([
           {
             uuid: 'abc123',
             original_filename: 'image.jpg',
@@ -196,7 +196,7 @@ describe('integrations/media-libraries/cloud/uploadcare-api', () => {
             datetime_stored: '2025-01-01T00:00:00.000Z',
             datetime_removed: null,
           },
-        ],
+        ]),
         { fieldConfig },
       );
 
@@ -418,21 +418,23 @@ describe('integrations/media-libraries/cloud/uploadcare-api', () => {
         },
       });
 
-      const results = parseResults([
-        {
-          uuid: 'abc123',
-          original_filename: 'photo #1 (50%).jpg',
-          original_file_url: 'https://ucarecdn.com/abc123/photo%20%231%20(50%25).jpg',
-          size: 12345,
-          mime_type: 'image/jpeg',
-          is_image: true,
-          is_ready: true,
-          content_info: null,
-          datetime_uploaded: '2025-01-01T00:00:00.000Z',
-          datetime_stored: '2025-01-01T00:00:00.000Z',
-          datetime_removed: null,
-        },
-      ]);
+      const results = parseResults(
+        /** @type {any} */ ([
+          {
+            uuid: 'abc123',
+            original_filename: 'photo #1 (50%).jpg',
+            original_file_url: 'https://ucarecdn.com/abc123/photo%20%231%20(50%25).jpg',
+            size: 12345,
+            mime_type: 'image/jpeg',
+            is_image: true,
+            is_ready: true,
+            content_info: null,
+            datetime_uploaded: '2025-01-01T00:00:00.000Z',
+            datetime_stored: '2025-01-01T00:00:00.000Z',
+            datetime_removed: null,
+          },
+        ]),
+      );
 
       expect(results[0].downloadURL).toBe(
         'https://ucarecdn.com/abc123/photo%20%231%20%2850%25%29.jpg',
@@ -854,6 +856,35 @@ describe('integrations/media-libraries/cloud/uploadcare-api', () => {
       expect(results[0].id).toBe('file1');
       expect(results[1].id).toBe('file2');
     });
+
+    it.each(['https://example.com/files/?page=2', '/files/?page=2'])(
+      'should not send the secret key to %s, keeping the results so far',
+      async (next) => {
+        vi.mocked(fetch).mockResolvedValue(
+          /** @type {any} */ ({
+            ok: true,
+            json: vi.fn().mockResolvedValue({
+              results: [
+                {
+                  uuid: 'file1',
+                  original_filename: 'image1.jpg',
+                  original_file_url: 'https://ucarecdn.com/file1/image1.jpg',
+                  size: 100,
+                  mime_type: 'image/jpeg',
+                  datetime_uploaded: '2025-01-01T00:00:00.000Z',
+                },
+              ],
+              next,
+            }),
+          }),
+        );
+
+        const results = await list({ apiKey: mockSecretKey });
+
+        expect(fetch).toHaveBeenCalledTimes(1);
+        expect(results).toHaveLength(1);
+      },
+    );
 
     it('should break loop when nextUrl is null (no more pages)', async () => {
       const mockResponse = {

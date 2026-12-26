@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
 
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 
+import { cmsConfig } from '$lib/services/config';
+import { getField } from '$lib/services/contents/entry/fields';
 import { createImageTarget } from '$lib/test/image';
 
 import { getAffectedLocales } from './locales';
@@ -84,5 +86,34 @@ describe('getAffectedLocales()', () => {
     expect(
       getLocales({ i18n: 'duplicate', values, props: { valueStoreKey: 'extraValues' } }),
     ).toEqual(nothing);
+  });
+});
+
+describe('getAffectedLocales() with the `unset_optional_fields` option', () => {
+  afterEach(() => {
+    cmsConfig.current = undefined;
+  });
+
+  test('adds the properties to a locale where the image is unset', () => {
+    const args = /** @type {any} */ ({ i18n: 'duplicate_if_empty', values: { en: {}, fr: {} } });
+
+    expect(getLocales(args).add).toEqual([]);
+    cmsConfig.current = /** @type {any} */ ({ output: { unset_optional_fields: true } });
+    expect(getLocales(args).add).toEqual(['fr']);
+  });
+
+  test('adds nothing to a locale without the object the image is in', () => {
+    const args = /** @type {any} */ ({
+      i18n: 'duplicate_if_empty',
+      props: { keyPath: 'seo.cover.src' },
+      values: { en: {}, unset: {}, removed: { seo: null }, there: { 'seo.title': 'A' } },
+    });
+
+    const target = createImageTarget(args);
+
+    vi.mocked(getField).mockReturnValue(/** @type {any} */ ({ widget: 'object', i18n: true }));
+    cmsConfig.current = /** @type {any} */ ({ output: { unset_optional_fields: true } });
+
+    expect(getAffectedLocales(target, 'add')).toEqual(['there']);
   });
 });

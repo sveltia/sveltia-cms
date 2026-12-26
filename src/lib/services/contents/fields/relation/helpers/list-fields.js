@@ -1,6 +1,7 @@
 import { escapeRegExp } from '@sveltia/utils/string';
 
 import { getField } from '$lib/services/contents/entry/fields';
+import { setOptionItemKeyPath } from '$lib/services/contents/fields/relation/helpers/cache';
 import { isComplexListField } from '$lib/services/contents/fields/relation/helpers/field-names';
 import { replaceTemplateFields } from '$lib/services/contents/fields/relation/helpers/templates';
 import { getOrCreate } from '$lib/services/utils/cache';
@@ -77,6 +78,7 @@ export const analyzeListFields = (allFieldNames, getFieldArgs) => {
  * @param {string[]} params.staticFieldNames Field names without a list wildcard.
  * @param {ReplacementContext} params.context Replacement context.
  * @param {FallbackContext} params.fallbackContext Fallback context.
+ * @param {string} params.itemKeyPath Key path of the list item.
  * @returns {RelationOption} Option.
  */
 const buildListItemOption = ({
@@ -85,6 +87,7 @@ const buildListItemOption = ({
   staticFieldNames,
   context,
   fallbackContext,
+  itemKeyPath,
 }) => {
   const { _displayField, _valueField, _searchField } = templates;
 
@@ -116,11 +119,18 @@ const buildListItemOption = ({
       _valueField.includes(`{{${fieldName}}}`) && String(itemValue ?? '') === '',
   );
 
-  return {
+  const option = {
     label,
     value: hasEmptyValueTag ? '' : value,
     searchValue: searchValue || label,
   };
+
+  // The value stands for the item only if it’s made from it
+  if (replacements.some(([fieldName]) => _valueField.includes(`{{${fieldName}}}`))) {
+    setOptionItemKeyPath(option, itemKeyPath);
+  }
+
+  return option;
 };
 
 /**
@@ -178,8 +188,9 @@ export const processSingleSubfieldList = ({
   const items = collectIndexedValues(content, regex, LIST_KEY_PATH_MATCH_REGEX);
   const staticFieldNames = allFieldNames.filter((name) => !name.includes('*'));
 
-  return items.map(({ value: itemValue }) =>
+  return items.map(({ index, value: itemValue }) =>
     buildListItemOption({
+      itemKeyPath: `${baseFieldName}.${index}`,
       templates,
       // Replace all wildcards for this base field with the current item value
       replacements: groupEntries.map(([fieldName]) => [fieldName, itemValue]),
@@ -262,6 +273,7 @@ export const processComplexListField = ({
 
   return listValues.map(({ index }) =>
     buildListItemOption({
+      itemKeyPath: `${baseFieldNameForList}.${index}`,
       templates,
       // Replace all wildcards for this base field with the current list item’s subfield values
       replacements: groupEntries.flatMap(([wildcardFieldName]) => {

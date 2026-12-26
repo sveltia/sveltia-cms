@@ -1,6 +1,15 @@
 import { validateFields } from '$lib/services/contents/draft/validate/fields';
 import { validatePath } from '$lib/services/contents/draft/validate/path';
 import { validateSlugs } from '$lib/services/contents/draft/validate/slugs';
+import {
+  enableValidatorReruns,
+  stopValidatorReruns,
+} from '$lib/services/contents/draft/validate/validator-reruns';
+import {
+  applyValidatorErrors,
+  collectValidatorErrors,
+  getMatchingValidators,
+} from '$lib/services/contents/draft/validate/validators';
 
 /**
  * @import {
@@ -11,18 +20,39 @@ import { validateSlugs } from '$lib/services/contents/draft/validate/slugs';
  */
 
 /**
+ * Number of validations started for each draft with {@link validateEntry}.
+ * @type {WeakMap<EntryDraft, number>}
+ */
+const startedValidations = new WeakMap();
+/**
+ * Number of the validation whose results each draft holds, counted from 1 in the order they were
+ * started.
+ * @type {WeakMap<EntryDraft, number>}
+ */
+const shownValidations = new WeakMap();
+
+/**
  * Validate the given entry draft and return the results, without touching any application state.
  * The draft doesn’t have to be the one open in the editor: an entry shown on the Editorial Workflow
  * board can be checked with a throwaway draft built from its content.
+ *
+ * The validators registered with `CMS.registerValidator()` run first, only when required fields are
+ * enforced, and the built-in rules after them, so the latter reflect the latest values.
  * @param {object} args Arguments.
  * @param {EntryDraft} args.draft Draft to validate.
  * @param {boolean} [args.enforceRequired] Whether an empty required field is an error. Set to
  * `false` to save an Editorial Workflow draft that hasn’t been filled in yet, which leaves those
  * fields unmarked: the save succeeds, so the editor has nothing to report.
- * @returns {{ valid: boolean, validities: LocaleValidityMap,
- * validationMessages: LocaleValidationMessagesMap }} Validation results.
+ * @returns {Promise<{ valid: boolean, validities: LocaleValidityMap,
+ * validationMessages: LocaleValidationMessagesMap }>} Validation results.
  */
-export const validateDraft = ({ draft, enforceRequired = true }) => {
+export const validateDraft = async ({ draft, enforceRequired = true }) => {
+  const validators = enforceRequired ? getMatchingValidators(draft) : [];
+
+  const validatorErrors = validators.length
+    ? await collectValidatorErrors({ draft, validators })
+    : undefined;
+
   const {
     valid: currentValuesValid,
     validities: currentValuesValidities,
@@ -41,7 +71,7 @@ export const validateDraft = ({ draft, enforceRequired = true }) => {
   // Likewise for the folder chosen with the path editor, which decides where the file goes
   const { valid: pathValid, validities: pathValidities } = validatePath(draft);
 
-  return {
+  const results = {
     valid: currentValuesValid && extraValuesValid && slugsValid && pathValid,
     validities: Object.fromEntries(
       Object.keys(currentValuesValidities).map((locale) => [
@@ -64,6 +94,12 @@ export const validateDraft = ({ draft, enforceRequired = true }) => {
       ]),
     ),
   };
+
+  if (validatorErrors && !applyValidatorErrors({ errors: validatorErrors, ...results })) {
+    results.valid = false;
+  }
+
+  return results;
 };
 
 /**
@@ -73,13 +109,32 @@ export const validateDraft = ({ draft, enforceRequired = true }) => {
  * @param {EntryDraft} args.draft Draft to validate.
  * @param {boolean} [args.enforceRequired] Whether an empty required field makes the entry invalid.
  * See {@link validateDraft}.
- * @returns {boolean} Whether the entry draft is valid.
+ * @returns {Promise<boolean>} Whether the entry draft is valid.
  */
-export const validateEntry = ({ draft, enforceRequired = true }) => {
-  const { valid, validities, validationMessages } = validateDraft({ draft, enforceRequired });
+export const validateEntry = async ({ draft, enforceRequired = true }) => {
+  const sequence = (startedValidations.get(draft) ?? 0) + 1;
 
+  startedValidations.set(draft, sequence);
+  // A rerun of the validators still waiting or in flight is superseded by this validation
+  stopValidatorReruns(draft);
+
+  const { valid, validities, validationMessages } = await validateDraft({ draft, enforceRequired });
+
+  // A validation started later may have finished first, e.g. one that doesn’t run validators. Its
+  // results are the ones to be shown
+  if (sequence < (shownValidations.get(draft) ?? 0)) {
+    return valid;
+  }
+
+  shownValidations.set(draft, sequence);
   draft.validities = validities;
   draft.validationMessages = validationMessages;
+  // An earlier validation may have turned the reruns on in the meantime
+  stopValidatorReruns(draft);
+
+  if (enforceRequired && getMatchingValidators(draft).length) {
+    enableValidatorReruns(draft);
+  }
 
   return valid;
 };

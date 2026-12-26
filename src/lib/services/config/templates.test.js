@@ -90,6 +90,21 @@ describe('normalizeFieldTemplates()', () => {
     expect(fields[1].field.summary).toBe('{{fields.x}}');
   });
 
+  test('normalizes the commit messages of a collection', () => {
+    /** @type {any} */
+    const config = {
+      collections: [
+        { name: 'posts', commit_messages: { update: 'Update {{ fields.title|upper }}' } },
+        { name: 'pages', commit_messages: 'x' },
+      ],
+    };
+
+    normalizeConfigTemplates(config);
+
+    expect(config.collections[0].commit_messages.update).toBe('Update {{fields.title | upper}}');
+    expect(config.collections[1].commit_messages).toBe('x');
+  });
+
   test('normalizes the filename template of the media libraries', () => {
     /** @type {any[]} */
     const fields = [
@@ -274,5 +289,64 @@ describe('normalizeEditorComponentTemplates()', () => {
 
     expect(definition.summary).toBe('{{fields.id}}');
     expect(definition.fields[0].value).toBe('{{fields.id | upper}}');
+  });
+});
+
+describe('normalizeConfigTemplates() with folder options', () => {
+  test('normalizes the templates of the `nested.folders` items', () => {
+    const config = /** @type {any} */ ({
+      collections: [
+        {
+          name: 'pages',
+          nested: {
+            folders: [
+              {
+                path: 'news',
+                summary: '{{ date }} - {{title}}',
+                table_columns: ['{{ slug }}', { field: '{{ date }}' }],
+                view_filters: [{ field: 'date', gt: '{{ now }}' }],
+              },
+              null,
+            ],
+          },
+        },
+      ],
+    });
+
+    const [folder] = /** @type {any} */ (normalizeConfigTemplates(config)).collections[0].nested
+      .folders;
+
+    expect(folder.summary).toBe('{{date}} - {{title}}');
+    expect(folder.table_columns).toEqual(['{{slug}}', { field: '{{date}}' }]);
+    expect(folder.view_filters[0].gt).toBe('{{now}}');
+  });
+
+  test('normalizes the template keys of the sort and view options', () => {
+    const config = /** @type {any} */ ({
+      collections: [
+        {
+          name: 'posts',
+          sortable_fields: ['{{ dirname }}', { field: '{{ date }}' }],
+          view_groups: [{ field: '{{ date }}' }],
+          view_filters: { filters: [{ field: '{{ dirname }}' }] },
+        },
+        {
+          name: 'news',
+          sortable_fields: { fields: ['{{ dirname }}'], default: { field: '{{ dirname }}' } },
+        },
+        { name: 'docs', sortable_fields: {} },
+      ],
+    });
+
+    const [posts, news, docs] = /** @type {any} */ (normalizeConfigTemplates(config)).collections;
+
+    expect(posts.sortable_fields).toEqual(['{{dirname}}', { field: '{{date}}' }]);
+    expect(posts.view_groups[0].field).toBe('{{date}}');
+    expect(posts.view_filters.filters[0].field).toBe('{{dirname}}');
+    expect(news.sortable_fields).toEqual({
+      fields: ['{{dirname}}'],
+      default: { field: '{{dirname}}' },
+    });
+    expect(docs.sortable_fields).toEqual({});
   });
 });

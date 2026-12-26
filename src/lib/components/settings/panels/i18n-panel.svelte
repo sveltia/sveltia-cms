@@ -29,7 +29,7 @@
 <ApiKeySection
   title={_('prefs.i18n.translators.api_keys.title')}
   description={_('prefs.i18n.translators.api_keys.description')}
-  docsURL="{DOCS_BASE_URL}/integrations/translations"
+  docsURL="{DOCS_BASE_URL}/integrations/ai/translation"
   entries={Object.entries(machineTranslationServices)}
   getFieldLabel={(service) => _('prefs.i18n.translators.field_label', { values: { service } })}
   {onChange}

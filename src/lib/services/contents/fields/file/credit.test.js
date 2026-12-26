@@ -127,6 +127,21 @@ describe('getCreditTargetField()', () => {
     expect(getCreditTargetField({ draft, locale: 'en' })?.keyPath).toBe('shared');
   });
 
+  test('skips a field hidden by its condition', () => {
+    /** @type {Field[]} */
+    const fields = [
+      { name: 'layout' },
+      { name: 'intro', widget: 'markdown', condition: { field: 'layout', eq: 'full' } },
+      { name: 'body', widget: 'markdown' },
+    ];
+
+    const small = createDraft(fields, { en: { layout: 'small', intro: '', body: '' } });
+    const full = createDraft(fields, { en: { layout: 'full', intro: '', body: '' } });
+
+    expect(getCreditTargetField({ draft: small, locale: 'en' })?.keyPath).toBe('body');
+    expect(getCreditTargetField({ draft: full, locale: 'en' })?.keyPath).toBe('intro');
+  });
+
   test('takes a locale without values', () => {
     const draft = createDraft([{ name: 'body', widget: 'markdown', i18n: true }], {});
 
@@ -580,6 +595,26 @@ describe('getCreditAdjacentField() in an Object field or a List item', () => {
       fieldConfig: caption,
       replace: false,
     });
+  });
+
+  test('falls back to the Caption field if the Credit field is hidden by its condition', () => {
+    /** @type {Field} */
+    const hiddenCredit = { ...credit, condition: { field: 'layout', eq: 'full' } };
+
+    draftFields['hero.credit'] = hiddenCredit;
+    draftFields['hero.caption'] = caption;
+
+    expect(
+      getCreditAdjacentField({
+        draft: createDraft(
+          [{ name: 'hero', widget: 'object', fields: [{ name: 'layout' }, hiddenCredit, caption] }],
+          { en: { 'hero.layout': 'small', 'hero.credit': '', 'hero.caption': '' } },
+        ),
+        locale: 'en',
+        valueStoreKey: 'currentValues',
+        keyPath: 'hero.image',
+      })?.keyPath,
+    ).toBe('hero.caption');
   });
 
   test('skips a field that can’t take the credit', () => {

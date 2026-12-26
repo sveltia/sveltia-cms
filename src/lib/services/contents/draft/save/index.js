@@ -1,21 +1,20 @@
-import { _ } from '@sveltia/i18n';
+import { _, locale as appLocale } from '@sveltia/i18n';
 
 import { callEventHooks } from '$lib/services/api/events';
 import { getAdditions } from '$lib/services/app/additions';
+import { createUpdateToast } from '$lib/services/app/update-toast';
 import { collectImagePropertyChanges } from '$lib/services/assets/data/image-properties';
 import { getImageReplacements } from '$lib/services/assets/data/image-references';
+import { backend } from '$lib/services/backends';
 import { isCommitCancelled } from '$lib/services/backends/commit-prompt';
 import { isPublishingCommit } from '$lib/services/backends/git/shared/integration';
 import { ensureVerifiedSession } from '$lib/services/backends/offline-session';
-import { checkForRemoteChanges } from '$lib/services/backends/refresh';
+import { tryCheckForRemoteChanges } from '$lib/services/backends/remote-check';
 import { saveChanges } from '$lib/services/backends/save';
 import { getReadonlyMessage, isDraftReadonly } from '$lib/services/config/readonly';
 import { allEntries } from '$lib/services/contents';
-import { getCollection } from '$lib/services/contents/collection';
-import {
-  contentUpdatesToast,
-  UPDATE_TOAST_DEFAULT_STATE,
-} from '$lib/services/contents/collection/data';
+import { getCollection, getCollectionLabel } from '$lib/services/contents/collection';
+import { contentUpdatesToast } from '$lib/services/contents/collection/data';
 import { buildNestedMoveChanges } from '$lib/services/contents/collection/nested/move';
 import { getDraftAssetMetadataChanges } from '$lib/services/contents/draft/asset-metadata';
 import { cancelBackup } from '$lib/services/contents/draft/backup';
@@ -41,9 +40,11 @@ import { isRequiredEnforced } from '$lib/services/contents/draft/validate/requir
 import { validateAndRevealErrors } from '$lib/services/contents/draft/validate/reveal';
 import { getEntryKey } from '$lib/services/contents/entry/entry-key';
 import { clearEntryHistoryCache } from '$lib/services/contents/entry/history';
+import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { buildCascadeChanges } from '$lib/services/contents/entry/relations/cascade/update';
 import { getEntrySummary } from '$lib/services/contents/entry/summary';
-import { compareWithLatest } from '$lib/services/contents/fields/relation/quick-add';
+import { compareWithLatest } from '$lib/services/contents/fields/relation/quick-add/host';
+import { getListFormatter } from '$lib/services/contents/i18n';
 import { isNetworkError } from '$lib/services/utils/networking';
 import {
   getUnpublishedEntryByDraft,
@@ -51,6 +52,7 @@ import {
   isWorkflowDraft,
 } from '$lib/services/workflow';
 import { detectWorkflowConflict } from '$lib/services/workflow/conflict';
+import { getExternallyReviewedChanges } from '$lib/services/workflow/external-review';
 import { saveWorkflowChanges } from '$lib/services/workflow/operations';
 
 /**
@@ -81,13 +83,25 @@ import { saveWorkflowChanges } from '$lib/services/workflow/operations';
  * references to the saved entry, or the properties of a replaced image, up to date.
  */
 const updateStores = ({ useWorkflow, skipCI, count }) => {
-  contentUpdatesToast.current = {
-    ...UPDATE_TOAST_DEFAULT_STATE,
+  contentUpdatesToast.current = createUpdateToast({
     saved: true,
     // With Editorial Workflow, changes go to a pull request, so nothing is published yet
     published: !useWorkflow && isPublishingCommit({ skipCI }),
     count,
-  };
+  });
+};
+
+/**
+ * Log an unexpected error that stops the save, and wrap it for the user to be told. The error is
+ * returned rather than thrown, so the caller’s `throw` shows that nothing follows it.
+ * @param {unknown} ex Original error.
+ * @returns {Error} A `saving_failed` error, with the original error as its `cause`.
+ */
+const logSavingFailure = (ex) => {
+  // eslint-disable-next-line no-console
+  console.error(ex);
+
+  return new Error('saving_failed', { cause: ex });
 };
 
 /**
@@ -103,13 +117,21 @@ const updateStores = ({ useWorkflow, skipCI, count }) => {
  * it since the draft was opened. See {@link createSavingEntryData}.
  * @param {ImageReplacement[]} args.otherReplacements Images replaced in the pending entries saved
  * along with the entry.
+ * @param {boolean} args.directPublish Whether the save publishes the entry without a pull request.
  * @returns {Promise<{ savingEntry: Entry, changes: FileChange[], savingAssets: Asset[],
  * cascadeEntries: Entry[], movedEntries: Entry[] }>} Saving entry, file changes, assets, and the
  * other entries rewritten in the same commit.
  * @throws {Error} A `saving_failed` error when the changes could not be worked out, with the
  * original error as its `cause`, so the message can be shown to the user.
  */
-const buildChanges = async ({ draft, slugs, useWorkflow, recreate, otherReplacements }) => {
+const buildChanges = async ({
+  draft,
+  slugs,
+  useWorkflow,
+  recreate,
+  otherReplacements,
+  directPublish,
+}) => {
   const { collection, fileName, originalEntry } = draft;
 
   try {
@@ -118,6 +140,7 @@ const buildChanges = async ({ draft, slugs, useWorkflow, recreate, otherReplacem
       slugs,
       recreate,
       otherReplacements,
+      directPublish,
     });
 
     const replacements = [...getImageReplacements({ changes, savingAssets }), ...otherReplacements];
@@ -187,11 +210,8 @@ const buildChanges = async ({ draft, slugs, useWorkflow, recreate, otherReplacem
       cascadeEntries,
       movedEntries,
     };
-  } catch (/** @type {any} */ ex) {
-    // eslint-disable-next-line no-console
-    console.error(ex);
-
-    throw new Error('saving_failed', { cause: ex });
+  } catch (ex) {
+    throw logSavingFailure(ex);
   }
 };
 
@@ -216,12 +236,7 @@ const checkPendingEntryConflicts = async (draft, { remoteChecked }) => {
   }
 
   if (!remoteChecked) {
-    try {
-      await checkForRemoteChanges();
-    } catch (ex) {
-      // eslint-disable-next-line no-console
-      console.error('Failed to check the repository for changes.', ex);
-    }
+    await tryCheckForRemoteChanges();
   }
 
   // eslint-disable-next-line no-restricted-syntax
@@ -314,16 +329,18 @@ const checkSavable = async ({ draft, useWorkflow, overwrite, publish }) => {
  * other.
  * @param {PendingEntry[]} referencedEntries Pending entries the draft refers to.
  * @param {ImageReplacement[]} replacements Images replaced in the entry draft.
+ * @param {boolean} directPublish Whether the save publishes the entries without a pull request.
  * @returns {Promise<PendingEntry[]>} Pending entries, with their file changes and assets.
  * @throws {Error} A `saving_failed` error when an entry could not be prepared, with the original
  * error as its `cause`.
  */
-const preparePendingEntries = async (referencedEntries, replacements) => {
+const preparePendingEntries = async (referencedEntries, replacements, directPublish) => {
   /** @type {PendingEntry[]} */
   const pendingEntries = [];
 
   try {
-    // Call the `preSave` event hooks one entry after another, like for the hooks of a single entry
+    // Call the `preSave` and `prePublish` event hooks one entry after another, like for the hooks
+    // of a single entry
     // eslint-disable-next-line no-restricted-syntax
     for (const pendingEntry of referencedEntries) {
       const otherReplacements = [
@@ -333,14 +350,13 @@ const preparePendingEntries = async (referencedEntries, replacements) => {
           .flatMap(getImageReplacements),
       ];
 
-      // eslint-disable-next-line no-await-in-loop
-      pendingEntries.push(await preparePendingEntryCommit(pendingEntry, { otherReplacements }));
+      pendingEntries.push(
+        // eslint-disable-next-line no-await-in-loop
+        await preparePendingEntryCommit(pendingEntry, { otherReplacements, directPublish }),
+      );
     }
-  } catch (/** @type {any} */ ex) {
-    // eslint-disable-next-line no-console
-    console.error(ex);
-
-    throw new Error('saving_failed', { cause: ex });
+  } catch (ex) {
+    throw logSavingFailure(ex);
   }
 
   return pendingEntries;
@@ -376,12 +392,54 @@ const collectReplacedImageChanges = async ({
     return await collectImagePropertyChanges(getImageReplacements({ changes, savingAssets }), {
       savingEntries,
     });
-  } catch (/** @type {any} */ ex) {
-    // eslint-disable-next-line no-console
-    console.error(ex);
-
-    throw new Error('saving_failed', { cause: ex });
+  } catch (ex) {
+    throw logSavingFailure(ex);
   }
+};
+
+/**
+ * Make sure a commit that publishes the entry straight to the configured branch doesn’t also change
+ * files of a collection reviewed on the Git service with the `external_review` option, e.g. the
+ * entries referencing a renamed entry, which would skip their review. A pull request has the same
+ * check when it’s published.
+ * @param {object} args Arguments.
+ * @param {EntryDraft} args.draft Draft to save.
+ * @param {FileChange[]} args.changes All the file changes of the commit.
+ * @param {Entry} args.savingEntry Entry to save.
+ * @throws {Error} A `saving_failed` error naming the collections.
+ */
+const checkDirectPublish = ({ draft, changes, savingEntry }) => {
+  const { collectionName, originalEntry } = draft;
+
+  const names = getExternallyReviewedChanges({
+    changes,
+    ownName: collectionName,
+    ownPaths: [savingEntry, originalEntry].flatMap((entry) => (entry ? getEntryPaths(entry) : [])),
+  });
+
+  if (!names.length) {
+    return;
+  }
+
+  const collections = getListFormatter(/** @type {string} */ (appLocale.current), {
+    style: 'long',
+  }).format(
+    names.map((name) =>
+      getCollectionLabel(/** @type {InternalCollection} */ (getCollection(name))),
+    ),
+  );
+
+  throw new Error('saving_failed', {
+    cause: new Error(
+      _('workflow.publish_changes_reviewed_externally', {
+        values: {
+          count: names.length,
+          collections,
+          service: backend.current?.repository?.label ?? '',
+        },
+      }),
+    ),
+  });
 };
 
 /**
@@ -457,7 +515,7 @@ const commitChanges = async ({
 
 /**
  * Clean up after the entry draft has been saved: delete its backup, call the `postSave` event
- * hooks and tell the user.
+ * hooks, and the `postPublish` ones if the save has published the entry, and tell the user.
  * @param {object} args Arguments.
  * @param {EntryDraft} args.draft Saved draft.
  * @param {Entry} args.savingEntry Saved entry.
@@ -465,8 +523,18 @@ const commitChanges = async ({
  * @param {boolean} args.useWorkflow Whether the changes went to a pull request.
  * @param {boolean | undefined} args.skipCI Whether automatic deployments were disabled.
  * @param {number} args.count Number of entries saved.
+ * @param {boolean} args.directPublish Whether the save has published the entries without a pull
+ * request.
  */
-const finishSave = async ({ draft, savingEntry, pendingEntries, useWorkflow, skipCI, count }) => {
+const finishSave = async ({
+  draft,
+  savingEntry,
+  pendingEntries,
+  useWorkflow,
+  skipCI,
+  count,
+  directPublish,
+}) => {
   const { isNew, collection, collectionName, originalEntry } = draft;
 
   // Delete the backup as soon as the changes are saved. A dev server that watches the content files
@@ -486,24 +554,36 @@ const finishSave = async ({ draft, savingEntry, pendingEntries, useWorkflow, ski
     console.error(ex);
   }
 
-  await callEventHooks({
-    type: 'postSave',
-    entry: savingEntry,
-    collection,
-    collectionFile: draft.collectionFile,
-    isNew,
-  });
+  /**
+   * Call the event hooks that follow the commit, for the entry and then the pending entries.
+   * @param {'postSave' | 'postPublish'} type Type of event.
+   */
+  const callAfterCommitHooks = async (type) => {
+    await callEventHooks({
+      type,
+      entry: savingEntry,
+      collection,
+      collectionFile: draft.collectionFile,
+      isNew,
+    });
 
-  await Promise.all(
-    pendingEntries.map(({ collectionName: pendingCollectionName, entry, baseEntry }) =>
-      callEventHooks({
-        type: 'postSave',
-        entry,
-        collection: /** @type {InternalCollection} */ (getCollection(pendingCollectionName)),
-        isNew: !baseEntry,
-      }),
-    ),
-  );
+    await Promise.all(
+      pendingEntries.map(({ collectionName: pendingCollectionName, entry, baseEntry }) =>
+        callEventHooks({
+          type,
+          entry,
+          collection: /** @type {InternalCollection} */ (getCollection(pendingCollectionName)),
+          isNew: !baseEntry,
+        }),
+      ),
+    );
+  };
+
+  await callAfterCommitHooks('postSave');
+
+  if (directPublish) {
+    await callAfterCommitHooks('postPublish');
+  }
 
   updateStores({ useWorkflow, skipCI, count });
 
@@ -537,10 +617,13 @@ const finishSave = async ({ draft, savingEntry, pendingEntries, useWorkflow, ski
  * @param {boolean} [args.publish] Whether to publish the entry along with the save, bypassing the
  * review: see the `direct_publish` publish mode option. A workflow draft without a pull request is
  * then committed straight to the configured branch. One with a pull request is still saved to it,
- * as the pull request may hold earlier changes too, and it’s up to the caller to merge it.
+ * as the pull request may hold earlier changes too, and it’s up to the caller to merge it. The
+ * `prePublish` and `postPublish` event hooks are only called here in the former case, as merging a
+ * pull request calls them itself.
  * @returns {Promise<Entry>} Saved entry.
- * @throws {Error} When the entry is read-only, could not be validated or saved, or would overwrite
- * someone else’s change.
+ * @throws {Error} When the entry is read-only, could not be validated or saved, would overwrite
+ * someone else’s change, or is to be published along with changes that have to be reviewed
+ * externally.
  */
 export const saveEntry = async ({
   draft,
@@ -551,6 +634,9 @@ export const saveEntry = async ({
   // A collection can opt in or out of Editorial Workflow on its own, but an entry that already has
   // a pull request stays in it
   const useWorkflow = publish ? !!getUnpublishedEntryByDraft(draft) : isWorkflowDraft(draft);
+  // Publishing without a pull request commits everything straight to the branch, so this commit is
+  // what publishes the entry
+  const directPublish = publish && !useWorkflow;
   const conflict = await checkSavable({ draft, useWorkflow, overwrite, publish });
 
   // The entries added to the same collection from a Relation field have already taken the orders
@@ -558,8 +644,9 @@ export const saveEntry = async ({
   assignSaveTimeValues(draft, getNewPendingEntriesByCollection(draft, draft.collectionName).length);
   // The values are copied for the save right away, while the Compute fields are otherwise only
   // resolved again by the editor later, so resolve them now: one can refer to a value assigned
-  // above, e.g. `INV-{{fields.number}}` with an auto-increment `number`
-  updateComputedValues(draft);
+  // above, e.g. `INV-{{fields.number}}` with an auto-increment `number`. The date and author in an
+  // existing entry are also updated only now
+  updateComputedValues(draft, { saving: true });
 
   const slugs = getSlugs({ draft });
   // Saving over a deletion writes the entry anew, as its files and the assets stored with it are
@@ -573,11 +660,13 @@ export const saveEntry = async ({
     useWorkflow,
     recreate,
     otherReplacements: referencedEntries.flatMap(getImageReplacements),
+    directPublish,
   });
 
   const pendingEntries = await preparePendingEntries(
     referencedEntries,
     getImageReplacements({ changes, savingAssets }),
+    directPublish,
   );
 
   changes.push(...pendingEntries.flatMap((pendingEntry) => pendingEntry.changes));
@@ -602,6 +691,12 @@ export const saveEntry = async ({
   changes.push(...imageChanges);
   otherSavingEntries.push(...imageEntries);
 
+  // The ordinary save of a collection without a workflow is left alone, as it has no pull request
+  // to fall back on
+  if (directPublish) {
+    checkDirectPublish({ draft, changes, savingEntry });
+  }
+
   const results = await commitChanges({
     draft,
     useWorkflow,
@@ -613,6 +708,8 @@ export const saveEntry = async ({
     options: {
       commitType: draft.isNew || recreate ? 'create' : 'update',
       collection: draft.collection,
+      entry: savingEntry,
+      fileName: draft.fileName,
       skipCI,
     },
   });
@@ -624,6 +721,7 @@ export const saveEntry = async ({
     useWorkflow,
     skipCI,
     count: 1 + otherSavingEntries.length,
+    directPublish,
   });
 
   return results.savedEntries[0];

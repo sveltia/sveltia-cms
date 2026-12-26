@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { branchSelection } from '$lib/services/backends/branch-selection';
+
 import { getConfigEditBlocker } from './blocker';
 
 const {
@@ -34,6 +36,7 @@ describe('getConfigEditBlocker()', () => {
     mockLockedBranch.current = undefined;
     mockOpenAuthoring.current = false;
     mockUser.account = { backendName: 'github' };
+    branchSelection.current = { branch: undefined, overridden: false };
   });
 
   test('allows editing a single file', () => {
@@ -92,5 +95,11 @@ describe('getConfigEditBlocker()', () => {
     mockOpenAuthoring.current = true;
 
     expect(getConfigEditBlocker()).toBe('read_only');
+  });
+
+  test('blocks editing on a branch other than the configured one', () => {
+    branchSelection.current = { branch: 'staging', overridden: true };
+
+    expect(getConfigEditBlocker()).toBe('other_branch');
   });
 });

@@ -214,17 +214,19 @@ export class MockGitea extends MockGitRepository {
   /**
    * Report the builds of a commit with commit statuses, which is all Gitea/Forgejo has for them: an
    * external CI/CD service posts one, and Gitea/Forgejo Actions posts one for every job, linked to
-   * the job log. A later report replaces the earlier ones.
+   * the job log. A later report replaces the earlier ones. Each status has an ID, which is
+   * generated if not given; see {@link getBuildId}.
    * @param {string} sha Commit SHA.
    * @param {object} builds Builds.
-   * @param {{ context: string, status: string, target_url?: string, description?: string }[]}
-   * builds.statuses Latest status of each context, with a status like `pending` or `success`.
+   * @param {{ id?: number, context: string, status: string, target_url?: string,
+   * description?: string }[]} builds.statuses Latest status of each context, with a status like
+   * `pending` or `success`.
    */
   reportBuild(sha, { statuses }) {
     this.builds.set(
       sha,
       statuses.map((status, index) => ({
-        id: index + 1,
+        id: this.getBuildId(sha, 'status', status.context),
         description: '',
         target_url: '',
         updated_at: new Date(Date.UTC(2026, 0, 1, 0, index)).toISOString(),
@@ -442,6 +444,14 @@ export class MockGitea extends MockGitRepository {
       };
     }
 
+    if (method === 'POST' && resource === 'branches') {
+      const { new_branch_name: branch, old_ref_name: ref } = body ?? {};
+
+      return this.createBranch(branch, this.getHead(ref).oid)
+        ? { status: 201, json: { name: branch } }
+        : { status: 409, json: { message: 'The branch already exists.' } };
+    }
+
     if (method === 'GET' && path.startsWith('git/trees/')) {
       return this.handleTreeRequest(filePath.replace(/^trees\//, ''), searchParams);
     }
@@ -593,6 +603,51 @@ export class MockGitea extends MockGitRepository {
   handleForkREST(method, path, body, searchParams) {
     const [resource, ...rest] = path.split('/');
     const name = rest.map((segment) => decodeURIComponent(segment)).join('/');
+
+    // The tree of a branch in the fork, which an Open Authoring contributor’s change set is read
+    // from
+    if (method === 'GET' && path.startsWith('git/trees/')) {
+      const ref = decodeURIComponent(path.slice('git/trees/'.length));
+      const key = this.forkBranch(ref);
+
+      return this.handleTreeRequest(this.refs.has(key) ? key : ref, searchParams);
+    }
+
+    // The same as for the repository, on a branch of the fork
+    if (method === 'POST' && resource === 'file-contents' && !this.isForgejo) {
+      const ref = searchParams.get('ref') ?? this.branch;
+      const key = this.forkBranch(ref);
+
+      return {
+        json: /** @type {string[]} */ (body?.files ?? []).map((filePath) => {
+          const sha = this.getFileSHA(this.refs.has(key) ? key : ref, filePath);
+
+          return sha ? this.toContentsItem(sha, { path: filePath }) : null;
+        }),
+      };
+    }
+
+    if (method === 'GET' && path === 'git/blobs' && this.isForgejo) {
+      return {
+        json: (searchParams.get('shas') ?? '')
+          .split(',')
+          .map((sha) => (this.blobs.has(sha) ? this.toContentsItem(sha) : null)),
+      };
+    }
+
+    // A new branch starts from the fork’s own copy of another
+    if (method === 'POST' && path === 'branches') {
+      const { new_branch_name: branch, old_ref_name: ref } = body ?? {};
+      const source = this.forkBranch(ref);
+
+      if (!this.refs.has(source)) {
+        return { status: 404, json: { message: 'Branch not found' } };
+      }
+
+      return this.createBranch(this.forkBranch(branch), this.getHead(source).oid)
+        ? { status: 201, json: { name: branch } }
+        : { status: 409, json: { message: 'The branch already exists.' } };
+    }
 
     // The fork shares the commits of the repository
     if (method === 'GET' && path.startsWith('git/commits/')) {

@@ -55,3 +55,20 @@ export const UUID_TYPES = {
   uuid_short: { length: 'short', pattern: '[0-9a-f]{12}' },
   uuid_shorter: { length: 'shorter', pattern: '[0-9a-f]{8}' },
 };
+
+/**
+ * Tags for the person editing the content.
+ */
+export const AUTHOR_TAGS = ['author-email', 'author-login', 'author-name'];
+
+/**
+ * Tags, besides the UUID tags, that the `default` option of a Hidden field and the `value` option
+ * of a Compute field both support.
+ */
+export const GENERAL_TAGS = ['locale', 'datetime', ...AUTHOR_TAGS];
+
+/**
+ * General tags whose value depends on when and by whom the content is edited rather than on the
+ * content. A Compute field using one is only updated in an existing entry when it’s saved.
+ */
+export const VOLATILE_TAGS = ['datetime', ...AUTHOR_TAGS];

@@ -165,6 +165,31 @@ describe('getDraftSitePath()', () => {
     expect(getDraftSitePath(draft, '_default')).toBe('');
   });
 
+  test('leaves out the value of a field hidden by its condition', async () => {
+    await initTestConfig({
+      collections: /** @type {any} */ ([
+        {
+          name: 'posts',
+          folder: 'content/posts',
+          slug: '{{title}}',
+          preview_path: '{{category}}/{{slug}}',
+          fields: [
+            { name: 'title', widget: 'string' },
+            { name: 'kind', widget: 'string' },
+            { name: 'category', widget: 'string', condition: { field: 'kind', eq: 'post' } },
+          ],
+        },
+      ]),
+    });
+
+    const values = { title: 'Hello', category: 'news' };
+    const shown = createDraft({ values: { ...values, kind: 'post' } });
+    const hidden = createDraft({ values: { ...values, kind: 'page' } });
+
+    expect(getDraftSitePath(shown, '_default')).toBe('news/hello');
+    expect(getDraftSitePath(hidden, '_default')).not.toContain('news');
+  });
+
   test('returns an empty string without the `preview_path` option', () => {
     expect(getDraftSitePath(createDraft({ collectionName: 'notes' }), '_default')).toBe('');
   });

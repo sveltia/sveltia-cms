@@ -269,6 +269,41 @@ describe('EntryPreview', () => {
     await expect.poll(() => getBody()?.querySelector('article')?.textContent).toContain('World');
   });
 
+  test('leaves out the values of hidden fields in a custom preview template', async () => {
+    /**
+     * A preview template writing the body as is.
+     * @param {any} props Props.
+     * @returns {any} React element.
+     */
+    const Template = ({ entry }) =>
+      createElement('article', null, `Body: ${entry.getIn(['data', 'body']) ?? 'none'}`);
+
+    customPreviewTemplateRegistry.set('posts', Template);
+
+    const draft = createMockDraft({
+      fields: [fields[0], { ...fields[1], condition: { field: 'title', eq: 'Shown' } }],
+      values: { _default: { title: 'Hello', body: 'World' } },
+    });
+
+    const { container } = await renderWithDraft(EntryPreview, {
+      draft,
+      props: { locale: '_default' },
+    });
+
+    /**
+     * Get the text of the frame.
+     * @returns {string | null | undefined} Text.
+     */
+    const getText = () =>
+      /** @type {HTMLIFrameElement | null} */ (
+        container.querySelector('iframe.preview')
+      )?.contentDocument?.body.querySelector('article')?.textContent;
+
+    await expect.poll(getText).toBe('Body: none');
+    draft.currentValues._default.title = 'Shown';
+    await expect.poll(getText).toBe('Body: World');
+  });
+
   test('renders a custom preview template calling `widgetFor()` with an unknown field', async () => {
     /**
      * A template asking for a field that isn’t configured, which gets `null` as in Netlify/Decap
@@ -346,6 +381,66 @@ describe('EntryPreview', () => {
     await expect.poll(() => getBody()?.querySelector('h1')?.textContent).toBe('Hi');
     await expect.poll(() => getBodyPreview()?.textContent).toContain('Everyone');
     expect(getBodyPreview()).toBe(bodyPreview);
+  });
+
+  test('lets a custom preview template change a value with `setValue()`', async () => {
+    const postMessage = vi.spyOn(window, 'postMessage');
+
+    /**
+     * A template with a button changing the body.
+     * @param {any} props Props.
+     * @returns {any} React element.
+     */
+    const Template = ({ entry, setValue }) => {
+      /**
+       * Change the body.
+       */
+      const onClick = () => {
+        setValue('body', 'Changed');
+      };
+
+      return createElement(
+        'article',
+        { 'data-key-path': 'body' },
+        createElement('p', null, entry.getIn(['data', 'body'])),
+        createElement('button', { type: 'button', onClick }, 'Change'),
+      );
+    };
+
+    customPreviewTemplateRegistry.set('posts', Template);
+
+    const draft = createMockDraft({
+      fields,
+      values: { _default: { title: 'Hello', body: 'World' } },
+    });
+
+    const { container } = await renderWithDraft(EntryPreview, {
+      draft,
+      props: { locale: '_default' },
+    });
+
+    /**
+     * Get an element in the frame.
+     * @param {string} selector Selector.
+     * @returns {HTMLElement | null | undefined} Element.
+     */
+    const query = (selector) =>
+      /** @type {HTMLIFrameElement | null} */ (
+        container.querySelector('iframe.preview')
+      )?.contentDocument?.body.querySelector(selector);
+
+    try {
+      await expect.poll(() => query('p')?.textContent).toBe('World');
+      query('button')?.click();
+      await expect.poll(() => query('p')?.textContent).toBe('Changed');
+      expect(draft.currentValues._default.body).toBe('Changed');
+      // A button doesn’t move the focus to the Edit Pane, unlike the rest of the preview
+      expect(postMessage).not.toHaveBeenCalled();
+      query('p')?.click();
+      await expect.poll(() => postMessage.mock.calls.length).toBe(1);
+    } finally {
+      postMessage.mockRestore();
+    }
   });
 
   test('renders nothing without a draft', async () => {

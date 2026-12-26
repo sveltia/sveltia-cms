@@ -1,10 +1,7 @@
+import { createMediaSourceResolver } from '$lib/services/assets/reference-source';
 import { getAssetReferenceTarget } from '$lib/services/assets/reference-target';
-import {
-  createMediaSourceResolver,
-  getAssetReferences,
-  getComparableAssetURL,
-  matchAssetURL,
-} from '$lib/services/assets/references';
+import { getComparableAssetURL, matchAssetURL } from '$lib/services/assets/reference-url';
+import { getAssetReferences } from '$lib/services/assets/references';
 import { allAssets } from '$lib/services/assets/state';
 import { cmsConfig } from '$lib/services/config';
 import { allEntries } from '$lib/services/contents';
@@ -19,15 +16,7 @@ import { isFieldMultiple } from '$lib/services/contents/entry/fields';
 import { ITEM_INDEX_SUFFIX_REGEX } from '$lib/services/contents/entry/key-paths';
 import { MEDIA_FIELD_TYPES } from '$lib/services/contents/fields';
 import { getValueFormat } from '$lib/services/contents/fields/rich-text';
-import { LINKED_IMAGE_REGEX } from '$lib/services/contents/fields/rich-text/constants';
-import {
-  MARKDOWN_MEDIA_REGEX,
-  parseMediaSource,
-  rewriteMediaStartTag,
-  updateMediaElementURLs,
-} from '$lib/services/contents/fields/rich-text/previews/media-sources';
-import { getMediaElements } from '$lib/services/contents/fields/rich-text/previews/media-urls';
-import { parseHTMLFragment, updateStartTag } from '$lib/services/utils/html';
+import { removeRichTextMedia } from '$lib/services/contents/fields/rich-text/previews/media-removal';
 
 /**
  * @import {
@@ -47,7 +36,7 @@ import { parseHTMLFragment, updateStartTag } from '$lib/services/utils/html';
  * RichTextField,
  * RichTextValueFormat,
  * } from '$lib/types/public';
- * @import { AssetReferenceTarget } from '$lib/services/assets/references';
+ * @import { AssetReferenceTarget } from '$lib/services/assets/reference-matcher';
  * @import { MediaSource } from '$lib/services/contents/fields/rich-text/previews/media-sources';
  */
 
@@ -82,218 +71,6 @@ export const getReferenceTargets = (assets) => {
 
   return targets;
 };
-
-/**
- * Cut a piece of markup out of a Markdown string. Markup on a line of its own — an image in a
- * paragraph of its own, typically — takes the line with it, along with one of the blank lines
- * around it, so no empty paragraph is left behind. Nothing else is touched: the rest of the text,
- * including any blank lines in a code block, is the author’s.
- * @param {string} text Markdown.
- * @param {number} index Position of the markup.
- * @param {number} length Length of the markup.
- * @returns {string} Markdown without the markup.
- */
-const cutMarkup = (text, index, length) => {
-  const end = index + length;
-  const lineStart = text.lastIndexOf('\n', index - 1) + 1;
-  const nextBreak = text.indexOf('\n', end);
-  const lineEnd = nextBreak === -1 ? text.length : nextBreak;
-
-  if (text.slice(lineStart, index).trim() || text.slice(end, lineEnd).trim()) {
-    // The markup shares its line with something else
-    return text.slice(0, index) + text.slice(end);
-  }
-
-  const before = text.slice(0, lineStart);
-  // Everything from the line break ending the line, if any
-  const after = text.slice(lineEnd);
-  // A blank line on each side — or the start or end of the text — means one of the blank lines
-  // would be in excess once the line is gone
-  const blankBefore = !before || /\n[ \t]*\n$/.test(before);
-  const blankAfter = !after || /^\n[ \t]*\n/.test(after);
-
-  if (blankBefore && blankAfter) {
-    return after
-      ? // The line’s own break and the blank line after it
-        before + after.replace(/^\n[ \t]*\n/, '')
-      : // The blank line before the last line
-        before.replace(/\n[ \t]*\n$/, '\n');
-  }
-
-  // The line’s own break goes, unless the line has none, in which case the preceding one does
-  return after ? before + after.slice(1) : before.replace(/\n$/, '');
-};
-
-/**
- * Elements that are removed along with the media element they hold, once nothing else is left in
- * them, so no empty paragraph, figure or link is left behind.
- */
-const MEDIA_WRAPPER_TAG_NAMES = ['a', 'div', 'figure', 'p', 'picture', 'span'];
-
-/**
- * Check if a media element has nothing left to display once its URLs pointing at the deleted assets
- * have been removed: an image or a `<source>` without a `src` or `srcset`, or a video or audio
- * without a `src` or a `<source>`. A video keeps playing without its `poster`.
- * @param {Element} element Media element.
- * @returns {boolean} Result.
- */
-const isMediaElementEmpty = (element) =>
-  ['img', 'source'].includes(element.localName)
-    ? !element.hasAttribute('src') && !element.hasAttribute('srcset')
-    : !element.hasAttribute('src') && !element.querySelector(':scope > source');
-
-/**
- * Remove a media element left with nothing to display from the parsed HTML, along with any wrapper
- * left empty. An image in a `<picture>` takes the picture with it, as its `<source>` elements
- * display nothing without one.
- * @param {Element} element Media element.
- */
-const removeMediaElement = (element) => {
-  /** @type {Element | null} */
-  let target = element;
-
-  if (element.localName === 'img' && element.parentElement?.localName === 'picture') {
-    target = element.parentElement;
-  }
-
-  for (;;) {
-    const parent = /** @type {Element | null} */ (target.parentElement);
-
-    target.remove();
-
-    if (
-      !parent ||
-      !MEDIA_WRAPPER_TAG_NAMES.includes(parent.localName) ||
-      parent.childElementCount ||
-      /** @type {string} */ (parent.textContent).trim()
-    ) {
-      break;
-    }
-
-    target = parent;
-  }
-};
-
-/**
- * Remove the media pointing at the deleted assets from an HTML string. A URL pointing at a deleted
- * asset is removed from its element, e.g. a `srcset` candidate or a video `poster`, and an element
- * left with nothing to display goes, along with any wrapper left empty.
- * @param {string} value HTML.
- * @param {(source: MediaSource) => boolean} isStale Function checking whether a URL, as parsed by
- * `parseMediaSource()`, points at a deleted asset.
- * @returns {string} HTML without the media, or the original one if nothing is removed.
- */
-const removeHTMLMedia = (value, isStale) => {
-  const template = parseHTMLFragment(value);
-  const elements = getMediaElements(template);
-
-  const affected = new Set(
-    elements.filter((element) =>
-      updateMediaElementURLs(element, (_src, source) => (isStale(source) ? null : undefined)),
-    ),
-  );
-
-  if (!affected.size) {
-    return value;
-  }
-
-  // A `<source>` comes after its video or audio, so go backwards to have it removed first, then
-  // see if the video or audio has anything left. An element that had nothing to display in the
-  // first place is the author’s, and left as is
-  elements.reverse().forEach((element) => {
-    if (!affected.has(element) || !isMediaElementEmpty(element)) {
-      return;
-    }
-
-    const { parentElement: parent } = element;
-
-    if (element.localName === 'source' && parent && ['audio', 'video'].includes(parent.localName)) {
-      affected.add(parent);
-    }
-
-    removeMediaElement(element);
-  });
-
-  return template.innerHTML;
-};
-
-/**
- * Sticky version of `LINKED_IMAGE_REGEX`, to tell whether a Markdown image is the content of a
- * link.
- */
-const STICKY_LINKED_IMAGE_REGEX = new RegExp(LINKED_IMAGE_REGEX.source, 'y');
-
-/**
- * Get the length of the linked image starting right before the given Markdown image, e.g.
- * `[![a](a.png)](a.png)`, if the image is the content of a link.
- * @param {string} value Markdown.
- * @param {number} index Position of the image.
- * @param {string} markup Image.
- * @returns {number | undefined} Length of the linked image, if any.
- */
-const getLinkedImageLength = (value, index, markup) => {
-  if (value[index - 1] !== '[') {
-    return undefined;
-  }
-
-  STICKY_LINKED_IMAGE_REGEX.lastIndex = index - 1;
-
-  const [linkedImage] = STICKY_LINKED_IMAGE_REGEX.exec(value) ?? [];
-
-  return linkedImage?.startsWith(`[${markup}](`) ? linkedImage.length : undefined;
-};
-
-/**
- * Remove the media pointing at the deleted assets from a Markdown string: a Markdown image is cut
- * out, along with the link it’s the content of, if any, as the link has nothing left to display,
- * and so is an image or a `<source>` written as raw HTML once it has nothing left to display.
- * The start tag of a video or audio written as raw HTML only loses its URLs pointing at the deleted
- * assets, as its content and end tag aren’t matched along with it.
- * @param {string} value Markdown.
- * @param {(source: MediaSource) => boolean} isStale Function checking whether a URL, as parsed by
- * `parseMediaSource()`, points at a deleted asset.
- * @returns {string} Markdown without the media.
- */
-const removeMarkdownMedia = (value, isStale) =>
-  // Cut from the end, so the positions of the earlier matches stay valid
-  [...value.matchAll(MARKDOWN_MEDIA_REGEX)].reduceRight((text, match) => {
-    const { index, 0: markup, groups: { src = '', tag = undefined } = {} } = match;
-
-    if (tag === undefined) {
-      if (!isStale(parseMediaSource(src, 'markdown'))) {
-        return text;
-      }
-
-      const linkedImageLength = getLinkedImageLength(value, index, markup);
-
-      return linkedImageLength === undefined
-        ? cutMarkup(text, index, markup.length)
-        : cutMarkup(text, index - 1, linkedImageLength);
-    }
-
-    const element = rewriteMediaStartTag({
-      value,
-      tag,
-      index,
-      /**
-       * Remove a URL pointing at a deleted asset.
-       * @param {string} _url URL.
-       * @param {MediaSource} source URL, as parsed by `parseMediaSource()`.
-       * @returns {null | undefined} `null` to remove the URL, or `undefined` to leave it as is.
-       */
-      callback: (_url, source) => (isStale(source) ? null : undefined),
-    });
-
-    if (!element) {
-      return text;
-    }
-
-    if (['img', 'source'].includes(element.localName) && isMediaElementEmpty(element)) {
-      return cutMarkup(text, index, markup.length);
-    }
-
-    return text.slice(0, index) + updateStartTag(tag, element) + text.slice(index + markup.length);
-  }, value);
 
 /**
  * Remove the media pointing at the deleted assets from a Markdown or RichText field value.
@@ -362,7 +139,7 @@ export const removeEmbeddedMedia = ({
     return path !== undefined && paths.has(path);
   };
 
-  return format === 'html' ? removeHTMLMedia(value, isStale) : removeMarkdownMedia(value, isStale);
+  return removeRichTextMedia({ value, format, isRemovable: isStale });
 };
 
 /**

@@ -1,5 +1,6 @@
 import QRCode from 'qrcode';
 
+import { pickMagicLinkPrefs } from '../../../src/lib/services/user/magic-link.js';
 import { expect, GITHUB_CONFIG, serveSite, test } from '../../fixtures/test.js';
 
 import { getBottomNavigation, PHONE } from './helpers.js';
@@ -81,7 +82,8 @@ const openPhone = async ({ browser, github, baseURL }) => {
 
 /**
  * Show the QR code to sign in on a phone, from the account menu, and check it encodes the link
- * the CMS is expected to make: the page URL with the user’s token and preferences.
+ * the CMS is expected to make: the page URL with the user’s token and the preferences a link
+ * carries.
  * @param {Page} page Page.
  * @param {MockGitHub} github GitHub mock.
  * @returns {Promise<string>} Link.
@@ -99,8 +101,12 @@ const getSignInLink = async (page, github) => {
     /** @type {string} */ (await page.evaluate(() => localStorage.getItem('sveltia-cms.prefs'))),
   );
 
-  // Encoded like `encodeMagicLinkData()` does: URL-safe Base64 without padding
-  const data = Buffer.from(JSON.stringify({ token: github.token, prefs })).toString('base64url');
+  // Only the preferences a link may carry are put in it, in the order of the allow-list. Encoded
+  // like `encodeMagicLinkData()` does: URL-safe Base64 without padding
+  const data = Buffer.from(
+    JSON.stringify({ token: github.token, prefs: pickMagicLinkPrefs(prefs) }),
+  ).toString('base64url');
+
   const link = `${SITE_ORIGIN}/admin/#/signin/${data}`;
   const { modules } = QRCode.create(link);
 

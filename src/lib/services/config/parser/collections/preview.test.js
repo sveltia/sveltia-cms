@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { checkPreviewPath } from '$lib/services/config/parser/collections/preview';
+import {
+  checkPathOptions,
+  checkPreviewPath,
+} from '$lib/services/config/parser/collections/preview';
 import { addMessage } from '$lib/services/config/parser/utils/validator';
 
 vi.mock('$lib/services/config/parser/utils/validator');
@@ -51,6 +54,32 @@ describe('checkPreviewPath', () => {
   test('says nothing when a DateTime field is there to fill the tags in', () => {
     check();
     expect(addMessage).not.toHaveBeenCalled();
+  });
+
+  test('names the messages after the `link_path` option', () => {
+    check({
+      option: 'link_path',
+      pathTemplate: '/{{year}}/{{fields.nope}}',
+      fields: withoutDateField,
+    });
+
+    expect(addMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ strKey: 'link_path_no_date_field' }),
+    );
+    expect(addMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ strKey: 'link_path_field_not_found' }),
+    );
+
+    vi.resetAllMocks();
+    check({
+      option: 'link_path',
+      dateFieldName: 'missing',
+      pathTemplate: '/{{year}}',
+    });
+
+    expect(addMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ strKey: 'link_path_date_field_not_found' }),
+    );
   });
 
   test('says nothing without a preview path', () => {
@@ -173,5 +202,30 @@ describe('checkPreviewPath', () => {
       check({ pathTemplate: 'blog/{{slug}}', fields: withoutDateField });
       expect(addMessage).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('checkPathOptions', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  test('checks both options', () => {
+    checkPathOptions(
+      /** @type {any} */ ({
+        previewPath: '/{{year}}',
+        linkPath: '/{{year}}',
+        fields: withoutDateField,
+        context,
+        collectors,
+      }),
+    );
+
+    expect(addMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ strKey: 'preview_path_no_date_field' }),
+    );
+    expect(addMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ strKey: 'link_path_no_date_field' }),
+    );
   });
 });

@@ -1,9 +1,11 @@
+import { getAncestorKeyPaths, hasKeyPath } from '$lib/services/contents/entry/key-paths';
 import {
   getKeyValueField,
   getPairsFromContent,
   PAIR_KEY_PATH_REGEX,
   setPairs,
 } from '$lib/services/contents/fields/key-value/pairs';
+import { isUnsetOptionEnabled } from '$lib/services/contents/fields/unset';
 
 /**
  * @import { GetFieldArgs, InternalLocaleCode, LocaleContentMap } from '$lib/types/private';
@@ -53,7 +55,13 @@ export const syncDuplicateKeys = ({ valueStore, defaultLocale, keyPath }) => {
   const defaultPairs = getPairsFromContent(valueStore[defaultLocale] ?? {}, keyPath);
 
   Object.entries(valueStore).forEach(([locale, content]) => {
-    if (locale === defaultLocale) {
+    if (
+      locale === defaultLocale ||
+      // With the `unset_optional_fields` output option, an object the locale has left unset isn’t
+      // added for the keys
+      (isUnsetOptionEnabled() &&
+        !getAncestorKeyPaths(keyPath).every((path) => hasKeyPath(content, path)))
+    ) {
       return;
     }
 

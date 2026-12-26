@@ -144,6 +144,7 @@ describe('Git deployment selection', () => {
         state: 'ready',
         url: 'https://example.com',
         context: 'netlify/site/deploy-preview',
+        recognized: true,
         checkedTime: expect.any(Number),
       });
     });
@@ -267,6 +268,137 @@ describe('Git deployment selection', () => {
       expect(result.url).toBe('https://acme.example.com');
     });
 
+    test.each([
+      ['netlify/site', 'status', true],
+      ['lint', 'deployment', true],
+      ['lint', 'status', false],
+      ['test', 'check', false],
+    ])('tells whether %s (%s) is named like a deployment', (name, source, recognized) => {
+      const candidate = createCandidate({ name, source: /** @type {any} */ (source) });
+
+      expect(pickDeployment([candidate], { kind: 'production' }).recognized).toBe(recognized);
+    });
+
+    test('takes a candidate matching the configured context at its word', () => {
+      cmsConfig.current = /** @type {any} */ ({ backend: { preview_context: 'lint' } });
+
+      const candidate = createCandidate({ name: 'lint' });
+
+      expect(pickDeployment([candidate], { kind: 'production' }).recognized).toBe(true);
+    });
+
+    test('tells whether another production deployment is still running', () => {
+      const staging = createCandidate({ name: 'staging', source: 'deployment' });
+
+      const production = createCandidate({
+        name: 'production',
+        source: 'deployment',
+        state: 'pending',
+        url: undefined,
+      });
+
+      const lint = createCandidate({ name: 'lint', source: 'check', state: 'pending' });
+
+      expect(pickDeployment([staging, production], { kind: 'production' })).toMatchObject({
+        state: 'ready',
+        othersPending: true,
+      });
+      // Neither an unrelated job nor another deployment of a pull request matters
+      expect(pickDeployment([staging, lint], { kind: 'production' })).not.toHaveProperty(
+        'othersPending',
+      );
+      expect(pickDeployment([staging, production], { kind: 'preview' })).not.toHaveProperty(
+        'othersPending',
+      );
+    });
+
+    test('tells whether the production deployment failed while another one succeeded', () => {
+      const staging = createCandidate({ name: 'staging', source: 'deployment' });
+
+      const failed = createCandidate({
+        name: 'production',
+        source: 'deployment',
+        state: 'error',
+        url: undefined,
+      });
+
+      const retried = createCandidate({ name: 'production', source: 'deployment' });
+      const unrelated = createCandidate({ name: 'product-tests', source: 'check', state: 'error' });
+
+      expect(pickDeployment([staging, failed], { kind: 'production' })).toMatchObject({
+        state: 'ready',
+        productionFailed: true,
+      });
+
+      [
+        pickDeployment([staging, failed, retried], { kind: 'production' }),
+        pickDeployment([staging, unrelated], { kind: 'production' }),
+        pickDeployment([staging, failed], { kind: 'preview' }),
+      ].forEach((result) => {
+        expect(result).not.toHaveProperty('productionFailed');
+      });
+    });
+
+    test('goes by the last run of each deployment', () => {
+      const staging = createCandidate({ name: 'staging', source: 'deployment' });
+      const production = { name: 'production', source: 'deployment', url: undefined };
+      const failed = createCandidate(/** @type {any} */ ({ ...production, state: 'error' }));
+      const pending = createCandidate(/** @type {any} */ ({ ...production, state: 'pending' }));
+      const succeeded = createCandidate(/** @type {any} */ (production));
+      const args = /** @type {const} */ ({ kind: 'production' });
+
+      [failed, pending].forEach((earlier) => {
+        const result = pickDeployment([staging, earlier, succeeded], args);
+
+        expect(result.state).toBe('ready');
+        expect(result).not.toHaveProperty('productionFailed');
+        expect(result).not.toHaveProperty('othersPending');
+      });
+
+      expect(pickDeployment([staging, succeeded, failed], args).productionFailed).toBe(true);
+      expect(pickDeployment([staging, failed, pending], args).othersPending).toBe(true);
+    });
+
+    test('tells a deployment waiting for approval from one still running', () => {
+      const args = /** @type {const} */ ({ kind: 'production' });
+      const pending = { source: 'deployment', url: undefined, state: 'pending' };
+      const staging = createCandidate({ name: 'staging', source: 'deployment' });
+      const production = createCandidate({ name: 'production', source: 'deployment' });
+      const running = createCandidate(/** @type {any} */ ({ ...pending, name: 'docs' }));
+
+      const waiting = createCandidate(
+        /** @type {any} */ ({ ...pending, name: 'production', waiting: true }),
+      );
+
+      const other = createCandidate(
+        /** @type {any} */ ({ ...pending, name: 'storybook', waiting: true }),
+      );
+
+      // The production site is up to date, whatever becomes of the other deployment
+      const done = pickDeployment([production, other], args);
+
+      expect(done.state).toBe('ready');
+      expect(done).not.toHaveProperty('othersPending');
+      expect(done).not.toHaveProperty('productionWaiting');
+
+      const held = pickDeployment([staging, waiting], args);
+
+      expect(held).toMatchObject({ state: 'ready', productionWaiting: true });
+      expect(held).not.toHaveProperty('othersPending');
+
+      expect(pickDeployment([waiting], args)).toMatchObject({
+        state: 'pending',
+        productionWaiting: true,
+      });
+      expect(pickDeployment([running, waiting], args)).toMatchObject({
+        state: 'pending',
+        othersPending: true,
+      });
+      expect(pickDeployment([staging, waiting], { kind: 'preview' })).not.toHaveProperty(
+        'productionWaiting',
+      );
+    });
+
     test('keeps a pending candidate without a URL', () => {
       const result = pickDeployment(
         [createCandidate({ name: 'netlify/site', url: undefined, state: 'pending' })],
@@ -277,6 +409,7 @@ describe('Git deployment selection', () => {
         state: 'pending',
         url: undefined,
         context: 'netlify/site',
+        recognized: true,
         checkedTime: expect.any(Number),
       });
     });
@@ -475,6 +608,190 @@ describe('Git deployment selection', () => {
         );
 
         expect(result.url).toBe('https://status.example.com');
+      });
+    });
+
+    describe('with preview_url_formatter configured', () => {
+      const selfURL = 'https://gitlab.com/group/project';
+      const buildURL = 'https://xxxx.com/user/site/gxb6qir7j';
+      const siteURL = 'https://site-gxb6qir7j.xxxx.app';
+
+      const formatter = {
+        pattern: '^https://xxxx\\.com/[^/]+/([^/]+)/(\\w+)$',
+        replacement: 'https://$1-$2.xxxx.app',
+      };
+
+      /**
+       * Configure the backend.
+       * @param {any} [option] `preview_url_formatter` option value.
+       * @param {Record<string, any>} [others] Other backend options.
+       */
+      const configure = (option = formatter, others = {}) => {
+        cmsConfig.current = /** @type {any} */ ({
+          backend: { name: 'github', preview_url_formatter: option, ...others },
+        });
+      };
+
+      /**
+       * Pick the URL of a single candidate.
+       * @param {Partial<DeployCandidate>} [overrides] Candidate properties.
+       * @param {'production' | 'preview'} [kind] Kind of deployment.
+       * @returns {string | undefined} URL.
+       */
+      const pickURL = (overrides = {}, kind = 'preview') =>
+        pickDeployment([createCandidate({ url: buildURL, ...overrides })], { kind, selfURL }).url;
+
+      beforeEach(() => {
+        configure();
+      });
+
+      test('rewrites a matching URL', () => {
+        expect(pickURL()).toBe(siteURL);
+      });
+
+      test('applies to a production deployment too', () => {
+        expect(pickURL({}, 'production')).toBe(siteURL);
+      });
+
+      test('supports named groups', () => {
+        configure({
+          pattern: '^https://xxxx\\.com/[^/]+/(?<site>[^/]+)/(?<id>\\w+)$',
+          replacement: 'https://$<site>-$<id>.xxxx.app/',
+        });
+
+        expect(pickURL()).toBe(siteURL);
+      });
+
+      test('accepts a RegExp, ignoring its stateful flags', () => {
+        configure({
+          pattern: /^https:\/\/xxxx\.com\/user\/site\/(\w+)$/gy,
+          replacement: `${siteURL}`,
+        });
+
+        const result = pickDeployment(
+          [
+            createCandidate({ name: 'deploy a', url: buildURL }),
+            createCandidate({ name: 'deploy b', url: buildURL }),
+          ],
+          { kind: 'preview', selfURL },
+        );
+
+        expect(result.context).toBe('deploy b');
+        expect(result.url).toBe(siteURL);
+      });
+
+      test('leaves a URL that doesn’t match as it is', () => {
+        expect(pickURL({ url: 'https://other.example.com' })).toBe('https://other.example.com');
+      });
+
+      test('leaves the URL as it is when unset', () => {
+        cmsConfig.current = /** @type {any} */ ({ backend: { name: 'github' } });
+
+        expect(pickURL()).toBe(buildURL);
+      });
+
+      test('offers no URL for a pending build', () => {
+        expect(pickURL({ state: 'pending' })).toBeUndefined();
+      });
+
+      test.each([null, undefined, ''])('copes with a candidate URL of %o', (url) => {
+        // A pattern matching anything mustn’t turn a missing URL into a link
+        configure({ pattern: '.*', replacement: siteURL });
+
+        expect(pickURL({ url })).toBeUndefined();
+      });
+
+      test.each(['http://$1-$2.xxxx.app', '$2', ''])(
+        'drops the unusable result of the replacement %o',
+        (replacement) => {
+          configure({ ...formatter, replacement });
+
+          expect(pickURL()).toBeUndefined();
+        },
+      );
+
+      test.each([
+        { pattern: '(', replacement: siteURL },
+        { pattern: 42, replacement: siteURL },
+        { pattern: '', replacement: siteURL },
+        { pattern: '.*' },
+        { pattern: '.*', replacement: 42 },
+        { replacement: siteURL },
+        'https://xxxx.app',
+        42,
+        null,
+      ])('ignores the unusable option %o', (option) => {
+        configure(option);
+
+        expect(pickURL()).toBe(buildURL);
+      });
+
+      test('rewrites a URL on the Git service', () => {
+        configure({
+          pattern: '^https://gitlab\\.com/group/project/-/jobs/(\\d+)$',
+          replacement: 'https://job-$1.example.com',
+        });
+
+        expect(pickURL({ url: `${selfURL}/-/jobs/12` })).toBe('https://job-12.example.com');
+      });
+
+      test('drops a rewritten URL still on the Git service', () => {
+        configure({ ...formatter, replacement: 'https://gitlab.com/$1/$2' });
+
+        expect(pickURL()).toBeUndefined();
+      });
+
+      test('rewrites the URL of a check run not named like a deployment', () => {
+        const result = pickDeployment([createCandidate({ url: buildURL, source: 'check' })], {
+          kind: 'preview',
+          selfURL,
+        });
+
+        expect(result.url).toBe(siteURL);
+        expect(result.recognized).toBe(true);
+      });
+
+      test.each(/** @type {const} */ (['ready', 'pending']))(
+        'prefers a %s build with a matching URL to an unrelated job',
+        (state) => {
+          const result = pickDeployment(
+            [
+              createCandidate({ name: 'xxxx/site', url: buildURL, state }),
+              createCandidate({ name: 'ci/test', url: 'https://ci.example.com/jobs/1' }),
+            ],
+            { kind: 'preview', selfURL },
+          );
+
+          expect(result).toMatchObject({ context: 'xxxx/site', state, recognized: true });
+          expect(result.url).toBe(state === 'ready' ? siteURL : undefined);
+        },
+      );
+
+      test('rewrites the build page URL of a check run, reported apart from the site URL', () => {
+        const check = /** @type {const} */ ({ source: 'check', buildURL });
+
+        expect(pickURL({ ...check, url: undefined })).toBe(siteURL);
+        expect(pickURL({ ...check, url: 'https://other.example.com' })).toBe(siteURL);
+
+        // The build page itself is never offered
+        configure({ ...formatter, pattern: '^https://unrelated' });
+
+        expect(pickURL({ ...check, url: undefined })).toBeUndefined();
+      });
+
+      test('works together with preview_context', () => {
+        configure(formatter, { preview_context: 'hosting' });
+
+        const result = pickDeployment(
+          [
+            createCandidate({ name: 'hosting', url: buildURL }),
+            createCandidate({ name: 'deploy', url: 'https://other.example.com' }),
+          ],
+          { kind: 'preview', selfURL },
+        );
+
+        expect(result.context).toBe('hosting');
+        expect(result.url).toBe(siteURL);
       });
     });
 
@@ -695,6 +1012,78 @@ describe('resolveDeployments()', () => {
 
     expect(result.abc.url).toBeUndefined();
   });
+
+  describe('a commit being deployed again', () => {
+    /**
+     * Look the commit up with the given candidates.
+     * @param {DeployCandidate[]} candidates Candidates.
+     * @param {Partial<import('$lib/types/private').DeployTarget>} [target] Target properties.
+     * @returns {Promise<import('$lib/types/private').DeployStatus>} Result.
+     */
+    const lookUp = async (candidates, target = {}) => {
+      const result = await resolveDeployments(
+        [{ sha: 'abc', branch: 'main', kind: 'production', ...target }],
+        {
+          collect: vi.fn(async (shas, candidateMap) => {
+            candidateMap.abc.push(...candidates);
+          }),
+        },
+      );
+
+      return result.abc;
+    };
+
+    const oldFailure = createCandidate({ name: 'deploy', state: 'error', id: 'check:1' });
+    const oldSuccess = createCandidate({ name: 'deploy', state: 'ready', id: 'check:2' });
+    const newRun = createCandidate({ name: 'deploy', state: 'pending', id: 'check:3' });
+
+    test('doesn’t let an old failure mask the new run', async () => {
+      await expect(
+        lookUp([oldFailure, newRun], { ignoredIds: ['check:1'] }),
+      ).resolves.toMatchObject({ state: 'pending', finishedIds: ['check:1'] });
+    });
+
+    test('doesn’t take an old success for the new run', async () => {
+      await expect(lookUp([oldSuccess], { ignoredIds: ['check:2'] })).resolves.toEqual({
+        state: 'unknown',
+        checkedTime: expect.any(Number),
+        finishedIds: ['check:2'],
+      });
+    });
+
+    test('counts an ignored candidate that has been started again', async () => {
+      const restarted = createCandidate({ name: 'deploy', state: 'pending', id: 'check:1' });
+
+      await expect(lookUp([restarted], { ignoredIds: ['check:1'] })).resolves.toMatchObject({
+        state: 'pending',
+        restartedIds: ['check:1'],
+      });
+    });
+
+    test('never ignores a candidate without an ID', async () => {
+      const candidate = createCandidate({ name: 'deploy' });
+
+      await expect(lookUp([candidate], { ignoredIds: ['check:1'] })).resolves.toMatchObject({
+        state: 'ready',
+      });
+    });
+
+    test('lists every finished candidate, but not one still running', async () => {
+      const result = await lookUp([oldFailure, oldSuccess, newRun, createCandidate()]);
+
+      expect(result.finishedIds).toEqual(['check:1', 'check:2']);
+    });
+
+    test('omits the list when nothing has finished', async () => {
+      await expect(lookUp([newRun])).resolves.not.toHaveProperty('finishedIds');
+    });
+
+    test('lists nothing for a preview', async () => {
+      await expect(lookUp([oldSuccess], { kind: 'preview' })).resolves.not.toHaveProperty(
+        'finishedIds',
+      );
+    });
+  });
 });
 
 describe('collectSafely()', () => {
@@ -745,5 +1134,20 @@ describe('addCandidates()', () => {
     );
 
     expect(list).toEqual([]);
+  });
+
+  test('keeps the ID of an item, prefixed with its source', () => {
+    /** @type {DeployCandidate[]} */
+    const list = [];
+
+    addCandidates(
+      list,
+      [{ id: 12 }, { id: 'CR_1' }, { id: null }, {}],
+      () => 'ready',
+      () => ({ name: 'deploy', source: 'check' }),
+    );
+
+    expect(list.map(({ id }) => id)).toEqual(['check:12', 'check:CR_1', undefined, undefined]);
+    expect(list[2]).not.toHaveProperty('id');
   });
 });

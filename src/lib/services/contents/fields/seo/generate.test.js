@@ -39,6 +39,29 @@ describe('getSeoGenerationSource()', () => {
     ).toEqual({ title: 'Hello', body: 'World' });
   });
 
+  test('never takes a body hidden by its condition', () => {
+    const fields = [
+      { name: 'title' },
+      { name: 'type' },
+      { name: 'body', widget: 'markdown', condition: { field: 'type', eq: 'article' } },
+    ];
+
+    const values = { title: 'Hello', body: 'World' };
+
+    expect(
+      getSeoGenerationSource({
+        draft: createDraft({ ...values, type: 'link' }, { fields }),
+        locale: 'en',
+      }),
+    ).toBeUndefined();
+    expect(
+      getSeoGenerationSource({
+        draft: createDraft({ ...values, type: 'article' }, { fields }),
+        locale: 'en',
+      }),
+    ).toEqual({ title: 'Hello', body: 'World' });
+  });
+
   test('takes the title from the identifier field', () => {
     const draft = createDraft(
       { name: 'Hi', title: 'Other', body: 'World' },

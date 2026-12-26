@@ -1,5 +1,5 @@
 /**
- * @import { RemovedListItem } from '$lib/types/private';
+ * @import { FieldGroupSelectionMap, RemovedListItem } from '$lib/types/private';
  * @import { FieldKeyPath } from '$lib/types/public';
  */
 
@@ -57,6 +57,25 @@ export const dropRestoredItem = (removedItems, id) => {
 };
 
 /**
+ * Get the entries of a flattened map that belong to a list item, with the key path of the item
+ * taken off the keys.
+ * @template T
+ * @param {Record<string, T>} map Map keyed by key path, e.g. the expander states.
+ * @param {FieldKeyPath} keyPath Key path of the List field.
+ * @param {number} index Item index.
+ * @param {RegExp} suffixRegex Regular expression matching what follows the key path of the item in
+ * the keys to be included.
+ * @returns {[suffix: string, value: T][]} Suffixes and values.
+ */
+const getItemEntries = (map, keyPath, index, suffixRegex) => {
+  const prefix = `${keyPath}.${index}`;
+
+  return Object.entries(map)
+    .filter(([key]) => key.startsWith(prefix) && suffixRegex.test(key.slice(prefix.length)))
+    .map(([key, value]) => [key.slice(prefix.length), value]);
+};
+
+/**
  * Get the expander states of the objects and lists nested in a list item, so they can be put back
  * once the item is restored. The item’s own state is restored along with its value.
  * @param {Record<string, boolean>} states Flattened expander states.
@@ -65,10 +84,21 @@ export const dropRestoredItem = (removedItems, id) => {
  * @returns {[suffix: string, state: boolean][]} Key path suffixes after the item’s own key path,
  * e.g. `.details#` or `.books.0`, and states.
  */
-export const getNestedExpanderStates = (states, keyPath, index) => {
-  const prefix = `${keyPath}.${index}`;
+export const getNestedExpanderStates = (states, keyPath, index) =>
+  getItemEntries(states, keyPath, index, /^[.#]/);
 
-  return Object.entries(states)
-    .filter(([key]) => key.startsWith(prefix) && /^[.#]/.test(key.slice(prefix.length)))
-    .map(([key, state]) => [key.slice(prefix.length), state]);
-};
+/**
+ * Get the selected field groups of a list item and of the objects and lists nested in it, so they
+ * can be put back once the item is restored. Those of rich text editor components are left out, as
+ * a restored component is a new one.
+ * @param {FieldGroupSelectionMap | undefined} selections Selected groups.
+ * @param {FieldKeyPath} keyPath Key path of the List field.
+ * @param {number} index Item index.
+ * @returns {[suffix: string, selection: FieldGroupSelectionMap[string]][]} Key path suffixes after
+ * the item’s own key path, which is empty for the item itself, and selections.
+ */
+export const getItemFieldGroupSelections = (selections, keyPath, index) =>
+  getItemEntries(selections ?? {}, keyPath, index, /^($|\.[^:]*$)/).map(([suffix, selection]) => [
+    suffix,
+    { ...selection },
+  ]);

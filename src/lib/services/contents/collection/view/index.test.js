@@ -6,6 +6,7 @@ import { lockedBranch } from '$lib/services/backends/branch-access';
 import { cmsConfig } from '$lib/services/config/state';
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
 import { getCollectionFilesByEntry } from '$lib/services/contents/collection/files';
+import { nestedFilterPath } from '$lib/services/contents/collection/nested';
 import { filterEntries, parseFilterConfig } from '$lib/services/contents/collection/view/filter';
 import {
   getReorderGroupingConditions,
@@ -15,6 +16,10 @@ import {
 import { currentView, initSettings } from '$lib/services/contents/collection/view/settings';
 import { sortEntries } from '$lib/services/contents/collection/view/sort';
 import { getSortConfig } from '$lib/services/contents/collection/view/sort-keys';
+import {
+  filterEntriesByValues,
+  getValueFilterChoices,
+} from '$lib/services/contents/collection/view/value-filters';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 
 import {
@@ -33,6 +38,7 @@ import {
   reordering,
   setBulkEditMode,
   setReorderMode,
+  valueFilterMenus,
   viewTime,
   viewUsesTime,
 } from '.';
@@ -53,6 +59,8 @@ const {
   _currentView,
   _unpublishedEntries,
   _viewBeforeReorder,
+  _viewOwner,
+  _valueFilterFields,
 } = await vi.hoisted(async () => {
   const { createRawState } = await import('$lib/services/utils/state.svelte');
 
@@ -77,8 +85,18 @@ const {
     _unpublishedEntries: createRawState([]),
     /** @type {{ current: any }} */
     _viewBeforeReorder: { current: undefined },
+    /** @type {{ current: any }} */
+    _viewOwner: { current: undefined },
+    /** @type {{ current: any[] }} */
+    _valueFilterFields: createRawState([]),
   };
 });
+
+vi.mock('$lib/services/contents/collection/view/value-filters', () => ({
+  filterEntriesByValues: vi.fn((entries) => entries),
+  getValueFilterChoices: vi.fn(() => []),
+  valueFilterFields: _valueFilterFields,
+}));
 
 // Mock dependencies
 vi.mock('@sveltia/i18n', () => ({
@@ -154,6 +172,7 @@ vi.mock('$lib/services/contents/collection/view/settings', () => ({
   entryListSettings: _entryListSettings,
   initSettings: vi.fn(),
   viewBeforeReorder: _viewBeforeReorder,
+  viewOwner: _viewOwner,
 }));
 
 // Only the store is mocked; `swapUnpublishedEntries` is a pure helper and is used as is
@@ -184,6 +203,7 @@ describe('collection/view/index', () => {
     await wait();
     _entryListSettings.current = undefined;
     _unpublishedEntries.current = [];
+    _valueFilterFields.current = [];
     await wait();
     reordering.current = false;
     bulkEditing.current = false;
@@ -1167,6 +1187,100 @@ describe('collection/view/index', () => {
     expect(callCount).toBeLessThanOrEqual(groupEntriesCallCount + 1);
   });
 
+  describe('value filters', () => {
+    /** @type {any} */
+    const published = [
+      { id: 'p1', slug: 'one', subPath: 'one', locales: {} },
+      { id: 'p2', slug: 'two', subPath: 'two', locales: {} },
+    ];
+
+    /** @type {any} */
+    const draft = {
+      id: 'draft-new',
+      slug: 'new',
+      subPath: 'new',
+      locales: { _default: { path: 'content/posts/new.md' } },
+      workflow: { collectionName: 'posts', status: 'draft', pullRequest: { branch: 'cms/new' } },
+    };
+
+    beforeEach(async () => {
+      vi.mocked(getEntriesByCollection).mockReturnValue(published);
+      vi.mocked(getCollectionFilesByEntry).mockReturnValue([]);
+      vi.mocked(sortEntries).mockImplementation((entries) => entries);
+      vi.mocked(filterEntries).mockImplementation((entries) => entries);
+      vi.mocked(groupEntries).mockImplementation((entries) => [{ name: '*', entries }]);
+      vi.mocked(filterEntriesByValues).mockImplementation((entries) => entries.slice(0, 1));
+      _allEntries.current = published;
+      await wait();
+      _selectedCollection.current = /** @type {any} */ ({ name: 'posts', _type: 'entry' });
+      _unpublishedEntries.current = [draft];
+      await wait();
+    });
+
+    test('filters the published and unpublished lists against the same entries', () => {
+      const valueFilters = { tags: ['news'] };
+
+      currentView.current = { type: 'list', valueFilters };
+
+      expect(entryGroups.current[0].entries).toEqual([published[0]]);
+      expect(listedUnpublishedEntries.current).toEqual([draft]);
+
+      const { calls } = vi.mocked(filterEntriesByValues).mock;
+
+      expect(calls).toHaveLength(2);
+      calls.forEach((call) => {
+        expect(call[2]).toBe(valueFilters);
+        expect(call[3]).toEqual([...published, draft]);
+      });
+    });
+
+    test('doesn’t filter without value filters', () => {
+      expect(entryGroups.current[0].entries).toEqual(published);
+      expect(listedUnpublishedEntries.current).toEqual([draft]);
+      expect(filterEntriesByValues).not.toHaveBeenCalled();
+    });
+
+    test('lists the menus that have choices, from the unfiltered entries', () => {
+      const tags = { field: 'tags', label: 'Tags', fieldConfig: {} };
+      const empty = { field: 'empty', label: 'Empty', fieldConfig: {} };
+      const choices = [{ key: 'news', value: 'news', label: 'News' }];
+
+      vi.mocked(getValueFilterChoices).mockImplementation(({ valueFilter }) =>
+        valueFilter.field === 'tags' ? choices : [],
+      );
+      currentView.current = { type: 'list', filters: [{ field: 'x', pattern: 'y' }] };
+      _valueFilterFields.current = [tags, empty];
+
+      expect(valueFilterMenus.current).toEqual([{ ...tags, choices }]);
+      expect(vi.mocked(getValueFilterChoices).mock.calls[0][0].entries).toEqual([
+        ...published,
+        draft,
+      ]);
+    });
+
+    test('clears the selection when the value filters change', async () => {
+      _selectedEntries.current = [published[0]];
+      currentView.current = { type: 'list', valueFilters: { tags: ['news'] } };
+      await wait();
+
+      expect(_selectedEntries.current).toEqual([]);
+    });
+
+    test('clears them in reorder mode and restores them on exit', () => {
+      const view = { type: /** @type {const} */ ('list'), valueFilters: { tags: ['news'] } };
+
+      currentView.current = view;
+      setReorderMode(true);
+
+      expect(currentView.current.valueFilters).toBeUndefined();
+      expect(_viewBeforeReorder.current.view).toBe(view);
+
+      setReorderMode(false);
+
+      expect(currentView.current).toBe(view);
+    });
+  });
+
   describe('collectionState', () => {
     test('returns non-entry-collection defaults when no collection is selected', async () => {
       _selectedCollection.current = undefined;
@@ -2147,6 +2261,104 @@ describe('collection/view/index', () => {
 
     expect(_viewBeforeReorder.current).toBeUndefined();
     expect(currentView.current).toBe(view);
+  });
+
+  describe('folder options', () => {
+    const pages = /** @type {any} */ ({
+      name: 'pages',
+      _type: 'entry',
+      folder: 'content/pages',
+      view_groups: [{ name: 'year', field: 'year' }],
+      _i18n: { i18nEnabled: false },
+      nested: {
+        folders: [{ path: 'news', view_groups: [{ name: 'news', field: 'topic' }] }],
+      },
+    });
+
+    beforeEach(async () => {
+      vi.mocked(getSortConfig).mockReturnValue(
+        /** @type {any} */ ({ keys: ['title', 'date'], default: undefined }),
+      );
+      _entryListSettings.current = {
+        pages: { type: 'list' },
+        'pages\u0000news': { type: 'grid' },
+      };
+      nestedFilterPath.current = '';
+      _selectedCollection.current = pages;
+      await wait();
+    });
+
+    afterEach(async () => {
+      setReorderMode(false);
+      nestedFilterPath.current = '';
+      _selectedCollection.current = undefined;
+      await wait();
+    });
+
+    test('restores the view saved for the folder being browsed', async () => {
+      expect(currentView.current).toEqual({ type: 'list' });
+
+      nestedFilterPath.current = 'news/old';
+      await wait();
+
+      expect(currentView.current).toEqual({ type: 'grid' });
+      expect(_viewOwner.current).toEqual({
+        collectionName: 'pages',
+        viewKey: 'pages\u0000news',
+      });
+
+      const view = currentView.current;
+
+      nestedFilterPath.current = 'news';
+      await wait();
+
+      expect(currentView.current).toBe(view);
+
+      nestedFilterPath.current = 'about';
+      await wait();
+
+      expect(currentView.current).toEqual({ type: 'list' });
+    });
+
+    test('restores the view of the new folder after reordering', async () => {
+      setReorderMode(true);
+
+      const reorderView = currentView.current;
+
+      nestedFilterPath.current = 'news';
+      await wait();
+
+      // Not restored while reordering
+      expect(currentView.current).toBe(reorderView);
+      expect(_viewOwner.current.viewKey).toBe('pages');
+
+      setReorderMode(false);
+
+      expect(currentView.current).toEqual({ type: 'grid' });
+      expect(_viewOwner.current.viewKey).toBe('pages\u0000news');
+    });
+
+    test('groups by the collection’s own view groups while reordering', async () => {
+      nestedFilterPath.current = 'news';
+      vi.mocked(getEntriesByCollection).mockReturnValue(
+        /** @type {any} */ ([{ id: 'a', subPath: 'news/a/index', locales: {} }]),
+      );
+      _allEntries.current = [];
+      await wait();
+
+      void entryGroups.current;
+
+      expect(vi.mocked(groupEntries).mock.lastCall?.[1]).toEqual(
+        expect.objectContaining({ view_groups: [{ name: 'news', field: 'topic' }] }),
+      );
+
+      setReorderMode(true);
+      void entryGroups.current;
+
+      expect(vi.mocked(groupEntries).mock.lastCall?.[1]).toBe(pages);
+
+      vi.mocked(getEntriesByCollection).mockReturnValue([]);
+    });
   });
 
   describe('time-based view', () => {

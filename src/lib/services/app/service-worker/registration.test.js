@@ -9,6 +9,8 @@ import {
   STORAGE_KEY,
   syncServiceWorker,
 } from '$lib/services/app/service-worker/registration';
+import { settingsChunk } from '$lib/services/app/settings-loader';
+import { imageToolsChunk } from '$lib/services/assets/image-tools-loader';
 
 vi.mock('$lib/services/app', async (importOriginal) => ({
   .../** @type {object} */ (await importOriginal()),
@@ -18,6 +20,8 @@ vi.mock('$lib/services/config/loader', async (importOriginal) => ({
   .../** @type {object} */ (await importOriginal()),
   getConfigLinks: vi.fn(() => [{ href: '/admin/config.yml' }]),
 }));
+vi.mock('$lib/services/app/settings-loader', () => ({ settingsChunk: { load: vi.fn() } }));
+vi.mock('$lib/services/assets/image-tools-loader', () => ({ imageToolsChunk: { load: vi.fn() } }));
 vi.mock('@sveltia/utils/storage', () => ({
   LocalStorage: { get: vi.fn(), set: vi.fn(), delete: vi.fn() },
 }));
@@ -125,6 +129,48 @@ describe('syncServiceWorker()', () => {
       urls: expect.arrayContaining(['https://example.com/admin/']),
       version: '5.0.0',
     });
+  });
+
+  test('keeps the chunks of the settings and the image tools without the rest waiting for them', async () => {
+    const { promise, resolve } = /** @type {PromiseWithResolvers<any>} */ (Promise.withResolvers());
+    let loadedURLs = [{ name: 'https://example.com/dist/chunks/github.js' }];
+
+    const getEntries = vi
+      .spyOn(performance, 'getEntriesByType')
+      .mockImplementation(() => /** @type {any} */ (loadedURLs));
+
+    vi.mocked(LocalStorage.get).mockResolvedValue(WORKER_URL);
+    vi.mocked(settingsChunk.load).mockReturnValueOnce(promise);
+    // The other one is kept even if one of them can’t be loaded
+    vi.mocked(imageToolsChunk.load).mockRejectedValueOnce(new Error('Failed to load'));
+
+    const syncing = sync('sw.js');
+
+    await vi.waitFor(() => expect(settingsChunk.load).toHaveBeenCalledOnce());
+    expect(imageToolsChunk.load).toHaveBeenCalledOnce();
+    expect(active.postMessage).toHaveBeenCalledOnce();
+    expect(active.postMessage.mock.lastCall[0].urls).toContain(loadedURLs[0].name);
+
+    loadedURLs = [...loadedURLs, { name: 'https://example.com/dist/chunks/settings.js' }];
+    resolve({});
+    await syncing;
+    expect(active.postMessage).toHaveBeenCalledTimes(2);
+    expect(active.postMessage.mock.lastCall[0].urls).toContain(loadedURLs[1].name);
+    getEntries.mockRestore();
+  });
+
+  test('keeps nothing more once the service worker has been unregistered', async () => {
+    vi.mocked(LocalStorage.get).mockResolvedValueOnce(WORKER_URL).mockResolvedValueOnce(undefined);
+    await sync('sw.js');
+    expect(settingsChunk.load).toHaveBeenCalledOnce();
+    expect(active.postMessage).toHaveBeenCalledOnce();
+  });
+
+  test('leaves the chunks alone when there’s no service worker to register', async () => {
+    await sync(undefined);
+
+    expect(settingsChunk.load).not.toHaveBeenCalled();
+    expect(imageToolsChunk.load).not.toHaveBeenCalled();
   });
 
   test.each([

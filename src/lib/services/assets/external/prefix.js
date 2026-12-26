@@ -3,6 +3,7 @@ import { isObject } from '@sveltia/utils/object';
 import { replaceTemplatePlaceholder } from '$lib/services/common/template/replacers';
 import { hasTemplateTags, replaceTemplateTags } from '$lib/services/common/template/tags';
 import { getIdentifierFieldName } from '$lib/services/contents/collection/identifier';
+import { getVisibleValues } from '$lib/services/contents/draft/conditions';
 import { getFillSlugOptions } from '$lib/services/contents/draft/slugs';
 import { findLibraryOptions } from '$lib/services/integrations/media-libraries/options';
 
@@ -31,9 +32,9 @@ import { findLibraryOptions } from '$lib/services/integrations/media-libraries/o
  * @throws {Error} If a tag has no value.
  */
 const fillPrefixTemplate = (prefix, draft, locale) => {
-  const { collection, fileName, currentValues, isIndexFile, originalEntry } = draft;
+  const { collection, fileName, isIndexFile, originalEntry } = draft;
   const options = getFillSlugOptions({ draft });
-  const content = { ...options.content, ...(locale ? currentValues[locale] : undefined) };
+  const content = { ...options.content, ...(locale ? getVisibleValues(draft, locale) : undefined) };
 
   const identifierField = getIdentifierFieldName(
     collection._type === 'entry' ? collection : undefined,

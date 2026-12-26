@@ -6,6 +6,11 @@ import {
   encodePathSegments,
   encodeRFC3986,
   encodeURLSafely,
+  getURLFileName,
+  hasHttpScheme,
+  hasOrigin,
+  isHttpProtocol,
+  isHttpsURL,
   trimTrailingSlashes,
 } from './url';
 
@@ -32,6 +37,31 @@ describe('Test decodeURIComponentSafely()', () => {
   test('leaves a malformed escape sequence as is, decoding the valid ones only', () => {
     expect(decodeURIComponentSafely('50%off.jpg')).toBe('50%off.jpg');
     expect(decodeURIComponentSafely('50%off%20sale%E9%3F.jpg')).toBe('50%off sale%E9%3F.jpg');
+  });
+});
+
+describe('Test getURLFileName()', () => {
+  test('returns the decoded last path segment', () => {
+    expect(getURLFileName('https://example.com/a/my%20photo%231.jpg?v=1#top')).toBe(
+      'my photo#1.jpg',
+    );
+    expect(getURLFileName('https://example.com/a/50%off.jpg')).toBe('50%off.jpg');
+  });
+
+  test('returns an empty string if there is no name', () => {
+    expect(getURLFileName('https://example.com')).toBe('');
+    expect(getURLFileName('https://example.com/a/')).toBe('');
+    expect(getURLFileName('https://example.com//', { ignoreTrailingSlashes: true })).toBe('');
+  });
+
+  test('ignores trailing slashes on request', () => {
+    expect(getURLFileName('https://example.com/a//?v=1', { ignoreTrailingSlashes: true })).toBe(
+      'a',
+    );
+  });
+
+  test('returns an empty string for a URL that can’t be parsed', () => {
+    expect(getURLFileName('/images/photo.jpg')).toBe('');
   });
 });
 
@@ -93,5 +123,57 @@ describe('Test trimTrailingSlashes()', () => {
     expect(trimTrailingSlashes('https://example.com/media//')).toBe('https://example.com/media');
     expect(trimTrailingSlashes('/media/')).toBe('/media');
     expect(trimTrailingSlashes('https://example.com')).toBe('https://example.com');
+  });
+});
+
+describe('Test isHttpProtocol()', () => {
+  test('accepts the HTTP and HTTPS schemes only', () => {
+    expect(isHttpProtocol('http:')).toBe(true);
+    expect(isHttpProtocol('https:')).toBe(true);
+    expect(isHttpProtocol('data:')).toBe(false);
+    expect(isHttpProtocol('mailto:')).toBe(false);
+    expect(isHttpProtocol(undefined)).toBe(false);
+  });
+});
+
+describe('Test hasHttpScheme()', () => {
+  test('tells a remote URL from a path', () => {
+    expect(hasHttpScheme('https://example.com/a.jpg')).toBe(true);
+    expect(hasHttpScheme('http://example.com')).toBe(true);
+    expect(hasHttpScheme('/images/a.jpg')).toBe(false);
+    expect(hasHttpScheme('images/https:/a.jpg')).toBe(false);
+    expect(hasHttpScheme('ftp://example.com')).toBe(false);
+  });
+});
+
+describe('Test isHttpsURL()', () => {
+  test('accepts an absolute HTTPS URL only', () => {
+    expect(isHttpsURL('https://example.com/a.png')).toBe(true);
+    expect(isHttpsURL('http://example.com/a.png')).toBe(false);
+    expect(isHttpsURL('data:text/html,a')).toBe(false);
+    expect(isHttpsURL('https://')).toBe(false);
+    expect(isHttpsURL('/a.png')).toBe(false);
+    expect(isHttpsURL(undefined)).toBe(false);
+    expect(isHttpsURL({ href: 'https://example.com' })).toBe(false);
+  });
+});
+
+describe('Test hasOrigin()', () => {
+  const origin = 'https://api.example.com';
+
+  test('matches a URL of the origin', () => {
+    expect(hasOrigin('https://api.example.com/files/?page=2', origin)).toBe(true);
+    expect(hasOrigin('HTTPS://API.EXAMPLE.COM:443/', origin)).toBe(true);
+  });
+
+  test('rejects another origin, a relative URL and a value that isn’t a URL', () => {
+    expect(hasOrigin('https://api.example.com.evil.example/', origin)).toBe(false);
+    expect(hasOrigin('https://api.example.com@evil.example/', origin)).toBe(false);
+    expect(hasOrigin('http://api.example.com/', origin)).toBe(false);
+    expect(hasOrigin('https://api.example.com:8443/', origin)).toBe(false);
+    expect(hasOrigin('/files/?page=2', origin)).toBe(false);
+    expect(hasOrigin('', origin)).toBe(false);
+    expect(hasOrigin(undefined, origin)).toBe(false);
+    expect(hasOrigin(null, origin)).toBe(false);
   });
 });

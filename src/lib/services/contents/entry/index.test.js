@@ -123,6 +123,7 @@ describe('Test getEntryPreviewURL()', () => {
       canonicalSlug: { key: 'translationKey', value: '{{slug}}' },
       omitDefaultLocaleFromFilePath: false,
       omitDefaultLocaleFromPreviewPath: false,
+      fallbackPlaceholders: false,
     },
     _thumbnailFieldNames: [],
   };
@@ -137,6 +138,62 @@ describe('Test getEntryPreviewURL()', () => {
     };
 
     const result = getEntryPreviewURL(mockEntry, 'en', mockCollection);
+
+    expect(result).toBeUndefined();
+  });
+
+  test.each([
+    ['a collection turning links off', true, false, undefined, false],
+    ['a collection turning links on', false, true, undefined, true],
+    ['a file turning links off', true, true, false, false],
+    ['a file turning links on', false, false, true, true],
+  ])(
+    'applies the override of %s',
+    async (_name, globalValue, collectionValue, fileValue, shown) => {
+      // @ts-ignore
+      (await import('$lib/services/config')).cmsConfig = {
+        current: { show_preview_links: globalValue, _baseURL: 'https://example.com' },
+      };
+
+      const collection = /** @type {any} */ ({
+        ...mockCollection,
+        show_preview_links: collectionValue,
+      });
+
+      const collectionFile =
+        fileValue === undefined
+          ? undefined
+          : /** @type {any} */ ({
+              name: 'about',
+              _i18n: mockCollection._i18n,
+              preview_path: 'about',
+              show_preview_links: fileValue,
+            });
+
+      const { fillTemplate } = await import('$lib/services/common/template');
+
+      vi.mocked(fillTemplate).mockReturnValue('posts/test-entry');
+
+      const result = getEntryPreviewURL(mockEntry, 'en', collection, collectionFile);
+
+      expect(!!result).toBe(shown);
+    },
+  );
+
+  test('offers no root link for a collection with links turned off', async () => {
+    // @ts-ignore
+    (await import('$lib/services/config')).cmsConfig = { current: {} };
+
+    const collection = /** @type {any} */ ({
+      ...mockCollection,
+      preview_path: undefined,
+      show_preview_links: false,
+    });
+
+    const result = getEntryPreviewURL(mockEntry, 'en', collection, undefined, {
+      baseURL: 'https://preview.example.com',
+      fallbackToRoot: true,
+    });
 
     expect(result).toBeUndefined();
   });
@@ -629,6 +686,7 @@ describe('Test getEntryPreviewURL()', () => {
         canonicalSlug: { key: 'translationKey', value: '{{slug}}' },
         omitDefaultLocaleFromFilePath: false,
         omitDefaultLocaleFromPreviewPath: false,
+        fallbackPlaceholders: false,
       },
     };
 

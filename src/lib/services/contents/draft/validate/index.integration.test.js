@@ -135,7 +135,7 @@ describe('contents/draft/validate (integration)', () => {
   /**
    * Validate the draft open in the editor.
    * @param {object} [options] Options other than the draft.
-   * @returns {boolean} Whether the draft is valid.
+   * @returns {Promise<boolean>} Whether the draft is valid.
    */
   const validateEntry = (options = {}) => _validateEntry({ draft: entryDraft.current, ...options });
 
@@ -146,10 +146,10 @@ describe('contents/draft/validate (integration)', () => {
     createDraft({ entryDraft, collection });
   });
 
-  it('should not hold an empty optional field to its constraints', () => {
+  it('should not hold an empty optional field to its constraints', async () => {
     // `required: false` alongside a `minlength`, `pattern` or `min` used to flag the field the
     // moment it was left empty, which blocked every save — draft or not
-    validateEntry();
+    await validateEntry();
 
     const { validities } = entryDraft.current;
 
@@ -157,14 +157,14 @@ describe('contents/draft/validate (integration)', () => {
     expect(validities._default.extras.valid).toBe(true);
   });
 
-  it('should reject an empty entry when required fields are enforced', () => {
-    expect(validateEntry()).toBe(false);
+  it('should reject an empty entry when required fields are enforced', async () => {
+    expect(await validateEntry()).toBe(false);
     expect(entryDraft.current.validities._default.code.valueMissing).toBe(true);
   });
 
-  it('should accept the same entry as a draft, with nothing marked', () => {
+  it('should accept the same entry as a draft, with nothing marked', async () => {
     // @see https://github.com/decaporg/decap-cms/issues/464
-    expect(validateEntry({ enforceRequired: false })).toBe(true);
+    expect(await validateEntry({ enforceRequired: false })).toBe(true);
 
     const { validities, validationMessages } = entryDraft.current;
 
@@ -174,11 +174,11 @@ describe('contents/draft/validate (integration)', () => {
     expect(Object.values(validationMessages._default).flat()).toEqual([]);
   });
 
-  it('should leave the fields unmarked while the user goes on editing', () => {
+  it('should leave the fields unmarked while the user goes on editing', async () => {
     // A draft save marks nothing, and neither does the per-keystroke revalidation that follows: a
     // field emptied again would otherwise light up as an error moments after a successful save
     expect(isRequiredEnforced(entryDraft.current)).toBe(false);
-    expect(validateEntry({ enforceRequired: false })).toBe(true);
+    expect(await validateEntry({ enforceRequired: false })).toBe(true);
 
     const { currentValues } = entryDraft.current;
 
@@ -189,18 +189,18 @@ describe('contents/draft/validate (integration)', () => {
     expect(entryDraft.current.validationMessages._default.code).toEqual([]);
   });
 
-  it('should still reject a constraint that a value present has broken', () => {
+  it('should still reject a constraint that a value present has broken', async () => {
     // A field that has been filled in is held to its rules: a list short of its `min` isn’t “not
     // filled in yet”, it’s wrong, and the same goes for a value over a `max`
     const { currentValues } = entryDraft.current;
 
     currentValues._default['tags.0'] = 'one';
 
-    expect(validateEntry({ enforceRequired: false })).toBe(false);
+    expect(await validateEntry({ enforceRequired: false })).toBe(false);
     expect(entryDraft.current.validities._default.tags.rangeUnderflow).toBe(true);
   });
 
-  it('should hold a list without subfields to its item count when only its items are stored', () => {
+  it('should hold a list without subfields to its item count when only its items are stored', async () => {
     // A list loaded from a file is stored as `tags.0`, `tags.1`, etc. with no `tags` key, and its
     // items have no field config of their own, so the list itself has to be checked from an item
     const { currentValues } = entryDraft.current;
@@ -208,7 +208,7 @@ describe('contents/draft/validate (integration)', () => {
     delete currentValues._default.tags;
     currentValues._default['tags.0'] = 'one';
 
-    expect(validateEntry()).toBe(false);
+    expect(await validateEntry()).toBe(false);
     expect(entryDraft.current.validities._default.tags.rangeUnderflow).toBe(true);
     // Worded for a list, with the list’s own `min`
     expect(entryDraft.current.validationMessages._default.tags).toEqual([
@@ -220,17 +220,17 @@ describe('contents/draft/validate (integration)', () => {
     currentValues._default['tags.2'] = 'three';
     currentValues._default['tags.3'] = 'four';
 
-    expect(validateEntry()).toBe(false);
+    expect(await validateEntry()).toBe(false);
     expect(entryDraft.current.validities._default.tags.rangeOverflow).toBe(true);
 
     // Within the range
     delete currentValues._default['tags.3'];
 
-    validateEntry();
+    await validateEntry();
     expect(entryDraft.current.validities._default.tags.valid).toBe(true);
   });
 
-  it('should revalidate a list without subfields when one of its items is edited', () => {
+  it('should revalidate a list without subfields when one of its items is edited', async () => {
     // The list’s validity is kept under `tags`, while an edit writes to an item, e.g. `tags.1`,
     // which has no field config of its own, so the error used to stay until the next save
     const { currentValues } = entryDraft.current;
@@ -238,7 +238,7 @@ describe('contents/draft/validate (integration)', () => {
     delete currentValues._default.tags;
     currentValues._default['tags.0'] = 'one';
 
-    expect(validateEntry()).toBe(false);
+    expect(await validateEntry()).toBe(false);
     expect(entryDraft.current.validities._default.tags.rangeUnderflow).toBe(true);
 
     currentValues._default['tags.1'] = 'two';
@@ -257,13 +257,13 @@ describe('contents/draft/validate (integration)', () => {
     ]);
   });
 
-  it('should revalidate a field taking multiple values when one of its values is edited', () => {
+  it('should revalidate a field taking multiple values when one of its values is edited', async () => {
     const { currentValues } = entryDraft.current;
 
     currentValues._default['colors.0'] = 'red';
     currentValues._default['colors.1'] = 'green';
 
-    expect(validateEntry()).toBe(false);
+    expect(await validateEntry()).toBe(false);
     expect(entryDraft.current.validities._default.colors.rangeOverflow).toBe(true);
 
     delete currentValues._default['colors.1'];
@@ -274,14 +274,14 @@ describe('contents/draft/validate (integration)', () => {
     expect(entryDraft.current.validities._default).not.toHaveProperty('colors.0');
   });
 
-  it('should update the item count of a list without subfields as soon as an item is deleted', () => {
+  it('should update the item count of a list without subfields as soon as an item is deleted', async () => {
     const { currentValues } = entryDraft.current;
     const values = currentValues._default;
 
     delete values.tags;
     Object.assign(values, { 'tags.0': 'a', 'tags.1': 'b', 'tags.2': 'c', 'tags.3': 'd' });
 
-    expect(validateEntry()).toBe(false);
+    expect(await validateEntry()).toBe(false);
     expect(entryDraft.current.validities._default.tags.rangeOverflow).toBe(true);
 
     // Removing the last item only deletes its key path, with nothing written that would trigger
@@ -302,7 +302,7 @@ describe('contents/draft/validate (integration)', () => {
     ]);
   });
 
-  it('should update the item count of a list without subfields as the editor rewrites it', () => {
+  it('should update the item count of a list without subfields as the editor rewrites it', async () => {
     // The editor replaces the whole list, writing the placeholder before the items, so the list
     // has to be revalidated from its items as well, not only from the placeholder, which would
     // count no items at all
@@ -310,7 +310,7 @@ describe('contents/draft/validate (integration)', () => {
 
     setSubtree(values, 'tags', ['a', 'b', 'c', 'd']);
 
-    expect(validateEntry()).toBe(false);
+    expect(await validateEntry()).toBe(false);
     expect(entryDraft.current.validities._default.tags.rangeOverflow).toBe(true);
 
     setSubtree(values, 'tags', ['a']);
@@ -328,12 +328,12 @@ describe('contents/draft/validate (integration)', () => {
     expect(entryDraft.current.validities._default.tags.valid).toBe(true);
   });
 
-  it('should update the value count of a multiple-value field as soon as a value is deleted', () => {
+  it('should update the value count of a multiple-value field as soon as a value is deleted', async () => {
     const values = entryDraft.current.currentValues._default;
 
     Object.assign(values, { 'colors.0': 'red', 'colors.1': 'green' });
 
-    validateEntry();
+    await validateEntry();
     expect(entryDraft.current.validities._default.colors.rangeOverflow).toBe(true);
 
     // Nothing written after the deletion
@@ -342,7 +342,7 @@ describe('contents/draft/validate (integration)', () => {
     expect(entryDraft.current.validities._default.colors.valid).toBe(true);
   });
 
-  it('should update the item count of a list with subfields as soon as an item is deleted', () => {
+  it('should update the item count of a list with subfields as soon as an item is deleted', async () => {
     const values = entryDraft.current.currentValues._default;
 
     delete values.speakers;
@@ -355,7 +355,7 @@ describe('contents/draft/validate (integration)', () => {
       'speakers.3.name': 'Di',
     });
 
-    validateEntry();
+    await validateEntry();
     expect(entryDraft.current.validities._default.speakers.rangeOverflow).toBe(true);
     expect(entryDraft.current.validities._default['speakers.0.links'].rangeOverflow).toBe(true);
 
@@ -370,7 +370,7 @@ describe('contents/draft/validate (integration)', () => {
     expect(entryDraft.current.validities._default.speakers.valid).toBe(true);
   });
 
-  it('should no longer report a required object missing once the editor adds it', () => {
+  it('should no longer report a required object missing once the editor adds it', async () => {
     // Without Editorial Workflow, so an empty required field is marked as the user edits
     cmsConfig.current.publish_mode = undefined;
 
@@ -384,7 +384,7 @@ describe('contents/draft/validate (integration)', () => {
       });
     values.author = null;
 
-    expect(validateEntry()).toBe(false);
+    expect(await validateEntry()).toBe(false);
     expect(entryDraft.current.validities._default.author.valueMissing).toBe(true);
 
     // Added back: the subfields are written, then the `null` is deleted, which leaves the object
@@ -403,7 +403,7 @@ describe('contents/draft/validate (integration)', () => {
     expect(entryDraft.current.validities._default.author.valueMissing).toBe(true);
   });
 
-  it('should hold a list with subfields to its item count when only its items are stored', () => {
+  it('should hold a list with subfields to its item count when only its items are stored', async () => {
     // A list of objects loaded from a file is stored as its items’ subfields, e.g.
     // `speakers.0.name`, with no key path for the list itself, so the list has to be checked from
     // its items
@@ -413,7 +413,7 @@ describe('contents/draft/validate (integration)', () => {
     delete values.speakers;
     values['speakers.0.name'] = 'Ana';
 
-    validateEntry();
+    await validateEntry();
     expect(entryDraft.current.validities._default.speakers.rangeUnderflow).toBe(true);
     expect(entryDraft.current.validationMessages._default.speakers).toEqual([
       'validation.range_underflow.add',
@@ -424,20 +424,20 @@ describe('contents/draft/validate (integration)', () => {
     values['speakers.2.name'] = 'Cai';
     values['speakers.3.name'] = 'Dee';
 
-    validateEntry();
+    await validateEntry();
     expect(entryDraft.current.validities._default.speakers.rangeOverflow).toBe(true);
 
     // Within the range
     delete values['speakers.3.name'];
 
-    validateEntry();
+    await validateEntry();
     expect(entryDraft.current.validities._default.speakers.valid).toBe(true);
 
     // A list nested in an item is checked too
     values['speakers.0.links.0.url'] = 'https://a.example';
     values['speakers.0.links.1.url'] = 'https://b.example';
 
-    validateEntry();
+    await validateEntry();
     expect(entryDraft.current.validities._default.speakers.valid).toBe(true);
     expect(entryDraft.current.validities._default['speakers.0.links'].rangeOverflow).toBe(true);
 
@@ -445,11 +445,11 @@ describe('contents/draft/validate (integration)', () => {
     // against
     values['removed.0.name'] = 'Eve';
 
-    validateEntry();
+    await validateEntry();
     expect(entryDraft.current.validities._default.removed).toBeUndefined();
   });
 
-  it('should hold a list with types to its item count when only its items are stored', () => {
+  it('should hold a list with types to its item count when only its items are stored', async () => {
     const values = entryDraft.current.currentValues._default;
 
     delete values.blocks;
@@ -458,41 +458,41 @@ describe('contents/draft/validate (integration)', () => {
     values['blocks.1.type'] = 'text';
     values['blocks.1.body'] = 'Two';
 
-    validateEntry();
+    await validateEntry();
     expect(entryDraft.current.validities._default.blocks.rangeOverflow).toBe(true);
   });
 
-  it('should test the pattern of a list without subfields against its items joined', () => {
+  it('should test the pattern of a list without subfields against its items joined', async () => {
     // Like Decap CMS, the pattern of a simple list is matched against `a,b,c` rather than against
     // each item, so a pattern can refer to the commas, and an empty list isn’t tested at all
     const values = entryDraft.current.currentValues._default;
 
-    validateEntry();
+    await validateEntry();
     expect(entryDraft.current.validities._default.keywords.valid).toBe(true);
 
     values['keywords.0'] = 'alpha';
 
-    validateEntry();
+    await validateEntry();
     expect(entryDraft.current.validities._default.keywords.patternMismatch).toBe(true);
     expect(entryDraft.current.validationMessages._default.keywords).toEqual(['Two words or more']);
 
     values['keywords.1'] = 'beta';
 
-    validateEntry();
+    await validateEntry();
     expect(entryDraft.current.validities._default.keywords.valid).toBe(true);
 
     values['keywords.2'] = 'Gamma';
 
-    validateEntry();
+    await validateEntry();
     expect(entryDraft.current.validities._default.keywords.patternMismatch).toBe(true);
   });
 
-  it('should retest the pattern of a list without subfields when one of its items is edited', () => {
+  it('should retest the pattern of a list without subfields when one of its items is edited', async () => {
     const values = entryDraft.current.currentValues._default;
 
     values['keywords.0'] = 'alpha';
 
-    validateEntry();
+    await validateEntry();
     expect(entryDraft.current.validities._default.keywords.patternMismatch).toBe(true);
 
     // No save in between: the items are joined again as soon as one of them changes
@@ -507,16 +507,16 @@ describe('contents/draft/validate (integration)', () => {
     expect(entryDraft.current.validationMessages._default.keywords).toEqual(['Two words or more']);
   });
 
-  it('should test the pattern of a multiple Select field against its values joined', () => {
+  it('should test the pattern of a multiple Select field against its values joined', async () => {
     const values = entryDraft.current.currentValues._default;
 
-    validateEntry();
+    await validateEntry();
     expect(entryDraft.current.validities._default.sizes.valid).toBe(true);
 
     values['sizes.0'] = 2;
     values['sizes.1'] = 1;
 
-    validateEntry();
+    await validateEntry();
     expect(entryDraft.current.validities._default.sizes.patternMismatch).toBe(true);
     expect(entryDraft.current.validationMessages._default.sizes).toEqual(['Start with 1 and 2']);
 
@@ -529,15 +529,15 @@ describe('contents/draft/validate (integration)', () => {
     expect(entryDraft.current.validationMessages._default.sizes).toEqual([]);
   });
 
-  it('should test the pattern of a multiple Relation field against its values joined', () => {
+  it('should test the pattern of a multiple Relation field against its values joined', async () => {
     const values = entryDraft.current.currentValues._default;
 
-    validateEntry();
+    await validateEntry();
     expect(entryDraft.current.validities._default.related.valid).toBe(true);
 
     values['related.0'] = 'foo';
 
-    validateEntry();
+    await validateEntry();
     expect(entryDraft.current.validities._default.related.patternMismatch).toBe(true);
     expect(entryDraft.current.validationMessages._default.related).toEqual(['Two slugs or more']);
 
@@ -550,11 +550,11 @@ describe('contents/draft/validate (integration)', () => {
     expect(entryDraft.current.validities._default.related.patternMismatch).toBe(true);
   });
 
-  it('should test the pattern of a multiple Image field against its paths joined', () => {
+  it('should test the pattern of a multiple Image field against its paths joined', async () => {
     const { currentValues, files } = entryDraft.current;
     const values = currentValues._default;
 
-    validateEntry();
+    await validateEntry();
     expect(entryDraft.current.validities._default.photos.valid).toBe(true);
 
     // A file just uploaded is stored as a blob URL, tested by its name
@@ -562,7 +562,7 @@ describe('contents/draft/validate (integration)', () => {
     values['photos.1'] = 'blob:https://example.com/1';
     files['blob:https://example.com/1'] = { file: new File([], 'b.jpg') };
 
-    validateEntry();
+    await validateEntry();
     expect(entryDraft.current.validities._default.photos.valid).toBe(true);
 
     values['photos.2'] = '/uploads/c.png';
@@ -571,15 +571,15 @@ describe('contents/draft/validate (integration)', () => {
     expect(entryDraft.current.validationMessages._default.photos).toEqual(['JPEG only']);
   });
 
-  it('should still reject an error that isn’t about the field being empty', () => {
+  it('should still reject an error that isn’t about the field being empty', async () => {
     // Two digits: short of `minlength` and no match for the pattern, with a value present
     entryDraft.current.currentValues._default.code = '12';
 
-    expect(validateEntry({ enforceRequired: false })).toBe(false);
+    expect(await validateEntry({ enforceRequired: false })).toBe(false);
     expect(entryDraft.current.validities._default.code.patternMismatch).toBe(true);
   });
 
-  it('should ignore a value left behind by a removed rich text editor component', () => {
+  it('should ignore a value left behind by a removed rich text editor component', async () => {
     // A component that wasn’t unmounted along with its node could write an emptied field back to
     // the draft after its values were cleaned up, without the component name. The field must not
     // be looked up among the entry’s own fields, where `code` would be taken for the required
@@ -589,7 +589,7 @@ describe('contents/draft/validate (integration)', () => {
     Object.assign(currentValues._default, { code: '123', price: 5, 'tags.0': 'a', 'tags.1': 'b' });
     extraValues._default['body:c94:code'] = '';
 
-    expect(validateEntry()).toBe(true);
+    expect(await validateEntry()).toBe(true);
     expect(entryDraft.current.validities._default['body:c94:code']).toBeUndefined();
   });
 });

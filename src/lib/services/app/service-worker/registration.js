@@ -3,6 +3,8 @@ import { LocalStorage } from '@sveltia/utils/storage';
 import { version } from '$lib/services/app';
 import { CACHE_NAME, TIMESTAMP_PARAM } from '$lib/services/app/service-worker/constants';
 import { isCdnFile } from '$lib/services/app/service-worker/requests';
+import { settingsChunk } from '$lib/services/app/settings-loader';
+import { imageToolsChunk } from '$lib/services/assets/image-tools-loader';
 import { getConfigLinks, getConfigPath } from '$lib/services/config/loader';
 
 /**
@@ -123,9 +125,26 @@ const register = async (path) => {
 
   const { active } = await navigator.serviceWorker.ready;
 
-  active?.postMessage(
-    /** @type {PrecacheMessage} */ ({ type: 'precache', urls: getLoadedURLs(), version }),
-  );
+  /**
+   * Have the service worker keep the files loaded so far.
+   */
+  const precache = () => {
+    active?.postMessage(
+      /** @type {PrecacheMessage} */ ({ type: 'precache', urls: getLoadedURLs(), version }),
+    );
+  };
+
+  precache();
+
+  // The settings and the image tools work offline, but their chunks are only fetched once the user
+  // opens them, so load them now to have them kept as well. That can take a while, so the files
+  // above don’t wait for them
+  await Promise.allSettled([settingsChunk.load(), imageToolsChunk.load()]);
+
+  // The service worker may have been unregistered in the meantime, and its cache deleted
+  if ((await LocalStorage.get(STORAGE_KEY)) === url) {
+    precache();
+  }
 };
 
 /**

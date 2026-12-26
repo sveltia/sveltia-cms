@@ -270,13 +270,14 @@ describe('getDateTimeFieldDisplayValue', () => {
         '2026-01-15 10:30',
       );
       expect(getValue('2026-01-15T01:30:00Z', { input_timezone: 'utc' })).toBe('2026-01-15 01:30');
-      expect(getValue('2026-01-15T01:30:00Z', { output_utc: true })).toBe('2026-01-15 01:30');
+      // A value stored in UTC is shown in the browser’s time zone
+      expect(getValue('2026-01-15T01:30:00Z', { output_utc: true })).toBe('2026-01-14 17:30');
       expect(getValue('2026-01-15T01:30:00Z')).toBe('2026-01-14 17:30');
       // A value in the format is shown as written
       expect(getValue('2026-01-15 10:30', { input_timezone: 'Asia/Tokyo' })).toBe(
         '2026-01-15 10:30',
       );
-      expect(getValue('2026-01-15 10:30', { output_utc: true })).toBe('2026-01-15 10:30');
+      expect(getValue('2026-01-15 10:30', { output_utc: true })).toBe('2026-01-15 02:30');
       expect(getValue('2026-01-15 10:30')).toBe('2026-01-15 10:30');
       // A value with an offset that can’t be parsed
       vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -360,7 +361,7 @@ describe('getDateTimeFieldDisplayValue', () => {
         '2026-01-15T10:30:00+09:00',
       );
       expect(getValue('2026-01-15T01:30:00Z', { output_utc: true })).toBe(
-        '2026-01-15T01:30:00+00:00',
+        '2026-01-14T17:30:00-08:00',
       );
       expect(getValue('2026-01-15T01:30:00Z')).toBe('2026-01-14T17:30:00-08:00');
       expect(getValue('2026-01-15T10:30:00.000+09:00', { input_timezone: 'Asia/Tokyo' })).toBe(

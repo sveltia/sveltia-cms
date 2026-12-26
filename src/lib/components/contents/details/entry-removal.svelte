@@ -9,12 +9,10 @@
   import { Alert, ConfirmationDialog, Toast } from '@sveltia/ui';
 
   import DeleteEntryDialog from '$lib/components/contents/details/delete-entry-dialog.svelte';
+  import { createUpdateToast } from '$lib/services/app/update-toast';
   import { runCommit } from '$lib/services/backends/commit-prompt';
   import { getErrorMessage } from '$lib/services/backends/git/shared/errors';
-  import {
-    contentUpdatesToast,
-    UPDATE_TOAST_DEFAULT_STATE,
-  } from '$lib/services/contents/collection/data';
+  import { contentUpdatesToast } from '$lib/services/contents/collection/data';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { deleteOrDiscardEntries } from '$lib/services/workflow/delete';
   import { getDiscardDialogStrings } from '$lib/services/workflow/dialogs';
@@ -126,7 +124,7 @@
     }
 
     if (result) {
-      contentUpdatesToast.current = { ...UPDATE_TOAST_DEFAULT_STATE, count: 1, ...result };
+      contentUpdatesToast.current = createUpdateToast(result);
     }
 
     // The Back button stays available while the request is in flight; if the user has moved on,

@@ -34,8 +34,17 @@ vi.mock('./methods/register-preview-template', () => ({
 vi.mock('./methods/register-string-transformation', () => ({
   registerStringTransformation: vi.fn(),
 }));
+vi.mock('./methods/register-default-value-provider', () => ({
+  registerDefaultValueProvider: vi.fn(),
+}));
+vi.mock('./methods/register-validator', () => ({
+  registerValidator: vi.fn(),
+}));
 vi.mock('./methods/render-rich-text', () => ({
   renderRichText: vi.fn(),
+}));
+vi.mock('./methods/validate-content', () => ({
+  validateContent: vi.fn(),
 }));
 
 const CMS = (await import('.')).default;
@@ -152,6 +161,14 @@ describe('CMS - supported methods', () => {
 
   test('registerCustomPage method is accessible', () => {
     expect(typeof CMS.registerCustomPage).toBe('function');
+  });
+
+  test('registerDefaultValueProvider method is accessible', () => {
+    expect(typeof CMS.registerDefaultValueProvider).toBe('function');
+  });
+
+  test('registerValidator method is accessible', () => {
+    expect(typeof CMS.registerValidator).toBe('function');
   });
 
   test('registerPreviewStyle method is accessible', () => {

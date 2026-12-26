@@ -1,4 +1,4 @@
-import { getTrigonometry } from '$lib/services/assets/image-editor/geometry';
+import { getTrigonometry } from '$lib/services/assets/rotation';
 import { EDITED_IMAGE_QUALITY } from '$lib/services/utils/media/image';
 import { isAnimatedImage } from '$lib/services/utils/media/image/animation';
 import { exportCanvasAsFormat } from '$lib/services/utils/media/image/encode';

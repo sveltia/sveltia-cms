@@ -855,3 +855,59 @@ test.describe('Compute field generating a UUID, duplicated to the other locales'
     expect(refs[1]).toBe(refs[0]);
   });
 });
+
+test.describe('Compute field with the date and author tags', () => {
+  const SAVED = 'content/notes/saved.yml';
+
+  // The author tags need a signed-in user, which the GitHub mock has
+  test.use({
+    config: {
+      ...GITHUB_CONFIG,
+      collections: [
+        notes([
+          { name: 'created', widget: 'hidden', default: '{{datetime}}' },
+          { name: 'author', widget: 'hidden', default: '{{author-name}}' },
+          { name: 'updated', widget: 'compute', value: '{{datetime}}' },
+          { name: 'editor', widget: 'compute', value: '{{author-name}}' },
+        ]),
+      ],
+    },
+  });
+
+  test.beforeEach(async ({ cms, github, page }) => {
+    await page.clock.setFixedTime(new Date('2026-09-28T12:34:56.789Z'));
+    github.commit({
+      [SAVED]: [
+        'title: Saved',
+        'created: 2020-01-01T00:00:00.000Z',
+        'author: Someone Else',
+        'updated: 2020-01-02T00:00:00.000Z',
+        'editor: Someone Else',
+        '',
+      ].join('\n'),
+    });
+    await cms.open();
+  });
+
+  test('updates them on save only, leaving the Hidden values alone', async ({ github, page }) => {
+    const editor = await openNote(page, 'Saved');
+
+    // Opening the entry doesn’t change it
+    await expect(editor.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await editor.getByRole('textbox', { name: 'Title' }).fill('Saved!');
+    await editor.getByRole('button', { name: 'Save' }).click();
+
+    await expect
+      .poll(() => github.readFile(SAVED))
+      .toBe(
+        [
+          'title: Saved!',
+          'created: 2020-01-01T00:00:00.000Z',
+          'author: Someone Else',
+          'updated: 2026-09-28T12:34:00.000Z',
+          'editor: Mona Lisa',
+          '',
+        ].join('\n'),
+      );
+  });
+});

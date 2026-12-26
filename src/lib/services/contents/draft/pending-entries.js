@@ -1,4 +1,6 @@
+import { getVisibleValues, isDraftFieldHidden } from '$lib/services/contents/draft/conditions';
 import { getField } from '$lib/services/contents/entry/fields';
+import { findRelationTargets } from '$lib/services/contents/fields/relation/helpers/targets';
 import { getSnapshot } from '$lib/services/utils/state.svelte';
 
 /**
@@ -19,7 +21,8 @@ import { getSnapshot } from '$lib/services/utils/state.svelte';
  */
 export const isRelationFieldOf = (field, collectionName) =>
   field?.widget === 'relation' &&
-  /** @type {RelationField} */ (field).collection === collectionName;
+  findRelationTargets({ fieldConfig: /** @type {RelationField} */ (field), collectionName })
+    .length > 0;
 
 /**
  * A set of values a pending entry can be referenced from.
@@ -52,23 +55,28 @@ export const getNewPendingEntriesByCollection = (draft, collectionName) =>
 
 /**
  * Get the values the entry being edited holds: the field values in every locale, and the values of
- * the rich text editor components, which are stored apart.
+ * the rich text editor components, which are stored apart. Those of fields hidden by their
+ * `condition` option are left out, as they aren’t saved.
  * @param {EntryDraft} draft Draft.
  * @returns {ValueSource[]} Value sources.
  */
-const getDraftValueSources = ({
-  collectionName,
-  fileName,
-  isIndexFile,
-  currentValues,
-  extraValues,
-}) => [
-  ...Object.values(currentValues).map((valueMap) => ({
-    valueMap,
-    fieldArgs: { collectionName, fileName, isIndexFile },
-  })),
-  ...Object.values(extraValues).map((valueMap) => ({ valueMap })),
-];
+const getDraftValueSources = (draft) => {
+  const { collectionName, fileName, isIndexFile, currentValues, extraValues } = draft;
+
+  return [
+    ...Object.entries(currentValues).map(([locale, valueMap]) => ({
+      valueMap: getVisibleValues(draft, locale, valueMap),
+      fieldArgs: { collectionName, fileName, isIndexFile },
+    })),
+    ...Object.entries(extraValues).map(([locale, valueMap]) => ({
+      valueMap: Object.fromEntries(
+        Object.entries(valueMap).filter(
+          ([keyPath]) => !isDraftFieldHidden({ draft, locale, keyPath }),
+        ),
+      ),
+    })),
+  ];
+};
 
 /**
  * Get the values a pending entry holds in every locale, which is what a pending entry created from

@@ -10,8 +10,13 @@
   import { IMAGE_FORMAT_LABELS } from '$lib/services/utils/media/image';
 
   /**
+   * @import { RasterImageFormat, VectorImageFormat } from '$lib/types/public';
+   */
+
+  /**
    * @typedef {object} Props
-   * @property {readonly string[]} formats Formats to choose from, like `webp`.
+   * @property {readonly (RasterImageFormat | VectorImageFormat)[]} formats Formats to choose from,
+   * like `webp`.
    * @property {string} value Selected format.
    * @property {(format: any) => void} onChange Called with the new format.
    */

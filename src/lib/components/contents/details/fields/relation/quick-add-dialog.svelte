@@ -27,6 +27,7 @@
   } from '$lib/services/contents/draft/state.svelte';
   import {
     countInvalidFields,
+    getEntryErrorMessages,
     validateAndRevealErrors,
   } from '$lib/services/contents/draft/validate/reveal';
   import { setFieldEditorContext } from '$lib/services/contents/editor/field-context';
@@ -34,13 +35,15 @@
   import { needsSlugInput } from '$lib/services/contents/editor/slug';
   import {
     addPendingEntries,
-    buildQuickAddDraft,
     createPendingEntry,
     getNestedPendingEntries,
-    isEditUnchanged,
     isPendingEntryMoved,
     revertSaveTimeValues,
-  } from '$lib/services/contents/fields/relation/quick-add';
+  } from '$lib/services/contents/fields/relation/quick-add/create';
+  import {
+    buildQuickAddDraft,
+    isEditUnchanged,
+  } from '$lib/services/contents/fields/relation/quick-add/edit';
   import { createRawState } from '$lib/services/utils/state.svelte';
 
   /**
@@ -97,6 +100,8 @@
   let added = false;
   let showValidationToast = $state(false);
   let errorCount = $state(0);
+  /** @type {string[]} */
+  let entryErrorMessages = $state.raw([]);
   let showErrorToast = $state(false);
   let showMoveToast = $state(false);
   /** Whether the entry being edited has been changed by someone else since it was edited. */
@@ -105,6 +110,10 @@
   let previousEntry = $state.raw(/** @type {Entry | undefined} */ (undefined));
   /** Incremented each time a draft is started, so a draft started earlier can tell it’s stale. */
   let draftCount = 0;
+  /** Aborts the default value providers running for a draft that is no longer wanted. */
+  let draftController = new AbortController();
+  /** Whether a draft is being started, which the default value providers can hold up. */
+  let starting = $state(false);
 
   /* v8 ignore start -- the app locale is always set once the UI strings are loaded */
   // `appLocale.current` is a key, because `getCollectionLabel` can return a localized label
@@ -132,18 +141,22 @@
    */
   const startDraft = async () => {
     draftCount += 1;
+    draftController.abort();
+    draftController = new AbortController();
 
     const count = draftCount;
     const editingEntry = entry;
 
     previousEntry = editingEntry;
     changedSince = false;
+    starting = true;
 
     // The dialog is only opened from a field editor while the draft is there
     const { draft, changedSince: changedSinceEdited } = await buildQuickAddDraft({
       collection,
       parentDraft: /** @type {EntryDraft} */ (parentDraft.current),
       entry: editingEntry,
+      signal: draftController.signal,
     });
 
     // The dialog may have been closed, or opened again for another entry, in the meantime
@@ -153,6 +166,7 @@
       return;
     }
 
+    starting = false;
     entryDraft.current = draft;
     pane.current = { mode: 'edit', locale: defaultLocale };
     changedSince = changedSinceEdited;
@@ -170,6 +184,8 @@
 
     // A draft still being started is not to be shown
     draftCount += 1;
+    draftController.abort();
+    starting = false;
     entryDraft.current = undefined;
     pane.current = null;
     previousEntry = undefined;
@@ -211,6 +227,7 @@
         !(await validateAndRevealErrors({ draft, enforceRequired: true, awaitFieldUpdates: false }))
       ) {
         errorCount = countInvalidFields(draft.validities);
+        entryErrorMessages = getEntryErrorMessages(draft.validities);
         showValidationToast = true;
 
         return;
@@ -253,7 +270,10 @@
   $effect(() => {
     if (open) {
       untrack(() => {
-        startDraft().catch(reportError);
+        startDraft().catch((ex) => {
+          starting = false;
+          reportError(ex);
+        });
       });
     }
   });
@@ -313,6 +333,8 @@
           <EntryEditor {locale} />
         {/if}
       </div>
+    {:else if starting}
+      <div role="status">{_('loading_entries', { values: { count: 1 } })}</div>
     {/if}
   </div>
   {#snippet footer()}
@@ -320,7 +342,7 @@
     <Button
       variant="primary"
       label={_(editing ? 'update' : 'add')}
-      disabled={adding}
+      disabled={adding || !entryDraft.current}
       onclick={() => {
         add();
       }}
@@ -336,7 +358,11 @@
   {/snippet}
 </Dialog>
 
-<ValidationErrorsToast bind:show={showValidationToast} count={errorCount} />
+<ValidationErrorsToast
+  bind:show={showValidationToast}
+  count={errorCount}
+  entryMessages={entryErrorMessages}
+/>
 
 <Toast bind:show={showErrorToast}>
   <Alert status="error">

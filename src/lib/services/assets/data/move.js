@@ -1,6 +1,7 @@
 import { _ } from '@sveltia/i18n';
 import { getPathInfo } from '@sveltia/utils/file';
 
+import { createUpdateToast } from '$lib/services/app/update-toast';
 import { assetUpdatesToast, refreshFocusedAssets } from '$lib/services/assets/data';
 import { createAssetMoveChanges } from '$lib/services/assets/data/move-change';
 import { getAssetFoldersByPath, globalAssetFolder } from '$lib/services/assets/folders';
@@ -9,7 +10,6 @@ import { getAssetReferenceTarget } from '$lib/services/assets/reference-target';
 import { getEntriesByAssets } from '$lib/services/assets/references';
 import { assertOutsideCmsFolders } from '$lib/services/assets/reserved';
 import { saveChanges } from '$lib/services/backends/save';
-import { UPDATE_TOAST_DEFAULT_STATE } from '$lib/services/contents/collection/data';
 import { buildTargetChanges } from '$lib/services/contents/entry/cascade';
 import { getEntryCollectionContexts } from '$lib/services/contents/entry/contexts';
 import { getReadonlyEntryLabel, isEntryReadonly } from '$lib/services/contents/entry/readonly';
@@ -24,7 +24,7 @@ import { encodeFilePath, getBaseName } from '$lib/services/utils/file';
  * FileChange,
  * MovingAsset,
  * } from '$lib/types/private';
- * @import { AssetReferenceTarget } from '$lib/services/assets/references';
+ * @import { AssetReferenceTarget } from '$lib/services/assets/reference-matcher';
  */
 
 /**
@@ -83,6 +83,8 @@ const getRenamedReference = (oldName, newName) => (src) => {
       [oldName, newName],
       // The form the `encode_file_path` option saves a reference in
       [encodeFilePath(oldName), encodeFilePath(newName)],
+      // The form the CMS saves a Markdown image source in, with only the spaces encoded
+      [oldName.replaceAll(' ', '%20'), newName.replaceAll(' ', '%20')],
       // A reference encoded by hand, which leaves characters like `(` and `)` as they are
       [encodeURI(oldName), encodeURI(newName)],
     ].find(([name]) => src === name || src.endsWith(`/${name}`)) ?? [];
@@ -321,12 +323,11 @@ export const updateStores = ({ action, movedAssets, notify = true }) => {
   refreshFocusedAssets(({ path }) => movedAssets.find((a) => a.asset.path === path)?.path);
 
   if (notify) {
-    assetUpdatesToast.current = {
-      ...UPDATE_TOAST_DEFAULT_STATE,
+    assetUpdatesToast.current = createUpdateToast({
       moved: action === 'move',
       renamed: action === 'rename',
       count: movedAssets.length,
-    };
+    });
   }
 };
 

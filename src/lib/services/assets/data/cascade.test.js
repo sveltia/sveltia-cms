@@ -34,13 +34,20 @@ vi.mock('$lib/services/config', () => ({
   cmsConfig: { current: {} },
 }));
 
-vi.mock('$lib/services/assets/references', async (importOriginal) => {
+vi.mock('$lib/services/assets/references', async (importOriginal) => ({
+  .../** @type {Record<string, any>} */ (await importOriginal()),
+  getAssetReferences: vi.fn(async () => []),
+}));
+
+vi.mock('$lib/services/assets/reference-url', async (importOriginal) => ({
+  .../** @type {Record<string, any>} */ (await importOriginal()),
+  getComparableAssetURL: vi.fn((url) => url.replace('https://example.com', '')),
+}));
+
+vi.mock('$lib/services/assets/reference-source', async () => {
   const mediaField = await import('$lib/services/assets/media-field');
 
   return {
-    .../** @type {Record<string, any>} */ (await importOriginal()),
-    getAssetReferences: vi.fn(async () => []),
-    getComparableAssetURL: vi.fn((url) => url.replace('https://example.com', '')),
     // Resolve a media URL with the mocked `getMediaFieldSource()`, given the context as is
     createMediaSourceResolver: vi.fn(
       (context) => (src) => mediaField.getMediaFieldSource({ ...context, value: src }),
@@ -83,9 +90,8 @@ const { getAssetPublicURL } = await import('$lib/services/assets/info');
 const { getMediaFieldSource } = await import('$lib/services/assets/media-field');
 const { cmsConfig } = await import('$lib/services/config');
 const { allEntries } = await import('$lib/services/contents');
-
-const { createMediaSourceResolver, getAssetReferences } =
-  await import('$lib/services/assets/references');
+const { createMediaSourceResolver } = await import('$lib/services/assets/reference-source');
+const { getAssetReferences } = await import('$lib/services/assets/references');
 
 const { isCollectionIndexFile } =
   await import('$lib/services/contents/collection/entries/index-file');

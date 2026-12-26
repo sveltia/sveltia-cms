@@ -4,8 +4,10 @@
 
   import PageContainerMainArea from '$lib/components/common/page-container-main-area.svelte';
   import PageContainer from '$lib/components/common/page-container.svelte';
+  import SettingsDialogLoader from '$lib/components/global/settings-dialog-loader.svelte';
   import AccountMenu from '$lib/components/global/toolbar/items/account-menu.svelte';
   import HelpMenu from '$lib/components/global/toolbar/items/help-menu.svelte';
+  import BranchSection from '$lib/components/menu/branch-section.svelte';
   import { getAdminSectionPath, getAdminSections } from '$lib/services/app/admin';
   import { customPages, openCustomPage } from '$lib/services/app/custom-pages';
   import { goto } from '$lib/services/app/navigation';
@@ -13,6 +15,9 @@
 
   // Listed here rather than in the bottom navigation, which has little room
   const adminSections = $derived(getAdminSections());
+
+  // Only used if the screen is no longer small while this page is shown
+  let showSettingsDialog = $state(false);
 </script>
 
 <PageContainer aria-label={_('menu')}>
@@ -64,9 +69,14 @@
               </Menu>
             </section>
           {/if}
+          <BranchSection />
           <section>
             <h3>{_('account')}</h3>
-            <AccountMenu />
+            <AccountMenu
+              onOpenSettings={() => {
+                showSettingsDialog = true;
+              }}
+            />
           </section>
           {#if prefs.devModeEnabled}
             <section>
@@ -79,6 +89,8 @@
     </PageContainerMainArea>
   {/snippet}
 </PageContainer>
+
+<SettingsDialogLoader bind:open={showSettingsDialog} />
 
 <style>
   .wrapper {

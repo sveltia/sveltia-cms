@@ -19,6 +19,9 @@ export class TaskRunner {
   /** Whether a request is in progress. */
   busy = $state(false);
 
+  /** Number of requests started, to tell which one a result belongs to. */
+  runs = $state(0);
+
   /** Why the last request failed, if it did. */
   error = $state('');
 
@@ -50,6 +53,7 @@ export class TaskRunner {
    * @returns {Promise<void>}
    */
   run = async (task, { doneMessageKey = '' } = {}) => {
+    this.runs += 1;
     this.busy = true;
     this.error = '';
     this.doneMessageKey = '';

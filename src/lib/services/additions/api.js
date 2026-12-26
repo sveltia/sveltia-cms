@@ -2,6 +2,7 @@ import { _ } from '@sveltia/i18n';
 
 import { getAdditionsProviderLabel, getAdditionsURL } from '$lib/services/app/additions';
 import { isSecureURL, NetworkError, sendRequest } from '$lib/services/utils/networking';
+import { hasOrigin } from '$lib/services/utils/url';
 
 /**
  * Client ID sent with a PKCE sign-in, through a provider or with a link sent by email. The service
@@ -21,6 +22,7 @@ const PROVIDER_ERROR_CODES = [
   'rule_group_not_connected',
   'provider_not_set_up',
   'provider_sign_in_unavailable',
+  'provider_access_required',
 ];
 
 /**
@@ -87,6 +89,7 @@ const LOCALIZED_ERROR_CODES = [
   'wrong_admin_secret',
   'admin_secret_missing',
   'admin_secret_too_short',
+  'admin_secret_weak',
   'wrong_previous_secret',
   'not_an_admin',
   'invalid_username',
@@ -104,9 +107,12 @@ const LOCALIZED_ERROR_CODES = [
   'invalid_credentials_input',
   'user_disabled',
   'too_many_attempts',
+  'too_many_comments',
+  'body_too_large',
   'wrong_password',
   'same_password',
   'data_key_locked',
+  'data_key_changed',
   'not_configured',
   'origin_not_allowed',
   'github_app_missing',
@@ -244,5 +250,4 @@ export const fetchAdditions = async (path, { method = 'GET', body, token } = {})
  * @param {unknown} url URL.
  * @returns {url is string} Whether it’s a GitHub page.
  */
-export const isGitHubURL = (url) =>
-  typeof url === 'string' && URL.parse(url)?.origin === 'https://github.com';
+export const isGitHubURL = (url) => hasOrigin(url, 'https://github.com');

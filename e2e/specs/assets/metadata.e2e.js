@@ -3,6 +3,7 @@ import { createPNG } from '../../fixtures/files.js';
 import { expect, test } from '../../fixtures/test.js';
 import {
   chooseFiles,
+  getSearchResults,
   listedAssets,
   openEntry,
   openFolder,
@@ -167,10 +168,10 @@ test('shows the credit and source of an asset, and finds it by its credit', asyn
 
   await page.getByRole('searchbox', { name: 'Search for assets…' }).fill('jane');
 
-  const results = page.getByRole('main').getByRole('grid', { name: 'Assets' }).getByRole('row');
+  const results = getSearchResults(page, 'Assets');
 
   await expect(results).toHaveCount(1);
-  await expect(results.first()).toHaveAccessibleName(/sunset\.png$/);
+  await expect(results.first()).toHaveAccessibleName(/sunset\.png Photo by Jane/);
 });
 
 test.describe('with the metadata option', () => {
@@ -212,13 +213,16 @@ test.describe('with the metadata option', () => {
   test('sets the focal point of an image, and resets it', async ({ cms, page }) => {
     const info = page.getByRole('group', { name: 'Asset Info' });
     const dialog = page.getByRole('dialog', { name: 'Edit Metadata' });
-
     /**
      * Read the metadata file of the image.
      * @returns {Promise<Record<string, any>>} Metadata.
      */
-    const readMetadata = async () =>
-      JSON.parse((await cms.readRepo())['.sveltia/media/static/uploads/sunset.png.json']);
+    const readMetadata = () => cms.readRepoJSON('.sveltia/media/static/uploads/sunset.png.json');
+
+    const metadata = {
+      credit: 'Photo by <a href="https://unsplash.com/@jane">Jane</a> on Unsplash',
+      source: { service: 'unsplash', id: 'abc' },
+    };
 
     await page.getByRole('row', { name: 'sunset.png' }).click();
     await info.getByRole('button', { name: 'Edit Metadata' }).click();
@@ -232,11 +236,7 @@ test.describe('with the metadata option', () => {
     await expect(slider).toHaveAttribute('aria-valuetext', '100% from the left, 40% from the top');
     await dialog.getByRole('button', { name: 'Save' }).click();
 
-    await expect.poll(readMetadata).toEqual({
-      credit: 'Photo by <a href="https://unsplash.com/@jane">Jane</a> on Unsplash',
-      source: { service: 'unsplash', id: 'abc' },
-      focus: { x: 100, y: 40 },
-    });
+    await expect.poll(readMetadata).toEqual({ ...metadata, focus: { x: 100, y: 40 } });
     await expect(info).toContainText('100% from the left, 40% from the top');
 
     // The center is where the point is when none is set, so it’s removed from the file
@@ -244,7 +244,7 @@ test.describe('with the metadata option', () => {
     await dialog.getByRole('button', { name: 'Reset to Center' }).click();
     await dialog.getByRole('button', { name: 'Save' }).click();
 
-    await expect.poll(async () => (await readMetadata()).focus).toBeUndefined();
+    await expect.poll(readMetadata).toEqual(metadata);
     await expect(info).not.toContainText('from the left');
   });
 
@@ -310,12 +310,12 @@ test.describe('with tags', () => {
       .toEqual(['evening', 'sky']);
     await expect(page.getByRole('group', { name: 'Asset Info' })).toContainText('evening, sky');
 
-    await page.getByRole('searchbox', { name: 'Search for assets…' }).fill('evening');
+    await page.getByRole('searchbox', { name: 'Search for assets…' }).fill('sky');
 
-    const results = page.getByRole('main').getByRole('grid', { name: 'Assets' }).getByRole('row');
+    const results = getSearchResults(page, 'Assets');
 
     await expect(results).toHaveCount(1);
-    await expect(results.first()).toHaveAccessibleName(/sunset\.png$/);
+    await expect(results.first()).toHaveAccessibleName(/sunset\.png sky$/);
   });
 });
 
@@ -416,10 +416,10 @@ test.describe('with custom properties', () => {
 
     await page.getByRole('searchbox', { name: 'Search for assets…' }).fill('okinawa');
 
-    const results = page.getByRole('main').getByRole('grid', { name: 'Assets' }).getByRole('row');
+    const results = getSearchResults(page, 'Assets');
 
     await expect(results).toHaveCount(1);
-    await expect(results.first()).toHaveAccessibleName(/sunset\.png$/);
+    await expect(results.first()).toHaveAccessibleName(/sunset\.png Okinawa$/);
   });
 });
 

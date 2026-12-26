@@ -11,6 +11,7 @@ import {
   checkBranchAccess,
   checkRepositoryAccess,
   fetchDefaultBranchName,
+  getBaseURLs,
   repository,
 } from '$lib/services/backends/git/github/repository';
 import { fetchAPI, fetchGraphQL } from '$lib/services/backends/git/shared/api';
@@ -22,6 +23,10 @@ import {
 import { startSimulatedProgress } from '$lib/services/backends/git/shared/progress';
 import { getRepositoryPath } from '$lib/services/backends/git/shared/repository';
 import { toFileListItems } from '$lib/services/backends/git/shared/tree';
+import {
+  getChangeSetFork,
+  resolveWorkingRepository,
+} from '$lib/services/backends/git/shared/working-repository';
 import { getRootDir } from '$lib/services/backends/root-dir';
 import { getBotCoAuthor } from '$lib/services/utils/commit-author';
 import { mapConcurrently, runConcurrently } from '$lib/services/utils/scheduling';
@@ -33,6 +38,7 @@ import { encodePathSegments } from '$lib/services/utils/url';
  * BaseFileListItem,
  * BaseFileListItemProps,
  * RepositoryContentsMap,
+ * WorkflowRef,
  * } from '$lib/types/private';
  * @import { RepositoryArgs } from '$lib/services/backends/git/shared/files';
  * @import { RepositoryMetadataMap } from '$lib/services/backends/git/shared/fetch';
@@ -55,7 +61,8 @@ const fetchTree = async (treeRef, recursive) => {
 
   return /** @type {{ tree: GitTreeEntry[], truncated: boolean }} */ (
     await fetchAPI(
-      `${getRepositoryPath(repository)}/git/trees/${encodePathSegments(treeRef)}${query}`,
+      `${getRepositoryPath(resolveWorkingRepository(repository))}/git/trees/` +
+        `${encodePathSegments(treeRef)}${query}`,
     )
   );
 };
@@ -149,7 +156,7 @@ const FETCH_DIR_SHA_QUERY = `
  * @see https://docs.github.com/en/graphql/reference/objects#repository
  */
 export const fetchDirSHA = async (ref, dirPath) => {
-  const { owner, repo } = repository;
+  const { owner, repo } = resolveWorkingRepository(repository);
 
   const result = /** @type {{ repository?: { object?: { oid: string } | null } | null }} */ (
     await fetchGraphQL(FETCH_DIR_SHA_QUERY, { owner, repo, expression: `${ref}:${dirPath}` })
@@ -229,7 +236,7 @@ export const parseFileContents = async (fetchingFiles, results) => {
   });
 
   // Read any oversized blob again with the REST API, which has no such size cap
-  const { owner, repo } = repository;
+  const { owner, repo } = resolveWorkingRepository(repository);
 
   await runConcurrently(truncatedFiles, async ({ sha, data }) => {
     data.text = await fetchBlobText({ owner, repo, sha });
@@ -289,7 +296,15 @@ export const parseFileMetadata = (fetchingFiles, results) =>
  * @returns {Promise<any[]>} Result for each file, in the same order as `fetchingFiles`.
  */
 const fetchInChunks = (fetchingFiles, alias, getFragment, { useBranch = false } = {}) =>
-  fetchAliasedBatch({ items: fetchingFiles, alias, getFragment, chunkSize: CHUNK_SIZE, useBranch });
+  fetchAliasedBatch({
+    items: fetchingFiles,
+    alias,
+    getFragment,
+    chunkSize: CHUNK_SIZE,
+    useBranch,
+    // The owner and name of the configured repository are used unless the files are in the fork
+    variables: getChangeSetFork(),
+  });
 
 /**
  * Fetch the text contents of entry/config files. The commit metadata of the files is not included;
@@ -351,6 +366,7 @@ export const fetchFiles = async ({ lastCommit } = {}) => {
   await fetchRepositoryFiles({
     ...getRepositoryArgs(),
     initOpenAuthoring,
+    getBaseURLs,
     checkBranchAccess,
     lastCommit,
     fetchFileList,
@@ -367,7 +383,10 @@ export const fetchFiles = async ({ lastCommit } = {}) => {
 export const fetchBlob = async (asset) => {
   // An asset attached to an unpublished entry is committed to a workflow branch, whose blobs are
   // read from the repository that serves the workflow branches’ files
-  const { owner, repo } = asset.workflow ? getContentRepository() : repository;
+  const { owner, repo } = asset.workflow
+    ? getContentRepository()
+    : resolveWorkingRepository(repository);
+
   const { sha } = asset;
 
   const response = /** @type {Response} */ (
@@ -391,13 +410,17 @@ export const fetchBlob = async (asset) => {
  * Read the text of a single file on the configured branch, before the other files are fetched.
  * See {@link fetchRepositoryFileText} for details.
  * @param {string} path File path, relative to the repository root.
+ * @param {object} [options] Options.
+ * @param {boolean} [options.working] Whether to read the branch being worked on rather than the
+ * configured one, for a file that doesn’t govern the CMS.
  * @returns {Promise<string | undefined>} File content, or `undefined` if the file doesn’t exist.
  * @throws {Error} When the user can’t read the repository, or the file can’t be read.
  * @see https://docs.github.com/en/rest/repos/contents#get-repository-content
  */
-export const fetchFileText = async (path) =>
+export const fetchFileText = async (path, { working = false } = {}) =>
   fetchRepositoryFileText({
     ...getRepositoryArgs(),
+    working,
     /**
      * Read the file on the given branch.
      * @param {string} branch Branch name.
@@ -405,6 +428,7 @@ export const fetchFileText = async (path) =>
      */
     fetchText: (branch) =>
       /** @type {Promise<string | undefined>} */ (
+        // Always the base branch of the configured repository, even with a change set in a fork
         fetchAPIOrUndefined(
           `${getRepositoryPath(repository)}/contents/${encodePathSegments(path)}` +
             `?ref=${encodeURIComponent(branch)}`,
@@ -423,10 +447,15 @@ const FILES_AT_COMMIT_CHUNK_SIZE = 100;
  * revision of an entry. A file that didn’t exist then, or a binary file, gives `undefined`.
  * @param {string} sha Commit SHA.
  * @param {string[]} paths File paths, relative to the repository root.
+ * @param {Pick<WorkflowRef, 'branch'>} [workflowRef] Given for a commit on a workflow branch.
  * @returns {Promise<(string | undefined)[]>} File contents, in the same order as `paths`.
  * @see https://docs.github.com/en/graphql/reference/objects#repository
  */
-export const fetchFilesAtCommit = async (sha, paths) => {
+export const fetchFilesAtCommit = async (sha, paths, workflowRef) => {
+  const { owner, repo } = workflowRef
+    ? getContentRepository()
+    : resolveWorkingRepository(repository);
+
   const blobs = await fetchAliasedBatch({
     items: paths,
     alias: 'file',
@@ -446,6 +475,7 @@ export const fetchFilesAtCommit = async (sha, paths) => {
       }
     `,
     chunkSize: FILES_AT_COMMIT_CHUNK_SIZE,
+    variables: { owner, repo },
   });
 
   return mapConcurrently(blobs, async (blob) => {
@@ -456,7 +486,7 @@ export const fetchFilesAtCommit = async (sha, paths) => {
     // The GraphQL API cuts `Blob.text` off at 512 KB, so read an oversized blob again with the REST
     // API, which returns it in full
     if (blob.isTruncated) {
-      return fetchBlobText({ owner: repository.owner, repo: repository.repo, sha: blob.oid });
+      return fetchBlobText({ owner, repo, sha: blob.oid });
     }
 
     return blob.text ?? undefined;

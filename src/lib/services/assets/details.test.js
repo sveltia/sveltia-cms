@@ -5,9 +5,11 @@ import {
   defaultAssetDetails,
   getAssetDetails,
   getAssetUsedEntries,
+  getAssetUsedTemplates,
 } from '$lib/services/assets/details';
 import { getAssetBlobURL, getAssetPublicURL } from '$lib/services/assets/info';
 import { getEntriesByAssets } from '$lib/services/assets/references';
+import { findTemplatesByAssets } from '$lib/services/assets/template-usage';
 import { getMediaMetadata } from '$lib/services/utils/media';
 
 /**
@@ -32,6 +34,10 @@ vi.mock('$lib/services/assets/info', () => ({
 
 vi.mock('$lib/services/assets/references', () => ({
   getEntriesByAssets: vi.fn(),
+}));
+
+vi.mock('$lib/services/assets/template-usage', () => ({
+  findTemplatesByAssets: vi.fn(),
 }));
 
 vi.mock('$lib/services/backends', () => ({
@@ -288,6 +294,17 @@ describe('assets/details', () => {
       expect(getEntriesByAssets).toHaveBeenCalledWith([{ asset }], {
         entries: mockAllEntries.current,
       });
+    });
+  });
+
+  describe('getAssetUsedTemplates()', () => {
+    it('returns the templates using the asset', () => {
+      const asset = createAsset();
+      const usages = /** @type {any[]} */ ([{ template: {}, collection: {} }]);
+
+      vi.mocked(findTemplatesByAssets).mockReturnValue([usages]);
+      expect(getAssetUsedTemplates(asset)).toBe(usages);
+      expect(findTemplatesByAssets).toHaveBeenCalledWith([asset]);
     });
   });
 });

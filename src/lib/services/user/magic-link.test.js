@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { decodeMagicLinkData, encodeMagicLinkData } from './magic-link';
+import { decodeMagicLinkData, encodeMagicLinkData, pickMagicLinkPrefs } from './magic-link';
 
 describe('encodeMagicLinkData', () => {
   test('encodes text outside Latin-1, which `btoa()` throws on', () => {
@@ -43,5 +43,64 @@ describe('decodeMagicLinkData', () => {
   test('throws on invalid data', () => {
     expect(() => decodeMagicLinkData('!!!')).toThrow();
     expect(() => decodeMagicLinkData(btoa('invalid json'))).toThrow();
+  });
+});
+
+describe('pickMagicLinkPrefs', () => {
+  test('keeps every preference a link carries', () => {
+    const prefs = {
+      apiKeys: { deepl: 'key' },
+      aiProviders: [{ vendor: 'customendpoint', name: 'Local', models: [{ id: 'model' }] }],
+      logins: { cloud: 'user password' },
+      theme: 'dark',
+      locale: 'ja',
+      useDraftBackup: false,
+      closeOnSave: false,
+      closeWithEscape: false,
+      underlineLinks: false,
+      devModeEnabled: true,
+      deployHookURL: 'https://example.com/hook',
+      deployHookAuthHeader: 'Bearer token',
+      defaultTranslationService: 'anthropic',
+      defaultTranslationModel: 'model',
+      defaultVisionService: 'openai',
+      defaultVisionModel: 'model',
+      defaultSeoService: 'google',
+      defaultSeoModel: 'model',
+      defaultAssistantService: 'mistral',
+      defaultAssistantModel: 'model',
+      defaultImageService: 'openai',
+      defaultImageModel: 'model',
+      localGitCommits: true,
+    };
+
+    expect(pickMagicLinkPrefs(prefs)).toEqual(prefs);
+  });
+
+  test('drops unknown keys, inherited ones and the bookkeeping about a link', () => {
+    expect(
+      pickMagicLinkPrefs({
+        ...JSON.parse('{"__proto__": {"theme": "dark"}}'),
+        unknown: 'value',
+        magicLinkAccount: { backendName: 'github', id: 1, login: 'alice' },
+        magicLinkPrefKeys: ['aiProviders'],
+      }),
+    ).toEqual({});
+  });
+
+  test.each([
+    ['apiKeys', 'key'],
+    ['apiKeys', { deepl: 1 }],
+    ['logins', ['user password']],
+    ['aiProviders', {}],
+    ['aiProviders', [null]],
+    ['aiProviders', [{ vendor: 1, models: [] }]],
+    ['aiProviders', [{ vendor: 'anthropic' }]],
+    ['aiProviders', [{ vendor: 'anthropic', models: [null] }]],
+    ['aiProviders', [{ vendor: 'anthropic', models: [{ id: 1 }] }]],
+    ['closeOnSave', 'false'],
+    ['theme', null],
+  ])('drops %s with the value %j', (key, value) => {
+    expect(pickMagicLinkPrefs({ [key]: value })).toEqual({});
   });
 });

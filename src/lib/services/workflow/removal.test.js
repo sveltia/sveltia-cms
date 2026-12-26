@@ -19,13 +19,14 @@ import {
 } from '$lib/services/contents/entry/relations/cascade/delete';
 import { allUnpublishedEntries, publishingBranches } from '$lib/services/workflow';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
+import { publishWorkflowEntry } from '$lib/services/workflow/publish';
 import {
   deleteWorkflowEntries,
   deleteWorkflowEntry,
   discardWorkflowEntries,
   discardWorkflowEntry,
 } from '$lib/services/workflow/removal';
-import { publishWorkflowEntry, upsertUnpublishedEntry } from '$lib/services/workflow/save';
+import { upsertUnpublishedEntry } from '$lib/services/workflow/unpublished-store';
 import { createMockForkPullRequest } from '$lib/test/factories';
 import { classifyFiles, createCompanion, createEntry, workflowService } from '$lib/test/workflow';
 
@@ -89,7 +90,7 @@ vi.mock('$lib/services/backends/save');
 vi.mock('$lib/services/contents/draft/save/file-changes', () => ({ resolveCacheDB: vi.fn() }));
 vi.mock('$lib/services/deployments/resolve');
 vi.mock('$lib/services/workflow/deploy');
-vi.mock('$lib/services/workflow/verify', () => ({
+vi.mock('$lib/services/workflow/merge-checks', () => ({
   checkReviewedHead: vi.fn(),
   verifyMergeState: vi.fn(),
 }));
@@ -197,7 +198,7 @@ describe('workflow/removal', () => {
 
       expect(createCommitMessage).toHaveBeenCalledWith(
         [{ action: 'delete', slug: 'hello', path: 'apps/site/content/posts/hello.md' }],
-        { commitType: 'delete', collection },
+        { commitType: 'delete', collection, entry: expect.objectContaining({ id: 'published' }) },
       );
     });
 
@@ -211,11 +212,21 @@ describe('workflow/removal', () => {
 
       expect(promptCommitMessage).toHaveBeenCalledWith(
         [{ action: 'delete', slug: 'hello', path: 'content/posts/hello.md' }],
-        { commitType: 'delete', collection, userMessage: undefined },
+        {
+          commitType: 'delete',
+          collection,
+          entry: expect.objectContaining({ id: 'published' }),
+          userMessage: undefined,
+        },
       );
       expect(workflowService.savePullRequest).toHaveBeenCalledWith(
         expect.objectContaining({
-          options: { commitType: 'delete', collection, userMessage: 'Asked' },
+          options: {
+            commitType: 'delete',
+            collection,
+            entry: expect.objectContaining({ id: 'published' }),
+            userMessage: 'Asked',
+          },
         }),
       );
 
@@ -225,7 +236,12 @@ describe('workflow/removal', () => {
 
       expect(workflowService.savePullRequest).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          options: { commitType: 'delete', collection, userMessage: 'Given' },
+          options: {
+            commitType: 'delete',
+            collection,
+            entry: expect.objectContaining({ id: 'published' }),
+            userMessage: 'Given',
+          },
         }),
       );
     });
@@ -239,7 +255,11 @@ describe('workflow/removal', () => {
           { action: 'delete', slug: 'hello', path: 'content/posts/hello.md' },
           { action: 'delete', slug: 'hello', path: 'content/posts/ja/hello.md' },
         ],
-        options: { commitType: 'delete', collection },
+        options: {
+          commitType: 'delete',
+          collection,
+          entry: expect.objectContaining({ id: 'published' }),
+        },
         branch: 'cms/posts/hello',
         title: 'Delete Post “hello”',
         status: 'pending_deletion',
@@ -1095,7 +1115,7 @@ describe('workflow/removal', () => {
       expect(promptCommitMessage).toHaveBeenNthCalledWith(
         1,
         [{ action: 'delete', slug: 'hello', path: 'content/posts/hello.md' }],
-        { commitType: 'delete', collection },
+        { commitType: 'delete', collection, entry: expect.objectContaining({ id: 'published' }) },
       );
       expect(workflowService.savePullRequest).toHaveBeenCalledTimes(2);
       workflowService.savePullRequest.mock.calls.forEach(([{ options }]) => {

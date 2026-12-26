@@ -241,9 +241,7 @@ export const getField = (args) => {
   }
 
   const collection = getCollection(collectionName);
-
-  const collectionFile =
-    collection && fileName ? getCollectionFile(collection, fileName) : undefined;
+  const collectionFile = getCollectionFile(collection, fileName);
 
   // For entry collections, `fileName` is ignored and `collectionFile` will be `undefined`
   // Only fail if we explicitly need a file/singleton collection but can’t find the file

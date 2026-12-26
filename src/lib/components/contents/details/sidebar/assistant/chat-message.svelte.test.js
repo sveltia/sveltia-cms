@@ -13,9 +13,20 @@ import ChatMessage from './chat-message.svelte';
  */
 const createMessage = (props) => ({ id: '1', createdAt: 0, ...props });
 
+/**
+ * Render a message. The chat and draft are only given by the tests that need them.
+ * @param {Record<string, any>} props Props.
+ * @returns {ReturnType<typeof render>} Render result.
+ */
+const renderMessage = (props) => {
+  const componentProps = /** @type {any} */ (props);
+
+  return render(ChatMessage, componentProps);
+};
+
 describe('ChatMessage', () => {
   test('shows a message of the user as plain text', async () => {
-    await render(ChatMessage, { message: createMessage({ role: 'user', text: '**Hi** <b>' }) });
+    await renderMessage({ message: createMessage({ role: 'user', text: '**Hi** <b>' }) });
 
     await expect.element(page.getByText('**Hi** <b>')).toBeVisible();
     expect(page.getByRole('button').elements()).toHaveLength(0);
@@ -23,7 +34,7 @@ describe('ChatMessage', () => {
   });
 
   test('shows the files attached to a message', async () => {
-    await render(ChatMessage, {
+    await renderMessage({
       message: createMessage({
         role: 'user',
         text: 'Hi',
@@ -42,7 +53,7 @@ describe('ChatMessage', () => {
     const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
     const text = '**Bold** answer\n\n![Pixel](https://example.com/p.png)<script>alert(1)</script>';
 
-    await render(ChatMessage, {
+    await renderMessage({
       message: createMessage({ role: 'assistant', text, modelName: 'Claude Haiku 5.5' }),
     });
 
@@ -69,7 +80,7 @@ describe('ChatMessage', () => {
   test('shows an error, with a button to try again if given', async () => {
     const onRetry = vi.fn();
     const message = createMessage({ role: 'error', text: 'Messages API error: 529' });
-    const { rerender } = await render(ChatMessage, { message });
+    const { rerender } = await renderMessage({ message });
 
     await expect
       .element(page.getByRole('alert'))
@@ -94,7 +105,7 @@ describe('ChatMessage', () => {
       status: 'proposed',
     };
 
-    const { rerender } = await render(ChatMessage, {
+    const { rerender } = await renderMessage({
       message: createMessage({ role: 'assistant', text: `Sure\n\n${block}`, edits: [edit] }),
       draft,
     });

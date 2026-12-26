@@ -1,6 +1,6 @@
+import { createUpdateToast } from '$lib/services/app/update-toast';
 import { getAssetByInternalPath } from '$lib/services/assets';
 import { focusedAsset, overlaidAsset } from '$lib/services/assets/state';
-import { UPDATE_TOAST_DEFAULT_STATE } from '$lib/services/contents/collection/data';
 import { createDeepState } from '$lib/services/utils/state.svelte';
 
 /**
@@ -11,7 +11,7 @@ import { createDeepState } from '$lib/services/utils/state.svelte';
  * State of the asset updates toast notification.
  * @type {{ current: UpdateToastState }}
  */
-export const assetUpdatesToast = createDeepState({ ...UPDATE_TOAST_DEFAULT_STATE });
+export const assetUpdatesToast = createDeepState(createUpdateToast());
 
 /**
  * State of the toasts reporting an asset commit under way and one that has failed, set by

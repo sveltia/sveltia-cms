@@ -56,7 +56,6 @@ vi.mock('@sveltia/i18n', async () =>
 );
 vi.mock('$lib/services/assets', () => ({
   getAssetByPath: vi.fn(),
-  isRelativePath: vi.fn((path) => !/^[/@]/.test(path)),
 }));
 
 vi.mock('$lib/services/assets/entry-relative', async (importOriginal) => {

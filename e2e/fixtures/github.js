@@ -388,6 +388,7 @@ export class MockGitHub extends MockGitRepository {
       id: pullRequest.nodeId,
       state: pullRequest.state.toUpperCase(),
       merged: pullRequest.state === 'merged',
+      headRefOid: this.getPullRequestHead(pullRequest).oid,
       mergeStateStatus: !open ? 'UNKNOWN' : this.checksRunning ? 'BLOCKED' : 'CLEAN',
       reviewDecision: null,
       // Like GitHub, only offer auto-merge on a pull request that can’t be merged right away
@@ -506,18 +507,37 @@ export class MockGitHub extends MockGitRepository {
   /**
    * Report the builds of a commit, as a CI/CD provider connected to the repository does: a
    * deployment with its environment, a check run, or a commit status. A later report replaces the
-   * earlier ones, like a build moving on from pending.
+   * earlier ones, like a build moving on from pending. Each build has an ID, which is generated if
+   * not given; see {@link getBuildId}. A new run of the same build takes an ID of its own.
    * @param {string} sha Commit SHA.
    * @param {object} builds Builds.
-   * @param {{ environment: string, state: string, environmentUrl?: string, description?: string
-   * }[]} [builds.deployments] Deployments, with a state like `PENDING`, `SUCCESS` or `FAILURE`.
-   * @param {{ name: string, status: string, conclusion?: string, detailsUrl?: string, summary?:
-   * string }[]} [builds.checkRuns] Check runs, with a status like `IN_PROGRESS` or `COMPLETED`.
-   * @param {{ context: string, state: string, targetUrl?: string, description?: string }[]}
-   * [builds.statuses] Commit statuses, with a state like `PENDING` or `SUCCESS`.
+   * @param {{ id?: string, environment: string, state: string, environmentUrl?: string,
+   * description?: string }[]} [builds.deployments] Deployments, with a state like `PENDING`,
+   * `SUCCESS` or `FAILURE`.
+   * @param {{ id?: string, name: string, status: string, conclusion?: string, detailsUrl?: string,
+   * summary?: string }[]} [builds.checkRuns] Check runs, with a status like `IN_PROGRESS` or
+   * `COMPLETED`.
+   * @param {{ id?: string, context: string, state: string, targetUrl?: string, description?: string
+   * }[]} [builds.statuses] Commit statuses, with a state like `PENDING` or `SUCCESS`.
    */
   reportBuild(sha, { deployments = [], checkRuns = [], statuses = [] }) {
-    this.builds.set(sha, { deployments, checkRuns, statuses });
+    /**
+     * Give a build an ID unless it has one.
+     * @param {Record<string, any>} build Build.
+     * @param {string} source Kind of the build.
+     * @param {string} name Name of the build.
+     * @returns {Record<string, any>} Build with an ID.
+     */
+    const withId = (build, source, name) => ({
+      id: `${source}_${this.getBuildId(sha, source, name)}`,
+      ...build,
+    });
+
+    this.builds.set(sha, {
+      deployments: deployments.map((item) => withId(item, 'deployment', item.environment)),
+      checkRuns: checkRuns.map((item) => withId(item, 'check', item.name)),
+      statuses: statuses.map((item) => withId(item, 'status', item.context)),
+    });
   }
 
   /**
@@ -531,7 +551,8 @@ export class MockGitHub extends MockGitRepository {
     return {
       status: statuses.length ? { contexts: statuses } : null,
       deployments: {
-        nodes: deployments.map(({ environment, state, environmentUrl, description }) => ({
+        nodes: deployments.map(({ id, environment, state, environmentUrl, description }) => ({
+          id,
           environment,
           latestStatus: { state, environmentUrl, description },
         })),
@@ -668,7 +689,12 @@ export class MockGitHub extends MockGitRepository {
     const forkPath = `/repos/${this.user.login}/${this.fork?.repo ?? this.repo}`;
 
     if (pathname === forkPath || pathname.startsWith(`${forkPath}/`)) {
-      return this.handleForkRequest(method, pathname.slice(forkPath.length + 1), body);
+      return this.handleForkRequest(
+        method,
+        pathname.slice(forkPath.length + 1),
+        body,
+        searchParams,
+      );
     }
 
     // Where the CMS looks for a fork first, which isn’t there if the fork has another name
@@ -891,9 +917,10 @@ export class MockGitHub extends MockGitRepository {
    * @param {string} path URL path relative to the fork, e.g. `merge-upstream`, or an empty string
    * for the fork itself.
    * @param {Record<string, any> | null} body Request body.
+   * @param {URLSearchParams} [searchParams] URL query.
    * @returns {MockResponse | undefined} Response.
    */
-  handleForkRequest(method, path, body) {
+  handleForkRequest(method, path, body, searchParams = new URLSearchParams()) {
     if (!this.fork) {
       return { status: 404, json: { message: 'Not Found' } };
     }
@@ -942,6 +969,21 @@ export class MockGitHub extends MockGitRepository {
       return {
         json: { merge_type: 'fast-forward', message: 'Successfully fetched and fast-forwarded' },
       };
+    }
+
+    // The tree of a branch in the fork, which an Open Authoring contributor’s change set is read
+    // from. The fork shares the commits of the repository, so the head commit can be asked there
+    if (method === 'GET' && path.startsWith('git/trees/')) {
+      const ref = decodeURIComponent(path.slice('git/trees/'.length));
+      const key = this.forkBranch(ref);
+      const sha = this.refs.has(key) ? this.getHead(key).oid : ref;
+
+      return this.handleREST(
+        method,
+        `/repos/${this.owner}/${this.repo}/git/trees/${encodeURIComponent(sha)}`,
+        body,
+        searchParams,
+      );
     }
 
     if (path.startsWith('git/refs/heads/')) {
@@ -1733,10 +1775,29 @@ export class MockGitHub extends MockGitRepository {
         repository[alias] = this.refs.has(branch)
           ? {
               target: {
-                history: { nodes: this.getHistory(branch, JSON.parse(path), Number(first)) },
+                history: {
+                  nodes: this.getHistory(this.getHead(branch).oid, JSON.parse(path), Number(first)),
+                },
               },
             }
           : null;
+      });
+
+    // The same from a given commit back, as for the commits of a workflow branch
+    query
+      .matchAll(
+        new RegExp(
+          `(\\w+_\\d+):\\s*object\\(oid:\\s*${STRING}\\)[^]*?` +
+            `history\\(first:\\s*(\\d+),\\s*path:\\s*${STRING}\\)`,
+          'g',
+        ),
+      )
+      .forEach(([, alias, oid, first, path]) => {
+        repository[alias] = {
+          history: {
+            nodes: this.getHistory(JSON.parse(oid), JSON.parse(path), Number(first)),
+          },
+        };
       });
 
     if (Object.keys(repository).length) {
@@ -1855,19 +1916,19 @@ export class MockGitHub extends MockGitRepository {
   }
 
   /**
-   * Get the commits on a branch that changed a file, the latest first, as the `history` of a
-   * GraphQL `Commit`.
-   * @param {string} branch Branch name.
+   * Get the commits that changed a file, from the given one back, the latest first, as the
+   * `history` of a GraphQL `Commit`.
+   * @param {string} head Commit SHA to start from.
    * @param {string} path File path.
    * @param {number} first Maximum number of commits.
    * @returns {Record<string, any>[]} Commit nodes.
    */
-  getHistory(branch, path, first) {
+  getHistory(head, path, first) {
     if (this.pathsWithoutHistory.has(path)) {
       return [];
     }
 
-    return this.getAncestors(this.getHead(branch).oid)
+    return this.getAncestors(head)
       .filter(({ paths, parents }) => paths.has(path) && parents.length < 2)
       .slice(0, first)
       .map(({ oid, message, author, date }) => ({

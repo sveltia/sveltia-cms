@@ -13,7 +13,7 @@
     getReadonlySlugs,
     hasEntrySlug,
   } from '$lib/services/contents/editor/slug';
-  import { getLocaleLabel } from '$lib/services/contents/i18n';
+  import { getLocaleName } from '$lib/services/contents/i18n';
 
   const entryDraft = getEntryDraftContext();
 
@@ -50,7 +50,7 @@
    */
   const getSectionLabel = (locale) =>
     localized && !['_', '_default'].includes(locale)
-      ? { label: getLocaleLabel(locale) ?? locale, showLabel: true }
+      ? { label: getLocaleName(locale), showLabel: true }
       : { label: _('slug'), showLabel: false };
 </script>
 

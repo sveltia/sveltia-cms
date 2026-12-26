@@ -48,6 +48,9 @@
         <time datetime={commit.date.toISOString()} title={absoluteDate}>
           {formatRecentDateTime({ timestamp: commit.date, locale: appLocale.current })}
         </time>
+        {#if commit.unpublished}
+          <span class="unpublished">{_('entry_sidebar.revisions.unpublished')}</span>
+        {/if}
         {#if current}
           <span class="current">{_('entry_sidebar.revisions.current')}</span>
         {/if}
@@ -116,6 +119,7 @@
   }
 
   time,
+  .unpublished,
   .current {
     color: var(--sui-color-text-tertiary);
   }

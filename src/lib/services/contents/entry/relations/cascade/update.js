@@ -4,11 +4,11 @@ import { isConfigReadonly } from '$lib/services/config/readonly';
 import { buildTargetChanges } from '$lib/services/contents/entry/cascade';
 import { getReadonlyEntryLabel, isEntryReadonly } from '$lib/services/contents/entry/readonly';
 import {
-  getEntryRelationValues,
   getReferencingRelationFields,
   getRelationKeyPaths,
 } from '$lib/services/contents/entry/relations';
 import { collectCascadeTargets } from '$lib/services/contents/entry/relations/cascade';
+import { getValueReplacements } from '$lib/services/contents/fields/relation/helpers/ownership';
 
 /**
  * @import { IndexedDB } from '@sveltia/utils/storage';
@@ -68,32 +68,16 @@ export const createRenamedEntry = ({ originalEntry, savingEntry, canonicalSlugKe
  * holding the field in the given locale.
  * @param {object} args Arguments.
  * @param {RelationField} args.fieldConfig Relation field config.
+ * @param {string} [args.collectionName] Collection of the renamed entry. Required for a field with
+ * the `collections` option.
+ * @param {string} [args.fileName] File of the renamed entry, for a file/singleton collection.
  * @param {Entry} args.originalEntry Entry as it was before the save.
  * @param {Entry} args.renamedEntry Entry from {@link createRenamedEntry}.
  * @param {InternalLocaleCode} args.locale Locale of the entries holding the field.
  * @returns {Map<any, any>} Map of old value to new value, holding only the values that change.
  */
-export const getReplacementMap = ({ fieldConfig, originalEntry, renamedEntry, locale }) => {
-  const getValuesArgs = { fieldConfig, locale };
-  const oldValues = getEntryRelationValues({ ...getValuesArgs, entry: originalEntry });
-  const newValues = getEntryRelationValues({ ...getValuesArgs, entry: renamedEntry });
-  /** @type {Map<any, any>} */
-  const map = new Map();
-
-  // Both lists are produced from the same content, so a mismatch means the templates couldn’t be
-  // resolved consistently. Rewriting references on a guess would corrupt them, so do nothing
-  if (oldValues.length !== newValues.length) {
-    return map;
-  }
-
-  oldValues.forEach((oldValue, index) => {
-    if (oldValue !== newValues[index]) {
-      map.set(oldValue, newValues[index]);
-    }
-  });
-
-  return map;
-};
+export const getReplacementMap = ({ originalEntry, renamedEntry, ...args }) =>
+  getValueReplacements({ ...args, previousEntry: originalEntry, entry: renamedEntry });
 
 /**
  * Replace the outdated references in a copy of the given content map.
@@ -177,7 +161,14 @@ export const collectRenameTargets = ({
        * @returns {Map<any, any>} Map of old value to new value.
        */
       getLocaleValues: (locale) =>
-        getReplacementMap({ fieldConfig, originalEntry, renamedEntry, locale }),
+        getReplacementMap({
+          fieldConfig,
+          collectionName: collection.name,
+          fileName: collectionFile?.name,
+          originalEntry,
+          renamedEntry,
+          locale,
+        }),
       /**
        * Get the function that replaces the outdated references in an entry’s content.
        * @returns {CascadeContentUpdater<Map<any, any>>} Content updater.

@@ -7,6 +7,7 @@ import {
   getCodeRanges,
   isWithinHTMLBlock,
   isWithinRanges,
+  maskRanges,
 } from '$lib/services/contents/fields/rich-text/previews/syntax';
 
 /**
@@ -33,13 +34,8 @@ export const isWithinLiteralBlock = (lines, lineIndex) => {
   const markdown = lines.join('\n');
   const lineStart = lines.slice(0, lineIndex).reduce((sum, { length }) => sum + length + 1, 0);
   const codeRanges = getCodeRanges(markdown);
-
   // A tag within code doesn’t start an HTML block, so mask the code, keeping the line breaks
-  const withoutCode = codeRanges.reduce(
-    (text, [start, end]) =>
-      text.slice(0, start) + text.slice(start, end).replace(/[^\n]/g, 'x') + text.slice(end),
-    markdown,
-  );
+  const withoutCode = maskRanges(markdown, codeRanges);
 
   return (
     isWithinRanges(lineStart, codeRanges) ||

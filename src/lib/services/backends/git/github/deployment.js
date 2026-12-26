@@ -26,7 +26,11 @@ export const triggerDeployment = async () =>
   /** @type {Promise<Response>} */ (
     fetchAPI(`${getRepositoryPath(repository)}/dispatches`, {
       method: 'POST',
-      body: { event_type: 'sveltia-cms-publish' },
+      // The workflow always runs on the default branch, but it can read the branch being edited
+      body: {
+        event_type: 'sveltia-cms-publish',
+        client_payload: { branch: repository.branch },
+      },
       responseType: 'raw',
     })
   );
@@ -155,7 +159,7 @@ const SOURCES = {
    */
   status: {
     field: 'status',
-    selection: 'status { contexts { context state targetUrl description } }',
+    selection: 'status { contexts { id context state targetUrl description } }',
     /**
      * Read the commit statuses from one commit node.
      * @param {any} commit Commit node.
@@ -190,6 +194,7 @@ const SOURCES = {
       orderBy: { field: CREATED_AT, direction: ASC }
     ) {
       nodes {
+        id
         environment
         latestStatus {
           state
@@ -214,6 +219,8 @@ const SOURCES = {
           url: latestStatus?.environmentUrl,
           description: latestStatus?.description,
           source: 'deployment',
+          // The environment has a protection rule, such as a required reviewer
+          waiting: latestStatus?.state === 'WAITING',
         }),
       );
     },
@@ -232,6 +239,7 @@ const SOURCES = {
       nodes {
         checkRuns(last: ${MAX_ITEMS.checkRuns}) {
           nodes {
+            id
             name
             status
             conclusion
@@ -256,7 +264,7 @@ const SOURCES = {
         // A run that hasn’t finished has no conclusion yet, so the status carries the state
         ({ status, conclusion }) =>
           status === 'COMPLETED' ? CHECK_CONCLUSION_MAP[conclusion] : 'pending',
-        ({ name, detailsUrl, summary }) => ({
+        ({ name, status, detailsUrl, summary }) => ({
           name: name ?? '',
           // A URL published in the output is the provider saying where the site went, so it’s taken
           // at face value. The check’s own link is usually a build page, and is trusted only when
@@ -264,7 +272,11 @@ const SOURCES = {
           url:
             findURLInSummary(summary, detailsUrl) ??
             (PREVIEW_CHECK_NAME_REGEX.test(name) ? detailsUrl : undefined),
+          // Kept for the `preview_url_formatter` option, which may turn it into the site’s URL
+          buildURL: detailsUrl,
           source: 'check',
+          // An Actions job can be held by a protection rule of its environment
+          waiting: status === 'WAITING',
         }),
       );
     },

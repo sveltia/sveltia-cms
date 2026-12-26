@@ -22,6 +22,15 @@ export const isCustomTimeZone = (timeZone) =>
   typeof timeZone === 'string' && !TIMEZONE_ENUM.has(timeZone);
 
 /**
+ * Check whether a field configuration is one in a time zone picked next to the date, rather than
+ * set in the configuration. See `getZonedFieldConfig()`.
+ * @param {DateTimeField} fieldConfig Field configuration.
+ * @returns {boolean} Result.
+ */
+export const isZonePicked = (fieldConfig) =>
+  /** @type {Record<string, any>} */ (fieldConfig)._isZonePicked === true;
+
+/**
  * Parse the DateTime field configuration and return as normalized format.
  * @param {DateTimeField} fieldConfig Field config.
  * @returns {DateTimeFieldNormalizedProps} Normalized properties.

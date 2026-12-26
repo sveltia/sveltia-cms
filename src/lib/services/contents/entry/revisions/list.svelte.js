@@ -1,9 +1,12 @@
+import { _ } from '@sveltia/i18n';
+
 import { isDraftModified } from '$lib/services/contents/draft';
 import { fetchRevision } from '$lib/services/contents/entry/revisions/fetch';
 import { createDraftRevision, isSameContent } from '$lib/services/contents/entry/revisions/view';
+import { isUnpublishedEntry } from '$lib/services/workflow/predicates';
 
 /**
- * @import { Entry, EntryDraft, FileCommit } from '$lib/types/private';
+ * @import { Entry, EntryDraft, FileCommit, UnpublishedEntry } from '$lib/types/private';
  * @import { Revision } from '$lib/services/contents/entry/revisions/fetch';
  */
 
@@ -15,9 +18,9 @@ import { createDraftRevision, isSameContent } from '$lib/services/contents/entry
 
 /**
  * The revisions of an entry shown in the Revisions dialog, oldest first, as on its slider: the
- * saved ones from the entry’s history, followed by the unsaved changes if there are any, so they
- * can be compared with any of them. A saved revision is fetched on request and kept, and one that
- * failed to load can be tried again.
+ * saved ones from the entry’s history, followed by the unsaved changes if there are any, or the
+ * saved draft of an unpublished entry, so they can be compared with any of them. A saved revision
+ * is fetched on request and kept, and one that failed to load can be tried again.
  */
 export class RevisionList {
   /** @type {() => EntryDraft} */
@@ -47,23 +50,75 @@ export class RevisionList {
   /** Entry draft. */
   draft = $derived.by(() => this.#getDraft());
 
-  /** The saved revisions, oldest first. */
+  /**
+   * The saved revisions, oldest first. Those on the workflow branch of an unpublished entry come
+   * after the published ones.
+   */
   commits = $derived.by(() => this.#getCommits().toReversed());
+
+  /** Index of the newest published revision, or `-1` if there is none. */
+  publishedIndex = $derived.by(() => this.commits.findLastIndex((commit) => !commit.unpublished));
+
+  /**
+   * Get the index of the revision that the one at the given index is compared with on its own: the
+   * one before it, except for the first save of a draft, which is compared with the newest
+   * published revision on its branch that predates it, as others aren’t part of what that save
+   * changed. A commit merged since can predate it too, so the date alone doesn’t tell.
+   * @param {number} index Index.
+   * @returns {number} Index, or `-1` if there is none.
+   */
+  getPreviousIndex(index) {
+    const commit = this.commits[index];
+
+    if (!commit?.unpublished || index !== this.publishedIndex + 1) {
+      return index - 1;
+    }
+
+    return this.commits.findLastIndex(
+      ({ unpublished, onBranch, date }) => !unpublished && onBranch && date <= commit.date,
+    );
+  }
 
   /** Whether the draft has unsaved changes, shown as the newest revision. */
   unsaved = $derived.by(() => isDraftModified(this.draft));
 
-  /** Index of the unsaved changes, or `undefined` if there are none. */
-  draftIndex = $derived.by(() => (this.unsaved ? this.commits.length : undefined));
+  /**
+   * Whether the entry being edited is an unpublished Editorial Workflow entry that has a history
+   * of published versions only, because the commits of its branch couldn’t be listed, and no
+   * unsaved changes have taken the place of the saved draft in the list. The draft is shown as the
+   * newest revision, so what the pull request changes can be compared with the published versions.
+   */
+  savedDraft = $derived.by(
+    () =>
+      !this.unsaved &&
+      this.commits.length > 0 &&
+      // The commits of the workflow branch show the draft already
+      !this.commits.some((commit) => commit.unpublished) &&
+      isUnpublishedEntry(this.draft.originalEntry),
+  );
+
+  /** Index of the unsaved changes or the saved draft, or `undefined` if there are none. */
+  draftIndex = $derived.by(() =>
+    this.unsaved || this.savedDraft ? this.commits.length : undefined,
+  );
 
   /** Index of the newest revision. */
-  lastIndex = $derived.by(() => this.commits.length - (this.unsaved ? 0 : 1));
+  lastIndex = $derived.by(() => this.commits.length - (this.draftIndex === undefined ? 1 : 0));
 
   /**
-   * The unsaved changes as a revision, only read while there are some. The dialog is modal, so
-   * they don’t change while it’s open.
+   * The unsaved changes, or the saved draft, as a revision, only read while there are some. The
+   * dialog is modal, so they don’t change while it’s open.
    */
-  #draftRevision = $derived.by(() => createDraftRevision(this.draft));
+  #draftRevision = $derived.by(() =>
+    this.unsaved
+      ? createDraftRevision(this.draft)
+      : {
+          entry: /** @type {Entry} */ (this.draft.originalEntry),
+          files: {},
+          deleted: false,
+          unparsable: false,
+        },
+  );
 
   /**
    * Update the state of a saved revision.
@@ -85,6 +140,31 @@ export class RevisionList {
   }
 
   /**
+   * Get the commit to show in the summary of the revision at the given index: the saved revision’s
+   * own, or one made up from the pull request for the saved draft, which has no commit of its own.
+   * @param {number} index Index.
+   * @returns {FileCommit | undefined} Commit, or `undefined` for the unsaved changes or an index
+   * out of range.
+   */
+  getSummaryCommit(index) {
+    if (!this.savedDraft || index !== this.draftIndex) {
+      return this.getCommit(index);
+    }
+
+    const { author, updatedDate } = /** @type {UnpublishedEntry} */ (this.draft.originalEntry)
+      .workflow.pullRequest;
+
+    return {
+      sha: '',
+      message: _('entry_sidebar.revisions.unpublished_changes'),
+      authorName: author?.name ?? '',
+      authorLogin: author?.login,
+      authorEmail: author?.email,
+      date: updatedDate,
+    };
+  }
+
+  /**
    * Find the index of the revision of the given commit.
    * @param {string | undefined} sha Commit SHA.
    * @returns {number} Index, or that of the newest saved revision if the commit isn’t found.
@@ -93,6 +173,30 @@ export class RevisionList {
     const found = this.commits.findIndex((commit) => commit.sha === sha);
 
     return found === -1 ? Math.max(0, this.commits.length - 1) : found;
+  }
+
+  /**
+   * Get what the dialog shows when it opens: the revision of the given commit, or the saved draft,
+   * next to the one before it. The draft can have been saved more than once, or the published
+   * version changed since, so showing it next to the published version can take comparing two.
+   * @param {object} args Arguments.
+   * @param {string} [args.sha] SHA of the commit to show.
+   * @param {boolean} [args.showDraft] Whether to show the saved draft next to the published version
+   * instead.
+   * @returns {{ index: number, values: [number, number], skipsSaves: boolean }} Index of the
+   * revision, indexes of the two to compare, and whether they have to be compared as two.
+   */
+  getInitialSelection({ sha, showDraft = false }) {
+    const index = showDraft ? (this.draftIndex ?? this.lastIndex) : this.indexOf(sha);
+    const { publishedIndex } = this;
+    const previousIndex = this.getPreviousIndex(index);
+    const skipsSaves = showDraft && publishedIndex >= 0 && previousIndex !== publishedIndex;
+
+    return {
+      index,
+      values: [skipsSaves ? publishedIndex : Math.max(0, previousIndex), index],
+      skipsSaves,
+    };
   }
 
   /**
@@ -148,12 +252,20 @@ export class RevisionList {
 
     this.#setState(commit.sha, { status: 'loading' });
 
+    // The newest save is read at the head of the branch: a merge from the configured branch can
+    // change other files of the entry without showing up in its history
+    const headSHA =
+      commit.unpublished && index === this.commits.length - 1
+        ? /** @type {UnpublishedEntry} */ (originalEntry).workflow?.pullRequest.headSHA
+        : undefined;
+
     try {
       const revision = await fetchRevision({
         entry: /** @type {Entry} */ (originalEntry),
         collection,
         fields,
-        sha: commit.sha,
+        sha: headSHA ?? commit.sha,
+        ...(commit.unpublished ? { branch: commit.branch } : {}),
       });
 
       this.#setState(commit.sha, { status: 'loaded', revision });

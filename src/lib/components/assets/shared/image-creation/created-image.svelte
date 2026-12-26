@@ -7,8 +7,8 @@
   import { _ } from '@sveltia/i18n';
   import { Button, Icon } from '@sveltia/ui';
 
-  import EditImageDialog from '$lib/components/assets/shared/edit-image-dialog.svelte';
   import PreviewLayout from '$lib/components/assets/shared/image-creation/preview-layout.svelte';
+  import EditImageDialog from '$lib/components/assets/shared/image-editor/edit-image-dialog.svelte';
   import { createBlobURL } from '$lib/services/utils/blob-url.svelte';
 
   /**

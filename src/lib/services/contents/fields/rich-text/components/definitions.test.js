@@ -6,13 +6,27 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { customComponentRegistry } from '$lib/services/api/registries.js';
 
-import { getComponentDef, getCustomComponentName } from './definitions.js';
+import {
+  getComponentDef,
+  getCustomComponentId,
+  getCustomComponentName,
+  isCustomComponentId,
+  stripCustomComponentPrefix,
+} from './definitions.js';
 import { getImageComponentDefs } from './image';
 
 // Mock dependencies
 vi.mock('@sveltia/i18n', async () => (await import('$lib/test/i18n')).createI18nMock());
 
 describe('definitions', () => {
+  it('should add, detect and remove the prefix of a custom component ID', () => {
+    expect(getCustomComponentId('youtube')).toBe('x-youtube');
+    expect(isCustomComponentId('x-youtube')).toBe(true);
+    expect(isCustomComponentId('image')).toBe(false);
+    expect(stripCustomComponentPrefix('x-youtube')).toBe('youtube');
+    expect(stripCustomComponentPrefix('image')).toBe('image');
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     customComponentRegistry.clear();
@@ -451,5 +465,39 @@ describe('definitions', () => {
       expect(getComponentDef('more')?.id).toBe('x-more');
       customComponentRegistry.clear();
     });
+  });
+
+  describe('a component with `delimiters`', () => {
+    it('should get a pattern that balances the delimiters', () => {
+      customComponentRegistry.set('box', {
+        id: 'box',
+        fields: [],
+        pattern: /^<box>([\s\S]*?)<\/box>$/,
+        delimiters: { open: '<box>', close: '</box>' },
+        toBlock: () => '',
+      });
+
+      const source = '<box><box></box></box>';
+
+      expect(source.match(getComponentDef('box').pattern)?.[1]).toBe('<box></box>');
+      expect(getComponentDef('x-box').pattern).toBe(getComponentDef('box').pattern);
+    });
+  });
+});
+
+describe('getComponentDef() with field groups', () => {
+  it('keeps `_fieldGroups` on the resolved definition', () => {
+    const fieldGroups = [{ name: 'a', label: 'a', hidden: false, readonly: false }];
+
+    customComponentRegistry.set('grouped', {
+      id: 'grouped',
+      pattern: /x/,
+      delimiters: { open: '<a>', close: '</a>' },
+      fields: [],
+      _fieldGroups: fieldGroups,
+    });
+
+    expect(getComponentDef('grouped')._fieldGroups).toBe(fieldGroups);
+    customComponentRegistry.delete('grouped');
   });
 });

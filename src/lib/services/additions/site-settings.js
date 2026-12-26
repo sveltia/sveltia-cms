@@ -69,6 +69,8 @@ export const saveCommitAuthor = async (mode) => {
  * `resend`. Left out to leave it as it is.
  * @param {string} [args.emailApiKey] Email provider’s API key, which is never given back. Left out
  * to keep the saved one.
+ * @param {boolean} [args.signUpPaused] Whether no account is created by a sign-up rule. Left out to
+ * leave it as it is.
  * @returns {Promise<void>}
  * @throws {Error} When the service refuses them, e.g. for an organization the app isn’t installed
  * on, or the link sent by email without a sender.
@@ -81,10 +83,12 @@ export const saveSignInSettings = async ({
   signInPage,
   emailProvider,
   emailApiKey,
+  signUpPaused,
 }) => {
   const {
     sign_in_methods: methods,
     sign_up_rules: rules,
+    sign_up_paused: paused,
     sign_in_page: page,
     email,
     cms_pages: cmsPages,
@@ -99,17 +103,34 @@ export const saveSignInSettings = async ({
       ...(signInPage ? { sign_in_page: signInPage } : {}),
       ...(emailProvider ? { email_provider: emailProvider } : {}),
       ...(emailApiKey ? { email_api_key: emailApiKey } : {}),
+      ...(signUpPaused === undefined ? {} : { sign_up_paused: signUpPaused }),
     },
   });
 
   Object.assign(additionsUsers, {
     signInMethods: methods,
     signUpRules: rules,
+    signUpPaused: paused,
     signInPage: page,
     email,
     cmsPages: cmsPages ?? [],
     limitedRuleGroups: limitedRuleGroups ?? {},
   });
+};
+
+/**
+ * Pause or resume sign-ups through the sign-up rules.
+ * @param {boolean} paused Whether no account is to be created by a rule.
+ * @returns {Promise<void>}
+ * @throws {Error} When the service refuses the change.
+ */
+export const saveSignUpPaused = async (paused) => {
+  const { sign_up_paused: saved } = await fetchWithSession('/v1/settings', {
+    method: 'PATCH',
+    body: { sign_up_paused: paused },
+  });
+
+  additionsUsers.signUpPaused = saved;
 };
 
 /**

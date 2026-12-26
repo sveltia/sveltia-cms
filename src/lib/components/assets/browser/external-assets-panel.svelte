@@ -18,10 +18,7 @@
   import DropZone from '$lib/components/assets/shared/drop-zone.svelte';
   import RejectedFilesAlertDialog from '$lib/components/assets/shared/rejected-files-alert-dialog.svelte';
   import PaneInfobar from '$lib/components/common/pane-infobar.svelte';
-  import {
-    getSelectionWithResource,
-    trackInsertedExternalAssets,
-  } from '$lib/services/assets/browser/selection.svelte';
+  import { getSelectionWithResource } from '$lib/services/assets/browser/selection.svelte';
   import { runAssetCommit } from '$lib/services/assets/data/commit';
   import { getFetchOptions, mergeUploadedExternalAssets } from '$lib/services/assets/external';
   import {
@@ -63,7 +60,7 @@
    * @property {string} [searchTerms] Search terms for filtering assets.
    * @property {MediaLibraryService} serviceProps Media library service details.
    * @property {string} [gridId] The `id` attribute of the inner listbox.
-   * @property {SelectedResource[]} selectedResources Selected resources.
+   * @property {SelectedResource[]} [selectedResources] Selected resources.
    */
 
   /** @type {Props} */
@@ -90,7 +87,6 @@
     search,
     upload,
     createFolder,
-    trackDownload,
   } = $derived(serviceProps);
 
   // Use the grid view for Picsum as it doesn’t provide description for the assets, and the list
@@ -228,7 +224,7 @@
     }
 
     const source = isStockAssets ? { service: serviceId, id, url: pageURL } : undefined;
-    const license = isStockAssets ? serviceProps.license : undefined;
+    const license = isStockAssets ? (asset.license ?? serviceProps.license) : undefined;
 
     try {
       const blob = await fetchExternalAssetBlob(asset);
@@ -268,6 +264,9 @@
       return false;
     }
 
+    // The files go to the folder being browsed, or the one the search started from. The user may
+    // move to another one while the files are being processed
+    const targetDirPath = dirPath;
     const prepared = await prepareExternalUploads(files, allMediaLibraryOptions, { draft });
 
     files = prepared.validFiles;
@@ -279,10 +278,9 @@
 
     const { ok } = await runAssetCommit(
       async () => {
-        // The files go to the folder being browsed, or the one the search started from
         const uploaded = await /** @type {NonNullable<typeof upload>} */ (upload)(files, {
           ...listFetchOptions,
-          dirPath,
+          dirPath: targetDirPath,
         });
 
         const resources = await Promise.all(uploaded.map((asset) => getResource(asset)));
@@ -365,27 +363,6 @@
   const requestedSelection = new Map();
 
   /**
-   * The assets picked from the list, keyed by download URL, so the service can be told which ones
-   * have been inserted. An asset stays here once deselected: only the selected resources count.
-   * @type {Map<string, ExternalAsset>}
-   */
-  // eslint-disable-next-line svelte/prefer-svelte-reactivity
-  const pickedAssets = new Map();
-
-  /**
-   * Let the service know the selected assets have been inserted, if its API guidelines require it,
-   * like Unsplash’s. The requests are not awaited, so they never hold up the insertion.
-   */
-  export const trackDownloads = () => {
-    trackInsertedExternalAssets({
-      trackDownload,
-      resources: selectedResources,
-      assets: pickedAssets,
-      options: listFetchOptions,
-    });
-  };
-
-  /**
    * Handle selection change of an asset.
    * @param {ExternalAsset} asset The asset whose selection changed.
    * @param {boolean} selected `true` if the asset is now selected, `false` otherwise.
@@ -399,6 +376,8 @@
       [...requestedSelection.keys()].forEach((url) => {
         requestedSelection.set(url, false);
       });
+      // Drop the earlier pick right away, so it can’t be inserted while the new one is downloading
+      selectedResources = [];
     }
 
     requestedSelection.set(downloadURL, selected);
@@ -409,7 +388,6 @@
       // Read the selection again, as it may have changed during the `await`. The user may also
       // have moved to another location, which has a selection of its own
       if (resource && !destroyed && requestedSelection.get(downloadURL)) {
-        pickedAssets.set(downloadURL, asset);
         selectedResources = getSelectionWithResource({
           resources: selectedResources,
           resource,

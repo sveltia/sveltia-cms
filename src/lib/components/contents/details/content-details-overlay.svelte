@@ -17,6 +17,7 @@
 
   import AppFrame from '$lib/components/common/app-frame.svelte';
   import PaneInfobar from '$lib/components/common/pane-infobar.svelte';
+  import ExistingDraftInfobar from '$lib/components/contents/details/existing-draft-infobar.svelte';
   import PaneBody from '$lib/components/contents/details/pane-body.svelte';
   import PaneHeader from '$lib/components/contents/details/pane-header.svelte';
   import PendingEditInfobar from '$lib/components/contents/details/pending-edit-infobar.svelte';
@@ -402,6 +403,8 @@
       Object.values(draft.currentValues).forEach(getValueMapVersion);
       void $state.snapshot(draft.currentLocales);
       void $state.snapshot(draft.currentSlugs);
+      void draft.currentPath;
+      void draft.pathPicked;
       // The files map holds `File` objects, which can’t be snapshotted; a file can be replaced
       Object.values(draft.files).forEach(({ file }) => void file);
       // A pending entry opened again and changed takes the place of its earlier version
@@ -576,6 +579,7 @@
       <OfflineIndicator />
       <RemoteChangeInfobar />
       <PendingEditInfobar />
+      <ExistingDraftInfobar />
       <div role="none" class="body" onpointerdown={markInteracted} onkeydown={markInteracted}>
         {#key `${collectionName}|${fileName}|${isIndexFile}`}
           <div role="none" class="content-area">

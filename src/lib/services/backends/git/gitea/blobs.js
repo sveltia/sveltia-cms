@@ -2,6 +2,7 @@ import { getWorkflowRepository } from '$lib/services/backends/git/gitea/fork';
 import { repository } from '$lib/services/backends/git/gitea/repository';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
 import { getRepositoryPath } from '$lib/services/backends/git/shared/repository';
+import { resolveWorkingRepository } from '$lib/services/backends/git/shared/working-repository';
 import { encodePathSegments } from '$lib/services/utils/url';
 
 /**
@@ -54,7 +55,7 @@ export const requestRawFile = async ({ owner, repo, path, ref }) =>
 export const fetchRawFile = async (path, ref, repoPath = getWorkflowRepository()) => {
   // A workflow branch lives in the contributor’s fork with Open Authoring, so that’s where a file
   // on one is read from
-  const { owner, repo } = ref ? repoPath : repository;
+  const { owner, repo } = ref ? repoPath : resolveWorkingRepository(repository);
   const { branch = '' } = repository;
 
   return requestRawFile({ owner, repo, path, ref: ref ?? branch });

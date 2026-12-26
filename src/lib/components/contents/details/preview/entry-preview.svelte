@@ -4,9 +4,10 @@
 
   import EntryPreviewIframe from '$lib/components/contents/details/preview/entry-preview-iframe.svelte';
   import FieldPreview from '$lib/components/contents/details/preview/field-preview.svelte';
+  import PreviewViewport from '$lib/components/contents/details/preview/preview-viewport.svelte';
   import { immutableLoaded, loadImmutable } from '$lib/services/api/immutable';
+  import { getVisibleValueSnapshots } from '$lib/services/contents/draft/conditions';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
-  import { getValueMapSnapshots } from '$lib/services/contents/draft/value-map.svelte';
   import { getSelectedGroupFields } from '$lib/services/contents/editor/field-groups.svelte';
   import { getPreviewTemplate } from '$lib/services/contents/editor/preview-frame';
   import { getPreviewStyleURLs } from '$lib/services/contents/editor/preview-styles';
@@ -44,8 +45,12 @@
           // every keystroke would also copy the collection configuration, the original entry and
           // values and the validation state, and re-render the template whenever any of them
           // changed, e.g. when a list item is expanded. The shared snapshots are used, so a locale
-          // that hasn’t changed isn’t copied again
-          draft: { ...entryDraft.current, currentValues: getValueMapSnapshots(entryDraft.current) },
+          // that hasn’t changed isn’t copied again. The values of fields hidden by their condition
+          // are left out, as they aren’t saved
+          draft: {
+            ...entryDraft.current,
+            currentValues: getVisibleValueSnapshots(entryDraft.current),
+          },
           locale,
         })
       : undefined,
@@ -81,10 +86,20 @@
 {/snippet}
 
 <VisibilityObserver>
-  {#if reactComponent && reactProps}
-    <EntryPreviewIframe {locale} {styleURLs} {reactComponent} {reactProps} onLoad={onFrameLoad} />
-  {:else if styleURLs.length}
-    <EntryPreviewIframe {locale} {styleURLs} {children} onLoad={onFrameLoad} />
+  {#if (reactComponent && reactProps) || styleURLs.length}
+    <PreviewViewport {locale}>
+      {#if reactComponent && reactProps}
+        <EntryPreviewIframe
+          {locale}
+          {styleURLs}
+          {reactComponent}
+          {reactProps}
+          onLoad={onFrameLoad}
+        />
+      {:else}
+        <EntryPreviewIframe {locale} {styleURLs} {children} onLoad={onFrameLoad} />
+      {/if}
+    </PreviewViewport>
   {:else}
     <!-- The whole preview can be selected to copy, unlike the rest of the app -->
     <!-- Focusable, as a whole, to be scrolled with the keyboard -->

@@ -2,15 +2,20 @@
   import ErrorBoundary from '$lib/components/common/error-boundary.svelte';
   import { CustomPreview, getPreview } from '$lib/components/contents/details/fields';
   import { customFieldTypeRegistry } from '$lib/services/api/registries';
+  import { isDraftFieldHidden } from '$lib/services/contents/draft/conditions';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
+  import { writePreviewValue } from '$lib/services/contents/draft/update/preview';
   import { getFieldValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
   import {
     highlightEditorField,
+    isInteractiveTarget,
     isTextSelected,
     rememberSelection,
   } from '$lib/services/contents/editor/fields';
   import { getFieldLocaleAccess } from '$lib/services/contents/editor/locale';
   import { getCurrentValue, isFieldMultiple } from '$lib/services/contents/entry/fields';
+  import { hasCondition } from '$lib/services/contents/fields/condition-shape';
+  import { isFieldLeftUnset } from '$lib/services/contents/fields/unset';
   import { getFieldLabel } from '$lib/services/contents/i18n/options';
 
   /**
@@ -28,6 +33,8 @@
    */
 
   const entryDraft = getEntryDraftContext();
+  /** ID of the draft being previewed. The preview is rendered again for another one. */
+  const draftId = entryDraft.current?.id;
 
   /** @type {Props} */
   let { locale, keyPath, typedKeyPath, fieldConfig, showLabel = true } = $props();
@@ -42,18 +49,36 @@
   const { isShown } = $derived(
     getFieldLocaleAccess({ draft: entryDraft.current, fieldConfig, keyPath, locale, valueMap }),
   );
+  // Like in `FieldEditor`, the fields holding this one hide their subfields themselves
+  const conditionHidden = $derived(
+    hasCondition(fieldConfig) &&
+      isDraftFieldHidden({ draft: entryDraft.current, locale, keyPath, reactive: true }),
+  );
   const customFieldType = $derived(customFieldTypeRegistry.get(fieldType));
-  // The field configuration can be missing; see below
+  /* v8 ignore start -- only read with a field configuration, which can be missing; see below */
   const Preview = $derived(fieldConfig ? getPreview(fieldConfig) : undefined);
+  /* v8 ignore stop */
   const currentValue = $derived(
     getCurrentValue({ valueMap, keyPath, isList, isCustomFieldType: !!customFieldType }),
   );
+  // A field left unset has nothing to show, not even the value an empty one would, like `false`
+  const unset = $derived(
+    !!fieldConfig && isFieldLeftUnset({ fieldConfig, keyPath, locale, valueMap }),
+  );
   const previewProps = $derived({ locale, keyPath, typedKeyPath, fieldConfig, currentValue });
+
+  /**
+   * Write a value given by a custom field preview to the entry draft.
+   * @param {any} value New value.
+   */
+  const handleChange = (value) => {
+    writePreviewValue({ draft: entryDraft.current, draftId, locale, keyPath, value });
+  };
 </script>
 
 <!-- Render nothing for a missing field configuration, e.g. when a custom preview template asks
   for a key path that isn’t a configured field. The derived values above are read past the check -->
-{#if fieldConfig && fieldType !== 'hidden' && preview && isShown}
+{#if fieldConfig && fieldType !== 'hidden' && preview && isShown && !unset && !conditionHidden}
   <!-- A click is only a shortcut to the field in the Edit Pane, which the keyboard reaches with the
     Tab key anyway, so the field is neither a tab stop nor a group here. The label, if shown, is a
     heading that tells which field it is -->
@@ -67,8 +92,9 @@
     onclick={(event) => {
       event.stopPropagation();
 
-      // Leave the text the user has just selected alone
-      if (!isTextSelected(event)) {
+      // Leave the text the user has just selected alone, and let a custom preview be interacted
+      // with without moving the focus away
+      if (!isTextSelected(event) && !(customFieldType?.preview && isInteractiveTarget(event))) {
         highlightEditorField({ locale, keyPath });
       }
     }}
@@ -81,6 +107,7 @@
         <CustomPreview
           {...{ ...previewProps, fieldConfig: /** @type {CustomField} */ (fieldConfig) }}
           preview={customFieldType.preview}
+          onChange={handleChange}
         />
       {:else if Preview}
         <Preview {...previewProps} />

@@ -1,6 +1,11 @@
 import { describe, expect, test } from 'vitest';
 
-import { splitIntoChunks, splitIntoSizedChunks, toggleListItem } from '$lib/services/utils/array';
+import {
+  replaceOrAppend,
+  splitIntoChunks,
+  splitIntoSizedChunks,
+  toggleListItem,
+} from '$lib/services/utils/array';
 
 describe('toggleListItem()', () => {
   const a = { id: 'a' };
@@ -84,5 +89,21 @@ describe('splitIntoSizedChunks()', () => {
 
   test('returns no chunks for an empty list', () => {
     expect(splitIntoSizedChunks([], { maxItems: 10, maxSize: 5, getSize })).toEqual([]);
+  });
+});
+
+describe('replaceOrAppend()', () => {
+  test('replaces the first matching item in place', () => {
+    const list = [1, 2, 3, 2];
+
+    expect(replaceOrAppend(list, 5, (n) => n === 2)).toEqual([1, 5, 3, 2]);
+    expect(list).toEqual([1, 2, 3, 2]);
+  });
+
+  test('appends the item when none matches', () => {
+    const list = [1];
+
+    expect(replaceOrAppend(list, 5, (n) => n === 2)).toEqual([1, 5]);
+    expect(list).toEqual([1]);
   });
 });

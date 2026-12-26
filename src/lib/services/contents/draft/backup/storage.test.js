@@ -5,6 +5,11 @@ import { IndexedDB } from '@sveltia/utils/storage';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@sveltia/utils/storage');
+vi.mock('$lib/services/user/account.svelte', () => ({
+  user: { account: { backendName: 'local' } },
+}));
+// Covered on its own
+vi.mock('$lib/services/user/adopt-legacy', () => ({ adoptLegacyRecords: vi.fn(async () => {}) }));
 vi.mock('$lib/services/backends', () => ({
   // Simulate the backend being initialized
   backend: { current: { repository: { databaseName: 'test-db' } } },
@@ -97,6 +102,28 @@ describe('draft/backup/storage', () => {
       expect(await getBackups()).toEqual([existing]);
       // The backup is still there
       expect(mockBackupDB.delete).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('moveBackupsToDefaultBranch()', () => {
+    it('moves the backups made on the default branch as another one', async () => {
+      const { moveBackupsToDefaultBranch } = await import('./storage');
+      const moving = { collectionName: 'posts', slug: 'hello?_branch=main' };
+      const taken = { collectionName: 'posts', slug: 'taken?_branch=main' };
+      const other = { collectionName: 'posts', slug: 'hello?_branch=staging' };
+
+      mockBackupDB.values.mockResolvedValue([moving, taken, other]);
+      mockBackupDB.get.mockImplementation(async ([, slug]) =>
+        slug === 'taken' ? { collectionName: 'posts', slug } : undefined,
+      );
+      await moveBackupsToDefaultBranch('main');
+
+      expect(mockBackupDB.put).toHaveBeenCalledExactlyOnceWith({ ...moving, slug: 'hello' });
+      expect(mockBackupDB.delete).toHaveBeenCalledExactlyOnceWith(['posts', moving.slug]);
+
+      mockBackupDB.values.mockResolvedValue(undefined);
+      await moveBackupsToDefaultBranch('main');
+      expect(mockBackupDB.put).toHaveBeenCalledOnce();
     });
   });
 
@@ -211,7 +238,7 @@ describe('draft/backup/storage', () => {
 
       expect(_IndexedDB).toHaveBeenCalledExactlyOnceWith(
         'test-repo:sveltia-cms-test',
-        'draft-backups',
+        'draft-backups:local',
         { keyPath: ['collectionName', 'slug'] },
       );
 
@@ -244,7 +271,7 @@ describe('draft/backup/storage', () => {
       });
 
       expect(_IndexedDB).toHaveBeenCalledTimes(1);
-      expect(_IndexedDB).toHaveBeenLastCalledWith('github:a/b', 'draft-backups', {
+      expect(_IndexedDB).toHaveBeenLastCalledWith('github:a/b', 'draft-backups:local', {
         keyPath: ['collectionName', 'slug'],
       });
 
@@ -255,7 +282,7 @@ describe('draft/backup/storage', () => {
       });
 
       expect(_IndexedDB).toHaveBeenCalledTimes(2);
-      expect(_IndexedDB).toHaveBeenLastCalledWith('local:a/b', 'draft-backups', {
+      expect(_IndexedDB).toHaveBeenLastCalledWith('local:a/b', 'draft-backups:local', {
         keyPath: ['collectionName', 'slug'],
       });
 

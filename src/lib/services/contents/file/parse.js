@@ -29,6 +29,7 @@ import {
   reviveWholeNumberFloat,
 } from '$lib/services/contents/file/value-sources';
 import { getOrCreate } from '$lib/services/utils/cache';
+import { convertImmutable } from '$lib/services/utils/immutable';
 
 /**
  * @import {
@@ -346,9 +347,7 @@ export const parseFrontMatter = (args) => parseFrontMatterBlock(args).content;
  */
 const resolveEntryFile = ({ path, folder: { collectionName, fileName } }) => {
   const collection = getCollection(collectionName);
-
-  const collectionFile =
-    collection && fileName ? getCollectionFile(collection, fileName) : undefined;
+  const collectionFile = getCollectionFile(collection, fileName);
 
   if (!collection) {
     throw new Error('Collection not found');
@@ -412,7 +411,8 @@ export const parseEntryFile = async ({ text = '', path, folder }, { detached = f
   const customParser = customFileFormatRegistry.get(format)?.parser;
 
   if (customParser) {
-    return customParser(trimmedText);
+    // The parser is developer code, which may give Immutable collections
+    return convertImmutable(await customParser(trimmedText));
   }
 
   // Raw format: return the content as-is

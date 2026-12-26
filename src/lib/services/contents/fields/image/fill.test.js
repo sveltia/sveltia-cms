@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { cmsConfig } from '$lib/services/config';
 import { getField } from '$lib/services/contents/entry/fields';
 import { getCustomImageComponentId } from '$lib/services/contents/fields/rich-text/components/image';
 import { createImageTarget } from '$lib/test/image';
@@ -375,6 +376,37 @@ describe('fillImageProperties()', () => {
       en: { 'body:c12:cover.alt': 'Dome', 'body:c12:cover.width': 40 },
       fr: {},
     });
+  });
+});
+
+describe('fillImageProperties() with the `unset_optional_fields` option', () => {
+  beforeEach(() => {
+    cmsConfig.current = /** @type {any} */ ({ output: { unset_optional_fields: true } });
+  });
+
+  afterEach(() => {
+    cmsConfig.current = undefined;
+  });
+
+  test('fills the text of a sharing locale, and adds no empty property', () => {
+    const target = createImageTarget({
+      i18n: 'duplicate',
+      fields: [
+        'src',
+        { name: 'alt', required: false },
+        { name: 'width', required: false },
+        { name: 'focus', required: false },
+      ],
+      values: { en: { 'cover.src': '/a.jpg' }, fr: { 'cover.src': '/a.jpg' }, de: {} },
+    });
+
+    fillImageProperties(target, { metadata: { alt: { en: 'Dome', fr: 'Dôme' } } });
+
+    const { en, fr, de } = target.draft.currentValues;
+
+    expect(en).toEqual({ 'cover.src': '/a.jpg', 'cover.alt': 'Dome' });
+    expect(fr).toEqual({ 'cover.src': '/a.jpg', 'cover.alt': 'Dôme' });
+    expect(de).toEqual({});
   });
 });
 

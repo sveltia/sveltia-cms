@@ -30,6 +30,13 @@ const RatingPreview = ({ value, field, entry, metadata }) =>
     `${'★'.repeat(value)} (${field.get('max')}) for ${entry.getIn(['data', 'title'])} ${metadata.size}`,
   );
 
+/**
+ * A preview component showing the locale of the content.
+ * @param {any} props Props.
+ * @returns {any} React element.
+ */
+const LocalePreview = ({ locale }) => createElement('p', {}, `Locale: ${locale}`);
+
 describe('CustomPreview', () => {
   beforeAll(async () => {
     await initTestConfig({
@@ -69,6 +76,29 @@ describe('CustomPreview', () => {
     // And the other fields of the entry
     draft.currentValues._default.title = 'Hi';
     await expect.element(page.getByText('★★★★ (5) for Hi 0')).toBeInTheDocument();
+  });
+
+  test('renders the preview again with the new locale', async () => {
+    const draft = createMockDraft({
+      fields: [fieldConfig],
+      i18n: { i18nEnabled: true, allLocales: ['en', 'fr'], defaultLocale: 'en' },
+      values: { en: { stars: 3 }, fr: { stars: 3 } },
+    });
+
+    const props = $state({
+      locale: 'en',
+      keyPath: 'stars',
+      fieldConfig,
+      currentValue: 3,
+      preview: LocalePreview,
+    });
+
+    await renderWithDraft(CustomPreview, { draft, props });
+
+    await expect.element(page.getByText('Locale: en')).toBeInTheDocument();
+
+    props.locale = 'fr';
+    await expect.element(page.getByText('Locale: fr')).toBeInTheDocument();
   });
 
   test('renders the preview only once on mount', async () => {

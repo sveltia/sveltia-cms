@@ -2,9 +2,12 @@ import { _ } from '@sveltia/i18n';
 
 import { isSquashMergeEnabled } from '$lib/services/backends/git/shared/workflow';
 import { getWorkflowErrorMessage } from '$lib/services/workflow/errors';
-import { getWorkflowService, updateWorkflowStatus } from '$lib/services/workflow/save';
+import { isReviewedExternally } from '$lib/services/workflow/external-review';
+import { getUnmovedEntry } from '$lib/services/workflow/recheck';
+import { getWorkflowService } from '$lib/services/workflow/service';
+import { updateWorkflowStatus } from '$lib/services/workflow/status';
 import { canPublish } from '$lib/services/workflow/validate';
-import { checkReviewedHead, verifyMergeState } from '$lib/services/workflow/verify';
+import { verifyReviewedEntry } from '$lib/services/workflow/verify-entry';
 
 /**
  * @import { Entry, EntryDraft, UnpublishedEntry, WorkflowPullRequest } from '$lib/types/private';
@@ -20,7 +23,7 @@ import { checkReviewedHead, verifyMergeState } from '$lib/services/workflow/veri
  * event hooks can’t fire, as no browser is involved at that time.
  * @param {UnpublishedEntry} entry Entry from the store.
  * @param {Entry | undefined} reviewed Version of the entry the user has reviewed. See
- * `publishReviewedEntry()` in `save.js`.
+ * `publishReviewedEntry()` in `publish.js`.
  * @param {object} [options] Options.
  * @param {EntryDraft | null} [options.draft] Draft open in the editor, if any, to show what’s
  * missing in.
@@ -28,34 +31,37 @@ import { checkReviewedHead, verifyMergeState } from '$lib/services/workflow/veri
  * action: 'publish' | 'delete' }>} Pull request as checked, whose head commit is the one to merge,
  * how to merge it, as the `squash_merges` option says, and whether merging it publishes or deletes
  * the entry.
- * @throws {Error} When the entry can’t be published, e.g. it comes from a fork, or the checks fail.
+ * @throws {Error} When the entry can’t be published, e.g. it comes from a fork or is reviewed
+ * externally, or the checks fail.
  */
 export const prepareScheduledPublish = async (entry, reviewed, { draft } = {}) => {
   const { pullRequest, status } = entry.workflow;
 
-  if (pullRequest.fork || pullRequest.number === undefined) {
+  // An entry reviewed externally is merged on the Git service only, now or later
+  if (pullRequest.fork || pullRequest.number === undefined || isReviewedExternally(entry)) {
     throw new Error('This entry cannot be scheduled to be published.');
   }
 
   // A draft may have been saved with required fields left empty
-  if (!canPublish({ entry, draft })) {
+  if (!(await canPublish({ entry, draft }))) {
     throw new Error('The entry is incomplete.', {
       cause: { message: _('workflow.publish_blocked') },
     });
   }
 
+  const current = getUnmovedEntry(entry);
+
+  if (!current) {
+    throw new Error('The entry has changed while being checked.', {
+      cause: { message: _('workflow.publishing_entry_failed') },
+    });
+  }
+
   try {
-    checkReviewedHead(
-      entry,
+    await verifyReviewedEntry(
+      getWorkflowService(),
+      current,
       /** @type {UnpublishedEntry | undefined} */ (reviewed)?.workflow?.pullRequest.headSHA,
-    );
-
-    const workflow = getWorkflowService();
-
-    await verifyMergeState(
-      entry,
-      await workflow.fetchMergeState(pullRequest),
-      workflow.fetchUnchangedPaths,
     );
   } catch (/** @type {any} */ ex) {
     // Said in the terms of a refused publish, which the scheduling form shows as is
@@ -67,8 +73,8 @@ export const prepareScheduledPublish = async (entry, reviewed, { draft } = {}) =
   return {
     pullRequest:
       status === 'draft'
-        ? (await updateWorkflowStatus(entry, 'pending_publish')).workflow.pullRequest
-        : pullRequest,
+        ? (await updateWorkflowStatus(current, 'pending_publish')).workflow.pullRequest
+        : current.workflow.pullRequest,
     mergeMethod: isSquashMergeEnabled() ? 'squash' : 'merge',
     // Publishing a removal is what deletes the entry
     action: status === 'pending_deletion' ? 'delete' : 'publish',

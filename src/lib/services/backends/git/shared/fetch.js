@@ -1,5 +1,6 @@
 import { IndexedDB } from '@sveltia/utils/storage';
 
+import { changeSet } from '$lib/services/backends/branch-selection';
 import { hasSkipCIMarker } from '$lib/services/backends/git/shared/commits';
 import { deferRejection } from '$lib/services/backends/git/shared/defer';
 import {
@@ -14,6 +15,7 @@ import {
 } from '$lib/services/backends/git/shared/file-cache';
 import { createStaleCheck, repositoryHead } from '$lib/services/backends/git/shared/head';
 import { parseFiles, updateStores } from '$lib/services/backends/git/shared/parse-files';
+import { resolveBaseBranch } from '$lib/services/backends/git/shared/repository';
 import { scopeFileFetchers } from '$lib/services/backends/git/shared/scope';
 import { offlineSessionStatus } from '$lib/services/backends/offline-session';
 import { cmsConfigVersion } from '$lib/services/config';
@@ -130,6 +132,23 @@ const resolveHead = async ({
 };
 
 /**
+ * Check whether the commit metadata of a file has yet to be fetched. With a separate metadata pass,
+ * cached metadata with a date but no author counts as missing as well, as a save used to cache it
+ * that way for a user with no name or email. It stays on the file, so the date is shown while it’s
+ * looked up, and kept if that fails. A commit that truly has no author is looked up again on every
+ * load.
+ *
+ * GitLab and Gitea/Forgejo have no such pass, but are given a stand-in for it when loading offline.
+ * The files fetched from them are cached with neither a date nor an author, so they’re left alone.
+ * One saved with a date only is looked up, which fails and keeps the date.
+ * @param {RepositoryFileMetadata | undefined} meta Cached commit metadata, if any.
+ * @param {boolean} hasMetadataPass Whether the metadata is fetched separately from the contents.
+ * @returns {boolean} Result.
+ */
+const isMetadataMissing = (meta, hasMetadataPass) =>
+  !meta || (hasMetadataPass && !!meta.commitDate && !meta.commitAuthor);
+
+/**
  * Restore the cached files, and fetch the contents of the rest.
  * @param {object} args Arguments.
  * @param {BaseFileList} args.fileList Repository’s file list.
@@ -165,7 +184,7 @@ const loadContents = async ({
   );
 
   // A file is fetched again until its metadata is cached along with its text
-  const fetchingFiles = allFiles.filter(({ meta }) => !meta);
+  const fetchingFiles = allFiles.filter(({ meta }) => isMetadataMissing(meta, !!fetchFileMetadata));
 
   // With a separate metadata pass, the text may already be in the cache from a run that was
   // interrupted before its metadata pass finished, in which case only the metadata is missing. An
@@ -177,7 +196,11 @@ const loadContents = async ({
   // What’s known about each file being fetched, to be completed below and then cached
   /** @type {RepositoryContentsMap} */
   const fetchedFileMap = Object.fromEntries(
-    fetchingFiles.map(({ path, sha, size, text }) => [path, { sha, size, text, meta: undefined }]),
+    fetchingFiles.map(({ path, sha, size, text, parsed, meta }) => [
+      path,
+      // What’s cached already is kept, to be cached again
+      { sha, size, text, meta, ...(!!parsed && { parsed }) },
+    ]),
   );
 
   log(
@@ -332,6 +355,11 @@ export const fetchAndParseFiles = async ({
     log,
   });
 
+  // The pull request of a change set goes to the default branch when no branch is configured
+  if (changeSet.current) {
+    await resolveBaseBranch(repository, fetchDefaultBranchName);
+  }
+
   const branchAccessPromise = checkBranchAccess && initialLoad ? checkBranchAccess() : undefined;
   const { metaEntries, cachedFileEntries } = await databaseEntriesPromise;
 
@@ -398,7 +426,7 @@ export const fetchAndParseFiles = async ({
   /** @type {ParsedFileMap} */
   const parsedFileMap = new Map();
 
-  const { entries, errors, assets, configFiles, metadataFiles } = await parseFiles({
+  const { entries, errors, assets, configFiles, metadataFiles, templateFiles } = await parseFiles({
     fileList,
     fetchedFileMap,
     changedPaths: incremental ? changedPaths : undefined,
@@ -412,7 +440,7 @@ export const fetchAndParseFiles = async ({
 
   await finishLoad({
     ...finishArgs,
-    data: { entries, assets, configFiles, metadataFiles, errors, changedPaths },
+    data: { entries, assets, configFiles, metadataFiles, templateFiles, errors, changedPaths },
     readyMessage: 'The site data is ready',
     /**
      * Cache the fetched files, along with their commit metadata.

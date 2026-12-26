@@ -778,6 +778,32 @@ describe('contents/draft/create/index', () => {
       expect(resolve({ collection: entryCollection, isIndexFile: true })).toBe(false);
     });
 
+    it('should keep the preview sizes of the most specific editor config', () => {
+      const i18n = {
+        i18nEnabled: false,
+        structureMap: {},
+        allLocales: ['_default'],
+        initialLocales: ['_default'],
+        defaultLocale: '_default',
+        canonicalSlug: { key: 'translationKey' },
+      };
+
+      const collection = { name: 'posts', _type: 'entry', fields: [], _i18n: i18n };
+      const sizes = [{ label: 'A', width: 400 }];
+
+      createDraft({ entryDraft, collection });
+      expect(entryDraft.current?.previewSizes).toBeUndefined();
+
+      cmsConfig.current = /** @type {any} */ ({
+        editor: { preview_sizes: [{ label: 'Site', width: 300 }] },
+      });
+      createDraft({
+        entryDraft,
+        collection: { ...collection, editor: { preview_sizes: sizes } },
+      });
+      expect(entryDraft.current?.previewSizes).toEqual(sizes);
+    });
+
     it('should collect the instructions for the AI Assistant from each level', () => {
       const i18n = {
         i18nEnabled: false,
@@ -1443,12 +1469,14 @@ describe('contents/draft/create/index', () => {
       };
 
       const expanderStates = { en: { section1: true }, _: {} };
+      const fieldGroupSelections = { author: { '': 'b' } };
 
-      createDraft({ entryDraft, collection, expanderStates });
+      createDraft({ entryDraft, collection, expanderStates, fieldGroupSelections });
 
       expect(entryDraft.current).toEqual(
         expect.objectContaining({
           expanderStates,
+          fieldGroupSelections,
         }),
       );
     });
@@ -1473,6 +1501,7 @@ describe('contents/draft/create/index', () => {
       expect(entryDraft.current).toEqual(
         expect.objectContaining({
           expanderStates: { _: {} },
+          fieldGroupSelections: {},
         }),
       );
     });

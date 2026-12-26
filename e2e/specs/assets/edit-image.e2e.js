@@ -122,7 +122,7 @@ test('keeps the focal point over the same spot', async ({ cms }) => {
   await expect(dialog).toBeHidden();
 
   await expect
-    .poll(async () => JSON.parse((await cms.readRepo())[metadataPath]))
+    .poll(() => cms.readRepoJSON(metadataPath))
     .toEqual({ credit: 'Jane', focus: { x: 70, y: 40 } });
 });
 

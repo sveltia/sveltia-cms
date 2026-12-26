@@ -83,6 +83,14 @@ describe('getCollectionFile()', () => {
     expect(getCollection).not.toHaveBeenCalled();
   });
 
+  test('returns undefined if no collection or file name is given', () => {
+    const collection = /** @type {any} */ ({ name: 'pages', _type: 'file', _fileMap: {} });
+
+    expect(getCollectionFile(undefined, 'test-file')).toBeUndefined();
+    expect(getCollectionFile(collection, undefined)).toBeUndefined();
+    expect(getCollection).not.toHaveBeenCalled();
+  });
+
   test('returns undefined for the name of an `Object.prototype` member', () => {
     const mockCollection = { name: 'test-collection', _type: 'file', _fileMap: {} };
 

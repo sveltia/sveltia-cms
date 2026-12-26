@@ -10,7 +10,7 @@ import { hmacSha256, toHex } from '$lib/services/utils/crypto';
 import { assertResponseOK } from '$lib/services/utils/networking';
 import { fetchPages } from '$lib/services/utils/paging';
 import { forEachSequential } from '$lib/services/utils/scheduling';
-import { encodeRFC3986 } from '$lib/services/utils/url';
+import { encodeRFC3986, hasOrigin } from '$lib/services/utils/url';
 
 /**
  * @import {
@@ -136,6 +136,11 @@ const getKeys = ({ fieldConfig, apiKey: secretKey }, { secretKeyRequired = true 
 };
 
 /**
+ * Origin of the REST API, the only one the secret key may be sent to.
+ */
+const API_ORIGIN = 'https://api.uploadcare.com';
+
+/**
  * Get the headers for a REST API request.
  * @param {{ publicKey: string, secretKey: string }} keys Public key and secret key.
  * @returns {Record<string, string>} Headers.
@@ -218,7 +223,11 @@ export const fetchFiles = async (options, { maxPages = 10, filter } = {}) => {
         results = results.filter(filter);
       }
 
-      return { results, next: data.next };
+      // The next page is requested with the secret key, so a URL from the response is only followed
+      // if it points to the API itself
+      const next = hasOrigin(data.next, API_ORIGIN) ? data.next : undefined;
+
+      return { results, next };
     },
     { maxPages },
   );

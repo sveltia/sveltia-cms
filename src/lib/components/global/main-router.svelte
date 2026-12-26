@@ -14,18 +14,21 @@
   import EntryParseErrorsToast from '$lib/components/contents/shared/entry-parse-errors-toast.svelte';
   import CustomPage from '$lib/components/custom-pages/custom-page.svelte';
   import DemoWelcomeDialog from '$lib/components/global/demo-welcome-dialog.svelte';
+  import ChangeSetInfobar from '$lib/components/global/infobars/change-set-infobar.svelte';
   import LiveReloadInfobar from '$lib/components/global/infobars/live-reload-infobar.svelte';
   import MobilePromoInfobar from '$lib/components/global/infobars/mobile-promo-infobar.svelte';
   import NewLanguageInfobar from '$lib/components/global/infobars/new-language-infobar.svelte';
+  import OtherBranchInfobar from '$lib/components/global/infobars/other-branch-infobar.svelte';
   import PendingConfigInfobar from '$lib/components/global/infobars/pending-config-infobar.svelte';
   import LocalGitNoticeToast from '$lib/components/global/local-git-notice-toast.svelte';
   import NotFoundPage from '$lib/components/global/not-found-page.svelte';
+  import RejectedBranchToast from '$lib/components/global/rejected-branch-toast.svelte';
+  import SettingsPageLoader from '$lib/components/global/settings-page-loader.svelte';
   import BottomNavigation from '$lib/components/global/toolbar/bottom-navigation.svelte';
   import GlobalToolbar from '$lib/components/global/toolbar/global-toolbar.svelte';
   import MenuPage from '$lib/components/menu/menu-page.svelte';
   import MobileSignInDialog from '$lib/components/menu/mobile-sign-in-dialog.svelte';
   import SearchPage from '$lib/components/search/search-page.svelte';
-  import SettingsPage from '$lib/components/settings/settings-page.svelte';
   import WorkflowPageLoader from '$lib/components/workflow/workflow-page-loader.svelte';
   import { getAdditions } from '$lib/services/app/additions';
   import { getAdminSections } from '$lib/services/app/admin';
@@ -61,7 +64,7 @@
     ...(getAdminSections().length ? { admin: AdminPage } : {}),
     // For small screens
     menu: MenuPage,
-    settings: SettingsPage,
+    settings: SettingsPageLoader,
   });
 
   const SelectedPage = $derived.by(() => {
@@ -135,6 +138,8 @@
 <LiveReloadInfobar />
 <NewLanguageInfobar />
 <PendingConfigInfobar />
+<OtherBranchInfobar />
+<ChangeSetInfobar />
 
 {#if canShowMobileSignInDialog.current}
   <MobilePromoInfobar />
@@ -160,6 +165,7 @@
 <TranslatorApiKeyDialog />
 <EntryParseErrorsToast />
 <LocalGitNoticeToast />
+<RejectedBranchToast />
 <DemoWelcomeDialog />
 <CloudinaryIframe />
 <ImagekitIframe />

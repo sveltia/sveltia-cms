@@ -3,11 +3,11 @@ import { compare } from '@sveltia/utils/string';
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
 import { getEntryLocaleFile } from '$lib/services/contents/entry/paths';
 import {
-  getEntryRelationValues,
   getReferencingRelationFields,
   getRelationValues,
 } from '$lib/services/contents/entry/relations';
 import { getEntrySummary } from '$lib/services/contents/entry/summary';
+import { getOwnedValues } from '$lib/services/contents/fields/relation/helpers/ownership';
 import { getFieldLabel } from '$lib/services/contents/i18n/options';
 
 /**
@@ -34,7 +34,11 @@ export const getBacklinks = ({ collectionName, fileName, entry }) => {
       // `value_field` template contains `{{locale}}`. Only the default locale is inspected here:
       // the panel lists entries, not individual locale files
       const locale = (sourceCollectionFile ?? sourceCollection)._i18n.defaultLocale;
-      const targetValues = new Set(getEntryRelationValues({ fieldConfig, entry, locale }));
+
+      // A value shared with an entry of another collection may stand for that one instead
+      const targetValues = new Set(
+        getOwnedValues({ fieldConfig, collectionName, fileName, entries: [entry], locale }),
+      );
 
       if (!targetValues.size) {
         return [];

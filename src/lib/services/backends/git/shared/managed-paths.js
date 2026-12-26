@@ -3,6 +3,7 @@ import { stripSlashes } from '@sveltia/utils/string';
 import { allAssetFolders } from '$lib/services/assets/folders';
 import { ASSET_METADATA_DIR } from '$lib/services/assets/metadata';
 import { allEntryFolders } from '$lib/services/contents';
+import { ENTRY_TEMPLATES_DIR } from '$lib/services/contents/templates';
 
 /**
  * The parts of the repository the CMS manages: the folders holding entries and assets, and the
@@ -37,7 +38,8 @@ const isWithin = (path, dir) => path === dir || path.startsWith(`${dir}/`);
 /**
  * Collect the paths of the files and folders the CMS manages, as the collections and the asset
  * folders configure them, along with the folder holding the asset metadata if there’s an asset
- * folder. The paths are not normalized and may have template tags.
+ * folder, and the one holding the entry templates if there’s an entry collection. The paths are not
+ * normalized and may have template tags.
  * @returns {{ filePaths: string[], folderPaths: string[] }} Paths of the files of file
  * collections, and of the folders holding entries and assets.
  */
@@ -65,6 +67,12 @@ export const collectConfiguredPaths = () => {
   // The asset metadata is only of use with an asset folder
   if (assetFolderPaths.length) {
     folderPaths.push(ASSET_METADATA_DIR);
+  }
+
+  // Only entry collections can have entry templates, including those storing all the entries in one
+  // file. Unlike those, a file of a file collection has a name
+  if (allEntryFolders.current.some(({ fileName }) => fileName === undefined)) {
+    folderPaths.push(ENTRY_TEMPLATES_DIR);
   }
 
   return { filePaths, folderPaths };

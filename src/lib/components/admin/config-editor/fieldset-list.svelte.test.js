@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import FieldsetList from './fieldset-list.svelte';
@@ -138,5 +138,163 @@ describe('FieldsetList', () => {
     await dialog.getByRole('button', { name: 'Delete' }).click();
     await expect.element(page.getByText('There are no fieldsets.')).toBeVisible();
     expect(props.config).toEqual({});
+  });
+
+  test('can’t delete a fieldset including itself while it’s included elsewhere', async () => {
+    const { props } = await renderList({
+      fieldsets: {
+        blocks: [{ name: 'children', widget: 'list', fields: [{ include: 'blocks' }] }],
+      },
+      singletons: [{ name: 'home', fields: [{ include: 'blocks' }] }],
+    });
+
+    const note = page.getByText(/can’t be deleted while it’s included elsewhere/);
+
+    await listbox.getByRole('option', { name: 'blocks' }).click();
+    await expect.element(deleteButton).toBeDisabled();
+    await expect.element(note).toBeVisible();
+    await expect
+      .element(deleteButton)
+      .toHaveAccessibleDescription(
+        '“\u2068blocks\u2069” can’t be deleted while it’s included elsewhere, because it includes ' +
+          'itself. Remove those includes first.',
+      );
+
+    // Once nothing else includes it, it can be deleted, and nothing is copied
+    props.config.singletons[0].fields = [];
+    await expect.element(note).not.toBeInTheDocument();
+    await deleteButton.click();
+
+    const dialog = page.getByRole('alertdialog', { name: 'Delete' });
+
+    await expect.element(dialog).toMatchTextContent('Delete “\u2068blocks\u2069”?');
+    await expect.element(dialog).not.toMatchTextContent('copied');
+    await dialog.getByRole('button', { name: 'Delete' }).click();
+    await expect.element(page.getByText('There are no fieldsets.')).toBeVisible();
+  });
+
+  describe('includes closing a loop', () => {
+    const fieldDialog = page.getByRole('dialog', { name: 'Add Field' });
+    const depth = page.getByRole('spinbutton', { name: 'max_depth' });
+
+    /**
+     * Get the settings of the fieldsets the dialog offers, then choose one and add it.
+     * @param {string[]} offered Names expected in the list.
+     * @param {string} name Name to choose.
+     */
+    const addInclude = async (offered, name) => {
+      await fieldDialog.getByRole('radio', { name: 'Fieldset' }).click();
+      await fieldDialog.getByRole('combobox', { name: 'Fieldset' }).click();
+      await expect
+        .poll(() =>
+          page
+            .getByRole('option')
+            .elements()
+            .filter((element) => !element.closest('[aria-label="Fieldsets"]'))
+            // The selected one has a check mark icon
+            .map((element) => element.textContent?.replace(/check\s*$/, '').trim()),
+        )
+        .toEqual(offered);
+      await page.getByRole('option', { name, exact: true }).last().click();
+      await fieldDialog.getByRole('button', { name: 'Add', exact: true }).click();
+      await expect.element(fieldDialog).not.toBeInTheDocument();
+    };
+
+    test('gives `max_depth` to a fieldset added to itself, which can be changed', async () => {
+      const { props } = await renderList({
+        fieldsets: {
+          blocks: [{ name: 'children', widget: 'list', fields: [{ name: 'note' }] }],
+          link: [{ name: 'url' }],
+        },
+        singletons: [],
+      });
+
+      await listbox.getByRole('option', { name: 'blocks' }).click();
+
+      // Click the item’s own row, as the middle of an expanded item is a child
+      const item = tree.getByRole('treeitem', { name: 'children list' });
+
+      await expect.element(item).toBeInTheDocument();
+      await userEvent.click(
+        /** @type {HTMLElement} */ (item.element().querySelector(':scope > .row')),
+      );
+      await page.getByRole('button', { name: 'Add Subfield', exact: true }).click();
+      await addInclude(['blocks', 'link'], 'blocks');
+
+      /**
+       * Get the list the include is added to.
+       * @returns {any[]} List.
+       */
+      const list = () => props.config.fieldsets.blocks[0].fields;
+
+      expect(list()).toEqual([{ name: 'note' }, { include: 'blocks', max_depth: 3 }]);
+      await expect.element(depth).toHaveValue('3');
+      await expect.element(depth).toHaveAttribute('aria-valuemin', '2');
+      await expect.element(depth).toHaveAttribute('aria-valuemax', '10');
+      await expect
+        .element(depth)
+        .toHaveAccessibleDescription(/counting the outermost one.+`required: false`/);
+
+      await depth.fill('5');
+      await expect.poll(() => list()[1]).toEqual({ include: 'blocks', max_depth: 5 });
+
+      // The input stays, as the include still closes a loop
+      await depth.clear();
+      await expect.poll(() => list()[1]).toEqual({ include: 'blocks' });
+      expect(Object.keys(list()[1])).toEqual(['include']);
+      await expect.element(depth).toHaveValue('');
+
+      await depth.fill('4');
+      await expect.poll(() => list()[1]).toEqual({ include: 'blocks', max_depth: 4 });
+    });
+
+    test('doesn’t offer the fieldset itself in its top-level list', async () => {
+      const { props } = await renderList({
+        fieldsets: {
+          blocks: [{ name: 'title' }],
+          link: [{ name: 'url' }],
+          wrapper: [{ include: 'blocks' }],
+        },
+        singletons: [],
+      });
+
+      await listbox.getByRole('option', { name: 'blocks' }).click();
+      await page.getByRole('button', { name: 'Add Field', exact: true }).click();
+      await addInclude(['link'], 'link');
+
+      // An ordinary include has no settings for the depth
+      expect(props.config.fieldsets.blocks).toEqual([{ name: 'title' }, { include: 'link' }]);
+      await expect.element(page.getByRole('button', { name: 'Edit Fieldset' })).toBeVisible();
+      await expect.element(depth).not.toBeInTheDocument();
+    });
+
+    test('shows a leftover `max_depth`, so it can be removed', async () => {
+      const { props } = await renderList({
+        fieldsets: {},
+        singletons: [],
+      });
+
+      props.config.fieldsets = {
+        card: [
+          { include: 'link', max_depth: 4 },
+          { include: 'gone', max_depth: '4' },
+        ],
+        link: [{ name: 'url' }],
+      };
+
+      await listbox.getByRole('option', { name: 'card' }).click();
+
+      // A value of another type is left as it is
+      await tree.getByRole('treeitem', { name: 'gone Fieldset' }).click();
+      await expect.element(page.getByText('This fieldset is not defined.')).toBeVisible();
+      await expect.element(depth).toHaveValue('');
+      expect(props.config.fieldsets.card[1]).toEqual({ include: 'gone', max_depth: '4' });
+
+      await tree.getByRole('treeitem', { name: 'link Fieldset' }).click();
+      await expect.element(depth).toHaveValue('4');
+      await depth.clear();
+      await expect.poll(() => props.config.fieldsets.card[0]).toEqual({ include: 'link' });
+      await expect.element(depth).not.toBeInTheDocument();
+    });
   });
 });

@@ -42,10 +42,10 @@ const models = [
     supportsReasoningEffort: ['low', 'medium', 'high'],
   },
   {
-    id: 'gemini-4-hydrogen',
-    name: 'Gemini 4 Hydrogen',
+    id: 'gemini-helium',
+    name: 'Gemini Helium',
     ...MODEL,
-    supportsReasoningEffort: ['low', 'medium', 'high', 'xhigh'],
+    supportsReasoningEffort: ['minimal', 'low', 'medium', 'high', 'xhigh'],
   },
   {
     id: 'gemini-4-neon',

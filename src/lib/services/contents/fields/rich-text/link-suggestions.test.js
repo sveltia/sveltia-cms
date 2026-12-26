@@ -70,6 +70,18 @@ describe('hasLinkablePages()', () => {
     const linkablePosts = { ...posts, preview_path: 'posts/{{slug}}' };
     const linkableFile = { ...file, preview_path: 'about' };
 
+    // The `link_path` option is enough
+    expect(
+      hasLinkablePages({ backend, collections: [{ ...posts, link_path: 'posts/{{slug}}' }] }),
+    ).toBe(true);
+    expect(
+      hasLinkablePages({
+        backend,
+        collections: [posts],
+        singletons: [{ ...file, link_path: 'about' }],
+      }),
+    ).toBe(true);
+
     expect(hasLinkablePages({ backend, collections: [linkablePosts] })).toBe(true);
     expect(
       hasLinkablePages({ backend, collections: [{ name: 'pages', files: [linkableFile] }] }),
@@ -412,5 +424,72 @@ describe('getLinkSuggestions()', () => {
     ]);
 
     expect(suggestFiles('content/pages/fr/b.md', '', 'fr')).toEqual(['A ./about.md']);
+  });
+});
+
+describe('getLinkSuggestions() with the `link_path` option', () => {
+  beforeEach(async () => {
+    Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true });
+    setEntries([]);
+    await initTestConfig({
+      i18n: { structure: 'multiple_folders', locales: ['en', 'fr'], default_locale: 'en' },
+      collections: [
+        {
+          name: 'pages',
+          folder: 'content/pages',
+          i18n: true,
+          preview_path: '{{locale}}/about-us/{{slug}}',
+          link_path: '/about-us/{{slug}}',
+          fields: [{ name: 'title', widget: 'string', i18n: true }],
+        },
+        // Without a leading slash, as the path is used as it is
+        { name: 'docs', folder: 'content/docs', link_path: '@/docs/{{slug}}.md', fields },
+        { name: 'news', folder: 'content/news', preview_path: 'news/{{slug}}', fields },
+      ],
+    });
+  });
+
+  /**
+   * Build an entry in the given folder with one locale.
+   * @param {string} folder Folder.
+   * @param {string} slug Slug.
+   * @param {string} title Title.
+   * @param {string} [locale] Locale.
+   * @returns {Entry} Entry.
+   */
+  const createEntry = (folder, slug, title, locale = '_default') => ({
+    ...createMockEntry({ slug, folder }),
+    locales: {
+      [locale]: {
+        slug,
+        path: `${folder}/${locale === '_default' ? '' : `${locale}/`}${slug}.md`,
+        content: { title },
+      },
+    },
+  });
+
+  test('uses the path as it is, falling back to `preview_path`', () => {
+    setEntries([
+      createEntry('content/pages', 'team', 'Team', 'en'),
+      createEntry('content/docs', 'intro', 'Intro'),
+      createEntry('content/news', 'launch', 'Launch'),
+    ]);
+
+    expect(
+      getLinkSuggestions({ query: '', locale: 'en' }).map(({ label, url }) => `${label} ${url}`),
+    ).toEqual(['Intro @/docs/intro.md', 'Launch /news/launch', 'Team /about-us/team']);
+  });
+
+  test('links to the file of an entry with only the `link_path` option', () => {
+    setEntries([createEntry('content/docs', 'intro', 'Intro')]);
+
+    expect(
+      getLinkSuggestions({
+        query: '',
+        locale: 'en',
+        format: 'file',
+        sourcePath: 'content/docs/other.md',
+      }),
+    ).toEqual([{ label: 'Intro', url: './intro.md' }]);
   });
 });

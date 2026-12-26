@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { changeSet } from '$lib/services/backends/branch-selection';
 import { graphqlVars } from '$lib/services/backends/git/shared/api';
 
 import {
@@ -13,7 +14,10 @@ import {
   getRestBranchPath,
   initRepositoryInfo,
   isSameRepository,
+  lookUpBaseBranch,
   REPOSITORY_INFO_PLACEHOLDER,
+  resolveBaseBranch,
+  setWorkingBranch,
 } from './repository';
 
 const mockPrefs = vi.hoisted(() => ({ devModeEnabled: false }));
@@ -428,6 +432,46 @@ describe('git/shared/repository', () => {
     });
   });
 
+  describe('setWorkingBranch', () => {
+    const getBaseURLs = createBaseURLsGetter({ tree: '/tree', blob: '/blob', commit: '/commit' });
+
+    it('should point the URLs at the branch in the given repository', () => {
+      const repository = /** @type {any} */ ({
+        owner: 'owner',
+        repo: 'repo',
+        repoURL: 'https://github.com/owner/repo',
+      });
+
+      setWorkingBranch(repository, {
+        branch: 'cms/=changes/a',
+        repoURL: 'https://github.com/contributor/repo',
+        getBaseURLs,
+      });
+
+      expect(repository).toMatchObject({
+        owner: 'owner',
+        repo: 'repo',
+        branch: 'cms/=changes/a',
+        blobBaseURL: 'https://github.com/contributor/repo/blob/cms/%3Dchanges/a',
+      });
+      expect(graphqlVars.branch).toBe('cms/=changes/a');
+    });
+
+    it('should use the configured repository URL without another', () => {
+      const repository = /** @type {any} */ ({ repoURL: 'https://github.com/owner/repo' });
+
+      setWorkingBranch(repository, { branch: 'main', repoURL: '', getBaseURLs });
+
+      expect(repository.commitBaseURL).toBe('https://github.com/owner/repo/commit');
+
+      const unknown = /** @type {any} */ ({});
+
+      setWorkingBranch(unknown, { branch: 'main', getBaseURLs });
+
+      expect(unknown.commitBaseURL).toBe('/commit');
+    });
+  });
+
   describe('applyDefaultBranch', () => {
     const getBaseURLs = vi.fn((repoURL, branch) => ({
       treeBaseURL: `${repoURL}/tree/${branch}`,
@@ -508,5 +552,69 @@ describe('git/shared/repository', () => {
 
       expect(getBaseURLs).toHaveBeenCalledWith('', 'main');
     });
+  });
+});
+
+describe('resolveBaseBranch', () => {
+  afterEach(() => {
+    delete graphqlVars.branch;
+  });
+
+  /**
+   * Look up the default branch, which records it as the branch being worked on.
+   * @param {any} info Repository info.
+   * @param {string} name Name found.
+   * @returns {Promise<string>} Branch name.
+   */
+  const resolve = (info, name) =>
+    resolveBaseBranch(info, async () => {
+      info.branch = name;
+      graphqlVars.branch = name;
+
+      return name;
+    });
+
+  it('records the base branch, leaving the working branch as it is', async () => {
+    const info = /** @type {any} */ ({ branch: 'cms/=changes/a' });
+
+    graphqlVars.branch = 'cms/=changes/a';
+
+    expect(await resolve(info, 'main')).toBe('main');
+    expect(info).toEqual({ branch: 'cms/=changes/a', baseBranch: 'main' });
+    expect(graphqlVars.branch).toBe('cms/=changes/a');
+
+    // It’s only looked up once
+    expect(await resolve(info, 'other')).toBe('main');
+  });
+
+  it('doesn’t record the working branch as its own base', async () => {
+    const info = /** @type {any} */ ({ branch: 'cms/=changes/a' });
+
+    expect(await resolve(info, 'cms/=changes/a')).toBe('cms/=changes/a');
+    expect(info.baseBranch).toBeUndefined();
+    expect(await resolve(info, 'main')).toBe('main');
+    expect(info.baseBranch).toBe('main');
+  });
+});
+
+describe('lookUpBaseBranch', () => {
+  afterEach(() => {
+    changeSet.current = undefined;
+  });
+
+  it('looks the default branch up without a change set', async () => {
+    const info = /** @type {any} */ ({});
+
+    expect(await lookUpBaseBranch(info, async () => 'main')).toBe('main');
+    expect(info.baseBranch).toBeUndefined();
+  });
+
+  it('records the default branch as the base of a change set', async () => {
+    const info = /** @type {any} */ ({ branch: 'cms/=changes/a' });
+
+    changeSet.current = { id: 'a', branch: 'cms/=changes/a' };
+
+    expect(await lookUpBaseBranch(info, async () => 'main')).toBe('main');
+    expect(info).toEqual({ branch: 'cms/=changes/a', baseBranch: 'main' });
   });
 });

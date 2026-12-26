@@ -1,3 +1,91 @@
+import { isObject } from '@sveltia/utils/object';
+
+/**
+ * @import { Preferences } from '$lib/types/private';
+ */
+
+/**
+ * Check if a value is a boolean.
+ * @param {unknown} value Value.
+ * @returns {boolean} Result.
+ */
+const isBoolean = (value) => typeof value === 'boolean';
+/**
+ * Check if a value is a string.
+ * @param {unknown} value Value.
+ * @returns {boolean} Result.
+ */
+const isString = (value) => typeof value === 'string';
+/**
+ * Check if a value is an object whose values are all strings.
+ * @param {unknown} value Value.
+ * @returns {boolean} Result.
+ */
+const isStringMap = (value) => isObject(value) && Object.values(value).every(isString);
+
+/**
+ * Check if a value is a list of AI providers in the format the CMS writes.
+ * @param {unknown} value Value.
+ * @returns {boolean} Result.
+ */
+const isProviderList = (value) =>
+  Array.isArray(value) &&
+  value.every(
+    (provider) =>
+      isObject(provider) &&
+      isString(provider.vendor) &&
+      Array.isArray(provider.models) &&
+      provider.models.every((model) => isObject(model) && isString(model.id)),
+  );
+
+/**
+ * The preferences a magic link carries to another device, each with a check of its value. The link
+ * builder only puts these in a link, and only these are copied from one, since anyone can craft a
+ * link. The bookkeeping about the link itself is left out, as it’s set by the device reading it.
+ */
+const MAGIC_LINK_PREF_VALIDATORS =
+  /**
+   * @satisfies {Record<Exclude<keyof Preferences, 'magicLinkAccount' | 'magicLinkPrefKeys'>,
+   * (value: unknown) => boolean>}
+   */ ({
+    apiKeys: isStringMap,
+    aiProviders: isProviderList,
+    logins: isStringMap,
+    theme: isString,
+    locale: isString,
+    useDraftBackup: isBoolean,
+    closeOnSave: isBoolean,
+    closeWithEscape: isBoolean,
+    underlineLinks: isBoolean,
+    devModeEnabled: isBoolean,
+    deployHookURL: isString,
+    deployHookAuthHeader: isString,
+    defaultTranslationService: isString,
+    defaultTranslationModel: isString,
+    defaultVisionService: isString,
+    defaultVisionModel: isString,
+    defaultSeoService: isString,
+    defaultSeoModel: isString,
+    defaultAssistantService: isString,
+    defaultAssistantModel: isString,
+    defaultImageService: isString,
+    defaultImageModel: isString,
+    localGitCommits: isBoolean,
+  });
+
+/**
+ * Pick the preferences a magic link may carry, dropping any other key and any value of the wrong
+ * type.
+ * @param {Record<string, any>} source Preferences, e.g. those on this device or those in a link.
+ * @returns {Record<string, any>} Allowed preferences.
+ */
+export const pickMagicLinkPrefs = (source) =>
+  Object.fromEntries(
+    Object.entries(MAGIC_LINK_PREF_VALIDATORS)
+      .filter(([key, isValid]) => Object.hasOwn(source, key) && isValid(source[key]))
+      .map(([key]) => [key, source[key]]),
+  );
+
 /**
  * Encode the data carried by a magic link, used to sign in with a mobile device, to a string that
  * can be put in the URL hash. The data is serialized to JSON, encoded as UTF-8, so that it can hold

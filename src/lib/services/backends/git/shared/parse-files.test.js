@@ -10,6 +10,7 @@ import { createFileList } from '$lib/services/backends/process';
 import { cmsConfigVersion } from '$lib/services/config';
 import { allEntries, dataLoaded, entryParseErrors } from '$lib/services/contents';
 import { prepareEntries } from '$lib/services/contents/file/process';
+import { entryTemplateFiles } from '$lib/services/contents/templates';
 
 import {
   applyFileMetadata,
@@ -89,6 +90,8 @@ describe('git/shared/parse-files', () => {
       entryFiles: [],
       assetFiles: [],
       configFiles: [],
+      assetMetadataFiles: [],
+      entryTemplateFiles: [],
       allFiles: [],
     });
 
@@ -295,6 +298,7 @@ describe('git/shared/parse-files', () => {
           assetFiles: [],
           configFiles: [],
           assetMetadataFiles: [metadataFile],
+          entryTemplateFiles: [],
         },
         fetchedFileMap: {
           '.sveltia/media/a.jpg.json': { sha: 'abc', size: 20, text: '{"credit":"Photo by Jane"}' },
@@ -305,6 +309,34 @@ describe('git/shared/parse-files', () => {
         { ...metadataFile, size: 20, text: '{"credit":"Photo by Jane"}', meta: undefined },
       ]);
     });
+
+    it('should complete the entry template files with their fetched text', async () => {
+      vi.mocked(prepareEntries).mockResolvedValue({ entries: [], errors: [] });
+
+      const templateFile = {
+        path: '.sveltia/templates/posts/rfc.json',
+        name: 'rfc.json',
+        sha: 'abc',
+        type: 'entryTemplate',
+      };
+
+      const result = await parseFiles({
+        fileList: {
+          entryFiles: [],
+          assetFiles: [],
+          configFiles: [],
+          assetMetadataFiles: [],
+          entryTemplateFiles: [templateFile],
+        },
+        fetchedFileMap: {
+          '.sveltia/templates/posts/rfc.json': { sha: 'abc', size: 14, text: '{"content":{}}' },
+        },
+      });
+
+      expect(result.templateFiles).toEqual([
+        { ...templateFile, size: 14, text: '{"content":{}}', meta: undefined },
+      ]);
+    });
   });
 
   describe('updateStores', () => {
@@ -313,14 +345,16 @@ describe('git/shared/parse-files', () => {
       const assets = [{ path: 'asset1.jpg' }];
       const configFiles = [{ path: '.gitignore' }];
       const metadataFiles = [{ path: '.sveltia/media/asset1.jpg.json', text: '{}' }];
+      const templateFiles = [{ path: '.sveltia/templates/posts/a.json', text: '{}' }];
       const errors = [new Error('Parse error')];
 
-      updateStores({ entries, assets, configFiles, metadataFiles, errors });
+      updateStores({ entries, assets, configFiles, metadataFiles, templateFiles, errors });
 
       expect(allEntries.current).toEqual(entries);
       expect(allAssets.current).toEqual(assets);
       expect(gitConfigFiles.current).toEqual(configFiles);
       expect(assetMetadataFiles.current).toEqual(metadataFiles);
+      expect(entryTemplateFiles.current).toEqual(templateFiles);
       expect(entryParseErrors.current).toEqual(errors);
       expect(dataLoaded.current).toEqual(true);
     });
@@ -432,14 +466,16 @@ describe('git/shared/parse-files', () => {
 
     it('should leave an entry or asset saved in the meantime alone', () => {
       const newer = new Date('2024-06-01T00:00:00Z');
+      const commitAuthor = { name: 'Newer', email: 'n@example.com' };
 
       const entry = /** @type {any} */ ({
         id: 'a',
         locales: { en: { path: 'posts/a.md' } },
+        commitAuthor,
         commitDate: newer,
       });
 
-      const asset = /** @type {any} */ ({ path: 'img/a.png', commitDate: newer });
+      const asset = /** @type {any} */ ({ path: 'img/a.png', commitAuthor, commitDate: newer });
       const entries = [entry];
       const assets = [asset];
 
@@ -455,6 +491,70 @@ describe('git/shared/parse-files', () => {
       expect(allEntries.current).toBe(entries);
       expect(allAssets.current).toBe(assets);
       expect(entry.commitDate).toBe(newer);
+    });
+
+    it('should fill in an entry or asset that has a date but no author', () => {
+      const commitDate = new Date('2023-01-01T00:00:00Z');
+      const entry = /** @type {any} */ ({ id: 'a', locales: { en: { path: 'posts/a.md' } } });
+
+      allEntries.current = [{ ...entry, commitDate }];
+      allAssets.current = [/** @type {any} */ ({ path: 'img/a.png', commitDate })];
+
+      applyFileMetadata({
+        fetchedFileMap: {},
+        metadataMap: { 'posts/a.md': meta, 'img/a.png': meta },
+      });
+
+      expect(allEntries.current).toEqual([{ ...entry, ...meta }]);
+      expect(allAssets.current).toEqual([{ path: 'img/a.png', ...meta }]);
+    });
+
+    it('should not replace an entry or asset when no author is found either', () => {
+      const commitDate = new Date('2023-01-01T00:00:00Z');
+
+      const entry = /** @type {any} */ ({
+        id: 'a',
+        locales: { en: { path: 'posts/a.md' } },
+        commitDate,
+      });
+
+      const entries = [entry];
+      const assets = [/** @type {any} */ ({ path: 'img/a.png', commitDate })];
+
+      allEntries.current = entries;
+      allAssets.current = assets;
+
+      applyFileMetadata({
+        fetchedFileMap: {},
+        metadataMap: { 'posts/a.md': { commitDate }, 'img/a.png': { commitDate } },
+      });
+
+      expect(allEntries.current).toBe(entries);
+      expect(allAssets.current).toBe(assets);
+    });
+
+    it('should complete the published asset under a draft, not the draft itself', () => {
+      const published = { path: 'img/a.png' };
+      const workflow = { branch: 'cms/posts/a', replacedAsset: published };
+
+      allAssets.current = [
+        /** @type {any} */ ({ path: 'img/a.png', workflow }),
+        // A new file, only on the workflow branch
+        /** @type {any} */ ({ path: 'img/b.png', workflow: { branch: 'cms/posts/a' } }),
+      ];
+
+      applyFileMetadata({
+        fetchedFileMap: {},
+        metadataMap: { 'img/a.png': meta, 'img/b.png': meta },
+      });
+
+      expect(allAssets.current).toEqual([
+        {
+          path: 'img/a.png',
+          workflow: { ...workflow, replacedAsset: { ...published, ...meta } },
+        },
+        { path: 'img/b.png', workflow: { branch: 'cms/posts/a' } },
+      ]);
     });
 
     it('should not touch the stores when nothing matches', () => {

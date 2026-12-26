@@ -1370,6 +1370,42 @@ describe('draft/validate/fields', () => {
     });
 
     describe('validateAnyField', () => {
+      it('should skip validation for a field hidden by its condition, or in a hidden one', () => {
+        const title = { name: 'title', widget: 'string', required: true };
+        const condition = { field: 'on', eq: true };
+
+        mockEntryDraft.fields = [
+          { name: 'on' },
+          { ...title, condition },
+          { name: 'body', widget: 'richtext', condition },
+        ];
+        mockEntryDraft.currentValues = { en: { on: false } };
+        vi.mocked(getField).mockReturnValue(title);
+        vi.mocked(isFieldRequired).mockReturnValue(true);
+
+        /**
+         * Validate the field, left empty, under the given key path.
+         * @param {string} keyPath Field key path.
+         * @param {string} [componentName] Name of the rich text editor component.
+         * @returns {object | undefined} Validity.
+         */
+        const validate = (keyPath, componentName) =>
+          validateAnyField({
+            draft: mockEntryDraft,
+            validities: { en: {} },
+            locale: 'en',
+            keyPath,
+            componentName,
+            valueMap: { [keyPath]: '', on: false },
+            value: '',
+          });
+
+        expect(validate('title')).toBeUndefined();
+        // A component value goes with the field holding it
+        expect(validate('body:c1:title', 'image')).toBeUndefined();
+        expect(validate('other:c1:title', 'image')).toMatchObject({ valueMissing: true });
+      });
+
       it('should skip validation for a field in a hidden field group, at any depth', () => {
         const meta = {
           name: 'meta',
@@ -1381,9 +1417,8 @@ describe('draft/validate/fields', () => {
 
         const title = { name: 'title', widget: 'string', required: true };
 
-        vi.mocked(getField).mockImplementation(({ keyPath }) =>
-          keyPath === 'meta' ? meta : title,
-        );
+        mockEntryDraft.fields = [meta, title, { name: 'body', widget: 'richtext' }];
+        vi.mocked(getField).mockReturnValue(title);
         vi.mocked(isFieldRequired).mockReturnValue(true);
 
         /**
@@ -1404,11 +1439,11 @@ describe('draft/validate/fields', () => {
           });
 
         expect(validate('meta.title')).toBeUndefined();
-        expect(getField).toHaveBeenCalledWith(expect.objectContaining({ keyPath: 'meta' }));
         // A top-level field of another group is validated
         expect(validate('title')).toMatchObject({ valueMissing: true, valid: false });
-        // So is a component field, whose key path doesn’t start with the top-level field
-        expect(validate('meta.title', 'image')).toMatchObject({ valueMissing: true });
+        // A component field goes with the field holding the component
+        expect(validate('body:c1:title', 'image')).toMatchObject({ valueMissing: true });
+        expect(validate('meta.body:c1:title', 'image')).toBeUndefined();
       });
 
       it('should skip validation for a Number field numbered automatically on save', () => {

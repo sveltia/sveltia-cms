@@ -3,6 +3,7 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import { backendName } from '$lib/services/backends';
+import { changeSet } from '$lib/services/backends/branch-selection';
 import { cmsConfig } from '$lib/services/config';
 import { canTriggerDeployment, triggerDeployment } from '$lib/services/deployments/publish';
 import { env } from '$lib/services/user/env.svelte';
@@ -36,6 +37,16 @@ describe('PublishButton', () => {
     expect((await render(PublishButton, {})).container.children).toHaveLength(0);
   });
 
+  test('shows nothing in a change set', async () => {
+    changeSet.current = { id: 'a', branch: 'cms/=changes/a' };
+
+    try {
+      expect((await render(PublishButton, {})).container.querySelector('button')).toBeNull();
+    } finally {
+      changeSet.current = undefined;
+    }
+  });
+
   test('publishes the changes and reports the progress', async () => {
     vi.mocked(triggerDeployment).mockResolvedValue(undefined);
 
@@ -46,6 +57,22 @@ describe('PublishButton', () => {
     await expect
       .element(page.getByRole('status'))
       .toHaveTextContent('info Information Publishing Changes…');
+  });
+
+  test('can’t be clicked again until the request is sent', async () => {
+    /** @type {PromiseWithResolvers<void>} */
+    const { promise, resolve } = Promise.withResolvers();
+    const button = page.getByRole('button', { name: 'Publish Changes' });
+
+    vi.mocked(triggerDeployment).mockReturnValue(promise);
+
+    await render(PublishButton, {});
+    await button.click();
+    await expect.element(button).toHaveAttribute('aria-disabled', 'true');
+
+    resolve();
+    await expect.element(button).toHaveAttribute('aria-disabled', 'false');
+    expect(triggerDeployment).toHaveBeenCalledOnce();
   });
 
   test('reports a failure', async () => {

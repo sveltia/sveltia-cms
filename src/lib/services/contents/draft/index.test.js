@@ -95,6 +95,10 @@ describe('draft/index', () => {
       expect(isValueMapModified({ title: 'A' }, { title: 'B' })).toBe(true);
     });
 
+    it('should count an empty item that only has internal properties under it', () => {
+      expect(isValueMapModified({ 'a.0': {} }, { 'a.0': {}, 'a.0.__sc_item_id': 'x' })).toBe(false);
+    });
+
     it('should compare the values deeply', () => {
       expect(isValueMapModified({ list: [] }, { list: [] })).toBe(false);
       expect(isValueMapModified({ obj: { a: 1 } }, { obj: { a: 2 } })).toBe(true);
@@ -325,6 +329,22 @@ describe('draft/index', () => {
         isRealKey: expect.any(Function),
         locales: ['en'],
       });
+    });
+
+    it('should not count a folder picked by hand as a change', () => {
+      const draft = {
+        originalLocales: { en: true },
+        currentLocales: { en: true },
+        originalSlugs: { en: 'test' },
+        currentSlugs: { en: 'test' },
+        originalPath: 'docs',
+        currentPath: 'docs',
+        pathPicked: true,
+        originalValues: { en: { title: 'Test' } },
+        currentValues: { en: { title: 'Test' } },
+      };
+
+      expect(isDraftModified(draft)).toBe(false);
     });
 
     it('should return true when the entry path is modified', () => {
@@ -654,5 +674,10 @@ describe('getDraftValues()', () => {
     });
     expect(getDraftValues({ ...draft, prefilled: false })).not.toHaveProperty('prefilled');
     expect(getDraftValues({ ...draft, prefilled: true }).prefilled).toBe(true);
+  });
+
+  it('keeps the template picked, which is empty for a blank entry', () => {
+    expect(getDraftValues({ files: {}, templateId: '' }).templateId).toBe('');
+    expect(getDraftValues({ files: {} })).not.toHaveProperty('templateId');
   });
 });

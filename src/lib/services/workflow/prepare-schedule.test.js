@@ -1,24 +1,26 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { cmsConfig } from '$lib/services/config';
+import { allUnpublishedEntries } from '$lib/services/workflow';
+import { checkReviewedHead, verifyMergeState } from '$lib/services/workflow/merge-checks';
 import { prepareScheduledPublish } from '$lib/services/workflow/prepare-schedule';
-import { updateWorkflowStatus } from '$lib/services/workflow/save';
+import { updateWorkflowStatus } from '$lib/services/workflow/status';
 import { canPublish } from '$lib/services/workflow/validate';
-import { checkReviewedHead, verifyMergeState } from '$lib/services/workflow/verify';
 import { createEntry, workflowService } from '$lib/test/workflow';
 
-vi.mock('$lib/services/workflow/save', () => ({
+vi.mock('$lib/services/workflow/service', () => ({
   getWorkflowService: vi.fn(() => workflowService),
-  updateWorkflowStatus: vi.fn(),
 }));
-vi.mock('$lib/services/workflow/validate', () => ({ canPublish: vi.fn(() => true) }));
-vi.mock('$lib/services/workflow/verify', () => ({
+vi.mock('$lib/services/workflow/status', () => ({ updateWorkflowStatus: vi.fn() }));
+vi.mock('$lib/services/workflow/validate', () => ({ canPublish: vi.fn(async () => true) }));
+vi.mock('$lib/services/workflow/merge-checks', () => ({
   checkReviewedHead: vi.fn(),
   verifyMergeState: vi.fn(),
 }));
 
 afterEach(() => {
   cmsConfig.current = undefined;
+  allUnpublishedEntries.current = [];
 });
 
 describe('prepareScheduledPublish', () => {
@@ -26,8 +28,9 @@ describe('prepareScheduledPublish', () => {
     const entry = createEntry('cms/posts/hello', 'draft');
     const draft = /** @type {any} */ ({ id: 'draft' });
 
-    vi.mocked(canPublish).mockReturnValueOnce(false);
+    vi.mocked(canPublish).mockResolvedValueOnce(false);
 
+    allUnpublishedEntries.current = [entry];
     await expect(prepareScheduledPublish(entry, entry, { draft })).rejects.toMatchObject({
       cause: { message: expect.any(String) },
     });
@@ -36,15 +39,41 @@ describe('prepareScheduledPublish', () => {
     expect(updateWorkflowStatus).not.toHaveBeenCalled();
   });
 
+  test.each([
+    ['has left the board', () => []],
+    [
+      'has moved to another stage',
+      (/** @type {any} */ entry) => [
+        { ...entry, workflow: { ...entry.workflow, status: 'draft' } },
+      ],
+    ],
+  ])('refuses an entry that %s while being checked', async (_label, getEntries) => {
+    const entry = createEntry('cms/posts/hello', 'pending_publish');
+
+    allUnpublishedEntries.current = [entry];
+    vi.mocked(canPublish).mockImplementationOnce(async () => {
+      allUnpublishedEntries.current = getEntries(entry);
+
+      return true;
+    });
+
+    await expect(prepareScheduledPublish(entry, entry)).rejects.toMatchObject({
+      cause: { message: expect.stringMatching(/./) },
+    });
+    expect(workflowService.fetchMergeState).not.toHaveBeenCalled();
+    expect(updateWorkflowStatus).not.toHaveBeenCalled();
+  });
+
   test('checks the reviewed entry as a publish would, and returns its pull request', async () => {
     const entry = createEntry('cms/posts/hello', 'pending_publish');
     const reviewed = createEntry('cms/posts/hello', 'pending_publish');
-    const mergeState = { headSHA: 'abc' };
+    const mergeState = /** @type {any} */ ({ headSHA: 'abc' });
 
     entry.workflow.pullRequest.headSHA = 'abc';
     reviewed.workflow.pullRequest.headSHA = 'abc';
     workflowService.fetchMergeState.mockResolvedValueOnce(mergeState);
 
+    allUnpublishedEntries.current = [entry];
     await expect(prepareScheduledPublish(entry, reviewed)).resolves.toEqual({
       pullRequest: entry.workflow.pullRequest,
       mergeMethod: 'merge',
@@ -62,6 +91,7 @@ describe('prepareScheduledPublish', () => {
   test('takes a pending deletion as one to carry out', async () => {
     const entry = createEntry('cms/posts/hello', 'pending_deletion');
 
+    allUnpublishedEntries.current = [entry];
     await expect(prepareScheduledPublish(entry, entry)).resolves.toMatchObject({
       action: 'delete',
     });
@@ -73,6 +103,7 @@ describe('prepareScheduledPublish', () => {
 
     const entry = createEntry('cms/posts/hello', 'pending_publish');
 
+    allUnpublishedEntries.current = [entry];
     await expect(prepareScheduledPublish(entry, entry)).resolves.toMatchObject({
       mergeMethod: 'squash',
     });
@@ -86,10 +117,27 @@ describe('prepareScheduledPublish', () => {
         /** @type {any} */ ({ workflow: { pullRequest: { ...workflow.pullRequest, status } } }),
     );
 
+    allUnpublishedEntries.current = [entry];
+
     const { pullRequest } = await prepareScheduledPublish(entry, entry);
 
     expect(updateWorkflowStatus).toHaveBeenCalledExactlyOnceWith(entry, 'pending_publish');
     expect(pullRequest.status).toBe('pending_publish');
+  });
+
+  test('refuses an entry reviewed externally, before anything changes', async () => {
+    cmsConfig.current = /** @type {any} */ ({
+      publish_mode: { type: 'editorial_workflow', external_review: true },
+    });
+
+    const entry = createEntry('cms/posts/hello', 'draft');
+
+    allUnpublishedEntries.current = [entry];
+    await expect(prepareScheduledPublish(entry, entry)).rejects.toThrow(
+      'This entry cannot be scheduled to be published.',
+    );
+    expect(workflowService.fetchMergeState).not.toHaveBeenCalled();
+    expect(updateWorkflowStatus).not.toHaveBeenCalled();
   });
 
   test.each([
@@ -107,6 +155,7 @@ describe('prepareScheduledPublish', () => {
 
     change(entry);
 
+    allUnpublishedEntries.current = [entry];
     await expect(prepareScheduledPublish(entry, entry)).rejects.toThrow(
       'This entry cannot be scheduled to be published.',
     );
@@ -120,6 +169,7 @@ describe('prepareScheduledPublish', () => {
       throw new Error('publish_refused', { cause: { reason: 'entry_changed', paths: [] } });
     });
 
+    allUnpublishedEntries.current = [entry];
     await expect(prepareScheduledPublish(entry, entry)).rejects.toMatchObject({
       cause: { message: expect.stringMatching(/./) },
     });

@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { UPDATE_TOAST_DEFAULT_STATE } from '$lib/services/app/update-toast';
 import { getAssetByInternalPath } from '$lib/services/assets';
 import { focusedAsset, overlaidAsset } from '$lib/services/assets/state';
-import { UPDATE_TOAST_DEFAULT_STATE } from '$lib/services/contents/collection/data';
 
 import { assetUpdatesToast, refreshFocusedAssets } from '.';
 

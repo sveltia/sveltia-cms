@@ -1,10 +1,12 @@
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Option, Radio, RadioGroup, Select } from '@sveltia/ui';
+  import { Option, OptionGroup, Radio, RadioGroup, Select } from '@sveltia/ui';
 
   import {
+    addGroupToLabels,
     getEmptyOptionValue,
     getOptionValueType,
+    groupOptions,
   } from '$lib/services/contents/fields/select/helpers';
 
   /**
@@ -55,6 +57,17 @@
   );
 </script>
 
+{#snippet option(/** @type {SelectFieldSelectorOption} */ { label, value, searchValue })}
+  <Option
+    {label}
+    {value}
+    valueType={getOptionValueType(value)}
+    {searchValue}
+    selected={value === currentValue}
+    wrap
+  />
+{/snippet}
+
 {#if allOptions.length > dropdownThreshold}
   <Select
     bind:value={currentValue}
@@ -64,15 +77,18 @@
     aria-labelledby="{fieldId}-label"
     aria-errormessage="{fieldId}-error"
   >
-    {#each allOptions as { label, value, searchValue }, index (`${index}-${value}`)}
-      <Option
-        {label}
-        {value}
-        valueType={getOptionValueType(value)}
-        {searchValue}
-        selected={value === currentValue}
-        wrap
-      />
+    {#each groupOptions(allOptions) as { group, items }, runIndex (`${runIndex}-${group}`)}
+      {#if group}
+        <OptionGroup class="field-option-group" label={group}>
+          {#each items as item (`${item.index}-${item.option.value}`)}
+            {@render option(item.option)}
+          {/each}
+        </OptionGroup>
+      {:else}
+        {#each items as item (`${item.index}-${item.option.value}`)}
+          {@render option(item.option)}
+        {/each}
+      {/if}
     {/each}
   </Select>
 {:else}
@@ -86,7 +102,7 @@
       currentValue = value;
     }}
   >
-    {#each allOptions as { label, value }, index (`${index}-${value}`)}
+    {#each addGroupToLabels(allOptions) as { label, value }, index (`${index}-${value}`)}
       <Radio
         {label}
         {value}
@@ -96,3 +112,11 @@
     {/each}
   </RadioGroup>
 {/if}
+
+<style>
+  :global(.sui.option-group.field-option-group:not(:has(.sui.option:not([hidden])))) {
+    /* A group whose options are all filtered out keeps its heading otherwise. The options are moved
+      into a popup outside the component, so the rule can’t be scoped */
+    display: none;
+  }
+</style>

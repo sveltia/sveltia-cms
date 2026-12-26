@@ -1,5 +1,5 @@
 import { sleep } from '@sveltia/utils/misc';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
@@ -301,6 +301,45 @@ describe('ExternalAssetsPanel', () => {
     });
   });
 
+  test('prefers the license of a stock photo to that of the service', async () => {
+    const url = URL.createObjectURL(await createMockImageFile());
+    const license = { name: 'CC BY 4.0', url: 'https://creativecommons.org/licenses/by/4.0/' };
+
+    const assetsWithLicense = [
+      createMockExternalAsset({
+        fileName: 'a.png',
+        asset: { downloadURL: url, previewURL: url, license },
+      }),
+      createMockExternalAsset({
+        fileName: 'b.png',
+        asset: { downloadURL: `${url}#b`, previewURL: url },
+      }),
+    ];
+
+    const props = $state({
+      serviceProps: createMockCloudService({
+        serviceType: 'stock_assets',
+        hotlinking: false,
+        license: { name: 'Service License' },
+        list: vi.fn().mockResolvedValue(assetsWithLicense),
+      }),
+      selectedResources: /** @type {any[]} */ ([]),
+      multiple: true,
+    });
+
+    await render(ExternalAssetsPanel, props);
+    await waitForList(2);
+    await getOption('images/a.png').click();
+    await expect.poll(() => props.selectedResources.length).toBe(1);
+    await getOption('images/b.png').click();
+
+    await expect.poll(() => props.selectedResources.length).toBe(2);
+    expect(props.selectedResources.map((resource) => resource.license)).toEqual([
+      license,
+      { name: 'Service License' },
+    ]);
+  });
+
   test('reports a download failure', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
@@ -355,6 +394,57 @@ describe('ExternalAssetsPanel', () => {
     await expect.element(page.getByRole('alert')).toHaveTextContent('No files found.');
   });
 
+  test('drops a pick hidden by a search while the new one is downloading', async () => {
+    const url = URL.createObjectURL(await createMockImageFile());
+    const download = Promise.withResolvers();
+
+    const [first, second] = ['a', 'b'].map((name) =>
+      createMockExternalAsset({
+        fileName: `${name}.png`,
+        asset: { downloadURL: `${url}#${name}`, previewURL: url },
+      }),
+    );
+
+    const props = $state({
+      serviceProps: createMockCloudService({
+        hotlinking: false,
+        list: vi.fn().mockResolvedValue([first]),
+        search: vi.fn().mockResolvedValue([second]),
+      }),
+      searchTerms: '',
+      selectedResources: /** @type {any[]} */ ([]),
+    });
+
+    /**
+     * Get the URLs of the selected resources.
+     * @returns {string[]} URLs.
+     */
+    const getSelectedURLs = () => props.selectedResources.map((resource) => resource.url);
+
+    heldDownloads.set(second.downloadURL, download.promise);
+    onTestFinished(() => {
+      heldDownloads.delete(second.downloadURL);
+      URL.revokeObjectURL(url);
+    });
+
+    await render(ExternalAssetsPanel, props);
+    await waitForList(1);
+    await getOption('images/a.png').click();
+    await expect.poll(getSelectedURLs).toEqual([first.downloadURL]);
+
+    // The pick is kept while searching
+    props.searchTerms = 'b';
+    await expect
+      .poll(() => document.querySelector('[role="option"][data-value="images/b.png"]'))
+      .not.toBeNull();
+    expect(getSelectedURLs()).toEqual([first.downloadURL]);
+
+    await getOption('images/b.png').click();
+    await expect.poll(getSelectedURLs).toEqual([]);
+    download.resolve(new Blob(['b'], { type: 'image/png' }));
+    await expect.poll(getSelectedURLs).toEqual([second.downloadURL]);
+  });
+
   test('ignores the result of an earlier search that comes back late', async () => {
     const earlier = Promise.withResolvers();
     const search = vi.fn().mockReturnValueOnce(earlier.promise).mockResolvedValue([assets[1]]);
@@ -401,7 +491,7 @@ describe('ExternalAssetsPanel', () => {
   test('ignores the search terms on a service that can’t search', async () => {
     const list = vi.fn().mockResolvedValue(assets);
 
-    // The terms are shared with another service in the dialog, like Unsplash for Lorem Picsum
+    // The terms are shared with another service in the dialog, like Pexels for Lorem Picsum
     const props = $state({
       serviceProps: createMockCloudService({ list }),
       searchTerms: 'a',
@@ -550,6 +640,35 @@ describe('ExternalAssetsPanel', () => {
 
     await expect.element(dialog).toBeInTheDocument();
     expect(dialog.element().textContent).toContain('exceeds the maximum size');
+  });
+
+  test('uploads to the folder that was open when the files were added', async () => {
+    const upload = vi.fn(async () => []);
+    const nested = createMockExternalAsset({ fileName: 'c.png' });
+
+    const serviceProps = createMockCloudService({
+      browse: vi.fn().mockResolvedValue({
+        assets: [{ ...nested, description: 'photos/c.png' }],
+        folders: [],
+      }),
+      upload,
+    });
+
+    const { component } = await render(ExternalAssetsPanel, { serviceProps });
+    const file = await createMockImageFile({ name: 'd.png' });
+    const folder = page.getByRole('option', { name: 'photos' });
+
+    await expect.element(folder).toBeVisible();
+    // The user opens a folder while the file is being processed
+    vi.mocked(prepareExternalUploads).mockImplementationOnce(async (files) => {
+      await folder.dblClick();
+      await expect.element(folder).not.toBeInTheDocument();
+
+      return { validFiles: files, oversizedFileNames: [], invalidFileNames: [] };
+    });
+    await component.uploadFiles([file]);
+
+    expect(upload).toHaveBeenCalledWith([file], expect.objectContaining({ dirPath: '' }));
   });
 
   test('lists a file uploaded under an existing name only once', async () => {
@@ -814,7 +933,7 @@ describe('ExternalAssetsPanel', () => {
       /** @type {any} */ ({
         serviceProps: createMockCloudService({
           serviceType: 'stock_assets',
-          serviceId: 'unsplash',
+          serviceId: 'pexels',
           list: vi.fn().mockResolvedValue([asset]),
         }),
       }),

@@ -1,5 +1,4 @@
-import { generateUUID } from '@sveltia/utils/crypto';
-
+import { getGeneralTagValue, handleUuidTag } from '$lib/services/common/template/general';
 import { processNestedTemplates } from '$lib/services/common/template/nested';
 import { replaceTemplateTags } from '$lib/services/common/template/tags';
 import { applyTransformations, parseTransformations } from '$lib/services/common/transformations';
@@ -16,43 +15,11 @@ import { user } from '$lib/services/user/account.svelte';
  * @param {object} context The context for replacement.
  * @param {string} context.locale The current locale.
  * @param {User} context.account The current user account.
+ * @param {Date} context.date The current time.
  * @returns {string} The replaced value for the template tag.
  */
-const replaceTemplateTag = (tag, { locale, account: { email = '', login = '', name = '' } }) => {
-  if (tag === 'locale') {
-    return locale;
-  }
-
-  if (tag === 'datetime') {
-    return new Date().toJSON().replace(/\d+\.\d+Z$/, '00.000Z');
-  }
-
-  if (tag === 'uuid') {
-    return generateUUID();
-  }
-
-  if (tag === 'uuid_short') {
-    return generateUUID('short');
-  }
-
-  if (tag === 'uuid_shorter') {
-    return generateUUID('shorter');
-  }
-
-  if (tag === 'author-email') {
-    return email;
-  }
-
-  if (tag === 'author-login') {
-    return login;
-  }
-
-  if (tag === 'author-name') {
-    return name;
-  }
-
-  return '';
-};
+const replaceTemplateTag = (tag, context) =>
+  getGeneralTagValue(tag, context) ?? handleUuidTag(tag) ?? '';
 
 /**
  * Get the default value for a Hidden field.
@@ -67,7 +34,7 @@ const getDefaultValue = ({ fieldConfig, locale, dynamicValue }) => {
     return value;
   }
 
-  const context = { locale, account: /** @type {User} */ (user.account) };
+  const context = { locale, account: /** @type {User} */ (user.account), date: new Date() };
 
   /**
    * Resolve a template tag of the value.

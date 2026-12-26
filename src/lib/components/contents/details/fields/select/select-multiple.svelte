@@ -4,6 +4,7 @@
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { updateListFieldForLocales } from '$lib/services/contents/draft/update/list';
   import { getFieldEditorContext } from '$lib/services/contents/editor/field-context';
+  import { addGroupToLabels } from '$lib/services/contents/fields/select/helpers';
 
   /**
    * @import { SelectFieldSelectorProps } from '$lib/types/private';
@@ -33,6 +34,8 @@
   } = $props();
 
   const { i18n, max, dropdown_threshold: dropdownThreshold = 5 } = $derived(fieldConfig);
+  // Neither selector shows the groups, so the group goes into the label
+  const labeledOptions = $derived(addGroupToLabels(options));
 
   /**
    * Update the value for the list.
@@ -89,7 +92,7 @@
     {readonly}
     {required}
     {invalid}
-    {options}
+    options={labeledOptions}
     {...{ values: /** @type {any} */ (currentValue) }}
     {max}
     aria-labelledby="{fieldId}-label"
@@ -108,7 +111,7 @@
   />
 {:else}
   <CheckboxGroup aria-labelledby="{fieldId}-label">
-    {#each options as { label, value }, index (`${index}-${value}`)}
+    {#each labeledOptions as { label, value }, index (`${index}-${value}`)}
       <Checkbox
         {label}
         {value}

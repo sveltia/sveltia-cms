@@ -6,6 +6,7 @@ import { getFieldType } from './methods/get-field-type';
 import { init } from './methods/init';
 import { registerCustomFormat } from './methods/register-custom-format';
 import { registerCustomPage } from './methods/register-custom-page';
+import { registerDefaultValueProvider } from './methods/register-default-value-provider';
 import { registerEditorComponent } from './methods/register-editor-component';
 import { registerEditorSyntax } from './methods/register-editor-syntax';
 import { registerEventListener } from './methods/register-event-listener';
@@ -13,7 +14,9 @@ import { registerFieldType } from './methods/register-field-type';
 import { registerPreviewStyle } from './methods/register-preview-style';
 import { registerPreviewTemplate } from './methods/register-preview-template';
 import { registerStringTransformation } from './methods/register-string-transformation';
+import { registerValidator } from './methods/register-validator';
 import { renderRichText } from './methods/render-rich-text';
+import { validateContent } from './methods/validate-content';
 // Don’t use `$lib` above, or the functions will not be declared in the generated `index.d.ts` file
 
 /**
@@ -38,6 +41,7 @@ const CMS = new Proxy(
     init,
     registerCustomFormat,
     registerCustomPage,
+    registerDefaultValueProvider,
     registerEditorComponent,
     registerEditorSyntax,
     registerEventListener,
@@ -45,8 +49,10 @@ const CMS = new Proxy(
     registerPreviewStyle,
     registerPreviewTemplate,
     registerStringTransformation,
+    registerValidator,
     registerWidget: registerFieldType, // alias for backward compatibility with Netlify/Decap CMS
     renderRichText,
+    validateContent,
   },
   {
     // eslint-disable-next-line jsdoc/require-jsdoc
@@ -86,6 +92,7 @@ export {
   React,
   registerCustomFormat,
   registerCustomPage,
+  registerDefaultValueProvider,
   registerEditorComponent,
   registerEditorSyntax,
   registerEventListener,
@@ -93,6 +100,8 @@ export {
   registerPreviewStyle,
   registerPreviewTemplate,
   registerStringTransformation,
+  registerValidator,
   registerFieldType as registerWidget, // alias for backward compatibility with Netlify/Decap CMS
   renderRichText,
+  validateContent,
 };

@@ -14,8 +14,13 @@ import {
 import { getSlugOptions, hasLocalizedSlugs } from '$lib/services/contents/collection/slug';
 import { revokeDraftFileURLs, STATIC_DRAFT_KEYS } from '$lib/services/contents/draft';
 import { cancelRestoreCheck, restoreBackupIfNeeded } from '$lib/services/contents/draft/backup';
+import { applyProviderValues } from '$lib/services/contents/draft/create/default-values';
 import { normalizeContentMap } from '$lib/services/contents/draft/create/normalize';
 import { createProxy } from '$lib/services/contents/draft/create/proxy.svelte';
+import {
+  applyEntryTemplate,
+  getNewEntryTemplate,
+} from '$lib/services/contents/draft/create/template';
 import {
   fillDuplicatedHiddenValues,
   fillUuidValues,
@@ -32,6 +37,7 @@ import { isPendingDeletion } from '$lib/services/workflow';
  * @import { EntryDraftState } from '$lib/services/contents/draft/state.svelte';
  * @import {
  * EntryDraft,
+ * FieldGroupSelectionMap,
  * InternalCollection,
  * InternalCollectionFile,
  * InternalEntryCollection,
@@ -39,6 +45,7 @@ import { isPendingDeletion } from '$lib/services/workflow';
  * LocaleExpanderMap,
  * LocaleSlugMap,
  * } from '$lib/types/private';
+ * @import { ProviderValues } from '$lib/services/contents/draft/create/default-value-providers';
  * @import { EditorOptions } from '$lib/types/public';
  */
 
@@ -179,16 +186,23 @@ export const getOriginalPath = ({ collection, originalEntry, initialPath }) => {
  * containing field values in rich text editor components. Can be set when resetting an entry draft.
  * @param {LocaleExpanderMap} [args.expanderStates] Expander UI state. Can be set when resetting an
  * entry draft.
+ * @param {FieldGroupSelectionMap} [args.fieldGroupSelections] Field groups selected in objects,
+ * list items and components. Can be set when resetting an entry draft.
  * @param {string} [args.initialPath] Folder for a new entry in a collection with the `meta.path`
  * option enabled, passed through the `path` URL parameter.
  * @param {string} [args.initialSlug] Slug for a new entry, passed through the `_slug` URL
  * parameter. See {@link getInitialSlugs}.
+ * @param {string} [args.templateId] ID of the template a new entry starts with, passed through the
+ * `_template` URL parameter. An empty string means none. Default: the collection’s
+ * `default_template`.
  * @param {boolean} [args.isIndexFile] Whether to edit the collection’s index file.
  * @param {boolean} [args.prefilled] Whether the entry was opened with values given in the URL.
  * This is carried over when the draft is made again, e.g. once the entry is saved. Default: whether
  * there are any `dynamicValues` for a new entry.
  * @param {string} [args.newDraftId] ID for the draft of a new entry. Given when the user comes back
  * to a draft started earlier, as its backup is stored under the ID.
+ * @param {ProviderValues} [args.providerValues] Values returned by the default value providers for
+ * a new entry. See `runDefaultValueProviders()`.
  * @returns {EntryDraft} Entry draft.
  */
 export const buildDraft = ({
@@ -198,11 +212,14 @@ export const buildDraft = ({
   dynamicValues,
   extraValues,
   expanderStates,
+  fieldGroupSelections,
   initialPath,
   initialSlug,
+  templateId,
   isIndexFile = isCollectionIndexFile(collection, originalEntry),
   prefilled = originalEntry.id === undefined && Object.keys(dynamicValues ?? {}).length > 0,
   newDraftId = crypto.randomUUID(),
+  providerValues,
 }) => {
   const collectionName = collection.name;
   const fileName = collectionFile?.name;
@@ -228,6 +245,9 @@ export const buildDraft = ({
   const canPreview = getEditorOption('preview');
   const canShowSecondPane = getEditorOption('second_pane');
   const canUseAssistant = getEditorOption('assistant') !== false;
+  // `getEditorOption()` gives `true` when the option isn’t set anywhere
+  const previewSizesOption = getEditorOption('preview_sizes');
+  const previewSizes = Array.isArray(previewSizesOption) ? previewSizesOption : undefined;
 
   const assistantInstructions = [cmsConfig.current, collection, collectionFile, indexFile]
     .map((config) => /** @type {any} */ (config?.editor?.assistant)?.instructions)
@@ -270,12 +290,32 @@ export const buildDraft = ({
     ),
   );
 
+  /** @type {LocaleContentMap | undefined} */
+  let defaultValues;
+
   if (isNew) {
     const fillArgs = {
       contentMap: originalValues,
       defaultLocale,
       getFieldArgs: { collectionName, fileName, isIndexFile },
     };
+
+    const template = getNewEntryTemplate({ collection, templateId, isIndexFile });
+
+    const templateValues = template
+      ? applyEntryTemplate({ ...fillArgs, template, fields, dynamicValues })
+      : undefined;
+
+    if (providerValues) {
+      defaultValues = applyProviderValues({
+        ...fillArgs,
+        providerValues,
+        fields,
+        locales: allLocales,
+        templateValues,
+        dynamicValues,
+      });
+    }
 
     // Give every UUID field its value up front rather than when its editor is rendered, which may
     // never happen in a long form or in a locale the user doesn’t open
@@ -301,6 +341,7 @@ export const buildDraft = ({
       canPreview,
       canShowSecondPane,
       canUseAssistant,
+      previewSizes,
       assistantInstructions,
       collectionName,
       collection,
@@ -334,11 +375,16 @@ export const buildDraft = ({
       validationMessages: Object.fromEntries(allLocales.map((locale) => [locale, {}])),
       // Any locale-agnostic view states will be put under the `_` key
       expanderStates: expanderStates ?? { _: {} },
+      fieldGroupSelections: fieldGroupSelections ?? {},
       slugEditor,
       interacted: false,
       pendingEntries: [],
       assetMetadata: {},
       prefilled,
+      // Kept so the same template is used when the draft is opened again from its backup
+      ...(isNew && templateId !== undefined ? { templateId } : {}),
+      // Kept for enabling a locale and restoring a default value
+      ...(defaultValues ? { defaultValues } : {}),
     },
     STATIC_DRAFT_KEYS,
   );
@@ -369,14 +415,17 @@ export const buildDraft = ({
  * containing field values in rich text editor components. Can be set when resetting an entry draft.
  * @param {LocaleExpanderMap} [args.expanderStates] Expander UI state. Can be set when resetting an
  * entry draft.
+ * @param {FieldGroupSelectionMap} [args.fieldGroupSelections] See {@link buildDraft}.
  * @param {string} [args.initialPath] Folder for a new entry in a collection with the `meta.path`
  * option enabled, passed through the `path` URL parameter.
  * @param {string} [args.initialSlug] Slug for a new entry, passed through the `_slug` URL
  * parameter.
+ * @param {string} [args.templateId] ID of the template for a new entry. See {@link buildDraft}.
  * @param {boolean} [args.isIndexFile] Whether to edit the collection’s index file.
  * @param {boolean} [args.prefilled] Whether the entry was opened with values given in the URL. See
  * {@link buildDraft}.
  * @param {string} [args.newDraftId] ID for the draft of a new entry. See {@link buildDraft}.
+ * @param {ProviderValues} [args.providerValues] See {@link buildDraft}.
  * @param {boolean} [args.restoreConfirmed] Whether to restore the backup of the draft, if any,
  * without asking, because the user has opened it from a list of drafts.
  * @returns {EntryDraft} Created draft.
@@ -422,7 +471,7 @@ export const createDraft = ({ entryDraft, restoreConfirmed, ...args }) => {
  * @returns {EntryDraft} Created draft.
  */
 export const recreateDraft = ({ entryDraft, draft, originalEntry, extraValues }) => {
-  const { collection, collectionFile, expanderStates, prefilled } = draft;
+  const { collection, collectionFile, expanderStates, fieldGroupSelections, prefilled } = draft;
 
   return createDraft({
     entryDraft,
@@ -431,6 +480,7 @@ export const recreateDraft = ({ entryDraft, draft, originalEntry, extraValues })
     originalEntry,
     extraValues,
     expanderStates,
+    fieldGroupSelections,
     prefilled,
   });
 };

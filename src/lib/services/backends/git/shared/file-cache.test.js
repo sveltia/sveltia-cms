@@ -126,6 +126,7 @@ describe('git/shared/file-cache', () => {
         ['last_commit_hash', lastCommitHash],
         ['git_config_fetched', true],
         ['asset_metadata_fetched', true],
+        ['entry_templates_fetched', true],
       ]);
 
       const result = await getFileList({
@@ -153,6 +154,7 @@ describe('git/shared/file-cache', () => {
         ['last_commit_hash', 'old-hash'],
         ['git_config_fetched', true],
         ['asset_metadata_fetched', true],
+        ['entry_templates_fetched', true],
       ]);
 
       await getFileList({
@@ -177,6 +179,7 @@ describe('git/shared/file-cache', () => {
         ['last_commit_hash', lastCommitHash],
         ['git_config_fetched', true],
         ['asset_metadata_fetched', true],
+        ['entry_templates_fetched', true],
       ]);
 
       await getFileList({
@@ -208,12 +211,32 @@ describe('git/shared/file-cache', () => {
       expect(mockFetchFileList).toHaveBeenCalledWith(lastCommitHash);
     });
 
+    it('should fetch new file list when cached by a version without entry templates', async () => {
+      const metaEntries = /** @type {[string, any][]} */ ([
+        ['last_config_hash', lastConfigHash],
+        ['last_commit_hash', lastCommitHash],
+        ['git_config_fetched', true],
+        ['asset_metadata_fetched', true],
+      ]);
+
+      await getFileList({
+        metaEntries,
+        lastCommitHash,
+        cachedFileEntries,
+        fetchFileList: mockFetchFileList,
+        log: mockLog,
+      });
+
+      expect(mockFetchFileList).toHaveBeenCalledWith(lastCommitHash);
+    });
+
     it('should fetch new file list when cache is empty', async () => {
       const metaEntries = /** @type {[string, any][]} */ ([
         ['last_config_hash', lastConfigHash],
         ['last_commit_hash', lastCommitHash],
         ['git_config_fetched', true],
         ['asset_metadata_fetched', true],
+        ['entry_templates_fetched', true],
       ]);
 
       await getFileList({

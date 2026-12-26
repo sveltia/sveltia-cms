@@ -2,12 +2,14 @@
   import { _ } from '@sveltia/i18n';
   import { Icon, MenuButton } from '@sveltia/ui';
 
+  import SettingsDialogLoader from '$lib/components/global/settings-dialog-loader.svelte';
   import AccountMenu from '$lib/components/global/toolbar/items/account-menu.svelte';
   import { backendName } from '$lib/services/backends';
   import { user } from '$lib/services/user/account.svelte';
 
   /** @type {MenuButton | undefined} */
   let menuButton = $state();
+  let showSettingsDialog = $state(false);
 
   const isLocalRepo = $derived(backendName.current === 'local');
   const hasAvatar = $derived(!!user.account?.avatarURL);
@@ -34,10 +36,22 @@
       {/if}
     {/snippet}
     {#snippet popup()}
-      <AccountMenu {menuButton} />
+      <AccountMenu
+        {menuButton}
+        onOpenSettings={() => {
+          showSettingsDialog = true;
+        }}
+      />
     {/snippet}
   </MenuButton>
 </div>
+
+<SettingsDialogLoader
+  bind:open={showSettingsDialog}
+  onClose={() => {
+    menuButton?.focus();
+  }}
+/>
 
 <style>
   .wrapper {

@@ -15,8 +15,11 @@ import {
   hasLocalizedSlugs,
   SLUG_EDITOR_TAG,
 } from '$lib/services/contents/collection/slug';
+import { getVisibleValues } from '$lib/services/contents/draft/conditions';
 import { extractDateTime } from '$lib/services/contents/entry';
+import { isDateTimeField } from '$lib/services/contents/entry/date-time';
 import { getOrCreate } from '$lib/services/utils/cache';
+import { getBaseName } from '$lib/services/utils/file';
 import { isNumeric } from '$lib/services/utils/number';
 import { getPullRequestEntries } from '$lib/services/workflow';
 
@@ -134,7 +137,7 @@ export const ENTRY_DATE_FIELD_NAMES = ['date', 'publishDate', 'publish_date'];
  * @see https://github.com/decaporg/decap-website/pull/183
  */
 export const getEntryDateTimeParts = (draft) => {
-  const { collection, collectionFile, currentValues } = draft;
+  const { collection, collectionFile } = draft;
 
   const {
     fields = [],
@@ -142,7 +145,7 @@ export const getEntryDateTimeParts = (draft) => {
   } = collectionFile ?? /** @type {InternalEntryCollection} */ (collection);
 
   const dateFieldName = fields.find(
-    ({ widget, name }) => widget === 'datetime' && ENTRY_DATE_FIELD_NAMES.includes(name),
+    (field) => isDateTimeField(field) && ENTRY_DATE_FIELD_NAMES.includes(field.name),
   )?.name;
 
   if (!dateFieldName) {
@@ -152,7 +155,7 @@ export const getEntryDateTimeParts = (draft) => {
   return extractDateTime({
     dateFieldName,
     fields,
-    content: currentValues[defaultLocale] ?? {},
+    content: getVisibleValues(draft, defaultLocale) ?? {},
     locale: defaultLocale,
     inSlugTimeZone: true,
   });
@@ -173,7 +176,7 @@ const getCurrentSlug = ({ currentSlugs }, locale) => currentSlugs?.[locale] ?? c
  * @returns {FillTemplateOptions} Options.
  */
 export const getFillSlugOptions = ({ draft }) => {
-  const { collection, collectionFile, currentValues, files, isIndexFile } = draft;
+  const { collection, collectionFile, files, isIndexFile } = draft;
 
   const {
     _i18n: { defaultLocale },
@@ -182,7 +185,7 @@ export const getFillSlugOptions = ({ draft }) => {
   return {
     collection: /** @type {InternalEntryCollection} */ (collection),
     content: {
-      ...resolveBlobURLs(currentValues[defaultLocale], files),
+      ...resolveBlobURLs(getVisibleValues(draft, defaultLocale), files),
       // Slug candidate for the default locale
       _slug: getCurrentSlug(draft, defaultLocale),
     },
@@ -287,7 +290,7 @@ export const getNextSlugNumber = ({ draft, pendingEntries = draft.pendingEntries
       ...Object.values(locales).map((content) => content.slug),
     ])
     .reduce((result, slug) => {
-      const name = /** @type {string} */ (stripIndexFileName(collection, slug).split('/').pop());
+      const name = getBaseName(stripIndexFileName(collection, slug));
 
       return isNumeric(name) ? Math.max(result, Number(name)) : result;
     }, 0);
@@ -314,7 +317,7 @@ export const getLocalizedSlug = ({
   templateOnly = false,
   numberedSlugs = undefined,
 }) => {
-  const { isNew, originalLocales, currentValues, files } = draft;
+  const { isNew, originalLocales, files } = draft;
   const _slug = getCurrentSlug(draft, locale);
 
   // When creating a new entry or enabling a locale for an existing entry, we need to fill the slug
@@ -325,9 +328,10 @@ export const getLocalizedSlug = ({
     // slug of an existing entry in a collection with nested entries is its sub path, of which the
     // number is the last segment, as a filled template would be
     if (isSlugAutoNumbered({ draft, locale, templateOnly })) {
-      return /** @type {string} */ (defaultLocaleSlug.split('/').pop());
+      return getBaseName(defaultLocaleSlug);
     }
 
+    const visibleValues = getVisibleValues(draft, locale);
     // The entry’s date and random values are shared by every locale
     const options = getFillSlugOptions({ draft });
 
@@ -343,7 +347,7 @@ export const getLocalizedSlug = ({
         ...resolveBlobURLs(
           Object.fromEntries(
             localizingKeyPaths
-              .map((keyPath) => [keyPath, currentValues[locale]?.[keyPath]])
+              .map((keyPath) => [keyPath, visibleValues?.[keyPath]])
               .filter(([, value]) => value !== undefined),
           ),
           files,

@@ -11,6 +11,7 @@ import {
   unsupportedBackends,
   validBackendNames,
 } from '$lib/services/backends';
+import { branchSelection, changeSet } from '$lib/services/backends/branch-selection';
 import local from '$lib/services/backends/fs/local';
 import testRepo from '$lib/services/backends/fs/test';
 import { gitBackendServices, loadGitBackendService } from '$lib/services/backends/git/services';
@@ -196,6 +197,16 @@ describe('Backend Services Index', () => {
       await selectBackend('gitea');
 
       expect(mockInit).toHaveBeenCalledTimes(1);
+    });
+
+    test('should forget the branch of the previous backend', async () => {
+      branchSelection.current = { branch: 'staging', overridden: true };
+      changeSet.current = { id: 'a', branch: 'cms/=changes/a' };
+      await selectBackend('test-repo');
+
+      expect(changeSet.current).toBeUndefined();
+
+      expect(branchSelection.current).toEqual({ branch: undefined, overridden: false });
     });
 
     test('should deselect the backend', async () => {

@@ -25,6 +25,9 @@ const WORKFLOW_METHOD_NAMES = [
   'fetchUnchangedPaths',
   'publish',
   'discard',
+  'createBranch',
+  'openRequest',
+  'deleteBranch',
 ];
 
 /**

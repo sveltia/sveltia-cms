@@ -79,7 +79,16 @@ const isStoredAtSamePath = (baseEntry, originalEntry) =>
  * @returns {EntryDraftBackup} Backup to restore.
  */
 export const adaptBackup = ({ backup, draft }) => {
-  const { baseEntry, currentPath, currentSlugs, files, pendingEntries = [], ...rest } = backup;
+  const {
+    baseEntry,
+    currentPath,
+    pathPicked,
+    currentSlugs,
+    files,
+    pendingEntries = [],
+    ...rest
+  } = backup;
+
   const { fields, defaultLocale, originalEntry, originalLocales, originalPath } = draft;
   // Every locale in the configuration, enabled or not
   const locales = Object.keys(originalLocales);
@@ -113,7 +122,7 @@ export const adaptBackup = ({ backup, draft }) => {
       ...pick(currentSlugs, originalEntry ? Object.keys(draft.originalSlugs) : [...locales, '_']),
     },
     // Only a collection with the `meta.path` option has a path
-    ...(originalPath !== undefined && currentPath !== undefined ? { currentPath } : {}),
+    ...(originalPath !== undefined && currentPath !== undefined ? { currentPath, pathPicked } : {}),
     files: /** @type {EntryFileMap} */ (
       Object.fromEntries(
         Object.entries(files).map(([blobURL, item]) => [

@@ -302,7 +302,7 @@ test.describe('team members stored in one file', () => {
     await expect(table).toBeHidden();
 
     await expect
-      .poll(async () => JSON.parse((await cms.readRepo())['data/team.json']))
+      .poll(() => cms.readRepoJSON('data/team.json'))
       .toEqual([
         { name: 'Ada L.', active: true },
         { name: 'Bob', active: false },

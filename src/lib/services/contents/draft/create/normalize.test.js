@@ -1,5 +1,7 @@
 // @ts-nocheck
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { cmsConfig } from '$lib/services/config';
 
 import { normalizeContent, normalizeContentMap } from './normalize';
 
@@ -1229,6 +1231,338 @@ describe('contents/draft/create/normalize', () => {
           defaultLocaleContent: { 'sections.0.attrs.new': 'y' },
         }),
       ).toEqual({ 'sections.0.attrs.new': 'x' });
+    });
+  });
+
+  describe('with `onRepair`', () => {
+    /**
+     * Normalize the content and collect the reported repairs.
+     * @param {any[]} fields Field list.
+     * @param {any} content Flattened entry content.
+     * @param {object} [options] Other arguments of {@link normalizeContent}.
+     * @returns {string[]} Repairs, each as `keyPath repair`.
+     */
+    const getRepairs = (fields, content, options = {}) => {
+      /** @type {string[]} */
+      const repairs = [];
+
+      normalizeContent({
+        fields,
+        content,
+        locale: '_default',
+        defaultLocale: '_default',
+        ...options,
+        /**
+         * Collect a repair.
+         * @param {any} args Repair.
+         * @returns {number} Number of repairs so far.
+         */
+        onRepair: ({ keyPath, repair }) => repairs.push(`${keyPath} ${repair}`),
+      });
+
+      return repairs;
+    };
+
+    afterEach(() => {
+      cmsConfig.current = undefined;
+    });
+
+    it('should pass the key path, field configuration and locale', () => {
+      const field = { name: 'title', widget: 'string' };
+      const onRepair = vi.fn();
+
+      normalizeContent({
+        fields: [field],
+        content: {},
+        locale: 'ja',
+        defaultLocale: 'ja',
+        onRepair,
+      });
+
+      expect(onRepair.mock.calls).toEqual([
+        [{ keyPath: 'title', field, locale: 'ja', repair: 'missing' }],
+      ]);
+    });
+
+    it('should report a missing field once, without its sub-fields', () => {
+      const fields = [
+        { name: 'title', widget: 'string', required: false },
+        {
+          name: 'author',
+          widget: 'object',
+          fields: [{ name: 'name' }, { name: 'age', widget: 'number' }],
+        },
+        { name: 'seo', widget: 'object', required: false, fields: [{ name: 'title' }] },
+        { name: 'tags', widget: 'list' },
+        { name: 'items', widget: 'list', max: 1, fields: [{ name: 'name' }] },
+        { name: 'total', widget: 'compute', value: '1' },
+      ];
+
+      expect(getRepairs(fields, {})).toEqual([
+        'title missing',
+        'author missing',
+        'seo missing',
+        'tags missing',
+        'items missing',
+        'total missing',
+      ]);
+    });
+
+    it('should report missing sub-fields of objects and list items that are there', () => {
+      const fields = [
+        { name: 'author', widget: 'object', fields: [{ name: 'name' }, { name: 'email' }] },
+        { name: 'speakers', widget: 'list', fields: [{ name: 'name' }, { name: 'bio' }] },
+      ];
+
+      expect(
+        getRepairs(fields, {
+          'author.name': 'A',
+          'speakers.0.bio': 'B',
+          'speakers.1': null,
+        }),
+      ).toEqual([
+        'author.email missing',
+        'speakers.0.name missing',
+        'speakers.1.name missing',
+        'speakers.1.bio missing',
+      ]);
+    });
+
+    it('should not report a missing field that is left out', () => {
+      const fields = [{ name: 'title', widget: 'string', required: false }];
+
+      cmsConfig.current = { output: { unset_optional_fields: true } };
+
+      expect(getRepairs(fields, {})).toEqual([]);
+      expect(getRepairs(fields, {}, { fillDefaults: false })).toEqual([]);
+      // A field that isn’t localized holds nothing in a non-default locale
+      expect(getRepairs([{ name: 'title' }], {}, { locale: 'ja', defaultLocale: 'en' })).toEqual(
+        [],
+      );
+    });
+
+    it('should report missing sub-fields of an empty object saved with unset fields', () => {
+      const fields = [{ name: 'author', widget: 'object', fields: [{ name: 'name' }] }];
+
+      cmsConfig.current = { output: { unset_optional_fields: true } };
+
+      expect(getRepairs(fields, { author: {} })).toEqual(['author.name missing']);
+    });
+
+    it('should report converted values', () => {
+      const fields = [
+        { name: 'title', widget: 'string' },
+        { name: 'flag', widget: 'string' },
+        { name: 'draft', widget: 'boolean' },
+        { name: 'featured', widget: 'boolean' },
+        { name: 'count', widget: 'number' },
+        { name: 'price', widget: 'number', value_type: 'float' },
+        { name: 'single', widget: 'string' },
+        { name: 'many', widget: 'select', multiple: true, options: ['a'] },
+        { name: 'tags', widget: 'list' },
+        { name: 'images', widget: 'image', multiple: true },
+        { name: 'keywords', widget: 'list' },
+      ];
+
+      const content = {
+        title: 1,
+        flag: false,
+        draft: 'yes',
+        featured: 0,
+        count: '2',
+        price: '2.5',
+        'single.0': 'a',
+        'single.1': 'b',
+        many: 'a',
+        'tags.0': 'x',
+        'tags.1': 2,
+        'images.0': true,
+        keywords: 3,
+      };
+
+      expect(getRepairs(fields, content)).toEqual([
+        'title converted',
+        'flag converted',
+        'draft converted',
+        'featured converted',
+        'count converted',
+        'price converted',
+        'single converted',
+        'many converted',
+        'tags.1 converted',
+        'images.0 converted',
+        // Wrapped into a list and stringified, but reported once
+        'keywords converted',
+      ]);
+      expect(content.keywords).toBeUndefined();
+      expect(content['keywords.0']).toBe('3');
+    });
+
+    it('should report discarded values', () => {
+      const fields = [
+        { name: 'draft', widget: 'boolean' },
+        { name: 'count', widget: 'number' },
+        { name: 'title', widget: 'string' },
+        { name: 'author', widget: 'object', fields: [{ name: 'name' }] },
+        { name: 'tags', widget: 'list' },
+        // The items of an object list can’t be kept in a single-value field
+        { name: 'single', widget: 'string' },
+        { name: 'multi', widget: 'boolean' },
+        { name: 'speakers', widget: 'list', fields: [{ name: 'name' }] },
+      ];
+
+      const content = {
+        draft: 'maybe',
+        count: 'many',
+        'title.a': 'x',
+        author: 'Me',
+        'tags.a': 'x',
+        'single.0.a': 'x',
+        'multi.0': 'maybe',
+        'speakers.0': 'Me',
+      };
+
+      expect(getRepairs(fields, content)).toEqual([
+        'draft discarded',
+        'count discarded',
+        'title discarded',
+        'author discarded',
+        'tags discarded',
+        'single discarded',
+        'multi discarded',
+        'speakers.0 discarded',
+      ]);
+    });
+
+    it('should report a scalar dropped from a key path that has children', () => {
+      const fields = [
+        { name: 'author', widget: 'object', fields: [{ name: 'name' }] },
+        { name: 'tags', widget: 'list' },
+        { name: 'meta', widget: 'keyvalue' },
+        { name: 'speakers', widget: 'list', fields: [{ name: 'name' }, { name: 'bio' }] },
+      ];
+
+      const content = {
+        author: 'x',
+        'author.name': 'A',
+        tags: 'x',
+        'tags.0': 'a',
+        meta: 'x',
+        'meta.a': '1',
+        'speakers.0': 'x',
+        'speakers.0.name': 'A',
+      };
+
+      expect(getRepairs(fields, content)).toEqual([
+        'author discarded',
+        'tags discarded',
+        'meta discarded',
+        'speakers.0 discarded',
+        'speakers.0.bio missing',
+      ]);
+    });
+
+    it('should not report blank values', () => {
+      const fields = [
+        { name: 'title', widget: 'string' },
+        { name: 'body', widget: 'string' },
+        { name: 'other', widget: 'string' },
+        { name: 'draft', widget: 'boolean' },
+        { name: 'count', widget: 'number' },
+        { name: 'author', widget: 'object', fields: [{ name: 'name' }] },
+        { name: 'seo', widget: 'object', fields: [{ name: 'name' }] },
+        { name: 'tags', widget: 'list' },
+        { name: 'links', widget: 'list' },
+        { name: 'many', widget: 'list', max: 1, fields: [{ name: 'name' }] },
+        { name: 'speakers', widget: 'list', fields: [{ name: 'name' }] },
+      ];
+
+      const content = {
+        title: null,
+        body: '',
+        other: {},
+        draft: '',
+        count: null,
+        author: '',
+        seo: {},
+        tags: null,
+        links: '',
+        many: [],
+        'speakers.0': '',
+        'speakers.1': {},
+        'speakers.1.name': 'A',
+      };
+
+      // The sub-field of the blank list item is missing all the same
+      expect(getRepairs(fields, content)).toEqual(['speakers.0.name missing']);
+    });
+
+    it('should not report values copied from the default locale', () => {
+      const fields = [
+        { name: 'date', widget: 'string', i18n: 'duplicate' },
+        { name: 'slug', widget: 'string', i18n: 'duplicate_if_empty' },
+        {
+          name: 'author',
+          widget: 'object',
+          i18n: 'duplicate',
+          fields: [{ name: 'name' }, { name: 'bio', i18n: true }],
+        },
+        {
+          name: 'hero',
+          widget: 'object',
+          i18n: true,
+          fields: [{ name: 'alt', i18n: 'duplicate_if_empty' }],
+        },
+      ];
+
+      const options = {
+        locale: 'ja',
+        defaultLocale: 'en',
+        defaultLocaleContent: {
+          date: '2026',
+          slug: 'a',
+          'author.name': 'A',
+          'author.bio': 'B',
+          'hero.alt': 'C',
+        },
+      };
+
+      // Only the translatable object is reported, not the sub-field filled along with it
+      expect(getRepairs(fields, {}, options)).toEqual(['hero missing']);
+    });
+
+    it('should report the repairs of every locale in `normalizeContentMap`', () => {
+      const onRepair = vi.fn();
+      const fields = [{ name: 'title', widget: 'string', i18n: true }];
+
+      normalizeContentMap({
+        fields,
+        contentMap: { en: {}, ja: { title: 1 } },
+        defaultLocale: 'en',
+        onRepair,
+      });
+
+      expect(onRepair.mock.calls.map(([{ locale, repair }]) => `${locale} ${repair}`)).toEqual([
+        'en missing',
+        'ja converted',
+      ]);
+    });
+
+    it('should normalize the content the same way without the callback', () => {
+      const fields = [
+        { name: 'title', widget: 'string' },
+        { name: 'count', widget: 'number' },
+        { name: 'speakers', widget: 'list', fields: [{ name: 'name' }] },
+      ];
+
+      const source = { title: 1, count: 'x', 'speakers.0': 'Me' };
+      const content = normalize(fields, { ...source });
+      const reported = { ...source };
+
+      getRepairs(fields, reported);
+
+      expect(content).toEqual({ title: '1', count: null, 'speakers.0.name': '' });
+      expect(reported).toEqual(content);
     });
   });
 

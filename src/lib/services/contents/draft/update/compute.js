@@ -1,13 +1,17 @@
+import { getVisibleValues, isDraftFieldHidden } from '$lib/services/contents/draft/conditions';
 import { getValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
 import { getListItemIndexes, indexListItems } from '$lib/services/contents/entry/content-index';
-import { getComputedValue } from '$lib/services/contents/fields/compute/helpers';
+import { hasKeyPath } from '$lib/services/contents/entry/key-paths';
+import { getComputedValue, hasVolatileTag } from '$lib/services/contents/fields/compute/helpers';
 import { getListFieldInfo } from '$lib/services/contents/fields/list/helpers';
 import { getFlatSubFields, someSubField } from '$lib/services/contents/fields/list/subfields';
 import { COMPONENT_NAME_PREFIX_REGEX } from '$lib/services/contents/fields/rich-text';
 import { getComponentDef } from '$lib/services/contents/fields/rich-text/components/definitions';
+import { isFieldUnsettable } from '$lib/services/contents/fields/unset';
 import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
 import { isFieldLocalized } from '$lib/services/contents/i18n/fields';
 import { addSharedValues } from '$lib/services/contents/i18n/shared-values';
+import { getOrCreate } from '$lib/services/utils/cache';
 
 /**
  * @import {
@@ -42,8 +46,14 @@ import { addSharedValues } from '$lib/services/contents/i18n/shared-values';
  * index is only built once a list is actually reached, so a Compute field that sits outside one
  * costs no scan at all.
  * @property {ComputeFieldInfo[]} results Collected fields, appended to in place.
+ * @property {InternalLocaleCode} [locale] Locale of the content.
  */
 
+/**
+ * Maximum number of times the Compute fields are resolved when the entry is saved. A field
+ * referring to a later one needs another pass, while fields referring to each other never settle.
+ */
+const MAX_SAVE_PASSES = 10;
 /**
  * Cache of {@link containsComputeField} results, keyed by the field configuration. Configurations
  * are stable objects, so each one is answered once per session rather than on every draft update.
@@ -66,7 +76,7 @@ const containsComputeField = (field) =>
  * @param {CollectArgs} args Arguments.
  */
 const collectFromField = (args) => {
-  const { field, keyPath, valueMap, getIndex, results } = args;
+  const { field, keyPath, valueMap, getIndex, results, locale } = args;
 
   // Stop before descending into a subtree the configuration says holds nothing to compute. This is
   // what keeps an entry’s other content — a long list of plain fields, say — out of the walk
@@ -85,6 +95,16 @@ const collectFromField = (args) => {
   if (fieldType === 'object') {
     // A `null` value means the optional Object field is collapsed, so it holds no sub-values
     if (valueMap[keyPath] === null) {
+      return;
+    }
+
+    // With the `unset_optional_fields` output option, an object left unset isn’t added for a value
+    // to be computed in it
+    if (
+      locale &&
+      isFieldUnsettable({ fieldConfig: field, keyPath, locale }) &&
+      !hasKeyPath(valueMap, keyPath)
+    ) {
       return;
     }
 
@@ -135,9 +155,17 @@ const collectFromField = (args) => {
  * @param {() => ListItemIndex} args.getIndex Get the index of the list items in the content.
  * @param {string} [args.keyPathPrefix] Key path prefix of the containing object, including its
  * trailing separator, e.g. `body:c12:` for a rich text editor component. Empty at the top level.
+ * @param {InternalLocaleCode} [args.locale] Locale of the content, to leave out the objects left
+ * unset in it. Not for a rich text editor component, whose fields are always set.
  * @returns {ComputeFieldInfo[]} Collected fields.
  */
-export const collectComputeFields = ({ fields, valueMap, getIndex, keyPathPrefix = '' }) => {
+export const collectComputeFields = ({
+  fields,
+  valueMap,
+  getIndex,
+  keyPathPrefix = '',
+  locale,
+}) => {
   /** @type {ComputeFieldInfo[]} */
   const results = [];
 
@@ -148,6 +176,7 @@ export const collectComputeFields = ({ fields, valueMap, getIndex, keyPathPrefix
       valueMap,
       getIndex,
       results,
+      locale,
     });
   });
 
@@ -207,6 +236,54 @@ const isLocaleTarget = ({ fieldConfig, locale, defaultLocale, i18nEnabled }) =>
   (i18nEnabled && isFieldLocalized(fieldConfig.i18n) && fieldConfig.i18n !== 'sync');
 
 /**
+ * Key paths of the fields using a volatile tag in the rich text editor components inserted since
+ * the draft was opened, keyed by the value map holding them.
+ * @type {WeakMap<FlattenedEntryContent, Set<FieldKeyPath>>}
+ */
+const insertedFieldMap = new WeakMap();
+
+/**
+ * Check whether a Compute field using a volatile tag has to be resolved now. In a new entry, it’s
+ * resolved live. In an existing entry, it’s only resolved when the entry is saved, so opening the
+ * entry doesn’t change it.
+ *
+ * The values of a rich text editor component are saved with the document text, which a value
+ * written during a save is too late for. So a field in one is resolved live once the component is
+ * inserted, and left as it is in a component the document already had.
+ * @param {object} args Arguments.
+ * @param {DraftValueStoreKey} args.valueStoreKey Key the values are stored under.
+ * @param {FieldKeyPath} args.keyPath Key path of the field.
+ * @param {any} args.value Current value of the field.
+ * @param {FlattenedEntryContent} args.target Value map of the draft holding the value.
+ * @param {boolean} args.isNew Whether the draft is for a new entry.
+ * @param {boolean} args.saving Whether the values are being resolved to save the entry.
+ * @returns {boolean} Result.
+ */
+const isVolatileFieldDue = ({ valueStoreKey, keyPath, value, target, isNew, saving }) => {
+  if (valueStoreKey !== 'extraValues') {
+    return isNew || saving;
+  }
+
+  if (saving) {
+    return false;
+  }
+
+  if (isNew) {
+    return true;
+  }
+
+  const insertedFields = getOrCreate(insertedFieldMap, target, () => new Set());
+
+  // A new component starts with an empty string, while a field missing from the document, such as
+  // one added to the component later, has no value at all
+  if (value === '') {
+    insertedFields.add(keyPath);
+  }
+
+  return insertedFields.has(keyPath);
+};
+
+/**
  * Resolve every Compute field in the given locale’s content and write the results back. The content
  * is modified in place.
  * @param {object} args Arguments.
@@ -216,10 +293,20 @@ const isLocaleTarget = ({ fieldConfig, locale, defaultLocale, i18nEnabled }) =>
  * @param {FlattenedEntryContent} args.valueMap Flattened entry content for the locale, a snapshot
  * the values are read from.
  * @param {FlattenedEntryContent} args.target Value map of the draft to write the values to.
+ * @param {boolean} args.saving Whether the values are being resolved to save the entry.
+ * @param {Date} args.date Current time.
  * @returns {boolean} Whether any value has changed.
  */
-const updateLocaleComputedValues = ({ draft, valueStoreKey, locale, valueMap, target }) => {
-  const { collectionName, fileName, fields, isIndexFile } = draft;
+const updateLocaleComputedValues = ({
+  draft,
+  valueStoreKey,
+  locale,
+  valueMap,
+  target,
+  saving,
+  date,
+}) => {
+  const { collectionName, fileName, fields, isIndexFile, isNew } = draft;
   const { i18nEnabled, defaultLocale } = getDraftI18nConfig(draft);
   /** @type {ListItemIndex | undefined} */
   let index;
@@ -237,7 +324,7 @@ const updateLocaleComputedValues = ({ draft, valueStoreKey, locale, valueMap, ta
   const computeFields =
     valueStoreKey === 'extraValues'
       ? collectComponentComputeFields(valueMap, getIndex)
-      : collectComputeFields({ fields, valueMap, getIndex });
+      : collectComputeFields({ fields, valueMap, getIndex, locale });
 
   // Nothing to resolve, e.g. in a rich text field that holds no editor component with a Compute
   // field, so the values aren’t prepared either
@@ -250,16 +337,22 @@ const updateLocaleComputedValues = ({ draft, valueStoreKey, locale, valueMap, ta
   /**
    * The entry’s values in the locale. In another locale than the default, the fields that aren’t
    * localized, which only hold a value in the default locale, are added, so a Compute field
-   * referring to one gets the same value in every locale.
+   * referring to one gets the same value in every locale. The values of fields hidden by their
+   * `condition` option are left out, as they aren’t saved: the result would otherwise change once
+   * the entry is opened again.
    * @type {FlattenedEntryContent}
    */
-  const entryValues = addSharedValues({
-    getFieldArgs: { collectionName, fileName, isIndexFile },
+  const entryValues = getVisibleValues(
+    draft,
     locale,
-    defaultLocale,
-    content: valueStoreKey === 'extraValues' ? getValueMapSnapshot(draft, locale) : valueMap,
-    defaultContent: getValueMapSnapshot(draft, defaultLocale),
-  });
+    addSharedValues({
+      getFieldArgs: { collectionName, fileName, isIndexFile },
+      locale,
+      defaultLocale,
+      content: valueStoreKey === 'extraValues' ? getValueMapSnapshot(draft, locale) : valueMap,
+      defaultContent: getValueMapSnapshot(draft, defaultLocale),
+    }),
+  );
 
   /**
    * Values to compute the fields from: the snapshot, until a field changes.
@@ -268,6 +361,22 @@ const updateLocaleComputedValues = ({ draft, valueStoreKey, locale, valueMap, ta
   let values = valueStoreKey === 'extraValues' ? valueMap : entryValues;
 
   computeFields.forEach(({ keyPath, fieldConfig }) => {
+    if (
+      hasVolatileTag(fieldConfig.value) &&
+      !isVolatileFieldDue({ valueStoreKey, keyPath, value: values[keyPath], target, isNew, saving })
+    ) {
+      return;
+    }
+
+    // A field hidden by its `condition` option has no value, or it would be changed just by opening
+    // the entry, as the value isn’t saved. It’s computed once the field is shown
+    if (
+      valueStoreKey !== 'extraValues' &&
+      isDraftFieldHidden({ draft, locale, keyPath, valueMap: values })
+    ) {
+      return;
+    }
+
     // The values of a rich text editor component belong to the document text, which is edited in
     // every locale the parent field is, so the entry’s own locale rules don’t apply to them
     if (
@@ -285,6 +394,8 @@ const updateLocaleComputedValues = ({ draft, valueStoreKey, locale, valueMap, ta
       collectionName,
       fileName,
       isIndexFile,
+      uuidCacheKey: target,
+      date,
       // A field of a rich text editor component can refer to the component’s other fields as well
       // as to the entry’s fields
       ...(valueStoreKey === 'extraValues'
@@ -312,21 +423,15 @@ const updateLocaleComputedValues = ({ draft, valueStoreKey, locale, valueMap, ta
 };
 
 /**
- * Resolve every Compute field in the given entry draft and write the results back.
- *
- * A Compute field derives its value from the rest of the content, so it has to be resolved again
- * whenever anything changes — including a change the user can’t see, such as a list item removed
- * while its parent is collapsed, which shifts the index of every item below it. That’s why the
- * draft is walked here rather than letting each field editor compute its own value: an editor only
- * runs while it’s rendered, and neither a collapsed list item nor one that has yet to be scrolled
- * into view renders its fields.
- *
- * A value is written only when it actually changes, so an effect calling this settles on the next
- * run instead of looping.
- * @param {EntryDraft} draft Entry draft.
+ * Resolve every Compute field in the given entry draft once, in every locale, and write the results
+ * back.
+ * @param {object} args Arguments.
+ * @param {EntryDraft} args.draft Entry draft.
+ * @param {boolean} args.saving Whether the values are being resolved to save the entry.
+ * @param {Date} args.date Current time.
  * @returns {boolean} Whether any value has changed.
  */
-export const updateComputedValues = (draft) => {
+const updateComputedValuesOnce = ({ draft, saving, date }) => {
   const { currentLocales, fields } = draft;
   let changed = false;
 
@@ -348,12 +453,60 @@ export const updateComputedValues = (draft) => {
           return;
         }
 
-        if (updateLocaleComputedValues({ draft, valueStoreKey, locale, valueMap, target })) {
+        if (
+          updateLocaleComputedValues({
+            draft,
+            valueStoreKey,
+            locale,
+            valueMap,
+            target,
+            saving,
+            date,
+          })
+        ) {
           changed = true;
         }
       });
     },
   );
+
+  return changed;
+};
+
+/**
+ * Resolve every Compute field in the given entry draft and write the results back.
+ *
+ * A Compute field derives its value from the rest of the content, so it has to be resolved again
+ * whenever anything changes — including a change the user can’t see, such as a list item removed
+ * while its parent is collapsed, which shifts the index of every item below it. That’s why the
+ * draft is walked here rather than letting each field editor compute its own value: an editor only
+ * runs while it’s rendered, and neither a collapsed list item nor one that has yet to be scrolled
+ * into view renders its fields.
+ *
+ * A value is written only when it actually changes, so an effect calling this settles on the next
+ * run instead of looping. A `{{datetime}}` value is truncated to the minute, so it changes again no
+ * sooner than the next minute.
+ *
+ * A field using a volatile tag (see {@link hasVolatileTag}) is resolved live in a new entry, but in
+ * an existing one only when it’s saved; see {@link isVolatileFieldDue}. A save also repeats the
+ * passes until nothing changes, so a field referring to a later one isn’t saved stale.
+ * @param {EntryDraft} draft Entry draft.
+ * @param {object} [options] Options.
+ * @param {boolean} [options.saving] Whether the values are being resolved to save the entry.
+ * @returns {boolean} Whether any value has changed.
+ */
+export const updateComputedValues = (draft, { saving = false } = {}) => {
+  // Every field, in every pass, sees the same current time
+  const date = new Date();
+  let changed = false;
+
+  for (let pass = 0; pass < (saving ? MAX_SAVE_PASSES : 1); pass += 1) {
+    if (!updateComputedValuesOnce({ draft, saving, date })) {
+      break;
+    }
+
+    changed = true;
+  }
 
   return changed;
 };

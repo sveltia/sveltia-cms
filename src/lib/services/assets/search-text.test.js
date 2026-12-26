@@ -3,9 +3,17 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { assetMetadataFiles } from '$lib/services/assets/metadata';
-import { getAssetSearchContext, getAssetSearchText } from '$lib/services/assets/search-text';
+import { getAssetReferenceTexts } from '$lib/services/assets/reference-text';
+import {
+  getAssetMatchText,
+  getAssetSearchContext,
+  getAssetSearchText,
+} from '$lib/services/assets/search-text';
 import { getAssetMetadataOptions } from '$lib/services/integrations/media-libraries/default';
 
+vi.mock('$lib/services/assets/reference-text', () => ({
+  getAssetReferenceTexts: vi.fn(() => new Map()),
+}));
 vi.mock('$lib/services/contents/collection', () => ({ getCollection: vi.fn() }));
 vi.mock('$lib/services/contents/fields/relation/helpers', () => ({
   getOptions: vi.fn(() => [{ label: 'Farm Life', value: 'farm', searchValue: 'Farm Life' }]),
@@ -126,5 +134,67 @@ describe('getAssetSearchText()', () => {
     expect(parseFromString).toHaveBeenCalledOnce();
 
     parseFromString.mockRestore();
+  });
+});
+
+/**
+ * Set the text written next to `a.jpg` in the entries.
+ * @param {...string} fragments Text of each field.
+ */
+const setReferenceText = (...fragments) => {
+  vi.mocked(getAssetReferenceTexts).mockReturnValue(
+    new Map([['a.jpg', { fragments, text: fragments.join(' ') }]]),
+  );
+};
+
+describe('entry text', () => {
+  afterEach(() => {
+    assetMetadataFiles.current = [];
+    vi.mocked(getAssetReferenceTexts).mockReturnValue(new Map());
+  });
+
+  /**
+   * Get the text explaining why `a.jpg` is found.
+   * @param {string[]} tokens Search words.
+   * @returns {string | undefined} Text.
+   */
+  const match = (...tokens) =>
+    getAssetMatchText({ path: 'a.jpg' }, 'a.jpg', tokens, getAssetSearchContext());
+
+  test('is searched along with the name and metadata', () => {
+    setMetadata({ 'a.jpg': { credit: 'Ana' } });
+    setReferenceText('Helm', 'Cushion');
+
+    expect(getAssetSearchText({ path: 'a.jpg' }, 'a.jpg')).toBe('a.jpg Ana Helm Cushion');
+  });
+
+  test('explains a hit the name doesn’t', () => {
+    setMetadata({ 'a.jpg': { credit: 'Ana Lima' } });
+    setReferenceText('Helm', 'Helm cushion');
+
+    expect(match('a', 'jpg')).toBeUndefined();
+    expect(match('a', 'helm', 'cushion')).toBe('Helm cushion');
+    expect(match('lima')).toBe('Ana Lima');
+    expect(match('missing')).toBeUndefined();
+    expect(getAssetMatchText({ path: 'b.jpg' }, 'b.jpg', ['x'], getAssetSearchContext())).toBe(
+      undefined,
+    );
+  });
+
+  test('cuts the start of a long text to show the word', () => {
+    setReferenceText(`${'word '.repeat(20)}helm`);
+    expect(match('helm')).toBe('…word word helm');
+
+    // Without spaces
+    setReferenceText(`${'あ'.repeat(100)}helm`);
+    expect(match('helm')).toBe(`…${'あ'.repeat(8)}helm`);
+
+    // Without splitting a surrogate pair
+    setReferenceText(`${'𠮷'.repeat(50)}xhelm`);
+    expect(match('helm')).toBe(`…${'𠮷'.repeat(4)}xhelm`);
+
+    // A word only found without its accent is left where it is
+    setReferenceText(`${'word '.repeat(20)}café`);
+    expect(match('cafe')).toBe(`${'word '.repeat(20)}café`);
   });
 });

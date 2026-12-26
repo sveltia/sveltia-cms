@@ -82,6 +82,15 @@ describe('ChatEdits', () => {
     await expect.poll(() => draft.currentValues._default.title).toBe('Hello');
   });
 
+  test('names a locale without a language name by its code', async () => {
+    await renderEdits([{ keyPath: 'title', value: 'Novo' }], {
+      i18n: { i18nEnabled: true, allLocales: ['pt_BR'], defaultLocale: 'pt_BR' },
+      values: { pt_BR: { title: 'Olá' } },
+    });
+
+    await expect.element(getCard('Title').getByText('pt_BR')).toBeVisible();
+  });
+
   test('discards a change', async () => {
     const draft = await renderEdits([{ keyPath: 'title', value: 'New' }]);
 

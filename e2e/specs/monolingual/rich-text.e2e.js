@@ -2,7 +2,7 @@ import { MONOLINGUAL_CONFIG, MONOLINGUAL_FILES } from '../../fixtures/configs/mo
 import { createPNG } from '../../fixtures/files.js';
 import { moveCaretToEnd, selectText } from '../../fixtures/rich-text.js';
 import { expect, test } from '../../fixtures/test.js';
-import { chooseFiles, getEditor } from '../../fixtures/ui.js';
+import { chooseFiles, expectFile, getEditor, openEntry, saveEntry } from '../../fixtures/ui.js';
 
 /**
  * @import { Page } from '@playwright/test';
@@ -95,6 +95,20 @@ const openFirstLight = async (page) => {
   await expect(
     page.getByRole('group', { name: /Body.*Field/ }).getByRole('textbox', { name: 'Body' }),
   ).toContainText('The observatory opens its doors.');
+};
+
+/**
+ * Seed a post whose body is the given Markdown, and open it.
+ * @param {object} fixtures Fixtures.
+ * @param {any} fixtures.cms CMS fixture.
+ * @param {Page} fixtures.page Page.
+ * @param {string} body Body Markdown.
+ */
+const openRichPost = async ({ cms, page }, body) => {
+  await cms.open();
+  await cms.seed({ ...MONOLINGUAL_FILES, [RICH_POST_PATH]: `${FRONT_MATTER}${body}\n` });
+  await cms.signIn();
+  await page.getByRole('row', { name: /Rich Post/ }).click();
 };
 
 test.describe('editing', () => {
@@ -249,20 +263,6 @@ test.describe('editing', () => {
 });
 
 test.describe('editor components in a table', () => {
-  /**
-   * Seed a post whose body is the given Markdown, and open it.
-   * @param {object} fixtures Fixtures.
-   * @param {any} fixtures.cms CMS fixture.
-   * @param {Page} fixtures.page Page.
-   * @param {string} body Body Markdown.
-   */
-  const openRichPost = async ({ cms, page }, body) => {
-    await cms.open();
-    await cms.seed({ ...MONOLINGUAL_FILES, [RICH_POST_PATH]: `${FRONT_MATTER}${body}\n` });
-    await cms.signIn();
-    await page.getByRole('row', { name: /Rich Post/ }).click();
-  };
-
   test('inserts an image into a table cell', async ({ cms, page }) => {
     const image = createPNG({ color: [40, 120, 200] });
 
@@ -326,6 +326,51 @@ test.describe('editor components in a table', () => {
     await expect
       .poll(async () => (await cms.readRepo())[RICH_POST_PATH])
       .toBe(`${FRONT_MATTER.replace('Rich Post', 'Rich Post, Revised')}${markdown}\n`);
+  });
+});
+
+test.describe('line breaks in a table', () => {
+  test('writes them as tags, which are read back when the entry is reopened', async ({
+    cms,
+    page,
+  }) => {
+    // Lexical used to write a line break as `\n`, so files saved earlier have that
+    await openRichPost(
+      { cms, page },
+      '| Name | Hours |\n| --- | --- |\n| Dome | Friday\\n**Saturday** |',
+    );
+
+    const editor = getEditor(page);
+    const body = editor.getByRole('textbox', { name: 'Body' });
+    const preview = editor.getByRole('document', { name: 'Content Preview' });
+    const name = body.getByRole('cell', { name: /^Dome/ });
+    const hours = body.getByRole('cell', { name: /^Friday/ });
+
+    await expect(hours.locator('br')).toHaveCount(1);
+    await expect(hours.locator('strong')).toHaveText('Saturday');
+
+    await name.click();
+    await moveCaretToEnd(name);
+    await page.keyboard.press('Shift+Enter');
+    await page.keyboard.type('North');
+    // Wait for the change to reach the preview
+    await expect(preview.getByRole('cell', { name: /North/ }).locator('br')).toHaveCount(1);
+    await saveEntry(editor);
+
+    const table = '| Name | Hours |\n| --- | --- |\n| Dome<br>North | Friday<br>**Saturday** |';
+
+    await expectFile(cms, RICH_POST_PATH, `${FRONT_MATTER}${table}\n`);
+
+    // The tags are line breaks again, and written back as they are once the table is edited
+    await openEntry(page, 'Rich Post');
+    await expect(name.locator('br')).toHaveCount(1);
+    await expect(hours.locator('br')).toHaveCount(1);
+    await expect(body).not.toContainText('<br>');
+    await moveCaretToEnd(name);
+    await page.keyboard.type('!');
+    await expect(preview.getByRole('cell', { name: /North!/ })).toBeVisible();
+    await saveEntry(editor);
+    await expectFile(cms, RICH_POST_PATH, `${FRONT_MATTER}${table.replace('North', 'North!')}\n`);
   });
 });
 
@@ -442,20 +487,6 @@ test.describe('image captions', () => {
     '<figure><a href="https://example.com/"><img src="/uploads/dome.png" alt="The dome"></a>' +
     '<figcaption>Photo by <a href="https://example.com/jane?a=1&amp;b=2">Jane</a></figcaption>' +
     '</figure>';
-
-  /**
-   * Seed a post whose body is the given Markdown, and open it.
-   * @param {object} fixtures Fixtures.
-   * @param {any} fixtures.cms CMS fixture.
-   * @param {Page} fixtures.page Page.
-   * @param {string} body Body Markdown.
-   */
-  const openRichPost = async ({ cms, page }, body) => {
-    await cms.open();
-    await cms.seed({ ...MONOLINGUAL_FILES, [RICH_POST_PATH]: `${FRONT_MATTER}${body}\n` });
-    await cms.signIn();
-    await page.getByRole('row', { name: /Rich Post/ }).click();
-  };
 
   test('loads an image with a caption as a component, keeping it unchanged', async ({
     cms,

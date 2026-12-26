@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { createUpdateToast } from '$lib/services/app/update-toast';
 import { isPublishingCommit } from '$lib/services/backends/git/shared/integration';
 import { saveChanges } from '$lib/services/backends/save';
 import { contentUpdatesToast } from '$lib/services/contents/collection/data';
@@ -15,7 +16,6 @@ vi.mock('$lib/services/backends/save', () => ({
 
 vi.mock('$lib/services/contents/collection/data', () => ({
   contentUpdatesToast: { current: undefined },
-  UPDATE_TOAST_DEFAULT_STATE: { count: 0, saved: false, deleted: false },
 }));
 
 describe('saveEntryUpdates()', () => {
@@ -33,14 +33,16 @@ describe('saveEntryUpdates()', () => {
     expect(saveChanges).toHaveBeenCalledWith({
       changes,
       savingEntries,
-      options: { commitType: 'update', collection },
+      options: { commitType: 'update', collection, entry: savingEntries[0] },
     });
-    expect(contentUpdatesToast.current).toEqual({
-      count: 2,
-      saved: true,
-      deleted: false,
-      published: false,
-    });
+    expect(contentUpdatesToast.current).toEqual(
+      createUpdateToast({
+        count: 2,
+        saved: true,
+        deleted: false,
+        published: false,
+      }),
+    );
   });
 
   test('reports the entries as published when the commit is', async () => {
@@ -50,8 +52,23 @@ describe('saveEntryUpdates()', () => {
 
     await saveEntryUpdates({ collection, changes, savingEntries: /** @type {any[]} */ ([{}]) });
 
-    expect(isPublishingCommit).toHaveBeenCalledWith({ commitType: 'update', collection });
+    expect(isPublishingCommit).toHaveBeenCalledWith({
+      commitType: 'update',
+      collection,
+      entry: {},
+    });
     expect(contentUpdatesToast.current).toMatchObject({ saved: true, published: true });
+  });
+
+  test('commits with the given options', async () => {
+    const changes = /** @type {any[]} */ ([{ action: 'update', path: 'a.md' }]);
+    const savingEntries = /** @type {any[]} */ ([{ id: 'a' }]);
+    const options = /** @type {const} */ ({ commitType: 'resave' });
+
+    await saveEntryUpdates({ changes, savingEntries, options });
+
+    expect(saveChanges).toHaveBeenCalledWith({ changes, savingEntries, options });
+    expect(isPublishingCommit).toHaveBeenCalledWith(options);
   });
 
   test('does nothing without changes', async () => {

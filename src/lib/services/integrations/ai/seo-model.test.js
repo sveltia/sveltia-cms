@@ -68,15 +68,15 @@ describe('AI models for SEO', () => {
 
   it('should use the selected model, apart from the one for images', () => {
     mockPrefs.apiKeys = { openai: 'key' };
-    mockPrefs.defaultVisionModel = 'claude-opus-5-5';
-    seoModelPreference.select('["anthropic","claude-opus-5-5"]');
-    expect(mockPrefs.defaultVisionModel).toBe('claude-opus-5-5');
-    expect(getSelectedIds()).toEqual(['anthropic', 'claude-opus-5-5']);
-    expect(seoModelPreference.getSelectedOptionValue()).toBe('["anthropic","claude-opus-5-5"]');
+    mockPrefs.defaultVisionModel = 'claude-opus-5-6';
+    seoModelPreference.select('["anthropic","claude-opus-5-6"]');
+    expect(mockPrefs.defaultVisionModel).toBe('claude-opus-5-6');
+    expect(getSelectedIds()).toEqual(['anthropic', 'claude-opus-5-6']);
+    expect(seoModelPreference.getSelectedOptionValue()).toBe('["anthropic","claude-opus-5-6"]');
 
     // Replaced by a newer version
     seoModelPreference.select('["anthropic","claude-sonnet-4-0"]');
-    expect(getSelectedIds()).toEqual(['anthropic', 'claude-sonnet-5-5']);
+    expect(getSelectedIds()).toEqual(['anthropic', 'claude-sonnet-5-6']);
   });
 
   it('should ask for an API key only if there’s none', async () => {

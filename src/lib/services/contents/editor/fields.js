@@ -2,8 +2,10 @@ import { sleep } from '@sveltia/utils/misc';
 
 import { getValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
 import { revealFieldGroup } from '$lib/services/contents/editor/field-groups.svelte';
+import { revealNestedFieldGroups } from '$lib/services/contents/editor/nested-field-groups';
 import { getField } from '$lib/services/contents/entry/fields';
 import { getKeysByPrefix, ITEM_INDEX_SUFFIX_REGEX } from '$lib/services/contents/entry/key-paths';
+import { isFieldCollapsed } from '$lib/services/contents/fields/on-demand';
 
 /**
  * @import {
@@ -329,6 +331,29 @@ export const findEditorField = async ({ locale, keyPath, maxAttempts = 20, inter
 };
 
 /**
+ * Check whether a field, or a field holding it, is out of sight because of the `on_demand` option.
+ * @param {object} args Arguments.
+ * @param {EntryDraft} args.draft Entry draft.
+ * @param {InternalLocaleCode} args.locale Locale.
+ * @param {FieldKeyPath} args.keyPath Key path of the field.
+ * @returns {boolean} Result.
+ */
+const isInCollapsedField = ({ draft, locale, keyPath }) => {
+  const { collectionName, fileName, isIndexFile, currentValues } = draft;
+  const valueMap = currentValues[locale] ?? {};
+  const getFieldArgs = { collectionName, fileName, isIndexFile, valueMap };
+
+  return keyPath.split('.').some((_keyPart, index, parts) => {
+    const _keyPath = parts.slice(0, index + 1).join('.');
+    const fieldConfig = getField({ ...getFieldArgs, keyPath: _keyPath });
+
+    return (
+      !!fieldConfig && isFieldCollapsed({ draft, fieldConfig, keyPath: _keyPath, locale, valueMap })
+    );
+  });
+};
+
+/**
  * Reveal the field with the given key path in the edit pane for the given locale: select its field
  * group, expand its parent List and Object fields, move it into the viewport, and focus any control
  * within it, such as a text input or button.
@@ -353,10 +378,16 @@ export const revealEditorField = async ({ draft, locale, keyPath, isOutdated = (
   });
 
   revealFieldGroup(draft, keyPath);
+  revealNestedFieldGroups({ draft, locale, keyPath });
   syncExpanderStates({
     draft,
     stateMap: Object.fromEntries(expanderKeys.map((key) => [key, true])),
   });
+
+  // There’s no field to show, and looking for it would scroll the pane to the end of the list
+  if (isInCollapsedField({ draft, locale, keyPath })) {
+    return;
+  }
 
   const targetField = await findEditorField({ locale, keyPath });
 
@@ -461,12 +492,69 @@ export const isTextSelected = ({ view, detail }) => {
 };
 
 /**
+ * Selector for the elements text can be typed or a value picked in.
+ */
+const TEXT_ENTRY_SELECTOR =
+  'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
+
+/**
+ * Selector for the elements a custom preview can be interacted with, along with everything within
+ * them.
+ */
+const INTERACTIVE_SELECTOR = [
+  TEXT_ENTRY_SELECTOR,
+  'button',
+  'label',
+  'summary',
+  ...[
+    'button',
+    'checkbox',
+    'combobox',
+    'listbox',
+    'menuitem',
+    'menuitemcheckbox',
+    'menuitemradio',
+    'option',
+    'radio',
+    'searchbox',
+    'slider',
+    'spinbutton',
+    'switch',
+    'tab',
+    'textbox',
+  ].map((role) => `[role="${role}"]`),
+].join(', ');
+
+/**
+ * Check whether an event targets an interactive element of a custom preview, in which case the
+ * focus shouldn’t be moved to the Edit Pane. A button or other control that is marked with the
+ * `data-key-path` attribute, or holds the marked element, is meant to move it, unlike one inside
+ * the marked element; a text input never is. The target can belong to the preview frame’s realm,
+ * so `instanceof` can’t be used.
+ * @param {Event} event Event.
+ * @returns {boolean} Result.
+ */
+export const isInteractiveTarget = ({ target }) => {
+  const element = /** @type {Element | null} */ (target);
+
+  if (element?.closest?.(TEXT_ENTRY_SELECTOR)) {
+    return true;
+  }
+
+  const control = element?.closest?.(INTERACTIVE_SELECTOR);
+  const marked = control && element?.closest('[data-key-path]');
+
+  return !!marked && marked !== control && marked.contains(control);
+};
+
+/**
  * Highlight the Edit Pane field that corresponds to an element in a custom preview template, just
  * like clicking a field in the default preview does. The template marks the element with the
  * `data-key-path` attribute, which Scroll Synchronization also uses. A click on the element or
  * anything inside it highlights the field of the innermost marked element, while the Enter key
  * does so only when the marked element itself has the focus, so it doesn’t get in the way of a
- * focused link or form control. A click that selects text is ignored. The template can
+ * focused link or form control. A click that selects text, or targets a text input or a control
+ * inside the marked element (see {@link isInteractiveTarget}), is ignored. The template can also
  * opt out by calling `preventDefault()`.
  * @param {object} args Arguments.
  * @param {MouseEvent | KeyboardEvent} args.event `click` or `keydown` event on the preview frame’s
@@ -481,7 +569,7 @@ export const highlightPreviewTemplateField = ({ event, locale }) => {
     event.defaultPrevented ||
     (isKeyDown
       ? /** @type {KeyboardEvent} */ (event).key !== 'Enter'
-      : isTextSelected(/** @type {MouseEvent} */ (event)))
+      : isTextSelected(/** @type {MouseEvent} */ (event)) || isInteractiveTarget(event))
   ) {
     return;
   }
@@ -496,7 +584,8 @@ export const highlightPreviewTemplateField = ({ event, locale }) => {
 
   const keyPath = element?.getAttribute('data-key-path');
 
-  if (keyPath) {
+  // A key event targets the marked element itself, which only counts if text can’t be typed in it
+  if (keyPath && !(isKeyDown && element?.matches?.(TEXT_ENTRY_SELECTOR))) {
     highlightEditorField({ locale, keyPath });
   }
 };

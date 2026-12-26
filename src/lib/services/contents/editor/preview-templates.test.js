@@ -7,9 +7,12 @@
  * } from '$lib/types/public';
  */
 
+import { unflatten } from 'flat';
 import { Map as ImmutableMap } from 'immutable';
 import * as svelte from 'svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { writePreviewValue } from '$lib/services/contents/draft/update/preview';
 
 import {
   createWidgetFor,
@@ -36,6 +39,7 @@ const {
   mockCreateElement,
   mockUseLayoutEffect,
   mockBuildPreviewData,
+  mockCreateReferenceGetter,
 } = vi.hoisted(() => ({
   mockGetCollection: vi.fn(() => ({
     _i18n: { defaultLocale: 'en' },
@@ -45,6 +49,7 @@ const {
   mockConvertEntryToMap: vi.fn(() => ({})),
   mockCreateElement: vi.fn((tag, props) => ({ type: tag, ...props })),
   mockUseLayoutEffect: vi.fn(),
+  mockCreateReferenceGetter: vi.fn(),
   mockBuildPreviewData: vi.fn(() => ({
     entryMap: {},
     valueMap: {},
@@ -52,6 +57,10 @@ const {
     fieldsMetaData: {},
     getAsset: vi.fn(),
   })),
+}));
+
+vi.mock('$lib/services/contents/draft/update/preview', () => ({
+  writePreviewValue: vi.fn(),
 }));
 
 vi.mock('flat', () => ({
@@ -87,6 +96,14 @@ vi.mock('$lib/services/api/preview-data', () => ({
   convertEntryToMap: mockConvertEntryToMap,
   buildPreviewData: mockBuildPreviewData,
   getAssociatedPreviewAssets: vi.fn(() => []),
+}));
+
+vi.mock('$lib/services/api/preview-references', () => ({
+  createReferenceGetter: mockCreateReferenceGetter,
+}));
+
+vi.mock('$lib/services/contents/fields/relation/quick-add/host', () => ({
+  getUnlistedEntries: vi.fn(({ pendingEntries = [] }) => pendingEntries),
 }));
 
 vi.mock('$lib/services/contents/collection', () => ({
@@ -384,6 +401,121 @@ describe('Preview Templates', () => {
       expect(mockWidgetFor).toHaveBeenCalledWith('metadata.date');
       expect(mockWidgetFor).toHaveBeenCalledWith('metadata.tags');
     });
+
+    describe('with a nested key path', () => {
+      const content = {
+        title: 'Test',
+        empty: null,
+        about: {
+          heading: 'About',
+          note: null,
+          links: [
+            { title: 'One', url: '/one' },
+            { title: 'Two', url: '/two' },
+          ],
+          address: { city: 'Toronto' },
+          tags: ['a', 'b'],
+        },
+        sections: [{ items: [{ name: 'First' }], meta: { color: 'red' } }],
+      };
+
+      /**
+       * Get the widgets data structure for a key path, with each widget being its key path.
+       * @param {any} keyPath Key path.
+       * @returns {any} Result.
+       */
+      const widgetsFor = (keyPath) => createWidgetsFor(content, (path) => path)(keyPath);
+
+      it('should return an array of maps for a list in an object', () => {
+        const result = widgetsFor('about.links');
+
+        expect(Array.isArray(result)).toBe(true);
+        expect(result.every((item) => item instanceof ImmutableMap)).toBe(true);
+        expect(result.map((item) => item.toJS())).toEqual([
+          {
+            data: { title: 'One', url: '/one' },
+            widgets: { title: 'about.links.0.title', url: 'about.links.0.url' },
+          },
+          {
+            data: { title: 'Two', url: '/two' },
+            widgets: { title: 'about.links.1.title', url: 'about.links.1.url' },
+          },
+        ]);
+      });
+
+      it('should return an array of maps for a list in a list item', () => {
+        expect(widgetsFor('sections.0.items').map((item) => item.toJS())).toEqual([
+          { data: { name: 'First' }, widgets: { name: 'sections.0.items.0.name' } },
+        ]);
+      });
+
+      it('should return an array of maps for a nested list of primitives', () => {
+        expect(widgetsFor('about.tags').map((item) => item.toJS())).toEqual([
+          { data: 'a', widgets: {} },
+          { data: 'b', widgets: {} },
+        ]);
+      });
+
+      it('should return a map for a nested object or a list item', () => {
+        const result = widgetsFor('about.address');
+
+        expect(result instanceof ImmutableMap).toBe(true);
+        expect(result.toJS()).toEqual({
+          data: { city: 'Toronto' },
+          widgets: { city: 'about.address.city' },
+        });
+        expect(widgetsFor('sections.0.meta').toJS()).toEqual({
+          data: { color: 'red' },
+          widgets: { color: 'sections.0.meta.color' },
+        });
+        expect(widgetsFor('about.links.1').toJS()).toEqual({
+          data: { title: 'Two', url: '/two' },
+          widgets: { title: 'about.links.1.title', url: 'about.links.1.url' },
+        });
+      });
+
+      it('should return the raw value of any other nested field', () => {
+        expect(widgetsFor('about.heading')).toBe('About');
+        expect(widgetsFor('about.links.0.title')).toBe('One');
+        expect(widgetsFor('about.note')).toBeNull();
+      });
+
+      it('should return undefined if there’s no value at the key path', () => {
+        [
+          'missing',
+          'missing.links',
+          'empty.links',
+          'about.missing',
+          'about.note.links.0',
+          'about.links.2',
+          'about.links.2.title',
+          'about.links.-1',
+          'about.links.title',
+          'about.',
+          '',
+          undefined,
+        ].forEach((keyPath) => {
+          expect(widgetsFor(keyPath), `${keyPath}`).toBeUndefined();
+        });
+      });
+
+      it('should not look up a property that isn’t part of the content', () => {
+        [
+          'toString',
+          'constructor',
+          '__proto__',
+          'about.toString',
+          'about.constructor.name',
+          'about.__proto__',
+          'about.links.length',
+          'about.links.map',
+          'title.length',
+          'title.0',
+        ].forEach((keyPath) => {
+          expect(widgetsFor(keyPath), keyPath).toBeUndefined();
+        });
+      });
+    });
   });
 
   describe('getCollectionByName', () => {
@@ -592,6 +724,73 @@ describe('Preview Templates', () => {
       expect(result).toHaveProperty('getAsset');
       expect(result).toHaveProperty('getCollection');
       expect(result).toHaveProperty('fieldsMetaData');
+      expect(result.locale).toBe('en');
+    });
+
+    it('should unflatten the content once and reuse it for `widgetsFor()`', () => {
+      const { widgetsFor } = preparePreviewTemplateProps({
+        entryDraft: mockEntryDraft,
+        draft: /** @type {any} */ ({
+          collectionName: 'posts',
+          currentValues: { en: { title: 'Test', count: 1 } },
+        }),
+        locale: 'en',
+      });
+
+      expect(unflatten).toHaveBeenCalledTimes(1);
+      expect(widgetsFor('title')).toBe('Test');
+      expect(widgetsFor('count')).toBe(1);
+      expect(unflatten).toHaveBeenCalledTimes(1);
+    });
+
+    it('should pass the plain props', () => {
+      const getReference = vi.fn();
+
+      mockCreateReferenceGetter.mockReturnValue(getReference);
+
+      const pendingEntries = [{ collectionName: 'authors', entry: { id: 'jane' } }];
+
+      const result = preparePreviewTemplateProps({
+        entryDraft: mockEntryDraft,
+        draft: /** @type {any} */ ({
+          collectionName: 'posts',
+          currentValues: { en: { title: 'Test' } },
+          pendingEntries,
+        }),
+        locale: 'en',
+      });
+
+      expect(result.data).toEqual({ title: 'Test' });
+      expect(result.renderField).toBe(result.widgetFor);
+      expect(result.getReference).toBe(getReference);
+      expect(mockCreateReferenceGetter).toHaveBeenCalledWith({
+        locale: 'en',
+        getFieldArgs: expect.objectContaining({ collectionName: 'posts' }),
+        pendingEntries,
+      });
+    });
+
+    it('should pass an empty `data` object without content', () => {
+      const { data } = preparePreviewTemplateProps({
+        entryDraft: mockEntryDraft,
+        draft: /** @type {any} */ ({ collectionName: 'posts' }),
+        locale: 'en',
+      });
+
+      expect(data).toEqual({});
+    });
+
+    it('should pass no locale when i18n is disabled', () => {
+      const result = preparePreviewTemplateProps({
+        entryDraft: mockEntryDraft,
+        draft: /** @type {any} */ ({ collectionName: 'posts' }),
+        locale: '_default',
+      });
+
+      expect(mockBuildPreviewData).toHaveBeenCalledWith(
+        expect.objectContaining({ locale: '_default' }),
+      );
+      expect(result.locale).toBeUndefined();
     });
 
     it('should mount field previews for `widgetFor()` with the entry draft state', () => {
@@ -853,6 +1052,49 @@ describe('Preview Templates', () => {
         draft: mockDraft,
         locale: 'en',
       });
+    });
+  });
+
+  describe('setValue', () => {
+    it('writes to the draft being edited at call time, telling which one was previewed', () => {
+      const entryDraft = /** @type {any} */ ({ current: { id: 'first' } });
+
+      const draft = /** @type {any} */ ({
+        id: 'first',
+        collectionName: 'posts',
+        currentValues: { en: {} },
+      });
+
+      const { setValue } = preparePreviewTemplateProps({ entryDraft, draft, locale: 'en' });
+
+      entryDraft.current = { id: 'second' };
+      setValue('body', 'New');
+
+      expect(writePreviewValue).toHaveBeenCalledExactlyOnceWith({
+        draft: { id: 'second' },
+        draftId: 'first',
+        locale: 'en',
+        keyPath: 'body',
+        value: 'New',
+      });
+    });
+
+    it('is the same function for a locale each time the template renders again', () => {
+      const entryDraft = /** @type {any} */ ({ current: {} });
+      const draft = /** @type {any} */ ({ collectionName: 'posts', currentValues: { en: {} } });
+
+      /**
+       * Get the `setValue` prop.
+       * @param {string} locale Locale.
+       * @param {string} [id] Draft ID.
+       * @returns {(keyPath: string, value: any) => void} Function.
+       */
+      const getSetValue = (locale, id = 'first') =>
+        preparePreviewTemplateProps({ entryDraft, draft: { ...draft, id }, locale }).setValue;
+
+      expect(getSetValue('en')).toBe(getSetValue('en'));
+      expect(getSetValue('en')).not.toBe(getSetValue('fr'));
+      expect(getSetValue('en')).not.toBe(getSetValue('en', 'second'));
     });
   });
 });

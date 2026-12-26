@@ -199,6 +199,9 @@ sign_in_error:
   TOKEN_REQUEST_FAILED: アクセストークンを要求できませんでした。後で再度お試しください。
   TOKEN_REFRESH_FAILED: アクセストークンの更新に失敗しました。後で再度お試しください。
   MALFORMED_RESPONSE: サーバーから不正なデータが返されました。後で再度お試しください。
+  # Errors the Git host reports when it sends the user back from its authorization page. {$reason} is the untranslated reason it gave, e.g. “The requested scope is invalid, unknown, or malformed.” or an error code like invalid_scope
+  AUTH_REQUEST_DENIED: 'サインインがキャンセルされたか、Git ホストに拒否されました: {$reason}'
+  AUTH_REQUEST_FAILED: 'Git ホストがサインインを承認できませんでした: {$reason}'
 
 # Backend and repository validation errors
 # Shown when the configured backend or repository is invalid or inaccessible
@@ -255,7 +258,7 @@ sign_in_with_mobile_instruction: 以下の QR コードを携帯電話かタブ�
 # Confirmation dialog shown when the CMS is opened with a sign-in link from the mobile sign-in
 # QR code. {$account} is the account name, {$service} is the Git service name, e.g. GitHub
 sign_in_with_link: リンクでログイン
-sign_in_with_link_confirmation: このリンクを使うと {$service} に {$account} としてログインし、リンクを作成したデバイスのユーザー設定がコピーされます。ご自身で作成したリンクの場合のみ続行してください。
+sign_in_with_link_confirmation: このリンクを使うと {$service} に {$account} としてログインし、リンクを作成したデバイスのユーザー設定がコピーされます。このデバイスに保存されている API キーと設定は、リンクに含まれるものに置き換えられます。ご自身で作成したリンクの場合のみ続行してください。
 
 # Sign-in with Sveltia CMS Additions, which manages its own user accounts instead of the Git
 # service’s. Don’t localize “Sveltia CMS Additions”
@@ -310,11 +313,21 @@ additions:
     password: パスワード
     # {$service} is the Git host, e.g. GitHub
     provider_only_no_password: このアカウントは {$service} でのみサインインするため、変更するパスワードはありません。管理者がパスワードをリセットすると、パスワードを設定できます。
+  # Shown on the sign-in page to an admin while GitLab rejects the stored token
+  repair:
+    title: GitLab の新しいトークンが必要です
+    description: このサイトが GitLab への接続に使うトークンが受け付けられなくなったため、コンテンツを読み込めません。続行するには新しいトークンを入力してください。現在の OAuth アプリケーションを使い続ける場合は、OAuth の欄を空のままにしてください。
+    try_again: もう一度ログインする
   setup:
     use_admin_secret: 管理用シークレットを使用
     title: Sveltia CMS Additions のセットアップ
     secret_description: Sveltia CMS Additions サービスの設定で指定した管理用シークレットを入力してください。セットアップ中はこのタブ内でのみ保持されます。
     admin_secret: 管理用シークレット
+    admin_secret_weak_warning: Sveltia CMS Additions サービスの設定で指定された管理用シークレットはランダムな文字列には見えません。このままでも動作しますが、`openssl rand -base64 32` の出力に置き換え、ここで以前のシークレットを使って保存された設定のロックを解除してから、データキーをローテーションしてください。
+    generate_secret: シークレットを生成
+    generated_secret: 生成されたシークレット
+    copy_secret: シークレットをコピー
+    generate_secret_description: コピーして、Sveltia CMS Additions サービスの `ADMIN_SECRET` に設定し (Cloudflare ダッシュボードのシークレットなど)、必要に応じて再デプロイしてから、ここに入力してください。このシークレットはどこにも保存されないため、パスワードマネージャーに控えておいてください。
     continue: 続行
     back: ログイン画面に戻る
     admin_title: 管理者アカウント
@@ -384,7 +397,13 @@ additions:
     previous_secret: 以前の管理用シークレット
     unlock: ロック解除
     rekey: やり直す
-    rekey_confirmation: やり直すと、GitHub App の認証情報やその他の保存されたシークレットが削除され、全員がログアウトされます。パスワードは保持されます。続行しますか？
+    rekey_confirmation: やり直すと、GitHub App の認証情報やその他の保存されたシークレットが削除され、全員がログアウトされ、全員の Git ホストアカウントの連携が解除されます。各ユーザーは管理者が再び連携する必要があります。また、サインアップルールによるサインアップは、管理者が再開するまで一時停止されます。パスワードは保持されます。続行しますか？
+    data_key_title: データキー
+    data_key_description: データキーは、サービスが保存するシークレットを暗号化します。管理用シークレットを変更してもデータキーは変わらないため、シークレットが漏洩した可能性がある場合は、シークレットを変更してから、ここでデータキーをローテーションしてください。
+    rotate_data_key: データキーをローテーション
+    rotate_data_key_confirmation: 保存されているすべてのシークレットを新しいデータキーで暗号化し、あなたを含む全員をログアウトさせます。接続設定、Git ホストのアカウント連携、パスワードは保持されます。続行しますか？
+    data_key_rotated: データキーをローテーションし、全員をログアウトさせました。すでに読み取られた可能性のある情報は取り消せないため、Git ホストやその他のサービスで、保存されていたキーやトークンも置き換えてください。
+    try_again: もう一度試す
     result:
       ok: GitHub に接続されました。ログインできます。
       github_app_not_created: GitHub App が作成されませんでした。管理用シークレットを使用してやり直してください。
@@ -547,6 +566,13 @@ additions:
       # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
       # Git host, e.g. GitLab
       rule_members_hidden: Sveltia CMS Additions は {$service} 上のメンバーを確認できないため、このルールでは誰もサインアップできません。
+      # Shown in the sign-up rules while they’re paused, e.g. after Start Over. {$service} is the
+      # Git host, e.g. GitHub
+      rules_paused_notice: これらのルールによるサインアップは一時停止されています。「やり直す」を実行した場合、全員の {$service} アカウントの連携が解除されています。先に既存ユーザーのアカウントを再び連携してから、サインアップを再開してください。そうしないと、無効にしたユーザーであっても新しいアカウントが作成されます。
+      # Label of the switch that pauses or resumes sign-ups through the rules
+      rules_enabled: これらのルールによるサインアップを許可する
+      resume_rules: サインアップを再開
+      rules_resumed: サインアップを再開しました。
       save: サインイン設定を保存
       saved: サインイン設定を保存しました。
     domains_tab: ドメイン
@@ -595,6 +621,8 @@ additions:
       oauth_on: 設定済み
       oauth_off: 未設定
       repository_tokens: サービスが発行するトークンはリポジトリに限定されています。
+      # Shown for a Forgejo instance where the limit of tokens couldn’t be checked
+      repository_tokens_unverified: 発行されるトークンがこのリポジトリに限定されていることを、Sveltia CMS Additions は確認できませんでした。下の接続を置き換えると再確認されます。このメッセージが引き続き表示される場合は、Forgejo 15 以降にアップグレードし、それまではボットアカウントにこのリポジトリへのアクセス権のみを付与してください。
       # {$service} is the Git host, e.g. Gitea
       all_repositories: '{$service} ではトークンを 1 つのリポジトリに限定できないため、ボットアカウントにはこのリポジトリへのアクセス権のみを付与してください。'
       statuses:
@@ -642,6 +670,7 @@ additions:
     wrong_admin_secret: 管理用シークレットが正しくありません。
     admin_secret_missing: Sveltia CMS Additions サービスの設定で管理用シークレットが指定されていません。
     admin_secret_too_short: Sveltia CMS Additions サービスの設定で指定された管理用シークレットが短すぎます。32 文字以上のランダムな文字列を使用してください。
+    admin_secret_weak: Sveltia CMS Additions サービスの設定で指定された管理用シークレットはランダムな文字列には見えません。`openssl rand -base64 32` の出力に置き換えてください。
     wrong_previous_secret: 以前の管理用シークレットが正しくありません。
     not_an_admin: このユーザーは管理者ではありません。別のユーザー名を選んでください。
     invalid_username: ユーザー名は 3〜30 文字の小文字の英字、数字、ピリオド、ハイフン、アンダースコアで指定してください。
@@ -660,6 +689,8 @@ additions:
     invalid_credentials_input: 認証情報を保存できませんでした：{$detail}
     user_disabled: このアカウントは無効になっています。管理者にお問い合わせください。
     too_many_attempts: 試行回数が多すぎます。しばらくしてから再度お試しください。
+    too_many_comments: このエントリーまたはサイトのコメントが多すぎるため、これ以上追加できません。
+    body_too_large: リクエストが大きすぎます。
     wrong_password: 現在のパスワードが正しくありません。
     same_password: 現在のパスワードとは異なるパスワードを選んでください。
     invalid_github_login: 有効な GitHub ユーザー名ではありません。
@@ -687,6 +718,7 @@ additions:
     rule_group_not_connected: Sveltia CMS Additions は {$provider} 上のサインアップルールのグループのメンバーを確認できません。
     provider_not_set_up: Sveltia CMS Additions はまだ {$provider} に接続されていません。管理者にセットアップの完了を依頼してください。
     provider_sign_in_unavailable: '{$provider} でのサインインには OAuth アプリケーションが必要です。先に「Git ホスト」セクションで接続に追加してください。'
+    provider_access_required: あなたの {$provider} アカウントにはリポジトリーへの書き込み権限がないため、公開を予約できません。
     invalid_url: この URL に Gitea または Forgejo のインスタンスがありません。`https://` で始まっているか確認してください。
     invalid_repository: リポジトリは `owner/name` の形式で指定してください。
     invalid_bot_credentials: Git ホストがボットアカウントのユーザー名とパスワードを受け付けません。ボットアカウントでは 2 要素認証を使用できません。
@@ -705,6 +737,7 @@ additions:
     project_not_found: トークンからプロジェクトが見えません。プロジェクトのパスと、そのプロジェクトでのトークンのロールを確認してください。
     same_token: 編集者と閲覧者には、それぞれ別のユーザーのトークンが必要です。
     data_key_locked: 管理者が管理用シークレットの変更を完了するまで Sveltia CMS Additions は使用できません。
+    data_key_changed: リクエストの処理中にデータキーまたは保存されたシークレットが変更されたため、処理を完了できませんでした。もう一度お試しください。
     not_configured: Sveltia CMS Additions が正しく設定されていません。管理者にお問い合わせください。
     origin_not_allowed: このサイトは Sveltia CMS Additions の使用を許可されていません。許可されたドメインに追加するよう管理者に依頼してください。
     provider_mismatch: Sveltia CMS Additions は、このサイトとは別の Git ホストに接続されています。設定を確認するよう管理者に依頼してください。
@@ -727,6 +760,8 @@ additions:
     invalid_email_provider: このメールの送信サービスには対応していません。
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: パスワードがリセットされました。ユーザー名と管理者から受け取った一時パスワードでサインインし、新しいパスワードを設定してください。
+    # Shown to whoever can’t sign in as the Git host rejects the site’s stored token
+    git_token_rejected: このサイトが GitLab への接続に使うトークンが受け付けられなくなりました。管理者にログインして新しいトークンを入力するよう依頼してください。
     # {$url} is the URL of the service
     incompatible: このバージョンの Sveltia CMS は {$url} の Sveltia CMS Additions サービスでは動作しません。
     unreachable: Sveltia CMS Additions に接続できませんでした。しばらくしてから再度お試しください。
@@ -911,10 +946,26 @@ account: アカウント
 live_site: 管理対象サイト
 git_repository: Git リポジトリ
 settings: 設定
+settings_load_failed: 設定を読み込めませんでした。しばらくしてからもう一度お試しください。
 
 # Page for the people who look after the CMS, apart from the personal settings: user management
 # and the CMS configuration
 administration: 管理
+
+# Branch menu: button label and tooltip, and the states of its list
+switch_branch: ブランチを切り替え
+# Branch menu: current branch fallback label and menu name
+branch_menu: ブランチ
+loading_branches: ブランチを読み込んでいます…
+no_branches: ブランチが見つかりません。
+# Toast notification shown when the branch requested with the `branch` URL parameter isn’t available
+# {$branch} is the branch name
+branch_not_available: ブランチ「{$branch}」は利用できないため、既定のブランチを使用します。
+# Button on the sign-in error page that opens the CMS on the default branch when the branch requested with the `branch` URL parameter can’t be loaded
+back_to_default_branch: 既定のブランチに戻る
+# Infobar shown on a small screen while the CMS works on a branch other than the configured one
+# {$branch} is the branch name
+other_branch_notice: 「{$branch}」ブランチで作業しています。
 
 # Help menu: button aria-labels and section headings
 show_help_menu: ヘルプメニューを表示
@@ -1045,6 +1096,44 @@ file_not_found: ファイルが見つかりませんでした
 # {$selected} is the selected item count and {$total} is the total item count
 x_of_x_selected: '{$total} 個のうち {$selected} 個を選択中'
 
+# Pagination of the entry list, shown below it
+# Accessible name of the pagination controls
+pagination: ページネーション
+previous_page: 前のページ
+next_page: 次のページ
+# Accessible name of the menu to pick a page
+page: ページ
+# {$page} is a page number, as listed in the menu
+page_x: '{$page :integer} ページ'
+# Accessible name of the menu to pick the number of items on a page
+items_per_page: 1 ページの表示件数
+# {$count} is the number of items on a page, as listed in the menu
+x_per_page: '{$count :integer} 件ずつ表示'
+# Position of the items on the current page, e.g. “26–50 of 340”. {$first} and {$last} are the
+# positions of the first and last items, and {$total} is the total number of items
+page_range: '{$total :integer} 件中 {$first :integer}～{$last :integer} 件'
+# Announced to screen readers when the page changes. {$page} is the page number and {$count} is the
+# number of pages
+page_x_of_y: '{$count :integer} ページ中 {$page :integer} ページ目'
+# Banner shown above the entry list when every entry on the current page is selected, like Gmail’s.
+# {$count} is the number of entries on the page
+all_x_entries_on_page_selected: |
+  .input {$count :integer}
+  .match $count
+    * {{ このページの {$count} 件のエントリーをすべて選択しました。 }}
+# Button in the banner that selects the entries on the other pages too. {$count} is the total number
+# of entries
+select_all_x_entries: |
+  .input {$count :integer}
+  .match $count
+    * {{ {$count} 件のエントリーをすべて選択 }}
+# Banner shown once every entry on every page is selected. {$count} is the total number of entries
+all_x_entries_selected: |
+  .input {$count :integer}
+  .match $count
+    * {{ {$count} 件のエントリーがすべて選択されています。 }}
+clear_selection: 選択を解除
+
 # View switcher: toggle between list and grid views
 switch_view: ビューを切り替え
 table_view: テーブルビュー
@@ -1102,6 +1191,18 @@ descending_number: '{$label} (大きい順)'
 # Filter menu: button labels and options
 filter: 絞り込み
 filtering_options: 絞り込みオプション
+# Value filter in the Filter menu: its label followed by the number of picked values, e.g.
+# “Category (2)”. {$label} is the filter label and {$count} is the number of picked values
+filter_label_with_count: '{$label} ({$count :integer})'
+# Filter menu item opening a dialog to pick from a long list of values: the filter label, followed
+# by the number of picked values if any. {$label} is the filter label and {$count} is the number of
+# picked values
+filter_label_dialog: '{$label}…'
+filter_label_with_count_dialog: '{$label} ({$count :integer})…'
+# Accessible name of the search box in the dialog listing the values of a filter
+search_values: 値を検索
+# Filter menu item that turns every filter off
+clear_filters: 絞り込みを解除
 
 # Group menu: button labels and options
 group: グループ化
@@ -1189,6 +1290,8 @@ back_to_parent_folder: 親フォルダーへ戻る
 search_results: 検索結果
 search_in: 検索対象
 all_contents: すべてのコンテンツ
+other_collections: その他のコレクション
+other_folders: その他のフォルダー
 search_all_contents: すべてのコンテンツを検索
 search_all_assets: すべてのアセットを検索
 searching_in_x: 検索対象は{$target}です。
@@ -1368,6 +1471,9 @@ copy_options: コピーオプション
 edit_asset: アセットを編集
 # {$name} is the selected asset name
 edit_x: '{$name} を編集'
+
+# Shown when the image editor or a panel to create an image can’t be loaded
+image_tools_load_failed: 画像ツールを読み込めませんでした。もう一度お試しください。
 
 # Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
 # the Select Image dialog. The dialog title is the “edit_x” string above
@@ -1765,6 +1871,47 @@ no_entries_created: このコレクションにはまだエントリーがあり
 create_new_entry: 新しいエントリーを作成
 # “Entry” option label in the create button menu
 entry: エントリー
+# Option in the create button menu to start an entry without a template
+blank_entry: 空のエントリー
+
+# Entry templates: menu item in the editor’s overflow menu to save the open entry as a template
+save_as_template: テンプレートとして保存…
+# Title of the dialog saving an entry as a template
+save_entry_as_template: テンプレートとして保存
+# Accessible name of the text field for the name of a template
+template_name: テンプレート名
+# Description above the text field for the name of a template
+enter_template_name: テンプレートの名前を入力してください。
+# Note shown when a template with the entered name exists
+template_replace_note: この名前のテンプレートはすでに存在します。差し替えられます。
+# Note shown when some files or related entries of the entry can’t be part of the template
+template_assets_note: 未保存のファイルや、このエントリーにのみ属するファイル、未保存のエントリーへの参照は含まれません。
+# Toast shown after an entry has been saved as a template
+template_saved: テンプレートを保存しました。
+# Error shown when a template couldn’t be saved
+saving_template_failed: テンプレートを保存できませんでした。もう一度お試しください。
+# Option in the create button menu to rename or delete templates
+manage_templates: テンプレートを管理…
+# Title of the dialog listing templates, and the accessible name of the list
+manage_templates_title: テンプレートを管理
+# Text shown in the dialog listing templates when there are none
+no_templates: テンプレートはありません。
+# Validation errors for the name of a template
+template_name_error:
+  empty: 名前を入力してください。
+  duplicate: この名前のテンプレートがほかにあります。
+# Error shown when a template couldn’t be renamed
+renaming_template_failed: テンプレートの名前を変更できませんでした。もう一度お試しください。
+# Title of the dialog confirming the deletion of a template
+delete_template: テンプレートを削除
+# Accessible name of the button deleting a template; {$name} is the template name
+delete_template_x: '{$name} を削除'
+# {$name} is the template name
+confirm_deleting_template: テンプレート「{$name}」を削除してもよろしいですか？
+# Added to `confirm_deleting_template` for the collection’s default template
+confirm_deleting_default_template: これはデフォルトのテンプレートのため、新しいエントリーは空の状態で開始されます。
+# Error shown when a template couldn’t be deleted
+deleting_template_failed: テンプレートを削除できませんでした。もう一度お試しください。
 
 # Special entry types
 # Fallback label for collection index files when no custom label is configured
@@ -1823,6 +1970,45 @@ assets_saved_and_published: |
   .match $count
     1   {{ アセットが保存、公開されました。 }}
     *   {{ {$count} 個のアセットが保存、公開されました。 }}
+assets_submitted_for_review: |
+  .input {$count :integer}
+  .match $count
+    *   {{ {$count} 件のアセットをレビューに提出しました。 }}
+assets_replacement_needs_direct_changes: この置き換えはエントリーも変更しますが、エントリーの変更はまだアセットライブラリーからレビューできません。アセットを置き換えるには `direct_asset_changes` を設定してください。
+assets_replacement_spans_reviews: これらのファイルは別々のプルリクエストでレビュー待ちのため、まとめて置き換えられません。先に公開または破棄してください。
+asset_awaiting_review: レビュー待ち
+asset_awaiting_review_note: このファイルはレビュー用に保存されており、公開するまでサイトには反映されません。
+assets_publish_failed: ファイルを公開できませんでした。もう一度お試しください。
+assets_discard_failed: ファイルを破棄できませんでした。もう一度お試しください。
+assets_publish_refused_changed: ファイルは開いた後に変更されました。公開する前にページを再読み込みして、最新の状態を確認してください。
+assets_publish_refused_other: これらのファイルには CMS で確認できない他の変更が含まれているため、ここでは公開できません。開発者にレビューを依頼してください。
+asset_request_title: |
+  .input {$count :integer}
+  .match $count
+    *   {{ 変更したファイル {$count} 件 }}
+asset_discard_confirm_title: 変更を破棄
+asset_discard_confirm_uploads: アップロードしたファイルは削除されます。この操作は元に戻せません。
+asset_discard_confirm_other: 保留中の変更は破棄されます。ファイルはそのまま残ります。
+asset_publish_confirm_title: 変更を公開
+asset_publish_confirm_upload: アップロードしたファイルがサイトに公開されます。
+asset_publish_confirm_delete: 削除したファイルはサイトから取り除かれます。
+asset_publish_confirm_metadata: メタデータの変更が公開されます。
+assets_pending_change: このファイルにはレビュー待ちの変更があります。先に公開または破棄してください。
+asset_request_not_allowed: このプルリクエストには現在この操作を行えません。ステージまたは権限が変更された可能性があります。
+asset_request_move_next: '{$stage} に移動'
+asset_request_working: ファイルを更新しています…
+asset_request_published: ファイルを公開しました。
+asset_request_discarded: ファイルを破棄しました。
+asset_awaiting_stage_note: 公開する前に、エディトリアルワークフローのページで {$stage} に移動してください。
+asset_awaiting_review_delete_note: このファイルの削除はレビュー用に保存されています。削除が公開されるまで、ファイルはサイトに残ります。
+asset_awaiting_review_metadata_note: このファイルのメタデータの変更はレビュー用に保存されており、公開するまでサイトには反映されません。
+asset_request_file_deleted: '{$path}（削除）'
+asset_request_file_metadata: '{$path} のメタデータ'
+asset_request_metadata_unavailable: 内容を表示できません。Git サービスでプルリクエストを確認してください。
+# Warning in the dialog confirming that files are published, listing the ones that may be unsafe
+publish_active_files: 次のファイルは一般的なメディアや文書ではないため、サイト上でスクリプトを実行したり、ビルドの内容を変えたりする可能性があります。信頼できる場合にのみ公開してください。
+assets_deletion_needs_direct_changes: このアセットの削除はエントリーも変更しますが、エントリーの変更はまだアセットライブラリーからレビューできません。アセットを削除するには `direct_asset_changes` を設定してください。
+assets_deletion_now_used: 削除対象のファイルがエントリーで使われているため、削除を公開できません。エントリーを更新するか、削除を破棄してください。
 asset_urls_copied: |
   .input {$count :integer}
   .match $count
@@ -1937,7 +2123,7 @@ save_and_publish: 保存して公開
 save_without_publishing: 公開せずに保存
 # Shown disabled in place of `save_and_publish` while entries created or edited from a Relation
 # field are in a collection whose review can’t be skipped with the `direct_publish` option
-save_and_publish_needs_review: 保存して公開（関連エントリーのレビューが必要）
+save_and_publish_needs_review: 保存して公開 (関連エントリーのレビューが必要)
 
 # Editor options menu
 show_editor_options: エディターオプションを表示
@@ -1947,6 +2133,33 @@ editor_options: エディターオプション
 show_second_pane: 2 番目のペインを表示
 show_preview: プレビューを表示
 preview_file: '{$name} をプレビュー'
+# Responsive design mode of the preview pane, which shows the preview at the size of a device.
+# Label of the button that turns the mode on and off
+responsive_design_mode: レスポンシブデザインモード
+# Accessible label of the bar of controls above the preview
+preview_size_controls: プレビューサイズの操作
+# Accessible label of the menu of viewport sizes
+preview_size: プレビューサイズ
+# Names of the built-in viewport sizes
+preview_size_mobile: モバイル
+preview_size_tablet: タブレット
+preview_size_desktop: デスクトップ
+# Choice shown in the size menu when the size isn’t one of those listed
+preview_size_custom: カスタム
+# Accessible labels of the number inputs for the viewport size in pixels
+preview_width: ビューポートの幅
+preview_height: ビューポートの高さ
+# Placeholder of the height input when the preview fills the pane’s height
+preview_height_auto: 自動
+# Button that swaps the width and height of the viewport
+rotate_preview: 回転
+# Accessible label of the zoom menu
+preview_zoom: 拡大率
+# Zoom option that scales the preview down to fit the pane
+preview_zoom_fit: 全体表示
+# Accessible labels of the handles dragged to resize the preview
+resize_preview_width: プレビューの幅を変更
+resize_preview_height: プレビューの高さを変更
 
 # Editor settings
 sync_scrolling: スクロールを同期
@@ -2043,6 +2256,12 @@ deploy_preview:
   # control is disabled meanwhile, because the live site holds the published version, or nothing at
   # all when the entry is new
   awaiting: プレビューを確認中
+  # Button label while the provider is building a preview of the changes in a change set. The
+  # button is disabled meanwhile
+  building_label: プレビューをビルド中
+  # Shown below the button to check again, when the provider reports no preview of the changes in a
+  # change set
+  not_found: この変更のプレビューはまだ見つかっていません。
   # Short forms of the states above, used on the compact badge shown on an Editorial Workflow card,
   # where the full sentences don’t fit. A lookup in flight gets no badge, because it’s over in
   # moments
@@ -2071,6 +2290,11 @@ revert_changes: 変更を取り消す
 revert_all_changes: すべての変更を取り消す
 restore_default: デフォルトに戻す
 clear_all: すべてクリア
+unset: 未設定にする
+set_value: 値を設定
+not_set: 未設定
+# Button showing a menu of the optional fields that can be added to an entry, object or list item
+add_field: フィールドを追加
 confirm_reverting_changes: このエントリーに加えたすべての変更を取り消してもよろしいですか？
 # {$locale} is a locale name, e.g. French
 confirm_reverting_changes_x_locale: '{$locale}のコンテンツに加えたすべての変更を取り消してもよろしいですか？'
@@ -2231,6 +2455,10 @@ entry_sidebar:
     # Summary of the unsaved changes, shown as the newest revision
     unsaved: 未保存の変更
     unsaved_description: まだ保存されていない編集内容
+    # Summary of the saved draft of an entry that hasn’t been published, shown as the newest revision
+    unpublished_changes: 未公開の変更
+    # Label of a revision saved to a draft that hasn’t been published yet
+    unpublished: 未公開
     restore: このリビジョンを復元
     restore_from: 比較元のリビジョンを復元
     show_unchanged: 変更のないフィールドを表示
@@ -2309,7 +2537,7 @@ entry_sidebar:
       # Captions of the current and new values of a field
       before: 変更前
       after: 変更後
-      empty: （空）
+      empty: (空)
       changed: このフィールドはその後変更されています。
       unreadable: 一部の変更案を読み取れませんでした。AI モデルにもう一度提案を依頼してください。
       problems:
@@ -2425,6 +2653,9 @@ dimensions: 大きさ
 duration: 再生時間
 # Short heading for a list of entries using the selected asset
 used_in: 使われているエントリー
+# An entry template using the selected asset, shown in the “Used in” list. {$collection} is the
+# collection name and {$template} is the template name
+used_in_entry_template: '{$collection} › {$template}（テンプレート）'
 created_date: 作成日時
 location: 場所
 
@@ -2537,7 +2768,7 @@ paste_item_to_replace: 置き換えて貼り付け
 paste_item: アイテムを貼り付け
 list_item_copied: アイテムをコピーしました。
 # ⋮ stands for the icon of the item menu button; keep it, along with the button’s aria-label
-no_list_item_to_paste: 貼り付けるアイテムがありません。先にアイテムの ⋮（リストアイテムオプション）メニューで「コピー」を選択してください。
+no_list_item_to_paste: 貼り付けるアイテムがありません。先にアイテムの ⋮ (リストアイテムオプション) メニューで「コピー」を選択してください。
 list_item_not_compatible: コピーしたアイテムはこのリストに合いません。
 # {$count} is the number of the values left out, as the list doesn’t have the fields
 list_item_pasted_without_values: |
@@ -2722,6 +2953,11 @@ editor_components:
   # Divider marking where the excerpt of an entry ends, written as `<!--more-->`
   more: 「続きを読む」タグ
 
+# DateTime field: labels of the properties saved with the `fields` option
+date_time_properties:
+  datetime: 日時
+  timezone: タイムゾーン
+
 # Image field: labels of the properties saved along with the image
 image_properties:
   src: ソース
@@ -2861,9 +3097,10 @@ config:
 
   # Error location prefixes
   error_locator:
-    # {$collection}, {$file}, {$component}, and {$field} are the offending config item names
+    # {$collection}, {$file}, {$folder}, {$component}, and {$field} are the offending config item names
     collection: '{$collection} コレクション'
     file: '{$file} ファイル'
+    folder: '{$folder} フォルダー'
     component: '{$component} コンポーネント'
     # Don’t localize `{$field}`
     field: '`{$field}` フィールド'
@@ -2931,6 +3168,8 @@ config:
     invalid_sanitize_replacement: '`sanitize_replacement` オプションに `{$replacement}` が指定されていますが、スラッグに使用できない文字が含まれているため、置換文字として使用できません。'
     # {$option} is the option name (`site_url` or `display_url`) and {$url} is the configured value
     invalid_url_option: '`{$option}` オプションに `{$url}` が指定されていますが、`https://` または `http://` で始まる絶対 URL を指定する必要があります。'
+    # Don’t localize `per_page` and `pagination`
+    invalid_pagination_per_page: '`pagination` の `per_page` オプションには、`50` のような正の整数を指定する必要があります。'
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: '`publish_mode` の `stages` オプションは `draft` で始まり、`draft`、`pending_review`、`pending_publish` の順に、重複なく指定する必要があります。'
     # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
@@ -2991,8 +3230,14 @@ config:
     option_field_not_found: '`{$option}` オプションで `{$name}` が参照されていますが、そのフィールドは定義されていません。'
     # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
     fieldset_not_found: 「{$name}」フィールドセットが参照されていますが、`fieldsets` オプションで定義されていません。
-    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
-    circular_fieldset: 'フィールドセットは、直接的にも、ほかのフィールドセットを介しても、それ自体を参照できません: {$path}。'
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`; Don’t localize `max_depth`
+    circular_fieldset: 'フィールドセットがそれ自体を参照しています: {$path}。一定の深さまで繰り返すには、循環の起点となる参照に `max_depth` オプションを追加してください。'
+    # {$name} is the fieldset name and {$path} is the names of the fieldsets including each other, e.g. `card → card`
+    fieldset_in_own_list: '「{$name}」フィールドセットが、同じフィールドリスト内でそれ自体を参照しています: {$path}。繰り返しは、List または Object フィールドの中でのみ可能です。'
+    # {$name} is the fieldset name, and {$min} and {$max} are numbers; Don’t localize `max_depth`
+    invalid_fieldset_max_depth: 「{$name}」の参照の `max_depth` オプションは、{$min} から {$max} までの整数でなければなりません。
+    # {$name} is the fieldset name and {$max} is a formatted number; Don’t localize `max_depth`
+    fieldset_too_large: 「{$name}」フィールドセットを繰り返すと、設定内のフィールドが {$max} 個を超えます。`max_depth` オプションの値を下げるか、フィールドセットを参照する箇所を減らしてください。
     # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
     fieldset_invalid_type: 「{$fieldset}」フィールドセットは、`{$name}` フィールドが `fields` オプションを持つ Object フィールドではないため、`types` オプションでは参照できません。
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
@@ -3003,6 +3248,8 @@ config:
     invalid_regex: '`{$option}` オプションに無効な正規表現 `{$pattern}` が含まれているため、無視されます。'
     # {$name} is the group name from the configuration; Don’t localize `reorder`, `group` and `view_groups`
     invalid_reorder_group: '`reorder` オプションで指定された `{$name}` グループは、`view_groups` オプションに定義されていません。'
+    # {$path} is the folder path from the configuration; Don’t localize `nested.folders`
+    duplicate_nested_folder_path: '`nested.folders` オプションに `{$path}` フォルダーが複数回指定されています。'
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit` and `fields`
     invalid_bulk_edit_field: '`bulk_edit` オプションの `fields` リストで指定された `{$name}` フィールドは、コレクションのトップレベルに定義されていません。'
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit`, `fields` and `multiple`
@@ -3017,6 +3264,8 @@ config:
     invalid_view_group_field: '`view_groups` オプションで指定された `{$name}` フィールドは、コレクションに定義されていません。'
     # {$name} is the field name from the configuration; Don’t localize `view_filters`
     invalid_view_filter_field: '`view_filters` オプションで指定された `{$name}` フィールドは、コレクションに定義されていません。'
+    # {$name} is the field name from the configuration; Don’t localize `view_filters`, `pattern`, `Boolean`, `Relation`, `Select`, `String` and `List`
+    unsupported_view_filter_field: '`view_filters` オプションは `{$name}` の値を絞り込みの選択肢にできません。`pattern` または比較オプションがない場合、サポートされるのは Boolean、Relation、Select、String、サブフィールドのない List フィールドのみです。'
     # {$count} is the 1-based view group index in the configuration array; Don’t localize `name`
     missing_view_group_name: ビューグループ {$count} には `name` オプションを空でない文字列として定義する必要があります。
     # {$name} is the invalid or duplicate view group name
@@ -3024,8 +3273,8 @@ config:
     duplicate_view_group_name: ビューグループ名は一意である必要がありますが、`{$name}` が複数回使用されています。
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: ビューフィルター {$count} には `name` オプションを空でない文字列として定義する必要があります。
-    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `pattern`, `eq` and `gte`
-    invalid_view_filter_no_condition: ビューフィルター {$count} には、エントリーを照合するための `pattern` オプション、または `eq` や `gte` などの比較オプションを定義する必要があります。
+    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `label` and `pattern`
+    missing_view_filter_label: ビューフィルター {$count} に `pattern` オプションまたは比較オプションがある場合は、`label` オプションを定義する必要があります。
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: ビューフィルター名 `{$name}` は無効です。特殊文字を含めることはできません。
     duplicate_view_filter_name: ビューフィルター名は一意である必要がありますが、`{$name}` が複数回使用されています。
@@ -3033,6 +3282,8 @@ config:
     invalid_view_group_default: '`view_groups` の `default` オプションに `{$name}` が指定されていますが、その名前のビューグループはありません。'
     # {$name} is the default view filter name from the configuration; Don’t localize `default` and `view_filters`
     invalid_view_filter_default: '`view_filters` の `default` オプションに `{$name}` が指定されていますが、その名前のビューフィルターはありません。'
+    # {$name} is the default view filter name from the configuration; Don’t localize `default`, `view_filters` and `pattern`
+    unsupported_view_filter_default: '`view_filters` の `default` オプションに `{$name}` が指定されていますが、`pattern` も比較オプションもないビューフィルターには、デフォルトで適用する値がありません。'
     # {$count} is the 1-based collection index in the configuration array; Don’t localize `name`
     missing_collection_name: コレクション {$count} には `name` オプションを空でない文字列として定義する必要があります。
     # {$name} is the invalid or duplicate collection name
@@ -3080,6 +3331,8 @@ config:
     date_field_type: 'Sveltia CMS では非推奨の Date フィールドタイプはサポートされていません。代わりに `type: date` オプション付きの DateTime フィールドタイプを使用してください。'
     # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
     hidden_field_locale_without_i18n: Hidden フィールドの `default` オプションで `\{\{locale\}\}` プレースホルダーが使用されていますが、コレクションで i18n が有効になっていないため、置き換えるロケールがありません。
+    # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
+    compute_field_locale_without_i18n: Compute フィールドの `value` オプションで `\{\{locale\}\}` プレースホルダーが使用されていますが、コレクションで i18n が有効になっていないため、置き換えるロケールがありません。
     # {$timeZone} is the invalid IANA timezone identifier from the configuration
     invalid_timezone: '無効なタイムゾーン: {$timeZone}。有効な IANA タイムゾーン識別子を使用してください。例: `America/New_York` または `Asia/Tokyo`。'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
@@ -3094,6 +3347,28 @@ config:
     removed_yaml_quote: '`yaml_quote` コレクションオプションは Sveltia CMS 5.0 で廃止されました。代わりにグローバルな `output.yaml` オプションの `quote` オプションを使用してください。`yaml_quote: true` は `quote: double` に相当します。'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: Sveltia CMS では `allow_multiple` オプションはサポートされていません。代わりにデフォルトで `false` の `multiple` オプションを使用してください。
+    # Don’t localize `condition`, `all` and `any`
+    condition_list: '`condition` オプションにはリストを指定できません。複数のルールは `all` か `any` でまとめてください。'
+    condition_all_and_any: '`condition` オプションには `all` と `any` を同時に指定できません。'
+    condition_mixed: '`condition` オプションには `all` や `any` とルールを同時に指定できません。'
+    condition_nested: '`condition` オプションの `all` や `any` のルールは入れ子にできません。'
+    condition_empty_list: '`condition` オプションの `all` や `any` のリストには少なくとも 1 つのルールが必要です。'
+    # Don’t localize `condition` and `field`
+    condition_no_field: '`condition` オプションの各ルールには `field` オプションが必要です。'
+    # {$field} is the field name from the configuration; Don’t localize `eq`, `in` and `empty`
+    condition_no_operator: '`{$field}` に対する `condition` のルールには、`eq`、`in`、`empty` などの演算子が必要です。'
+    # {$name} is the field name from the configuration
+    condition_unknown_field: '`condition` オプションが `{$name}` というフィールドを参照していますが、そのようなフィールドは定義されていません。'
+    condition_wildcard: '`condition` オプションでは `{$name}` のように `*` を使うことはできません。'
+    condition_list_path: '`condition` オプションでは `{$name}` のようにリスト項目内のフィールドを参照できません。同じ階層のフィールドかリスト全体を参照してください。'
+    # {$path} is the fields referring to each other, e.g. `columns → display → columns`
+    circular_condition: '条件が循環しています: {$path}。'
+    # Don’t localize `on_demand`, `output`, `unset_optional_fields` and `true`
+    on_demand_without_unset: '`on_demand` オプションを使用するには、グローバルの `output` オプションで `unset_optional_fields` を `true` に設定する必要があります。'
+    # Don’t localize `on_demand`, `required` and `false`
+    on_demand_required: '`on_demand` オプションは必須フィールドには使用できません。`required` オプションを `false` に設定してください。'
+    # Don’t localize `on_demand`
+    on_demand_unsupported: '`on_demand` オプションは、未設定にできないこのフィールドではサポートされていません。'
     # Don’t localize `field`, `fields`, and `types`
     invalid_list_field: List フィールドは `field`、`fields`、`types` オプションを同時に持つことはできません。
     # {$widget} is the configured widget value of the invalid variable type; Don’t localize `widget` and `object`
@@ -3136,6 +3411,8 @@ config:
     list_field_map_key_option_not_string: List フィールドの `map_key_field` オプションが `{$name}` を参照していますが、各キーは文字列として保存されるため、そのサブフィールドの選択肢の値は文字列である必要があります。
     # {$name} is the subfield name; Don’t localize `map_key_field` and `required`
     list_field_map_key_not_required: List フィールドの `map_key_field` オプションが `{$name}` を参照していますが、各項目にはキーが必要なため、そのサブフィールドを任意にすることはできません。`required` オプションを削除してください。
+    # {$name} is the subfield name; Don’t localize `map_key_field` and `condition`
+    list_field_map_key_conditional: List フィールドの `map_key_field` オプションが `{$name}` を参照していますが、各項目にはキーが必要なため、そのサブフィールドを非表示にすることはできません。`condition` オプションを削除してください。
     # {$name} is the subfield name; Don’t localize `map_key_field`, `i18n: false` and `i18n: duplicate`
     list_field_map_key_not_localized: 'List フィールドの `map_key_field` オプションが `{$name}` を参照していますが、項目にはすべてのロケールでキーが必要なため、そのサブフィールドに `i18n: false` は指定できません。`i18n: duplicate` を使うか、オプションを削除してください。'
     # Don’t localize `i18n`, `duplicate_if_empty`, `multiple` and `true`
@@ -3168,6 +3445,14 @@ config:
     image_duplicate_property: '`{$option}` オプションに `{$name}` プロパティを複数含めることはできません。'
     # {$option} is `fields` or `image_fields`; Don’t localize `src`
     image_missing_src: '`{$option}` オプションには `src` プロパティが必要です。'
+    # {$name} is the item’s name from the configuration; Don’t localize `fields` and `property`
+    date_time_unknown_property: '`fields` オプションの `{$name}` という項目は DateTime のプロパティではありません。その項目に `property` オプションを追加して、どのプロパティを保持するかを指定してください。'
+    # {$name} is the property name; Don’t localize `fields`
+    date_time_duplicate_property: '`fields` オプションに `{$name}` プロパティを複数指定することはできません。'
+    # Don’t localize `fields` and `datetime`
+    date_time_missing_datetime: '`fields` オプションには `datetime` プロパティが必要です。'
+    # Don’t localize `auto_now` and `fields`
+    date_time_auto_now_unsupported: '`auto_now` オプションは `fields` オプションと併用できません。'
     # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
     seo_unknown_property: '`fields` オプションに `{$name}` という名前の項目がありますが、これは SEO プロパティではありません。どのプロパティを保持するかを示す `property` オプション、または通常のフィールドにするための `widget` オプションを項目に追加してください。'
     # {$name} is the property name; Don’t localize `fields`
@@ -3176,6 +3461,13 @@ config:
     seo_invalid_length: '`{$name}` プロパティの `length` オプションは、`[50, 60]` のような最小文字数と最大文字数のリストでなければなりません。'
     # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
     seo_ai_unsupported_property: '`use_ai` オプションは `{$name}` プロパティでは利用できません。`title` または `description` で使用してください。'
+    relation_field_no_collection: 参照には `collection` または `collections` オプションを定義する必要があります。
+    # Don’t localize `collection` and `collections`
+    relation_field_collection_and_collections: '`collection` と `collections` オプションは同時に使用できません。'
+    # Don’t localize `file` and `collections`
+    relation_field_file_with_collections: '`file` オプションは `collections` オプションと一緒には使用できません。代わりに `collections` の項目内で定義してください。'
+    # {$first} and {$second} are collection names, followed by a file name after a slash if any; Don’t localize `value_field` and `collection`
+    relation_field_value_collision: '`{$first}` と `{$second}` コレクションは同じ `value_field` テンプレートを使用しているため、一方のエントリーがもう一方のエントリーと取り違えられる可能性があります。テンプレートに `\{\{collection\}\}` タグまたは個別の接頭辞を追加してください。'
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: 参照されている `{$collection}` コレクションは無効であるか定義されていません。
     relation_field_invalid_collection_file: 参照されている `{$file}` ファイルは無効であるか定義されていません。
@@ -3233,10 +3525,18 @@ config:
     invalid_library_folder: デフォルトのメディアライブラリの `folders` オプションに不明なフォルダー `{$key}` が含まれています。`field`、`entry`、`file`、`collection`、`global`、またはアセットコレクション名の前に `assets:` を付けたものを指定してください。
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: '`{$prop}` オプションは Sveltia CMS ではサポートされていません。このオプションは無視されます。'
+    # {$name} is the name of a stock photo service, such as “Unsplash”. {$option} is an option path from
+    # the configuration, such as `media_libraries.stock_assets.providers[0]`
+    retired_stock_provider: 'ストックフォトプロバイダーの {$name} はサポートを終了しました。この設定は無視されます。`{$option}` から削除してください。'
     # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
     invalid_theme_option: '`{$option}` オプションに設定されている `{$value}` は使用できないため、デフォルト値が使用されます。'
+    invalid_preview_size: 'プレビューサイズ `{$name}` は無視されます。`width` と `height` には {$min} から {$max} までの整数を指定してください。'
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: '`publish_mode` の `stages` オプションは `editorial_workflow` 公開モードでのみ有効なため、`{$type}` では無視されます。'
+    # Don’t localize `external_review`, `publish_mode`, `editorial_workflow` and `draft`
+    publish_mode_external_review_ignored: '`publish_mode` の `external_review` オプションは、`draft` より後のレビューステージがある `editorial_workflow` 公開モードでのみ有効なため、無視されます。'
+    # Don’t localize `direct_publish`, `publish_mode` and `external_review`
+    publish_mode_direct_publish_ignored: '`external_review` が有効なため、`publish_mode` の `direct_publish` オプションは無視されます。'
     # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
     ai_provider_api_key_exposed: '`ai_providers` オプションの「{$provider}」プロバイダーの `apiKey` オプションにキーが含まれており、設定ファイルを読める誰もが見ることができます。このキーは使用されません。代わりに `$\{input:apiKey\}` のような入力変数を記述し、キーは AI 設定で入力してください。'
     # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
@@ -3269,6 +3569,12 @@ config:
     compute_field_self_reference: Compute フィールドの `value` オプションで `{$name}` としてフィールド自身が参照されているため、計算のたびに値が変わり、確定しません。
     # {$name} is a template tag like `fields.total`; Don’t localize `value`
     compute_field_reference_cycle: Compute フィールドの `value` オプションで参照されている `{$name}` は、直接または他のフィールドを介してこのフィールドを参照し返す Compute フィールドであるため、値が確定しません。
+    # {$widget} is a field type name, {$option} is an option name and {$tag} is a template tag
+    unsupported_template_tag: '{$widget} フィールドの `{$option}` オプションで使用されている `{$tag}` はサポートされていないため、空の値になります。'
+    # {$suggestion} is a template tag to use instead; see above for the others
+    unsupported_template_tag_suggestion: '{$widget} フィールドの `{$option}` オプションで使用されている `{$tag}` はサポートされていないため、空の値になります。代わりに `{$suggestion}` を使用してください。'
+    # {$option} is an option name and {$tag} is a template tag; Don’t localize `fields.*`
+    hidden_field_unsupported_field_tag: 'Hidden フィールドの `{$option}` オプションで使用されている `{$tag}` はサポートされていないため、空の値になります。他のフィールドを参照するには Compute フィールドを使用してください。'
     # Don’t localize `localize_format`, `true` and `de`
     localize_format_without_i18n: '`localize_format` オプションが `true` に設定されていますが、コレクションで i18n が有効になっていないため、値は英語で書き込まれます。代わりに `de` のようなロケールコードを指定してください。'
     # {$locale} is the locale code from the configuration; Don’t localize `localize_format`
@@ -3279,6 +3585,12 @@ config:
     preview_path_date_field_not_found: '`preview_path_date_field` オプションで `{$name}` という名前のフィールドが指定されていますが、その名前の DateTime フィールドが定義されていないため、プレビューリンクは表示されません。'
     # {$name} is the template tag from the configuration; Don’t localize `preview_path`
     preview_path_field_not_found: '`preview_path` オプションで `{$name}` が参照されていますが、そのフィールドはコレクションに定義されていないため、プレビューリンクは表示されません。'
+    # Don’t localize `link_path`
+    link_path_no_date_field: '`link_path` オプションで日時タグが使用されていますが、コレクションに参照可能な DateTime フィールドがないため、エントリーはリンク候補に表示されません。'
+    # {$name} is the field name from the configuration; Don’t localize `preview_path_date_field`
+    link_path_date_field_not_found: '`preview_path_date_field` オプションで `{$name}` という名前のフィールドが指定されていますが、その名前の DateTime フィールドは定義されていないため、エントリーはリンク候補に表示されません。'
+    # {$name} is the template tag from the configuration; Don’t localize `link_path`
+    link_path_field_not_found: '`link_path` オプションで `{$name}` が参照されていますが、そのフィールドはコレクションに定義されていないため、エントリーはリンク候補に表示されません。'
     # {$name} is the default identifier field name; Don’t localize `identifier_field` and `slug`
     missing_identifier_field: コレクションに新しいエントリーの名前となる `{$name}` フィールドがないため、新しいエントリーにはランダムなスラッグが付けられます。`{$name}` フィールドを追加するか、`identifier_field` または `slug` オプションを設定してください。
     # Don’t localize `slug`, `i18n`, `multiple_files`, `multiple_folders` and `multiple_root_folders`
@@ -3322,6 +3634,7 @@ config_editor:
     private_config: 設定の一部が非公開設定ファイルにあるため、ここでは設定を編集できません。
     no_file_access: このバックエンドでは設定を編集できません。
     read_only: リポジトリに変更を加える権限がないため、設定を編集できません。
+    other_branch: 設定されたブランチとは別のブランチで作業しているため、設定を編集できません。サイトが配信する設定は別のものです。
   # Finding the configuration file in the repository
   locating: リポジトリ内の設定ファイルを探しています…
   # {$url} is the URL the configuration file is served at
@@ -3395,8 +3708,23 @@ config_editor:
   fieldset_description: このフィールドセットのフィールドは、［フィールドセット］タブで定義されています。変更は、フィールドセットが参照されているすべての場所に適用されます。
   fieldset_missing: このフィールドセットは定義されていません。
   edit_fieldset: フィールドセットを編集
+  # Shown below the input for the `max_depth` option of an include of a fieldset; Don’t localize `required` and `false`
+  fieldset_max_depth_description: 'フィールドセットを入れ子にできる回数です（一番外側も数えます）。このフィールドセットを繰り返す List フィールドには `required: false` を指定してください。指定しないと、一番内側の空のリストを保存できません。'
   # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
   edit_in_field_list: この項目を編集するには、フィールドの一覧で選択してください。
+  # The `condition` option of a field, which shows it only when other fields have certain values.
+  # {$number} is the position of the rule
+  condition_rule: ルール {$number}
+  condition_combinator: ルールの結合方法
+  condition_field: フィールド
+  condition_operator: 演算子
+  condition_value: 値
+  choose_field: フィールドを選択
+  choose_value: 値を選択
+  add_rule: ルールを追加
+  delete_rule: ルールを削除
+  condition_unsupported: この条件はここでは編集できません。設定ファイルで編集してください。
+  delete_condition: 条件を削除
   # Fieldsets tab
   fieldsets: フィールドセット
   fieldsets_description: フィールドセットは、コレクションやファイル、List、Object、SEO フィールドで参照できるフィールドの集まりです。
@@ -3406,6 +3734,8 @@ config_editor:
   # {$name} is the fieldset name
   delete_fieldset_confirm: 「{$name}」を削除しますか？
   delete_used_fieldset_confirm: 「{$name}」を削除しますか？フィールドは、参照されている場所にコピーされます。
+  # {$name} is the fieldset name
+  recursive_fieldset_not_deletable: 「{$name}」はそれ自体を参照しているため、ほかの場所で参照されている間は削除できません。先にそれらの参照を削除してください。
   # Choice between a new field or variable type, and including a fieldset
   add_kind: 追加する項目
   new_field: 新規フィールド
@@ -3483,6 +3813,54 @@ viewing_editorial_workflow_without_review: 'エディトリアルワークフロ
 # Same as above, when all the content uses Preview Workflow, which has no review stages, so the
 # page only lists the drafts
 viewing_preview_workflow: '下書きページを表示しています。下書き: {$draft} 件。削除待ち: {$deletion} 件。'
+
+change_set:
+  # Button on the Workflow page to start a group of changes reviewed together, and the title of the
+  # dialog asking for its name
+  new: 新しい変更セット
+  # Label of the name field in that dialog
+  name: 変更セット名
+  create: 作成
+  creating: 変更セットを作成しています…
+  created: 変更セットの準備ができました。
+  create_failed: 変更セットを作成できませんでした。もう一度お試しください。
+  # Heading of the list of change sets on the Workflow page
+  change_sets: 変更セット
+  open: 開く
+  # Accessible name of the Open button on a change set card
+  open_named: “{$name}” を開く
+  files: |
+    .input {$count :integer}
+    .match $count
+      *   {{ {$count} 件のファイル }}
+  working_notice: 変更セット “{$name}” で作業しています。変更はまとめてレビュー・公開されます。
+  review: レビュー
+  leave: 終了
+  preview: プレビューを開く
+  publish: 公開
+  publish_title: 変更セットを公開
+  publish_message: この変更セットのすべての変更がまとめて公開されます。
+  publish_failed: 変更セットを公開できませんでした。もう一度お試しください。
+  # Warning in the dialog confirming the publishing, when the user has edits not saved yet
+  unsaved_drafts: この変更セットの未保存の下書きは公開されません。
+  # Error notification when the changes are saved but no review can be started for them
+  open_request_failed: この変更セットのレビューリクエストを作成できませんでした。変更は保存されています。ページを再読み込みして、もう一度お試しください。
+  discard_title: 変更セットを破棄
+  discard_message: この変更セットのすべての変更が失われます。この操作は元に戻せません。
+  discard_failed: 変更セットを破棄できませんでした。もう一度お試しください。
+  status_failed: ステータスを変更できませんでした。もう一度お試しください。
+  # Accessible name of the menu to move a change set to another stage
+  change_status: 変更セットのステータスを変更
+  empty: まだ変更はありません。エントリーやアセットを編集して保存すると、この変更セットに追加されます。
+  other_files: その他のファイル
+  deleted: （削除）
+  # Error notifications when publishing is refused: the set has been committed to since it was
+  # opened, or holds changes the CMS can’t show
+  publish_refused_changed: 変更セットは開いた後に変更されています。公開する前に、ページを再読み込みして最新版を確認してください。
+  publish_refused_other: この変更セットには CMS で表示できない変更が含まれているため、ここでは公開できません。開発者に確認を依頼してください。
+  # Warning on the change set screen when someone else has added changes, and the button to load them
+  changed_elsewhere: この変更セットは別の場所で変更されています。続ける前に、再読み込みして最新版を確認してください。
+  reload: 再読み込み
 
 # Workflow status names. `drafts` is the plural form used as a column heading,
 # while `draft` is the singular form used in the editor’s status button.
@@ -3597,6 +3975,14 @@ workflow:
   files_published_along: '以下のファイルもエントリーと一緒に公開されます:'
   file_new: 新規
   file_replaced: 公開中のファイルを置き換え
+  # Notice shown in the entry editor when the entry has unpublished changes that someone else saved
+  # as a draft, which the user’s own changes are added to. {$name} is the name of that person and
+  # {$time} when the draft was last saved
+  existing_draft: '{$name} さんがこのエントリーに未公開の変更を保存しています (最終保存: {$time})。保存した内容はその変更に追加されます。'
+  compare_with_published: 公開中のものと比較
+  # Publish dialogs: warning shown when the entry has unpublished changes that someone else saved.
+  # {$name} is the name of that person
+  publishes_others_changes: '{$name} さんがこのエントリーに保存した変更も一緒に公開されます。'
   # Workflow page: toast notifications shown while an entry is being published from a card, and
   # once publishing has completed
   publishing_entry: エントリーを公開しています…
@@ -3625,6 +4011,10 @@ workflow:
   fork_entry_locked: このエントリーは「{$fork}」から作成された貢献者のプルリクエストに含まれています。貢献者がメンテナーによる編集を許可していないため、ここでは閲覧のみ可能です。
   fork_not_editable: 貢献者がこのプルリクエストのメンテナーによる編集を許可していません。
   fork_entry_gone: 貢献者のプルリクエストがすでに閉じられているため、変更を保存できません。
+  # Error shown in the save error dialog when Save and Publish would also change entries or files of
+  # collections whose changes have to be reviewed on the Git service. `{$collections}` is one
+  # collection name or a list of them
+  publish_changes_reviewed_externally: この変更は「{$collections}」コレクションのエントリーやファイルも更新します。これらは {$service} でのレビューが必要なため、すぐには公開できません。代わりにエントリーをレビュー用に保存してください。
   # Error shown in the save error dialog when an entry can’t be saved for review, because a request
   # the CMS doesn’t show is already open from the branch the entry would be saved to. `{$number}` is
   # the request number, e.g. `#12` on GitHub or `!12` on GitLab. Keep the wording free of Git jargon
@@ -3720,6 +4110,8 @@ prefs:
     api_key_saved: API キーが保存されました。
     api_key_removed: API キーが削除されました。
     api_key_invalid: 入力された API キーは無効です。再度確認してお試しください。
+    model_saved: モデルを保存しました。
+    model_deleted: モデルを削除しました。
 
   # Preferences operation errors
   error:
@@ -3803,7 +4195,7 @@ prefs:
       api_keys:
         title: 無料画像素材サービス API キー
         description: <a>無料画像素材サービス</a> の API キーを管理します。
-      # API key input label, e.g., “Unsplash API Key”
+      # API key input label, e.g., “Pexels API Key”
       # {$service} is the stock photo service name
       field_label: '{$service} API キー'
       # Description with embedded links
@@ -3831,6 +4223,44 @@ prefs:
     # API key input label, e.g., “OpenAI GPT API Key”
     # {$service} is the AI service name
     field_label: '{$service} API キー'
+
+    # Section to add models of the user’s own, such as one served by Ollama on their computer
+    custom_models:
+      title: 独自のモデル
+      description: お使いのコンピューターで Ollama などから提供しているモデルを追加できます。このブラウザーにのみ保存されます。
+      add: モデルを追加
+      edit: モデルを編集
+      delete: モデルを削除
+      # {$model} is the model name
+      confirm_delete: 「{$model}」モデルを削除してもよろしいですか？ 最後のモデルの場合は、プロバイダーも削除されます。
+      # Provider step of the dialog
+      provider: プロバイダー
+      provider_description: プロバイダーを選択するか、Ollama や LLM ゲートウェイなどのカスタムエンドポイントを追加します。
+      new_provider: 新しいカスタムエンドポイント
+      next: 次へ
+      provider_name: プロバイダー名
+      api_type: API の種類
+      api_type_default: デフォルト
+      api_type_chat_completions: Chat Completions API
+      api_type_responses: Responses API
+      api_type_messages: Messages API
+      url: エンドポイント URL
+      url_placeholder: 'http://localhost:11434'
+      api_key: API キー (省略可)
+      # Model step of the dialog
+      model_id: モデル ID
+      model_name: 表示名
+      model_url: エンドポイント URL (省略可)
+      vision: 画像を受け付ける
+      thinking: 回答前に思考する
+      max_output_tokens: 最大出力トークン数
+      error:
+        missing_name: プロバイダー名を入力してください。
+        duplicate_name: この名前のプロバイダーはすでに存在します。
+        invalid_url: http:// または https:// で始まる有効な URL を入力してください。
+        missing_id: モデル ID を入力してください。
+        duplicate_id: このプロバイダーには同じ ID のモデルがすでにあります。
+        missing_url: モデルまたはプロバイダーのエンドポイント URL を入力してください。
 
   # Accessibility panel
   accessibility:
@@ -3885,6 +4315,17 @@ prefs:
         field_label: '認証ヘッダー (例: Bearer <token>) (オプション)'
         saved: 認証ヘッダーが保存されました。
         removed: 認証ヘッダーが削除されました。
+    resave:
+      title: コンテンツの再保存
+      description: フィールドの順序などの設定を変更したあと、すべてのエントリーをもう一度保存して、新しい形式を 1 つのコミットで適用します。コンテンツの内容は変わらず、Markdown のテキストはそのままです。ただし、エディターコンポーネントは現在の出力形式で書き出されます。ファイル内のコメントは、先頭のものと「comment」フィールドオプションで指定したものを除いて削除されます。
+      button_label: すべてのコンテンツを再保存
+      checking: ファイルを確認しています…
+      nothing: すべてのファイルは現在の形式になっています。
+      summary: '{$count} 件のファイルが更新されます。'
+      failed: '{$count} 件のファイルは再保存できないため、そのまま残ります。詳しくはブラウザーコンソールを確認してください。'
+      check_failed: ファイルを確認できませんでした。もう一度お試しください。
+      save_failed: コンテンツを再保存できませんでした。もう一度お試しください。
+      confirm_button: 再保存
 
 # ==============================================================================
 # Keyboard Shortcuts
@@ -3895,6 +4336,8 @@ keyboard_shortcuts_:
   view_content_library: コンテンツライブラリを表示
   view_asset_library: アセットライブラリを表示
   search: エントリーとアセットを検索
+  next_page: ページ分割されたリストの次のページへ移動
+  previous_page: ページ分割されたリストの前のページへ移動
   create_entry: 新しいエントリーを作成
   save_entry: エントリーを保存
   cancel_editing: エントリーの編集をキャンセル

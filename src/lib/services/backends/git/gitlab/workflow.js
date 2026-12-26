@@ -1,3 +1,4 @@
+import { getBaseBranch } from '$lib/services/backends/branch-selection';
 import { FETCH_BLOB_IDS_QUERY, fetchBlobNodes } from '$lib/services/backends/git/gitlab/blobs';
 import { commitChanges } from '$lib/services/backends/git/gitlab/commits';
 import { getBranchRepository } from '$lib/services/backends/git/gitlab/fork';
@@ -20,17 +21,19 @@ import {
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
 import { isDeadlineExceeded } from '$lib/services/backends/git/shared/commit-errors';
 import { assertBranchNotMoved } from '$lib/services/backends/git/shared/commits';
-import { checkPublishAllowed } from '$lib/services/backends/git/shared/fork';
+import { checkPublishAllowed } from '$lib/services/backends/git/shared/fork-requests';
 import { pollUntil, SETTLE_POLL } from '$lib/services/backends/git/shared/poll';
 import {
   assertBranchAtHead,
   commitToNewWorkflowBranch,
+  createRequestOpener,
   discardPullRequest,
   getMovedHeadMergeState,
   isSquashMergeEnabled,
   saveWorkflowBranch,
   waitForMerge,
 } from '$lib/services/backends/git/shared/workflow';
+import { fetchOpenRequests } from '$lib/services/backends/git/shared/workflow-reads';
 import { getAllStatusLabels, getStatusLabel } from '$lib/services/workflow/labels';
 import { openAuthoring } from '$lib/services/workflow/open-authoring';
 
@@ -80,7 +83,7 @@ const MERGE_REQUEST_REFRESH_POLL = SETTLE_POLL;
  * @returns {Promise<WorkflowPullRequest[]>} Merge requests.
  */
 export const fetchPullRequests = async () =>
-  openAuthoring.current ? fetchForkPullRequests() : fetchLabelledPullRequests();
+  fetchOpenRequests({ fetchLabelled: fetchLabelledPullRequests, fetchFork: fetchForkPullRequests });
 
 /**
  * Commit the given changes on a workflow branch that no merge request is known for, creating the
@@ -93,7 +96,7 @@ export const fetchPullRequests = async () =>
  */
 const commitToNewBranch = async (changes, options) => {
   const { branch = '' } = options;
-  const startBranch = repository.branch;
+  const startBranch = getBaseBranch(repository);
 
   return commitToNewWorkflowBranch({
     branch,
@@ -390,7 +393,7 @@ const fetchRefreshedMergeRequest = (pullRequest) =>
         target_project_id: targetId,
       } = item;
 
-      if (!sha || targetBranch !== repository.branch || sourceId !== targetId) {
+      if (!sha || targetBranch !== getBaseBranch(repository) || sourceId !== targetId) {
         return { item, branchHead: undefined };
       }
 
@@ -430,7 +433,7 @@ export const fetchMergeState = async (pullRequest) => {
   const { diffs = [] } = /** @type {{ diffs?: Record<string, any>[] }} */ (
     await fetchAPI(
       `/projects/${getProjectId()}/repository/compare` +
-        `?from=${encodeURIComponent(/** @type {string} */ (repository.branch))}` +
+        `?from=${encodeURIComponent(/** @type {string} */ (getBaseBranch(repository)))}` +
         `&to=${encodeURIComponent(headSHA)}&straight=false`,
     )
   );
@@ -471,7 +474,7 @@ export const fetchMergeState = async (pullRequest) => {
  */
 export const fetchUnchangedPaths = async ({ headSHA, paths }) => {
   const [base, head] = await Promise.all(
-    [/** @type {string} */ (repository.branch), headSHA].map(async (branch) => {
+    [/** @type {string} */ (getBaseBranch(repository)), headSHA].map(async (branch) => {
       const nodes = await fetchBlobNodes(paths, FETCH_BLOB_IDS_QUERY, { branch });
 
       return new Map(nodes.map((/** @type {any} */ { path, oid }) => [path, oid]));
@@ -605,6 +608,31 @@ export const discard = (pullRequest) =>
   });
 
 /**
+ * Create the branch of a change set from the head of the base branch.
+ *
+ * An Open Authoring contributor’s branch isn’t created here: GitLab can’t sync a fork, and its
+ * branches API can’t start a branch from another project, so the branch would start from a stale
+ * copy of the base branch. It’s created along with the first commit instead, and the set reads the
+ * base branch until then: see `commitChanges()`.
+ * @param {string} branch Branch name.
+ */
+export const createBranch = async (branch) => {
+  if (openAuthoring.current) {
+    return;
+  }
+
+  await fetchAPI(`/projects/${getProjectId()}/repository/branches`, {
+    method: 'POST',
+    body: { branch, ref: getBaseBranch(repository) },
+  });
+};
+
+/**
+ * Open the pull request of a change set.
+ */
+export const openRequest = createRequestOpener(createPullRequest);
+
+/**
  * GitLab’s Editorial Workflow implementation.
  * @type {import('$lib/types/private').WorkflowBackendService}
  */
@@ -619,4 +647,7 @@ export default {
   fetchUnchangedPaths,
   publish,
   discard,
+  createBranch,
+  openRequest,
+  deleteBranch,
 };

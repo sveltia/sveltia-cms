@@ -6,6 +6,7 @@ import {
   resolveLibraryOptions,
 } from '$lib/services/integrations/media-libraries/options';
 import { createRawState } from '$lib/services/utils/state.svelte';
+import { isHttpsURL } from '$lib/services/utils/url';
 
 /**
  * @import { MediaLibraryService, SelectedResource } from '$lib/types/private';
@@ -209,7 +210,7 @@ export const parseMessage = ({ origin, source, data }, frameWindow) => {
 export const getSelectedResources = (files) =>
   (Array.isArray(files) ? files : [])
     .map((file) => (isObject(file) ? file.url : undefined))
-    .filter((url) => typeof url === 'string' && URL.canParse(url) && url.startsWith('https://'))
+    .filter(isHttpsURL)
     .map((url) => ({ url }));
 
 /**

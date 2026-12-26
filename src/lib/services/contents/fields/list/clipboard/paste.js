@@ -85,6 +85,7 @@ export const conformItemToLocales = ({
       locale,
       defaultLocale: inEditorComponent ? locale : draft.defaultLocale,
       stats: index ? { dropped: 0 } : stats,
+      allowUnset: !inEditorComponent,
     };
 
     // A single value is taken from an item with another subfield name

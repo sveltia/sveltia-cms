@@ -104,6 +104,9 @@
   // The draft is compared as it is, without a copy per change: a TOML date in it isn’t proxied, so
   // it’s still the object from the configuration, which `cloneConfig()` keeps as well
   const dirty = $derived(!!ready && !equal(draft, ready.config));
+  /* v8 ignore start -- only read in the dialog asking to save, which takes a file */
+  const readyPath = $derived(ready?.file.path ?? '');
+  /* v8 ignore stop */
   const formId = $props.id();
 
   /**
@@ -165,6 +168,21 @@
     } else if (next === 'save') {
       save();
     }
+  };
+
+  /**
+   * Go back to the configuration in the file.
+   */
+  const discard = () => {
+    /* v8 ignore next 3 -- only called while a file is ready: from the Discard dialog */
+    if (!ready) {
+      return;
+    }
+
+    draft = cloneConfig(ready.config);
+    restored = false;
+    validation = undefined;
+    saveError = undefined;
   };
 
   onMount(() => {
@@ -261,11 +279,12 @@
       {_(`config_editor.${session.status}`, { values: { path: session.file.path } })}
     </Alert>
     <ConfigViewer />
-  {:else if ready}
-    {#if !ready.file.matched}
+  {:else}
+    {const { file } = $derived(session)}
+    {#if !file.matched}
       <Alert status="warning">
         {_(backend.current?.isGit ? 'config_editor.mismatch_git' : 'config_editor.mismatch_local', {
-          values: { path: ready.file.path },
+          values: { path: file.path },
         })}
       </Alert>
       {#if !mismatchConfirmed}
@@ -281,7 +300,7 @@
       {/if}
     {/if}
     {#if editable}
-      <p class="file">{_('config_editor.editing_file', { values: { path: ready.file.path } })}</p>
+      <p class="file">{_('config_editor.editing_file', { values: { path: file.path } })}</p>
       {#if saving}
         <p role="status">{_('config_editor.saving')}</p>
       {/if}
@@ -353,21 +372,14 @@
   okLabel={_('save')}
   onOk={save}
 >
-  {_('config_editor.comments_warning', { values: { path: ready?.file.path ?? '' } })}
+  {_('config_editor.comments_warning', { values: { path: readyPath } })}
 </ConfirmationDialog>
 
 <ConfirmationDialog
   bind:open={showDiscardDialog}
   title={_('discard')}
   okLabel={_('discard')}
-  onOk={() => {
-    if (ready) {
-      draft = cloneConfig(ready.config);
-      restored = false;
-      validation = undefined;
-      saveError = undefined;
-    }
-  }}
+  onOk={discard}
 >
   {_('config_editor.discard_confirm')}
 </ConfirmationDialog>

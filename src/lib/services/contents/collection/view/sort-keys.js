@@ -1,13 +1,22 @@
 import { _ } from '@sveltia/i18n';
 import { unique } from '@sveltia/utils/array';
 
+import { resolveDateTimeKeyPath } from '$lib/services/config/date-time-fields';
 import { allEntries } from '$lib/services/contents';
-import { selectedCollection } from '$lib/services/contents/collection';
 import { getOrderFieldKey } from '$lib/services/contents/collection/entries/reorder/config';
+import { isFolderOption } from '$lib/services/contents/collection/nested/folder-options';
 import { isArrayFileCollection } from '$lib/services/contents/collection/predicates';
+import { listCollection } from '$lib/services/contents/collection/view/list-collection';
 import { parseCustomSortableFields } from '$lib/services/contents/collection/view/options';
 import { SUMMARY_COLUMN_KEY } from '$lib/services/contents/collection/view/table-keys';
+import {
+  getSingleTagName,
+  isTemplateKey,
+  METADATA_TEMPLATE_TAGS,
+  normalizeViewKey,
+} from '$lib/services/contents/collection/view/template-keys';
 import { getField } from '$lib/services/contents/entry/fields';
+import { getDateTimeProperty } from '$lib/services/contents/fields/date-time/properties';
 import { storesNumber } from '$lib/services/contents/fields/number/helpers';
 import { getLocalizedOption } from '$lib/services/contents/i18n/options';
 import { isNumeric } from '$lib/services/utils/number';
@@ -83,6 +92,25 @@ export const getDefaultSortKeys = (customIdField) => {
 };
 
 /**
+ * Replace the templates that stand for a plain key in parsed sortable fields, e.g. `{{date}}` with
+ * `date`, in the keys, labels and default key alike, so they still match one another.
+ * @param {string} collectionName Collection name.
+ * @param {ParsedSortableFields} parsed Parsed sortable fields. The keys can be the configured
+ * `sortable_fields` array itself, so nothing is modified in place.
+ * @returns {ParsedSortableFields} Normalized copy.
+ */
+const normalizeSortableFields = (collectionName, { keys, labels, defaultKey, defaultOrder }) => ({
+  keys: keys.map((key) => normalizeViewKey(collectionName, key)),
+  labels:
+    labels &&
+    Object.fromEntries(
+      Object.entries(labels).map(([key, label]) => [normalizeViewKey(collectionName, key), label]),
+    ),
+  defaultKey: defaultKey && normalizeViewKey(collectionName, defaultKey),
+  defaultOrder,
+});
+
+/**
  * Get sort configuration for the given collection.
  * @param {object} args Arguments.
  * @param {InternalEntryCollection} args.collection Collection.
@@ -102,14 +130,27 @@ export const getSortConfig = ({ collection, isCommitAuthorAvailable, isCommitDat
     _i18n: { i18nEnabled, canonicalSlug },
   } = collection;
 
-  const parsed = customSortableFields
-    ? parseCustomSortableFields(customSortableFields)
-    : getDefaultSortKeys(customIdField);
+  const parsed = normalizeSortableFields(
+    collectionName,
+    customSortableFields
+      ? parseCustomSortableFields(customSortableFields)
+      : getDefaultSortKeys(customIdField),
+  );
 
-  // Copy the keys, which can be the configured `sortable_fields` array itself, before adding any
-  let keys = [...parsed.keys];
+  /**
+   * Point a key naming a DateTime field with the `fields` option to its date. The configured keys
+   * are already pointed there, unlike the default ones.
+   * @param {string} key Key.
+   * @returns {string} Key.
+   */
+  const resolveKey = (key) =>
+    resolveDateTimeKeyPath(/** @type {any} */ (collection).fields ?? [], key);
+
+  let keys = parsed.keys.map(resolveKey);
   let { defaultKey, defaultOrder } = parsed;
   const { labels } = parsed;
+
+  defaultKey &&= resolveKey(defaultKey);
 
   // Special handling for summary field: if the collection has a summary template defined, we add
   // `_summary` as a special sort key, which uses the generated summary value
@@ -124,8 +165,13 @@ export const getSortConfig = ({ collection, isCommitAuthorAvailable, isCommitDat
   // collection has such fields
   const specialKeys = i18nEnabled ? [...SPECIAL_SORT_KEYS, canonicalSlug.key] : SPECIAL_SORT_KEYS;
 
+  // A template that isn’t a plain key in disguise, e.g. `{{dirname}}`, sorts by its result
   keys = unique(keys).filter(
-    (key) => !!key && (specialKeys.includes(key) || !!getField({ collectionName, keyPath: key })),
+    (key) =>
+      !!key &&
+      (specialKeys.includes(key) ||
+        isTemplateKey(key) ||
+        !!getField({ collectionName, keyPath: key })),
   );
 
   const hasCommitAuthorKey = keys.includes('commit_author');
@@ -135,7 +181,7 @@ export const getSortConfig = ({ collection, isCommitAuthorAvailable, isCommitDat
   const isArrayFile = isArrayFileCollection(collection);
 
   if (isCommitAuthorAvailable && !isArrayFile) {
-    if (!keys.includes('author') && !hasCommitAuthorKey) {
+    if (!keys.includes(resolveKey('author')) && !hasCommitAuthorKey) {
       keys.push('commit_author');
     }
   } else if (hasCommitAuthorKey) {
@@ -143,7 +189,7 @@ export const getSortConfig = ({ collection, isCommitAuthorAvailable, isCommitDat
   }
 
   if (isCommitDateAvailable && !isArrayFile) {
-    if (!keys.includes('date') && !hasCommitDateKey) {
+    if (!keys.includes(resolveKey('date')) && !hasCommitDateKey) {
       keys.push('commit_date');
     }
   } else if (hasCommitDateKey) {
@@ -164,8 +210,16 @@ export const getSortConfig = ({ collection, isCommitAuthorAvailable, isCommitDat
       keys.unshift('_manual');
     }
 
-    defaultKey = '_manual';
-    defaultOrder = 'ascending';
+    // A default given for a folder takes precedence over the manual order
+    const hasFolderDefault =
+      isFolderOption(collection, 'sortable_fields') &&
+      !!parsed.defaultKey &&
+      keys.includes(parsed.defaultKey);
+
+    if (!hasFolderDefault) {
+      defaultKey = '_manual';
+      defaultOrder = 'ascending';
+    }
   }
 
   defaultKey = defaultKey && keys.includes(defaultKey) ? defaultKey : keys[0];
@@ -229,10 +283,25 @@ export const resolveSortFieldKey = (collection, key) => {
  * @param {object} args Arguments.
  * @param {InternalEntryCollection} args.collection Collection.
  * @param {FieldKeyPath | string} args.key Field key path or one of other entry metadata property
- * keys: `slug`, `commit_author` and `commit_date`.
+ * keys: `slug`, `commit_author` and `commit_date`. It can also be a template, e.g. `{{dirname}}`.
  * @returns {string} Label. For a nested field, it would be something like `Name – English`.
  */
 export const getSortKeyLabel = ({ collection, key }) => {
+  // This has to come first, so a template isn’t split at its dots
+  if (isTemplateKey(key)) {
+    const tagName = getSingleTagName(key);
+
+    // A single tag is labelled like the metadata or field it shows; a longer template, such as
+    // `{{dirname}}/{{filename}}`, by itself, as there is nothing to name it after
+    if (!tagName) {
+      return key;
+    }
+
+    return METADATA_TEMPLATE_TAGS.includes(tagName)
+      ? _(`table_column_keys.${tagName}`)
+      : getSortKeyLabel({ collection, key: tagName });
+  }
+
   if ([...SPECIAL_SORT_KEYS, 'name'].includes(key)) {
     return _(`sort_keys.${key}`);
   }
@@ -248,7 +317,16 @@ export const getSortKeyLabel = ({ collection, key }) => {
         const keyPath = arr.slice(0, index + 1).join('.');
         const field = getField({ collectionName: collection.name, keyPath });
 
-        return getLocalizedOption({ config: field, option: 'label' }) || _key;
+        // A date in a DateTime field with the `fields` option is labelled like the field
+        if (getDateTimeProperty(field) === 'datetime') {
+          return undefined;
+        }
+
+        // A segment after `.@`, which reads from a related entry or option, names no field here
+        return (
+          getLocalizedOption({ config: field, option: 'label' }) ||
+          (field ? _key : _key.replace(/^@/, ''))
+        );
       })
       .filter(Boolean)
       .join(' – ');
@@ -268,7 +346,7 @@ export const getSortKeyLabel = ({ collection, key }) => {
  * @type {{ readonly current: SortKey[] }}
  */
 export const sortKeys = createDerivedState(() => {
-  const collection = selectedCollection.current;
+  const collection = listCollection.current;
 
   // Disable sorting for file/singleton collection
   if (collection?._type !== 'entry') {

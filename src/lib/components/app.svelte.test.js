@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
+import { announcedSiteStatus } from '$lib/components/global/toolbar/items/site-status.svelte';
 import { appIconURLs } from '$lib/services/app/branding';
 import { missingBrowserFeatures } from '$lib/services/app/browser-support';
 import { installPrompt } from '$lib/services/app/install';
@@ -112,7 +113,8 @@ describe('App', () => {
   });
 
   test('shows the app once signed in and the data is loaded', async () => {
-    await render(App, { config });
+    const { container } = await render(App, { config });
+
     await expect.poll(() => cmsConfigLoaded.current).toBe(true);
 
     // The sign-in page selects the configured backend once its chunk is loaded, having found no
@@ -124,6 +126,15 @@ describe('App', () => {
 
     await expect.element(page.getByRole('toolbar', { name: 'Global' })).toBeVisible();
     await expect.element(page.getByRole('group', { name: 'Content Library' })).toBeInTheDocument();
+
+    // The state of the site is announced in a region of its own
+    announcedSiteStatus.current = 'Site Updated';
+    await expect
+      .poll(() =>
+        [...container.querySelectorAll('[role="status"]')].map(({ textContent }) => textContent),
+      )
+      .toContain('Site Updated');
+    announcedSiteStatus.current = '';
 
     // The document is titled after the main area, or after the overlay covering it. On the narrow
     // test viewport the collection index has no main area, so the titles are set by hand

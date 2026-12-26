@@ -1,4 +1,4 @@
-import { getValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
+import { getVisibleValueSnapshot } from '$lib/services/contents/draft/conditions';
 import { fillPermalink, getPermalinkKey } from '$lib/services/contents/entry/permalink';
 
 /**
@@ -24,14 +24,16 @@ export const setPermalink = ({ draft, locale, content, slug, path }) => {
     return;
   }
 
+  const { defaultLocale } = collection._i18n;
+
   fillPermalink({
     collection,
     fields,
     isIndexFile,
     locale,
     content,
-    // A snapshot, which is replaced rather than changed as the draft is edited
-    defaultContent: getValueMapSnapshot(draft, collection._i18n.defaultLocale),
+    // The values of fields hidden by their `condition` option aren’t saved
+    defaultContent: getVisibleValueSnapshot(draft, defaultLocale),
     slug,
     path,
   });

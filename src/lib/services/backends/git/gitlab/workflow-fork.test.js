@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { changeSet } from '$lib/services/backends/branch-selection';
 import { getWorkflowRepository } from '$lib/services/backends/git/gitlab/fork';
 import {
   createForkMergeRequest,
@@ -11,6 +12,7 @@ import {
   updateForkStatus,
 } from '$lib/services/backends/git/gitlab/workflow-fork';
 import { fetchAPI, fetchGraphQL } from '$lib/services/backends/git/shared/api';
+import { dataGeneration } from '$lib/services/backends/git/shared/head';
 import { user } from '$lib/services/user/account.svelte';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 
@@ -132,6 +134,8 @@ const createAPIError = (status) =>
 describe('GitLab Open Authoring workflow', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    changeSet.current = undefined;
+    dataGeneration.current += 1;
     forkedRepository.current = FORK;
     vi.mocked(getWorkflowRepository).mockReturnValue(FORK);
     vi.mocked(fetchAPI).mockResolvedValue({});
@@ -399,6 +403,17 @@ describe('GitLab Open Authoring workflow', () => {
         expect.stringContaining('blobs'),
         expect.objectContaining({ fullPath: 'contributor/project' }),
       );
+    });
+
+    test('reads no contents while a change set is open', async () => {
+      changeSet.current = { id: 'launch', branch: 'launch' };
+      mockForkAPI({
+        branches: [createBranch()],
+        diffs: { [`${FORK_PREFIX}posts/hello`]: [{ new_path: 'content/posts/hello.md' }] },
+      });
+
+      await expect(fetchForkPullRequests()).resolves.toHaveLength(1);
+      expect(fetchGraphQL).not.toHaveBeenCalled();
     });
 
     test('drops a branch that no longer differs from the configured branch', async () => {

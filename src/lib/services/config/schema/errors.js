@@ -1,4 +1,4 @@
-import { _, locale as appLocale } from '@sveltia/i18n';
+import { _ } from '@sveltia/i18n';
 import { isObject } from '@sveltia/utils/object';
 
 import {
@@ -7,7 +7,9 @@ import {
 } from '$lib/services/config/parser/removed';
 import { addMessage } from '$lib/services/config/parser/utils/validator';
 import { decodeSegment, resolvePointer } from '$lib/services/config/schema/pointer';
-import { getListFormatter } from '$lib/services/contents/i18n';
+import { getConditionShapeError } from '$lib/services/contents/fields/condition-shape';
+import { formatDisjunction } from '$lib/services/contents/i18n';
+import { RETIRED_STOCK_SERVICES } from '$lib/services/integrations/media-libraries/stock/retired';
 import { isNumeric } from '$lib/services/utils/number';
 
 /**
@@ -25,12 +27,17 @@ import { isNumeric } from '$lib/services/utils/number';
 const VALUE_TYPES = ['string', 'number', 'integer', 'boolean', 'array', 'object', 'null'];
 
 /**
- * Format the given items as a localized list of alternatives.
- * @param {string[]} items Items to format.
- * @returns {string} Formatted list, such as `a, b or c`.
+ * Regular expression matching a JSON pointer into a field’s `condition` option, capturing the
+ * pointer to the option. The segment before it has to lead to a field, as `condition` can also be a
+ * name, such as that of a fieldset.
  */
-const formatList = (items) =>
-  getListFormatter(appLocale.current, { type: 'disjunction' }).format(items);
+const CONDITION_PATH_REGEX =
+  /^(.*\/(?:fields\/\d+|field|fieldsets\/[^/]+\/\d+)\/condition)(?:\/|$)/;
+
+/**
+ * Regular expression matching a JSON pointer to an item of the `providers` option for stock photos.
+ */
+const STOCK_PROVIDER_PATH_REGEX = /\/providers\/\d+$/;
 
 /**
  * Format a value the configuration is expected to hold. An empty string is written as a pair of
@@ -158,7 +165,7 @@ const describeError = ({ keyword, params }, option) => {
   if (keyword === 'enum') {
     return {
       strKey: 'schema_invalid_enum',
-      values: { option, values: formatList(params.allowedValues.map(formatValue)) },
+      values: { option, values: formatDisjunction(params.allowedValues.map(formatValue)) },
     };
   }
 
@@ -176,6 +183,50 @@ const describeError = ({ keyword, params }, option) => {
 };
 
 /**
+ * Check whether a violation is within a `condition` option whose mistake the configuration parser
+ * reports with a message of its own, which names the fix better than the branches of the union the
+ * schema describes can.
+ * @param {CmsConfig} config Raw CMS configuration.
+ * @param {string} instancePath JSON pointer of the violation.
+ * @returns {boolean} Result.
+ */
+const isReportedConditionError = (config, instancePath) => {
+  const [, path] = instancePath.match(CONDITION_PATH_REGEX) ?? [];
+
+  return !!path && !!getConditionShapeError(resolvePointer(config, path))?.strKey;
+};
+
+/**
+ * Report a violation as a warning if it’s a stock photo provider the CMS no longer supports.
+ * @param {object} args Arguments.
+ * @param {CmsConfig} args.config Raw CMS configuration.
+ * @param {string} args.path JSON pointer of the violation.
+ * @param {ConfigParserCollectors} args.collectors Collectors.
+ * @returns {boolean} Whether the violation has been reported.
+ */
+const reportRetiredProvider = ({ config, path, collectors }) => {
+  const name = STOCK_PROVIDER_PATH_REGEX.test(path)
+    ? RETIRED_STOCK_SERVICES.get(resolvePointer(config, path))
+    : undefined;
+
+  if (!name) {
+    return false;
+  }
+
+  const { context, option } = locateError(config, path);
+
+  addMessage({
+    type: 'warning',
+    strKey: 'retired_stock_provider',
+    values: { name, option: formatOption(option) },
+    context,
+    collectors,
+  });
+
+  return true;
+};
+
+/**
  * Turn the validator’s output into configuration errors.
  *
  * The validator reports one error for every constraint the configuration failed, which includes the
@@ -188,6 +239,9 @@ const describeError = ({ keyword, params }, option) => {
  * ignored. It’s reported on its own, before the rest, so that it survives the grouping below: the
  * object holding it may well have another, unrelated problem deeper inside.
  *
+ * A stock photo provider the CMS no longer supports is a warning as well, so that dropping one
+ * doesn’t keep the users of a site listing it out of the CMS.
+ *
  * An option or i18n structure removed in Sveltia CMS 5.0 is left out where the configuration
  * parser reports it with an error of its own that names the replacement.
  * @param {object} args Arguments.
@@ -195,7 +249,11 @@ const describeError = ({ keyword, params }, option) => {
  * @param {SchemaValidationError[]} args.errors Validation errors.
  * @param {ConfigParserCollectors} args.collectors Collectors.
  */
-export const reportSchemaErrors = ({ config, errors, collectors }) => {
+export const reportSchemaErrors = ({ config, errors: allErrors, collectors }) => {
+  const errors = allErrors.filter(
+    ({ instancePath }) => !isReportedConditionError(config, instancePath),
+  );
+
   errors
     .filter(
       ({ keyword, instancePath, params }) =>
@@ -230,8 +288,12 @@ export const reportSchemaErrors = ({ config, errors, collectors }) => {
       return;
     }
 
-    const group = relevant.filter(({ instancePath }) => instancePath === path);
+    if (reportRetiredProvider({ config, path, collectors })) {
+      return;
+    }
+
     const { context, option } = locateError(config, path);
+    const group = relevant.filter(({ instancePath }) => instancePath === path);
     const hasAlternatives = group.some(({ keyword }) => keyword === 'anyOf');
 
     const missing = group
@@ -254,7 +316,7 @@ export const reportSchemaErrors = ({ config, errors, collectors }) => {
     if (missing.length > 1 && hasAlternatives) {
       addMessage({
         strKey: 'schema_missing_one_of',
-        values: { options: formatList([...new Set(missing)].map(formatValue)) },
+        values: { options: formatDisjunction([...new Set(missing)].map(formatValue)) },
         context,
         collectors,
       });
@@ -272,7 +334,7 @@ export const reportSchemaErrors = ({ config, errors, collectors }) => {
     if (types.length) {
       addMessage({
         strKey: 'schema_invalid_type',
-        values: { option: formatOption(option), type: formatList(types.map(formatType)) },
+        values: { option: formatOption(option), type: formatDisjunction(types.map(formatType)) },
         context,
         collectors,
       });

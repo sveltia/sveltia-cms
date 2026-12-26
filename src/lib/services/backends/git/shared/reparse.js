@@ -16,10 +16,7 @@ import { getOrCreate } from '$lib/services/utils/cache';
  */
 export const canMergeFiles = ({ collectionName, fileName }) => {
   const collection = getCollection(collectionName);
-
-  const collectionFile =
-    collection && fileName ? getCollectionFile(collection, fileName) : undefined;
-
+  const collectionFile = getCollectionFile(collection, fileName);
   const { structureMap } = (collectionFile ?? collection)?._i18n ?? {};
 
   return !!(

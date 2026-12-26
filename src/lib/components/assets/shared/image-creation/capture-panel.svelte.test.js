@@ -100,15 +100,21 @@ describe('CapturePanel', () => {
     test('takes a single photo on a double click', async () => {
       const { convertToBlob } = OffscreenCanvas.prototype;
 
-      const encode = vi
-        .spyOn(OffscreenCanvas.prototype, 'convertToBlob')
-        .mockImplementation(async function convertSlowly(options) {
+      const encode = vi.spyOn(OffscreenCanvas.prototype, 'convertToBlob').mockImplementation(
+        /**
+         * Encode after a while.
+         * @param {ImageEncodeOptions} [options] Options.
+         * @returns {Promise<Blob>} Image.
+         * @this {OffscreenCanvas}
+         */
+        async function convertSlowly(options) {
           await new Promise((resolve) => {
             setTimeout(resolve, 300);
           });
 
           return convertToBlob.call(this, options);
-        });
+        },
+      );
 
       vi.spyOn(mediaDevices, 'getUserMedia').mockResolvedValue(createMockVideoStream().stream);
       await render(CapturePanel, { source: 'camera', onCreate: vi.fn() });

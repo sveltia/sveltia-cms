@@ -1,11 +1,9 @@
 import { getIdentifierFieldName } from '$lib/services/contents/collection/identifier';
 import { updateFieldValue } from '$lib/services/contents/draft/update';
 import { RICH_TEXT_FIELD_TYPES } from '$lib/services/contents/fields';
-import {
-  getPlainText,
-  getValueWithLocaleFallback,
-} from '$lib/services/contents/fields/seo/fallback';
+import { getValueWithLocaleFallback } from '$lib/services/contents/fields/seo/fallback';
 import { isLengthRange } from '$lib/services/contents/fields/seo/length';
+import { getPlainText } from '$lib/services/utils/string';
 
 /**
  * @import {
@@ -53,7 +51,10 @@ export const getSeoGenerationSource = ({ draft, locale }) => {
   }
 
   const { fields } = draft;
-  const titleName = getIdentifierFieldName(draft.collection);
+
+  const titleName = getIdentifierFieldName(
+    /** @type {{ identifier_field?: string }} */ (draft.collection),
+  );
 
   const titleField = fields.find(
     ({ name, widget }) => name === titleName && widget !== 'hidden' && widget !== 'seo',

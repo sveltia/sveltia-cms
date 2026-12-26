@@ -1,29 +1,27 @@
 import { goBack, goto, parseLocation } from '$lib/services/app/navigation';
-import { searchMode, searchScope, searchTerms } from '$lib/services/search';
+import {
+  resetSearchOrigin,
+  searchMode,
+  searchOrigin,
+  searchScope,
+  searchTerms,
+} from '$lib/services/search';
 import {
   getSearchedLibraryPath,
   getSearchHistoryState,
   getSearchResultsPath,
   isSearchResultsPath,
 } from '$lib/services/search/navigation';
-import { getDefaultSearchScope } from '$lib/services/search/scope';
+import { getSearchOriginScope } from '$lib/services/search/scope';
 
 /**
  * @import { SearchScope } from '$lib/services/search';
  */
 
 /**
- * Path of the page the current search has started from, e.g. an asset folder or a collection, to
- * go back to once the search terms are cleared. `undefined` if the search results page has been
- * opened directly, e.g. by reloading it.
- * @type {string | undefined}
- */
-let originPath = undefined;
-
-/**
  * Update the search terms typed in the quick search bar. Navigate to the search results page if
  * any terms are given, or back to the page the search has started from if they’re cleared. A new
- * search is limited to the collection or asset folder it starts from.
+ * search covers everything, and remembers the collection or asset folder it starts from.
  * @param {string} terms New search terms.
  */
 export const updateSearchTerms = (terms) => {
@@ -37,8 +35,8 @@ export const updateSearchTerms = (terms) => {
     const mode = searchMode.current;
 
     if (!searching) {
-      originPath = path;
-      searchScope.current = getDefaultSearchScope(mode);
+      searchScope.current = {};
+      searchOrigin.current = { path, scope: getSearchOriginScope(mode) };
     }
 
     const scope = searchScope.current;
@@ -49,8 +47,8 @@ export const updateSearchTerms = (terms) => {
     });
   } else if (hadTerms && searching) {
     // Without a known origin, go to the library being searched
-    goBack(originPath ?? getSearchedLibraryPath());
-    originPath = undefined;
+    goBack(searchOrigin.current.path ?? getSearchedLibraryPath());
+    resetSearchOrigin();
   }
 };
 
@@ -87,7 +85,7 @@ export const resetSearchAfterLeaving = () => {
     return;
   }
 
-  originPath = undefined;
+  resetSearchOrigin();
 
   if (searchTerms.current) {
     searchTerms.current = '';

@@ -134,6 +134,12 @@ export class MockGitLab extends MockGitRepository {
   builds = new Map();
 
   /**
+   * The branches the CMS has created a pipeline for to trigger a deployment.
+   * @type {string[]}
+   */
+  dispatches = [];
+
+  /**
    * Whether a pipeline is running for the merge requests. Until it succeeds, a merge request can’t
    * be merged, but it can be set to be merged then; {@link finishPipeline} lets it succeed.
    */
@@ -215,16 +221,27 @@ export class MockGitLab extends MockGitRepository {
 
   /**
    * Report the builds of a commit: a deployment to an environment, like a Review App, or a commit
-   * status posted by an external CI/CD service. A later report replaces the earlier ones.
+   * status posted by an external CI/CD service. A later report replaces the earlier ones. Each
+   * build has an ID, which is generated if not given; see {@link getBuildId}.
    * @param {string} sha Commit SHA.
    * @param {object} builds Builds.
-   * @param {{ environment: string, status: string, url?: string }[]} [builds.deployments]
+   * @param {{ id?: number, environment: string, status: string, url?: string }[]}
+   * [builds.deployments]
    * Deployments, with a status like `running`, `success` or `failed`.
-   * @param {{ name: string, status: string, target_url?: string, description?: string }[]}
-   * [builds.statuses] Commit statuses, with a status like `running` or `success`.
+   * @param {{ id?: number, name: string, status: string, target_url?: string, description?: string
+   * }[]} [builds.statuses] Commit statuses, with a status like `running` or `success`.
    */
   reportBuild(sha, { deployments = [], statuses = [] }) {
-    this.builds.set(sha, { deployments, statuses });
+    this.builds.set(sha, {
+      deployments: deployments.map((item) => ({
+        id: this.getBuildId(sha, 'deployment', item.environment),
+        ...item,
+      })),
+      statuses: statuses.map((item) => ({
+        id: this.getBuildId(sha, 'status', item.name),
+        ...item,
+      })),
+    });
   }
 
   /**
@@ -812,7 +829,8 @@ export class MockGitLab extends MockGitRepository {
       return {
         json: [...this.builds]
           .flatMap(([sha, { deployments }]) =>
-            deployments.map(({ environment, status, url }) => ({
+            deployments.map(({ id, environment, status, url }) => ({
+              id,
               sha,
               status,
               environment: { name: environment, external_url: url },
@@ -875,6 +893,13 @@ export class MockGitLab extends MockGitRepository {
       }
     }
 
+    // A deployment triggered with the Publish Changes button, which creates a pipeline
+    if (method === 'POST' && pathname === `${projectPath}/pipeline`) {
+      this.dispatches.push(body?.ref);
+
+      return { status: 201, json: { id: this.dispatches.length, ref: body?.ref } };
+    }
+
     if (pathname.startsWith(`${projectPath}/merge_requests`)) {
       return this.handleMergeRequestRequest(
         method,
@@ -912,9 +937,11 @@ export class MockGitLab extends MockGitRepository {
     // The direct children of a directory at a branch or commit, a page at a time with keyset
     // pagination: subtrees first, then files, like GitLab. The token of the next page, the index of
     // its first entry here, comes in the `Link` header
-    if (method === 'GET' && resource === 'tree' && !onFork) {
+    if (method === 'GET' && resource === 'tree') {
       const ref = searchParams.get('ref') ?? this.branch;
-      const commit = this.refs.has(ref) ? this.getHead(ref) : this.getCommit(ref);
+      const refKey = onFork ? this.forkBranch(ref) : ref;
+      // Like GitLab, take a commit SHA as well as a branch name, which the fork shares
+      const commit = this.refs.has(refKey) ? this.getHead(refKey) : this.getCommit(ref);
       const dir = searchParams.get('path') ?? '';
       const prefix = dir ? `${dir}/` : '';
       const tree = commit?.tree ?? new Map();
@@ -961,6 +988,14 @@ export class MockGitLab extends MockGitRepository {
      * @returns {string} Key.
      */
     const toRef = (branch) => (onFork ? this.forkBranch(branch) : branch);
+
+    if (method === 'POST' && resource === 'branches') {
+      const { branch, ref } = body ?? {};
+
+      return this.createBranch(toRef(branch), this.getHead(toRef(ref)).oid)
+        ? { status: 201, json: { name: branch, commit: { id: this.getHead(toRef(branch)).oid } } }
+        : { status: 400, json: { message: 'Branch already exists' } };
+    }
 
     if (method === 'DELETE' && resource === 'branches') {
       return this.deleteBranch(toRef(rest.join('/')))
@@ -1148,10 +1183,8 @@ export class MockGitLab extends MockGitRepository {
     // The subdirectories of a directory at a commit, which tell whether the root directory has
     // changed, all on one page
     if (query.includes('trees(after:')) {
-      const commit = this.refs.has(variables.ref)
-        ? this.getHead(variables.ref)
-        : this.getCommit(variables.ref);
-
+      const ref = onFork ? this.forkBranch(variables.ref) : variables.ref;
+      const commit = this.refs.has(ref) ? this.getHead(ref) : this.getCommit(variables.ref);
       const prefix = variables.path ? `${variables.path}/` : '';
 
       const names = new Set(

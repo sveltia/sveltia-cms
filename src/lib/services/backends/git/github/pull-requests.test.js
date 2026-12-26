@@ -13,6 +13,7 @@ import {
   updateLabels,
 } from '$lib/services/backends/git/github/pull-requests';
 import { fetchAPI, fetchGraphQL } from '$lib/services/backends/git/shared/api';
+import { dataGeneration } from '$lib/services/backends/git/shared/head';
 import { cmsConfig } from '$lib/services/config';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 
@@ -41,6 +42,8 @@ const mockStores = ({ backend = { name: 'github' }, fork = undefined } = {}) => 
 describe('GitHub pull request helpers', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    // Forget what the tests before have read
+    dataGeneration.current += 1;
     mockStores();
     vi.mocked(fetchAPI).mockResolvedValue({});
     vi.mocked(fetchGraphQL).mockResolvedValue({});

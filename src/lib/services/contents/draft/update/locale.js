@@ -1,7 +1,11 @@
-import { toRaw } from '@sveltia/utils/object';
+import { isObject, toRaw } from '@sveltia/utils/object';
 
 import { hasTemplateTags } from '$lib/services/common/template/tags';
 import { suspendAutoDuplication } from '$lib/services/contents/draft';
+import {
+  applyDefaultValues,
+  isSameVariableType,
+} from '$lib/services/contents/draft/create/default-values';
 import { createProxy, getListItemMatcher } from '$lib/services/contents/draft/create/proxy.svelte';
 import { getRenewedUniqueValue } from '$lib/services/contents/draft/create/unique-values';
 import { getDefaultValues } from '$lib/services/contents/draft/defaults';
@@ -16,11 +20,20 @@ import {
   getAncestorKeyPaths,
   getTopLevelKey,
   hasKeyPath,
+  isArrayItemKeyPath,
 } from '$lib/services/contents/entry/key-paths';
+import { deleteSubtree, pickSubtree } from '$lib/services/contents/entry/subtree';
 import { TEXT_FIELD_TYPES } from '$lib/services/contents/fields';
+import { getDateTimeProperty } from '$lib/services/contents/fields/date-time/properties';
+import { findHiddenField } from '$lib/services/contents/fields/hidden/helpers';
 import { getDuplicateKeysFieldKeyPaths } from '$lib/services/contents/fields/key-value/duplicate-keys';
 import { getPairsFromContent, setPairs } from '$lib/services/contents/fields/key-value/pairs';
 import { getLocalizedFieldValue } from '$lib/services/contents/fields/locale';
+import {
+  isFieldLeftUnset,
+  isInUnsetObject,
+  isUnsetOptionEnabled,
+} from '$lib/services/contents/fields/unset';
 import { getInitialValue as getInitialUuidValue } from '$lib/services/contents/fields/uuid/helpers';
 import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
 import {
@@ -103,7 +116,15 @@ export const forEachTargetLocale = ({ valueStore, locale, i18n, draft, keyPath }
 
   suspendAutoDuplication(() => {
     entries.forEach(([_locale, valueMap]) => {
-      if (_locale === locale || (duplicated && matchesListItems(valueMap))) {
+      if (
+        _locale === locale ||
+        (duplicated &&
+          matchesListItems(valueMap) &&
+          !(
+            getFieldArgs &&
+            isInUnsetObject({ getFieldArgs, valueMap, locale: _locale, exceptMirrored: true })
+          ))
+      ) {
         callback(valueMap, _locale);
       }
     });
@@ -311,6 +332,31 @@ export const copyDefaultLocaleValues = ({ draft, content, targetLanguage, keyPat
 
   const getFieldArgs = getDraftFieldArgs(draft, { valueMap: newContent });
 
+  /**
+   * Check whether a value belongs to a duplicated field that the source locale leaves unset, with
+   * the `unset_optional_fields` output option, so the target locale’s default value doesn’t apply.
+   * @param {FieldKeyPath} keyPath Key path of the value.
+   * @returns {boolean} Result.
+   */
+  const followsUnsetField = (keyPath) =>
+    !!sourceLocale &&
+    keyPath.split('.').some((_part, index, parts) => {
+      const fieldKeyPath = parts.slice(0, index + 1).join('.');
+      const args = { ...getFieldArgs, keyPath: fieldKeyPath };
+      const fieldConfig = getField(args);
+
+      return (
+        !!fieldConfig &&
+        isFieldLeftUnset({
+          fieldConfig,
+          keyPath: fieldKeyPath,
+          locale: targetLanguage,
+          valueMap: sourceContent,
+        }) &&
+        isDuplicatedField({ fieldConfig, getFieldArgs: args })
+      );
+    });
+
   // Process the merged content
   Object.keys(newContent).forEach((keyPath) => {
     // Remove the value of a field that isn’t localized, or belongs to a List or Object field that
@@ -319,6 +365,12 @@ export const copyDefaultLocaleValues = ({ draft, content, targetLanguage, keyPat
       getField({ ...getFieldArgs, keyPath: getTopLevelKey(keyPath) }) &&
       !isFieldInLocale({ getFieldArgs, locale: targetLanguage, defaultLocale, keyPath })
     ) {
+      delete newContent[keyPath];
+
+      return;
+    }
+
+    if (followsUnsetField(keyPath)) {
       delete newContent[keyPath];
 
       return;
@@ -347,6 +399,8 @@ export const copyDefaultLocaleValues = ({ draft, content, targetLanguage, keyPat
     // locale’s, which is in another language
     if (
       TEXT_FIELD_TYPES.includes(fieldType) &&
+      // A time zone goes with the date, which is copied
+      getDateTimeProperty(field) !== 'timezone' &&
       isFieldTranslatable(i18n) &&
       (i18n !== 'duplicate_if_empty' || sourceLocale !== defaultLocale)
     ) {
@@ -389,7 +443,13 @@ export const copyDefaultLocaleValues = ({ draft, content, targetLanguage, keyPat
 
     // Remove `null` values for object fields if i18n is enabled and the field is enabled in the
     // source locale, otherwise the subfields will not be saved in the current locale
-    if (fieldType === 'object' && isFieldLocalized(i18n) && sourceContent[keyPath] !== null) {
+    // With the `unset_optional_fields` output option, `{}` is all an object with nothing set has
+    if (
+      fieldType === 'object' &&
+      isFieldLocalized(i18n) &&
+      sourceContent[keyPath] !== null &&
+      !(isUnsetOptionEnabled() && isObject(newContent[keyPath]))
+    ) {
       delete newContent[keyPath];
     }
   });
@@ -415,6 +475,51 @@ export const copyDefaultLocaleValues = ({ draft, content, targetLanguage, keyPat
 };
 
 /**
+ * Give the translatable Hidden fields of a locale being enabled the values the default value
+ * providers gave for it, in place of the ones copied from the default locale. The user can’t see
+ * or change them, just like a Hidden field whose default value is a template.
+ * @param {object} args Arguments.
+ * @param {EntryDraft} args.draft Entry draft.
+ * @param {InternalLocaleCode} args.locale Locale.
+ * @param {FlattenedEntryContent} args.content Content of the locale, modified in place.
+ * @returns {FlattenedEntryContent} The same content.
+ */
+const applyProvidedHiddenValues = ({ draft, locale, content }) => {
+  const provided = draft.defaultValues?.[locale] ?? {};
+  const getFieldArgs = getDraftFieldArgs(draft, { valueMap: content });
+  /** @type {Set<FieldKeyPath>} */
+  const hiddenKeyPaths = new Set();
+
+  Object.keys(provided).forEach((keyPath) => {
+    const hidden = findHiddenField({ ...getFieldArgs, keyPath });
+
+    // The items of a list are the default locale’s, which the user can have changed
+    if (
+      hidden &&
+      isFieldTranslatable(hidden.fieldConfig.i18n) &&
+      !isArrayItemKeyPath(hidden.keyPath) &&
+      // The user can have removed the object the field is in
+      getAncestorKeyPaths(hidden.keyPath).every(
+        (ancestor) => content[ancestor] !== null && hasKeyPath(content, ancestor),
+      ) &&
+      isSameVariableType({
+        getFieldArgs: { ...getFieldArgs, keyPath: hidden.keyPath },
+        defaultValues: provided,
+      })
+    ) {
+      hiddenKeyPaths.add(hidden.keyPath);
+    }
+  });
+
+  hiddenKeyPaths.forEach((hiddenKeyPath) => {
+    deleteSubtree(content, hiddenKeyPath);
+    Object.assign(content, pickSubtree(provided, hiddenKeyPath));
+  });
+
+  return content;
+};
+
+/**
  * Enable or disable the given locale’s content output for the entry draft.
  * @param {object} args Arguments.
  * @param {EntryDraft} args.draft Entry draft.
@@ -432,12 +537,27 @@ export const toggleLocale = ({ draft, locale }) => {
   if (enabled && !currentValues[locale]) {
     const newContent = getDefaultValues({ fields, locale, defaultLocale });
 
+    if (draft.defaultValues?.[locale]) {
+      applyDefaultValues({
+        content: newContent,
+        defaultValues: draft.defaultValues[locale],
+        fields,
+        locale,
+        defaultLocale,
+        getFieldArgs: getDraftFieldArgs(draft),
+      });
+    }
+
     draft.originalValues[locale] = newContent;
 
     currentValues[locale] = createProxy({
       draft,
       locale,
-      target: copyDefaultLocaleValues({ draft, content: newContent, targetLanguage: locale }),
+      target: applyProvidedHiddenValues({
+        draft,
+        locale,
+        content: copyDefaultLocaleValues({ draft, content: newContent, targetLanguage: locale }),
+      }),
     });
 
     return;

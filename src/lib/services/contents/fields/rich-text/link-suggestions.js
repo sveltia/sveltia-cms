@@ -6,7 +6,7 @@ import { getListedCollections } from '$lib/services/contents/collection/entries'
 import { getIdentifierFieldName } from '$lib/services/contents/collection/identifier';
 import { getEntryCollectionContexts } from '$lib/services/contents/entry/contexts';
 import { getEntryDisplayLocale } from '$lib/services/contents/entry/paths';
-import { getSitePath } from '$lib/services/contents/entry/site-path';
+import { getLinkPath } from '$lib/services/contents/entry/site-path';
 import { getEntrySummary, getEntrySummaryFromContent } from '$lib/services/contents/entry/summary';
 import { normalize, tokenize } from '$lib/services/search/util';
 import { getOrCreate, memoizeOnSource } from '$lib/services/utils/cache';
@@ -52,18 +52,23 @@ const PAGE_FILE_REGEX = /\.(?:md|markdown|mdx|mdoc|html?)$/i;
 export const MAX_LINK_SUGGESTIONS = 50;
 
 /**
- * Check if any collection, collection file or singleton has the `preview_path` option, which tells
- * the CMS where an entry is on the site. Without it, there are no pages to suggest.
+ * Check if any collection, collection file or singleton has the `link_path` or `preview_path`
+ * option, which tells the CMS where an entry is on the site. Without it, there are no pages to
+ * suggest.
  * @param {CmsConfig | undefined} config CMS configuration.
  * @returns {boolean} Result.
  */
 export const hasLinkablePages = (config) =>
   [
     ...getValidCollections({ collections: config?.collections ?? [], visible: true }).flatMap(
-      (collection) => ('files' in collection ? collection.files : [collection]),
+      (collection) =>
+        /** @type {object[]} */ ('files' in collection ? collection.files : [collection]),
     ),
     ...(config?.singletons ?? []),
-  ].some((item) => 'preview_path' in item && !!item.preview_path);
+  ].some(
+    (item) =>
+      ('link_path' in item && !!item.link_path) || ('preview_path' in item && !!item.preview_path),
+  );
 
 /**
  * Get the page of an entry in the given collection.
@@ -83,14 +88,16 @@ const getLinkedPage = ({ entry, collection, collectionFile, isIndexFile, locale,
   const config = collectionFile ?? /** @type {InternalEntryCollection} */ (collection);
   const { defaultLocale } = config._i18n;
 
-  const entryLocale = Object.hasOwn(entry.locales, locale)
-    ? locale
-    : getEntryDisplayLocale(entry.locales, defaultLocale);
+  const entryLocale = /** @type {InternalLocaleCode} */ (
+    Object.hasOwn(entry.locales, locale)
+      ? locale
+      : getEntryDisplayLocale(entry.locales, defaultLocale)
+  );
 
   const { slug, path, content } = entry.locales[entryLocale];
   const defaultContent = entry.locales[defaultLocale]?.content;
 
-  const url = getSitePath({
+  const url = getLinkPath({
     collection,
     collectionFile,
     locale: entryLocale,
@@ -101,9 +108,12 @@ const getLinkedPage = ({ entry, collection, collectionFile, isIndexFile, locale,
     isIndexFile,
   });
 
-  // With the `preview_path` option, the entry is a page even if its path can’t be filled
+  // With the `link_path` or `preview_path` option, the entry is a page even if its path can’t be
+  // filled
   const filePath =
-    format === 'file' && config.preview_path && PAGE_FILE_REGEX.test(path) ? path : undefined;
+    format === 'file' && (config.link_path || config.preview_path) && PAGE_FILE_REGEX.test(path)
+      ? path
+      : undefined;
 
   if (url === undefined && filePath === undefined) {
     return undefined;

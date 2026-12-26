@@ -8,6 +8,10 @@ import { cmsConfig } from '$lib/services/config';
 import ConnectionFields from './connection-fields.svelte';
 
 /**
+ * @import { GitLabFormValues } from '$lib/services/additions/gitlab-connection-form';
+ */
+
+/**
  * Configure a site on a Git host that signs in with Sveltia CMS Additions.
  * @param {string} name Backend name, e.g. `gitlab`.
  */
@@ -39,7 +43,7 @@ describe('ConnectionFields', () => {
 
     await page.getByLabelText('Editor Token', { exact: true }).fill('glpat-editor');
 
-    expect(props.values.editorToken).toBe('glpat-editor');
+    expect(/** @type {GitLabFormValues} */ (props.values).editorToken).toBe('glpat-editor');
   });
 
   test('shows Gitea’s bot account fields, and passes on replacing and disabled', async () => {

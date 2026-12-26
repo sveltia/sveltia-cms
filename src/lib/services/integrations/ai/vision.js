@@ -1,3 +1,4 @@
+import { MODEL_PREF_KEYS } from '$lib/services/integrations/ai/model-pref-keys';
 import { createModelPreference } from '$lib/services/integrations/ai/model-preference';
 
 /**
@@ -6,6 +7,5 @@ import { createModelPreference } from '$lib/services/integrations/ai/model-prefe
 export const visionModelPreference = createModelPreference({
   // eslint-disable-next-line jsdoc/require-jsdoc
   getModels: ({ models }) => models.filter(({ vision }) => vision === true),
-  serviceKey: 'defaultVisionService',
-  modelKey: 'defaultVisionModel',
+  ...MODEL_PREF_KEYS.vision,
 });

@@ -1,13 +1,16 @@
 // @vitest-environment happy-dom
 
+import { flushSync } from 'svelte';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { goto } from '$lib/services/app/navigation';
+import { branchSelection } from '$lib/services/backends/branch-selection';
 import { getCollection } from '$lib/services/contents/collection';
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
 import { backupToastState } from '$lib/services/contents/draft/backup';
 import {
   backupRevision,
+  backupStoreId,
   deleteBackup,
   getBackups,
 } from '$lib/services/contents/draft/backup/storage';
@@ -41,8 +44,9 @@ vi.mock('$lib/services/contents/collection/entries', () => ({
   getEntriesByCollection: vi.fn(() => []),
 }));
 vi.mock('$lib/services/contents/draft/backup', () => ({ backupToastState: { current: {} } }));
-vi.mock('$lib/services/contents/draft/backup/storage', () => ({
+vi.mock('$lib/services/contents/draft/backup/storage', async () => ({
   backupRevision: { current: 0 },
+  backupStoreId: (await import('$lib/services/utils/state.svelte')).createRawState('a'),
   deleteBackup: vi.fn(),
   getBackups: vi.fn(),
 }));
@@ -91,6 +95,30 @@ beforeEach(() => {
 });
 
 describe('loadStoredBackups()', () => {
+  test('forgets the backups once another user signs in', async () => {
+    vi.mocked(getBackups).mockResolvedValueOnce([createBackup('hello')]);
+    await loadStoredBackups();
+    expect(storedBackups.current).toHaveLength(1);
+
+    /** @type {any} */ (backupStoreId).current = 'b';
+    flushSync();
+    expect(storedBackups.current).toEqual([]);
+  });
+
+  test('drops what was being read for the previous user', async () => {
+    /** @type {PromiseWithResolvers<any[]>} */
+    const read = Promise.withResolvers();
+
+    vi.mocked(getBackups).mockReturnValueOnce(read.promise);
+
+    const loading = loadStoredBackups();
+
+    /** @type {any} */ (backupStoreId).current = 'c';
+    read.resolve([createBackup('hello')]);
+    await loading;
+    expect(storedBackups.current).toEqual([]);
+  });
+
   test('keeps the result of the latest read', async () => {
     const { promise, resolve } = Promise.withResolvers();
     const backup = createBackup('b');
@@ -187,6 +215,9 @@ describe('getLocalDrafts()', () => {
       path: '/collections/posts/new',
       state: { draftId: 'abc' },
     });
+    expect(getDraft(createBackup('?_draft=abc', { templateId: '' })).path).toBe(
+      '/collections/posts/new?_template=',
+    );
     expect(
       getDraft(createBackup('?_draft=abc', { currentValues: { fr: { title: 'Salut' } } })).title,
     ).toBe('Salut');
@@ -222,6 +253,16 @@ describe('getLocalDrafts()', () => {
       subPath: 'fork',
       number: 7,
     });
+  });
+
+  test('lists a new index file backed up on another branch', () => {
+    branchSelection.current = { branch: 'staging', overridden: true };
+
+    expect(getDraft(createBackup('_index?_branch=staging'))).toMatchObject({
+      title: 'Front Page',
+      state: { index: true, restoreDraft: true },
+    });
+    branchSelection.current = { branch: undefined, overridden: false };
   });
 
   test('lists a new or existing index file by its label', () => {

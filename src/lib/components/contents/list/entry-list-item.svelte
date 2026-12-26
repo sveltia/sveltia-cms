@@ -8,12 +8,12 @@
 
   import EntryListItemCells from '$lib/components/contents/list/entry-list-item-cells.svelte';
   import { goto } from '$lib/services/app/navigation';
-  import { selectedEntries } from '$lib/services/contents/collection/entries';
+  import { selectedEntries, selectedEntryIdSet } from '$lib/services/contents/collection/entries';
   import { listedEntryIndexMap } from '$lib/services/contents/collection/view';
   import { getEntryEditorPath } from '$lib/services/contents/editor/route';
   import { getEntrySummary } from '$lib/services/contents/entry/summary';
   import { toggleListItem } from '$lib/services/utils/array';
-  import { openAuthoring } from '$lib/services/workflow/open-authoring';
+  import { isContributorRestricted } from '$lib/services/workflow/write-access';
 
   /**
    * @import {
@@ -60,7 +60,10 @@
   };
 </script>
 
+<!-- The grid keeps the selected state in the DOM, so a row rendered anew, e.g. on returning to a
+page, has to be told about it -->
 <GridRow
+  selected={selectedEntryIdSet.current.has(entry.id)}
   aria-rowindex={rowIndex}
   aria-label={summary}
   onChange={(event) => {
@@ -73,13 +76,13 @@
   }}
 >
   <!-- Deleting entries is the only bulk action, and it’s not available to an Open Authoring
-  contributor, so the selection checkboxes would do nothing for them -->
+  contributor without a change set open, so the selection checkboxes would do nothing for them -->
   <EntryListItemCells
     {collection}
     {entry}
     {viewType}
     {columns}
-    showCheckbox={!openAuthoring.current}
+    showCheckbox={!isContributorRestricted()}
     showPreviewLink
     onSelect={updateSelection}
   />

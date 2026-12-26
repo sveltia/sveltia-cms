@@ -50,6 +50,19 @@ describe('Test setPermalink()', () => {
     });
   });
 
+  test('should leave out the default locale’s values of hidden fields', () => {
+    const draft = {
+      ...createDraft(),
+      fields: [{ name: 'title' }, { name: 'date', condition: { field: 'title', eq: 'Bar' } }],
+    };
+
+    setPermalink({ ...baseArgs, draft, content: {} });
+
+    expect(fillPermalink).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ defaultContent: { title: 'Foo' } }),
+    );
+  });
+
   test('should do nothing when the collection doesn’t store permalinks', () => {
     setPermalink({ ...baseArgs, draft: createDraft({ permalink_field: false }), content: {} });
 

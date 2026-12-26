@@ -7,6 +7,7 @@ import {
   defaultAssetDetails,
   getAssetDetails,
   getAssetUsedEntries,
+  getAssetUsedTemplates,
 } from '$lib/services/assets/details';
 
 import { createAssetDetailsState } from './details-state.svelte.js';
@@ -19,6 +20,7 @@ vi.mock('$lib/services/assets/details', async (importOriginal) => ({
   .../** @type {object} */ (await importOriginal()),
   getAssetDetails: vi.fn(),
   getAssetUsedEntries: vi.fn(),
+  getAssetUsedTemplates: vi.fn(() => []),
 }));
 
 const assetA = /** @type {Asset} */ (/** @type {unknown} */ ({ path: 'a.png' }));
@@ -141,7 +143,32 @@ describe('createAssetDetailsState()', () => {
       vi.mocked(getAssetUsedEntries).mockResolvedValue(entries);
       create({ withUsedEntries: true });
       await settle();
-      expect(details.current).toEqual({ ...defaultAssetDetails, usedEntries: entries });
+      expect(details.current).toEqual({
+        ...defaultAssetDetails,
+        usedEntries: entries,
+        usedTemplates: [],
+      });
+    });
+
+    test('gives the templates along with the entries, even if they can’t be read', async () => {
+      const usages = /** @type {any[]} */ ([{ template: { id: 'a' } }]);
+
+      vi.mocked(getAssetDetails).mockResolvedValue(createDetails('https://example.com/a.png'));
+      vi.mocked(getAssetUsedEntries).mockResolvedValue(entries);
+      vi.mocked(getAssetUsedTemplates).mockReturnValueOnce(usages);
+      create({ withUsedEntries: true });
+      await settle();
+      expect(details.current.usedTemplates).toEqual(usages);
+
+      vi.mocked(getAssetUsedTemplates).mockImplementationOnce(() => {
+        throw new Error('broken');
+      });
+      props.current = assetB;
+      flushSync();
+      await settle();
+      expect(details.current.usedTemplates).toBeUndefined();
+      expect(details.current.usedEntries).toEqual(entries);
+      expect(consoleError).toHaveBeenCalledWith(new Error('broken'));
     });
 
     test('stops showing the entries as being loaded when the lookup fails', async () => {

@@ -832,6 +832,122 @@ test.describe('CMS.registerPreviewStyle()', () => {
   });
 });
 
+test.describe('CMS.registerPreviewStyle() and the built-in field previews', () => {
+  test.use({
+    config: {
+      ...BASE_CONFIG,
+      collections: [
+        {
+          ...BASE_CONFIG.collections[0],
+          fields: [
+            { name: 'title', label: 'Title' },
+            {
+              name: 'author',
+              label: 'Author',
+              widget: 'object',
+              fields: [{ name: 'name', label: 'Name' }],
+            },
+            {
+              name: 'links',
+              label: 'Links',
+              widget: 'list',
+              types: [{ name: 'page', label: 'Page', fields: [{ name: 'url', label: 'URL' }] }],
+            },
+            { name: 'meta', label: 'Meta', widget: 'keyvalue' },
+          ],
+        },
+      ],
+    },
+  });
+
+  /**
+   * Open an entry with the given preview style.
+   * @param {object} args Arguments.
+   * @param {import('../fixtures/test.js').CMS} args.cms CMS.
+   * @param {Page} args.page Page.
+   * @param {string} args.css CSS code to register.
+   * @returns {Promise<import('@playwright/test').FrameLocator>} Preview frame.
+   */
+  const openStyledEntry = async ({ cms, page, css }) => {
+    await addScripts(page, {
+      after: `CMS.registerPreviewStyle(${JSON.stringify(css)}, { raw: true });`,
+    });
+    await cms.open();
+    await cms.seed({
+      'content/posts/styled.md': [
+        '---',
+        'title: Styled',
+        'author:',
+        '  name: Melvin',
+        'links:',
+        '  - type: page',
+        '    url: about',
+        'meta:',
+        '  color: red',
+        '---',
+        '',
+      ].join('\n'),
+    });
+    await cms.signIn();
+    await page.getByRole('row', { name: /Styled/ }).click();
+
+    return page.getByRole('group', { name: 'Preview Content' }).frameLocator('iframe');
+  };
+
+  test('keeps their look in the frame, in the colors of the site', async ({ cms, page }) => {
+    // The site has a light design whatever the theme of the CMS is
+    await page.emulateMedia({ colorScheme: 'dark' });
+
+    const frame = await openStyledEntry({ cms, page, css: 'body { color: rgb(0, 0, 0); }' });
+    const title = frame.locator('[data-key-path="title"]');
+    const box = frame.locator('[data-key-path="author"] .subsection');
+    const header = frame.locator('[data-key-path="links"] .header');
+    const table = frame.locator('[data-key-path="meta"] table');
+
+    await expect(title.locator('p')).toHaveCSS('font-size', '25px');
+    await expect(title.locator('p')).toHaveCSS('font-weight', '700');
+    await expect(title.locator('h4')).toHaveCSS('font-size', '13px');
+    await expect(title.locator('h4')).toHaveCSS('color', 'color(srgb 0 0 0 / 0.75)');
+    await expect(box).toHaveCSS('border-top-width', '2px');
+    await expect(box).toHaveCSS('border-top-style', 'solid');
+    await expect(box).toHaveCSS('border-top-color', 'color(srgb 0 0 0 / 0.2)');
+    await expect(box).toHaveCSS('border-top-left-radius', '4px');
+    await expect(header).toHaveCSS('font-size', '13px');
+    await expect(header).toHaveCSS('background-color', /^color\(srgb 0 0 0 \/ 0\.15/);
+    await expect(table.locator('td').first()).toHaveCSS('padding-left', '8px');
+    await expect(table.locator('td').first()).toHaveCSS('border-top-width', '1px');
+    await expect(table.locator('th').first()).toHaveCSS('font-weight', '400');
+  });
+
+  test('lets the site override them with simple rules', async ({ cms, page }) => {
+    const frame = await openStyledEntry({
+      cms,
+      page,
+      css: `
+        h4 { color: rgb(200, 0, 0); font-size: 20px; }
+        p { font-weight: 300; }
+        [data-key-path='title'] p { font-size: 40px; }
+        div { border: 5px dotted rgb(0, 0, 200); border-radius: 0; }
+        @layer site { td { padding: 20px; } }
+        th { background-color: rgb(0, 200, 0); }
+      `,
+    });
+
+    const title = frame.locator('[data-key-path="title"]');
+    const box = frame.locator('[data-key-path="author"] .subsection');
+    const table = frame.locator('[data-key-path="meta"] table');
+
+    await expect(title.locator('h4')).toHaveCSS('color', 'rgb(200, 0, 0)');
+    await expect(title.locator('h4')).toHaveCSS('font-size', '20px');
+    await expect(title.locator('p')).toHaveCSS('font-weight', '300');
+    await expect(title.locator('p')).toHaveCSS('font-size', '40px');
+    await expect(box).toHaveCSS('border-top', '5px dotted rgb(0, 0, 200)');
+    await expect(box).toHaveCSS('border-top-left-radius', '0px');
+    await expect(table.locator('td').first()).toHaveCSS('padding-left', '20px');
+    await expect(table.locator('th').first()).toHaveCSS('background-color', 'rgb(0, 200, 0)');
+  });
+});
+
 test.describe('CMS.registerPreviewStyle() with a collection or file', () => {
   test.use({
     config: {
@@ -1015,7 +1131,7 @@ test.describe('CMS.registerEventListener()', () => {
       await page.getByRole('button', { name: 'Publish Entry' }).click();
       await page
         .getByRole('alertdialog', { name: 'Publish Entry' })
-        .getByRole('button', { name: 'Publish' })
+        .getByRole('button', { name: 'Publish', exact: true })
         .click();
 
       await expect
@@ -1064,6 +1180,200 @@ test.describe('CMS.registerEventListener()', () => {
         .poll(() => page.evaluate(() => /** @type {any} */ (window).events))
         // Before the merge takes the entry off the branch, and after
         .toEqual(['preUnpublish second-post published', 'postUnpublish second-post deleted']);
+    });
+
+    test.describe('with a `prePublish` listener that changes the entry', () => {
+      const PATH = 'content/posts/second-post.md';
+      const BRANCH = 'cms/posts/second-post';
+      /** File content of the post once the listener has filled in `published`. */
+      const PUBLISHED = '---\ntitle: Second Post\npublished: On launch day\n---\n\nComing soon.\n';
+
+      /**
+       * Listeners that fill in an empty `published` field before publishing, and record the value
+       * the entry has once published.
+       */
+      const FILL_IN_PUBLISHED = `
+        window.events = [];
+        CMS.registerEventListener({
+          name: 'prePublish',
+          handler: ({ entry }) => {
+            const data = entry.get('data');
+
+            return data.get('published') ? data : data.set('published', 'On launch day');
+          },
+        });
+        CMS.registerEventListener({
+          name: 'postPublish',
+          handler: ({ entry }) => {
+            window.events.push('postPublish ' + entry.getIn(['data', 'published']));
+          },
+        });
+      `;
+
+      test.use({
+        config: {
+          ...WORKFLOW_CONFIG,
+          collections: [
+            {
+              ...WORKFLOW_CONFIG.collections[0],
+              fields: [
+                { name: 'title', label: 'Title' },
+                { name: 'published', label: 'Published', required: false },
+                { name: 'body', label: 'Body', widget: 'markdown' },
+              ],
+            },
+          ],
+        },
+      });
+
+      /**
+       * Open a pull request for a post that’s ready, then sign in and publish it from the editor.
+       * @param {object} args Arguments.
+       * @param {any} args.cms CMS fixture.
+       * @param {any} args.github GitHub mock.
+       * @param {Page} args.page Page.
+       * @param {string} [args.file] File content of the post.
+       * @returns {Promise<{ pullRequest: any, head: string }>} Pull request, and the commit its
+       * branch points at before publishing.
+       */
+      const publishReadyPost = async ({
+        cms,
+        github,
+        page,
+        file = post('Second Post', 'Coming soon.'),
+      }) => {
+        const pullRequest = openEntryPullRequest(github, {
+          slug: 'second-post',
+          files: { [PATH]: file },
+          status: 'pending_publish',
+        });
+
+        const { oid: head } = github.getHead(BRANCH);
+
+        await cms.open();
+        await page.getByRole('row', { name: /Second Post/ }).click();
+        await page.getByRole('button', { name: 'Publish Entry' }).click();
+        await page
+          .getByRole('alertdialog', { name: 'Publish Entry' })
+          .getByRole('button', { name: 'Publish', exact: true })
+          .click();
+
+        return { pullRequest, head };
+      };
+
+      test('commits the change to the branch, then merges it', async ({ cms, github, page }) => {
+        await addScripts(page, { after: FILL_IN_PUBLISHED });
+
+        const { pullRequest, head } = await publishReadyPost({ cms, github, page });
+
+        await expect.poll(() => pullRequest.state).toBe('merged');
+        expect(github.readFile(PATH)).toBe(PUBLISHED);
+        // Exactly one commit on top of the branch as it was
+        expect(github.getCommit(pullRequest.lastHead).parents).toEqual([head]);
+        await expect
+          .poll(() => page.evaluate(() => /** @type {any} */ (window).events))
+          .toEqual(['postPublish On launch day']);
+      });
+
+      test('makes no commit when the data is returned unchanged', async ({ cms, github, page }) => {
+        await addScripts(page, { after: FILL_IN_PUBLISHED });
+
+        const { pullRequest, head } = await publishReadyPost({
+          cms,
+          github,
+          page,
+          file: PUBLISHED,
+        });
+
+        await expect.poll(() => pullRequest.state).toBe('merged');
+        expect(pullRequest.lastHead).toBe(head);
+        expect(github.readFile(PATH)).toBe(PUBLISHED);
+      });
+
+      test('leaves the pull request open when the listener throws', async ({
+        cms,
+        github,
+        page,
+      }) => {
+        await addScripts(page, {
+          after: `
+            CMS.registerEventListener({
+              name: 'prePublish',
+              handler: () => {
+                throw new Error('Not today');
+              },
+            });
+          `,
+        });
+
+        const { pullRequest, head } = await publishReadyPost({ cms, github, page });
+
+        await expect(page.getByRole('alert').filter({ hasText: /Couldn’t publish/ })).toBeVisible();
+        expect(pullRequest.state).toBe('open');
+        expect(github.getHead(BRANCH).oid).toBe(head);
+        expect(github.readFile(PATH)).toBeUndefined();
+      });
+
+      test.describe('with direct publishing', () => {
+        test.use({
+          config: {
+            ...WORKFLOW_CONFIG,
+            publish_mode: { type: 'editorial_workflow', direct_publish: true },
+            collections: [
+              {
+                ...WORKFLOW_CONFIG.collections[0],
+                fields: [
+                  { name: 'title', label: 'Title' },
+                  { name: 'published', label: 'Published', required: false },
+                  { name: 'body', label: 'Body', widget: 'markdown' },
+                ],
+              },
+            ],
+          },
+        });
+
+        test('writes the change in the same commit as the save', async ({ cms, github, page }) => {
+          await addScripts(page, {
+            after: `
+              window.events = [];
+              ['preSave', 'prePublish', 'postSave', 'postPublish'].forEach((name) => {
+                CMS.registerEventListener({
+                  name,
+                  handler: ({ entry }) => {
+                    window.events.push(name);
+
+                    if (name === 'prePublish') {
+                      return entry.get('data').set('published', 'On launch day');
+                    }
+
+                    return undefined;
+                  },
+                });
+              });
+            `,
+          });
+          await cms.open();
+
+          const editor = await createPost(page, 'Second Post');
+
+          await editor.getByRole('textbox', { name: 'Body' }).click();
+          await page.keyboard.type('Coming soon.');
+
+          const commitCount = github.commits.length;
+
+          await cms.chooseMenuItem(
+            editor.getByRole('button', { name: 'More Options' }).first(),
+            page.getByRole('menuitem', { name: 'Save and Publish' }),
+          );
+
+          await expect.poll(() => github.readFile(PATH)).toBe(PUBLISHED);
+          await expect
+            .poll(() => page.evaluate(() => /** @type {any} */ (window).events))
+            .toEqual(['preSave', 'prePublish', 'postSave', 'postPublish']);
+          expect(github.commits.length).toBe(commitCount + 1);
+          expect(github.pullRequests).toEqual([]);
+        });
+      });
     });
   });
 });

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { parseLocation } from '$lib/services/app/navigation';
-import { searchMode, searchScope, searchTerms } from '$lib/services/search';
+import { searchMode, searchOrigin, searchScope, searchTerms } from '$lib/services/search';
 
 import {
   getSearchedLibraryPath,
@@ -99,6 +99,26 @@ describe('isSearchRoute', () => {
 
       expect(result).toBe(false);
       expect(searchTerms.current).toBe('previous');
+    });
+  });
+
+  describe('store updates - searchOrigin', () => {
+    it('should keep the origin of the current search, e.g. when coming back from a result', () => {
+      searchTerms.current = 'hello';
+      searchOrigin.current = { scope: { collectionName: 'posts' } };
+
+      isSearchRoute('/search/hello');
+
+      expect(searchOrigin.current.scope).toEqual({ collectionName: 'posts' });
+    });
+
+    it('should forget the origin for another search, e.g. one in the history', () => {
+      searchTerms.current = 'hello';
+      searchOrigin.current = { path: '/collections/posts', scope: { collectionName: 'posts' } };
+
+      isSearchRoute('/search/other');
+
+      expect(searchOrigin.current).toEqual({ scope: {} });
     });
   });
 

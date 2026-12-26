@@ -1,3 +1,4 @@
+import { isDraftFieldHidden } from '$lib/services/contents/draft/conditions';
 import { updateFieldValue } from '$lib/services/contents/draft/update';
 import { getFieldLocaleAccess } from '$lib/services/contents/editor/locale';
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
@@ -7,6 +8,7 @@ import {
   findNestedTextField,
   setTextFieldValue,
 } from '$lib/services/contents/fields/file/adjacent';
+import { getFlatSubFields } from '$lib/services/contents/fields/list/subfields';
 import { getValueFormat } from '$lib/services/contents/fields/rich-text';
 import { isMultiple } from '$lib/services/integrations/media-libraries/multiple';
 import { removeStockCredits } from '$lib/services/integrations/media-libraries/stock/credit';
@@ -16,8 +18,6 @@ import { removeStockCredits } from '$lib/services/integrations/media-libraries/s
  * @import {
  * Field,
  * FieldKeyPath,
- * FieldWithSubFields,
- * FieldWithTypes,
  * MarkdownField,
  * MediaField,
  * RichTextField,
@@ -37,7 +37,8 @@ import { removeStockCredits } from '$lib/services/integrations/media-libraries/s
 /**
  * Find the field a photo credit can be inserted into: the first top-level Markdown or RichText
  * field that takes multiple paragraphs and can be edited in the given locale. A field nested in a
- * List or Object field is left out, as there’s no telling which item the credit would belong to.
+ * List or Object field is left out, as there’s no telling which item the credit would belong to,
+ * and so is one hidden by its `condition` option, whose value isn’t saved.
  * @param {object} args Arguments.
  * @param {EntryDraft | null | undefined} args.draft Entry draft.
  * @param {InternalLocaleCode} args.locale Locale being edited.
@@ -72,7 +73,11 @@ export const getCreditTargetField = ({ draft, locale }) => {
         valueMap,
       });
 
-      return isShown && !isDuplicated;
+      return (
+        isShown &&
+        !isDuplicated &&
+        !isDraftFieldHidden({ draft, locale, keyPath: name, reactive: true })
+      );
     })
   );
 
@@ -223,14 +228,8 @@ const canReplaceCredits = (fields, fileFieldName) => {
  */
 const getSubFields = ({ draft, keyPath, valueMap }) => {
   const parent = getField(getDraftFieldArgs(draft, { keyPath, valueMap }));
-  const { fields } = /** @type {FieldWithSubFields} */ (parent ?? {});
-  const { types, typeKey = 'type' } = /** @type {FieldWithTypes} */ (parent ?? {});
 
-  if (fields) {
-    return fields;
-  }
-
-  return types?.find(({ name }) => name === valueMap[`${keyPath}.${typeKey}`])?.fields ?? [];
+  return (parent && getFlatSubFields(parent, valueMap, keyPath)) ?? [];
 };
 
 /**

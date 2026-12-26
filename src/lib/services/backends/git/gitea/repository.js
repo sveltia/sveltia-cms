@@ -1,4 +1,5 @@
 import { recordBranchAccess } from '$lib/services/backends/branch-access';
+import { getBaseBranch } from '$lib/services/backends/branch-selection';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
 import { fetchAPIOrUndefined } from '$lib/services/backends/git/shared/api-optional';
 import {
@@ -13,6 +14,7 @@ import {
   getRestBranchPath,
   REPOSITORY_INFO_PLACEHOLDER,
 } from '$lib/services/backends/git/shared/repository';
+import { resolveWorkingRepository } from '$lib/services/backends/git/shared/working-repository';
 import { user } from '$lib/services/user/account.svelte';
 import { getOrCreateAsync } from '$lib/services/utils/cache';
 import { isNetworkError } from '$lib/services/utils/networking';
@@ -99,7 +101,7 @@ export const fetchBranch = async () => {
   const userId = user.account?.id;
 
   const result = /** @type {Record<string, any>} */ (
-    await fetchAPI(getRestBranchPath(repository, branch))
+    await fetchAPI(getRestBranchPath(resolveWorkingRepository(repository), branch))
   );
 
   lastBranchResponse = { branch, userId, result };
@@ -222,7 +224,7 @@ export const checkRepositoryAccess = async () => {
  * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetBranch
  */
 export const checkBranchAccess = async () => {
-  const { branch } = repository;
+  const branch = getBaseBranch(repository);
   // Read the response the last commit was just fetched with, if it’s for this branch and user. It’s
   // only used once, so a later check doesn’t go by permissions fetched long ago
   const cached = lastBranchResponse;

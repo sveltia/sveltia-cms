@@ -500,7 +500,9 @@ describe('collectScanningPaths', () => {
     expect(paths).toContain('static/videos');
     // The asset metadata folder is scanned along with the asset folders
     expect(paths).toContain('.sveltia/media');
-    expect(paths.length).toBe(6);
+    // And the entry templates folder along with the entry collections
+    expect(paths).toContain('.sveltia/templates');
+    expect(paths.length).toBe(7);
   });
 
   test('should handle empty stores', () => {
@@ -575,7 +577,7 @@ describe('collectScanningPaths', () => {
     expect(paths).toContain('content/folders');
   });
 
-  test('should return empty paths when entry folder has no filePathMap and no folderPathMap (L187 binary-expr)', () => {
+  test('should add no entry paths when entry folder has no filePathMap and no folderPathMap (L187 binary-expr)', () => {
     // An entry folder with neither filePathMap nor folderPathMap exercises `folderPathMap ?? {}`.
     allEntryFolders.current = [
       /** @type {any} */ ({
@@ -588,8 +590,9 @@ describe('collectScanningPaths', () => {
 
     const paths = collectScanningPaths();
 
-    // Object.values(folderPathMap ?? {}) = Object.values({}) = [] → no paths added
-    expect(paths).toEqual([]);
+    // Object.values(folderPathMap ?? {}) = Object.values({}) = [] → no paths added, apart from the
+    // folder every entry collection can have templates in
+    expect(paths).toEqual(['.sveltia/templates']);
   });
 });
 
@@ -679,6 +682,22 @@ describe('getAllFiles', () => {
 
     expect(result).toEqual([]);
   });
+  test('finds the entry templates in their hidden folder', async () => {
+    allEntryFolders.current = [
+      /** @type {any} */ ({ collectionName: 'posts', folderPathMap: { _: 'content/posts' } }),
+    ];
+
+    const rootDirHandle = createMemoryDirectoryHandle();
+
+    await writeMemoryFile(rootDirHandle, '.sveltia/templates/posts/rfc.json', '{}');
+    await writeMemoryFile(rootDirHandle, '.sveltia/config.json', '{}');
+
+    const { getAllFiles } = await import('$lib/services/backends/fs/shared/scan');
+    const result = await getAllFiles(rootDirHandle);
+
+    expect(result.map(({ path }) => path)).toEqual(['.sveltia/templates/posts/rfc.json']);
+  });
+
   test('finds files and folders whose names are spelled in normalization form D', async () => {
     const decomposed = 'cafe\u0301';
     const composed = decomposed.normalize();

@@ -227,3 +227,12 @@ describe('revealInvalidFieldGroup()', () => {
     expect(getSelectedFieldGroup(ungrouped)).toBeUndefined();
   });
 });
+
+describe('getFieldGroupOf() for a rich text editor component', () => {
+  test('returns the group of the field holding the component', () => {
+    const draft = createDraft();
+
+    expect(getFieldGroupOf(draft, 'body:c1:image')?.name).toBe('content');
+    expect(getFieldGroupOf(draft, 'author:c1:meta.x')?.name).toBe('meta');
+  });
+});

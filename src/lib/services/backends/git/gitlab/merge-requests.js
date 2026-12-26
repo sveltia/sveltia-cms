@@ -1,3 +1,4 @@
+import { getBaseBranch } from '$lib/services/backends/branch-selection';
 import { fetchBlobs, fetchTruncatedBlobs } from '$lib/services/backends/git/gitlab/blobs';
 import {
   getBranchRepository,
@@ -12,12 +13,17 @@ import {
   repository,
 } from '$lib/services/backends/git/gitlab/repository';
 import { fetchAPI, fetchGraphQL } from '$lib/services/backends/git/shared/api';
-import { toForkPullRequest } from '$lib/services/backends/git/shared/fork';
+import { toForkPullRequest } from '$lib/services/backends/git/shared/fork-requests';
 import {
   createDraftTitleCodec,
   toCommitAuthor,
-} from '$lib/services/backends/git/shared/pull-requests';
-import { deleteRemoteBranch } from '$lib/services/backends/git/shared/workflow';
+} from '$lib/services/backends/git/shared/pull-request-helpers';
+import { deleteRemoteBranch, fetchAllListPages } from '$lib/services/backends/git/shared/workflow';
+import {
+  openReadCache,
+  skipsFileContents,
+  skipsFiles,
+} from '$lib/services/backends/git/shared/workflow-reads';
 import { splitIntoChunks } from '$lib/services/utils/array';
 import { runConcurrently } from '$lib/services/utils/scheduling';
 import {
@@ -134,7 +140,7 @@ export const parseMergeRequest = (item) => {
   // label it carries: one whose target branch was changed on GitLab after the CMS opened it, or one
   // labelled by hand. Listing it would put a card on the board that moves the label on someone
   // else’s request, and publishes the entry by merging it into that other branch
-  if (item.target_branch !== repository.branch) {
+  if (item.target_branch !== getBaseBranch(repository)) {
     return undefined;
   }
 
@@ -194,8 +200,9 @@ export const fetchMergeRequestFileList = async (mergeRequest) => {
 
   const [branchHead, diffs] = await Promise.all([
     fetchBranchHead(branch),
-    /** @type {Promise<Record<string, any>[]>} */ (
-      fetchAPI(`${getMergeRequestPath(number)}/diffs?per_page=${MAX_ITEMS.files}`)
+    fetchAllListPages(
+      `${getMergeRequestPath(number)}/diffs?per_page=${MAX_ITEMS.files}`,
+      MAX_ITEMS.files,
     ),
   ]);
 
@@ -211,7 +218,7 @@ export const fetchMergeRequestFileList = async (mergeRequest) => {
   const { diffs: comparedDiffs = [] } = /** @type {{ diffs?: Record<string, any>[] }} */ (
     await fetchAPI(
       `${projectPath}/repository/compare` +
-        `?from=${encodeURIComponent(/** @type {string} */ (repository.branch))}` +
+        `?from=${encodeURIComponent(/** @type {string} */ (getBaseBranch(repository)))}` +
         `&to=${encodeURIComponent(branchHead)}&straight=false`,
     )
   );
@@ -294,7 +301,12 @@ const fetchMergePermissions = async (mergeRequests) => {
  * @see https://docs.gitlab.com/api/graphql/reference/#repositoryblob
  */
 export const fetchMergeRequestFileContents = async (mergeRequest) => {
-  const files = mergeRequest.files.filter(({ deleted }) => !deleted);
+  const cache = openReadCache();
+
+  // A file read at the same commit before isn’t read again
+  const files = mergeRequest.files.filter(
+    (file) => !file.deleted && !cache.restoreFile(mergeRequest, file),
+  );
 
   if (!files.length) {
     return;
@@ -334,12 +346,14 @@ export const fetchMergeRequestFileContents = async (mergeRequest) => {
       // The file may have been removed from the branch in the meantime
       file.deleted = true;
     }
+
+    cache.rememberFile(mergeRequest, file);
   });
 };
 
 /**
  * Parse a merge request a contributor opened from their fork, for a maintainer to review. See
- * `toForkPullRequest` in `$lib/services/backends/git/shared/fork`.
+ * `toForkPullRequest` in `$lib/services/backends/git/shared/fork-requests`.
  * @param {Record<string, any>} item Merge request returned by the REST API.
  * @param {{ fullPath?: string, allowCollaboration?: boolean } | undefined} source Path of the fork,
  * e.g. `alice/website` or `acme/docs/website`, and whether the contributor lets the maintainers
@@ -354,7 +368,7 @@ export const parseForkMergeRequest = (item, source) => {
   // A merge request whose fork has been deleted has no branch left to read or push to
   if (
     item.source_project_id === item.target_project_id ||
-    item.target_branch !== repository.branch ||
+    item.target_branch !== getBaseBranch(repository) ||
     slash < 1
   ) {
     return undefined;
@@ -404,7 +418,7 @@ const fetchForkMergeRequests = async () => {
     await fetchAPI(
       `/projects/${getProjectId()}/merge_requests` +
         `?state=opened&order_by=updated_at&per_page=${MAX_ITEMS.mergeRequests}` +
-        `&target_branch=${encodeURIComponent(/** @type {string} */ (repository.branch))}`,
+        `&target_branch=${encodeURIComponent(/** @type {string} */ (getBaseBranch(repository)))}`,
     )
   ).filter((item) => item.source_project_id !== item.target_project_id);
 
@@ -480,10 +494,16 @@ export const fetchPullRequests = async () => {
   await Promise.all([
     // A contributor’s merge request is never merged from the CMS, so its permissions don’t matter
     fetchMergePermissions(mergeRequests.filter(({ fork }) => !fork)),
-    runConcurrently(mergeRequests, async (mergeRequest) => {
-      await fetchMergeRequestFileList(mergeRequest);
-      await fetchMergeRequestFileContents(mergeRequest);
-    }),
+    runConcurrently(
+      mergeRequests.filter((mergeRequest) => !skipsFiles(mergeRequest)),
+      async (mergeRequest) => {
+        await fetchMergeRequestFileList(mergeRequest);
+
+        if (!skipsFileContents()) {
+          await fetchMergeRequestFileContents(mergeRequest);
+        }
+      },
+    ),
   ]);
 
   return mergeRequests;
@@ -527,7 +547,7 @@ export const createPullRequest = async ({ branch, title, status, description }) 
       body: {
         title: draftTitle.format(title, isDraft),
         source_branch: branch,
-        target_branch: repository.branch,
+        target_branch: getBaseBranch(repository),
         description,
         remove_source_branch: true,
         ...(fork

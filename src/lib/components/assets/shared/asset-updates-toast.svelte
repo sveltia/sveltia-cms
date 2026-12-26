@@ -23,6 +23,12 @@
   </Alert>
 </Toast>
 
+<Toast bind:show={assetUpdatesToast.current.submitted}>
+  <Alert status="success">
+    {_('assets_submitted_for_review', { values: { count: assetUpdatesToast.current.count } })}
+  </Alert>
+</Toast>
+
 <Toast bind:show={assetUpdatesToast.current.moved}>
   <Alert status="success">
     {_('assets_moved', { values: { count: assetUpdatesToast.current.count } })}

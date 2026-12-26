@@ -598,7 +598,7 @@ test.describe('link targets', () => {
     await saveAndExpect({
       cms,
       editor,
-      body: '<p>See <a href="https://example.com/" target="_blank">Example</a></p>',
+      body: '<p>See <a href="https://example.com/" target="_blank" rel="noopener">Example</a></p>',
     });
   });
 });

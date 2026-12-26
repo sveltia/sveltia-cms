@@ -35,6 +35,16 @@ describe('removeEmptyValues()', () => {
     });
   });
 
+  test('removes the empty items of the folders of nested entries', () => {
+    /** @type {Record<string, any>} */
+    const config = {
+      collections: [{ name: 'pages', nested: { folders: [null, { path: 'news' }] } }],
+    };
+
+    removeEmptyValues(config);
+    expect(config.collections[0].nested.folders).toEqual([{ path: 'news' }]);
+  });
+
   test('removes the empty items of the fieldsets', () => {
     /** @type {Record<string, any>} */
     const config = {

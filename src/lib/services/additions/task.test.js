@@ -34,6 +34,8 @@ describe('TaskRunner', () => {
     });
     expect(runner.error).toBe('additions.error.unexpected');
 
+    expect(runner.runs).toBe(3);
+
     // A new request clears the error
     await runner.run(async () => {});
     expect(runner.error).toBe('');

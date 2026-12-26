@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { goBack, goto, parseLocation } from '$lib/services/app/navigation';
-import { searchMode, searchScope, searchTerms } from '$lib/services/search';
-import { getDefaultSearchScope } from '$lib/services/search/scope';
+import { searchMode, searchOrigin, searchScope, searchTerms } from '$lib/services/search';
+import { isSearchRoute } from '$lib/services/search/navigation';
+import { getSearchOriginScope } from '$lib/services/search/scope';
 
 import { resetSearchAfterLeaving, selectSearchScope, updateSearchTerms } from './input';
 
 vi.mock('$lib/services/search/scope', () => ({
-  getDefaultSearchScope: vi.fn(() => ({})),
+  getSearchOriginScope: vi.fn(() => ({})),
 }));
 
 vi.mock('$lib/services/app/navigation', () => ({
@@ -59,21 +60,34 @@ describe('updateSearchTerms', () => {
     });
   });
 
-  test('limits a new search to where it starts, and keeps that as the terms change', () => {
-    vi.mocked(getDefaultSearchScope).mockReturnValue({ collectionName: 'posts' });
+  test('covers everything, remembering where it starts as the terms and scope change', () => {
+    vi.mocked(getSearchOriginScope).mockReturnValue({ collectionName: 'posts' });
+    searchScope.current = { collectionName: 'pages' };
     type('/collections/posts', 'hello');
-    expect(searchScope.current).toEqual({ collectionName: 'posts' });
-    expect(goto).toHaveBeenLastCalledWith('/search/hello?collection=posts', {
-      replaceState: false,
-      state: {},
-    });
+    expect(searchScope.current).toEqual({});
+    expect(searchOrigin.current.scope).toEqual({ collectionName: 'posts' });
+    expect(goto).toHaveBeenLastCalledWith('/search/hello', { replaceState: false, state: {} });
 
-    vi.mocked(getDefaultSearchScope).mockReturnValue({});
+    // Not taken from the current selection while searching
+    vi.mocked(getSearchOriginScope).mockReturnValue({ collectionName: 'pages' });
     type('/search/hello', 'hello there');
-    expect(goto).toHaveBeenLastCalledWith('/search/hello%20there?collection=posts', {
+    selectSearchScope({ collectionName: 'pages' });
+    type('/search/hello there', 'hello');
+    expect(searchOrigin.current.scope).toEqual({ collectionName: 'posts' });
+    expect(goto).toHaveBeenLastCalledWith('/search/hello?collection=pages', {
       replaceState: true,
       state: {},
     });
+
+    type('/search/hello', '');
+    expect(searchOrigin.current.scope).toEqual({});
+  });
+
+  test('doesn’t give an origin to a search that was opened directly', () => {
+    vi.mocked(getSearchOriginScope).mockReturnValue({ collectionName: 'posts' });
+    searchTerms.current = 'hello';
+    type('/search/hello', 'hello there');
+    expect(searchOrigin.current.scope).toEqual({});
   });
 
   test('goes back to the page the search has started from when cleared', () => {
@@ -88,6 +102,13 @@ describe('updateSearchTerms', () => {
     searchTerms.current = 'photo';
     type('/search/photo', '');
     expect(goBack).toHaveBeenLastCalledWith('/assets');
+  });
+
+  test('goes to the library when clearing another search opened from the history', () => {
+    type('/collections/posts', 'hello');
+    isSearchRoute('/search/other');
+    type('/search/other', '');
+    expect(goBack).toHaveBeenCalledExactlyOnceWith('/collections');
   });
 
   test('goes back to the empty search page the search has started from on a small screen', () => {
@@ -160,6 +181,7 @@ describe('resetSearchAfterLeaving', () => {
   });
 
   test('clears the search once the results have been left, e.g. with the Back button', () => {
+    vi.mocked(getSearchOriginScope).mockReturnValue({ collectionName: 'posts' });
     type('/collections/posts', 'hello');
     expect(searchTerms.current).toBe('hello');
 
@@ -167,9 +189,14 @@ describe('resetSearchAfterLeaving', () => {
     resetSearchAfterLeaving();
     expect(searchTerms.current).toBe('hello');
 
+    visit('/collections/posts/entries/hello', '/search/hello');
+    resetSearchAfterLeaving();
+    expect(searchOrigin.current.scope).toEqual({ collectionName: 'posts' });
+
     visit('/collections/posts');
     resetSearchAfterLeaving();
     expect(searchTerms.current).toBe('');
+    expect(searchOrigin.current.scope).toEqual({});
 
     // The page the search has started from is forgotten as well
     searchTerms.current = 'hello';

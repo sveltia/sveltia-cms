@@ -6,7 +6,7 @@ import LengthMeter from './length-meter.svelte';
 /**
  * Render the meter.
  * @param {string | undefined} currentValue Field value.
- * @param {Record<string, any>} [options] Options.
+ * @param {object} [options] Options.
  * @param {any} [options.length] `length` option.
  * @param {string} [options.placeholder] Placeholder.
  * @returns {Promise<HTMLElement>} Container.

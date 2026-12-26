@@ -62,6 +62,19 @@ const isStringListSchema = (schema, definitions) => {
 };
 
 /**
+ * Check if a schema describes the `collections` option of a Relation field: a list whose items are
+ * each a collection name or an object with options.
+ * @param {Record<string, any>} schema Schema, already resolved.
+ * @returns {boolean} Result.
+ */
+const isCollectionList = ({ type, items }) =>
+  type === 'array' &&
+  !!items?.anyOf?.some(
+    (/** @type {Record<string, any>} */ item) =>
+      item.$ref === '#/definitions/RelationFieldCollection',
+  );
+
+/**
  * Check if a schema refers to a definition describing an object, which can get a form of its own.
  * @param {Record<string, any>} schema Schema.
  * @param {Record<string, any>} definitions Definitions of the JSON schema.
@@ -194,6 +207,12 @@ export const getSchemaInput = (schema, definitions) => {
 
   if (propertiesInput) {
     return propertiesInput;
+  }
+
+  // A list of collections, each a name or an object with options. Only one of names can be edited:
+  // a list with an object is left as it is
+  if (isCollectionList(resolved)) {
+    return { kind: 'strings' };
   }
 
   // A list of strings, or a choice between lists of which one takes strings, like the `options`

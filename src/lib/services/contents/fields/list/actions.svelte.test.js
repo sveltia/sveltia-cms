@@ -68,6 +68,7 @@ vi.mock('$lib/services/contents/fields/list/paste-toast', () => ({
 }));
 vi.mock('$lib/services/contents/fields/list/removed-items', () => ({
   getNestedExpanderStates: vi.fn(() => [['.0.sub#', false]]),
+  getItemFieldGroupSelections: vi.fn(() => []),
 }));
 
 /**
@@ -614,6 +615,29 @@ describe('createListActions()', () => {
       expanded: true,
       nestedExpanderStates: [['.sub#', false]],
     };
+
+    test('puts back the selected field groups', async () => {
+      const { actions, draft } = setup();
+
+      draft.fieldGroupSelections = {};
+      await actions.restoreItem({
+        ...removedItem,
+        fieldGroupSelections: [
+          ['', { '': 'b' }],
+          ['.sub', { '': 'c' }],
+        ],
+      });
+
+      expect(draft.fieldGroupSelections).toEqual({
+        'list.1': { '': 'b' },
+        'list.1.sub': { '': 'c' },
+      });
+
+      // A draft without the selections is left alone
+      delete draft.fieldGroupSelections;
+      await actions.restoreItem({ ...removedItem, fieldGroupSelections: [['', { '': 'b' }]] });
+      expect(draft.fieldGroupSelections).toBeUndefined();
+    });
 
     test('restores the item in the locales it was removed from', async () => {
       const en = [];

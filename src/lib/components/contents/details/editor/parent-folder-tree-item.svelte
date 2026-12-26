@@ -18,10 +18,11 @@
   /** @type {Props} */
   let { node, selectedPath, onSelectPath } = $props();
 
-  const { path, label, children } = $derived(node);
+  const { path, label, children, disabled = false } = $derived(node);
   const selected = $derived(selectedPath === path);
-  // Keep the branch that holds the current folder open, so it can be seen without any digging
-  const expanded = $derived(!path || selected || selectedPath.startsWith(`${path}/`));
+  // Keep the branch that holds the current folder open, so it can be seen without any digging. A
+  // folder that can’t be picked can’t be opened by clicking it either, so it’s open too
+  const expanded = $derived(!path || selected || disabled || selectedPath.startsWith(`${path}/`));
 </script>
 
 {#snippet childItems()}
@@ -34,6 +35,7 @@
   {label}
   {selected}
   {expanded}
+  {disabled}
   items={children.length ? childItems : undefined}
   onSelect={() => {
     onSelectPath(path);

@@ -1,4 +1,4 @@
-import { complete } from '$lib/services/integrations/ai/client';
+import { complete, parseJsonAnswer } from '$lib/services/integrations/ai/client';
 import { resolveLanguageNames } from '$lib/services/integrations/translators/ai-translation';
 
 /**
@@ -73,11 +73,9 @@ export const createTranslationUserPrompt = (texts) =>
  * @throws {Error} When the content cannot be parsed or the count doesn’t match.
  */
 const parseAiTranslationResponse = (content, expectedCount, serviceLabel) => {
-  let translations;
+  const translations = parseJsonAnswer(content);
 
-  try {
-    translations = JSON.parse(content);
-  } catch {
+  if (translations === undefined) {
     throw new Error(`Failed to parse JSON response from ${serviceLabel}.`);
   }
 

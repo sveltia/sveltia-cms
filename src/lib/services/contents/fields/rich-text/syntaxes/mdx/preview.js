@@ -1,5 +1,6 @@
 import { findSyntaxTokens, getLineIndents, mdxSyntax, parseLiteral } from '@sveltia/ui';
 
+import { getLineStart } from '$lib/services/contents/fields/rich-text/components/lines';
 import { VOID_ELEMENTS } from '$lib/services/contents/fields/rich-text/previews/blocks';
 import {
   convertSyntaxToMarkdown,
@@ -107,7 +108,7 @@ const replaceToken = (markdown, token) => {
   }
 
   const tag = toHTMLTag(source, token);
-  const lineStart = markdown.lastIndexOf('\n', start - 1) + 1;
+  const lineStart = getLineStart(markdown, start);
 
   const isAlone =
     !markdown.slice(lineStart, start).trim() && /^[ \t]*(?:\n|$)/.test(markdown.slice(end));

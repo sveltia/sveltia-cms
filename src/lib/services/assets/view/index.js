@@ -6,7 +6,7 @@ import { isAssetInFolder } from '$lib/services/assets';
 import { selectedAssetFolder } from '$lib/services/assets/folders';
 import {
   focusedAsset,
-  publishedAssets,
+  libraryAssets,
   selectedAssets,
   uploadingAssets,
 } from '$lib/services/assets/state';
@@ -91,7 +91,7 @@ export const getFolderLabelByCollection = ({ label, collectionName, fileName, in
     return collectionLabel;
   }
 
-  const file = collection ? getCollectionFile(collection, fileName) : undefined;
+  const file = getCollectionFile(collection, fileName);
   const fileLabel = file ? getCollectionFileLabel(file) : fileName;
 
   return `${collectionLabel} › ${fileLabel}`;
@@ -101,7 +101,7 @@ export const getFolderLabelByCollection = ({ label, collectionName, fileName, in
  * List of all the assets in the selected asset folder, including those in its subfolders.
  */
 export const selectedFolderAssets = createDerivedState(() => {
-  const { current: _allAssets } = publishedAssets;
+  const { current: _allAssets } = libraryAssets;
   const { current: _selectedAssetFolder } = selectedAssetFolder;
 
   if (_allAssets && _selectedAssetFolder && _selectedAssetFolder.internalPath !== undefined) {

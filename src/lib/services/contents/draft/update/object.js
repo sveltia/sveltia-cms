@@ -7,11 +7,13 @@ import {
   forEachTargetLocale,
 } from '$lib/services/contents/draft/update/locale';
 import { getKeysByPrefix, isKeyPathWithin } from '$lib/services/contents/entry/key-paths';
+import { keepEmptyObject } from '$lib/services/contents/fields/unset';
 
 /**
  * @import {
  * DraftValueStoreKey,
  * EntryDraft,
+ * FlattenedEntryContent,
  * InternalLocaleCode,
  * RemovedObjectValues,
  * } from '$lib/types/private';
@@ -59,10 +61,14 @@ export const addObjectFields = ({
    */
   const getSubFieldDefaults = (locales) =>
     Object.fromEntries(
-      Object.entries(getDefaultValues({ fields: subFields, ...locales })).map(([key, value]) => [
-        `${keyPath}.${key}`,
-        value,
-      ]),
+      Object.entries(
+        getDefaultValues({
+          fields: subFields,
+          ...locales,
+          // A component’s values are all written to the document
+          allowUnset: valueStoreKey === 'currentValues',
+        }),
+      ).map(([key, value]) => [`${keyPath}.${key}`, value]),
     );
 
   // A rich text editor component’s values live in the document of the locale they’re edited in, so
@@ -120,6 +126,9 @@ export const addObjectFields = ({
 
     // Disable validation
     delete valueMap[keyPath];
+
+    // Every subfield can be left unset, so keep the object with an empty one
+    keepEmptyObject(valueMap, keyPath);
   });
 };
 
@@ -202,6 +211,9 @@ export const restoreObjectFields = ({
 
       // Disable validation
       delete valueMap[keyPath];
+
+      // The object had no values, with every subfield left unset
+      keepEmptyObject(valueMap, keyPath);
     });
   });
 };

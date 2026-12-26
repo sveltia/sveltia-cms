@@ -1316,4 +1316,130 @@ describe('Relation Field Config Parser', () => {
       ]);
     });
   });
+
+  describe('`collections` option', () => {
+    const cmsConfig = {
+      collections: [
+        { name: 'posts', folder: 'content/posts', fields: [{ name: 'title' }] },
+        { name: 'pages', folder: 'content/pages', fields: [{ name: 'title' }] },
+        { name: 'data', files: [{ name: 'authors', file: 'a.yaml', fields: [{ name: 'id' }] }] },
+      ],
+    };
+
+    /**
+     * Parse a field and get the messages reported.
+     * @param {Record<string, any>} options Field options.
+     * @returns {Promise<any[]>} Messages.
+     */
+    const parse = async (options) => {
+      const { parseRelationFieldConfig } = await import('./relation.js');
+      const collectors = createCollectors();
+
+      parseRelationFieldConfig({
+        config: /** @type {any} */ ({ name: 'link', widget: 'relation', ...options }),
+        context: /** @type {any} */ ({ cmsConfig, collection: { name: 'posts' } }),
+        collectors,
+      });
+
+      expect(collectors.relationFields.size).toBe(1);
+
+      return mockAddMessage.mock.calls.map(([args]) => [args.strKey, args.values]);
+    };
+
+    it('should accept collections with their own fields and options', async () => {
+      expect(
+        await parse({
+          display_fields: ['{{title}} ({{collection}})'],
+          collections: [
+            'posts',
+            { collection: 'pages' },
+            {
+              collection: 'data',
+              file: 'authors',
+              value_field: 'x/{{id}}',
+              display_fields: ['id'],
+            },
+          ],
+        }),
+      ).toEqual([]);
+    });
+
+    it.each([
+      [{ collection: 'posts', collections: ['pages'] }, 'collection_and_collections'],
+      [{ file: 'authors', collections: ['pages'] }, 'file_with_collections'],
+      [{}, 'no_collection'],
+      [{ collections: [] }, 'no_collection'],
+      [{ collections: 'posts' }, 'no_collection'],
+    ])('should report %o', async (options, key) => {
+      expect(await parse(options)).toContainEqual([`relation_field_${key}`, undefined]);
+    });
+
+    it('should check each collection on its own', async () => {
+      expect(
+        await parse({
+          value_field: '{{collection}}/{{fields.title}}',
+          collections: ['posts', { collection: 'data', file: 'authors' }, 'missing'],
+        }),
+      ).toEqual(
+        [
+          ['relation_field_invalid_value_field', { field: 'fields.title' }],
+          ['relation_field_invalid_display_field', expect.anything()],
+          ['relation_field_invalid_search_field', expect.anything()],
+          ['relation_field_invalid_collection', { collection: 'missing' }],
+        ].filter(([name]) => name.endsWith('value_field') || name.endsWith('collection')),
+      );
+    });
+
+    it('should not take `{{collection}}` for a special tag with the `collection` option', async () => {
+      expect(await parse({ collection: 'posts', value_field: '{{collection}}' })).toEqual([
+        ['relation_field_invalid_value_field', { field: 'collection' }],
+      ]);
+    });
+
+    it('should warn about collections storing the same values', async () => {
+      expect(
+        await parse({ value_field: '{{slug}}', collections: ['posts', 'pages', 'posts'] }),
+      ).toEqual([['relation_field_value_collision', { first: 'posts', second: 'pages' }]]);
+    });
+
+    it('should tell the files of a collection apart by more than the collection name', async () => {
+      /**
+       * Get the names in the collision warnings for two files sharing a template.
+       * @param {string} template Template.
+       * @returns {Promise<any[]>} Values of the messages.
+       */
+      const getCollisions = async (template) =>
+        (
+          await parse({
+            value_field: template,
+            collections: ['authors', 'cities'].map((file) => ({ collection: 'data', file })),
+          })
+        )
+          .filter(([key]) => key === 'relation_field_value_collision')
+          .map(([, values]) => values);
+
+      expect(await getCollisions('{{collection}}/{{title}}')).toEqual([
+        { first: 'data/authors', second: 'data/cities' },
+      ]);
+
+      // The slug of a file’s entry is the file name
+      mockAddMessage.mockClear();
+      expect(await getCollisions('{{collection}}/{{slug}}/{{title}}')).toEqual([]);
+    });
+
+    it('should warn about a file and a collection storing the same values', async () => {
+      expect(
+        await parse({
+          collections: [
+            { collection: 'posts', value_field: 'title' },
+            { collection: 'data', file: 'authors', value_field: '{{title}}' },
+            { collection: 'pages', value_field: /** @type {any} */ (1) },
+          ],
+        }),
+      ).toContainEqual([
+        'relation_field_value_collision',
+        { first: 'posts', second: 'data/authors' },
+      ]);
+    });
+  });
 });

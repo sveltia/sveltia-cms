@@ -1,5 +1,10 @@
-import { hasChildKeyPaths } from '$lib/services/contents/entry/key-paths';
+import {
+  getAncestorKeyPaths,
+  hasChildKeyPaths,
+  hasObject,
+} from '$lib/services/contents/entry/key-paths';
 import { getImageField, getImageKeyPath } from '$lib/services/contents/fields/image/target';
+import { isFieldUnset, isUnsetOptionEnabled } from '$lib/services/contents/fields/unset';
 import {
   isFieldI18nDisabled,
   isFieldMirrored,
@@ -61,7 +66,14 @@ export const getAffectedLocales = (target, operation) => {
 
     // An optional field without an image
     if (operation === 'add') {
-      return content[keyPath] === null;
+      return (
+        content[keyPath] === null ||
+        // With the `unset_optional_fields` output option, the image can be left unset, but an
+        // object it’s in that has been left unset or removed isn’t added along with it
+        (isUnsetOptionEnabled() &&
+          isFieldUnset(content, keyPath) &&
+          getAncestorKeyPaths(keyPath).every((path) => hasObject(content, path)))
+      );
     }
 
     const isSameImage = content[srcKeyPath] === currentValues[locale][srcKeyPath];

@@ -1,3 +1,4 @@
+import { Map as ImmutableMap } from 'immutable';
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { FRONTMATTER_DELIMITER_MAP } from '$lib/services/contents/file/constants';
@@ -1273,6 +1274,16 @@ describe('Test parseEntryFile()', () => {
     expect(result).toEqual({ custom: 'result' });
   });
 
+  test('converts Immutable collections given by a custom parser', async () => {
+    customFileFormatRegistry.set('customFormat', {
+      parser: vi.fn(async () => ({ geo: ImmutableMap({ lat: 6 }) })),
+    });
+    getCollection.mockReturnValue({ _file: { format: 'customFormat' } });
+    getCollectionFile.mockReturnValue({ _file: { format: 'customFormat' } });
+
+    expect(await parseEntryFile({ ...entryBase, text: 'a' })).toStrictEqual({ geo: { lat: 6 } });
+  });
+
   test('tells whether a file is read with a custom parser', () => {
     customFileFormatRegistry.set('customFormat', { parser: vi.fn() });
     getCollection.mockReturnValue({ _file: { format: 'customFormat' } });
@@ -1881,6 +1892,11 @@ describe('Floats that are whole numbers', () => {
     fileStates.clear();
     _resetUnsafeIntegerSources();
     getCollection = (await import('$lib/services/contents/collection')).getCollection;
+
+    const { getCollectionFile } = await import('$lib/services/contents/collection/files');
+
+    // The files are those of an entry collection
+    vi.mocked(getCollectionFile).mockReturnValue(undefined);
   });
 
   /**

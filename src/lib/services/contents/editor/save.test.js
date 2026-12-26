@@ -9,6 +9,7 @@ import { moveChat } from '$lib/services/contents/editor/assistant/storage';
 import { awaitPendingFieldUpdates } from '$lib/services/contents/editor/pending';
 import { duplicateEntryDraft, saveEntryDraftFlow } from '$lib/services/contents/editor/save';
 import { env } from '$lib/services/user/env.svelte';
+import { getUnpublishedEntryById } from '$lib/services/workflow';
 import { publishWorkflowEntry, updateWorkflowStatus } from '$lib/services/workflow/operations';
 
 vi.mock('$lib/services/contents/draft/create/duplicate', () => ({ duplicateDraft: vi.fn() }));
@@ -16,6 +17,7 @@ vi.mock('$lib/services/contents/draft/save', () => ({ saveEntry: vi.fn() }));
 vi.mock('$lib/services/contents/draft/validate', () => ({ validateDraft: vi.fn() }));
 vi.mock('$lib/services/contents/draft/validate/reveal', () => ({
   countInvalidFields: vi.fn(() => 3),
+  getEntryErrorMessages: vi.fn(() => ['No']),
 }));
 vi.mock('$lib/services/contents/editor/assistant/storage', async (importOriginal) => ({
   .../** @type {object} */ (await importOriginal()),
@@ -23,6 +25,10 @@ vi.mock('$lib/services/contents/editor/assistant/storage', async (importOriginal
 }));
 vi.mock('$lib/services/contents/editor/pending', () => ({
   awaitPendingFieldUpdates: vi.fn(async () => {}),
+}));
+vi.mock('$lib/services/workflow', async (importOriginal) => ({
+  .../** @type {object} */ (await importOriginal()),
+  getUnpublishedEntryById: vi.fn(),
 }));
 vi.mock('$lib/services/workflow/operations', () => ({
   publishWorkflowEntry: vi.fn(),
@@ -62,7 +68,11 @@ const getArgs = (entryDraft) => ({
 
 describe('saveEntryDraftFlow()', () => {
   beforeEach(() => {
-    vi.mocked(validateDraft).mockReturnValue(/** @type {any} */ ({ valid: true }));
+    vi.mocked(validateDraft).mockResolvedValue(/** @type {any} */ ({ valid: true }));
+    // The entry just saved is in the store, still in the drafting stage
+    vi.mocked(getUnpublishedEntryById).mockReturnValue(
+      /** @type {any} */ ({ workflow: { status: 'draft' } }),
+    );
   });
 
   test('saves the draft and closes the editor', async () => {
@@ -239,11 +249,15 @@ describe('saveEntryDraftFlow()', () => {
     const args = { ...getArgs(createState()), useWorkflow: vi.fn(() => true), publish: true };
 
     vi.mocked(saveEntry).mockResolvedValue(/** @type {any} */ (savedEntry));
+    // As changed by the `prePublish` hooks
+    vi.mocked(publishWorkflowEntry).mockResolvedValue(
+      /** @type {any} */ ({ ...savedEntry, slug: 'hooked' }),
+    );
 
     // The editor is reset to the published entry, without the pull request
     expect(await saveEntryDraftFlow(args)).toMatchObject({
       type: 'saved',
-      savedEntry: { id: 'a' },
+      savedEntry: { id: 'a', slug: 'hooked' },
       statusError: undefined,
       next: 'close',
     });
@@ -263,7 +277,12 @@ describe('saveEntryDraftFlow()', () => {
 
   test('keeps the draft saved when publishing it fails', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const savedEntry = { id: 'a', workflow: { status: 'draft' } };
+
+    const savedEntry = {
+      id: 'a',
+      workflow: { status: 'draft', pullRequest: { branch: 'cms/posts/a' } },
+    };
+
     const entryDraft = createState();
 
     vi.mocked(saveEntry).mockResolvedValue(/** @type {any} */ (savedEntry));
@@ -283,9 +302,25 @@ describe('saveEntryDraftFlow()', () => {
     });
     expect(error).toHaveBeenCalled();
 
+    // A failure after the hooks have been committed resets the editor to the entry as it is now
+    const committed = { id: 'a', slug: 'hooked', workflow: { status: 'draft' } };
+
+    vi.mocked(publishWorkflowEntry).mockRejectedValueOnce(
+      Object.assign(new Error('Refused'), { committedEntry: committed }),
+    );
+    expect(
+      await saveEntryDraftFlow({
+        ...getArgs(entryDraft),
+        useWorkflow: vi.fn(() => true),
+        publish: true,
+      }),
+    ).toMatchObject({ savedEntry: committed, next: 'reset' });
+
     // Publishing goes ahead even if the editor has been closed meanwhile
-    vi.mocked(publishWorkflowEntry).mockImplementation(async () => {
+    vi.mocked(publishWorkflowEntry).mockImplementation(async (entry) => {
       entryDraft.current = /** @type {any} */ ({});
+
+      return entry;
     });
     expect(
       await saveEntryDraftFlow({
@@ -308,15 +343,59 @@ describe('saveEntryDraftFlow()', () => {
     vi.mocked(saveEntry).mockResolvedValue(/** @type {any} */ ({}));
     await saveEntryDraftFlow({ ...args, useWorkflow: vi.fn(() => true) });
     vi.mocked(saveEntry).mockResolvedValue(/** @type {any} */ ({ workflow: { status: 'draft' } }));
-    vi.mocked(validateDraft).mockReturnValue(/** @type {any} */ ({ valid: false }));
+    vi.mocked(validateDraft).mockResolvedValue(/** @type {any} */ ({ valid: false }));
     await saveEntryDraftFlow({ ...args, useWorkflow: vi.fn(() => true) });
     expect(args.askForReview).not.toHaveBeenCalled();
 
     args.askForReview.mockResolvedValue(false);
-    vi.mocked(validateDraft).mockReturnValue(/** @type {any} */ ({ valid: true }));
+    vi.mocked(validateDraft).mockResolvedValue(/** @type {any} */ ({ valid: true }));
     await saveEntryDraftFlow({ ...args, useWorkflow: vi.fn(() => true) });
     expect(args.askForReview).toHaveBeenCalled();
     expect(updateWorkflowStatus).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['has left the board', undefined],
+    ['has been moved on', { workflow: { status: 'pending_review' } }],
+  ])('doesn’t offer review once the entry %s', async (_name, current) => {
+    const args = getArgs(createState());
+
+    vi.mocked(saveEntry).mockResolvedValue(/** @type {any} */ ({ workflow: { status: 'draft' } }));
+    vi.mocked(getUnpublishedEntryById).mockReturnValue(/** @type {any} */ (current));
+    await saveEntryDraftFlow({ ...args, useWorkflow: vi.fn(() => true) });
+
+    expect(args.askForReview).not.toHaveBeenCalled();
+  });
+
+  test('doesn’t offer review if another draft has been opened while validating', async () => {
+    const entryDraft = createState();
+    const args = getArgs(entryDraft);
+
+    vi.mocked(saveEntry).mockResolvedValue(/** @type {any} */ ({ workflow: { status: 'draft' } }));
+    vi.mocked(validateDraft).mockImplementation(async () => {
+      entryDraft.current = {};
+
+      return /** @type {any} */ ({ valid: true });
+    });
+    await saveEntryDraftFlow({ ...args, useWorkflow: vi.fn(() => true) });
+
+    expect(args.askForReview).not.toHaveBeenCalled();
+    expect(updateWorkflowStatus).not.toHaveBeenCalled();
+  });
+
+  test('reports the entry as saved when validating it for review fails', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const args = getArgs(createState());
+
+    vi.mocked(saveEntry).mockResolvedValue(/** @type {any} */ ({ workflow: { status: 'draft' } }));
+    vi.mocked(validateDraft).mockRejectedValue(new Error('boom'));
+
+    expect(await saveEntryDraftFlow({ ...args, useWorkflow: vi.fn(() => true) })).toMatchObject({
+      type: 'saved',
+      statusError: undefined,
+    });
+    expect(args.askForReview).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalled();
   });
 
   test('keeps the editor open when the status change fails', async () => {
@@ -361,6 +440,7 @@ describe('saveEntryDraftFlow()', () => {
     expect(await saveEntryDraftFlow(getArgs(createState()))).toEqual({
       type: 'invalid',
       errorCount: 3,
+      entryErrorMessages: ['No'],
     });
   });
 
@@ -415,6 +495,13 @@ describe('duplicateEntryDraft()', () => {
       path: '/collections/posts/new',
       state: { draftId: 'abc' },
     });
+  });
+
+  test('keeps the default template from being applied to the duplicate', async () => {
+    vi.mocked(duplicateDraft).mockResolvedValue(/** @type {any} */ ({ id: 'abc', templateId: '' }));
+    expect((await duplicateEntryDraft(createState()))?.path).toBe(
+      '/collections/posts/new?_template=',
+    );
   });
 
   test('gives nothing when the duplicate isn’t in place', async () => {

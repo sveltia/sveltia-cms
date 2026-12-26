@@ -36,8 +36,13 @@ vi.mock('$lib/services/workflow', () => ({
 
 // Import the module once the mocks above are in place. Importing it here rather than in each test
 // keeps the first, slow load of its module graph out of the test timeout
-const { buildCustomEntryPath, createEntryPath, getKeptSubPath, keepsOriginalPath } =
-  await import('./entry-path.js');
+const {
+  buildCustomEntryPath,
+  createEntryPath,
+  getKeptSubPath,
+  getMoveDestination,
+  keepsOriginalPath,
+} = await import('./entry-path.js');
 
 describe('contents/draft/save/entry-path', () => {
   let mockFillTemplate;
@@ -1262,6 +1267,259 @@ describe('contents/draft/save/entry-path', () => {
 
       expect(createEntryPath({ draft, locale: 'fr', slug: 'histoire' })).toBe(
         'content/pages/fr/a-propos/equipe/histoire.md',
+      );
+    });
+  });
+
+  describe('createEntryPath with a `path` template in a nested collection', () => {
+    /**
+     * Create a collection of nested entries with the path editor and a `path` template.
+     * @param {string | undefined} template Normalized `path` option.
+     * @param {object} [overrides] Property overrides.
+     * @returns {any} Collection.
+     */
+    const createCollection = (template, overrides = {}) => ({
+      _type: 'entry',
+      name: 'pages',
+      folder: 'content/pages',
+      nested: {},
+      meta: { path: { index_file: 'index' } },
+      _i18n: {
+        defaultLocale: 'en',
+        structure: 'single_file',
+        i18nEnabled: false,
+        structureMap: { i18nSingleFile: true },
+        omitDefaultLocaleFromFilePath: false,
+        omitDefaultLocaleFromPreviewPath: false,
+      },
+      _file: { basePath: 'content/pages', subPath: template, extension: 'md' },
+      ...overrides,
+    });
+
+    /**
+     * Create a draft of a new entry.
+     * @param {any} collection Collection.
+     * @param {string} currentPath Chosen parent folder.
+     * @returns {any} Draft.
+     */
+    const createDraft = (collection, currentPath) => ({
+      collection,
+      isNew: true,
+      originalEntry: undefined,
+      currentValues: { en: {} },
+      originalPath: currentPath,
+      currentPath,
+      isIndexFile: false,
+    });
+
+    beforeEach(() => {
+      mockFillTemplate.mockImplementation((template, { currentSlug, dateTimeParts }) =>
+        template.replaceAll('{{year}}', dateTimeParts.year).replaceAll('{{slug}}', currentSlug),
+      );
+    });
+
+    it.each([
+      ['{{year}}-{{slug}}/index', '', 'content/pages/2020-hello/index.md'],
+      ['{{year}}-{{slug}}/index', '2077', 'content/pages/2077/2020-hello/index.md'],
+      ['{{year}}/{{year}}-{{slug}}/index', '', 'content/pages/2020/2020-hello/index.md'],
+      ['{{year}}/{{year}}-{{slug}}/index', '2020', 'content/pages/2020/2020-hello/index.md'],
+      ['{{year}}/{{slug}}/index', '2077', 'content/pages/2020/hello/index.md'],
+      ['{{year}}/{{slug}}/index', 'docs/2077', 'content/pages/docs/2020/hello/index.md'],
+    ])('should fill %s within the folder “%s”', (template, currentPath, expected) => {
+      const draft = createDraft(createCollection(template), currentPath);
+
+      expect(createEntryPath({ draft, locale: 'en', slug: 'hello' })).toBe(expected);
+    });
+
+    it('should keep a folder picked by hand as is', () => {
+      const draft = {
+        ...createDraft(createCollection('{{year}}/{{slug}}/index'), '2077'),
+        pathPicked: true,
+      };
+
+      expect(createEntryPath({ draft, locale: 'en', slug: 'hello' })).toBe(
+        'content/pages/2077/2020/hello/index.md',
+      );
+    });
+
+    it('should keep the same random values between the save and the duplicate check', () => {
+      const draft = createDraft(createCollection('{{year}}-{{slug}}/index'), 'docs');
+
+      createEntryPath({ draft, locale: 'en', slug: 'hello' });
+      buildCustomEntryPath({ draft, slug: 'hello', indexFileName: 'index', locale: 'en' });
+
+      const [[, first], [, second]] = mockFillTemplate.mock.calls;
+
+      expect(second.randomValues).toBe(first.randomValues);
+      expect(second.locale).toBe('en');
+    });
+
+    it.each([
+      ['{{slug}}/_index', '_index', 'content/pages/docs/hello/_index.md'],
+      [undefined, 'index', 'content/pages/docs/hello/index.md'],
+      ['{{year}}-{{slug}}/other', 'index', 'content/pages/docs/hello/index.md'],
+      ['{{year}}-{{slug}}', 'index', 'content/pages/docs/hello/index.md'],
+      ['index', 'index', 'content/pages/docs/hello/index.md'],
+    ])('should lay out %s with the index file %s', (template, indexFile, expected) => {
+      const collection = createCollection(template, { meta: { path: { index_file: indexFile } } });
+      const draft = createDraft(collection, 'docs');
+
+      expect(createEntryPath({ draft, locale: 'en', slug: 'hello' })).toBe(expected);
+    });
+
+    it('should not rename or relocate an existing entry that is only being moved', () => {
+      const draft = {
+        ...createDraft(createCollection('{{year}}-{{slug}}/index'), 'guides'),
+        isNew: false,
+        originalEntry: { subPath: 'docs/hello/index', locales: {} },
+        currentPath: 'guides/hello',
+      };
+
+      expect(
+        buildCustomEntryPath({
+          draft,
+          slug: 'docs/hello/index',
+          indexFileName: 'index',
+          locale: 'en',
+        }),
+      ).toBe('guides/hello/index');
+      expect(mockFillTemplate).not.toHaveBeenCalled();
+    });
+
+    describe('with localized slugs', () => {
+      /**
+       * Create a collection with localized slugs.
+       * @param {string | undefined} template Normalized `path` option.
+       * @returns {any} Collection.
+       */
+      const createLocalizedCollection = (template) =>
+        createCollection(template, {
+          slug: '{{title | localize}}',
+          _i18n: { defaultLocale: 'en', i18nEnabled: true, structureMap: {} },
+        });
+
+      /**
+       * Build the French sub path of an existing entry.
+       * @param {string | undefined} template Normalized `path` option.
+       * @param {string} slug French slug.
+       * @returns {string} Sub path.
+       */
+      const build = (template, slug) =>
+        buildCustomEntryPath({
+          draft: {
+            collection: createLocalizedCollection(template),
+            isNew: false,
+            originalEntry: { subPath: 'docs/hello/index', locales: {} },
+            currentValues: { en: {} },
+            currentPath: 'docs/hello',
+          },
+          slug,
+          indexFileName: 'index',
+          locale: 'fr',
+        });
+
+      it('should name a newly enabled locale’s folder after the template', () => {
+        expect(build('{{year}}/{{year}}-{{slug}}/index', 'bonjour')).toBe(
+          'docs/2020-bonjour/index',
+        );
+      });
+
+      it('should name the folder after the slug without a usable template', () => {
+        expect(build(undefined, 'bonjour')).toBe('docs/bonjour/index');
+      });
+
+      it('should fall back to the slug if the template’s folder comes out empty', () => {
+        mockFillTemplate.mockReturnValue('index');
+
+        expect(build('{{year}}-{{slug}}/index', 'bonjour')).toBe('docs/bonjour/index');
+      });
+
+      it('should keep an existing localized folder', () => {
+        expect(build('{{year}}-{{slug}}/index', 'docs/salut/index')).toBe('docs/salut/index');
+        expect(mockFillTemplate).not.toHaveBeenCalled();
+      });
+
+      it('should trim the browsed folder before localizing it', async () => {
+        const { getEntriesByCollection } =
+          await import('$lib/services/contents/collection/entries');
+
+        vi.mocked(getEntriesByCollection).mockReturnValueOnce([
+          { subPath: 'docs/index', locales: { fr: { slug: 'documents/index' } } },
+        ]);
+
+        const draft = createDraft(
+          createLocalizedCollection('{{year}}/{{slug}}/index'),
+          'docs/2077',
+        );
+
+        expect(
+          buildCustomEntryPath({ draft, slug: 'bonjour', indexFileName: 'index', locale: 'fr' }),
+        ).toBe('documents/2020/bonjour/index');
+      });
+
+      it('should localize a folder the template adds', async () => {
+        const { getEntriesByCollection } =
+          await import('$lib/services/contents/collection/entries');
+
+        vi.mocked(getEntriesByCollection).mockReturnValueOnce([
+          { subPath: 'docs/news/index', locales: { fr: { slug: 'docs/actualites/index' } } },
+        ]);
+
+        const draft = createDraft(createLocalizedCollection('news/{{slug}}/index'), 'docs/news');
+
+        expect(
+          buildCustomEntryPath({ draft, slug: 'bonjour', indexFileName: 'index', locale: 'fr' }),
+        ).toBe('docs/actualites/bonjour/index');
+      });
+
+      it('should fill the template for a new entry with the locale’s slug', () => {
+        const draft = createDraft(createLocalizedCollection('{{year}}-{{slug}}/index'), '');
+
+        expect(
+          buildCustomEntryPath({ draft, slug: 'bonjour', indexFileName: 'index', locale: 'fr' }),
+        ).toBe('2020-bonjour/index');
+      });
+    });
+  });
+
+  describe('getMoveDestination', () => {
+    /**
+     * Move an entry in `2077/hello` to the given folder.
+     * @param {string | undefined} template Normalized `path` option.
+     * @param {string} dirPath Picked folder.
+     * @returns {string} Folder to hold the entry’s own folder.
+     */
+    const move = (template, dirPath) =>
+      getMoveDestination({
+        draft: {
+          collection: {
+            _type: 'entry',
+            name: 'pages',
+            folder: 'content/pages',
+            nested: {},
+            meta: { path: { index_file: 'index' } },
+            _i18n: { defaultLocale: 'en' },
+            _file: { subPath: template },
+          },
+          originalEntry: { subPath: '2077/hello/index' },
+          currentValues: { en: {} },
+        },
+        dirPath,
+        ownFolderName: 'hello',
+      });
+
+    it('should return the picked folder without a usable template', () => {
+      expect(move(undefined, '')).toBe('');
+      expect(mockFillTemplate).not.toHaveBeenCalled();
+    });
+
+    it('should add the folders of the template, filled with the folder name as the slug', () => {
+      mockFillTemplate.mockReturnValue('2020/hello/index');
+
+      expect(move('{{year}}/{{slug}}/index', '')).toBe('2077');
+      expect(mockFillTemplate).toHaveBeenCalledWith(
+        '{{year}}/{{slug}}/index',
+        expect.objectContaining({ currentSlug: 'hello' }),
       );
     });
   });

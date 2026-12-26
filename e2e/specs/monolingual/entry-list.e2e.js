@@ -1,6 +1,11 @@
 import { MONOLINGUAL_CONFIG, MONOLINGUAL_FILES } from '../../fixtures/configs/monolingual.js';
 import { expect, test } from '../../fixtures/test.js';
-import { getEntryGroups, getEntryRows, selectSearchTarget } from '../../fixtures/ui.js';
+import {
+  getEntryGroups,
+  getEntryRows,
+  getSearchGroups,
+  getSearchResults,
+} from '../../fixtures/ui.js';
 
 test.use({ config: MONOLINGUAL_CONFIG });
 
@@ -74,16 +79,17 @@ test('groups the entries with a view group', async ({ cms, page }) => {
 test('finds entries across collections with the search box', async ({ page }) => {
   await page.getByRole('searchbox').fill('jane');
   await page.keyboard.press('Enter');
-  // The search starts in the collection being viewed
-  await selectSearchTarget(page, 'All Contents');
-
-  const results = page.getByRole('main').getByRole('grid', { name: 'Entries' }).getByRole('row');
-
   // The author herself, a post whose title mentions her, and a post she wrote, as the search covers
-  // the field values too
-  await expect(results).toHaveText([
-    /Authors.*Jane Doe/,
+  // the field values too. The posts come first, as the search starts from their collection
+  await expect(getSearchResults(page)).toHaveText([
     /Posts.*Talking to Jane/,
     /Posts.*First Light/,
+    /Authors.*Jane Doe/,
   ]);
+
+  const groups = getSearchGroups(page);
+
+  await expect(groups).toHaveCount(2);
+  await expect(groups.nth(0)).toHaveAccessibleName(/Posts.*Collection/);
+  await expect(groups.nth(1)).toHaveAccessibleName('Other Collections');
 });

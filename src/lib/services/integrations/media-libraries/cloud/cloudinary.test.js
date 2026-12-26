@@ -11,6 +11,7 @@ import cloudinaryService, {
   getWidgetConfig,
   isAssetURL,
   isEnabled,
+  isExpectedSource,
   optionCacheMap,
   parseMessage,
 } from './cloudinary';
@@ -388,6 +389,90 @@ describe('integrations/media-libraries/cloud/cloudinary', () => {
           fieldConfig,
         ),
       ).toEqual([{ url: 'https://res.cloudinary.com/demo/b.png' }]);
+    });
+  });
+
+  describe('getSelectedResources with unexpected data', () => {
+    beforeEach(() => {
+      optionCacheMap.clear();
+    });
+
+    const valid = { public_id: 'a', secure_url: 'https://res.cloudinary.com/demo/a.png' };
+
+    it('returns nothing unless the assets are a list', () => {
+      expect(getSelectedResources(undefined)).toEqual([]);
+      expect(getSelectedResources(null)).toEqual([]);
+      expect(getSelectedResources('https://example.com/a.png')).toEqual([]);
+      expect(getSelectedResources({ 0: valid })).toEqual([]);
+      expect(getSelectedResources([null, 42, 'a', []])).toEqual([]);
+    });
+
+    it('leaves out assets without an HTTPS URL', () => {
+      const urls = [
+        // eslint-disable-next-line no-script-url
+        'javascript:alert(1)',
+        'http://res.cloudinary.com/demo/a.png',
+        'data:text/html,x',
+        'https://',
+        '/a.png',
+        ['https://res.cloudinary.com/demo/a.png'],
+        undefined,
+      ];
+
+      expect(getSelectedResources(urls.map((url) => ({ secure_url: url })))).toEqual([]);
+      expect(
+        getSelectedResources([
+          // eslint-disable-next-line no-script-url
+          { ...valid, derived: [{ secure_url: 'javascript:alert(1)' }] },
+          { ...valid, derived: [{ secure_url: 42 }] },
+          valid,
+        ]),
+      ).toEqual([{ url: valid.secure_url }]);
+    });
+
+    it('leaves out assets without a valid public ID if the file name is output', () => {
+      const fieldConfig = /** @type {any} */ ({
+        name: 'image',
+        widget: 'image',
+        media_libraries: { cloudinary: { output_filename_only: true } },
+      });
+
+      expect(
+        getSelectedResources(
+          [{}, { public_id: '' }, { public_id: 42 }, { public_id: 'a', format: {} }, valid],
+          fieldConfig,
+        ),
+      ).toEqual([{ url: 'a' }]);
+    });
+  });
+
+  describe('isExpectedSource', () => {
+    const frameWindow = /** @type {Window} */ (/** @type {unknown} */ ({}));
+    const otherWindow = /** @type {Window} */ (/** @type {unknown} */ ({}));
+    /**
+     * Create a message event.
+     * @param {any} source Sender.
+     * @returns {MessageEvent} Event.
+     */
+    const createEvent = (source) => /** @type {MessageEvent} */ ({ source });
+
+    it('accepts any message from the widget frame', () => {
+      ['login', 'ML_WIDGET_INSERT_DATA', 'ML_WIDGET_HIDE'].forEach((type) => {
+        expect(isExpectedSource(createEvent(frameWindow), type, frameWindow)).toBe(true);
+      });
+    });
+
+    it('rejects a message that inserts files or hides the widget from another window', () => {
+      ['ML_WIDGET_INSERT_DATA', 'ML_WIDGET_HIDE'].forEach((type) => {
+        expect(isExpectedSource(createEvent(otherWindow), type, frameWindow)).toBe(false);
+        expect(isExpectedSource(createEvent(null), type, undefined)).toBe(false);
+        expect(isExpectedSource(createEvent(null), type, null)).toBe(false);
+      });
+    });
+
+    it('accepts the login message from any window, such as the sign-in tab', () => {
+      expect(isExpectedSource(createEvent(otherWindow), 'login', frameWindow)).toBe(true);
+      expect(isExpectedSource(createEvent(null), 'login', undefined)).toBe(true);
     });
   });
 

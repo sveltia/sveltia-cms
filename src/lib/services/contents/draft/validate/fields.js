@@ -1,4 +1,8 @@
+import { isObject } from '@sveltia/utils/object';
+
+import { pruneHiddenValidities } from '$lib/services/contents/draft/conditions';
 import { validateCustomField } from '$lib/services/contents/draft/validate/custom-fields';
+import { isFieldValidated } from '$lib/services/contents/draft/validate/eligibility';
 import { getFieldValidationMessages } from '$lib/services/contents/draft/validate/messages';
 import {
   PREPARE_FIELD_FUNCTIONS,
@@ -12,7 +16,12 @@ import {
   validateScalarField,
 } from '$lib/services/contents/draft/validate/scalar';
 import { isUniqueField, isValueTaken } from '$lib/services/contents/draft/validate/unique';
-import { DEFAULT_VALIDITY, finalizeValidity } from '$lib/services/contents/draft/validate/validity';
+import { scheduleValidatorRerun } from '$lib/services/contents/draft/validate/validator-reruns';
+import {
+  DEFAULT_VALIDITY,
+  finalizeValidity,
+  setValidatorMessages,
+} from '$lib/services/contents/draft/validate/validity';
 import {
   getDraftFieldArgs,
   getField,
@@ -20,12 +29,10 @@ import {
   isFieldMultiple,
   isFieldRequired,
 } from '$lib/services/contents/entry/fields';
-import { getTopLevelKey, ITEM_INDEX_SUFFIX_REGEX } from '$lib/services/contents/entry/key-paths';
+import { ITEM_INDEX_SUFFIX_REGEX } from '$lib/services/contents/entry/key-paths';
 import { MIN_MAX_VALUE_FIELD_TYPES } from '$lib/services/contents/fields';
 import { getCodeField } from '$lib/services/contents/fields/code/validate';
-import { isAutoNowField } from '$lib/services/contents/fields/date-time/auto-now';
-import { isInHiddenFieldGroup } from '$lib/services/contents/fields/field-groups';
-import { isPropertyWithoutImage } from '$lib/services/contents/fields/image/properties';
+import { resolveDateTimeFieldConfig } from '$lib/services/contents/fields/date-time/zoned';
 import {
   getKeyValueField,
   PAIR_KEY_PATH_REGEX,
@@ -37,15 +44,11 @@ import {
   isArrayIndexKey,
   isMapKeyTaken,
 } from '$lib/services/contents/fields/list/map';
-import { isAutoIncrementField } from '$lib/services/contents/fields/number/auto-increment';
 import {
   COMPONENT_NAME_PREFIX_REGEX,
   stripComponentNamePrefix,
 } from '$lib/services/contents/fields/rich-text';
 import { isOptionValue } from '$lib/services/contents/fields/select/helpers';
-import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
-import { isFieldI18nDisabled } from '$lib/services/contents/i18n/fields';
-import { isSyncedField } from '$lib/services/contents/i18n/shared-values';
 
 /**
  * @import {
@@ -136,7 +139,7 @@ const recordValidationMessages = ({
  */
 export const validateAnyField = (args) => {
   const { draft, locale, valueMap, componentName, validities, enforceRequired = true } = args;
-  const { collection, files, isIndexFile } = draft;
+  const { files } = draft;
   let { keyPath, value } = args;
 
   const getFieldArgs = getDraftFieldArgs(draft, {
@@ -157,8 +160,19 @@ export const validateAnyField = (args) => {
     return undefined;
   }
 
+  // A list item with nothing set is held as `{}` with the `unset_optional_fields` output option.
+  // Its key path leads to the List field itself, which is validated on its own
+  if (
+    fieldConfig.widget === 'list' &&
+    'fields' in fieldConfig &&
+    isObject(value) &&
+    ITEM_INDEX_SUFFIX_REGEX.test(keyPath)
+  ) {
+    return undefined;
+  }
+
   // @ts-ignore Some field types don’t have `pattern` property
-  const { widget: fieldType = 'string', i18n = false, pattern: validation } = fieldConfig;
+  const { widget: fieldType = 'string', pattern: validation } = fieldConfig;
 
   const multiple =
     isFieldMultiple(fieldConfig) ||
@@ -168,51 +182,17 @@ export const validateAnyField = (args) => {
     MIN_MAX_VALUE_FIELD_TYPES.includes(fieldType) ? fieldConfig : {}
   );
 
-  const { i18nEnabled, defaultLocale } = getDraftI18nConfig(draft);
-
-  // The fields of a hidden field group can’t be changed, so there’s no point in validating them.
-  // Only a top-level field belongs to a group, and the field holding a rich text editor component
-  // isn’t known from the component’s own key path
   if (
-    !componentName &&
-    isInHiddenFieldGroup(getField({ ...getFieldArgs, keyPath: getTopLevelKey(keyPath) }))
-  ) {
-    return undefined;
-  }
-
-  // Skip validation on non-editable fields. A field without an `i18n` option of its own can still
-  // be edited in another locale along with an ancestor using the `sync` strategy
-  if (
-    !componentName && // Don’t skip validation if the field is within a rich text editor component
-    locale !== defaultLocale &&
-    (!i18nEnabled || isFieldI18nDisabled(i18n) || i18n === 'duplicate') &&
-    !isSyncedField({ fieldConfig, getFieldArgs })
-  ) {
-    return undefined;
-  }
-
-  // A DateTime field set automatically on save can’t be edited, and may be empty until then. The
-  // option is ignored in a rich text editor component, whose values aren’t set on save
-  if (!componentName && isAutoNowField(fieldConfig)) {
-    return undefined;
-  }
-
-  // The same goes for a Number field numbered automatically on save
-  if (
-    isAutoIncrementField({
-      fieldConfig,
-      collection,
-      isIndexFile,
+    !isFieldValidated({
+      draft,
+      locale,
       keyPath,
-      inEditorComponent: !!componentName,
+      valueMap,
+      componentName,
+      fieldConfig,
+      getFieldArgs,
     })
   ) {
-    return undefined;
-  }
-
-  // The properties of an image that hasn’t been selected aren’t shown. If the image itself is
-  // required, that’s reported on its own
-  if (isPropertyWithoutImage(fieldConfig, keyPath, valueMap)) {
     return undefined;
   }
 
@@ -264,7 +244,15 @@ export const validateAnyField = (args) => {
   const validateFieldFn = VALIDATE_FIELD_FUNCTIONS[fieldType];
 
   if (validateFieldFn) {
-    Object.assign(validity, validateFieldFn({ fieldConfig, locale, value }).validity);
+    Object.assign(
+      validity,
+      validateFieldFn({
+        // A date with a time zone next to it is compared in that zone
+        fieldConfig: resolveDateTimeFieldConfig({ fieldConfig, keyPath, valueMap }),
+        locale,
+        value,
+      }).validity,
+    );
   }
 
   // An empty value is never a duplicate, so other entries are only looked at when there is a value
@@ -367,7 +355,12 @@ const revalidateSingleField = ({ draft, locale, keyPath, value, valueMap }) => {
     return;
   }
 
-  validities[locale][stateKeyPath] = validity;
+  // Validators are only rerun after a while, so keep their messages until then
+  const { validatorMessages } = validities[locale][stateKeyPath];
+
+  validities[locale][stateKeyPath] = validatorMessages
+    ? setValidatorMessages(validity, validatorMessages)
+    : validity;
 
   // The field is known to be configured, as `validateAnyField` bails out otherwise
   const fieldConfig = /** @type {Field} */ (keyValueField ?? getField(getFieldArgs));
@@ -402,6 +395,10 @@ const revalidateSingleField = ({ draft, locale, keyPath, value, valueMap }) => {
  */
 export const revalidateField = ({ draft, locale, keyPath, value, valueMap, keyAdded = true }) => {
   revalidateSingleField({ draft, locale, keyPath, value, valueMap });
+  // A change can hide other fields, whose errors then no longer apply
+  pruneHiddenValidities(draft);
+  // Rerun the validators registered with `CMS.registerValidator()`, if any, after a while
+  scheduleValidatorRerun(draft);
 
   const mapKeyInfo = getMapKeyInfo(getDraftFieldArgs(draft, { keyPath, valueMap }));
 

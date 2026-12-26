@@ -24,6 +24,7 @@ const mockInit = vi.hoisted(() => vi.fn());
 const mockRegister = vi.hoisted(() => vi.fn());
 const mockGetLocaleFromNavigator = vi.hoisted(() => vi.fn());
 const mockGetPathInfo = vi.hoisted(() => vi.fn());
+const mockLocale = vi.hoisted(() => ({ current: 'en' }));
 
 vi.mock('$lib/locales/en-CA.yaml', () => ({ default: mockEnData }));
 vi.mock('$lib/locales/en-GB.yaml', () => ({ default: mockEnData }));
@@ -35,7 +36,7 @@ vi.mock('@sveltia/i18n', () => ({
   addMessages: mockAddMessages,
   getLocaleFromNavigator: mockGetLocaleFromNavigator,
   init: mockInit,
-  locale: { current: 'en' },
+  locale: mockLocale,
   register: mockRegister,
 }));
 
@@ -981,6 +982,31 @@ describe('i18n', () => {
       expect(appNumberFormatter.current.format(1234.5)).toBe('1.234,5');
 
       /** @type {any} */ (locale).current = 'en';
+    });
+  });
+
+  describe('initDefaultAppLocale', () => {
+    it('activates the default locale with the bundled strings', async () => {
+      const { initDefaultAppLocale } = await import('./i18n.js');
+
+      mockLocale.current = '';
+      initDefaultAppLocale();
+
+      expect(mockAddMessages).toHaveBeenCalledExactlyOnceWith('en-US', expect.anything());
+      expect(mockInit).toHaveBeenCalledExactlyOnceWith({
+        fallbackLocale: 'en-US',
+        initialLocale: 'en-US',
+      });
+    });
+
+    it('leaves an active locale as it is', async () => {
+      const { initDefaultAppLocale } = await import('./i18n.js');
+
+      mockLocale.current = 'ja';
+      initDefaultAppLocale();
+
+      expect(mockAddMessages).not.toHaveBeenCalled();
+      expect(mockInit).not.toHaveBeenCalled();
     });
   });
 });

@@ -12,15 +12,15 @@
   /**
    * @typedef {object} Props
    * @property {boolean} [active] Whether the content is on the background. Default: `true`.
-   * @property {Snippet} [children] Content.
+   * @property {Snippet} children Content.
    */
 
   /** @type {Props} */
-  let { active = true, children = undefined } = $props();
+  let { active = true, children } = $props();
 </script>
 
 <div role="none" class={['wrapper', { 'app-frame': active }]}>
-  {@render children?.()}
+  {@render children()}
 </div>
 
 <style>

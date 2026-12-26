@@ -120,12 +120,13 @@ export const selectedSearchScopeOption = createDerivedState(() =>
 );
 
 /**
- * Get the scope a new search starts with: the collection or asset folder being viewed, or
- * everything if there is none, e.g. while an external location is shown.
+ * Get the scope a new search starts from: the collection or asset folder being viewed, whose
+ * results are listed first. The search itself covers everything.
  * @param {'contents' | 'assets' | null} mode What is being searched.
- * @returns {SearchScope} Search scope.
+ * @returns {SearchScope} Search scope. Empty if there is none, e.g. with All Assets, a
+ * hidden collection or an external location.
  */
-export const getDefaultSearchScope = (mode) => {
+export const getSearchOriginScope = (mode) => {
   /** @type {SearchScope} */
   let scope = {};
 

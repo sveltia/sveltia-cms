@@ -2,8 +2,8 @@ import { describe, expect, test, vi } from 'vitest';
 
 import {
   formatComponentSummary,
-  getComponentDisplayText,
   getComponentDisplayValues,
+  getComponentSummary,
 } from '$lib/services/contents/fields/rich-text/components/summary';
 
 vi.mock('$lib/services/config');
@@ -17,14 +17,14 @@ const fields = [
 
 describe('formatComponentSummary()', () => {
   test('returns null without a template or values', () => {
-    expect(formatComponentSummary({ values: { title: 'Hi' }, fields })).toBeNull();
-    expect(formatComponentSummary({ template: '', values: { title: 'Hi' }, fields })).toBeNull();
-    expect(formatComponentSummary({ template: '{{title}}', fields })).toBeNull();
+    expect(formatComponentSummary({ values: { title: 'Hi' } })).toBeNull();
+    expect(formatComponentSummary({ template: '', values: { title: 'Hi' } })).toBeNull();
+    expect(formatComponentSummary({ template: '{{title}}' })).toBeNull();
   });
 
   test('returns a template without placeholders as is unless it’s blank', () => {
-    expect(formatComponentSummary({ template: ' Icon ', fields })).toBe('Icon');
-    expect(formatComponentSummary({ template: ' ', values: { title: 'Hi' }, fields })).toBeNull();
+    expect(formatComponentSummary({ template: ' Icon ' })).toBe('Icon');
+    expect(formatComponentSummary({ template: ' ', values: { title: 'Hi' } })).toBeNull();
   });
 
   test('replaces placeholders with the values', () => {
@@ -32,26 +32,24 @@ describe('formatComponentSummary()', () => {
       formatComponentSummary({
         template: '{{title}} ({{link.url}})',
         values: { title: 'Hi', link: { url: 'https://x.y' } },
-        fields,
       }),
     ).toBe('Hi (https://x.y)');
   });
 
   test('accepts the `fields.` prefix', () => {
-    expect(
-      formatComponentSummary({ template: '{{fields.title}}', values: { title: 'Hi' }, fields }),
-    ).toBe('Hi');
+    expect(formatComponentSummary({ template: '{{fields.title}}', values: { title: 'Hi' } })).toBe(
+      'Hi',
+    );
   });
 
   test('applies transformations', () => {
-    expect(
-      formatComponentSummary({ template: '{{title | upper}}', values: { title: 'hi' }, fields }),
-    ).toBe('HI');
+    expect(formatComponentSummary({ template: '{{title | upper}}', values: { title: 'hi' } })).toBe(
+      'HI',
+    );
     expect(
       formatComponentSummary({
         template: "{{date | date('YYYY', 'utc')}}",
         values: { date: '2026-09-12T00:00:00Z' },
-        fields,
       }),
     ).toBe('2026');
   });
@@ -63,14 +61,12 @@ describe('formatComponentSummary()', () => {
       formatComponentSummary({
         template,
         values: { title: 'Hi', link: { url: 'https://x.y' } },
-        fields,
       }),
     ).toBe('HTTPS://X.Y');
     expect(
       formatComponentSummary({
         template: "{{title | ternary('{{link.url}}', 'none')}}",
         values: { title: 'Hi' },
-        fields,
       }),
     ).toBeNull();
   });
@@ -80,94 +76,60 @@ describe('formatComponentSummary()', () => {
       formatComponentSummary({
         template: '{{title}}!{{link.url}}',
         values: { title: 'Hi' },
-        fields,
       }),
     ).toBe('Hi!');
   });
 
   test('returns null when every placeholder is empty and only literal text remains', () => {
-    expect(
-      formatComponentSummary({ template: '{{title}} — {{link.url}}', values: {}, fields }),
-    ).toBeNull();
+    expect(formatComponentSummary({ template: '{{title}} — {{link.url}}', values: {} })).toBeNull();
   });
 
   test('trims the result', () => {
-    expect(
-      formatComponentSummary({ template: '  {{title}}  ', values: { title: 'Hi' }, fields }),
-    ).toBe('Hi');
+    expect(formatComponentSummary({ template: '  {{title}}  ', values: { title: 'Hi' } })).toBe(
+      'Hi',
+    );
   });
 
   test('returns null when the result is blank', () => {
-    expect(
-      formatComponentSummary({ template: '{{title}}', values: { title: '   ' }, fields }),
-    ).toBeNull();
+    expect(formatComponentSummary({ template: '{{title}}', values: { title: '   ' } })).toBeNull();
   });
 });
 
-describe('getComponentDisplayText()', () => {
-  const args = { fields, label: 'Card' };
-
-  test('prefers the formatted summary', () => {
+describe('getComponentSummary()', () => {
+  test('prefers the formatted summary template', () => {
     expect(
-      getComponentDisplayText({
-        ...args,
-        template: 'Card: {{title}}',
-        currentValues: { title: 'Hello' },
-      }),
-    ).toBe('Card: Hello');
+      getComponentSummary({ fields, template: '{{title}}!', currentValues: { title: 'Hi' } }),
+    ).toBe('Hi!');
   });
 
-  test('falls back to the first string field', () => {
-    expect(getComponentDisplayText({ ...args, currentValues: { title: '  Hello  ' } })).toBe(
-      'Hello',
+  test('falls back to the first string field, never to a label', () => {
+    expect(getComponentSummary({ fields, currentValues: { title: ' Hi ' } })).toBe('Hi');
+    expect(getComponentSummary({ fields, template: '{{url}}', values: { title: 'Doc' } })).toBe(
+      'Doc',
     );
+    expect(getComponentSummary({ fields, currentValues: { title: ' ' } })).toBe('');
+    expect(getComponentSummary({ fields })).toBe('');
     expect(
-      getComponentDisplayText({
-        fields: [{ name: 'body', widget: 'text' }],
-        label: 'Card',
-        currentValues: { body: 'Text' },
-      }),
-    ).toBe('Text');
+      getComponentSummary({ fields: [{ name: 'date', widget: 'datetime' }], values: {} }),
+    ).toBe('');
+  });
+
+  test('uses a text field or a field without a widget', () => {
     expect(
-      getComponentDisplayText({
-        fields: [{ name: 'body' }],
-        label: 'Card',
-        currentValues: { body: 'Text' },
-      }),
+      getComponentSummary({ fields: [{ name: 'body', widget: 'text' }], values: { body: 'Text' } }),
     ).toBe('Text');
+    expect(getComponentSummary({ fields: [{ name: 'body' }], values: { body: 'Text' } })).toBe(
+      'Text',
+    );
   });
 
   test('uses the values from the document until the draft has some', () => {
+    expect(getComponentSummary({ fields, currentValues: {}, values: { title: 'Doc' } })).toBe(
+      'Doc',
+    );
     expect(
-      getComponentDisplayText({ ...args, currentValues: {}, values: { title: 'From Document' } }),
-    ).toBe('From Document');
-    expect(
-      getComponentDisplayText({
-        ...args,
-        currentValues: { title: 'From Draft' },
-        values: { title: 'From Document' },
-      }),
-    ).toBe('From Draft');
-  });
-
-  test('falls back to the label', () => {
-    expect(getComponentDisplayText(args)).toBe('Card');
-    expect(getComponentDisplayText({ ...args, currentValues: { title: '  ' } })).toBe('Card');
-    expect(getComponentDisplayText({ ...args, currentValues: { title: 1 } })).toBe('Card');
-    expect(
-      getComponentDisplayText({
-        fields: [{ name: 'date', widget: 'datetime' }],
-        label: 'Card',
-        currentValues: { date: '2026-01-01' },
-      }),
-    ).toBe('Card');
-  });
-
-  test('omits the label when a thumbnail is shown', () => {
-    expect(getComponentDisplayText({ ...args, hasThumbnail: true })).toBe('');
-    expect(
-      getComponentDisplayText({ ...args, hasThumbnail: true, currentValues: { title: 'Hello' } }),
-    ).toBe('Hello');
+      getComponentSummary({ fields, currentValues: { title: 'Draft' }, values: { title: 'Doc' } }),
+    ).toBe('Draft');
   });
 });
 

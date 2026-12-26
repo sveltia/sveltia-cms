@@ -90,7 +90,7 @@
 
 /**
  * Raster image transformation options. See the
- * [documentation](https://sveltiacms.app/docs/media#image-optimization) for details.
+ * [documentation](https://sveltiacms.app/docs/media/features#image-optimization) for details.
  * @typedef {object} RasterImageTransformationOptions
  * @property {RasterImageConversionFormat} [format] New format. Default: `webp`. If the browser
  * can’t encode WebP, the image may be saved as PNG instead, with the file extension changed
@@ -167,7 +167,7 @@
  * @property {FileTransformations} [transformations] File transformation option map. The key is an
  * original format like `png` or `jpeg`. It can also be `raster_image` that matches any supported
  * raster image format. See the
- * [documentation](https://sveltiacms.app/docs/media#image-optimization) for details.
+ * [documentation](https://sveltiacms.app/docs/media/features#image-optimization) for details.
  */
 
 /**
@@ -410,7 +410,7 @@
 
 /**
  * Name of supported stock photo/video provider.
- * @typedef {'pexels' | 'picsum' | 'pixabay' | 'unsplash'} StockAssetProviderName
+ * @typedef {'pexels' | 'picsum' | 'pixabay' | 'wikimedia_commons'} StockAssetProviderName
  */
 
 /**
@@ -618,6 +618,51 @@
  * that. A line break can be given as `\n`. The comment on a subfield of an Object field is written
  * before the subfield, while the one on a subfield of a List field or a variable-type Object field
  * is ignored. TOML and JSON files don’t support comments.
+ * @property {FieldCondition} [condition] Condition to show the field, based on the values of other
+ * fields. A hidden field’s value isn’t saved. It’s ignored in a rich text editor component. See the
+ * [documentation](https://sveltiacms.app/docs/conditional-fields) for details.
+ * @see https://sveltiacms.app/docs/conditional-fields
+ */
+
+/**
+ * Properties of a condition rule that are not comparison operators.
+ * @typedef {object} FieldConditionRuleProps
+ * @property {FieldKeyPath} field Name of the field to check, which is looked up among the field’s
+ * siblings, then in each enclosing level out to the top-level fields. A dot-separated name, like
+ * `seo.title`, refers to a subfield of an Object field. A field in list items can’t be referred to,
+ * and `*` wildcards aren’t supported.
+ * @property {string | RegExp | boolean} [pattern] Regular expression matching pattern or exact
+ * value.
+ * @property {ViewComparisonValue | ViewComparisonValue[]} [value] Static CMS-compatible alias of
+ * `eq` for a single value, and of `in` for a list of values.
+ * @see https://sveltiacms.app/docs/conditional-fields
+ */
+
+/**
+ * Rule of a field condition, which needs at least one of the comparison options, `pattern` or
+ * `value`. All of the given ones have to match.
+ * @typedef {FieldConditionRuleProps & ViewComparisonOptions} FieldConditionRule
+ * @see https://sveltiacms.app/docs/conditional-fields
+ */
+
+/**
+ * Condition that is met if all of the rules are.
+ * @typedef {object} FieldConditionAll
+ * @property {FieldConditionRule[]} all Rules.
+ * @see https://sveltiacms.app/docs/conditional-fields
+ */
+
+/**
+ * Condition that is met if any of the rules is.
+ * @typedef {object} FieldConditionAny
+ * @property {FieldConditionRule[]} any Rules.
+ * @see https://sveltiacms.app/docs/conditional-fields
+ */
+
+/**
+ * Condition to show a field: a single rule, or a list of rules under `all` or `any`.
+ * @typedef {FieldConditionRule | FieldConditionAll | FieldConditionAny} FieldCondition
+ * @see https://sveltiacms.app/docs/conditional-fields
  */
 
 /**
@@ -705,6 +750,13 @@
  * Default: `true`. This option also affects data output if the `omit_empty_optional_fields` global
  * output option is `true`. If i18n is enabled and the field doesn’t require input in all locales,
  * required locale codes can be passed as an array like `[en, fr]` instead of a boolean.
+ * @property {boolean} [on_demand] Whether to hide the field in the editor while it has no value,
+ * and let users add it with the Add Field button at the end of its field list. A field with a
+ * value, including a `default` one, is shown as usual, and the option doesn’t affect the data
+ * output. It needs the `required` option to be `false` (or an array of locale codes) and the
+ * `unset_optional_fields` global output option to be `true`. It can’t be used on a field that can’t
+ * be left unset, like a Compute, Hidden or UUID field. Default: `false`. See the
+ * [documentation](https://sveltiacms.app/docs/data-output/empty-values) for details.
  * @property {boolean} [readonly] Whether to make the field read-only. Default: `false`, or `true`
  * for the UUID field type. This is useful when a `default` value is provided and the field should
  * not be editable by users.
@@ -814,6 +866,8 @@
  * @property {string} [summary] Template of a label to be displayed on a collapsed object.
  * @property {FieldListItem[]} [fields] Set of subfields. This option can be omitted; in that case,
  * only the `type` property will be saved.
+ * @property {FieldGroup[]} [field_groups] Set of field groups, each shown as a tab in the editor,
+ * to be used in place of the `fields` option.
  * @see https://decapcms.org/docs/variable-type-widgets/
  * @see https://sveltiacms.app/docs/fields/list#variable-type
  */
@@ -952,6 +1006,11 @@
  * and the `avg`, `count`, `max`, `min` and `sum` aggregate functions, in which the last `*` of a
  * tag stands for every item of the list, like `sum({{fields.lines.*.amount}})`, and empty values
  * are left out. The field is always hidden in the editor, and its value can’t be edited.
+ * `{{locale}}`, `{{datetime}}` and the `{{author-email}}`, `{{author-login}}` and
+ * `{{author-name}}` tags work like those of a Hidden field, but a field with a date or author tag
+ * is updated each time the entry is saved rather than only when it’s created. In a new entry it’s
+ * computed live, while in an existing one it’s left as is until then. In a rich text editor
+ * component of an existing entry, it’s only computed when the component is inserted.
  * @property {'string' | 'int' | 'float' | 'int/string' | 'float/string'} [value_type] Type of the
  * value. `string` makes the `value` option a template and saves the result as a string. The other
  * types make it an arithmetic expression: `int` and `float` save the result as an integer or a
@@ -971,6 +1030,33 @@
 /**
  * DateTime input type. It’s based on the supported date/time input types defined in the HTML spec.
  * @typedef {'datetime-local' | 'date' | 'time'} DateTimeInputType
+ */
+
+/**
+ * Property a DateTime field can hold with the `fields` option.
+ * - `datetime`: the date and/or time itself.
+ * - `timezone`: IANA name of the time zone the date/time was entered in, e.g. `Asia/Tokyo`, or
+ * `UTC`.
+ * @typedef {'datetime' | 'timezone'} DateTimePropertyName
+ */
+
+/**
+ * Property of a DateTime field with its options.
+ * @typedef {object} DateTimePropertyOptions
+ * @property {string} name Key the property is saved under, e.g. `tz`.
+ * @property {DateTimePropertyName} [property] Property to be saved. Default: the `name` option
+ * value, which has to be a property name then.
+ * @property {string} [label] Label of the property to be displayed in the editor UI. Default:
+ * localized property name.
+ * @property {Record<LocaleCode, string>} [label_localized] Labels for specific locales, keyed by
+ * locale code, taking precedence over `label`.
+ * @property {string} [hint] Help message to be displayed below the input UI.
+ * @property {Record<LocaleCode, string>} [hint_localized] Help messages for specific locales, keyed
+ * by locale code, taking precedence over `hint`.
+ * @property {boolean} [readonly] Whether to prevent users from editing the property. Default:
+ * `false`.
+ * @property {string[]} [options] IANA time zone names users can choose from. `timezone` only.
+ * Default: all the time zones.
  */
 
 /**
@@ -1033,6 +1119,8 @@
  * option supersedes `picker_utc`. If set to `local`, the browser’s local timezone is used. If set
  * to `utc`, UTC is used. A custom IANA timezone name such as `America/New_York` or `Asia/Tokyo` may
  * also be provided as a string. Default: `local`.
+ * With the `fields` option including `timezone`, this is the initial time zone, filled in when a
+ * date is first set, and users can then choose another.
  * @property {boolean} [output_utc] Whether to convert stored values to UTC. This option supersedes
  * `picker_utc`. If `false`, output values preserve the timezone semantics of `input_timezone`:
  * `local` omits timezone information, `utc` appends a `Z` suffix, and custom timezones preserve
@@ -1042,6 +1130,10 @@
  * won’t include an explicit timezone indicator unless the format itself contains `Z`. Note that
  * `input_timezone: 'utc'` already implies UTC semantics, so `output_utc` has no additional effect
  * in that case. Default: `false`.
+ * @property {(DateTimePropertyName | DateTimePropertyOptions)[]} [fields] Properties to be saved
+ * along with the date/time, such as the time zone the user chooses. With this option, the field
+ * value is an object holding the properties rather than a string. `datetime` is always saved. Not
+ * compatible with `auto_now`. Default: none, so only the date/time is saved.
  * @property {boolean | DateTimeAutoNowStage[]} [auto_now] Whether to set the field to the current
  * date/time automatically when an entry is saved. `true` means both when an entry is created and
  * whenever it’s updated, `false` means neither, and an array like `[create]` or `[update]` picks
@@ -1092,7 +1184,8 @@
  * @property {any} [default] Default value. Accepts any data type that can be stored with the
  * configured file format. A string can contain the `{{locale}}`, `{{datetime}}`, `{{uuid}}`,
  * `{{uuid_short}}`, `{{uuid_shorter}}`, `{{author-email}}`, `{{author-login}}` and
- * `{{author-name}}` tags, which are filled when a new entry draft is created.
+ * `{{author-name}}` tags, which are filled once when a new entry draft is created and never
+ * updated afterwards. For a value updated at each save, use a Compute field.
  * @property {Record<LocaleCode, any>} [default_localized] Default values for specific locales,
  * keyed by locale code. A value given for a locale takes precedence over `default` in that locale.
  * See the [documentation](https://sveltiacms.app/docs/i18n/options#localized-field-options) for
@@ -1374,19 +1467,33 @@
  */
 
 /**
+ * Properties for a List field with field groups.
+ * @typedef {object} ListFieldFieldGroupsProps
+ * @property {FieldGroup[]} field_groups Set of field groups, each shown as a tab in every list
+ * item, to be used in place of the `fields` option.
+ */
+
+/**
+ * List field definition with field groups.
+ * @typedef {ComplexListFieldProps & ListFieldFieldGroupsProps & MapListFieldProps}
+ * ListFieldWithFieldGroups
+ */
+
+/**
  * List field definition with variable types.
  * @typedef {ComplexListFieldProps & VariableFieldProps & MapListFieldProps} ListFieldWithTypes
  */
 
 /**
  * List field definition with complex items.
- * @typedef {ListFieldWithSubField | ListFieldWithSubFields | ListFieldWithTypes} ComplexListField
+ * @typedef {ListFieldWithSubField | ListFieldWithSubFields | ListFieldWithFieldGroups |
+ * ListFieldWithTypes} ComplexListField
  */
 
 /**
  * List field definition.
- * @typedef {SimpleListField | ListFieldWithSubField | ListFieldWithSubFields | ListFieldWithTypes}
- * ListField
+ * @typedef {SimpleListField | ListFieldWithSubField | ListFieldWithSubFields |
+ * ListFieldWithFieldGroups | ListFieldWithTypes} ListField
  */
 
 // Note: the `typedef` above cannot be `SimpleListField | ComplexListField` because it’s not
@@ -1544,14 +1651,14 @@
  * create headings. Note that standard keyboard shortcuts like `Ctrl+B` for bold and `Ctrl+I` for
  * italic are always enabled regardless of this option.
  * @property {RichTextLinkFormat} [link_format] What a link suggestion fills in the URL field with.
- * With `url`, it’s the path of the page on the site, filled from the `preview_path` option, like
- * `/about/team`. With `file`, it’s the path of the entry’s source file relative to the file being
- * edited, like `./team.md` or `../pages/team.md`, which works in a Git repository viewer or a code
- * editor, and which the static site generator is expected to turn into the URL of the page, e.g.
- * with Eleventy’s `InputPathToUrlTransformPlugin`. The path of the page is still used for an entry
- * whose file isn’t a Markdown or HTML one, such as a YAML file. Either way, only entries with a
- * `preview_path` are suggested, and the path of the page is used as well when the file being edited
- * isn’t a Markdown or HTML one. Default: `url`.
+ * With `url`, it’s the path of the page on the site, filled from the `link_path` or `preview_path`
+ * option, like `/about/team`. With `file`, it’s the path of the entry’s source file relative to the
+ * file being edited, like `./team.md` or `../pages/team.md`, which works in a Git repository viewer
+ * or a code editor, and which the static site generator is expected to turn into the URL of the
+ * page, e.g. with Eleventy’s `InputPathToUrlTransformPlugin`. The path of the
+ * page is still used for an entry whose file isn’t a Markdown or HTML one, such as a YAML file.
+ * Either way, only entries with a `link_path` or `preview_path` are suggested, and the path of the
+ * page is used as well when the file being edited isn’t a Markdown or HTML one. Default: `url`.
  * @see https://decapcms.org/docs/widgets/#Markdown
  * @see https://sveltiacms.app/docs/fields/richtext
  */
@@ -1691,13 +1798,26 @@
  */
 
 /**
+ * Properties for an Object field with field groups.
+ * @typedef {object} ObjectFieldFieldGroupsProps
+ * @property {FieldGroup[]} field_groups Set of field groups, each shown as a tab in the object, to
+ * be used in place of the `fields` option.
+ */
+
+/**
+ * Object field definition with field groups.
+ * @typedef {ComplexObjectFieldProps & ObjectFieldFieldGroupsProps} ObjectFieldWithFieldGroups
+ */
+
+/**
  * Object field definition with variable types.
  * @typedef {ComplexObjectFieldProps & VariableFieldProps} ObjectFieldWithTypes
  */
 
 /**
  * Object field definition.
- * @typedef {ObjectFieldWithSubFields | ObjectFieldWithTypes} ObjectField
+ * @typedef {ObjectFieldWithSubFields | ObjectFieldWithFieldGroups | ObjectFieldWithTypes}
+ * ObjectField
  */
 
 /**
@@ -1723,6 +1843,21 @@
  */
 
 /**
+ * One of the collections of a Relation field with the `collections` option.
+ * @typedef {object} RelationFieldCollection
+ * @property {string} collection Referenced collection name. Use `_singletons` for the singleton
+ * collection.
+ * @property {string} [file] Referenced file identifier for a file/singleton collection. Required if
+ * the referenced collection is a file/singleton collection.
+ * @property {FieldKeyPath | string} [value_field] Field name to be stored as the value. See the
+ * field’s `value_field` option.
+ * @property {(FieldKeyPath | string)[]} [display_fields] Name of fields to be displayed.
+ * @property {(FieldKeyPath | string)[]} [search_fields] Name of fields to be searched.
+ * @property {RelationFieldFilterOptions[]} [filters] Entry filter options.
+ * @property {RelationFieldSortOptions} [sort_by] Sort options for the referenced entries.
+ */
+
+/**
  * Relation field properties.
  * @typedef {object} RelationFieldProps
  * @property {'relation'} widget Field type.
@@ -1732,15 +1867,23 @@
  * locales, keyed by locale code. A value given for a locale takes precedence over `default` in that
  * locale. See the
  * [documentation](https://sveltiacms.app/docs/i18n/options#localized-field-options) for details.
- * @property {string} collection Referenced collection name. Use `_singletons` for the singleton
- * collection.
+ * @property {string} [collection] Referenced collection name. Use `_singletons` for the singleton
+ * collection. Either this or `collections` is required.
  * @property {string} [file] Referenced file identifier for a file/singleton collection. Required if
- * the referenced collection is a file/singleton collection.
+ * the referenced collection is a file/singleton collection. It goes with `collection` only.
+ * @property {[string | RelationFieldCollection, ...(string | RelationFieldCollection)[]]}
+ * [collections] Referenced collections, when one field refers to entries of more than one of them.
+ * The options are listed in this order, grouped by collection. A string is short for an object with
+ * the `collection` property. Each item can have its own `value_field`, `display_fields`,
+ * `search_fields`, `filters` and `sort_by`, each replacing the field’s own entirely. If two
+ * collections give the same value, the first one wins.
  * @property {FieldKeyPath | string} [value_field] Field name to be stored as the value, or
  * `{{slug}}` (entry slug). Note that `slug` without braces refers to a field named `slug`. It can
  * contain a locale prefix like `{{locale}}/{{slug}}` if i18n is enabled. A wildcard can be used for
- * a List subfield, like `cities.*.name`. Default: `{{slug}}`. For a collection with the `file`
- * option, whose entry slug is the position in the array, it must refer to a field instead.
+ * a List subfield, like `cities.*.name`. Default: `{{slug}}`, or `{{collection}}/{{slug}}` with the
+ * `collections` option, where `{{collection}}` is the name of the referenced collection. For a
+ * collection with the `file` option, whose entry slug is the position in the array, it must refer
+ * to a field instead.
  * @property {(FieldKeyPath | string)[]} [display_fields] Name of fields to be displayed. It can
  * contain string templates. Default: `value_field` field value or the referenced collection’s
  * `identifier_field`, which is `title` by default.
@@ -2030,6 +2173,12 @@
  * a List or Object field, and in the `types` option of a List or Object field.
  * @typedef {object} FieldsetInclude
  * @property {string} include Name of the fieldset.
+ * @property {number} [max_depth] Most times the fieldset can appear on one path, counting the
+ * outermost use, as an integer from 2 to 10. It lets a fieldset include itself, directly or through
+ * other ones, within a List or Object field: set it on the include that closes the loop, which is
+ * enough for the whole loop. An include beyond the limit gives nothing, and a field or variable
+ * type left without subfields or types by that is removed, as is a field whose `condition` names a
+ * removed one. It has no effect on an include that isn’t in its own fieldset.
  * @see https://sveltiacms.app/docs/fieldsets
  */
 
@@ -2048,9 +2197,11 @@
  */
 
 /**
- * Group of fields, shown as a tab in the entry editor. The fields of every group are saved
- * together, as if they were listed in the `fields` option, so their names must be unique across the
- * groups.
+ * Group of fields, shown as a tab in the entry editor. It can be used with the `field_groups`
+ * option of a collection, a collection file, a singleton, an index file, a List or Object field, a
+ * variable type or an editor component, in place of the `fields` option. The fields of every group
+ * are saved together, as if they were listed in the `fields` option, so their names must be unique
+ * across the groups. A group can’t hold groups of its own.
  * @typedef {object} FieldGroup
  * @property {string} name Unique identifier for the group among its sibling groups.
  * @property {string} [label] Label to be displayed in the editor UI. Default: `name` option value.
@@ -2179,9 +2330,16 @@
  * deploy preview URL to link to the entry. Without it, a published entry has no link, while an
  * unpublished Editorial Workflow entry links to the root of its deploy preview. The entry’s path is
  * also suggested when a link is added in a rich text editor. See the
- * [documentation](https://sveltiacms.app/docs/workflows/deploy-previews) for details.
+ * [documentation](https://sveltiacms.app/docs/collections/files#preview-path) for details.
+ * @property {string} [link_path] Path template to suggest the entry as a link in a rich text
+ * editor, filled like `preview_path` and used as it is, e.g. `/blog/{{slug}}` for Hugo without the
+ * locale or `@/blog/{{slug}}.md` for a Zola internal link. Default: the `preview_path` option. See
+ * the [documentation](https://sveltiacms.app/docs/fields/richtext#link-suggestions) for details.
  * @property {string} [preview_path_date_field] Name of a top-level DateTime field used to fill the
  * date and time tags in `preview_path`. Default: the first DateTime field.
+ * @property {boolean} [show_preview_links] Whether to show links to the entry on the live site and
+ * on deploy previews. Default: the collection-level `show_preview_links` option value, or the
+ * global one if the collection doesn’t have it.
  * @property {EditorOptions} [editor] Editor view options.
  * @property {boolean} [readonly] Whether to make the file read-only. Default: `false`. The file can
  * be viewed but not edited, and its assets stored in a file-level media folder can’t be changed.
@@ -2239,7 +2397,10 @@
  * A sortable field definition in the `sortable_fields` list, which is compatible with Decap CMS.
  * It can be mixed with field names in the same list.
  * @typedef {object} SortableField
- * @property {FieldKeyPath} field A field name to be sorted by.
+ * @property {FieldKeyPath} field A field name to be sorted by, or a template using the same tags
+ * and transformations as the `summary` option, e.g. `{{dirname}}` or
+ * `{{date | date('YYYY-MM')}}`. A single field or metadata tag without transformations, like
+ * `{{date}}`, is the same as the name. Any other template is sorted as a string.
  * @property {string} [label] Label of the field in the Sort menu. Default: the field’s label.
  * @property {'asc' | 'desc' | boolean} [default_sort] Whether to sort the entries by this field by
  * default, and in which direction: `asc` or `true` for ascending, `desc` for descending. Only one
@@ -2250,7 +2411,8 @@
 /**
  * A collection’s advanced sortable fields definition, which is compatible with Static CMS.
  * @typedef {object} SortableFields
- * @property {FieldKeyPath[]} fields A list of sortable field names.
+ * @property {FieldKeyPath[]} fields A list of sortable field names. Each can also be a template;
+ * see {@link SortableField}.
  * @property {SortableFieldsDefaultOptions} [default] Default sort settings. See the
  * [documentation](https://sveltiacms.app/docs/collections/entries/views#sorting) for details.
  * @see https://staticjscms.netlify.app/docs/collection-overview#sortable-fields
@@ -2302,16 +2464,31 @@
  * @typedef {object} ViewFilterProps
  * @property {string} [name] Unique identifier for the filter. Required when filters are defined
  * with the `filters` option, so that the `default` option can refer to it.
- * @property {string} label Label of the filter to be displayed in the entry list UI.
- * @property {FieldKeyPath} field Field name.
+ * @property {string} [label] Label of the filter to be displayed in the entry list UI. Required for
+ * a filter with a `pattern` or a comparison option. A value filter, which has neither, can omit it
+ * to use the label of the field.
+ * @property {FieldKeyPath} field Field name. In an entry collection with i18n enabled, this can
+ * also be `_locales`, which stands for the list of locale codes an entry exists in. An entry
+ * satisfies `eq`, `in` or `pattern` when any of its locales does, and `ne` or `not_in` when
+ * none does. A template using the same tags and transformations as the `summary` option, e.g.
+ * `{{dirname}}`, can also be given, except for a value filter.
  * @property {string | RegExp | boolean} [pattern] Regular expression matching pattern or exact
- * value. Required unless one of the comparison options is defined.
+ * value. A filter without this and any comparison option is a value filter, which lets the user
+ * pick among the values the entries have for the field.
  * @see https://decapcms.org/docs/configuration-options/#view_filters
  * @see https://sveltiacms.app/docs/collections/entries/views#filtering
  */
 
 /**
- * View filter.
+ * View filter. There are two kinds:
+ *
+ * - A fixed filter has a `pattern` or a comparison option, and a `label`, and is either on or off.
+ * - A value filter has a `field` but no `pattern` or comparison option, e.g. `{ field: 'category'
+ * }`. The user picks among the values the entries have for the field. Several choices in one
+ * field match any of them, while filters on different fields all have to match. The supported
+ * field types are Boolean, Relation, Select, String, and List without subfields. A value filter
+ * can’t be the `default` filter, and metadata keys such as `slug`, as well as `_locales`, can’t
+ * be used with it.
  * @typedef {ViewFilterProps & ViewComparisonOptions} ViewFilter
  */
 
@@ -2319,7 +2496,8 @@
  * A collection’s advanced filter definition, which is compatible with Static CMS.
  * @typedef {object} ViewFilters
  * @property {ViewFilter[]} filters A list of view filters.
- * @property {string} [default] Default filter name.
+ * @property {string} [default] Default filter name. It can’t name a value filter, which has no
+ * value to apply.
  * @see https://staticjscms.netlify.app/docs/collection-overview#view-filters
  * @see https://sveltiacms.app/docs/collections/entries/views#filtering
  */
@@ -2332,7 +2510,12 @@
  * @property {string} label Label of the group to be displayed in the entry list UI. With a
  * comparison option, the entries satisfying the condition are grouped under this label, and the
  * other entries under “Other”.
- * @property {FieldKeyPath} field Field name.
+ * @property {FieldKeyPath} field Field name. In an entry collection with i18n enabled, this can
+ * also be `_locales`, which stands for the list of locale codes an entry exists in. An entry
+ * satisfies `eq` or `in` when any of its locales does, and `ne` or `not_in` when none does.
+ * Without a `pattern` or a comparison option, entries are grouped by their combination of locales.
+ * A template using the same tags and transformations as the `summary` option, e.g.
+ * `{{date | date('YYYY-MM')}}`, can also be given.
  * @property {string | RegExp | boolean} [pattern] Regular expression matching pattern or exact
  * value. Entries are grouped by the matched part of the field value. Without a `pattern` or a
  * comparison option, entries are grouped by the field value itself.
@@ -2400,6 +2583,15 @@
  */
 
 /**
+ * Viewport size offered in the responsive design mode of the preview pane.
+ * @typedef {object} EditorPreviewSize
+ * @property {string} label Name shown in the size menu.
+ * @property {number} width Width of the viewport in pixels, from 50 to 5000.
+ * @property {number} [height] Height of the viewport in pixels, from 50 to 5000. Default: the
+ * height of the preview pane.
+ */
+
+/**
  * Editor options.
  * @typedef {object} EditorOptions
  * @property {boolean} [preview] Whether to show the preview pane. Default: `true`.
@@ -2409,6 +2601,10 @@
  * @property {boolean | AssistantOptions} [assistant] Whether to offer the AI Assistant panel in the
  * editor sidebar, where users can chat with an AI model about the entry, using their own API key,
  * or the options for it. Default: `true`.
+ * @property {EditorPreviewSize[]} [preview_sizes] Viewport sizes offered in the responsive design
+ * mode of the preview pane, which is available with a custom preview template or preview style.
+ * The list replaces the built-in Mobile, Tablet and Desktop sizes; an empty list, or one without a
+ * valid size, keeps them.
  * @see https://decapcms.org/docs/configuration-options/#editor
  * @see https://sveltiacms.app/docs/ui/content-editor/previews#disabling-previews
  */
@@ -2428,6 +2624,24 @@
  */
 
 /**
+ * Entry list options for a folder in a collection with nested entries, which override the
+ * collection’s own options while the folder is being browsed. An option that’s left out falls back
+ * to the closest parent folder’s, then to the collection’s.
+ * @typedef {object} NestedFolderOptions
+ * @property {string} path Folder path relative to the collection folder, e.g. `news`. The options
+ * also apply to the folder’s subfolders, e.g. `news/2026`, unless a deeper folder has its own.
+ * @property {string} [summary] Entry summary template for the entries listed in the folder. It’s
+ * also used wherever else these entries are shown, such as search results.
+ * @property {(FieldKeyPath | SortableField)[] | SortableFields} [sortable_fields] Custom sortable
+ * fields. A default given here takes precedence over the manual order of a collection with the
+ * `reorder` option.
+ * @property {ViewFilter[] | ViewFilters} [view_filters] View filters.
+ * @property {ViewGroup[] | ViewGroups} [view_groups] View groups.
+ * @property {(FieldKeyPath | TableColumn)[]} [table_columns] Columns of the table view.
+ * @see https://sveltiacms.app/docs/collections/entries/nested#folder-options
+ */
+
+/**
  * Nested entry options.
  * @typedef {object} NestedEntryOptions
  * @property {number} [depth] Maximum number of path segments below the collection folder, which is
@@ -2437,6 +2651,8 @@
  * `summary` option. Default: the collection’s `summary` option value.
  * @property {boolean} [subfolders] Whether each entry is stored as an index file in its own
  * subfolder. If `false`, entries are regular files placed directly in the folders. Default: `true`.
+ * @property {NestedFolderOptions[]} [folders] Entry list options for specific folders, e.g. to show
+ * and sort by the date only in a news section.
  * @see https://decapcms.org/docs/collection-nested/
  * @see https://sveltiacms.app/docs/collections/entries/nested#nested-entry-options
  */
@@ -2520,6 +2736,9 @@
 /**
  * Common collection properties.
  * @typedef {object} CommonCollectionProps
+ * @property {CollectionCommitMessages} [commit_messages] Custom commit messages for the entries of
+ * the collection, which override the backend’s `commit_messages` option. See the
+ * [documentation](https://sveltiacms.app/docs/backends/commit-messages) for details.
  * @property {string} [label_singular] Singular UI label. It will be Blog Post if the `label` is
  * Blog Posts, for example. Default: `label` option value.
  * @property {string} [description] Short description of the collection to be displayed in the
@@ -2530,7 +2749,7 @@
  * If this option is omitted, the global `media_folder` option value is used, except for an entry
  * collection with the `path` option, where the entry’s own folder is used.
  * See the
- * [documentation](https://sveltiacms.app/docs/media/internal#collection-level-configuration) for
+ * [documentation](https://sveltiacms.app/docs/media/internal/folders#collection-level-configuration) for
  * details.
  * @property {string} [public_folder] Public media folder path for the collection. This overrides
  * the global `public_folder` option. Default: `media_folder` option value.
@@ -2558,10 +2777,18 @@
  * unpublished Editorial Workflow entry links to the root of its deploy preview. The paths of the
  * entries are also suggested when a link is added in a rich text editor. For a file collection,
  * define it on each file instead. See the
- * [documentation](https://sveltiacms.app/docs/workflows/deploy-previews) for details.
+ * [documentation](https://sveltiacms.app/docs/collections/entries/previews) for details.
+ * @property {string} [link_path] Path template to suggest the entries as links in a rich text
+ * editor, filled like `preview_path` and used as it is, e.g. `/blog/{{slug}}` for Hugo without the
+ * locale or `@/blog/{{slug}}.md` for a Zola internal link. Default: the `preview_path` option. For
+ * a file collection, define it on each file instead. See the
+ * [documentation](https://sveltiacms.app/docs/fields/richtext#link-suggestions) for details.
  * @property {string} [preview_path_date_field] Name of a top-level DateTime field used to fill the
  * date and time tags in `preview_path`. Default: the first DateTime field. For a file collection,
  * define it on each file instead.
+ * @property {boolean} [show_preview_links] Whether to show links to the entries on the live site
+ * and on deploy previews. Default: global `show_preview_links` option value. For a file
+ * collection, it can also be overridden on each file.
  * @property {EditorOptions} [editor] Editor view options.
  * @see https://decapcms.org/docs/configuration-options/#collections
  * @see https://sveltiacms.app/docs/collections/entries
@@ -2600,6 +2827,10 @@
  * contain slashes to create subfolders. Default: `{{slug}}`. To use Hugo’s page bundle, set this to
  * `{{slug}}/index`.
  * @property {CollectionFilter} [filter] Entry filter.
+ * @property {boolean | PaginationOptions} [pagination] Whether to split the entry list into pages,
+ * rather than loading the entries as the list is scrolled. `true` or an object enables it. It can’t
+ * be overridden for a folder of a nested collection. Default: `false`. See the
+ * [documentation](https://sveltiacms.app/docs/collections/entries/views#pagination) for details.
  * @property {(FieldKeyPath | string)[]} [search_fields] Fields to be searched with the content
  * search, e.g. `[title, author.name, tags]`. Only these are searched, rather than every field and
  * the entry summary. A field name can contain `*` wildcards for List field items, like
@@ -2651,7 +2882,8 @@
  * fields. Default: `title`, `name`, `date`, `author` and `description`, or the `identifier_field`
  * in place of `title`, as long as the fields exist. For a Git backend, `commit_author` and
  * `commit_date` are also available, and added to the list if `author` and `date` are not included.
- * Each list item can be a field name or a {@link SortableField} object. See the
+ * Each list item can be a field name, a template like `{{dirname}}`, or a {@link SortableField}
+ * object. See the
  * [documentation](https://sveltiacms.app/docs/collections/entries/views#sorting) for details.
  * @property {ViewFilter[] | ViewFilters} [view_filters] View filters to be used in the entry list.
  * @property {ViewGroup[] | ViewGroups} [view_groups] View groups to be used in the entry list.
@@ -2673,6 +2905,9 @@
  * field. An empty array equals `false`.
  * @property {number} [limit] The maximum number of entries that can be created in the collection.
  * Default: `Infinity`.
+ * @property {string} [default_template] ID of the entry template that pre-fills a new entry, which
+ * is the file name without extension of `.sveltia/templates/<collection name>/<id>.json`. Without
+ * it, a new entry is blank unless the user picks a template. Index files don’t use templates.
  * @property {FieldKeyPath | boolean} [aliases_field] Property name used to store URL aliases
  * (redirects) from an entry’s previous paths to its current path. Default: `aliases`, which is what
  * Hugo and Zola support out of the box. When an editor changes an entry’s slug, the entry’s
@@ -2779,7 +3014,20 @@
  */
 
 /**
- * Custom commit messages.
+ * Custom commit messages of a collection, which override the backend’s `commit_messages` option key
+ * by key. The `create`, `update` and `delete` templates, here or in the backend, can have field
+ * tags like `{{fields.title}}`, with transformations, e.g. `{{fields.date | date('YYYY')}}`. They
+ * are filled from the first entry in the commit.
+ * @typedef {object} CollectionCommitMessages
+ * @property {string} [create] Message to be used when a new entry is created.
+ * @property {string} [update] Message to be used when existing entries are updated.
+ * @property {string} [delete] Message to be used when existing entries are deleted.
+ * @see https://sveltiacms.app/docs/backends/commit-messages
+ */
+
+/**
+ * Custom commit messages. The `create`, `update` and `delete` templates can have field tags like
+ * `{{fields.title}}`.
  * @typedef {object} CommitMessages
  * @property {string} [create] Message to be used when a new entry is created.
  * @property {string} [update] Message to be used when existing entries are updated.
@@ -2788,9 +3036,15 @@
  * @property {string} [updateMedia] Message to be used when the metadata of existing files, such as
  * the credit or alternative text, is updated. Default: `Update “{{path}}”`.
  * @property {string} [deleteMedia] Message to be used when existing files are deleted.
+ * @property {string} [saveTemplate] Message to be used when an entry template is created, replaced
+ * or renamed. Default: `Save entry template “{{path}}”`.
+ * @property {string} [deleteTemplate] Message to be used when an entry template is deleted.
+ * Default: `Delete entry template “{{path}}”`.
+ * @property {string} [resave] Message to be used when all the content is saved again with the
+ * current configuration. Default: `Re-save content with the current configuration`.
  * @property {string} [openAuthoring] Message to be used when committed via a forked repository.
  * @see https://decapcms.org/docs/configuration-options/#commit-message-templates
- * @see https://sveltiacms.app/docs/backends#commit-messages
+ * @see https://sveltiacms.app/docs/backends/commit-messages
  */
 
 /**
@@ -2803,6 +3057,13 @@
  * @typedef {object} GitBackendProps
  * @property {string} [branch] Git branch name. If omitted, the default branch, usually `main` or
  * `master`, will be automatically detected and used.
+ * @property {boolean | string[]} [other_branches] Whether users can work on a branch other than
+ * `branch`, which is chosen with the `branch` URL parameter, e.g. `/admin/?branch=staging`, or with
+ * the branch menu. `true` allows any branch, while a list allows only the branches it names, which
+ * may contain `*` as a wildcard, e.g. `['staging', 'release/*']`. The `branch` itself is always
+ * allowed. The public configuration is still the one served by the site, and Open Authoring doesn’t
+ * support it. Default: `false`. See the
+ * [documentation](https://sveltiacms.app/docs/backends#multiple-branches) for details.
  * @property {string} [root_dir] Directory in the repository that the CMS treats as the root, such
  * as the directory of a site in a monorepo, e.g. `apps/blog`. Every path in the configuration,
  * like a collection’s `folder` or the `media_folder`, is then relative to this directory, and files
@@ -2818,7 +3079,7 @@
  * can be in YAML, TOML or JSON format, told by its extension. Its `backend` option is ignored.
  * Without the file, this configuration only needs the `backend` option. It keeps the content model
  * private only if the repository is private, and the file mustn’t be published with the site. See
- * the [documentation](https://sveltiacms.app/docs/config-basics#private-configuration) for
+ * the [documentation](https://sveltiacms.app/docs/config-basics/private) for
  * details.
  * @property {string} [site_domain] Site domain used for OAuth, which will be included in the
  * `site_id` param to be sent to the API endpoint. Default: [current
@@ -2830,7 +3091,7 @@
  * prefix will be added to commit messages, except for deletions. Setting it to either `true` or
  * `false` also lets users trigger a deployment manually and toggle the prefix for each save.
  * Default: `undefined`. See the
- * [documentation](https://sveltiacms.app/docs/deployments#disabling-automatic-deployments) for
+ * [documentation](https://sveltiacms.app/docs/deployments/manual#skipping-automatic-deployments) for
  * details.
  * @property {boolean} [rebuild_on_future_dates] Whether to rebuild the site when the date of an
  * entry dated in the future comes, for a site builder that leaves such entries out until then, e.g.
@@ -2845,7 +3106,7 @@
  * `suffix`, the text the user enters, e.g. an issue number, is added before or after that message,
  * with a space in between. The message made from the template is used as is if the text box is
  * left empty. Default: `false`. See the
- * [documentation](https://sveltiacms.app/docs/backends#commit-messages) for details.
+ * [documentation](https://sveltiacms.app/docs/backends/commit-messages) for details.
  * @property {boolean} [signoff_commits] Whether to add a `Signed-off-by: Name <email>` trailer
  * to every commit the CMS makes, with the name and email of the signed-in user, as required by
  * projects that enforce the [Developer Certificate of Origin](https://developercertificate.org/).
@@ -2861,6 +3122,22 @@
  * This is only necessary when using cookie-based authentication with a self-hosted Git backend.
  * @see https://decapcms.org/docs/backends-overview/
  * @see https://sveltiacms.app/docs/backends
+ */
+
+/**
+ * Rewrite of the URL a hosting provider reports for a deployment, for one that reports the URL of
+ * its build page rather than of the deployed site. It works like JavaScript’s
+ * `String.prototype.replace()` with a regular expression, and applies to both deploy previews and
+ * the production deployment, once the build has finished. A build with a matching URL is taken for
+ * a deployment of the site, whatever its name.
+ * @typedef {object} PreviewURLFormatter
+ * @property {string | RegExp} pattern Regular expression matching the reported URL. Only the
+ * matched part is replaced, so it should match the whole URL with `^` and `$`. A URL that doesn’t
+ * match is left as it is.
+ * @property {string} replacement Replacement string, which can refer to capturing groups in the
+ * pattern, like `$1` or `$<name>`. The resulting URL must be an HTTPS URL, or it’s not used.
+ * @see https://sveltiacms.app/docs/deployments/previews
+ * @see https://github.com/decaporg/decap-cms/issues/3964
  */
 
 /**
@@ -2896,7 +3173,10 @@
  * @property {string} [preview_context] Name of the commit status context or deployment environment
  * that carries the deploy preview URL, matched as a case-insensitive substring. Default: any
  * context or environment that looks like a deploy preview. See the
- * [documentation](https://sveltiacms.app/docs/workflows/deploy-previews) for details.
+ * [documentation](https://sveltiacms.app/docs/deployments/previews) for details.
+ * @property {PreviewURLFormatter} [preview_url_formatter] Rewrite of the deploy preview URL, for
+ * a hosting provider that reports the URL of its build page rather than of the deployed site. See
+ * the [documentation](https://sveltiacms.app/docs/deployments/previews) for details.
  * @property {boolean} [open_authoring] Whether to enable Open Authoring, which lets a contributor
  * without write access to the repository propose changes from a fork. It requires the
  * `editorial_workflow` publish mode. Default: `false`. See the
@@ -2908,7 +3188,7 @@
  * Adding `workflow` lets the CMS keep a contributor’s fork in sync when your GitHub Actions
  * workflow files change, at the cost of letting the token change workflows in every repository
  * the contributor can push to. See the
- * [documentation](https://sveltiacms.app/docs/workflows/open#authentication-scope) for details.
+ * [documentation](https://sveltiacms.app/docs/workflows/open/setup#authentication-scope) for details.
  * @see https://decapcms.org/docs/github-backend/
  * @see https://decapcms.org/docs/editorial-workflows/
  * @see https://decapcms.org/docs/open-authoring/
@@ -2957,7 +3237,10 @@
  * @property {string} [preview_context] Name of the commit status context or deployment environment
  * that carries the deploy preview URL, matched as a case-insensitive substring. Default: any
  * context or environment that looks like a deploy preview. See the
- * [documentation](https://sveltiacms.app/docs/workflows/deploy-previews) for details.
+ * [documentation](https://sveltiacms.app/docs/deployments/previews) for details.
+ * @property {PreviewURLFormatter} [preview_url_formatter] Rewrite of the deploy preview URL, for
+ * a hosting provider that reports the URL of its build page rather than of the deployed site. See
+ * the [documentation](https://sveltiacms.app/docs/deployments/previews) for details.
  * @property {boolean} [open_authoring] Whether to enable Open Authoring, which lets a contributor
  * without write access to the project propose changes from a fork. It requires the
  * `editorial_workflow` publish mode. Default: `false`. See the
@@ -3012,7 +3295,10 @@
  * @property {string} [preview_context] Name of the commit status context that carries the deploy
  * preview URL, matched as a case-insensitive substring. Default: any context that looks like a
  * deploy preview. See the
- * [documentation](https://sveltiacms.app/docs/workflows/deploy-previews) for details.
+ * [documentation](https://sveltiacms.app/docs/deployments/previews) for details.
+ * @property {PreviewURLFormatter} [preview_url_formatter] Rewrite of the deploy preview URL, for
+ * a hosting provider that reports the URL of its build page rather than of the deployed site. See
+ * the [documentation](https://sveltiacms.app/docs/deployments/previews) for details.
  * @property {boolean} [open_authoring] Whether to enable Open Authoring, which lets a contributor
  * without write access to the repository propose changes from a fork. It requires the
  * `editorial_workflow` publish mode. Default: `false`. See the
@@ -3068,7 +3354,7 @@
  * can be in YAML, TOML or JSON format, told by its extension. Its `backend` option is ignored.
  * Without the file, this configuration only needs the `backend` option. It keeps the content model
  * private only if the repository is private, and the file mustn’t be published with the site. See
- * the [documentation](https://sveltiacms.app/docs/config-basics#private-configuration) for
+ * the [documentation](https://sveltiacms.app/docs/config-basics/private) for
  * details.
  * @see https://decapcms.org/docs/test-backend/
  * @see https://sveltiacms.app/docs/backends/test
@@ -3192,6 +3478,11 @@
  * @typedef {object} OutputOptions
  * @property {boolean} [omit_empty_optional_fields] Whether to prevent fields with `required: false`
  * and an empty value from being included in entry data output. Default: `false`.
+ * @property {boolean} [unset_optional_fields] Whether an optional field, with `required: false`,
+ * can be left unset, without a property in the entry. A property missing from an existing entry
+ * stays missing, a new entry only gets the fields with a `default` value, and the field menu offers
+ * an Unset option. A List field item can’t be left unset, and neither can a Compute, Hidden or UUID
+ * field. Default: `false`.
  * @property {boolean} [encode_file_path] Whether to encode the file path in File/Image fields.
  * Default: `false`. This is useful when a file path contains special characters that need to be
  * URL-encoded, such as spaces and parentheses. For example, `Hello World (1).webp` would be
@@ -3238,11 +3529,29 @@
  * pull request is merged once the change is saved to it. The option is not offered for a collection
  * with `publish: false`, or to an Open Authoring contributor. Default: `false`. It only applies to
  * the `editorial_workflow` and `preview` publish modes.
+ * @property {boolean} [direct_asset_changes] Whether to let the Asset Library commit uploads
+ * straight to the configured branch, bypassing the review. Otherwise a batch of uploaded files is
+ * saved to a pull request of its own, `cms/=assets/*`, which is published or discarded from the
+ * asset details. The site-level option applies to the global media
+ * folder, and a collection-level one to the media folder of the collection. Default: `false`. It
+ * only applies to the `editorial_workflow` and `preview` publish modes.
+ * @property {boolean} [change_sets] Whether users can group changes to several entries and assets
+ * in a change set, a branch of its own that is reviewed and published as a whole with one pull
+ * request. Default: `false`. It only applies to the site-level option, with the
+ * `editorial_workflow` or `preview` publish mode. An Open Authoring contributor’s change set is a
+ * branch in their fork, and its pull request is opened when the set is handed over for review.
  * @property {boolean} [allow_incomplete_drafts] Whether an entry in the `draft` stage can be saved
  * with its required fields left empty. The fields have to be filled in before the entry moves on
  * or is published. Default: `true`. It only applies to the `editorial_workflow` and `preview`
  * publish modes.
+ * @property {boolean} [external_review] Whether pull requests are reviewed and merged on the Git
+ * service rather than in the CMS. The Publish control is replaced with a link to the pull request
+ * once the entry has left the drafting stage, and nothing covered can be merged from the CMS. The
+ * `direct_publish` option is then ignored. Default: `false`. It only applies to the
+ * `editorial_workflow` publish mode with a stage after `draft`, as a draft pull request can’t be
+ * merged.
  * @see https://sveltiacms.app/docs/workflows
+ * @see https://github.com/decaporg/decap-cms/issues/1929
  */
 
 /**
@@ -3329,6 +3638,14 @@
  */
 
 /**
+ * Pagination options of the entry list.
+ * @typedef {object} PaginationOptions
+ * @property {number} [per_page] Number of entries on a page, a positive integer. Users can pick
+ * another size, among 25, 50, 100 and this one. Default: `25`.
+ * @see https://sveltiacms.app/docs/collections/entries/views#pagination
+ */
+
+/**
  * CMS configuration.
  * @typedef {object} CmsConfig
  * @property {boolean} [load_config_file] Whether to load YAML/JSON CMS configuration file(s) when
@@ -3362,7 +3679,7 @@
  * displayed on the entrance page and the browser’s tab (favicon). A square image works best.
  * Default: Sveltia logo.
  * DEPRECATED: This option is superseded by the new `logo.src` option. See the documentation
- * https://sveltiacms.app/docs/customization#custom-logo for details.
+ * https://sveltiacms.app/docs/customization/branding#logo for details.
  * @property {LogoOptions} [logo] Site logo options.
  * @property {ThemeOptions} [theme] Theme options to customize the colors, fonts and corners of the
  * UI. If the configuration is split with the `backend.private_config` option, put it in the public
@@ -3373,10 +3690,11 @@
  * admin page, e.g. `sw.js`, which lets the CMS start without an internet connection from the files
  * and content it has loaded before. The script has to load the service worker of the CMS with
  * `importScripts()`. Removing the option removes the service worker. Default: none, so the CMS
- * can’t be started offline. See the [documentation](https://sveltiacms.app/docs/ui#working-offline)
+ * can’t be started offline. See the [documentation](https://sveltiacms.app/docs/ui/offline)
  * for details.
  * @property {boolean} [show_preview_links] Whether to show links to entries on the live site and
- * on deploy previews. Default: `true`.
+ * on deploy previews. Default: `true`. It can be overridden for a collection, a collection file or
+ * a singleton with their own `show_preview_links` option.
  * @property {SlugOptions} [slug] Slug options, which apply to entry slugs and to the names of entry
  * folders created or renamed in a collection with nested entries. They also apply to uploaded asset
  * file names and new asset folder names if the `slugify_filename` media library option is enabled.
@@ -3400,7 +3718,8 @@
  * @property {AiProviderConfig[]} [ai_providers] Additional AI providers and models, which can be
  * used for translation, and to describe images with the `vision` model option, in the format of VS
  * Code’s `chatLanguageModels.json`. See the
- * [documentation](https://sveltiacms.app/docs/integrations/translations#custom-ai-providers) for details.
+ * [documentation](https://sveltiacms.app/docs/integrations/ai/custom-models#adding-models-for-everyone)
+ * for details.
  * @property {boolean} [readonly] Whether to make the whole CMS read-only, e.g. while the site is
  * under maintenance. Default: `false`. All the collections, files and asset folders can be viewed
  * but not changed, as if they all had the `readonly` option set to `true`. The same goes for the
@@ -3596,6 +3915,15 @@
  */
 
 /**
+ * Delimiters of a pattern-based editor component.
+ * @typedef {object} EditorComponentDelimiters
+ * @property {string | RegExp} open What an instance starts with. A string is matched literally. The
+ * `g` and `y` flags of a RegExp are ignored. A RegExp with `^` or `$` needs the `m` flag to match
+ * at the start or end of a line rather than of the whole text.
+ * @property {string | RegExp} close What an instance ends with, like `open`.
+ */
+
+/**
  * Custom rich text editor component options.
  * @typedef {object} EditorComponentDefinition
  * @property {string} id Unique identifier for the component.
@@ -3616,20 +3944,37 @@
  * to have a single Boolean, Color, DateTime, Number, Relation, Select or String field, and a
  * Relation or Select field can’t have the `multiple` option enabled. Use a `pattern` matching a
  * single line, so the component is inline in Markdown as well.
- * @property {string} [summary] Template for the placeholder text when `mode` is `dialog`, e.g.
+ * @property {string} [summary] Template for the placeholder text when `mode` is `dialog`, or for
+ * the summary shown while the component is collapsed when `mode` is `block`, e.g.
  * `{{title}} - {{videoId}}`. Like the Object field’s `summary` option, it supports nested field
  * names and transformations. Text without placeholders is shown as is. If the summary is empty,
- * it falls back to the first String/Text field value, then to the label.
+ * it falls back to the first String/Text field value, then to the label in `dialog` mode only,
+ * as the header of a collapsed block shows the label already.
  * @property {string} [thumbnail] Name of an Image or File field whose image is displayed as a 20×20
- * thumbnail in the placeholder when `mode` is `dialog`, e.g. `icon`. A nested field can be named
- * with a key path like `mobile.src`. The placeholder shows the thumbnail along with the summary, or
- * only the thumbnail if the summary and String/Text field values are empty. The label is shown
- * instead if the image fails to load. Default: none.
- * @property {Field[]} fields Set of fields to be displayed in the component.
+ * thumbnail in the placeholder when `mode` is `dialog`, or before the summary of a collapsed
+ * component when `mode` is `block`, e.g. `icon`. A nested field can be named with a key path like
+ * `mobile.src`. The placeholder shows the thumbnail along with the summary, or only the thumbnail
+ * if the summary and String/Text field values are empty. The label is shown instead if the image
+ * fails to load. Default: none.
+ * @property {Field[]} fields Set of fields to be displayed in the component. Either this or the
+ * `field_groups` option is required.
+ * @property {FieldGroup[]} [field_groups] Set of field groups, each shown as a tab in the
+ * component, to be used in place of the `fields` option.
  * @property {RegExp} pattern Regular expression to search a block from Markdown document. The
  * component is treated as a block if the pattern has the `m` or `s` flag, or contains `[\s\S]`;
  * otherwise it’s an inline component that matches text within a paragraph. The `g` flag is
  * ignored.
+ * @property {EditorComponentDelimiters} [delimiters] Opening and closing delimiters of an instance,
+ * which let the component be nested in itself, e.g.
+ * `{ open: '<details>', close: '</details>' }`. An instance runs from an `open` to the `close` that
+ * balances it, counting the pairs in between, and `pattern` is then matched against that part
+ * alone: it has to match the whole of it, so `^` and `$` are its start and end. A block component,
+ * as told by its `pattern`, takes whole lines: an instance starts a line, and only spaces and tabs
+ * follow it on its last line. An inline one is within a line. A delimiter within a code block or
+ * code span is skipped, unless the code starts the instance. An `open` without a matching `close`,
+ * or one whose part `pattern` doesn’t match, is left as text. Where an `open` and a `close`
+ * overlap, the one starting first wins; if they start at the same place, the longer one does, or
+ * the `close` if they’re of the same length. Not to be used with `jsx`, `tag` or an inline `type`.
  * @property {(match: RegExpMatchArray) => Record<string, any>} [fromBlock] Function to convert the
  * matching result to field values. This can be omitted if the `pattern` regex contains named
  * capturing groups, which are then used as the field values.
@@ -3733,7 +4078,10 @@
  * `children` is the content between the tags. A tag can contain itself. One with anything that
  * can’t be edited with the fields, e.g. an attribute without a field, is left as it is. It’s only
  * available in the RichText fields with the syntax of the tag.
- * @typedef {Omit<EditorComponentDefinition, 'pattern' | 'fromBlock' | 'toBlock'> &
+ * @typedef {Omit<
+ * EditorComponentDefinition,
+ * 'pattern' | 'delimiters' | 'fromBlock' | 'toBlock'
+ * > &
  * { tag: TagComponentOptions }} TagEditorComponentDefinition
  * @see https://sveltiacms.app/docs/api/editor-components
  */
@@ -3747,7 +4095,10 @@
  * literal, or an attribute without a field, is left as it is. It’s the same as the `tag` option
  * with the `mdx` syntax, but only `jsx` takes an `import` statement. Not to be used
  * with `tag`.
- * @typedef {Omit<EditorComponentDefinition, 'pattern' | 'fromBlock' | 'toBlock'> &
+ * @typedef {Omit<
+ * EditorComponentDefinition,
+ * 'pattern' | 'delimiters' | 'fromBlock' | 'toBlock'
+ * > &
  * { jsx: JsxComponentOptions }} JsxEditorComponentDefinition
  * @see https://sveltiacms.app/docs/api/editor-components
  */
@@ -3914,12 +4265,99 @@
  * @property {(args: { author: AppEventAuthor, entry: MapOf<ApiEntry> }) => void | MapOf<ApiEntry> |
  * MapOf<Record<string, any>> | Promise<void | MapOf<ApiEntry> | MapOf<Record<string, any>>>}
  * handler Event handler. Handlers are called one after another, each receiving the changes made by
- * the previous one. For the `preSave` event, the handler can return a modified entry Map, or a
- * modified `data` Map like `entry.get('data').set('title', 'New Title')`, to change the content
- * before it’s saved; only `data` and `i18n.*.data` are applied. For other events, the return value
- * is ignored.
+ * the previous one. For the `preSave` and `prePublish` events, the handler can return a modified
+ * entry Map, or a modified `data` Map like `entry.get('data').set('title', 'New Title')`, to change
+ * the content before it’s saved or published; only `data` and `i18n.*.data` are applied. For other
+ * events, the return value is ignored.
  * @see https://decapcms.org/docs/registering-events/
  * @see https://sveltiacms.app/docs/api/events
+ */
+
+/**
+ * Arguments passed to a validator registered with `CMS.registerValidator()`. The values are plain
+ * copies, which the validator can change freely.
+ * @typedef {object} CustomValidatorArgs
+ * @property {RawEntryContent} data Content of the entry in the locale, without the fields hidden by
+ * a `condition`.
+ * @property {LocaleCode} locale Locale of the content being validated, as given to custom field
+ * controls.
+ * @property {LocaleCode} defaultLocale Default locale.
+ * @property {Record<LocaleCode, { data: RawEntryContent }>} i18n Content of the other enabled
+ * locales.
+ * @property {string} slug Slug of the saved entry, or an empty string for a new one.
+ * @property {boolean} isNew Whether the entry is new.
+ * @property {string} collection Collection name.
+ * @property {string | undefined} file File name, or `undefined` for an entry collection.
+ * @property {AbortSignal} signal Aborted once the result is no longer needed, e.g. because the
+ * entry has been edited.
+ */
+
+/**
+ * Result of a validator registered with `CMS.registerValidator()`. The entry is valid if the result
+ * is `undefined`, `null`, `true` or an empty object. An object maps dotted field key paths to error
+ * messages, where the key path `''` means the whole entry. A string is an error message about the
+ * whole entry, and `false` is one with a generic message.
+ * @typedef {undefined | null | boolean | string |
+ * Record<FieldKeyPath, string | string[]>} CustomValidatorResult
+ */
+
+/**
+ * Validator registered with `CMS.registerValidator()`.
+ * @typedef {object} CustomValidator
+ * @property {string} [collection] Name of the collection whose entries are validated, or
+ * `_singletons` for the singleton collection. Default: all collections.
+ * @property {string} [file] Name of the file to be validated in the file/singleton collection given
+ * with the `collection` option. Default: all files in the collection.
+ * @property {(args: CustomValidatorArgs) => CustomValidatorResult |
+ * Promise<CustomValidatorResult>} validate Function that validates an entry, called once for each
+ * enabled locale when the entry is saved. An error thrown, or a rejected promise, is an error about
+ * the whole entry with the error message.
+ * @see https://sveltiacms.app/docs/api/validators
+ */
+
+/**
+ * Entry given to a default value provider by `getEntries()`, as a plain copy.
+ * @typedef {object} CustomDefaultValueProviderEntry
+ * @property {string} slug Entry slug, or the file name in a file/singleton collection.
+ * @property {RawEntryContent} data Content in the default locale.
+ * @property {Record<LocaleCode, { data: RawEntryContent }>} i18n Content of the other locales.
+ */
+
+/**
+ * Arguments passed to a default value provider registered with
+ * `CMS.registerDefaultValueProvider()`.
+ * @typedef {object} CustomDefaultValueProviderArgs
+ * @property {LocaleCode} locale Locale the values are for.
+ * @property {LocaleCode} defaultLocale Default locale.
+ * @property {string} collection Collection name.
+ * @property {string | undefined} file File name, or `undefined` for an entry collection.
+ * @property {{ login: string, name: string, email: string }} user Signed-in user. A property is an
+ * empty string if unknown.
+ * @property {(collectionName: string) => Promise<CustomDefaultValueProviderEntry[]>} getEntries
+ * Function that resolves to the entries of a collection. It rejects if the collection doesn’t
+ * exist.
+ * @property {AbortSignal} signal Aborted once the result is no longer needed, e.g. because the user
+ * has left the editor.
+ */
+
+/**
+ * Result of a default value provider: an object mapping dotted field key paths to values, or
+ * `undefined` or `null` for none. `undefined` values are ignored.
+ * @typedef {undefined | null | Record<FieldKeyPath, any>} CustomDefaultValueProviderResult
+ */
+
+/**
+ * Default value provider registered with `CMS.registerDefaultValueProvider()`.
+ * @typedef {object} CustomDefaultValueProvider
+ * @property {string} [collection] Name of the collection whose new entries get the values, or
+ * `_singletons` for the singleton collection. Default: all collections.
+ * @property {string} [file] Name of the file in the file/singleton collection given with the
+ * `collection` option. Default: all files in the collection.
+ * @property {(args: CustomDefaultValueProviderArgs) => CustomDefaultValueProviderResult |
+ * Promise<CustomDefaultValueProviderResult>} getValues Function that returns the values, called for
+ * each locale when a new entry is created. An error thrown, or a rejected promise, is logged, and
+ * the provider is skipped.
+ * @see https://sveltiacms.app/docs/api/default-values
  */
 
 /**
@@ -3972,23 +4410,42 @@
  * under the parent field’s name, merging all the List items, and the single subfield of a List
  * field is keyed by its own name, e.g. `fieldsMetaData.getIn(['details', 'author'])`. For a
  * Relation field, it contains the referenced entry content in the
- * `{ [collectionName]: { [value]: content } }` structure, where `content` is a flattened object
- * with key paths like `address.city` as keys. The metadata of a nested field is also available
+ * `{ [collectionName]: { [value]: content } }` structure, where `content` is a nested Immutable
+ * Map, e.g. `content.getIn(['address', 'city'])`. The metadata of a nested field is also available
  * under its flattened key path without a trailing List item index, e.g. `details.author`,
  * `books.0.author` or `tags` for the single subfield of a List field, but this is deprecated.
+ * @property {LocaleCode | undefined} locale Locale code of the content being previewed, e.g.
+ * `en`. It’s `undefined` if i18n isn’t configured.
  * @see https://decapcms.org/docs/customization/#accessing-metadata
  */
 
 /**
  * Base props for custom preview template React components.
  * @typedef {object} CustomPreviewTemplateBaseProps
+ * @property {Record<string, any>} data Content of the entry in the locale being previewed, as a
+ * plain nested object, e.g. `data.title` or `data.authors`. It’s an empty object if there is no
+ * content. It’s the plain equivalent of `entry.get('data').toJS()`.
+ * @property {(keyPath: FieldKeyPath) => ReactElement | null} renderField Function that returns the
+ * built-in preview of the field at the key path, e.g. `body` or `authors.0.description`, or `null`
+ * if the key path doesn’t point to a configured field. Same as `widgetFor`.
+ * @property {(keyPath: FieldKeyPath) => Record<string, any> | Record<string, any>[] | undefined}
+ * getReference Function that returns the content of the entry a Relation field refers to, as a
+ * plain nested object, e.g. `getReference('author')` or `getReference('books.0.author')`. It
+ * returns `undefined` if there is no value or no matching entry. For a field with the `multiple`
+ * option, it returns an array of objects in the order of the values, leaving out the values with no
+ * matching entry, or an empty array if there is no value; a single value can be read with an index,
+ * e.g. `authors.0`. It returns `undefined` if the key path doesn’t point to a Relation field.
  * @property {(keyPath: FieldKeyPath) => ReactElement | null} widgetFor Function that returns a
  * React element mounting a Svelte field preview for the given field key path, or `null` if the key
- * path doesn’t point to a configured field.
- * @property {(name: string) => WidgetsForResult} widgetsFor Function that returns widget data for a
- * given top-level field name. For a List field, it returns an array of Immutable Maps; for an
- * Object field, a single Immutable Map; and for other fields, the raw value. Each Map has `data`
- * (raw values) and `widgets` (React preview elements) entries.
+ * path doesn’t point to a configured field. `renderField` is the same function under a simpler
+ * name.
+ * @property {(keyPath: FieldKeyPath) => WidgetsForResult} widgetsFor Function that returns widget
+ * data for the given field key path, which can point to a nested field, e.g. `about.links` or
+ * `sections.0.items`. For a List field, it returns an array of Immutable Maps; for an Object field,
+ * a single Immutable Map; and for other fields, the raw value. Each Map has `data` (raw values) and
+ * `widgets` (React preview elements) entries. If there’s no value at the key path, it returns
+ * `undefined`. Reading the plain `data` object, along with `renderField`, is a simpler
+ * alternative.
  * @property {(collectionName: string, slug?: string) => Promise<(MapOf<ApiEntry>[] |
  * MapOf<ApiEntry>)>} getCollection Async function that returns entries from a specified collection.
  * Each entry is an Immutable Map with a `data` property containing the default locale’s content.
@@ -3999,6 +4456,15 @@
  * preview DOM. React components should use this instead of the global `document`.
  * @property {Window} window The preview iframe’s Window object, allowing access to the preview
  * window context. React components should use this instead of the global `window`.
+ * @property {(keyPath: FieldKeyPath, value: any) => void} setValue Function that changes the value
+ * of a field of the entry in the locale being previewed, e.g. `setValue('body', '...')` or
+ * `setValue('items.0.title', 'New')`. The key path is the same as the one `widgetFor` takes. The
+ * value can be an Immutable collection. Nothing is changed, and a warning is logged, if the field
+ * doesn’t exist, the list item doesn’t exist, or the user can’t change the value in the Edit Pane,
+ * e.g. because it’s read-only. When a whole List or Object is written, its content isn’t checked
+ * against the subfields’ options such as `readonly`, so existing values like a UUID have to be
+ * carried over, and a new item needs its own. Items can’t be added, removed or moved this way in a
+ * List holding both translatable values and values duplicated or synced between locales.
  * @see https://decapcms.org/docs/customization/#registerpreviewtemplate
  * @see https://sveltiacms.app/docs/api/preview-templates
  */
@@ -4083,6 +4549,8 @@
  * the asset item for a given path, e.g. a file path stored in the value, or `undefined` if not
  * found. Use its `url` property to display the file in the control. It’s the same as the `getAsset`
  * prop of a preview. It’s `undefined` if the control is rendered outside an entry draft.
+ * @property {LocaleCode | undefined} locale Locale code of the content being edited, e.g. `en`.
+ * It’s `undefined` if i18n isn’t configured.
  * @property {(value: any) => void} onChange Callback function that must be called with the new
  * value whenever the user changes the field. This updates the entry draft.
  * @property {(file: File | Blob, options?: CustomFieldAddFileOptions) => Promise<string>} addFile
@@ -4146,6 +4614,12 @@
  * `['details', 'author']` for a field nested in an Object field, `['authors', 'name']` for one in
  * a List item, or `['tags', 'tag']` for the subfield `tag` of a List field with a single `field`.
  * For relation fields, contains referenced entry data. It’s an empty Map if there is no metadata.
+ * @property {(value: any) => void} [onChange] Callback function that changes the field value, like
+ * the `onChange` prop of a control. The value can be an Immutable collection. Nothing is changed,
+ * and a warning is logged, if the user can’t change the value in the Edit Pane. When a whole List
+ * or Object is written, its content isn’t checked against the subfields’ options such as
+ * `readonly`, so existing values like a UUID have to be carried over, and a new item needs its own.
+ * It’s not given to a summary component, which is read-only.
  * @see https://decapcms.org/docs/custom-widgets/#registerwidget
  * @see https://sveltiacms.app/docs/api/field-types
  */
@@ -4303,6 +4777,38 @@
  * be given.
  * @typedef {CustomComponentPageDefinition | CustomURLPageDefinition} CustomPageDefinition
  * @see https://sveltiacms.app/docs/api/custom-pages
+ */
+
+/**
+ * Arguments of the `CMS.validateContent()` API.
+ * @typedef {object} ValidateContentArgs
+ * @property {CmsConfig} [config] CMS configuration. Required when `CMS.init()` hasn’t been called,
+ * and not allowed once it has, as the configuration of the running CMS is used.
+ * @property {string} collection Collection name.
+ * @property {string} [file] File name. Required for a file collection and `_singletons`.
+ * @property {LocaleCode} [locale] Locale of the content. Default: the default locale.
+ * @property {Record<string, any> | any[]} data Parsed content of one locale, nested, including
+ * `body` for a front matter file. It’s an array only for a file whose only field is a List field
+ * with the `root` option.
+ */
+
+/**
+ * An error found by the `CMS.validateContent()` API.
+ * @typedef {object} ContentValidationError
+ * @property {FieldKeyPath} keyPath Key path of the field, e.g. `author.name`, or an empty string
+ * for an error about the whole entry.
+ * @property {string} type Kind of error, named after the properties of the DOM `ValidityState`:
+ * `valueMissing`, `tooShort`, `tooLong`, `rangeUnderflow`, `rangeOverflow`, `patternMismatch`,
+ * `typeMismatch`, `optionMismatch` for a value or variable type name that isn’t configured,
+ * `mapKeyDuplicate`, `mapKeyNumeric`, or `customError` for a message of a custom validator.
+ * @property {string} message Message in English, or in the language of the running CMS.
+ */
+
+/**
+ * Result of the `CMS.validateContent()` API.
+ * @typedef {object} ContentValidationResult
+ * @property {boolean} valid Whether there’s no error.
+ * @property {ContentValidationError[]} errors Errors.
  */
 
 export {};

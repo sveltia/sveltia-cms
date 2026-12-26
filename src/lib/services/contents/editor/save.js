@@ -5,7 +5,10 @@ import { isSingletonCollection } from '$lib/services/contents/collection/predica
 import { duplicateDraft } from '$lib/services/contents/draft/create/duplicate';
 import { saveEntry } from '$lib/services/contents/draft/save';
 import { validateDraft } from '$lib/services/contents/draft/validate';
-import { countInvalidFields } from '$lib/services/contents/draft/validate/reveal';
+import {
+  countInvalidFields,
+  getEntryErrorMessages,
+} from '$lib/services/contents/draft/validate/reveal';
 import { getChatKey, moveChat } from '$lib/services/contents/editor/assistant/storage';
 import { awaitPendingFieldUpdates } from '$lib/services/contents/editor/pending';
 import { getEntryEditorPath, getNewEntryPath } from '$lib/services/contents/editor/route';
@@ -13,6 +16,7 @@ import { getSaveFailure } from '$lib/services/contents/editor/toolbar';
 import { env } from '$lib/services/user/env.svelte';
 import { getWorkflowErrorMessage } from '$lib/services/workflow/errors';
 import { publishWorkflowEntry, updateWorkflowStatus } from '$lib/services/workflow/operations';
+import { getUnmovedEntry } from '$lib/services/workflow/recheck';
 import { getEntryStage, getNextStage } from '$lib/services/workflow/stages';
 
 /**
@@ -25,7 +29,8 @@ import { getEntryStage, getNextStage } from '$lib/services/workflow/stages';
  * What came of saving the entry draft open in the editor, for the toolbar to act on.
  * @typedef {{ type: 'conflict', conflict: EntryConflict } | { type: 'skipped' } |
  * { type: 'saved', savedEntry: Entry, statusError?: string, path?: string,
- * next?: 'close' | 'reset' } | { type: 'invalid', errorCount: number } |
+ * next?: 'close' | 'reset' } |
+ * { type: 'invalid', errorCount: number, entryErrorMessages: string[] } |
  * { type: 'error', message: string }} SaveOutcome
  * - `skipped`: nothing was saved, because the draft was closed or turned out to be unchanged, or
  * the user cancelled the commit when asked for a commit message.
@@ -34,7 +39,8 @@ import { getEntryStage, getNextStage } from '$lib/services/workflow/stages';
  * replace the `new` route with, for a new entry. `next` says whether to close the editor or reset
  * the draft; neither is done when another draft is now open. A singleton is reset rather than
  * closed when closing it would land on an unrelated collection.
- * - `invalid`: the draft has invalid fields, `errorCount` of them.
+ * - `invalid`: the draft has invalid fields, `errorCount` of them, or errors about the whole entry,
+ * whose messages are `entryErrorMessages`.
  * - `conflict`: someone else has changed the entry since it was opened; the user decides.
  * - `error`: the save failed, with the backend’s message if there is one.
  */
@@ -109,13 +115,15 @@ export const saveEntryDraftFlow = async ({
     // entry saved as a draft, which is reported like a failed status change
     if (publish && savedDraft.workflow) {
       try {
-        await publishWorkflowEntry(savedDraft);
-
-        // The entry is now the published one, which the editor is reset to if it stays open
-        const { workflow: _workflow, ...publishedEntry } = savedDraft;
+        // The entry is now the published one, which the editor is reset to if it stays open. It can
+        // hold changes made by the `prePublish` event hooks
+        const { workflow: _workflow, ...publishedEntry } = await publishWorkflowEntry(savedDraft);
 
         savedEntry = publishedEntry;
       } catch (/** @type {any} */ ex) {
+        // The changes made by the hooks stay on the branch even if the merge has failed, and
+        // publishing the entry again takes them, so that’s the version the editor is reset to
+        savedEntry = ex?.committedEntry ?? savedEntry;
         statusError = getWorkflowErrorMessage(ex, 'workflow.publishing_entry_failed');
         // eslint-disable-next-line no-console
         console.error(ex);
@@ -135,14 +143,33 @@ export const saveEntryDraftFlow = async ({
         ? getNextStage(savedDraft, collection)
         : undefined;
 
+    /**
+     * Check whether the entry just saved is complete, and still waiting to be handed over. An
+     * incomplete entry isn’t ready for that; the status menu is still there once the remaining
+     * fields have been filled in. Required fields aren’t enforced while an entry is a draft, so it
+     * may have been saved with some of them empty. The check leaves the editor state alone: nothing
+     * is wrong with the draft as saved, so no errors are shown for it. It can take a while, during
+     * which the editor or the entry may have moved on.
+     * @returns {Promise<boolean>} Result.
+     */
+    const isReadyForReview = async () => {
+      try {
+        const { valid } = await validateDraft({ draft });
+
+        return valid && isDraftOpen() && !!getUnmovedEntry(savedDraft);
+      } catch (ex) {
+        // The entry is saved all the same
+        // eslint-disable-next-line no-console
+        console.error(ex);
+
+        return false;
+      }
+    };
+
     if (
       nextStage &&
       getEntryStage(savedDraft, collection) === 'draft' &&
-      // An incomplete entry isn’t ready to be handed over; the status menu is still there once the
-      // remaining fields have been filled in. Required fields aren’t enforced while an entry is a
-      // draft, so it may have been saved with some of them empty. The check leaves the editor state
-      // alone: nothing is wrong with the draft as saved, so no errors are shown for it
-      validateDraft({ draft }).valid &&
+      (await isReadyForReview()) &&
       (await askForReview(nextStage))
     ) {
       try {
@@ -188,7 +215,11 @@ export const saveEntryDraftFlow = async ({
     const failure = getSaveFailure(ex);
 
     if (failure.type === 'validation') {
-      return { type: 'invalid', errorCount: countInvalidFields(draft.validities) };
+      return {
+        type: 'invalid',
+        errorCount: countInvalidFields(draft.validities),
+        entryErrorMessages: getEntryErrorMessages(draft.validities),
+      };
     }
 
     if (failure.type === 'conflict') {
@@ -214,16 +245,21 @@ export const saveEntryDraftFlow = async ({
  * Duplicate the entry draft open in the editor, replacing it with the duplicate. The original’s own
  * assets are copied along with the entry, so this can take a moment.
  * @param {EntryDraftState} entryDraft Entry draft state.
+ * @param {object} [options] Options. See {@link duplicateDraft}.
+ * @param {AbortSignal} [options.signal] Signal aborted once the editor is closed.
  * @returns {Promise<{ path: string, state: { draftId: string } } | undefined>} Path of the editor
  * for the duplicate, to replace the URL with, and the history state that goes with it, which lets
  * the duplicate find its backup after a reload. `undefined` if the editor was closed or given
  * another draft meanwhile.
  */
-export const duplicateEntryDraft = async (entryDraft) => {
+export const duplicateEntryDraft = async (entryDraft, options) => {
   const { collectionName } = /** @type {EntryDraft} */ (entryDraft.current);
-  const draft = await duplicateDraft(entryDraft);
+  const draft = await duplicateDraft(entryDraft, options);
 
   return draft
-    ? { path: getNewEntryPath(collectionName), state: { draftId: draft.id } }
+    ? {
+        path: getNewEntryPath(collectionName, { template: draft.templateId }),
+        state: { draftId: draft.id },
+      }
     : undefined;
 };

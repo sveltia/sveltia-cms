@@ -12,10 +12,10 @@ import { createDerivedState } from '$lib/services/utils/state.svelte';
 
 /**
  * Search assets based on the given search terms. The terms are split into words, and an asset is
- * listed when its name and metadata contain all of them in any order, so the query “annual report
- * cover” matches a file named `annual-report-cover-photo.png`, and “barn ana lima” one whose credit
- * names the photographer Ana Lima. Its tags are matched too. This is the same rule as the asset
- * picker dialog applies.
+ * listed when its name, metadata and the text next to it in entries, such as a caption, contain all
+ * of them in any order, so the query “annual report cover” matches a file named
+ * `annual-report-cover-photo.png`, and “barn ana lima” one whose credit names the photographer Ana
+ * Lima. Its tags are matched too. This is the same rule as the asset picker dialog applies.
  * @param {object} args Arguments.
  * @param {Asset[]} args.assets All assets to search in.
  * @param {string} args.terms Search terms.

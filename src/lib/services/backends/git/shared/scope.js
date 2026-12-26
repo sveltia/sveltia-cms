@@ -270,21 +270,27 @@ export const scopeBackendService = (service) => {
       ),
     fetchFileText:
       fetchFileText &&
-      whenScoped(fetchFileText, (rootDir, path) => fetchFileText(toRepoPath(path, rootDir))),
+      whenScoped(fetchFileText, (rootDir, path, ...args) =>
+        fetchFileText(toRepoPath(path, rootDir), ...args),
+      ),
     commitChanges: whenScoped(commitChanges, async (rootDir, changes, options) =>
       scopeCommit(await commitChanges(toRepoChanges(changes), options), rootDir),
     ),
     fetchFileCommits:
       fetchFileCommits &&
-      whenScoped(fetchFileCommits, (rootDir, paths) =>
-        fetchFileCommits(paths.map((path) => toRepoPath(path, rootDir))),
+      whenScoped(fetchFileCommits, (rootDir, paths, ...args) =>
+        fetchFileCommits(
+          paths.map((path) => toRepoPath(path, rootDir)),
+          ...args,
+        ),
       ),
     fetchFilesAtCommit:
       fetchFilesAtCommit &&
-      whenScoped(fetchFilesAtCommit, (rootDir, sha, paths) =>
+      whenScoped(fetchFilesAtCommit, (rootDir, sha, paths, ...args) =>
         fetchFilesAtCommit(
           sha,
           paths.map((path) => toRepoPath(path, rootDir)),
+          ...args,
         ),
       ),
     workflow: workflow && scopeWorkflow(workflow),

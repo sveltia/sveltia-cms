@@ -7,10 +7,15 @@
   import SimpleImageGridItem from '$lib/components/assets/browser/simple-image-grid-item.svelte';
   import SimpleImageGrid from '$lib/components/assets/browser/simple-image-grid.svelte';
   import AssetPreview from '$lib/components/assets/shared/asset-preview.svelte';
+  import MatchText from '$lib/components/assets/shared/match-text.svelte';
   import { getAssetKey } from '$lib/services/assets';
   import { getSelectionWithResource } from '$lib/services/assets/browser/selection.svelte';
   import { isEditableImage } from '$lib/services/assets/kinds';
-  import { getAssetSearchContext, getAssetSearchText } from '$lib/services/assets/search-text';
+  import {
+    getAssetMatchText,
+    getAssetSearchContext,
+    getAssetSearchText,
+  } from '$lib/services/assets/search-text';
   import { getNormalizedValueCache, hasAllMatches, tokenize } from '$lib/services/search/util';
   import { env } from '$lib/services/user/env.svelte';
 
@@ -94,23 +99,30 @@
     }),
   );
 
-  const filteredItems = $derived.by(() => {
+  /**
+   * Listed items matching the search terms, along with what their searchable text is made with,
+   * which is taken once for the whole search. It’s taken again whenever the items are filtered, so
+   * a change to the entries or the metadata is picked up.
+   */
+  const results = $derived.by(() => {
     if (!tokens.length) {
-      return listedItems;
+      return { items: listedItems, context: undefined };
     }
 
-    // The configuration of the metadata text is taken once for the whole search
     const context = getAssetSearchContext();
 
-    // Filter assets by search terms in the relative path and the metadata, e.g. the credit of a
-    // stock photo or the tags, keeping each normalized value for the next keystroke
-    return listedItems.filter((item) =>
+    // Filter assets by search terms in the relative path, the metadata, e.g. the credit of a stock
+    // photo or the tags, and the text next to them in entries, keeping each normalized value for
+    // the next keystroke
+    const items = listedItems.filter((item) =>
       hasAllMatches({
         value: getAssetSearchText(item.asset, item.relPath, context),
         tokens,
         normalizedValueCache: getNormalizedValueCache(item),
       }),
     );
+
+    return { items, context };
   });
 
   /**
@@ -156,7 +168,7 @@
   };
 </script>
 
-{#if filteredItems.length || subfolders.length}
+{#if results.items.length || subfolders.length}
   <div role="none" class="grid-wrapper">
     <SimpleImageGrid
       {multiple}
@@ -167,15 +179,19 @@
       {onOpenSubfolder}
       {selectedSubfolderPaths}
       {onSelectSubfolder}
-      items={filteredItems}
+      items={results.items}
       itemKey="key"
     >
       {#snippet renderItem(/** @type {{ asset: Asset, relPath: string, key: string }} */ item)}
         {const { asset, key, relPath } = $derived(item)}
         {const { kind: assetKind, unsaved } = $derived(asset)}
+        {const matchText = $derived(
+          results.context ? getAssetMatchText(asset, relPath, tokens, results.context) : undefined,
+        )}
         <SimpleImageGridItem
           value={key}
           ariaLabel={relPath}
+          description={matchText}
           {viewType}
           {multiple}
           selected={isSelected(asset)}
@@ -193,11 +209,15 @@
           {/if}
           <AssetPreview kind={assetKind} {asset} alt={relPath} variant="tile" {checkerboard} />
           {#if !env.isSmallScreen || viewType === 'list'}
-            <AssetPath path={relPath}>
-              {#if viewType === 'list' && unsaved}
-                <div role="none" class="unsaved">{_('assets_dialog.unsaved')}</div>
-              {/if}
-            </AssetPath>
+            <div role="none" class={['caption', { matched: !!matchText }]}>
+              <AssetPath path={relPath}>
+                {#if viewType === 'list' && unsaved}
+                  <div role="none" class="unsaved">{_('assets_dialog.unsaved')}</div>
+                {/if}
+              </AssetPath>
+              <!-- Read out as the description of the option -->
+              <MatchText text={matchText} hidden />
+            </div>
           {/if}
         </SimpleImageGridItem>
       {/snippet}
@@ -225,6 +245,21 @@
             inset-inline-end: 8px;
             z-index: 1;
           }
+
+          /* Keep the matching text right below the file name, taking over its margins */
+          .caption.matched {
+            flex: none;
+            margin-block-end: 12px;
+            padding-inline: 8px;
+            width: 100%;
+            text-align: center;
+
+            .name {
+              margin-block-end: 0;
+              padding-inline: 0;
+              min-height: 0;
+            }
+          }
         }
 
         &.list {
@@ -242,6 +277,17 @@
           }
         }
       }
+    }
+  }
+
+  .caption {
+    display: contents;
+
+    &.matched {
+      display: flex;
+      flex: auto;
+      flex-direction: column;
+      min-width: 0;
     }
   }
 

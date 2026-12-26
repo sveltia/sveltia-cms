@@ -1,9 +1,11 @@
 import { stringify } from 'yaml';
 
+import { MEDIA_CONFIG, MEDIA_FILES } from '../../fixtures/configs/media.js';
 import { BASE_CONFIG, expect, test } from '../../fixtures/test.js';
+import { PHONE, signIn } from '../mobile/helpers.js';
 
 /**
- * @import { Page } from '@playwright/test';
+ * @import { Locator, Page } from '@playwright/test';
  */
 
 /**
@@ -197,6 +199,49 @@ test.describe('config files linked from the admin page', () => {
   });
 });
 
+test.describe('loading message', () => {
+  test.skip(process.env.E2E_TARGET === 'dev', 'The dev server’s admin page can’t be changed');
+
+  /**
+   * The rule the documentation tells sites to hide their loading message with. It relies on the
+   * `.app-shell` class of Sveltia UI. If the class is ever renamed, keep the old name as well
+   * rather than change the rule here, or the message would stay on the sites that have copied it.
+   * @see https://sveltiacms.app/docs/installation#loading-message
+   */
+  const MESSAGE_STYLE = '<style>body:has(.app-shell) #cms-loading { display: none; }</style>';
+  const MESSAGE = '<div id="cms-loading">Loading the editor…</div>';
+
+  [
+    { name: 'on `<body>`', mountElement: '' },
+    { name: 'on a custom mount element', mountElement: '<div id="nc-root"></div>' },
+  ].forEach(({ name, mountElement }) => {
+    test(`is shown until the CMS is mounted ${name}`, async ({ cms, page }) => {
+      const { promise: scriptHeld, resolve: releaseScript } = Promise.withResolvers();
+
+      await editAdminPage(page, (html) =>
+        html
+          .replace('</head>', `${MESSAGE_STYLE}</head>`)
+          .replace('<body>', `<body>${MESSAGE}${mountElement}`),
+      );
+      await page.route('**/dist/sveltia-cms.js', async (route) => {
+        await scriptHeld;
+        await route.continue();
+      });
+
+      // The page isn’t loaded until the script is, so don’t wait for it yet
+      const opened = cms.open();
+      const message = page.getByText('Loading the editor…');
+
+      await expect(message).toBeVisible();
+      releaseScript(undefined);
+      await opened;
+
+      await expect(page.getByRole('button', { name: 'Work with Test Repository' })).toBeVisible();
+      await expect(message).toBeHidden();
+    });
+  });
+});
+
 test.describe('custom mount element', () => {
   test.skip(process.env.E2E_TARGET === 'dev', 'The dev server’s admin page can’t be changed');
 
@@ -204,6 +249,19 @@ test.describe('custom mount element', () => {
    * The site’s own header, which the CMS has to leave alone.
    */
   const SITE_HEADER = '<header><a href="/">Acme Site</a></header>';
+  /**
+   * The site’s own footer.
+   */
+  const SITE_FOOTER = '<footer>Acme Inc.</footer>';
+
+  /**
+   * Layout of a site that shows its header and footer around the CMS.
+   */
+  const FRAMED_LAYOUT_STYLE = `<style>
+    body { display: flex; flex-direction: column; margin: 0; height: 100dvh; }
+    body > :is(header, footer) { flex: none; height: 60px; }
+    #nc-root { flex: auto; position: relative; }
+  </style>`;
 
   test('mounts the CMS on `<div id="nc-root">`, beside the page content', async ({ cms, page }) => {
     await editAdminPage(page, (html) =>
@@ -238,5 +296,163 @@ test.describe('custom mount element', () => {
       page.locator('#nc-root').getByRole('main', { name: /Posts.*Collection/ }),
     ).toBeVisible();
     await expect(page.getByRole('link', { name: 'Acme Site' })).toBeVisible();
+  });
+
+  /**
+   * Check that an element fills the mount element, sharing the window with the site’s header and
+   * footer. The page transition that opens an overlay moves it, so the position is polled.
+   * @param {Page} page Page.
+   * @param {Locator} locator Element in the CMS.
+   */
+  const expectToFillMountElement = async (page, locator) => {
+    const root = await page.locator('#nc-root').boundingBox();
+
+    await expect.poll(() => locator.boundingBox()).toEqual(root);
+    await expect(page.getByRole('link', { name: 'Acme Site' })).toBeInViewport({ ratio: 1 });
+    // Clicks reach the header and footer rather than an overlay on top of them
+    await page.getByRole('link', { name: 'Acme Site' }).click({ trial: true });
+    await page.getByText('Acme Inc.').click({ trial: true });
+  };
+
+  [
+    { name: 'on a desktop', isPhone: false, options: { viewport: { width: 1280, height: 800 } } },
+    {
+      name: 'on a phone',
+      isPhone: true,
+      options: { ...PHONE, viewport: { width: 390, height: 800 } },
+    },
+  ].forEach(({ name, isPhone, options }) => {
+    test.describe(`between a header and a footer ${name}`, () => {
+      test.use({ config: MEDIA_CONFIG, ...options });
+
+      test.beforeEach(async ({ cms, page }) => {
+        await editAdminPage(page, (html) =>
+          html
+            .replace('</head>', `${FRAMED_LAYOUT_STYLE}</head>`)
+            .replace('<body>', `<body>${SITE_HEADER}<div id="nc-root"></div>${SITE_FOOTER}`),
+        );
+        await cms.open();
+        await cms.seed(MEDIA_FILES);
+        await (isPhone ? signIn(page) : cms.signIn());
+        expect(await page.locator('#nc-root').boundingBox()).toMatchObject({ y: 60, height: 680 });
+      });
+
+      test('keeps the entry editor within the mount element', async ({ cms, page }) => {
+        await page.goto(`${cms.adminPath}#/collections/notes/new`);
+
+        const editor = page.getByRole('group', { name: 'Content Editor' });
+
+        await expect(editor.getByRole('textbox', { name: 'Title' })).toBeVisible();
+        await expectToFillMountElement(page, editor);
+      });
+
+      test('keeps the asset editor within the mount element', async ({ cms, page }) => {
+        await page.goto(`${cms.adminPath}#/assets/static/uploads/forest.png`);
+
+        const editor = page.getByRole('group', { name: 'Asset Editor' });
+
+        await expect(editor.getByRole('img', { name: 'forest.png' })).toBeVisible();
+        await expectToFillMountElement(page, editor);
+      });
+
+      if (isPhone) {
+        test('keeps the floating button above the bottom navigation', async ({ cms, page }) => {
+          await page.goto(`${cms.adminPath}#/collections/notes`);
+
+          const button = page
+            .getByRole('main', { name: /Notes.*Collection/ })
+            .getByRole('button', { name: 'New' });
+
+          const navigation = page.getByRole('toolbar', { name: 'Global' });
+
+          await expect
+            .poll(async () => {
+              const buttonBox = await button.boundingBox();
+              const navigationBox = await navigation.boundingBox();
+
+              return (
+                !!buttonBox && !!navigationBox && buttonBox.y + buttonBox.height <= navigationBox.y
+              );
+            })
+            .toBe(true);
+        });
+      }
+    });
+  });
+
+  // A site can leave room beside the mount element as well. Without one, the CMS takes the window
+  [
+    { name: 'a mount element narrower than the screen', margin: 20 },
+    { name: 'the whole screen', margin: 0 },
+  ].forEach(({ name, margin }) => {
+    test.describe(`rich text editors on a phone, with ${name}`, () => {
+      const fields = [{ name: 'text', label: 'Text', widget: 'richtext' }];
+      const [posts] = BASE_CONFIG.collections;
+
+      test.use({
+        ...PHONE,
+        viewport: { width: 390, height: 800 },
+        config: {
+          ...BASE_CONFIG,
+          collections: [
+            {
+              ...posts,
+              fields: [
+                { name: 'title', label: 'Title' },
+                ...fields,
+                { name: 'section', label: 'Section', widget: 'object', fields },
+                { name: 'items', label: 'Items', widget: 'list', fields },
+              ],
+            },
+          ],
+        },
+      });
+
+      test('fit in the fields they’re in', async ({ cms, page }) => {
+        if (margin) {
+          const style = `position: relative; margin: 0 ${margin}px; height: 100dvh`;
+
+          await editAdminPage(page, (html) =>
+            html.replace(
+              '<body>',
+              `<body style="margin: 0"><div id="nc-root" style="${style}"></div>`,
+            ),
+          );
+        }
+
+        await cms.open();
+        await cms.seed({
+          'content/posts/a.md':
+            '---\ntitle: A\ntext: One\nsection:\n  text: Two\nitems:\n  - text: Three\n---\n',
+        });
+        await signIn(page);
+        await page.goto(`${cms.adminPath}#/collections/posts/entries/a`);
+
+        const editors = page
+          .getByRole('group', { name: 'Content Editor' })
+          .getByRole('textbox', { name: 'Text' });
+
+        await expect(editors).toHaveCount(3);
+
+        /**
+         * Get the horizontal edges of the editors.
+         * @returns {Promise<number[][]>} Left and right edges.
+         */
+        const getEdges = () =>
+          editors.evaluateAll((elements) =>
+            elements.map((element) => {
+              const { left, right } = element.getBoundingClientRect();
+
+              return [left, right];
+            }),
+          );
+
+        // The one at the top level goes from edge to edge, and the nested ones leave the same room
+        // on both sides
+        await expect
+          .poll(getEdges)
+          .toEqual([[margin, 390 - margin], ...Array(2).fill([margin + 14, 390 - margin - 14])]);
+      });
+    });
   });
 });

@@ -7,7 +7,7 @@
   import { _ } from '@sveltia/i18n';
   import { Dialog, Icon, Listbox, Option, Select } from '@sveltia/ui';
 
-  import ImageCreationPanel from '$lib/components/assets/shared/image-creation/image-creation-panel.svelte';
+  import ImageCreationPanel from '$lib/components/assets/shared/image-creation-panel-loader.svelte';
   import { env } from '$lib/services/user/env.svelte';
 
   /**

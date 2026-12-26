@@ -12,6 +12,7 @@
   import UpdateNotification from '$lib/components/global/infobars/update-notification.svelte';
   import LocaleLoadErrorToast from '$lib/components/global/locale-load-error-toast.svelte';
   import MainRouter from '$lib/components/global/main-router.svelte';
+  import { announcedSiteStatus } from '$lib/components/global/toolbar/items/site-status.svelte';
   import ModelApiKeyDialog from '$lib/components/settings/controls/model-api-key-dialog.svelte';
   import ForkPermissionDialog from '$lib/components/workflow/fork-permission-dialog.svelte';
   import OpenAuthoringIndicator from '$lib/components/workflow/open-authoring-indicator.svelte';
@@ -207,6 +208,11 @@
     </ErrorBoundary>
   </div>
   <div role="status">{announcedPageStatus.current}</div>
+  {#if user.account && dataLoaded.current}
+    <!-- Apart from the page status, so that neither message replaces the other after a save. It’s
+    here before there’s anything to announce, or the first message wouldn’t be read -->
+    <div role="status">{announcedSiteStatus.current}</div>
+  {/if}
 </AppShell>
 
 <style>
@@ -469,6 +475,15 @@
     inset: 0;
     overflow: hidden;
     background-color: var(--sui-color-background-secondary);
+  }
+
+  /* Keep the elements with `position: fixed` — the content and asset overlays, and the floating
+    action button on a small screen — within a custom mount element, so that they don’t cover the
+    site’s own header or footer. This isn’t on the app shell, because the dialogs and popups placed
+    at the end of it are positioned relative to the window. */
+
+  :global(#nc-root) .outer {
+    contain: layout;
   }
 
   .infobars {

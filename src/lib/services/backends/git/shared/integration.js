@@ -1,4 +1,5 @@
 import { backend } from '$lib/services/backends';
+import { changeSet } from '$lib/services/backends/branch-selection';
 import { isDeployingCommit } from '$lib/services/backends/git/shared/commits';
 import { cmsConfig } from '$lib/services/config';
 import { createDerivedState } from '$lib/services/utils/state.svelte';
@@ -36,11 +37,19 @@ export const skipCIConfigured = createDerivedState(() => typeof getSkipCIOption(
 export const skipCIEnabled = createDerivedState(() => getSkipCIOption() === true);
 
 /**
+ * Whether the user is offered to choose between publishing a change and saving it without, which
+ * takes the skip CI option being configured. There’s no such choice in a change set, whose commits
+ * are all built and publish nothing.
+ */
+export const skipCIOffered = createDerivedState(
+  () => !changeSet.current && skipCIConfigured.current,
+);
+
+/**
  * Check whether a commit is to be reported as publishing its changes, in a toast after saving. That
  * only applies when the skip CI option is configured; without it, every commit is published, and
- * saying so each time would be noise. See {@link isDeployingCommit}.
+ * saying so each time would be noise. See {@link skipCIOffered} and {@link isDeployingCommit}.
  * @param {Partial<CommitOptions>} options Commit options.
  * @returns {boolean} Result.
  */
-export const isPublishingCommit = (options) =>
-  skipCIConfigured.current && isDeployingCommit(options);
+export const isPublishingCommit = (options) => skipCIOffered.current && isDeployingCommit(options);

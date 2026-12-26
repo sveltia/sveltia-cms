@@ -18,7 +18,7 @@ import {
 } from '$lib/services/contents/editor/assistant/edits';
 import { assistantModelPreference } from '$lib/services/contents/editor/assistant/model';
 import {
-  getChatDatabaseName,
+  getChatStore,
   getOpenChatId,
   openChats,
   readChat,
@@ -38,6 +38,7 @@ import { getSnapshot } from '$lib/services/utils/state.svelte';
  * AssistantChatKey,
  * AssistantMessage,
  * } from '$lib/services/contents/editor/assistant/storage';
+ * @import { UserStore } from '$lib/services/user/user-store';
  * @import {
  * AiMessage,
  * AiModel,
@@ -167,10 +168,10 @@ export class AssistantChat {
   includeEntry = $state(true);
 
   /**
-   * Name of the database the chat is stored in.
-   * @type {string | undefined}
+   * Store the chat is kept in, which is the one of the user who opened it.
+   * @type {UserStore | undefined}
    */
-  #databaseName = getChatDatabaseName();
+  #store = getChatStore();
 
   /**
    * Controller of the request in flight, if any.
@@ -227,7 +228,7 @@ export class AssistantChat {
    * Save the messages.
    */
   async #save() {
-    await writeChat(this.key, getSnapshot(this.messages), this.#databaseName);
+    await writeChat(this.key, getSnapshot(this.messages), this.#store);
   }
 
   /**

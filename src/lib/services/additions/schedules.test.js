@@ -484,7 +484,7 @@ describe('startSchedules', () => {
 
     // Catches up once the socket is back
     vi.mocked(fetchWithSession).mockClear();
-    handlers.connected();
+    handlers.connected(undefined);
     expect(fetchWithSession).toHaveBeenCalledWith('/v1/schedules');
     expect(vi.mocked(onSocketMessage).mock.calls.find(([type]) => type === 'connected')?.[2]).toBe(
       'schedules',

@@ -2,17 +2,14 @@ import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
 import { getCollection } from '$lib/services/contents/collection';
+import { getEntryOptions, getRefEntries } from '$lib/services/contents/fields/relation/helpers';
+import { getFieldOptions } from '$lib/services/contents/fields/relation/helpers/field-options';
+import { createPendingEntry } from '$lib/services/contents/fields/relation/quick-add/create';
+import { getEditableEntries } from '$lib/services/contents/fields/relation/quick-add/edit';
 import {
-  getEntryOptions,
-  getOptions,
-  getRefEntries,
-} from '$lib/services/contents/fields/relation/helpers';
-import {
-  createPendingEntry,
-  getCreatableCollection,
-  getEditableEntries,
+  getCreatableTargets,
   hasCreationRoom,
-} from '$lib/services/contents/fields/relation/quick-add';
+} from '$lib/services/contents/fields/relation/quick-add/offer';
 import { initTestConfig } from '$lib/test/config';
 import { createMockDraft, renderWithDraft } from '$lib/test/draft';
 
@@ -23,19 +20,31 @@ import RelationEditor from './relation-editor.svelte';
  * @import { RelationField } from '$lib/types/public';
  */
 
+vi.mock('$lib/services/contents/fields/relation/helpers/field-options', () => ({
+  getFieldOptions: vi.fn(),
+  getRelationTargetLabel: vi.fn(),
+  getReferencedOptionLabel: vi.fn(),
+}));
+
 vi.mock('$lib/services/contents/fields/relation/helpers', () => ({
   getEntryOptions: vi.fn(),
-  getOptions: vi.fn(),
-  getReferencedOptionLabel: vi.fn(),
   getRefEntries: vi.fn(),
   optionCacheMap: new Map(),
 }));
 
-vi.mock('$lib/services/contents/fields/relation/quick-add', async (importOriginal) => ({
+vi.mock('$lib/services/contents/fields/relation/quick-add/create', async (importOriginal) => ({
   .../** @type {object} */ (await importOriginal()),
   createPendingEntry: vi.fn(),
-  getCreatableCollection: vi.fn(),
+}));
+
+vi.mock('$lib/services/contents/fields/relation/quick-add/edit', async (importOriginal) => ({
+  .../** @type {object} */ (await importOriginal()),
   getEditableEntries: vi.fn(() => []),
+}));
+
+vi.mock('$lib/services/contents/fields/relation/quick-add/offer', async (importOriginal) => ({
+  .../** @type {object} */ (await importOriginal()),
+  getCreatableTargets: vi.fn(() => []),
   hasCreationRoom: vi.fn(() => true),
 }));
 
@@ -47,6 +56,27 @@ const refEntries = /** @type {Entry[]} */ ([{ id: 'melvin-lucas' }, { id: 'elsie
  * @returns {any} Collection.
  */
 const getMemberCollection = () => getCollection('members');
+
+/**
+ * Get the entries the field was last offered for its only target.
+ * @returns {Entry[]} Entries.
+ */
+const getTargetEntries = () => {
+  const [{ fieldConfig: target, getTargetEntries: getEntries }] = /** @type {any} */ (
+    vi.mocked(getFieldOptions).mock.lastCall
+  );
+
+  return getEntries(target);
+};
+
+/**
+ * Let the field offer to create a member.
+ */
+const offerMembers = () => {
+  vi.mocked(getCreatableTargets).mockReturnValue([
+    { target: /** @type {any} */ (fieldConfig), collection: getMemberCollection() },
+  ]);
+};
 
 describe('RelationEditor', () => {
   beforeAll(async () => {
@@ -71,13 +101,42 @@ describe('RelationEditor', () => {
 
   beforeEach(() => {
     vi.mocked(getRefEntries).mockReturnValue(refEntries);
-    vi.mocked(getOptions).mockReturnValue([
+    vi.mocked(getFieldOptions).mockReturnValue([
       { label: 'Melvin Lucas', value: 'melvin-lucas', searchValue: 'Melvin Lucas' },
       { label: 'Elsie Dean', value: 'elsie-dean', searchValue: 'Elsie Dean' },
     ]);
-    vi.mocked(getCreatableCollection).mockReturnValue(undefined);
+    vi.mocked(getCreatableTargets).mockReturnValue([]);
     vi.mocked(getEditableEntries).mockReturnValue([]);
     vi.mocked(hasCreationRoom).mockReturnValue(true);
+  });
+
+  test('leaves the fields hidden by their condition out of the filters', async () => {
+    const fields = [
+      { name: 'title', widget: 'string' },
+      { name: 'team', widget: 'string', condition: { field: 'title', eq: 'Bye' } },
+      fieldConfig,
+    ];
+
+    await renderWithDraft(RelationEditor, {
+      draft: createMockDraft({
+        fields: /** @type {any[]} */ (fields),
+        values: { _default: { author: '', title: 'Hello', team: 'red' } },
+      }),
+      props: {
+        locale: '_default',
+        keyPath: 'author',
+        typedKeyPath: 'author',
+        fieldId: 'author',
+        fieldLabel: 'Author',
+        fieldConfig,
+        currentValue: '',
+      },
+    });
+
+    const [{ isFieldHidden }] = /** @type {any} */ (vi.mocked(getFieldOptions).mock.lastCall);
+
+    expect(isFieldHidden('team')).toBe(true);
+    expect(isFieldHidden('title')).toBe(false);
   });
 
   test('offers the referenced entries in the order of the options', async () => {
@@ -101,13 +160,15 @@ describe('RelationEditor', () => {
     });
 
     expect(getRefEntries).toHaveBeenCalledWith(fieldConfig);
-    expect(getOptions).toHaveBeenCalledWith({
+    expect(getTargetEntries()).toEqual(refEntries);
+    expect(getFieldOptions).toHaveBeenCalledWith({
       locale: '_default',
       fieldConfig,
-      refEntries,
+      getTargetEntries: expect.any(Function),
       currentLocaleValues: { author: 'melvin-lucas', title: 'Hello' },
       currentSlug: 'hello',
       pendingEntries: [],
+      isFieldHidden: expect.any(Function),
     });
 
     const radios = page.getByRole('radio');
@@ -132,7 +193,9 @@ describe('RelationEditor', () => {
       }),
       props: { ...props },
     });
-    expect(getOptions).toHaveBeenLastCalledWith(expect.objectContaining({ currentSlug: 'shared' }));
+    expect(getFieldOptions).toHaveBeenLastCalledWith(
+      expect.objectContaining({ currentSlug: 'shared' }),
+    );
   });
 
   test('passes the values of the fields that aren’t localized in another locale', async () => {
@@ -155,7 +218,7 @@ describe('RelationEditor', () => {
     await renderWithDraft(RelationEditor, { draft: createMockDraft(draftArgs), props });
 
     // The field isn’t found in the test config, so it’s taken as one that isn’t localized
-    expect(getOptions).toHaveBeenLastCalledWith(
+    expect(getFieldOptions).toHaveBeenLastCalledWith(
       expect.objectContaining({
         sharedValues: expect.objectContaining({ values: { title: 'Hello', team: 'red' } }),
       }),
@@ -168,14 +231,14 @@ describe('RelationEditor', () => {
       context: { 'field-editor': { valueStoreKey: 'extraValues' } },
     });
 
-    expect(getOptions).toHaveBeenLastCalledWith(
+    expect(getFieldOptions).toHaveBeenLastCalledWith(
       expect.objectContaining({ sharedValues: undefined }),
     );
   });
 
   test('reads the entry of the row in the bulk editor, which has no draft', async () => {
     // The referenced collection allows creating entries, but only from a draft
-    vi.mocked(getCreatableCollection).mockReturnValue(getMemberCollection());
+    offerMembers();
 
     const props = {
       locale: '_default',
@@ -193,7 +256,7 @@ describe('RelationEditor', () => {
       context: { 'bulk-edit-row': { values: { title: 'Hello', team: 'red' }, slug: 'hello' } },
     });
 
-    expect(getOptions).toHaveBeenLastCalledWith(
+    expect(getFieldOptions).toHaveBeenLastCalledWith(
       expect.objectContaining({
         currentLocaleValues: { title: 'Hello', team: 'red' },
         currentSlug: 'hello',
@@ -203,12 +266,12 @@ describe('RelationEditor', () => {
     );
     // The row isn’t a draft, so the quick-add dialog, which writes into one, stays off
     expect(page.getByRole('button', { name: /^Add / }).elements()).toHaveLength(0);
-    expect(getCreatableCollection).not.toHaveBeenCalled();
+    expect(getCreatableTargets).not.toHaveBeenCalled();
 
     // Neither a draft nor a row
     await renderWithDraft(RelationEditor, { draft: undefined, props });
 
-    expect(getOptions).toHaveBeenLastCalledWith(
+    expect(getFieldOptions).toHaveBeenLastCalledWith(
       expect.objectContaining({ currentLocaleValues: undefined, currentSlug: undefined }),
     );
   });
@@ -243,9 +306,9 @@ describe('RelationEditor', () => {
       },
     });
 
-    expect(getOptions).toHaveBeenCalledWith(
+    expect(getTargetEntries()).toEqual([...refEntries, pendingEntry]);
+    expect(getFieldOptions).toHaveBeenCalledWith(
       expect.objectContaining({
-        refEntries: [...refEntries, pendingEntry],
         // Also passed on their own, so a label referring to another pending entry resolves
         pendingEntries: [expect.objectContaining({ entry: pendingEntry })],
       }),
@@ -253,7 +316,7 @@ describe('RelationEditor', () => {
   });
 
   test('creates a new entry in the referenced collection and selects it', async () => {
-    vi.mocked(getCreatableCollection).mockReturnValue(getMemberCollection());
+    offerMembers();
 
     /** @type {PendingEntry} */
     const pendingEntry = {
@@ -291,7 +354,7 @@ describe('RelationEditor', () => {
 
     await expect.element(button).toBeEnabled();
     await expect.element(button).toHaveAttribute('aria-haspopup', 'dialog');
-    expect(getCreatableCollection).toHaveBeenCalledWith({ fieldConfig, draft });
+    expect(getCreatableTargets).toHaveBeenCalledWith({ fieldConfig, draft });
 
     await button.click();
 
@@ -306,7 +369,7 @@ describe('RelationEditor', () => {
   });
 
   test('disables the button when the collection is full', async () => {
-    vi.mocked(getCreatableCollection).mockReturnValue(getMemberCollection());
+    offerMembers();
     vi.mocked(hasCreationRoom).mockReturnValue(false);
 
     await renderWithDraft(RelationEditor, {
@@ -326,7 +389,7 @@ describe('RelationEditor', () => {
   });
 
   test('offers no button for a read-only field', async () => {
-    vi.mocked(getCreatableCollection).mockReturnValue(getMemberCollection());
+    offerMembers();
 
     await renderWithDraft(RelationEditor, {
       draft: createMockDraft({ fields: [fieldConfig], values: { _default: { author: '' } } }),
@@ -343,7 +406,7 @@ describe('RelationEditor', () => {
     });
 
     expect(page.getByRole('button').elements()).toHaveLength(0);
-    expect(getCreatableCollection).not.toHaveBeenCalled();
+    expect(getCreatableTargets).not.toHaveBeenCalled();
     expect(getEditableEntries).not.toHaveBeenCalled();
   });
 
@@ -374,7 +437,12 @@ describe('RelationEditor', () => {
 
     test('edits the selected entry and follows a change of its value', async () => {
       vi.mocked(getEditableEntries).mockReturnValue([
-        { value: 'melvin-lucas', label: 'Melvin Lucas', entry: melvin },
+        {
+          value: 'melvin-lucas',
+          label: 'Melvin Lucas',
+          entry: melvin,
+          target: /** @type {any} */ (fieldConfig),
+        },
       ]);
 
       const updated = createMember('melvin-lucas-jr', 'Melvin Lucas Jr.');
@@ -409,7 +477,7 @@ describe('RelationEditor', () => {
         draft,
         locale: '_default',
         fieldConfig,
-        refEntries,
+        getTargetEntries: expect.any(Function),
         currentValue: 'melvin-lucas',
       });
       // No entry can be created in the collection, but the selected one can be edited
@@ -435,10 +503,20 @@ describe('RelationEditor', () => {
     test('lists the selected entries of a multiple-value field in a menu', async () => {
       const multipleField = { ...fieldConfig, multiple: true };
 
-      vi.mocked(getCreatableCollection).mockReturnValue(getMemberCollection());
+      offerMembers();
       vi.mocked(getEditableEntries).mockReturnValue([
-        { value: 'melvin-lucas', label: 'Melvin Lucas', entry: melvin },
-        { value: 'elsie-dean', label: 'Elsie Dean', entry: elsie },
+        {
+          value: 'melvin-lucas',
+          label: 'Melvin Lucas',
+          entry: melvin,
+          target: /** @type {any} */ (fieldConfig),
+        },
+        {
+          value: 'elsie-dean',
+          label: 'Elsie Dean',
+          entry: elsie,
+          target: /** @type {any} */ (fieldConfig),
+        },
       ]);
 
       await renderWithDraft(RelationEditor, {

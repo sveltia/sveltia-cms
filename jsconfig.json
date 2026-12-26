@@ -25,6 +25,12 @@
      * Disable this if you’d like to use dynamic types.
      */
     "checkJs": true,
+    /**
+     * Lift the 20 MB limit on the total size of the JavaScript and Svelte files. Beyond it, the
+     * language service turns itself off without a word, and `svelte-check` passes with nothing
+     * checked.
+     */
+    "disableSizeLimit": true,
     // Strict checks
     "strict": true,
     // https://stackoverflow.com/q/54659978

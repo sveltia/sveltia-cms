@@ -17,7 +17,9 @@ import { getListFieldInfo } from '$lib/services/contents/fields/list/helpers';
 import { isPairedList } from '$lib/services/contents/fields/list/pairing';
 import { getFlatSubFields } from '$lib/services/contents/fields/list/subfields';
 import { getLocalizedFieldValue } from '$lib/services/contents/fields/locale';
+import { isFieldUnsettable, isUnsetOptionEnabled } from '$lib/services/contents/fields/unset';
 import {
+  getPairedKeyPath,
   isDuplicateIfEmptyField,
   isFieldEmpty,
 } from '$lib/services/contents/i18n/duplicate-if-empty';
@@ -26,6 +28,7 @@ import { isFieldMirrored, isFieldTranslatable } from '$lib/services/contents/i18
 /**
  * @import {
  * ContentIndex,
+ * ContentRepair,
  * FlattenedEntryContent,
  * InternalLocaleCode,
  * NormalizeContentArgs,
@@ -54,6 +57,8 @@ import { isFieldMirrored, isFieldTranslatable } from '$lib/services/contents/i18
  * @property {boolean} [fillDefaults] Whether to fill in the values missing from the content.
  * @property {(keyPath: FieldKeyPath) => void} [onUnconvertible] Function called with the key path
  * of each value that can’t be converted to its field type.
+ * @property {(repair: ContentRepair) => void} [onRepair] Function called for each stored value that
+ * is repaired. See `NormalizeContentArgs`.
  * @property {Field['i18n']} [inheritedI18n] `i18n` option of the nearest ancestor field that has
  * one, which applies to a field without the option of its own.
  * @property {Record<FieldKeyPath, string>} [variableTypes] Type names of the variable type objects
@@ -62,14 +67,21 @@ import { isFieldMirrored, isFieldTranslatable } from '$lib/services/contents/i18
  * locale only if it holds the same types there.
  * @property {boolean} [copied] Whether the content at the key path has just been copied from the
  * default locale along with the List or Object field it belongs to.
+ * @property {Field[]} [siblings] Subfields of the Object field or list item the field belongs to.
  */
 
 /**
- * @typedef {NormalizeFieldArgs & { fieldType: string }} ReconcileScalarValueArgs
+ * @typedef {NormalizeFieldArgs & {
+ * setRepair: (repair: ContentRepair['repair']) => void,
+ * }} ReconcileValueArgs
  */
 
 /**
- * @typedef {NormalizeFieldArgs & { hasSubFields: boolean }} ReconcileListValueArgs
+ * @typedef {ReconcileValueArgs & { fieldType: string }} ReconcileScalarValueArgs
+ */
+
+/**
+ * @typedef {ReconcileValueArgs & { hasSubFields: boolean }} ReconcileListValueArgs
  */
 
 /**
@@ -90,16 +102,31 @@ const TRUTHY_BOOLEAN_STRINGS = ['true', 'yes', 'on', 'y', '1'];
 const FALSY_BOOLEAN_STRINGS = ['false', 'no', 'off', 'n', '0'];
 
 /**
+ * Check whether a stored value stands for no value, so dropping or converting it loses nothing.
+ * @param {any} value Value.
+ * @returns {boolean} Result.
+ */
+const isBlankValue = (value) =>
+  value === undefined || value === null || value === '' || isPlaceholder(value);
+
+/**
  * Drop a value stored at a key path that also has children. `unflatten()` lets such a value win and
  * silently throws the children away, so an Object field whose file value is a plain string would
  * lose everything the user typed into its sub-fields on the next save.
  * @param {FlattenedEntryContent} content Flattened entry content, modified in place.
  * @param {FieldKeyPath} keyPath Key path.
+ * @returns {boolean} Whether a value that isn’t blank has been dropped, and so is lost.
  */
 const discardConflictingValue = (content, keyPath) => {
-  if (Object.hasOwn(content, keyPath) && !isPlaceholder(content[keyPath])) {
-    delete content[keyPath];
+  if (!Object.hasOwn(content, keyPath) || isPlaceholder(content[keyPath])) {
+    return false;
   }
+
+  const lost = !isBlankValue(content[keyPath]);
+
+  delete content[keyPath];
+
+  return lost;
 };
 
 /**
@@ -108,7 +135,7 @@ const discardConflictingValue = (content, keyPath) => {
  * @returns {boolean} Whether the stored value can be kept, after coercion if needed. `false` means
  * it has been discarded and the caller should fill in the default value instead.
  */
-const reconcileScalarValue = ({ field, fieldType, keyPath, content, index }) => {
+const reconcileScalarValue = ({ field, fieldType, keyPath, content, index, setRepair }) => {
   if (hasChildKeys(index, keyPath)) {
     const [firstItemIndex] = getItemIndexes(index, keyPath);
 
@@ -119,6 +146,8 @@ const reconcileScalarValue = ({ field, fieldType, keyPath, content, index }) => 
 
       deleteSubtree(content, keyPath);
       content[keyPath] = firstItem;
+      // There is no value at the item key path if the item is an object or list, which is lost
+      setRepair(firstItem === undefined ? 'discarded' : 'converted');
     } else {
       // The file holds an object where a single value is expected; there is nothing to salvage
       deleteSubtree(content, keyPath);
@@ -141,6 +170,10 @@ const reconcileScalarValue = ({ field, fieldType, keyPath, content, index }) => 
       // A number, boolean or null read from the file: stringify it rather than dropping it, which
       // is also what the field editor would end up writing back
       content[keyPath] = String(value ?? '');
+
+      if (value !== null && value !== undefined) {
+        setRepair('converted');
+      }
     }
 
     return true;
@@ -156,6 +189,7 @@ const reconcileScalarValue = ({ field, fieldType, keyPath, content, index }) => 
       }
 
       content[keyPath] = isTrue;
+      setRepair('converted');
     }
 
     return true;
@@ -181,6 +215,7 @@ const reconcileScalarValue = ({ field, fieldType, keyPath, content, index }) => 
     }
 
     content[keyPath] = parsedValue;
+    setRepair('converted');
   }
 
   return true;
@@ -191,9 +226,11 @@ const reconcileScalarValue = ({ field, fieldType, keyPath, content, index }) => 
  * @param {ReconcileListValueArgs} args Arguments.
  * @returns {boolean} Whether the stored value can be kept, after coercion if needed.
  */
-const reconcileListValue = ({ keyPath, content, index, hasSubFields }) => {
+const reconcileListValue = ({ keyPath, content, index, hasSubFields, setRepair }) => {
   if (getItemIndexes(index, keyPath).length) {
-    discardConflictingValue(content, keyPath);
+    if (discardConflictingValue(content, keyPath)) {
+      setRepair('discarded');
+    }
 
     return true;
   }
@@ -218,6 +255,10 @@ const reconcileListValue = ({ keyPath, content, index, hasSubFields }) => {
     delete content[keyPath];
     content[`${keyPath}.0`] = value;
 
+    if (value !== '') {
+      setRepair('converted');
+    }
+
     return true;
   }
 
@@ -239,8 +280,10 @@ const SCALAR_TYPES = ['number', 'boolean', 'bigint'];
  * @param {FlattenedEntryContent} content Flattened entry content, modified in place.
  * @param {FieldKeyPath} keyPath Key path of the list.
  * @param {ContentIndex} index Index of the content as it was before normalization.
+ * @param {(itemKeyPath: FieldKeyPath) => void} onStringify Function called with the key path of
+ * each stored number or boolean item that has been stringified.
  */
-const stringifyListItems = (content, keyPath, index) => {
+const stringifyListItems = (content, keyPath, index, onStringify) => {
   const itemIndexes = getItemIndexes(index, keyPath);
 
   // A single value turned into the sole item by `reconcileListValue()` isn’t in the index
@@ -253,24 +296,37 @@ const stringifyListItems = (content, keyPath, index) => {
       (value === null || SCALAR_TYPES.includes(typeof value))
     ) {
       content[itemKeyPath] = String(value ?? '');
+
+      // A single value turned into the sole item has already been reported as converted
+      if (value !== null && itemIndexes.length) {
+        onStringify(itemKeyPath);
+      }
     }
   });
 };
 
 /**
  * Reconcile the value of an Object field with its configuration.
- * @param {NormalizeFieldArgs} args Arguments.
+ * @param {ReconcileValueArgs} args Arguments.
  * @returns {boolean} Whether the stored value can be kept, after coercion if needed.
  */
-const reconcileObjectValue = ({ keyPath, content, index }) => {
+const reconcileObjectValue = ({ field, keyPath, content, index, setRepair }) => {
   if (hasChildKeys(index, keyPath)) {
-    discardConflictingValue(content, keyPath);
+    if (discardConflictingValue(content, keyPath)) {
+      setRepair('discarded');
+    }
 
     return true;
   }
 
   // A `null` value means the optional Object field is collapsed
   if (content[keyPath] === null) {
+    return true;
+  }
+
+  // With the `unset_optional_fields` output option, an object with nothing set is saved as `{}`,
+  // unless a type has to be told apart
+  if (isUnsetOptionEnabled() && !('types' in field) && isObject(content[keyPath])) {
     return true;
   }
 
@@ -288,21 +344,21 @@ const reconcileObjectValue = ({ keyPath, content, index }) => {
  * the value map may hold a shape no editor for that field type can render. Left alone, the mismatch
  * either shows up as an empty editor or, worse, silently destroys data on the next save, because
  * `unflatten()` lets a value stored at a key path win over everything below it.
- * @param {NormalizeFieldArgs} args Arguments.
+ * @param {ReconcileValueArgs} args Arguments.
  * @returns {boolean} Whether the stored value can be kept, after coercion if needed. `false` means
  * it has been discarded and the caller should fill in the default value instead.
  * @see https://github.com/decaporg/decap-cms/issues/836
  * @see https://github.com/decaporg/decap-cms/issues/3524
  */
 const reconcileValue = (args) => {
-  const { field, keyPath, content, index } = args;
+  const { field, keyPath, content, index, setRepair } = args;
   const { widget: fieldType = 'string' } = field;
 
   // Custom field types may hold anything, so leave them alone apart from a value that would destroy
   // its own children
   if (OPAQUE_FIELD_TYPES.includes(fieldType) || getFieldKind(field) !== 'builtin') {
-    if (hasChildKeys(index, keyPath)) {
-      discardConflictingValue(content, keyPath);
+    if (hasChildKeys(index, keyPath) && discardConflictingValue(content, keyPath)) {
+      setRepair('discarded');
     }
 
     return true;
@@ -420,6 +476,7 @@ const getSubFields = ({ field, content, keyPath, variableTypes }) => {
 const normalizeField = (args) => {
   const { field, keyPath, content, index, locale, defaultLocale, defaultLocaleContent } = args;
   const { fillDefaults = true, inheritedI18n, variableTypes = {}, copied = false } = args;
+  const { onRepair } = args;
   const i18n = field.i18n ?? inheritedI18n;
 
   // Content of the default locale a duplicated field mirrors. The value at the same key path there
@@ -467,23 +524,52 @@ const normalizeField = (args) => {
     isFieldEmpty({ content, fieldConfig: field, keyPath }) &&
     !isFieldEmpty({ content: sourceContent, fieldConfig: field, keyPath })
   ) {
-    copyFromDefaultLocale({
-      content,
-      defaultLocaleContent: sourceContent,
-      field,
-      keyPath,
-      locale,
-      defaultLocale,
-    });
+    const copy = { content, defaultLocaleContent: sourceContent, locale, defaultLocale };
+    const pairedKeyPath = getPairedKeyPath(field, keyPath);
+
+    copyFromDefaultLocale({ ...copy, field, keyPath });
+
+    // A date and its time zone are copied together
+    if (pairedKeyPath) {
+      const pairedName = pairedKeyPath.slice(pairedKeyPath.lastIndexOf('.') + 1);
+      const pairedField = args.siblings?.find(({ name }) => name === pairedName);
+
+      copyFromDefaultLocale({
+        ...copy,
+        field: /** @type {Field} */ (pairedField),
+        keyPath: pairedKeyPath,
+      });
+    }
 
     return;
   }
 
   const occupied = !discarded && (Object.hasOwn(content, keyPath) || hasChildKeys(index, keyPath));
-  const reconciled = occupied && reconcileValue(args);
+  // Checked before the value is reconciled, which may delete it
+  const blank = !hasChildKeys(index, keyPath) && isBlankValue(content[keyPath]);
+  /** @type {ContentRepair['repair'] | undefined} */
+  let repair;
+
+  const reconciled =
+    occupied &&
+    reconcileValue({
+      ...args,
+      /**
+       * Remember how the stored value has been repaired.
+       * @param {ContentRepair['repair']} value Kind of repair.
+       */
+      setRepair: (value) => {
+        repair = value;
+      },
+    });
 
   if (occupied && !reconciled) {
     args.onUnconvertible?.(keyPath);
+    repair = blank ? undefined : 'discarded';
+  }
+
+  if (repair) {
+    onRepair?.({ keyPath, field, locale, repair });
   }
 
   if (
@@ -521,9 +607,16 @@ const normalizeField = (args) => {
           index: indexContent(content),
           inheritedI18n: i18n,
           copied: true,
+          // Everything under the field comes from the default locale or the configuration
+          onRepair: undefined,
         });
       }
 
+      return;
+    }
+
+    // With the `unset_optional_fields` output option, a missing property stays missing
+    if (!occupied && isFieldUnsettable({ fieldConfig: field, keyPath, locale })) {
       return;
     }
 
@@ -534,7 +627,19 @@ const normalizeField = (args) => {
       locale,
       defaultLocale,
       dynamicValues: {},
+      // A value that can’t be converted is replaced rather than dropped
+      allowUnset: !occupied || !!reconciled,
     });
+
+    // Nothing may have been added, e.g. for a field that isn’t localized in a non-default locale
+    if (
+      onRepair &&
+      !occupied &&
+      !discarded &&
+      Object.keys(content).some((key) => isKeyPathWithin(key, keyPath))
+    ) {
+      onRepair({ keyPath, field, locale, repair: 'missing' });
+    }
 
     // An object filled with the default values can have subfields using the `duplicate_if_empty`
     // strategy, which take the default locale’s value instead, as they would on their own
@@ -547,6 +652,9 @@ const normalizeField = (args) => {
           index: indexContent(content),
           field: subField,
           keyPath: `${keyPath}.${subField.name}`,
+          // The object has just been filled in
+          onRepair: undefined,
+          siblings: fields,
         });
       });
     }
@@ -557,7 +665,9 @@ const normalizeField = (args) => {
   const { widget: fieldType = 'string' } = field;
 
   if (MEDIA_FIELD_TYPES.includes(fieldType) && isFieldMultiple(field)) {
-    stringifyListItems(content, keyPath, index);
+    stringifyListItems(content, keyPath, index, (itemKeyPath) => {
+      onRepair?.({ keyPath: itemKeyPath, field, locale, repair: 'converted' });
+    });
 
     return;
   }
@@ -584,7 +694,7 @@ const normalizeField = (args) => {
  * the field itself, which its sub-fields inherit.
  */
 const normalizeSubFields = (args) => {
-  const { field, keyPath, content, index, variableTypes = {} } = args;
+  const { field, keyPath, content, index, locale, variableTypes = {}, onRepair } = args;
   const { widget: fieldType = 'string' } = field;
 
   if (fieldType === 'object') {
@@ -601,6 +711,7 @@ const normalizeSubFields = (args) => {
         field: subField,
         keyPath: `${keyPath}.${subField.name}`,
         variableTypes: subFieldInfo.variableTypes,
+        siblings: subFieldInfo.fields,
       });
     });
 
@@ -617,7 +728,9 @@ const normalizeSubFields = (args) => {
 
   // A simple List field holds strings only, so there is nothing to recurse into
   if (!subField && !subFields && !types) {
-    stringifyListItems(content, keyPath, index);
+    stringifyListItems(content, keyPath, index, (itemKeyPath) => {
+      onRepair?.({ keyPath: itemKeyPath, field, locale, repair: 'converted' });
+    });
 
     return;
   }
@@ -635,7 +748,11 @@ const normalizeSubFields = (args) => {
 
     // The file holds a scalar where an object is expected. It can’t be salvaged, and leaving it in
     // place would make `unflatten()` drop every sub-field value on save
-    discardConflictingValue(content, itemKeyPath);
+    const lost = discardConflictingValue(content, itemKeyPath);
+
+    if (lost) {
+      onRepair?.({ keyPath: itemKeyPath, field, locale, repair: 'discarded' });
+    }
 
     const itemFieldInfo = getSubFields({ field, content, keyPath: itemKeyPath, variableTypes });
 
@@ -645,6 +762,9 @@ const normalizeSubFields = (args) => {
         field: itemField,
         keyPath: `${itemKeyPath}.${itemField.name}`,
         variableTypes: itemFieldInfo.variableTypes,
+        // The sub-fields of an item that was nothing but the discarded value aren’t missing
+        onRepair: lost && !hasChildKeys(index, itemKeyPath) ? undefined : onRepair,
+        siblings: itemFieldInfo.fields,
       });
     });
   });
@@ -674,6 +794,7 @@ export const normalizeContent = ({
   fillDefaults = true,
   inheritedI18n,
   onUnconvertible,
+  onRepair,
 }) => {
   const index = indexContent(content);
 
@@ -684,6 +805,7 @@ export const normalizeContent = ({
       fillDefaults,
       inheritedI18n,
       onUnconvertible,
+      onRepair,
       content,
       index,
       locale,
@@ -703,9 +825,11 @@ export const normalizeContent = ({
  * @param {Record<InternalLocaleCode, FlattenedEntryContent>} args.contentMap Flattened entry
  * content for each enabled locale, modified in place.
  * @param {InternalLocaleCode} args.defaultLocale Default locale of the entry draft.
+ * @param {(repair: ContentRepair) => void} [args.onRepair] Function called for each stored value
+ * that is repaired, in any locale. See `NormalizeContentArgs`.
  * @returns {Record<InternalLocaleCode, FlattenedEntryContent>} The same `contentMap` object.
  */
-export const normalizeContentMap = ({ fields, contentMap, defaultLocale }) => {
+export const normalizeContentMap = ({ fields, contentMap, defaultLocale, onRepair }) => {
   const defaultLocaleContent = contentMap[defaultLocale];
 
   if (defaultLocaleContent) {
@@ -714,12 +838,20 @@ export const normalizeContentMap = ({ fields, contentMap, defaultLocale }) => {
       content: defaultLocaleContent,
       locale: defaultLocale,
       defaultLocale,
+      onRepair,
     });
   }
 
   Object.entries(contentMap).forEach(([locale, content]) => {
     if (locale !== defaultLocale) {
-      normalizeContent({ fields, content, locale, defaultLocale, defaultLocaleContent });
+      normalizeContent({
+        fields,
+        content,
+        locale,
+        defaultLocale,
+        defaultLocaleContent,
+        onRepair,
+      });
     }
   });
 

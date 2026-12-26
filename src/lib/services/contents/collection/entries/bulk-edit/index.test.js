@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { createUpdateToast } from '$lib/services/app/update-toast';
 import { checkForRemoteChanges } from '$lib/services/backends/refresh';
 import { saveChanges } from '$lib/services/backends/save';
 import { isConfigReadonly } from '$lib/services/config/readonly';
@@ -46,7 +47,6 @@ vi.mock('$lib/services/config/readonly', () => ({
 
 vi.mock('$lib/services/contents/collection/data', () => ({
   contentUpdatesToast: { current: null },
-  UPDATE_TOAST_DEFAULT_STATE: { count: 0, saved: false, deleted: false },
 }));
 
 vi.mock('$lib/services/contents/collection/entries', () => ({
@@ -478,6 +478,118 @@ describe('applyBulkEdits()', () => {
     expect(updated.locales.fr.content).toEqual({ date: 'June 1 (fr)' });
     // The value isn’t the previous one as written in the locale
     expect(updated.locales.de.content).toEqual({ date: 'May 1' });
+  });
+});
+
+describe('applyBulkEdits() with a condition', () => {
+  test('leaves out the values an edit hides', () => {
+    const collection = makeCollection({
+      fields: [
+        { name: 'display' },
+        { name: 'columns', condition: { field: 'display', eq: 'grid' } },
+      ],
+    });
+
+    const entry = /** @type {any} */ ({
+      id: 'a',
+      slug: 'a',
+      locales: { _default: { slug: 'a', path: 'a.md', content: { display: 'grid', columns: 3 } } },
+    });
+
+    /**
+     * Apply an edit to the entry.
+     * @param {Record<string, any>} entryEdits Edits.
+     * @returns {any} Content.
+     */
+    const apply = (entryEdits) =>
+      applyBulkEdits({ collection, entry, entryEdits }).locales._default.content;
+
+    expect(apply({ display: 'stack' })).toEqual({ display: 'stack' });
+    expect(apply({ display: 'grid' })).toEqual({ display: 'grid', columns: 3 });
+  });
+
+  test('keeps values whose controlling field is absent and relies on its default', () => {
+    const collection = makeCollection({
+      fields: [
+        { name: 'title' },
+        { name: 'kind', widget: 'select', options: ['link', 'text'], default: 'link' },
+        { name: 'url', condition: { field: 'kind', eq: 'link' } },
+        { name: 'flag', widget: 'boolean', default: true },
+        { name: 'note', condition: { field: 'flag', eq: true } },
+        {
+          name: 'meta',
+          widget: 'object',
+          fields: [
+            { name: 'mode', default: 'a' },
+            { name: 'extra', condition: { field: 'mode', eq: 'a' } },
+          ],
+        },
+        {
+          name: 'items',
+          widget: 'list',
+          fields: [
+            { name: 'mode', default: 'a' },
+            { name: 'extra', condition: { field: 'mode', eq: 'a' } },
+          ],
+        },
+      ],
+    });
+
+    const content = {
+      title: 'A',
+      url: 'https://x',
+      note: 'N',
+      'meta.extra': 'm',
+      'items.0.extra': 'i',
+    };
+
+    const entry = /** @type {any} */ ({
+      id: 'a',
+      slug: 'a',
+      locales: { _default: { slug: 'a', path: 'a.md', content } },
+    });
+
+    const updated = applyBulkEdits({ collection, entry, entryEdits: { title: 'B' } });
+
+    // The defaults the visibility was evaluated with aren’t written
+    expect(updated.locales._default.content).toEqual({ ...content, title: 'B' });
+    expect(entry.locales._default.content).toBe(content);
+    expect(content.title).toBe('A');
+  });
+
+  test('evaluates every locale against its own and the shared values', () => {
+    const collection = makeCollection({
+      fields: [
+        { name: 'title', i18n: true },
+        { name: 'kind', default: 'link' },
+        { name: 'url', i18n: true, condition: { field: 'kind', eq: 'link' } },
+      ],
+      _i18n: {
+        i18nEnabled: true,
+        allLocales: ['en', 'fr'],
+        defaultLocale: 'en',
+        structureMap: {},
+      },
+    });
+
+    const entry = /** @type {any} */ ({
+      id: 'a',
+      slug: 'a',
+      locales: {
+        en: { slug: 'a', path: 'en/a.md', content: { title: 'A', url: 'https://en' } },
+        fr: { slug: 'a', path: 'fr/a.md', content: { title: 'A', url: 'https://fr' } },
+      },
+    });
+
+    const updated = applyBulkEdits({ collection, entry, entryEdits: { title: 'B' } });
+
+    expect(updated.locales.en.content).toEqual({ title: 'B', url: 'https://en' });
+    expect(updated.locales.fr.content).toEqual({ title: 'A', url: 'https://fr' });
+
+    const hidden = applyBulkEdits({ collection, entry, entryEdits: { kind: 'text' } });
+
+    expect(hidden.locales.en.content).toEqual({ title: 'A', kind: 'text' });
+    expect(hidden.locales.fr.content).toEqual({ title: 'A' });
   });
 });
 
@@ -915,16 +1027,18 @@ describe('saveBulkEdits()', () => {
         { action: 'update', slug: 'c', path: 'content/posts/c.md' },
       ],
       savingEntries: [expect.objectContaining({ id: 'a' }), expect.objectContaining({ id: 'c' })],
-      options: { commitType: 'update', collection },
+      options: { commitType: 'update', collection, entry: expect.objectContaining({ id: 'a' }) },
     });
 
-    expect(contentUpdatesToast.current).toEqual({
-      count: 2,
-      saved: true,
-      deleted: false,
-      // Skipping CI isn’t configured, so the entries aren’t said to be published
-      published: false,
-    });
+    expect(contentUpdatesToast.current).toEqual(
+      createUpdateToast({
+        count: 2,
+        saved: true,
+        deleted: false,
+        // Skipping CI isn’t configured, so the entries aren’t said to be published
+        published: false,
+      }),
+    );
   });
 
   test('saves nothing in a read-only collection', async () => {

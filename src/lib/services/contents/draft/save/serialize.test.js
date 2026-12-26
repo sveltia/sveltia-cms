@@ -98,6 +98,25 @@ describe('Test copyProperty() with a property of an SEO field', () => {
     expect(copy({ required: true, _omitEmpty: true })).toEqual({ 'seo.title': '' });
     expect(copy({ required: false })).toEqual({ 'seo.title': '' });
   });
+
+  test('keeps every empty value if asked to', () => {
+    /** @type {FlattenedEntryContent} */
+    const sortedMap = {};
+
+    isFieldRequired.mockReturnValue(false);
+    copyProperty({
+      key: 'seo.title',
+      field: /** @type {any} */ ({ name: 'title', widget: 'string', _omitEmpty: true }),
+      locale: 'en',
+      unsortedMap: { 'seo.title': '' },
+      sortedMap,
+      isTomlOutput: false,
+      omitEmptyOptionalFields: true,
+      keepEmptyValues: true,
+    });
+
+    expect(sortedMap).toEqual({ 'seo.title': '' });
+  });
 });
 
 describe('Test copyProperty()', () => {
@@ -1987,6 +2006,22 @@ describe('Test serializeContent()', () => {
       expect(serializeContent({ draft, locale: 'en', valueMap: { shown: 'text' } })).toEqual({
         shown: 'text',
       });
+    });
+
+    test('doesn’t add an empty object for a field that may have been hidden', async () => {
+      const { createKeyPathList } = await import('$lib/services/contents/draft/save/key-path');
+
+      /** @type {Record<string, any>} */
+      const fieldMap = {
+        kv: { name: 'kv', widget: 'keyvalue', condition: { field: 'a', eq: 1 } },
+        o: { name: 'o', widget: 'object', condition: { field: 'a', eq: 1 } },
+        'o.kv': { name: 'kv', widget: 'keyvalue' },
+      };
+
+      getField.mockImplementation(({ keyPath }) => fieldMap[keyPath]);
+      vi.mocked(createKeyPathList).mockReturnValueOnce(['kv', 'o.kv']);
+
+      expect(serializeContent({ draft, locale: 'en', valueMap: {} })).toEqual({});
     });
 
     test('adds an empty object to another locale only for a localized field', async () => {

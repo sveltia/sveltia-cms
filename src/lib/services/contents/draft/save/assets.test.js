@@ -86,6 +86,7 @@ describe('Test resolveAssetFolderPaths()', () => {
     canonicalSlug: { key: 'translationKey', value: '{{slug}}' },
     omitDefaultLocaleFromFilePath: false,
     omitDefaultLocaleFromPreviewPath: false,
+    fallbackPlaceholders: false,
   };
 
   /** @type {InternalI18nOptions} */
@@ -2496,6 +2497,7 @@ describe('Test replaceBlobURL()', () => {
         canonicalSlug: { key: '', value: '' },
         omitDefaultLocaleFromFilePath: false,
         omitDefaultLocaleFromPreviewPath: false,
+        fallbackPlaceholders: false,
         structureMap: {
           i18nSingleFile: true,
           i18nSingleFileDefaultRoot: false,

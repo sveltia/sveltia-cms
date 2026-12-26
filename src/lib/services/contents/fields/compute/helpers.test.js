@@ -10,9 +10,12 @@ import {
   getListIndex,
   getNumericValue,
   hasUuidTag,
+  hasVolatileTag,
 } from '$lib/services/contents/fields/compute/helpers';
+import { user } from '$lib/services/user/account.svelte';
 import { expectLinearTime } from '$lib/test/complexity';
 
+vi.mock('$lib/services/user/account.svelte', () => ({ user: { account: undefined } }));
 vi.mock('$lib/services/contents/entry/fields', () => ({
   getField: vi.fn(),
 }));
@@ -1047,5 +1050,79 @@ describe('expandWildcards()', () => {
     expect(
       expandWildcards({ fieldKeyPath: 'z.*.b', ownKeyPath: 'x', allItems: true, valueMap }),
     ).toEqual([]);
+  });
+});
+
+describe('hasVolatileTag()', () => {
+  test('should detect the date and author tags, also in transformation arguments', () => {
+    expect(hasVolatileTag('{{datetime}}')).toBe(true);
+    expect(hasVolatileTag('{{author-email}}')).toBe(true);
+    expect(hasVolatileTag('{{author-login | upper}}')).toBe(true);
+    expect(hasVolatileTag("{{fields.title | default('{{author-name}}')}}")).toBe(true);
+  });
+
+  test('should ignore other tags', () => {
+    expect(hasVolatileTag()).toBe(false);
+    expect(hasVolatileTag('{{locale}}-{{uuid}}-{{index}}-{{fields.datetime}}')).toBe(false);
+    expect(hasVolatileTag('\\{{datetime}}')).toBe(false);
+  });
+});
+
+describe('getComputedValue() with general tags', () => {
+  const date = new Date('2023-06-15T10:30:45.123Z');
+
+  beforeEach(() => {
+    user.account = /** @type {any} */ ({ email: 'a@example.com', login: 'alice', name: 'Alice' });
+  });
+
+  afterEach(() => {
+    user.account = undefined;
+  });
+
+  /**
+   * Compute a value.
+   * @param {string} value Value template.
+   * @param {Record<string, any>} [config] Options to add to the field configuration.
+   * @returns {any} Value.
+   */
+  const compute = (value, config = {}) => {
+    const args = getArgs(value);
+
+    return getComputedValue({ ...args, fieldConfig: { ...args.fieldConfig, ...config }, date });
+  };
+
+  test('should resolve the locale, date and author tags', () => {
+    expect(
+      compute('{{locale}} {{datetime}} {{author-email}} {{author-login}} {{author-name}}'),
+    ).toBe('en 2023-06-15T10:30:00.000Z a@example.com alice Alice');
+  });
+
+  test('should apply transformations', () => {
+    expect(compute('{{author-name | upper}}')).toBe('ALICE');
+  });
+
+  test('should resolve a tag in a transformation argument', () => {
+    vi.mocked(getFieldDisplayValue).mockReturnValue('');
+
+    expect(compute("{{fields.title | default('{{author-name}}')}}")).toBe('Alice');
+  });
+
+  test('should use a date part in an arithmetic expression', () => {
+    expect(compute("{{datetime | date('YYYY')}} + 1", { value_type: 'int' })).toBe(2024);
+  });
+
+  test('should pass a general tag to an aggregate function', () => {
+    expect(compute("sum({{datetime | date('YYYY')}})", { value_type: 'int' })).toBe(2023);
+  });
+
+  test('should use the current time by default', () => {
+    vi.setSystemTime(date);
+    expect(getComputedValue(getArgs('{{datetime}}'))).toBe('2023-06-15T10:30:00.000Z');
+    vi.useRealTimers();
+  });
+
+  test('should resolve an unsupported tag to nothing', () => {
+    expect(compute("a{{title | default('x')}}b")).toBe('ab');
+    expect(compute('sum({{title}})', { value_type: 'int' })).toBe(0);
   });
 });

@@ -1,7 +1,7 @@
 import equal from 'fast-deep-equal';
 
 import { createStaleCheck, repositoryHead } from '$lib/services/backends/git/shared/head';
-import { checkForRemoteChanges } from '$lib/services/backends/refresh';
+import { tryCheckForRemoteChanges } from '$lib/services/backends/remote-check';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { runConcurrently } from '$lib/services/utils/scheduling';
 import {
@@ -10,13 +10,25 @@ import {
   publishingBranches,
   unpublishedEntriesLoaded,
 } from '$lib/services/workflow';
-import { mergeWorkflowAssets, removeWorkflowAssets } from '$lib/services/workflow/assets';
+import { assetRequests, isAwaitingReview } from '$lib/services/workflow/asset-branch';
+import { mergeWorkflowAssets, removeWorkflowAssets } from '$lib/services/workflow/asset-list';
+import {
+  getOwnAssetRequests,
+  hasGoneAssetRequest,
+  syncAssetRequests,
+} from '$lib/services/workflow/asset-requests';
+import {
+  keepNewerRequests,
+  takeChangeSetRequests,
+} from '$lib/services/workflow/change-set-listing';
+import { changeSetRequests } from '$lib/services/workflow/change-set-state';
 import { WORKFLOW_CHECK_INTERVAL } from '$lib/services/workflow/constants';
 import { convertPullRequests } from '$lib/services/workflow/entries';
 import { getReadyWorkflow, startLoadingPullRequests } from '$lib/services/workflow/ready';
 
 /**
  * @import {
+ * Asset,
  * BackendService,
  * CompanionEntry,
  * UnpublishedEntry,
@@ -53,6 +65,22 @@ export const _resetWorkflowLoadState = () => {
 };
 
 /**
+ * Leave out the assets of a pull request that isn’t one of the asset pull requests the CMS manages,
+ * such as one a contributor opened from a fork, which the CMS can’t publish and mustn’t shadow a
+ * published file with.
+ * @param {Asset[]} assets Assets from the pull requests.
+ * @param {WorkflowPullRequest[]} pullRequests All the open pull requests.
+ * @returns {Asset[]} Assets.
+ */
+const withoutForeignAssetRequests = (assets, pullRequests) => {
+  const own = new Set(getOwnAssetRequests(pullRequests).map(({ branch }) => branch));
+
+  return assets.filter(
+    (asset) => !isAwaitingReview(asset) || own.has(/** @type {string} */ (asset.workflow?.branch)),
+  );
+};
+
+/**
  * Retrieve the unpublished entries from the backend’s open pull requests and update the
  * {@link allUnpublishedEntries} store. Any error is logged and swallowed, because a failure here
  * should not prevent the user from working with published content.
@@ -72,11 +100,19 @@ export const loadUnpublishedEntries = async (pullRequests = startLoadingPullRequ
   const isStale = createStaleCheck();
 
   try {
-    const { entries, assets } = await convertPullRequests(await pullRequests);
+    const requestsBefore = assetRequests.current;
+    const allRequests = await pullRequests;
+
+    const { listed: openRequests } = isStale()
+      ? { listed: allRequests }
+      : takeChangeSetRequests(allRequests);
+
+    const { entries, assets } = await convertPullRequests(openRequests);
 
     if (!isStale()) {
       allUnpublishedEntries.current = entries;
-      mergeWorkflowAssets(assets);
+      mergeWorkflowAssets(withoutForeignAssetRequests(assets, openRequests));
+      syncAssetRequests(openRequests, requestsBefore);
       recordLoad(head);
     }
   } catch (/** @type {any} */ ex) {
@@ -233,25 +269,35 @@ const reload = async (workflow) => {
   // The store as it stands before the request, to tell the changes made in this tab in the meantime
   // — a save, a status change, a publish — from the ones the request reports
   const before = groupByBranch(allUnpublishedEntries.current);
-  const pullRequests = await workflow.fetchPullRequests();
+  const requestsBefore = assetRequests.current;
+  const setsBefore = changeSetRequests.current;
+  const listedRequests = await workflow.fetchPullRequests();
+
+  const allRequests = await keepNewerRequests({
+    openRequests: listedRequests,
+    current: [...changeSetRequests.current, ...assetRequests.current],
+    before: [...setsBefore, ...requestsBefore],
+    workflow,
+  });
 
   if (isStale()) {
     return false;
   }
 
+  const setBranches = changeSetRequests.current.map(({ branch }) => branch);
+  const { listed: pullRequests, changed: setsChanged } = takeChangeSetRequests(allRequests);
   const openBranches = new Set(pullRequests.map(({ branch }) => branch));
 
   // A pull request that has gone has most likely been merged on the Git service. The published
   // entry is brought in first, so the entry doesn’t drop out of the entry list until the next
   // check for remote changes. A pull request closed without merging moves nothing, so it costs one
   // small request
-  if ([...before.keys()].some((branch) => !openBranches.has(branch))) {
-    try {
-      await checkForRemoteChanges();
-    } catch (ex) {
-      // eslint-disable-next-line no-console
-      console.error('Failed to check the repository for changes.', ex);
-    }
+  if (
+    [...before.keys()].some((branch) => !openBranches.has(branch)) ||
+    setBranches.some((branch) => !allRequests.some((r) => r.branch === branch)) ||
+    hasGoneAssetRequest(pullRequests, requestsBefore)
+  ) {
+    await tryCheckForRemoteChanges();
 
     if (isStale()) {
       return false;
@@ -262,6 +308,19 @@ const reload = async (workflow) => {
 
   if (isStale()) {
     return false;
+  }
+
+  // The pull requests of the assets uploaded from the Asset Library have no entry to follow, so
+  // they’re taken as they come, except for those kept above
+  const taken = syncAssetRequests(pullRequests, requestsBefore);
+
+  // Only the assets of a pull request that has changed on the Git service are refreshed
+  const requestAssets = assets.filter(
+    (asset) => isAwaitingReview(asset) && taken.has(/** @type {string} */ (asset.workflow?.branch)),
+  );
+
+  if (requestAssets.length) {
+    mergeWorkflowAssets(requestAssets);
   }
 
   const fetched = groupByBranch(entries);
@@ -312,7 +371,7 @@ const reload = async (workflow) => {
   recordLoad(head);
 
   if (!changedBranches.size) {
-    return false;
+    return setsChanged;
   }
 
   allUnpublishedEntries.current = resolved;

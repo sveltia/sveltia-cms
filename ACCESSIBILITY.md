@@ -10,7 +10,7 @@ Our priorities are the tasks people come to the CMS for: signing in; finding, cr
 
 ## What’s Available Today
 
-More details are available in the [accessibility section](https://sveltiacms.app/docs/ui#accessibility) of the documentation.
+More details are available on the [accessibility page](https://sveltiacms.app/docs/ui/accessibility) of the documentation.
 
 - **Keyboard:** The UI can be navigated with the Tab, Space, Enter and arrow keys, and common actions have [keyboard shortcuts](https://sveltiacms.app/docs/ui#keyboard-shortcuts). Features that use drag-and-drop, such as reordering list items, have a keyboard alternative. Our [UI component library](https://github.com/sveltia/sveltia-ui) is built with keyboard use in mind.
 - **Screen readers:** The UI uses [WAI-ARIA](https://w3c.github.io/aria/) roles and labels, and page changes are announced when you navigate.

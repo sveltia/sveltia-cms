@@ -13,14 +13,18 @@
   /**
    * @import { Snippet } from 'svelte';
    * @import { FieldEditorProps } from '$lib/types/private';
-   * @import { ImageField, ListFieldWithSubFields } from '$lib/types/public';
+   * @import {
+   * ComplexListField,
+   * ImageField,
+   * ListFieldWithSubFields,
+   * } from '$lib/types/public';
    * @import { ListActions } from '$lib/services/contents/fields/list/actions.svelte';
    */
 
   /**
    * @typedef {object} Props
-   * @property {ListFieldWithSubFields} fieldConfig Field configuration, expanded from that of an
-   * Image field.
+   * @property {ComplexListField} fieldConfig Field configuration, expanded from that of an Image
+   * field, so it has subfields.
    * @property {Record<string, any>[]} images Images with their properties.
    * @property {ListActions['addNewItems']} addNewItems Function to add items to the list.
    * @property {boolean} collapsed Whether the list is collapsed.
@@ -48,7 +52,7 @@
     children,
   } = $props();
 
-  const { fields, max = Infinity } = $derived(fieldConfig);
+  const { fields, max = Infinity } = $derived(/** @type {ListFieldWithSubFields} */ (fieldConfig));
   // The source is always there, as it’s added to the field if it’s missing
   const srcField = $derived(
     /** @type {ImageField} */ (fields.find((field) => getImageProperty(field) === 'src')),

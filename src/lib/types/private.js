@@ -6,6 +6,7 @@
  * @import {
  * AiApiType,
  * AiModelConfig,
+ * AiProviderConfig,
  * AiReasoningEffort,
  * BackendName,
  * BodyFieldOptions,
@@ -16,7 +17,10 @@
  * CustomField,
  * DateTimeFieldProps,
  * DateTimeInputType,
+ * DateTimePropertyName,
+ * DateTimePropertyOptions,
  * EditorComponentDefinition,
+ * EditorPreviewSize,
  * EntryCollection,
  * Field,
  * FieldKeyPath,
@@ -81,9 +85,13 @@
  * are not available for the local backend.
  * @typedef {object} User
  * @property {BackendName | 'local'} backendName Backend name, e.g. `github`.
+ * @property {string} [apiOrigin] Origin of the server the cached session belongs to: the Git host’s
+ * REST API, or Sveltia CMS Additions. A cached user with another one is dropped, so its token isn’t
+ * sent there. Absent for the local and test backends, and in a cache written by an older version.
  * @property {string} [token] Backend OAuth access token.
  * @property {string} [refreshToken] Backend OAuth refresh token.
  * @property {number} [id] User ID.
+ * @property {string} [additionsUserId] User ID given by Sveltia CMS Additions.
  * @property {string} [name] User display name.
  * @property {string} [login] User account name.
  * @property {string} [email] User email.
@@ -117,6 +125,8 @@
  * User preferences.
  * @typedef {object} Preferences
  * @property {Record<string, string>} [apiKeys] API keys for integrations.
+ * @property {AiProviderConfig[]} [aiProviders] AI providers and models the user has defined, in
+ * the format of the `ai_providers` option. Always replaced as a whole when changed.
  * @property {Record<string, string>} [logins] Log-in credentials (user name and password) for
  * integrations.
  * @property {'auto' | 'dark' | 'light'} [theme] Selected UI theme, or `auto` to follow the system’s
@@ -157,6 +167,8 @@
  * link signed in to, if the API keys, log-in credentials and deploy hook came with the link. They
  * belong to that account, so they’re removed once another account is signed in to, or the session
  * ends.
+ * @property {string[]} [magicLinkPrefKeys] Names of the AI preferences that came with the link,
+ * which are removed along with the credentials. The user’s own are kept.
  */
 
 /**
@@ -167,6 +179,9 @@
  * @property {string} owner Owner name, which could be either an organization or individual user.
  * @property {string} repo Repository name.
  * @property {string} [branch] Branch name, e.g. `master` or `main`.
+ * @property {string} [baseBranch] Branch a change set goes to, while `branch` is the set’s own.
+ * Read it with `getBaseBranch()`. `undefined` outside a change set, or when the default branch
+ * isn’t known yet.
  * @property {string} [repoURL] The repository’s web-accessible URL that can be linked from the CMS
  * UI to the backend service. Git backends only.
  * @property {string} [tokenPageURL] URL of the page where the user can create a personal access
@@ -290,6 +305,9 @@
  * @typedef {object} CommitOptions
  * @property {CommitType} commitType Commit type. Used only for Git backends.
  * @property {InternalCollection} [collection] Collection of the corresponding entry or asset.
+ * @property {Entry} [entry] Entry being created, updated or deleted, the first one if there are
+ * several. It fills the field tags of the commit message template. Used only for Git backends.
+ * @property {string} [fileName] Collection file name of the `entry`. File collection only.
  * @property {boolean} [skipCI] Whether to disable automatic deployments for the commit. Used only
  * for Git backends.
  * @property {string} [branch] Branch to commit to. Default: the branch configured in the site
@@ -363,6 +381,9 @@
  * @property {'production' | 'preview'} kind Kind of deployment expected for the commit, used to
  * break ties between environments. A commit on the production branch gets `production`, while an
  * Editorial Workflow pull request gets `preview`.
+ * @property {string[]} [ignoredIds] IDs of the deployment candidates to disregard while they’re
+ * finished, because they belong to runs that had finished before the user asked for the commit to
+ * be deployed again.
  */
 
 /**
@@ -372,8 +393,30 @@
  * @property {string} [url] Base URL of the deployment, without a trailing slash. It can be
  * `undefined` while the build is still `pending`, because a URL isn’t always assigned upfront.
  * @property {string} [context] Commit status context or deployment environment the URL came from.
+ * @property {boolean} [recognized] Whether the candidate the status was taken from is named like
+ * a deployment, rather than being some other job run on the commit, such as a linter or a test.
+ * It’s omitted from an `unknown` result, which has no candidate behind it.
+ * @property {boolean} [othersPending] Whether another deployment of the same production commit is
+ * still running although this one has finished, e.g. `production` after `staging`.
+ * @property {boolean} [productionFailed] Whether the deployment named after the production
+ * environment has failed although this one, e.g. `staging`, has succeeded.
+ * @property {boolean} [productionWaiting] Whether the deployment to the production environment
+ * waits for somebody to start or approve it, whatever the state of this one.
+ * @property {number} [provisionalUntil] Time until which the finished state of a production commit
+ * isn’t taken as final, as a Unix timestamp in milliseconds. It’s set while only a job not named
+ * like a deployment has finished, because the deployment itself may be yet to start.
+ * @property {string[]} [finishedIds] IDs of the deployment candidates of a production commit that
+ * are no longer pending, including ignored ones. It’s omitted when there are none.
+ * @property {string[]} [restartedIds] IDs listed in the target’s `ignoredIds` that were found
+ * pending, so they’ve been started again. It’s omitted when there are none.
  * @property {number} checkedTime Time when the backend was last queried, as a Unix timestamp in
  * milliseconds.
+ */
+
+/**
+ * State of the production site build as the toolbar reports it: the change just saved is still
+ * being built, is live, or didn’t make it because the build failed.
+ * @typedef {'building' | 'updated' | 'failed'} SiteBuildStatus
  */
 
 /**
@@ -420,6 +463,19 @@
  * @property {string} labelKey Key of the localized label, which says where the link goes.
  * @property {string} [descriptionKey] Key of the localized sentence describing a build that isn’t
  * finished or has failed, if any.
+ */
+
+/**
+ * What the change set review shows for the preview of the branch being worked on.
+ * @typedef {object} BranchPreviewControl
+ * @property {string} [url] Base URL of the deploy preview, if it can be opened.
+ * @property {'open' | 'recheck'} [action] What clicking the control does: open the preview, or look
+ * the deployment up again. `undefined` while there’s nothing to do but wait.
+ * @property {boolean} disabled Whether the control is disabled.
+ * @property {boolean} busy Whether the preview is still being looked for or built.
+ * @property {string} labelKey Key of the localized label.
+ * @property {string} [messageKey] Key of the localized sentence explaining why no preview is
+ * available, if any.
  */
 
 /**
@@ -475,9 +531,11 @@
  * data was loaded. Git backends only.
  * @property {(asset: Asset) => Promise<Blob>} [fetchBlob] Function to fetch an asset as a Blob. Git
  * backends only.
- * @property {(path: string) => Promise<string | undefined>} [fetchFileText] Function to read the
- * text of a single file on the configured branch, e.g. the private configuration file, or
- * `undefined` if it doesn’t exist. The path is relative to the project’s root directory.
+ * @property {(path: string, options?: { working?: boolean }) => Promise<string | undefined>
+ * } [fetchFileText] Function to read the text of a single file on the configured branch, e.g. the
+ * private configuration file, or `undefined` if it doesn’t exist. The path is relative to the
+ * project’s root directory. With the `working` option, a Git backend reads the branch chosen with
+ * the URL parameter instead, if there is one, for a file that doesn’t govern the CMS.
  * @property {(ref: string, dirPath: string) => Promise<string | undefined>} [fetchDirSHA] Function
  * to find the tree SHA of a directory at the given commit, or `undefined` if it doesn’t exist. It
  * tells whether the configured root directory has changed between two commits. Git backends only.
@@ -488,15 +546,22 @@
  * deployment on any connected CI/CD provider. GitHub and GitLab only.
  * @property {() => Promise<string | undefined>} [fetchBranchHeadSHA] Function to resolve the head
  * commit of the configured branch, which is the production deployment target. Git backends only.
+ * @property {() => Promise<string>} [fetchDefaultBranchName] Function to fetch the name of the
+ * default branch, which is then recorded as the branch being worked on. Git backends only.
+ * @property {() => Promise<string[]>} [fetchBranches] Function to fetch the names of the branches
+ * of the repository, for the branch menu. Git backends only.
  * @property {(targets: DeployTarget[]) => Promise<Record<string, DeployStatus>>} [fetchDeployments]
  * Function to resolve the deployment status and URL for the given commits, keyed by commit SHA. Git
  * backends only, and only when the service exposes deployment or commit status information.
- * @property {(paths: string[]) => Promise<FileCommit[]>} [fetchFileCommits] Function to fetch
- * commit history for given file paths. Git backends only.
- * @property {(sha: string, paths: string[]) => Promise<(string | undefined)[]>}
- * [fetchFilesAtCommit] Function to read the text of the given files as they were at the given
- * commit, in the same order as the paths. A file that didn’t exist then gives `undefined`. Git
- * backends only.
+ * @property {(paths: string[], workflowRef?: WorkflowRef) => Promise<FileCommit[]>}
+ * [fetchFileCommits] Function to fetch commit history for given file paths, on the configured
+ * branch or, with `workflowRef`, on a workflow branch from the given commit back. Git backends
+ * only.
+ * @property {(sha: string, paths: string[], workflowRef?: Pick<WorkflowRef, 'branch'>) =>
+ * Promise<(string | undefined)[]>} [fetchFilesAtCommit] Function to read the text of the given
+ * files as they were at the given commit, in the same order as the paths. A file that didn’t exist
+ * then gives `undefined`. `workflowRef` is given for a commit on a workflow branch. Git backends
+ * only.
  * @property {WorkflowBackendService} [workflow] Editorial Workflow implementation. Git backends
  * only, and only when the backend supports the feature.
  */
@@ -506,7 +571,7 @@
  * corresponding pull request, prefixed with the `cms_label_prefix` backend option value.
  * @typedef {'draft' | 'pending_review' | 'pending_publish' | 'pending_deletion'} WorkflowStatus
  * @see https://decapcms.org/docs/editorial-workflows/
- * @see https://sveltiacms.app/docs/workflows/editorial#statuses
+ * @see https://sveltiacms.app/docs/workflows/editorial#review-stages
  */
 
 /**
@@ -547,6 +612,8 @@
  * the same case as `number`.
  * @property {string} [url] Pull request URL on the backend service. `undefined` in the same case as
  * `number`.
+ * @property {boolean} [closed] Whether the request has been closed without being merged. Only set
+ * for the requests of an Open Authoring contributor, which are reopened when handed over again.
  * @property {string} title Pull request title.
  * @property {string} branch Head branch name, e.g. `cms/posts/hello-world`.
  * @property {WorkflowStatus} status Current status determined by the pull request’s labels.
@@ -576,6 +643,13 @@
  * @property {string} repo Name of the fork.
  * @property {boolean} editable Whether the contributor lets maintainers push to the pull request’s
  * branch. Without that, the entry can only be viewed in the CMS.
+ */
+
+/**
+ * A commit on an Editorial Workflow branch, which may be in a contributor’s fork.
+ * @typedef {object} WorkflowRef
+ * @property {string} sha Commit SHA.
+ * @property {string} branch Branch name as the CMS knows it.
  */
 
 /**
@@ -722,6 +796,11 @@
  * published.
  * @property {(pullRequest: WorkflowPullRequest) => Promise<void>} discard Function to close the
  * pull request and delete the workflow branch.
+ * @property {(branch: string) => Promise<unknown>} createBranch Function to create the branch of a
+ * change set from the head of the base branch.
+ * @property {(args: { branch: string, title: string }) => Promise<WorkflowPullRequest>} openRequest
+ * Function to open the pull request of a change set, once its branch holds a commit.
+ * @property {(branch: string) => Promise<void>} deleteBranch Function to delete a branch.
  */
 
 /**
@@ -756,6 +835,11 @@
  * @property {string} [authorAvatarURL] Author’s avatar URL.
  * @property {string} [authorLogin] Author’s username on the backend service.
  * @property {Date} date Commit date.
+ * @property {boolean} [unpublished] Whether the commit is only on the workflow branch of an
+ * unpublished entry.
+ * @property {string} [branch] Workflow branch an unpublished commit is on.
+ * @property {boolean} [onBranch] Whether a published commit is also on the workflow branch of the
+ * unpublished entry, rather than made or merged since.
  */
 
 /**
@@ -819,10 +903,6 @@
  * [search] Function to search files.
  * @property {(options: MediaLibraryFetchOptions) => Promise<ExternalAsset[]>} [list] Function to
  * list files. For stock asset services, it should return popular or curated images.
- * @property {(asset: ExternalAsset, options: MediaLibraryFetchOptions) => Promise<void>}
- * [trackDownload] Function to let the service know a file has been inserted into an entry, as the
- * API guidelines of a stock asset service like Unsplash require. It’s called without being
- * awaited, and should never reject, as a failure must not get in the way of the insertion.
  * @property {(files: File[], options: MediaLibraryFetchOptions) => Promise<ExternalAsset[]>}
  * [upload] Function to upload files to the cloud storage service.
  * @property {(assets: ExternalAsset[], options: MediaLibraryFetchOptions) => Promise<void>}
@@ -989,7 +1069,7 @@
 /**
  * Git commit type.
  * @typedef {'create' | 'update' | 'delete' | 'uploadMedia' | 'updateMedia' | 'deleteMedia'
- * | 'updateConfig'} CommitType
+ * | 'saveTemplate' | 'deleteTemplate' | 'updateConfig' | 'resave'} CommitType
  */
 
 /**
@@ -1180,9 +1260,25 @@
  */
 
 /**
- * File list item that can be an entry, asset, config or asset metadata file.
+ * Entry template file list item. See {@link EntryTemplate}.
+ * @typedef {BaseFileListItemProps & { type: 'entryTemplate' }} BaseEntryTemplateListItem
+ */
+
+/**
+ * Entry template, which pre-fills a new entry of an entry collection.
+ * @typedef {object} EntryTemplate
+ * @property {string} id File name without extension.
+ * @property {string} collectionName Name of the collection the template is for.
+ * @property {string} label Label. Falls back to the ID.
+ * @property {string} [description] Description.
+ * @property {Record<InternalLocaleCode, RawEntryContent>} content Field values keyed by locale, or
+ * `_default` with i18n disabled, nested as in an entry file.
+ */
+
+/**
+ * File list item that can be an entry, asset, config, asset metadata or entry template file.
  * @typedef {BaseEntryListItem | BaseAssetListItem | BaseConfigListItem |
- * BaseAssetMetadataListItem} BaseFileListItem
+ * BaseAssetMetadataListItem | BaseEntryTemplateListItem} BaseFileListItem
  */
 
 /**
@@ -1191,6 +1287,7 @@
  * @property {BaseAssetListItem[]} assetFiles Asset file list.
  * @property {BaseConfigListItem[]} configFiles Config file list.
  * @property {BaseAssetMetadataListItem[]} assetMetadataFiles Asset metadata file list.
+ * @property {BaseEntryTemplateListItem[]} entryTemplateFiles Entry template file list.
  * @property {BaseFileListItem[]} allFiles All the file list combined.
  * @property {number} count Number of `allFiles`.
  */
@@ -1437,8 +1534,11 @@
 /**
  * Validation state of a field value. The key is a validation property name, and the value is a
  * boolean. These are the same properties as the native HTML5 constraint validation, plus custom
- * widget validation support.
- * @typedef {Record<string, boolean> & { customErrorMessage?: string }} EntryValidityState
+ * widget validation support and the messages of validators registered with
+ * `CMS.registerValidator()`. The `validatorMessages` property is only set when there are any, and
+ * the ones about the whole entry are kept under the `_entry` key.
+ * @typedef {Record<string, boolean> & { customErrorMessage?: string,
+ * validatorMessages?: string[] }} EntryValidityState
  * @see https://developer.mozilla.org/en-US/docs/Web/API/ValidityState
  */
 
@@ -1491,6 +1591,14 @@
  */
 
 /**
+ * Names of the field groups selected in the Object fields, List items and rich text editor
+ * components, keyed by the key path of the object or item, or the key path prefix of the component,
+ * then by the name of the variable type the group belongs to, or an empty string without one. The
+ * type can differ between the locales, which share the selections.
+ * @typedef {Record<string, Record<string, string>>} FieldGroupSelectionMap
+ */
+
+/**
  * Expander states of a list’s items, in list order, which a List field manipulates along with its
  * values. An existing item is represented by its index before the manipulation, which carries its
  * own state and those of the objects and lists nested in it; a new item is represented by its own
@@ -1517,6 +1625,9 @@
  * @property {boolean} expanded Whether the item was expanded.
  * @property {[suffix: string, state: boolean][]} nestedExpanderStates Expander states of the
  * objects and lists nested in the item, as returned by `getNestedExpanderStates()`.
+ * @property {[suffix: string, selection: FieldGroupSelectionMap[string]][]}
+ * [fieldGroupSelections] Selected field groups of the item and the objects and lists nested in it,
+ * as returned by `getItemFieldGroupSelections()`.
  */
 
 /**
@@ -1530,6 +1641,8 @@
  * file used specifically in Hugo.
  * @property {boolean} canPreview Whether the entry draft can show the preview pane.
  * @property {boolean} canShowSecondPane Whether the entry draft can show the second pane.
+ * @property {EditorPreviewSize[]} [previewSizes] Sizes given in the `editor.preview_sizes`
+ * option that applies to the entry, if any.
  * @property {boolean} canUseAssistant Whether the AI Assistant panel is offered for the entry
  * draft, as the `editor.assistant` option allows.
  * @property {string[]} assistantInstructions Instructions for the AI Assistant in the
@@ -1553,6 +1666,9 @@
  * @property {string} [currentPath] Folder the entry will be stored in, relative to the collection
  * folder, as edited with the path editor. Only set when the collection’s `meta.path` option is
  * enabled.
+ * @property {boolean} [pathPicked] Whether the folder has been picked by hand, or otherwise worked
+ * out exactly, as for a duplicate. Otherwise a new entry’s folder is only the preselected one, so
+ * the folders the collection’s `path` option adds aren’t added twice.
  * @property {LocaleContentMap} originalValues Key is a locale code, value is a flattened object
  * containing all the original field values.
  * @property {LocaleContentMap} currentValues Key is a locale code, value is a flattened, proxified
@@ -1569,6 +1685,9 @@
  * flattened object containing the translated validation error messages for each field.
  * @property {LocaleExpanderMap} expanderStates Key is a locale code, value is a flattened object
  * containing the expander UI state.
+ * @property {FieldGroupSelectionMap} [fieldGroupSelections] Field groups selected in the Object
+ * fields, List items and rich text editor components, shared by the locales. It’s UI state only,
+ * not part of the entry.
  * @property {Record<LocaleCode, boolean | 'readonly'>} slugEditor Whether to show the slug editor
  * for each locale.
  * @property {boolean} interacted Whether the user has manually interacted with the entry editor.
@@ -1583,6 +1702,12 @@
  * @property {boolean} [prefilled] Whether the entry was opened with values given in the URL, which
  * anyone can craft, so its preview is always sanitized. It stays so once the entry is saved, as
  * long as the editor is open.
+ * @property {string} [templateId] ID of the template picked for a new entry, or an empty string for
+ * a blank entry. Missing if none has been picked, in which case the collection’s default template
+ * applies.
+ * @property {LocaleContentMap} [defaultValues] Values the default value providers give a new entry,
+ * for every locale, flattened. They’re applied when a locale is enabled or a default value is
+ * restored. Not kept in the backup of the draft.
  * @property {QuickAddHost} [quickAddHost] Entry the pending entries go along with, when this is
  * the draft of an entry being added with a quick-add dialog. Missing from any other draft, which
  * is its own host.
@@ -1634,7 +1759,8 @@
 /**
  * The values of an entry draft that a backup restores, see {@link EntryDraftBackup}.
  * @typedef {Pick<EntryDraftBackup, 'currentLocales' | 'currentSlugs' | 'currentPath' |
- * 'currentValues' | 'files' | 'assetMetadata' | 'prefilled'>} EntryDraftValues
+ * 'pathPicked' | 'currentValues' | 'files' | 'assetMetadata' | 'prefilled' |
+ * 'templateId'>} EntryDraftValues
  */
 
 /**
@@ -1654,6 +1780,8 @@
  * @property {string} [currentPath] Folder the entry will be stored in, relative to the collection
  * folder, as edited with the path editor. Only set when the collection’s `meta.path` option is
  * enabled. Missing from a backup taken before it was introduced.
+ * @property {boolean} [pathPicked] Whether the folder has been picked by hand. See
+ * {@link EntryDraft}. Missing if it hasn’t been.
  * @property {LocaleContentMap} currentValues Key is a locale code, value is a flattened object
  * containing all the current field values while editing.
  * @property {EntryFileMap} files Files to be uploaded.
@@ -1661,6 +1789,8 @@
  * saved assets the entry uses, keyed by asset path. Missing from a backup taken before they were
  * introduced.
  * @property {boolean} [prefilled] Whether the entry was opened with values given in the URL. See
+ * {@link EntryDraft}.
+ * @property {string} [templateId] ID of the template picked for a new entry. See
  * {@link EntryDraft}.
  * @property {PendingEntry[]} [pendingEntries] Entries created from a Relation field, to be saved
  * along with the entry. Missing from a backup taken before they were introduced.
@@ -1932,6 +2062,9 @@
  * the items on the site.
  * @property {boolean} [alreadyPublished] Whether an Open Authoring contributor’s entry turned out
  * to have been published by a maintainer when its status was changed, which closes the editor.
+ * @property {boolean} [submitted] Whether the items have been saved to a pull request to be
+ * reviewed rather than committed to the configured branch, which is how the Asset Library uploads
+ * files under Editorial Workflow.
  * @property {boolean} published Whether the items have been published. This is `true` only when
  * automatic deployments are enabled and triggered.
  */
@@ -2027,7 +2160,7 @@
 /**
  * Source of an asset, such as the stock photo service it was imported from.
  * @typedef {object} AssetMetadataSource
- * @property {string} service Service ID, e.g. `unsplash`.
+ * @property {string} service Service ID, e.g. `pexels`.
  * @property {string} [id] ID of the asset on the service.
  * @property {string} [url] URL of the asset’s page on the service.
  */
@@ -2035,7 +2168,7 @@
 /**
  * License of an asset.
  * @typedef {object} AssetMetadataLicense
- * @property {string} name License name, e.g. `Unsplash License` or `CC BY 4.0`.
+ * @property {string} name License name, e.g. `Pexels License` or `CC BY 4.0`.
  * @property {string} [url] URL of the license text.
  */
 
@@ -2096,6 +2229,35 @@
  */
 
 /**
+ * Internal options of a subfield holding a property of a DateTime field, added when a DateTime
+ * field with the `fields` option is expanded with `expandDateTimeField()`.
+ * @typedef {object} DateTimePropertyFieldProps
+ * @property {DateTimePropertyName} _dateTimeProperty Property the subfield holds.
+ * @property {string} [_timeZoneName] Name of the subfield holding the time zone, if the field has
+ * one. Date/time subfield only.
+ * @property {string} [_dateTimeName] Name of the subfield holding the date/time. Time zone subfield
+ * only.
+ */
+
+/**
+ * Subfield holding a property of a DateTime field.
+ * @typedef {Field & DateTimePropertyFieldProps} DateTimePropertyField
+ */
+
+/**
+ * Internal options of an expanded DateTime field.
+ * @typedef {object} ExpandedDateTimeFieldProps
+ * @property {DateTimePropertyField[]} fields Subfields, including the one holding the date/time.
+ * @property {(DateTimePropertyName | DateTimePropertyOptions)[]} _dateTimeFields The `fields`
+ * option as given by the user, which the configuration parser checks.
+ */
+
+/**
+ * DateTime field with the `fields` option, expanded into an Object field.
+ * @typedef {ObjectFieldWithSubFields & ExpandedDateTimeFieldProps} ExpandedDateTimeField
+ */
+
+/**
  * Internal options of a subfield holding a property of an SEO field, added when the field is
  * expanded with `expandSeoField()`.
  * @typedef {object} SeoPropertyFieldProps
@@ -2124,8 +2286,9 @@
  */
 
 /**
- * Field group as kept on a collection, collection file or index file once its fields have been
- * moved to the `fields` option, see `flattenFieldGroups()`.
+ * Field group as kept on a collection, collection file, index file, List or Object field, variable
+ * type or editor component definition once its fields have been moved to the `fields` option, see
+ * `flattenFieldGroups()`.
  * @typedef {object} FieldGroupInfo
  * @property {string} name Group name.
  * @property {string} label Group label, which is the name if the label isn’t given.
@@ -2266,6 +2429,8 @@
  * data.
  * @property {Entry[]} [usedEntries] List of entries using the asset. `undefined` means the
  * information is not yet available.
+ * @property {import('$lib/services/assets/template-usage').TemplateUsage[]} [usedTemplates] List of
+ * entry templates using the asset. Set along with `usedEntries`.
  */
 
 /**
@@ -2282,9 +2447,9 @@
  * @property {string} [credit] Attribution HTML string, including the photographer name/link and
  * service name/link.
  * @property {string} [pageURL] URL of the asset’s page on a stock asset service.
- * @property {string} [downloadTrackingURL] URL to request once the asset has been used, for a
- * stock asset service that counts the downloads, like Unsplash. See
- * {@link MediaLibraryService.trackDownload}.
+ * @property {AssetMetadataLicense} [license] License of this asset, for a stock asset service
+ * whose assets are not all under the same one, like Wikimedia Commons. It takes precedence over
+ * {@link MediaLibraryService.license}.
  */
 
 /**
@@ -2381,6 +2546,32 @@
  */
 
 /**
+ * Stored value picked in a value filter, or `null` for “no value”.
+ * @typedef {string | number | boolean | null} ValueFilterValue
+ */
+
+/**
+ * Value filter of an entry collection, a `view_filters` item with nothing but a field.
+ * @typedef {object} ValueFilter
+ * @property {FieldKeyPath} field Field key path.
+ * @property {string} label Label of the filter.
+ * @property {Field} fieldConfig Field configuration.
+ */
+
+/**
+ * Choice of a value filter.
+ * @typedef {object} ValueFilterChoice
+ * @property {string} key Key that identifies the choice among the others.
+ * @property {ValueFilterValue} value Stored value.
+ * @property {string} label Label. See `getValueFilterChoices()`.
+ */
+
+/**
+ * Value filter along with its choices.
+ * @typedef {ValueFilter & { choices: ValueFilterChoice[] }} ValueFilterMenu
+ */
+
+/**
  * Entry list view settings.
  * @typedef {object} EntryListView
  * @property {ViewType} [type] View type the user has picked. Not set until then, so the default
@@ -2388,6 +2579,9 @@
  * @property {SortingConditions} [sort] Sorting conditions.
  * @property {FilteringConditions} [filter] Filtering conditions. Deprecated in favour of `filters`.
  * @property {FilteringConditions[]} [filters] One or more filtering conditions.
+ * @property {Record<FieldKeyPath, ValueFilterValue[]>} [valueFilters] Values picked in the value
+ * filters, as stored in the entries, under each field. `null` stands for entries without a value.
+ * Kept apart from `filters`, which are the fixed conditions.
  * @property {GroupingConditions | null} [group] Grouping conditions.
  * @property {Record<string, string[]>} [collapsedGroups] Names of the groups whose entries are
  * hidden, under each grouping condition’s key. See `getGroupingKey()`. Used when the groups start
@@ -2396,6 +2590,8 @@
  * shown, under each grouping condition’s key. Used instead of `collapsedGroups` when the view group
  * has the `collapsed` option enabled, so the groups start collapsed.
  * @property {boolean} [showMedia] Whether to show the Media pane.
+ * @property {number} [pageSize] Number of entries on a page the user has picked, if the entry
+ * list is paginated.
  */
 
 /**
@@ -2439,6 +2635,33 @@
  * @property {SelectAssetsView} [selectAssetsView] View settings for the Select Assets dialog.
  * @property {string | null} [sidebarPanel] Active sidebar panel key, e.g. `validation`.
  * @property {number} [sidebarWidth] Width of the sidebar in pixels, if the user has resized it.
+ * @property {PreviewViewportSettings} [previewViewport] State of the responsive design mode of the
+ * preview pane.
+ */
+
+/**
+ * Zoom of the frame in the responsive design mode: scaled down to fit the pane, or a fixed scale.
+ * @typedef {'fit' | number} PreviewZoom
+ */
+
+/**
+ * State of the responsive design mode of the preview pane.
+ * @typedef {object} PreviewViewportSettings
+ * @property {boolean} enabled Whether the mode is on.
+ * @property {number} width Viewport width in pixels.
+ * @property {number} [height] Viewport height in pixels. Without it, the frame fills the pane’s
+ * height.
+ * @property {PreviewZoom} zoom Zoom.
+ */
+
+/**
+ * Viewport size offered in the responsive design mode.
+ * @typedef {object} PreviewSize
+ * @property {string} [label] Name of a size given in the `editor.preview_sizes` option.
+ * @property {'mobile' | 'tablet' | 'desktop'} [key] Key of a built-in size, whose name is
+ * localized.
+ * @property {number} width Width in pixels.
+ * @property {number} [height] Height in pixels.
  */
 
 /**
@@ -2505,6 +2728,9 @@
  * the field editor.
  * @property {boolean} [readonly] Whether the subfields can’t be edited, as the List or Object
  * field, or the rich text editor component, they belong to can’t be.
+ * @property {boolean} [eagerFields] Whether the field editors have to be rendered right away,
+ * rather than once they come into view or their tab is selected, in a rich text editor component
+ * with field groups, so every field is validated.
  */
 
 /**
@@ -2570,6 +2796,8 @@
  * @property {string} label Option label.
  * @property {SelectFieldValue} value Option value.
  * @property {string} [searchValue] Option value specifically for filtering.
+ * @property {string} [group] Label of the group the option is listed under, which a Relation field
+ * with the `collections` option has.
  */
 
 /**
@@ -2580,6 +2808,8 @@
  * @property {InternalLocaleCode} locale Locale.
  * @property {InternalLocaleCode} defaultLocale Default locale of the entry draft.
  * @property {Record<string, string>} dynamicValues Dynamic default values.
+ * @property {boolean} [allowUnset] Whether an optional field without a default value can be left
+ * out, with the `unset_optional_fields` output option. Default: `true`.
  */
 
 /**
@@ -2595,6 +2825,20 @@
  * Index of the list items in a flattened entry content: the key path holding a list mapped to the
  * indexes of the items stored under it.
  * @typedef {Map<FieldKeyPath, Set<number>>} ListItemIndex
+ */
+
+/**
+ * A stored value repaired while the content of an entry is normalized.
+ * @typedef {object} ContentRepair
+ * @property {FieldKeyPath} keyPath Key path of the value.
+ * @property {Field} field Configuration of the field at the key path. For an item without a field
+ * of its own in a List field, or in a multi-value File or Image field, it’s that List, File or
+ * Image field.
+ * @property {InternalLocaleCode} locale Locale of the content.
+ * @property {'missing' | 'converted' | 'discarded'} repair Kind of repair. `missing` means nothing
+ * was stored and a default value has been filled in, `converted` that the value has been turned
+ * into another one to fit the field type, and `discarded` that it couldn’t be converted and has
+ * been replaced or removed.
  */
 
 /**
@@ -2615,6 +2859,11 @@
  * of each value that can’t be converted to its field type, at any depth. With `fillDefaults`, the
  * default value takes its place. Otherwise it’s removed, but for a scalar in a Boolean or Number
  * field, which is left as it is.
+ * @property {(repair: ContentRepair) => void} [onRepair] Function called for each stored value
+ * that is repaired, at any depth, once per key path. It’s called whether the field is required or
+ * not, but only for the outermost missing field: an absent object is reported, not its subfields. A
+ * blank value (`null`, or an empty string, array or object) isn’t taken as a repair, and neither is
+ * a value copied from the default locale.
  */
 
 /**
@@ -2746,6 +2995,8 @@
  * @property {CmsConfig} [cmsConfig] Raw site config to parse.
  * @property {Collection | InternalSingletonCollection} [collection] Collection config to parse.
  * @property {CollectionFile} [collectionFile] File config to parse.
+ * @property {string} [nestedFolder] Path of the folder in a collection with nested entries whose
+ * options are being checked.
  * @property {string} [componentName] Name of the editor component.
  * @property {boolean} [isIndexFile] Whether the field is part of an index file.
  * @property {boolean} [isFieldGroup] Whether the holder of the fields is a field group, which
@@ -2760,6 +3011,12 @@
  * @property {MediaField | CustomField} fieldConfig File/Image field config, or the config of a
  * custom field whose control can add files to the entry draft.
  * @property {ConfigParserContext} context Field parser context.
+ */
+
+/**
+ * A Relation field configuration referring to one collection: a field with the `collection` option,
+ * or one of the targets a field with the `collections` option expands into.
+ * @typedef {RelationField & { collection: string }} RelationFieldTarget
  */
 
 /**
@@ -2886,6 +3143,8 @@
  * @property {string} label Option label.
  * @property {any} value Option value.
  * @property {string} searchValue Searchable value.
+ * @property {string} [group] Label of the collection or file the option comes from, in a field with
+ * the `collections` option.
  */
 
 /**
@@ -2902,6 +3161,8 @@
  * @property {Field} config Field configuration.
  * @property {ConfigParserContext} context Field parser context.
  * @property {ConfigParserCollectors} collectors Collectors to collect messages and special fields.
+ * @property {boolean} [isSingleSubField] Whether the field is the single subfield of a List field,
+ * given with the `field` option.
  */
 
 /**
@@ -2971,6 +3232,7 @@
  * jsx?: JsxComponentOptions,
  * tag?: TagComponentOptions,
  * divider?: boolean,
+ * _fieldGroups?: FieldGroupInfo[],
  * writeWithSource?: (props: Record<string, any>, source: string) => string,
  * }} ResolvedEditorComponentDefinition
  */

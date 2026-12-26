@@ -1,4 +1,3 @@
-import { LocalStorage } from '@sveltia/utils/storage';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { fetchAdditions } from '$lib/services/additions/api';
@@ -28,15 +27,16 @@ import { getAdditionsURL } from '$lib/services/app/additions';
 import { offline } from '$lib/services/app/connectivity';
 import { refreshAccessToken } from '$lib/services/backends/git/shared/api';
 import {
+  clearAuthSecrets,
   handleClientSideAuthPopup,
   initClientSideAuth,
   isAuthPopup,
   sendMessage,
 } from '$lib/services/backends/git/shared/auth';
+import { cmsConfig } from '$lib/services/config';
 import { user } from '$lib/services/user/account.svelte';
 
 vi.mock('@sveltia/i18n', () => ({ _: vi.fn((key) => key) }));
-vi.mock('@sveltia/utils/storage', () => ({ LocalStorage: { delete: vi.fn() } }));
 vi.mock('$lib/services/additions/api', () => ({
   CLIENT_ID: 'sveltia-cms',
   fetchAdditions: vi.fn(),
@@ -46,7 +46,11 @@ vi.mock('$lib/services/app/additions', () => ({
   getAdditionsURL: vi.fn(() => 'https://additions.example'),
 }));
 vi.mock('$lib/services/backends/git/shared/api', () => ({ refreshAccessToken: vi.fn() }));
+vi.mock('$lib/services/backends/git/shared/api-origin', () => ({
+  getAPIOrigin: vi.fn(() => 'https://additions.example'),
+}));
 vi.mock('$lib/services/backends/git/shared/auth', () => ({
+  clearAuthSecrets: vi.fn(),
   handleClientSideAuthPopup: vi.fn(),
   initClientSideAuth: vi.fn(),
   isAuthPopup: vi.fn(() => false),
@@ -231,6 +235,8 @@ describe('getSessionUser', () => {
 
     await expect(getSessionUser('session-1')).resolves.toEqual({
       backendName: 'github',
+      additionsUserId: SESSION.user.id,
+      apiOrigin: 'https://additions.example',
       name: 'Editor',
       login: 'editor',
       email: undefined,
@@ -379,6 +385,137 @@ describe('signInWithAdditions', () => {
       sessionToken: 'session-3',
       currentPrehash: 'prehash-of-temporary',
     });
+  });
+});
+
+describe('rejected Git token', () => {
+  /**
+   * Get the session of a user while the stored token is rejected.
+   * @param {string} role Role.
+   * @returns {Record<string, any>} Response.
+   */
+  const rejected = (role) => ({
+    user: { ...SESSION.user, role },
+    git: null,
+    git_error: 'invalid_token',
+  });
+
+  const config = /** @type {any} */ (cmsConfig.current).backend;
+
+  beforeEach(() => {
+    config.name = 'gitlab';
+    additionsAuth.connectionRepair = undefined;
+  });
+
+  afterEach(() => {
+    config.name = 'github';
+    additionsAuth.connectionRepair = undefined;
+  });
+
+  test('refuses someone who can’t enter new tokens', async () => {
+    respond({ '/v1/auth/session': rejected('editor') });
+
+    await expect(signInWithAdditions({ auto: true, refreshToken: 's' })).rejects.toMatchObject({
+      cause: {
+        status: 409,
+        gitUnavailable: true,
+        canRepair: false,
+        message: 'additions.error.git_token_rejected',
+      },
+    });
+    expect(additionsAuth.connectionRepair).toBeUndefined();
+  });
+
+  test('offers an admin to enter new tokens, then signs in once they work', async () => {
+    respond({ '/v1/auth/session': rejected('admin') });
+
+    await expect(
+      signInWithAdditions({ auto: true, refreshToken: 'session-1' }),
+    ).resolves.toBeUndefined();
+    expect(additionsAuth.connectionRepair).toEqual({ sessionToken: 'session-1' });
+
+    respond({
+      '/v1/auth/session': { ...SESSION, git: { ...SESSION.git, provider: 'gitlab' } },
+    });
+
+    await expect(
+      signInWithAdditions({ auto: false, refreshToken: 'session-1' }),
+    ).resolves.toMatchObject({ login: 'editor' });
+    expect(additionsAuth.connectionRepair).toBeUndefined();
+  });
+
+  test('gives up the repair once the session can’t be used for it', async () => {
+    additionsAuth.connectionRepair = { sessionToken: 'session-1' };
+    vi.mocked(fetchAdditions).mockRejectedValueOnce(
+      new Error('Expired', { cause: { status: 401 } }),
+    );
+
+    await expect(signInWithAdditions({ auto: false, refreshToken: 'session-1' })).rejects.toThrow(
+      'Expired',
+    );
+    expect(additionsAuth.connectionRepair).toBeUndefined();
+
+    // No longer an admin
+    additionsAuth.connectionRepair = { sessionToken: 'session-1' };
+    respond({ '/v1/auth/session': rejected('editor') });
+
+    await expect(
+      signInWithAdditions({ auto: false, refreshToken: 'session-1' }),
+    ).rejects.toMatchObject({
+      cause: { canRepair: false },
+    });
+    expect(additionsAuth.connectionRepair).toBeUndefined();
+  });
+
+  test('keeps the repair when the service can’t be reached or fails', async () => {
+    additionsAuth.connectionRepair = { sessionToken: 'session-1' };
+    vi.mocked(fetchAdditions).mockRejectedValueOnce(
+      new Error('Unreachable', { cause: { unreachable: true } }),
+    );
+
+    await expect(signInWithAdditions({ auto: false, refreshToken: 'session-1' })).rejects.toThrow(
+      'Unreachable',
+    );
+    expect(additionsAuth.connectionRepair).toEqual({ sessionToken: 'session-1' });
+
+    vi.mocked(fetchAdditions).mockRejectedValueOnce(new Error('Down', { cause: { status: 503 } }));
+
+    await expect(signInWithAdditions({ auto: false, refreshToken: 'session-1' })).rejects.toThrow(
+      'Down',
+    );
+    expect(additionsAuth.connectionRepair).toEqual({ sessionToken: 'session-1' });
+  });
+
+  test('doesn’t offer it on another Git host', async () => {
+    config.name = 'github';
+    respond({ '/v1/auth/session': rejected('admin') });
+
+    await expect(signInWithAdditions({ auto: true, refreshToken: 's' })).rejects.toMatchObject({
+      cause: { canRepair: false },
+    });
+  });
+
+  test('doesn’t treat another Git error as a rejected token', async () => {
+    respond({ '/v1/auth/session': { ...rejected('admin'), git_error: 'something_else' } });
+
+    await expect(signInWithAdditions({ auto: true, refreshToken: 's' })).rejects.toMatchObject({
+      cause: { status: 409, message: 'message-of-provider_not_set_up' },
+    });
+    expect(additionsAuth.connectionRepair).toBeUndefined();
+  });
+
+  test('ends the session of the repair when signing out', async () => {
+    user.account = undefined;
+    additionsAuth.connectionRepair = { sessionToken: 'session-1' };
+    respond({ '/v1/auth/sign-out': {} });
+
+    await signOutFromAdditions();
+
+    expect(fetchAdditions).toHaveBeenCalledWith('/v1/auth/sign-out', {
+      method: 'POST',
+      token: 'session-1',
+    });
+    expect(additionsAuth.connectionRepair).toBeUndefined();
   });
 });
 
@@ -658,7 +795,7 @@ describe('sign-in through a provider', () => {
     // With the state, which names the channel the error goes over if the popup lost its opener
     location.search = '?error=not_invited&state=s';
     await signInWithAdditions({ auto: true });
-    expect(LocalStorage.delete).toHaveBeenCalledWith('sveltia-cms.auth');
+    expect(clearAuthSecrets).toHaveBeenCalled();
     expect(sendMessage).toHaveBeenCalledWith({
       provider: 'github',
       state: 's',

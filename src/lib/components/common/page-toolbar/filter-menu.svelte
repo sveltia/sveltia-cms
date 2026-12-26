@@ -34,9 +34,25 @@
     filters = [],
     children,
   } = $props();
+
+  /** @type {MenuButton | undefined} */
+  let menuButton = $state();
+
+  /**
+   * Move focus to the menu button, e.g. once a dialog opened from the menu is closed.
+   */
+  export const focus = () => {
+    menuButton?.focus();
+  };
 </script>
 
-<MenuButton variant="ghost" label={label || _('filter')} {disabled} popupPosition="bottom-right">
+<MenuButton
+  bind:this={menuButton}
+  variant="ghost"
+  label={label || _('filter')}
+  {disabled}
+  popupPosition="bottom-right"
+>
   {#snippet popup()}
     <Menu ariaLabel={_('filtering_options')} aria-controls={ariaControls}>
       {#if multiple}

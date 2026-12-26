@@ -50,12 +50,6 @@ const {
 // Mock the dependencies with hoisted functions
 vi.mock('$lib/services/assets', () => ({
   getAssetByPath: mockGetAssetByPath,
-  /**
-   * Check if a path is a relative path.
-   * @param {string} path Path.
-   * @returns {boolean} `true` if the path is relative.
-   */
-  isRelativePath: (path) => !/^[/@]/.test(path),
 }));
 
 vi.mock('$lib/services/contents', () => ({
@@ -184,6 +178,7 @@ describe('getEntryThumbnail', () => {
       canonicalSlug: { key: 'translationKey', value: '{{slug}}' },
       omitDefaultLocaleFromFilePath: false,
       omitDefaultLocaleFromPreviewPath: false,
+      fallbackPlaceholders: false,
     },
     _thumbnailFieldNames: ['image', 'thumbnail'],
   };

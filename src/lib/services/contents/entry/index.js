@@ -9,9 +9,11 @@ import { getSlugTimeZone } from '$lib/services/common/slug';
 import { fillTemplate } from '$lib/services/common/template';
 import { DATE_TIME_TEMPLATE_REGEX } from '$lib/services/common/template/constants';
 import { cmsConfig } from '$lib/services/config';
+import { isShowingPreviewLinks } from '$lib/services/config/preview-links';
 import { getEntryFields } from '$lib/services/contents/collection/entries/field-holder';
 import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
-import { parseDateTimeConfig } from '$lib/services/contents/fields/date-time/config';
+import { findDateTimeField, resolveDateTimeValue } from '$lib/services/contents/entry/date-time';
+import { isZonePicked, parseDateTimeConfig } from '$lib/services/contents/fields/date-time/config';
 import { getDate, isValidDate } from '$lib/services/contents/fields/date-time/parse';
 import { omitLocalePlaceholder } from '$lib/services/contents/i18n/placeholder';
 import { addSharedValues } from '$lib/services/contents/i18n/shared-values';
@@ -46,17 +48,25 @@ dayjs.extend(dayjsUTC);
  * @returns {Record<string, string> | undefined} Date and time parts.
  */
 export const extractDateTime = ({ dateFieldName, fields, content, locale, inSlugTimeZone }) => {
-  const fieldConfig = dateFieldName
-    ? fields.find(({ widget, name }) => widget === 'datetime' && name === dateFieldName)
-    : fields.find(({ widget }) => widget === 'datetime');
+  const field = findDateTimeField(fields, dateFieldName);
 
-  const fieldValue = fieldConfig ? content[fieldConfig.name] : undefined;
-
-  if (!fieldConfig || !fieldValue) {
+  if (!field) {
     return undefined;
   }
 
-  const config = /** @type {DateTimeField} */ (fieldConfig);
+  const { fieldConfig, keyPath } = resolveDateTimeValue({
+    fieldConfig: field,
+    keyPath: field.name,
+    valueMap: content,
+  });
+
+  const fieldValue = content[keyPath];
+
+  if (!fieldValue) {
+    return undefined;
+  }
+
+  const config = /** @type {DateTimeField} */ (/** @type {unknown} */ (fieldConfig));
   const date = getDate(fieldValue, config, locale);
 
   if (!isValidDate(date)) {
@@ -68,8 +78,13 @@ export const extractDateTime = ({ dateFieldName, fields, content, locale, inSlug
   // Read the parts in the time zone `getDate()` parsed the value in: a date without a custom format
   // is UTC midnight, while one in a custom format is the browser’s midnight, and a date/time is
   // shown in the field’s custom time zone if any, like in the input
+  // A time zone picked for the date is the one to show it in, even if it’s stored in UTC
   const fieldTimeZone =
-    utc || outputUTC || (dateOnly && !format) ? 'UTC' : dateOnly ? undefined : singleCustomTimeZone;
+    utc || (outputUTC && !isZonePicked(config)) || (dateOnly && !format)
+      ? 'UTC'
+      : dateOnly
+        ? undefined
+        : singleCustomTimeZone;
 
   if (inSlugTimeZone && !dateOnly) {
     return getDateTimeParts({ date, timeZone: getSlugTimeZone() });
@@ -157,8 +172,10 @@ export const fillEntryPathTemplate = ({
  * taken from there unless the locale’s content has one.
  * @param {boolean} [args.isIndexFile] Whether the corresponding entry is the collection’s special
  * index file used specifically in Hugo.
+ * @param {'preview_path' | 'link_path'} [args.option] Option to read the template from. The
+ * `link_path` option is the one used to suggest links in a rich text editor.
  * @returns {string | undefined} Path on the live site, or `undefined` if it cannot be determined,
- * typically because the `preview_path` option is not defined.
+ * typically because the option is not defined.
  */
 export const getPreviewPath = ({
   collection,
@@ -169,12 +186,16 @@ export const getPreviewPath = ({
   content,
   defaultContent,
   isIndexFile = false,
+  option = 'preview_path',
 }) => {
+  const config = collectionFile ?? /** @type {InternalEntryCollection} */ (collection);
+
   const {
-    preview_path: pathTemplate,
     preview_path_date_field: dateFieldName,
     _i18n: { defaultLocale, omitDefaultLocaleFromPreviewPath },
-  } = collectionFile ?? /** @type {InternalEntryCollection} */ (collection);
+  } = config;
+
+  const pathTemplate = config[option];
 
   if (!entryFilePath || !content || !pathTemplate) {
     return undefined;
@@ -231,11 +252,11 @@ export const getPreviewPath = ({
  * @see https://decapcms.org/docs/deploy-preview-links/
  */
 export const getEntryPreviewURL = (entry, locale, collection, collectionFile, options = {}) => {
-  const { show_preview_links: showLinks = true, _baseURL } = cmsConfig.current ?? {};
-  const baseURL = options.baseURL || _baseURL;
+  const config = cmsConfig.current;
+  const baseURL = options.baseURL || config?._baseURL;
   const { slug, path, content } = entry.locales[locale] ?? {};
 
-  if (!showLinks || !baseURL) {
+  if (!baseURL || !isShowingPreviewLinks({ config, collection, collectionFile })) {
     return undefined;
   }
 

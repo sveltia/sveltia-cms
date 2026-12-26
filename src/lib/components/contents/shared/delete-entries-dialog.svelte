@@ -3,13 +3,11 @@
   import { Alert, ConfirmationDialog, Toast } from '@sveltia/ui';
 
   import CascadeDeleteNote from '$lib/components/common/cascade-delete-note.svelte';
+  import { createUpdateToast } from '$lib/services/app/update-toast';
   import { runCommit } from '$lib/services/backends/commit-prompt';
   import { getErrorMessage } from '$lib/services/backends/git/shared/errors';
   import { selectedCollection } from '$lib/services/contents/collection';
-  import {
-    contentUpdatesToast,
-    UPDATE_TOAST_DEFAULT_STATE,
-  } from '$lib/services/contents/collection/data';
+  import { contentUpdatesToast } from '$lib/services/contents/collection/data';
   import { selectedEntries } from '$lib/services/contents/collection/entries';
   import { listedEntries, listedUnpublishedEntries } from '$lib/services/contents/collection/view';
   import { getEntriesRelativeAssets } from '$lib/services/contents/entry/assets';
@@ -113,7 +111,7 @@
     }
 
     if (result) {
-      contentUpdatesToast.current = { ...UPDATE_TOAST_DEFAULT_STATE, ...result };
+      contentUpdatesToast.current = createUpdateToast(result);
     }
 
     // Discarding a draft doesn’t change `listedEntries`, which is what normally resets the

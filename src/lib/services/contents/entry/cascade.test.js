@@ -157,7 +157,8 @@ describe('getFieldBlockers()', () => {
     getFieldBlockers(baseArgs);
 
     expect(validateAnyField).toHaveBeenCalledWith({
-      draft,
+      // With the stored values, which the condition of a field can refer to
+      draft: { ...draft, currentValues: { _default: entry.locales._default.content } },
       locale: '_default',
       keyPath: 'tag',
       value: '',

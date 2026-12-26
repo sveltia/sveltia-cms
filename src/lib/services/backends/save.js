@@ -5,19 +5,23 @@ import {
 } from '$lib/services/assets/metadata-changes';
 import { allAssets } from '$lib/services/assets/state';
 import { backend } from '$lib/services/backends';
+import { changeSet } from '$lib/services/backends/branch-selection';
 import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
 import { isDeployingCommit } from '$lib/services/backends/git/shared/commits';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
 import { ensureVerifiedSession } from '$lib/services/backends/offline-session';
-import { checkForRemoteChanges, suspendChecksWhile } from '$lib/services/backends/refresh';
+import { suspendChecksWhile } from '$lib/services/backends/refresh';
+import { tryCheckForRemoteChanges } from '$lib/services/backends/remote-check';
 import { allEntries } from '$lib/services/contents';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { combineArrayFileChanges, createArrayFileEntries } from '$lib/services/contents/file/array';
-import { productionSHA, setLastCommitPublishHint } from '$lib/services/deployments';
+import { applyEntryTemplateChanges } from '$lib/services/contents/templates/changes';
+import { productionSHA, setLastCommitPublishHint, trackSiteBuild } from '$lib/services/deployments';
 import { user } from '$lib/services/user/account.svelte';
 import { prefs } from '$lib/services/user/prefs.svelte';
 import { getRepositoryDatabase } from '$lib/services/utils/database';
 import { getByteSize } from '$lib/services/utils/file';
+import { syncChangeSetRequest } from '$lib/services/workflow/operations';
 
 /**
  * @import {
@@ -35,20 +39,25 @@ import { getByteSize } from '$lib/services/utils/file';
  */
 
 /**
- * Get the commit author information from the user store.
+ * Get the commit author information from the user store. The name and email the commit really
+ * carries, as Sveltia CMS Additions reports them, take precedence over the account’s own, which can
+ * be missing: a GitHub user can keep their email private or have no display name.
  * @returns {CommitAuthor | undefined} Commit author information including `name`, `email`, `id`,
- * and `login`. `undefined` for the local and test-repo backends.
+ * and `login`. The login stands in for a missing name, and an empty string for a missing email.
+ * `undefined` if there is no name, login or email, as with the local and test-repo backends.
  */
 export const getCommitAuthor = () => {
-  const userData = /** @type {User} */ (user.account);
+  const userData = /** @type {User | undefined} */ (user.account);
 
   if (!userData) {
     return undefined;
   }
 
-  const { name, email, id, login } = userData;
+  const { commitAuthor, id, login } = userData;
+  const name = commitAuthor?.name || userData.name || login || '';
+  const email = commitAuthor?.email || userData.email || '';
 
-  if (!name || !email) {
+  if (!name && !email) {
     return undefined;
   }
 
@@ -65,9 +74,18 @@ export const getCommitAuthor = () => {
  * @param {CommitResults} args.commit Commit results.
  */
 export const updateCache = async ({ changes, commit }) => {
-  const cacheDB = getRepositoryDatabase(backend.current?.repository, 'file-cache');
+  const { repository } = backend.current ?? {};
+  const cacheDB = getRepositoryDatabase(repository, 'file-cache');
 
   if (!cacheDB) {
+    return;
+  }
+
+  // The cache is shared by the branches of the repository, but it reflects the branch recorded in
+  // the meta database. A save in another tab, working on another branch, mustn’t write into it
+  const cachedBranch = await getRepositoryDatabase(repository, 'meta')?.get('branch');
+
+  if (cachedBranch !== undefined && cachedBranch !== repository?.branch) {
     return;
   }
 
@@ -165,6 +183,7 @@ export const updateStores = ({
   ];
 
   applyAssetMetadataChanges(changes, files);
+  applyEntryTemplateChanges(changes, files);
 };
 
 /**
@@ -182,12 +201,20 @@ export const updateStores = ({
  * @param {Entry[]} [args.savingEntries] Entries to be saved.
  * @param {Asset[]} [args.savingAssets] Assets to be saved.
  * @param {CommitOptions} args.options Options for committing changes, such as commit type.
+ * @param {BackendService['commitChanges']} [args.commit] Function making the commit, to pin it to a
+ * known head of the branch. Default: the backend’s `commitChanges()`.
  * @returns {Promise<ChangeResults>} Change results containing the commit information, saved
  * entries, and saved assets.
  * @throws {Error} When the changes can’t be committed, or the session has been started offline and
  * can’t be resumed yet.
  */
-export const saveChanges = async ({ changes, savingEntries = [], savingAssets = [], options }) => {
+export const saveChanges = async ({
+  changes,
+  savingEntries = [],
+  savingAssets = [],
+  options,
+  commit: makeCommit,
+}) => {
   // Nothing is committed on the word of a cached user, or on top of data that may be out of date
   await ensureVerifiedSession();
 
@@ -196,19 +223,18 @@ export const saveChanges = async ({ changes, savingEntries = [], savingAssets = 
   // the user is done, however long that takes. Cancelling it throws, leaving everything as it was
   const commitOptions = await promptCommitMessage(changes, options);
 
-  try {
-    await checkForRemoteChanges();
-  } catch (ex) {
-    // eslint-disable-next-line no-console
-    console.error('Failed to check the repository for changes.', ex);
-  }
+  await tryCheckForRemoteChanges();
 
   /** Whether the commit has landed on top of someone else’s commit the stores don’t reflect. */
   let missedRemoteChanges = false;
+  /** @type {string | undefined} Head the commit was expected to be made on top of. */
+  let expectedHead;
 
   const results = await suspendChecksWhile(async () => {
     // The head the stores reflect, which the commit is expected to be made on top of
     const headBefore = repositoryHead.current;
+
+    expectedHead = headBefore;
 
     // A check for remote changes made from here on would replace the items the changes are applied
     // to, and the entries the saved ones are matched up with. The metadata files of the assets are
@@ -220,7 +246,7 @@ export const saveChanges = async ({ changes, savingEntries = [], savingAssets = 
 
     /** @type {CommitResults} */
     const commit = {
-      ...(await commitChanges(combinedChanges, commitOptions)),
+      ...(await (makeCommit ?? commitChanges)(combinedChanges, commitOptions)),
       author: getCommitAuthor(),
     };
 
@@ -296,9 +322,13 @@ export const saveChanges = async ({ changes, savingEntries = [], savingAssets = 
     // user’s own change. Editorial Workflow commits don’t come through here; they land on a
     // workflow branch and are tracked by the pull request instead
     productionSHA.current = commit.sha;
+
     // Whatever the commit is, e.g. an entry deletion or an asset upload, it replaces what the
     // previous one was expected to do, until the CI/CD provider is asked about it
-    setLastCommitPublishHint(isDeployingCommit(commitOptions));
+    const deploying = isDeployingCommit(commitOptions);
+
+    setLastCommitPublishHint(deploying);
+    trackSiteBuild(deploying);
 
     if (fetchLastCommit) {
       // GitLab and Gitea/Forgejo only refuse a commit when one of the files being changed has been
@@ -319,13 +349,20 @@ export const saveChanges = async ({ changes, savingEntries = [], savingAssets = 
     return { commit, savedEntries, savedAssets };
   });
 
+  if (changeSet.current) {
+    // The pull request of the change set is opened after its first commit. The save doesn’t wait
+    const previousHead = missedRemoteChanges ? undefined : expectedHead;
+
+    syncChangeSetRequest(results.commit, { previousHead }).catch((ex) => {
+      // eslint-disable-next-line no-console
+      console.error('Failed to update the pull request of the change set.', ex);
+    });
+  }
+
   if (missedRemoteChanges) {
     // Fetch the commits made in the meantime now rather than on the next scheduled check. It’s not
     // waited for: the save is done, and a failure leaves it to the next check
-    checkForRemoteChanges().catch((ex) => {
-      // eslint-disable-next-line no-console
-      console.error('Failed to check the repository for changes.', ex);
-    });
+    tryCheckForRemoteChanges();
   }
 
   return results;

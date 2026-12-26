@@ -1,5 +1,6 @@
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
 import { cmsConfig } from '$lib/services/config';
+import { getRegex } from '$lib/services/utils/regex';
 
 /**
  * @import { DeployState, DeployStatus, DeployTarget } from '$lib/types/private';
@@ -14,11 +15,23 @@ import { cmsConfig } from '$lib/services/config';
  * @property {string} name Commit status context, check run name or deployment environment name.
  * @property {string | null} [url] URL reported alongside the candidate, if any. A provider may give
  * `null` or an empty string for none.
+ * @property {string | null} [buildURL] URL of the build page, if it’s known to be one or likely is.
+ * It’s never offered as it is, but the `preview_url_formatter` backend option may match it.
  * @property {DeployState} state Normalized state.
  * @property {string | null} [description] Message the provider attached to the candidate, used to
  * spot a build that was canceled without failing.
  * @property {'deployment' | 'status' | 'check'} source Where the candidate came from, which decides
  * how much its URL can be trusted.
+ * @property {string} [id] ID unique to the run that reported the candidate, prefixed with the
+ * source, e.g. `check:…`. It’s omitted when the service gives none.
+ * @property {boolean} [waiting] Whether a `pending` candidate isn’t running, but waits for somebody
+ * to start or approve it, which may never happen.
+ */
+
+/**
+ * A candidate {@link resolveCandidate} has judged, whose `url` is one worth opening, if any.
+ * @typedef {DeployCandidate & { url: string | undefined, recognized: boolean }} ResolvedCandidate
+ * `recognized` is whether the candidate counts as a deployment rather than some other job.
  */
 
 /**
@@ -46,7 +59,8 @@ const NO_BUILD_DESCRIPTION_REGEX = /canceled|cancelled|skipped|no (?:changes|bui
  * How far a candidate’s URL can be trusted, highest first. A deployment’s environment URL is a
  * first-class field. A commit status target URL is usually the site, but sometimes a build log. A
  * check run’s details URL is normally a build log, and only some providers — AWS Amplify among them
- * — use it for the preview, so a check run is accepted only when its name says it’s a preview.
+ * — use it for the preview, so a check run’s URL is used only when its name says it’s a preview, or
+ * the `preview_url_formatter` backend option matches it.
  */
 const SOURCE_RANK = { deployment: 2, status: 1, check: 0 };
 
@@ -87,6 +101,26 @@ export const normalizeURL = (url) => {
   }
 
   return parsed.href.replace(/\/$/, '');
+};
+
+/**
+ * Get a function that rewrites a reported URL with the `preview_url_formatter` backend option, for
+ * a provider that reports the URL of its build page rather than of the deployed site. An option
+ * that’s unset or unusable, which the config parser or the JSON schema reports, matches nothing.
+ * @returns {(url: string | null | undefined) => string | undefined} Function returning the
+ * rewritten URL, or `undefined` if the URL doesn’t match.
+ */
+const getURLFormatter = () => {
+  const { backend } = cmsConfig.current ?? {};
+
+  const { pattern, replacement } =
+    /** @type {GitBackend} */ (backend ?? {}).preview_url_formatter ?? {};
+
+  // `getRegex()` drops the `g` and `y` flags, so `test()` keeps no state between candidates
+  const regex = typeof replacement === 'string' ? getRegex(pattern) : undefined;
+
+  return (url) =>
+    url && regex?.test(url) ? url.replace(regex, /** @type {string} */ (replacement)) : undefined;
 };
 
 /**
@@ -135,49 +169,63 @@ const isGitServiceURL = (url, selfURL) => {
 };
 
 /**
- * Whether a candidate is named like a deployment. A deployment always is one, while a commit status
- * or a check run that doesn’t name itself a preview is likely some other job on the same push — a
- * test suite, a linter — which says nothing about whether the site is live. GitLab posts a commit
- * status for every CI job, and a GitHub Actions or CircleCI job posts one too. Such a candidate
- * isn’t thrown away, because a provider this list has never heard of would otherwise report nothing
- * and let a failed build pass unnoticed; it’s just outranked by anything that does claim to be a
- * deployment, so a finished test suite can’t stand in for a deploy preview that’s still building. A
- * configured `preview_context` has already narrowed the field by name, so whatever survived that is
- * taken at its word.
+ * Work out whether a candidate counts as a deployment, and the URL of the site it leads to.
+ *
+ * A deployment always is one, while a commit status or a check run that doesn’t name itself a
+ * preview is likely some other job on the same push — a test suite, a linter — which says nothing
+ * about whether the site is live. GitLab posts a commit status for every CI job, and a GitHub
+ * Actions or CircleCI job posts one too. Such a candidate isn’t thrown away, because a provider the
+ * name list has never heard of would otherwise report nothing and let a failed build pass
+ * unnoticed; it’s just outranked by anything that does claim to be a deployment, so a finished test
+ * suite can’t stand in for a deploy preview that’s still building. A configured `preview_context`
+ * has already narrowed the field by name, so whatever survived that is taken at its word, and so is
+ * a candidate whose URL `preview_url_formatter` maps to the site, even before it’s done.
+ *
+ * A URL is worth something only once the provider says the build is done. Before that there’s
+ * nothing behind it, and a provider with no address to give out yet may offer its own dashboard in
+ * the meantime — Cloudflare Pages does, replacing it with the real one on success. A finished build
+ * can still name a page on the Git service or the provider instead of a site, which
+ * `preview_url_formatter` may be able to turn into the site’s. A commit status target URL usually
+ * leads to the site, even for a provider missing from the name list, whereas a check run’s details
+ * URL is normally a build log unless the run claims to be a deployment. Without a usable URL, the
+ * state is kept and only the URL is dropped, which the caller pairs with the site’s own address.
  * @param {DeployCandidate} candidate Candidate to judge.
- * @param {string} previewContext Configured context, empty when unset.
- * @returns {boolean} Result.
+ * @param {object} args Arguments.
+ * @param {string} args.previewContext Configured context, empty when unset.
+ * @param {ReturnType<typeof getURLFormatter>} args.formatURL Function rewriting a reported URL.
+ * @param {string} [args.selfURL] The repository’s own web URL. See {@link pickDeployment}.
+ * @returns {ResolvedCandidate} Judged candidate.
  */
-const claimsDeployment = ({ name, source }, previewContext) =>
-  !!previewContext || source === 'deployment' || PREVIEW_NAME_REGEX.test(name);
+const resolveCandidate = (candidate, { previewContext, formatURL, selfURL }) => {
+  const { name, state, source } = candidate;
+  const formatted = formatURL(candidate.url) ?? formatURL(candidate.buildURL);
+  const url = formatted ?? candidate.url;
 
-/**
- * Whether a candidate’s URL can lead to the site. A commit status target URL usually does, even
- * for a provider missing from the name list, whereas a check run’s details URL is normally a build
- * log unless the run claims to be a deployment.
- * @param {DeployCandidate} candidate Candidate to judge.
- * @param {string} previewContext Configured context, empty when unset.
- * @returns {boolean} Result.
- */
-const canSupplyURL = (candidate, previewContext) =>
-  candidate.source !== 'check' || claimsDeployment(candidate, previewContext);
+  const recognized =
+    !!previewContext ||
+    formatted !== undefined ||
+    source === 'deployment' ||
+    PREVIEW_NAME_REGEX.test(name);
+
+  const usable =
+    state === 'ready' && (source !== 'check' || recognized) && !isGitServiceURL(url, selfURL);
+
+  return { ...candidate, recognized, url: usable ? normalizeURL(url) : undefined };
+};
 
 /**
  * Rank a candidate so the best one can be picked with a single sort. A higher number wins.
- * @param {DeployCandidate} candidate Candidate to score.
- * @param {object} args Arguments.
- * @param {'production' | 'preview'} args.kind Kind of deployment expected.
- * @param {string} args.previewContext Configured context, empty when unset.
+ * @param {ResolvedCandidate} candidate Candidate to score.
+ * @param {'production' | 'preview'} kind Kind of deployment expected.
  * @returns {number} Score.
  */
-const getScore = (candidate, { kind, previewContext }) => {
-  const { name, url, state, source } = candidate;
+const getScore = ({ name, url, state, source, recognized }, kind) => {
   const isProductionName = PRODUCTION_NAME_REGEX.test(name);
 
   return (
     // Enough to sink it below every real candidate, including one that has yet to report a URL:
     // a green test suite must not stand in for a deployment that’s still building
-    (claimsDeployment(candidate, previewContext) ? 0 : -64) +
+    (recognized ? 0 : -64) +
     // A candidate with somewhere to go is worth more than one that only reports a state
     (url ? 32 : 0) +
     // A finished build with a page to open is the most useful thing to report, so it outranks a
@@ -189,6 +237,49 @@ const getScore = (candidate, { kind, previewContext }) => {
     ((kind === 'production') === isProductionName ? 2 : 0) +
     (PREVIEW_NAME_REGEX.test(name) ? 1 : 0)
   );
+};
+
+/**
+ * Work out what the other deployments of a production commit say about the site, which the picked
+ * one alone can’t tell: it may be to another environment, or be done while others aren’t.
+ * @param {ResolvedCandidate} best Candidate picked for the commit.
+ * @param {ResolvedCandidate[]} candidates All the usable candidates, oldest first.
+ * @returns {Pick<DeployStatus, 'othersPending' | 'productionFailed' | 'productionWaiting'>} Flags
+ * that apply. The others are omitted.
+ */
+const getProductionFlags = (best, candidates) => {
+  // A deployment run again on the same commit is listed next to its earlier runs, which no longer
+  // say anything about the site, so only the last one of each name counts
+  const latest = [
+    ...new Map(
+      candidates
+        .filter(({ recognized }) => recognized)
+        .map((candidate) => [`${candidate.source}:${candidate.name}`, candidate]),
+    ).values(),
+  ];
+
+  // A finished deployment to another environment outranks the production one for the sake of its
+  // URL, but the site itself hasn’t been updated if that one failed or is held
+  const production = PRODUCTION_NAME_REGEX.test(best.name)
+    ? []
+    : latest.filter(({ name }) => PRODUCTION_NAME_REGEX.test(name));
+
+  // The site isn’t up to date until every deployment of the commit is done, other than one that
+  // waits for somebody to start or approve it
+  const othersPending =
+    (best.state !== 'pending' || !!best.waiting) &&
+    latest.some(({ state, waiting }) => state === 'pending' && !waiting);
+
+  const productionFailed =
+    best.state === 'ready' && production.some(({ state }) => state === 'error');
+
+  const productionWaiting = !!best.waiting || production.some(({ waiting }) => waiting);
+
+  return {
+    ...(othersPending ? { othersPending } : {}),
+    ...(productionFailed ? { productionFailed } : {}),
+    ...(productionWaiting ? { productionWaiting } : {}),
+  };
 };
 
 /**
@@ -204,6 +295,7 @@ const getScore = (candidate, { kind, previewContext }) => {
  */
 export const pickDeployment = (candidates, { kind, selfURL }) => {
   const previewContext = getPreviewContext();
+  const formatURL = getURLFormatter();
   let remaining = candidates;
 
   if (previewContext) {
@@ -218,47 +310,33 @@ export const pickDeployment = (candidates, { kind, selfURL }) => {
       : remaining.filter(({ name }) => name.toLowerCase().includes(needle));
   }
 
-  // A build that was canceled or skipped has no page behind it, whatever state it reports
-  remaining = remaining.filter(
-    ({ description }) => !description || !NO_BUILD_DESCRIPTION_REGEX.test(description),
-  );
+  const resolved = remaining
+    // A build that was canceled or skipped has no page behind it, whatever state it reports
+    .filter(({ description }) => !description || !NO_BUILD_DESCRIPTION_REGEX.test(description))
+    .map((candidate) => resolveCandidate(candidate, { previewContext, formatURL, selfURL }));
 
-  // A URL is worth something only once the provider says the build is done. Before that there’s
-  // nothing behind it, and a provider with no address to give out yet may offer its own dashboard
-  // in the meantime — Cloudflare Pages does, replacing it with the real one on success. A finished
-  // build can still name a page on the Git service instead of a site. Either way the state is kept
-  // and only the URL is dropped, which the caller pairs with the site’s own address
-  remaining = remaining.map((candidate) => ({
-    ...candidate,
-    url:
-      candidate.state === 'ready' &&
-      canSupplyURL(candidate, previewContext) &&
-      !isGitServiceURL(candidate.url, selfURL)
-        ? normalizeURL(candidate.url)
-        : undefined,
-  }));
-
-  if (!remaining.length) {
+  if (!resolved.length) {
     // Configuring `preview_context` is an explicit narrowing, so an unmatched value doesn’t fall
     // back to the other candidates. That matches Decap CMS, which has no fallback either
     return { state: 'unknown', checkedTime: Date.now() };
   }
 
   // The backends supply candidates oldest first, so a later one wins a tie
-  const [best] = remaining
+  const [best] = resolved
     .map((candidate, index) => ({
       candidate,
       index,
-      score: getScore(candidate, { kind, previewContext }),
+      score: getScore(candidate, kind),
     }))
     .sort((a, b) => b.score - a.score || b.index - a.index)
     .map(({ candidate }) => candidate);
 
   return {
     state: best.state,
-    // Every URL left has been through `normalizeURL()` above
-    url: /** @type {string | undefined} */ (best.url),
+    url: best.url,
     context: best.name,
+    recognized: best.recognized,
+    ...(kind === 'production' ? getProductionFlags(best, resolved) : {}),
     checkedTime: Date.now(),
   };
 };
@@ -266,20 +344,23 @@ export const pickDeployment = (candidates, { kind, selfURL }) => {
 /**
  * Add a deploy candidate to the list for each item whose state maps to a normalized one. A null URL
  * or description needs no coercion: {@link pickDeployment} validates the URL and only tests a
- * description that is present.
+ * description that is present. An item’s `id` is kept on the candidate, prefixed with its source.
  * @param {DeployCandidate[]} list Candidate list for the commit.
  * @param {Record<string, any>[] | null | undefined} items Statuses, deployments or check runs.
  * @param {(item: Record<string, any>) => DeployState | undefined} getState Function to get the
  * normalized state of an item, `undefined` to skip it.
- * @param {(item: Record<string, any>) => Omit<DeployCandidate, 'state'>} toCandidate Function to
- * convert an item to a candidate.
+ * @param {(item: Record<string, any>) => Omit<DeployCandidate, 'state' | 'id'>} toCandidate
+ * Function to convert an item to a candidate.
  */
 export const addCandidates = (list, items, getState, toCandidate) => {
   items?.forEach((item) => {
     const state = getState(item);
 
     if (state) {
-      list.push({ ...toCandidate(item), state });
+      const candidate = toCandidate(item);
+      const id = item.id ? `${candidate.source}:${item.id}` : undefined;
+
+      list.push({ ...candidate, state, ...(id ? { id } : {}) });
     }
   });
 };
@@ -326,10 +407,37 @@ export const resolveDeployments = async (targets, { collect, selfURL }) => {
   await collect(shas, candidateMap);
 
   return Object.fromEntries(
-    validTargets.map(({ sha, kind }) => [
-      sha,
-      pickDeployment(candidateMap[sha], { kind, selfURL }),
-    ]),
+    validTargets.map(({ sha, kind, ignoredIds = [] }) => {
+      const candidates = candidateMap[sha];
+      const ignored = new Set(ignoredIds);
+
+      // Kept for a later request to deploy the commit again, so the runs finished by then can be
+      // told apart from the new one
+      const finishedIds =
+        kind === 'production'
+          ? candidates.flatMap(({ id, state }) => (id && state !== 'pending' ? [id] : []))
+          : [];
+
+      // A provider can deploy again under the same ID, by adding a status to a deployment or
+      // restarting a check run, so only a finished candidate is ignored
+      const restartedIds = candidates.flatMap(({ id, state }) =>
+        id && state === 'pending' && ignored.has(id) ? [id] : [],
+      );
+
+      const status = pickDeployment(
+        candidates.filter(({ id, state }) => !id || state === 'pending' || !ignored.has(id)),
+        { kind, selfURL },
+      );
+
+      return [
+        sha,
+        {
+          ...status,
+          ...(finishedIds.length ? { finishedIds } : {}),
+          ...(restartedIds.length ? { restartedIds } : {}),
+        },
+      ];
+    }),
   );
 };
 

@@ -63,7 +63,9 @@ export const isPairOrderModified = ({ draft, isRealKey, locales }) => {
     const currentGroups = groupKeyPathsByParent(currentValueMap, isRealKey);
 
     return [...currentGroups].some(([parentKeyPath, keyPaths]) => {
-      const originalKeyPaths = /** @type {FieldKeyPath[]} */ (originalGroups.get(parentKeyPath));
+      // A parent can be missing in the original values, as the placeholder a custom field stores
+      // along with an object value is a key of its own, but not a change
+      const originalKeyPaths = originalGroups.get(parentKeyPath) ?? [];
 
       return (
         keyPaths.some((keyPath, index) => keyPath !== originalKeyPaths[index]) &&

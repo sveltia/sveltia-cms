@@ -89,6 +89,41 @@ const normalizeI18nTemplates = (target) => {
 };
 
 /**
+ * Normalize the template tags in the `commit_messages` option of an object: the backend or a
+ * collection.
+ * @param {any} target Object holding the option. Ignored if it’s missing.
+ */
+const normalizeCommitMessageTemplates = (target) => {
+  const messages = target?.commit_messages;
+
+  if (isObject(messages)) {
+    normalizeOptions(messages, Object.keys(messages));
+  }
+};
+
+/**
+ * Normalize the template tags in the options of a Relation field that aren’t plain strings or lists
+ * of them: the filter values, and the options of the items of the `collections` option.
+ * @param {any} field Relation field.
+ */
+const normalizeRelationTemplates = (field) => {
+  const { filters, collections } = field;
+
+  if (Array.isArray(filters)) {
+    filters.forEach((filter) => normalizeOptions(filter, ['values']));
+  }
+
+  if (Array.isArray(collections)) {
+    collections.forEach((item) => {
+      if (isObject(item)) {
+        normalizeOptions(item, FIELD_TEMPLATE_OPTIONS.relation);
+        normalizeRelationTemplates({ filters: /** @type {any} */ (item).filters });
+      }
+    });
+  }
+};
+
+/**
  * Normalize the template tags in the options of the given fields and their subfields, in place.
  * @param {any} fields Field list. Ignored if it’s not an array.
  */
@@ -102,7 +137,7 @@ export const normalizeFieldTemplates = (fields) => {
       return;
     }
 
-    const { widget = 'string', filters, types } = field;
+    const { widget = 'string', types } = field;
 
     normalizeOptions(field, [...FOLDER_OPTIONS, ...(FIELD_TEMPLATE_OPTIONS[widget] ?? [])]);
     normalizeMediaLibraryTemplates(field);
@@ -112,8 +147,8 @@ export const normalizeFieldTemplates = (fields) => {
       types.forEach((type) => normalizeOptions(type, ['summary']));
     }
 
-    if (widget === 'relation' && Array.isArray(filters)) {
-      filters.forEach((filter) => normalizeOptions(filter, ['values']));
+    if (widget === 'relation') {
+      normalizeRelationTemplates(field);
     }
 
     normalizeFieldTemplates(getSubFields(/** @type {Field} */ (field)));
@@ -129,7 +164,7 @@ const normalizeCollectionFileTemplates = (file) => {
     return;
   }
 
-  normalizeOptions(file, ['file', 'summary', 'preview_path', ...FOLDER_OPTIONS]);
+  normalizeOptions(file, ['file', 'summary', 'preview_path', 'link_path', ...FOLDER_OPTIONS]);
   normalizeI18nTemplates(file);
   normalizeFieldTemplates(file.fields);
 };
@@ -144,7 +179,44 @@ const normalizeViewTemplates = (views, listName) => {
   const list = Array.isArray(views) ? views : views?.[listName];
 
   if (Array.isArray(list)) {
-    list.forEach((view) => normalizeOptions(view, VIEW_COMPARISON_OPTIONS));
+    list.forEach((view) => normalizeOptions(view, ['field', ...VIEW_COMPARISON_OPTIONS]));
+  }
+};
+
+/**
+ * Normalize the template tags in the `sortable_fields` option of a collection or a folder of a
+ * nested collection, in place. Each key is a template or field name, given as a string, an object
+ * with a `field` option, or in the `fields` and `default` options of the Static CMS format.
+ * @param {any} options Collection or `nested.folders` item.
+ */
+const normalizeSortableFieldTemplates = (options) => {
+  const sortableFields = options?.sortable_fields;
+
+  if (Array.isArray(sortableFields)) {
+    normalizeOptions(options, ['sortable_fields']);
+    sortableFields.forEach((item) => normalizeOptions(item, ['field']));
+  } else if (isObject(sortableFields)) {
+    normalizeOptions(sortableFields, ['fields']);
+    normalizeOptions(sortableFields.default, ['field']);
+  }
+};
+
+/**
+ * Normalize the template tags in the entry list options of a collection or a folder of a nested
+ * collection, in place.
+ * @param {any} options Collection or `nested.folders` item.
+ */
+const normalizeListTemplates = (options) => {
+  normalizeOptions(options, ['summary', 'table_columns']);
+  normalizeViewTemplates(options?.view_filters, 'filters');
+  normalizeViewTemplates(options?.view_groups, 'groups');
+  normalizeSortableFieldTemplates(options);
+
+  // A column can also be an object with the template in its `field` option
+  if (Array.isArray(options?.table_columns)) {
+    options.table_columns.forEach((/** @type {any} */ column) =>
+      normalizeOptions(column, ['field']),
+    );
   }
 };
 
@@ -157,7 +229,7 @@ const normalizeCollectionTemplates = (collection) => {
     return;
   }
 
-  const { slug, nested, table_columns: tableColumns, index_file: indexFile, files } = collection;
+  const { slug, nested, index_file: indexFile, files } = collection;
 
   // `folder` and `file` (an entry collection stored in one file) can contain `{{locale}}`
   normalizeOptions(collection, [
@@ -165,9 +237,8 @@ const normalizeCollectionTemplates = (collection) => {
     'file',
     'slug',
     'path',
-    'summary',
     'preview_path',
-    'table_columns',
+    'link_path',
     'summary_fields',
     // A file path among key paths, e.g. `/images/{{slug}}.webp`
     'thumbnail',
@@ -175,13 +246,12 @@ const normalizeCollectionTemplates = (collection) => {
   ]);
   normalizeOptions(slug, ['template']);
   normalizeOptions(nested, ['summary']);
+  normalizeCommitMessageTemplates(collection);
   normalizeI18nTemplates(collection);
-  normalizeViewTemplates(collection.view_filters, 'filters');
-  normalizeViewTemplates(collection.view_groups, 'groups');
+  normalizeListTemplates(collection);
 
-  // A column can also be an object with the template in its `field` option
-  if (Array.isArray(tableColumns)) {
-    tableColumns.forEach((column) => normalizeOptions(column, ['field']));
+  if (Array.isArray(nested?.folders)) {
+    nested.folders.forEach(normalizeListTemplates);
   }
 
   normalizeFieldTemplates(collection.fields);
@@ -212,9 +282,7 @@ export const normalizeConfigTemplates = (config) => {
   normalizeMediaLibraryTemplates(config);
   normalizeI18nTemplates(config);
 
-  if (isObject(backend?.commit_messages)) {
-    normalizeOptions(backend.commit_messages, Object.keys(backend.commit_messages));
-  }
+  normalizeCommitMessageTemplates(backend);
 
   if (Array.isArray(collections)) {
     collections.forEach(normalizeCollectionTemplates);

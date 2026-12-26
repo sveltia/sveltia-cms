@@ -34,8 +34,8 @@ const models = [
     thinking: true,
     vision: true,
   },
-  { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5.5', ...EFFORT_MODEL },
-  { id: 'claude-opus-5-5', name: 'Claude Opus 5.5', ...EFFORT_MODEL },
+  { id: 'claude-sonnet-5-6', name: 'Claude Sonnet 5.6', ...EFFORT_MODEL },
+  { id: 'claude-opus-5-6', name: 'Claude Opus 5.6', ...EFFORT_MODEL },
   { id: 'claude-fable-5-2', name: 'Claude Fable 5.2', ...EFFORT_MODEL },
 ];
 

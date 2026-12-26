@@ -51,7 +51,7 @@
     if (action === 'revert') {
       revertChanges({ draft, locale });
     } else {
-      resetEntry({ draft, locale, restore: action === 'restore' });
+      resetEntry({ draft, locale, action: action === 'restore' ? 'restore' : 'clear' });
     }
   }}
   onClose={() => {

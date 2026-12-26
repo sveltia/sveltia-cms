@@ -8,8 +8,6 @@
   import { _ } from '@sveltia/i18n';
   import { Alert, findSyntaxIssue } from '@sveltia/ui';
 
-  import { findMathRanges, maskEquations } from '$lib/services/contents/fields/rich-text/math';
-
   /**
    * @import { TextEditorSyntax } from '@sveltia/ui';
    */
@@ -34,9 +32,7 @@
     const hasMath = math;
 
     const timeout = window.setTimeout(() => {
-      const ranges = hasMath ? findMathRanges(currentValue, { syntax: currentSyntax }) : [];
-
-      issue = findSyntaxIssue(maskEquations(currentValue, ranges).masked, currentSyntax);
+      issue = findSyntaxIssue(currentValue, currentSyntax, { math: hasMath });
     }, 500);
 
     return () => {

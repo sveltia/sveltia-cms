@@ -858,6 +858,20 @@ describe('List Field Parser', () => {
       expect(mockAddMessage).toHaveBeenCalledOnce();
     });
 
+    it('should error on a subfield with a condition', async () => {
+      const { context, collectors } = await check({
+        map_key_field: 'key',
+        fields: [{ name: 'kind' }, { name: 'key', condition: { field: 'kind', eq: 'link' } }],
+      });
+
+      expect(mockAddMessage).toHaveBeenCalledExactlyOnceWith({
+        strKey: 'list_field_map_key_conditional',
+        values: { name: 'key' },
+        context,
+        collectors,
+      });
+    });
+
     it('should error on a subfield that only exists in the default locale', async () => {
       const { context, collectors } = await check({
         map_key_field: 'key',

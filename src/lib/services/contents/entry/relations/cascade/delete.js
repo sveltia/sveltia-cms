@@ -10,11 +10,11 @@ import {
 import { createSyntheticDraft } from '$lib/services/contents/entry/changes';
 import { ITEM_INDEX_SUFFIX_REGEX } from '$lib/services/contents/entry/key-paths';
 import {
-  getEntryRelationValues,
   getReferencingRelationFields,
   getRelationKeyPaths,
 } from '$lib/services/contents/entry/relations';
 import { collectCascadeTargets } from '$lib/services/contents/entry/relations/cascade';
+import { getOwnedValues } from '$lib/services/contents/fields/relation/helpers/ownership';
 import { getPublishedVersion } from '$lib/services/workflow';
 
 /**
@@ -40,12 +40,14 @@ import { getPublishedVersion } from '$lib/services/workflow';
  * the field in the given locale.
  * @param {object} args Arguments.
  * @param {RelationField} args.fieldConfig Relation field config.
+ * @param {string} [args.collectionName] Collection of the deleted entries. Required for a field
+ * with the `collections` option.
+ * @param {string} [args.fileName] File of the deleted entries, for a file/singleton collection.
  * @param {Entry[]} args.entries Entries being deleted.
  * @param {InternalLocaleCode} args.locale Locale of the entries holding the field.
  * @returns {Set<any>} Stored values.
  */
-export const getDeletedValues = ({ fieldConfig, entries, locale }) =>
-  new Set(entries.flatMap((entry) => getEntryRelationValues({ fieldConfig, entry, locale })));
+export const getDeletedValues = (args) => new Set(getOwnedValues(args));
 
 /**
  * Remove the references to the deleted entries from a copy of the given content map. A single-value
@@ -137,10 +139,20 @@ export const getBlockers = ({ draft, entry, relation, locale, content, fieldKeyP
  * @param {ResolvedRelationField} args.relation Relation field to update.
  * @param {Entry[]} args.entries Entries being deleted.
  * @param {Set<string>} args.deletedIds IDs of the entries being deleted.
+ * @param {string} args.collectionName Collection of the deleted entries.
+ * @param {string} [args.fileName] File of the deleted entries.
  * @param {Map<string, CascadeTarget>} args.targets Cascade targets, keyed by entry ID.
  * @param {CascadeDeleteBlocker[]} args.blockers Blockers found so far.
  */
-const collectDeleteTargets = ({ relation, entries, deletedIds, targets, blockers }) => {
+const collectDeleteTargets = ({
+  relation,
+  entries,
+  deletedIds,
+  collectionName,
+  fileName,
+  targets,
+  blockers,
+}) => {
   const { fieldConfig, sourceCollection, sourceCollectionFile } = relation;
 
   collectCascadeTargets({
@@ -152,7 +164,8 @@ const collectDeleteTargets = ({ relation, entries, deletedIds, targets, blockers
      * @param {InternalLocaleCode} locale Locale of the entries holding the field.
      * @returns {Set<any>} Stored values.
      */
-    getLocaleValues: (locale) => getDeletedValues({ fieldConfig, entries, locale }),
+    getLocaleValues: (locale) =>
+      getDeletedValues({ fieldConfig, collectionName, fileName, entries, locale }),
     /**
      * Get the function that removes the references to the deleted entries from an entry’s content
      * and notes every field the removal would leave invalid.
@@ -247,7 +260,15 @@ export const planCascadeDelete = ({ collection, collectionFile, entries }) => {
       collectionName: collection.name,
       fileName: collectionFile?.name,
     }).forEach((relation) => {
-      collectDeleteTargets({ relation, entries: versions, deletedIds, targets, blockers });
+      collectDeleteTargets({
+        relation,
+        entries: versions,
+        deletedIds,
+        collectionName: collection.name,
+        fileName: collectionFile?.name,
+        targets,
+        blockers,
+      });
     });
   }
 

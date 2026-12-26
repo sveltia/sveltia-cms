@@ -130,3 +130,38 @@ test.describe('with `show_preview_links: false`', () => {
     await expect(page.getByRole('menuitem', { name: 'View on Live Site' })).toHaveCount(0);
   });
 });
+
+test.describe('with `show_preview_links: false` on a collection', () => {
+  test.use({
+    config: { ...CONFIG, collections: [{ ...CONFIG.collections[0], show_preview_links: false }] },
+  });
+
+  test('offers no live page for its entries', async ({ page }) => {
+    await page.getByRole('row', { name: /First Post/ }).click();
+
+    const editor = getEditor(page);
+
+    await expect(editor.getByRole('textbox', { name: 'Title' })).toHaveValue('First Post');
+    await expect(editor.getByRole('button', { name: 'View on Live Site' })).toHaveCount(0);
+  });
+});
+
+test.describe('with `show_preview_links: true` on a collection, but `false` globally', () => {
+  test.use({
+    config: {
+      ...CONFIG,
+      show_preview_links: false,
+      collections: [{ ...CONFIG.collections[0], show_preview_links: true }],
+    },
+  });
+
+  test('offers the live page for its entries', async ({ page }) => {
+    await page.getByRole('row', { name: /First Post/ }).click();
+
+    const button = getEditor(page).getByRole('button', { name: 'View on Live Site' });
+
+    expect(await getOpenedURL(page, () => button.click())).toBe(
+      'https://www.example.com/blog/first-post',
+    );
+  });
+});

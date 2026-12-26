@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { getAssetReferenceTarget } from '$lib/services/assets/reference-target';
 import { findEntriesByAssets } from '$lib/services/assets/references';
+import { findTemplatesByAssets, getTemplateUsageSource } from '$lib/services/assets/template-usage';
 
 import { filterUnusedAssets, UNUSED_LOOKUP_FAILED } from './unused';
 
@@ -18,6 +19,11 @@ vi.mock('$lib/services/assets/reference-target', () => ({
 
 vi.mock('$lib/services/assets/references', () => ({
   findEntriesByAssets: vi.fn(),
+}));
+
+vi.mock('$lib/services/assets/template-usage', () => ({
+  findTemplatesByAssets: vi.fn(),
+  getTemplateUsageSource: vi.fn(),
 }));
 
 vi.mock('$lib/services/contents', () => ({
@@ -48,6 +54,11 @@ describe('assets/view/unused', () => {
     usedPaths = new Set();
     mockAllEntries.current = [entry];
     mockUnpublishedEntries.current = [];
+
+    const templates = {};
+
+    vi.mocked(getTemplateUsageSource).mockReturnValue(templates);
+    vi.mocked(findTemplatesByAssets).mockImplementation((assets) => assets.map(() => []));
 
     vi.mocked(getAssetReferenceTarget).mockImplementation((asset) =>
       asset.folder.entryRelative ? { asset } : { url: `/${asset.path}` },
@@ -185,6 +196,32 @@ describe('assets/view/unused', () => {
     expect(filterUnusedAssets([failing])).toBe(UNUSED_LOOKUP_FAILED);
     // The assets looked up before, in the same entries, are still shown as they were
     expect(filterUnusedAssets([looked])).toEqual([looked]);
+  });
+
+  it('counts an asset used by a template only, until the templates change', () => {
+    const assets = [createAsset('a.jpg'), createAsset('b.jpg')];
+
+    usedPaths.add('a.jpg');
+    vi.mocked(findTemplatesByAssets).mockImplementation((list) =>
+      list.map(() => /** @type {any} */ ([{}])),
+    );
+    expect(filterUnusedAssets(assets)).toEqual([]);
+    // Only the assets no entry uses are looked up in the templates
+    expect(findTemplatesByAssets).toHaveBeenCalledWith([assets[1]]);
+
+    vi.mocked(findTemplatesByAssets).mockImplementation((list) => list.map(() => []));
+    expect(filterUnusedAssets(assets)).toEqual([]);
+    vi.mocked(getTemplateUsageSource).mockReturnValue({});
+    expect(filterUnusedAssets(assets)).toEqual([assets[1]]);
+  });
+
+  it('shows no asset as unused when the templates can’t be read', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(getTemplateUsageSource).mockImplementationOnce(() => {
+      throw new Error('Broken template');
+    });
+
+    expect(filterUnusedAssets([createAsset('a.jpg')])).toBe(UNUSED_LOOKUP_FAILED);
   });
 
   it('returns an empty list for no assets without looking anything up', () => {

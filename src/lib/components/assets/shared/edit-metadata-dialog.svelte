@@ -22,7 +22,7 @@
   import GenerateButton from '$lib/components/assets/shared/generate-button.svelte';
   import { getSelectOptions } from '$lib/services/assets/metadata-fields';
   import { getAssetTagChoices, getAssetTagSelectorOptions } from '$lib/services/assets/tags';
-  import { getLocaleLabel as getLanguageName } from '$lib/services/contents/i18n';
+  import { getLocaleName } from '$lib/services/contents/i18n';
   import { DEFAULT_LOCALE_KEY } from '$lib/services/contents/i18n/config/constants';
   import { analyzeImage } from '$lib/services/integrations/ai/image-analysis';
 
@@ -89,7 +89,7 @@
    * @returns {string} Label.
    */
   const getLocaleLabel = (label, key, locale) =>
-    monolingual ? label : _(key, { values: { label, locale: getLanguageName(locale) ?? locale } });
+    monolingual ? label : _(key, { values: { label, locale: getLocaleName(locale) } });
 </script>
 
 {#snippet labelRow(

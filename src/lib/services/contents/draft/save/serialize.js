@@ -19,8 +19,14 @@ import {
 } from '$lib/services/contents/entry/key-paths';
 import { getPermalinkKey } from '$lib/services/contents/entry/permalink';
 import { isPlaceholder } from '$lib/services/contents/entry/subtree';
+import { hasCondition } from '$lib/services/contents/fields/condition-shape';
 import { parseDateTimeConfig } from '$lib/services/contents/fields/date-time/config';
 import { convertMapLists, getMapKeyField } from '$lib/services/contents/fields/list/map';
+import {
+  isFieldUnsettable,
+  isInUnsetObject,
+  isUnsetOptionEnabled,
+} from '$lib/services/contents/fields/unset';
 import { resolveFileConfig } from '$lib/services/contents/file/config';
 import { TOML_FORMATS } from '$lib/services/contents/file/constants';
 import { tomlLibrary } from '$lib/services/contents/file/toml';
@@ -138,6 +144,8 @@ const copyAncestorPlaceholders = (key, unsortedMap, sortedMap) => {
  * @param {boolean} args.isTomlOutput Whether the output it TOML format.
  * @param {boolean} args.omitEmptyOptionalFields Whether to prevent fields with `required: false`
  * and an empty value from being included in the data output.
+ * @param {boolean} [args.keepEmptyValues] Whether to include every empty value, whatever the
+ * fields and options say.
  */
 export const copyProperty = ({
   key,
@@ -147,9 +155,15 @@ export const copyProperty = ({
   sortedMap,
   isTomlOutput,
   omitEmptyOptionalFields,
+  keepEmptyValues = false,
 }) => {
   // Skip internal properties added to list items
   if (INTERNAL_PROP_REGEX.test(key)) {
+    // An item whose fields are all left unset has nothing else to keep it in the list
+    if (isUnsetOptionEnabled()) {
+      keepArrayItem(key, sortedMap);
+    }
+
     delete unsortedMap[key];
     return;
   }
@@ -187,6 +201,7 @@ export const copyProperty = ({
   // enabled, as a template that only falls back to something else if there’s no value, e.g.
   // `seo.title ?? title`, would use an empty one
   if (
+    !keepEmptyValues &&
     field &&
     (omitEmptyOptionalFields || /** @type {Record<string, any>} */ (field)._omitEmpty) &&
     !isFieldRequired({ fieldConfig: field, locale }) &&
@@ -242,9 +257,21 @@ const isOpaqueField = (field) =>
  * @property {FlattenedEntryContent} unsortedMap Unsorted property map.
  * @property {FlattenedEntryContent} sortedMap Sorted property map.
  * @property {{ locale: InternalLocaleCode, unsortedMap: FlattenedEntryContent, sortedMap:
- * FlattenedEntryContent, isTomlOutput: boolean, omitEmptyOptionalFields: boolean }} copyArgs
+ * FlattenedEntryContent, isTomlOutput: boolean, omitEmptyOptionalFields: boolean,
+ * keepEmptyValues: boolean }} copyArgs
  * Arguments for {@link copyProperty}, without the key and the field.
  */
+
+/**
+ * Check whether the field at the given key path, or any field holding it, has a `condition` option.
+ * @param {FinalizeContext} ctx Context.
+ * @param {string} keyPath Concrete key path of the field.
+ * @returns {boolean} Result.
+ */
+const hasConditionInPath = ({ getFieldArgs }, keyPath) =>
+  [...getAncestorKeyPaths(keyPath), keyPath].some((path) =>
+    hasCondition(getField({ ...getFieldArgs, keyPath: path })),
+  );
 
 /**
  * Copy a KeyValue field’s key-value pairs to the sorted property map.
@@ -281,7 +308,18 @@ const copyKeyValueField = (ctx, keyPath, field) => {
   if (!pairKeyPaths.length) {
     // A field that isn’t in the locale’s content, e.g. one that isn’t translatable in a locale
     // other than the default, doesn’t get the empty object either
-    if (Object.hasOwn(unsortedMap, keyPath) || isFieldInLocale({ ...ctx, keyPath })) {
+    if (
+      Object.hasOwn(unsortedMap, keyPath) ||
+      (isFieldInLocale({ ...ctx, keyPath }) &&
+        // A field with a `condition`, or in one, may have been left out for being hidden
+        !hasConditionInPath(ctx, keyPath) &&
+        !isFieldUnsettable({ fieldConfig: field, keyPath, locale: ctx.locale }) &&
+        !isInUnsetObject({
+          getFieldArgs: { ...ctx.getFieldArgs, keyPath },
+          valueMap: { ...unsortedMap, ...sortedMap },
+          locale: ctx.locale,
+        }))
+    ) {
       // Any other value, such as a string where the file doesn’t hold an object, is left as is
       unsortedMap[keyPath] ??= {};
       copyProperty({ ...copyArgs, key: keyPath, field });
@@ -419,6 +457,7 @@ const copyWildcardField = (ctx, keyPath, field) => {
  * @param {boolean} [args.isIndexFile] Whether the corresponding entry is the collection’s special
  * index file used specifically in Hugo.
  * @param {boolean} [args.isTomlOutput] Whether the output it TOML format.
+ * @param {boolean} [args.keepEmptyValues] See {@link copyProperty}.
  * @returns {RawEntryContent} Unflattened entry content sorted by fields. Output order is: canonical
  * slug → permalink → aliases → order → configured fields → remainder.
  */
@@ -435,6 +474,7 @@ const finalizeContent = ({
   orderKey,
   isIndexFile = false,
   isTomlOutput = false,
+  keepEmptyValues = false,
 }) => {
   /** @type {FlattenedEntryContent} */
   const unsortedMap = toRaw(valueMap);
@@ -445,7 +485,16 @@ const finalizeContent = ({
     cmsConfig.current?.output ?? {};
 
   const getFieldArgs = { collectionName, fileName, valueMap, isIndexFile };
-  const copyArgs = { locale, unsortedMap, sortedMap, isTomlOutput, omitEmptyOptionalFields };
+
+  const copyArgs = {
+    locale,
+    unsortedMap,
+    sortedMap,
+    isTomlOutput,
+    omitEmptyOptionalFields,
+    keepEmptyValues,
+  };
+
   /** @type {FinalizeContext} */
   const ctx = { locale, defaultLocale, getFieldArgs, unsortedMap, sortedMap, copyArgs };
   const keyPathList = createKeyPathList(fields);
@@ -522,9 +571,11 @@ const removeTomlNulls = (value) => {
  * @param {FileFormat} [args.format] Format of the file being saved. In a collection in the
  * `frontmatter` format, it’s the front matter format detected in the existing file, which decides
  * whether dates are written as native TOML dates. Defaults to the configured format.
+ * @param {boolean} [args.keepEmptyValues] Whether to include every empty value, even one that an
+ * entry file leaves out, e.g. with the `omit_empty_optional_fields` output option.
  * @returns {RawEntryContent} Modified and unflattened content.
  */
-export const serializeContent = ({ draft, locale, valueMap, format }) => {
+export const serializeContent = ({ draft, locale, valueMap, format, keepEmptyValues }) => {
   const { collection, collectionName, collectionFile, fields, isIndexFile } = draft;
 
   const {
@@ -551,6 +602,7 @@ export const serializeContent = ({ draft, locale, valueMap, format }) => {
     orderKey: getOrderFieldKey(collection),
     isIndexFile,
     isTomlOutput,
+    keepEmptyValues,
   });
 
   // Store the List fields with the `map_key_field` option as maps

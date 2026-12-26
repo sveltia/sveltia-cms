@@ -71,6 +71,11 @@ describe('getCandidatePaths()', () => {
     );
     expect(getCandidatePaths('https://example.com/a%2F..%2Fb/config.yml')[0]).toBe('config.yml');
     expect(getCandidatePaths('https://example.com/%2E%2E/config.yml')[0]).toBe('config.yml');
+    // The valid sequences of a malformed segment are decoded, and checked like any other
+    expect(getCandidatePaths('https://example.com/caf%C3%A9%/config.yml')[0]).toBe(
+      'café%/config.yml',
+    );
+    expect(getCandidatePaths('https://example.com/a%2F..%/config.yml')[0]).toBe('config.yml');
   });
 });
 

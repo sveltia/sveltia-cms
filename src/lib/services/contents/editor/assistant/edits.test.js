@@ -42,6 +42,8 @@ const { collection } = vi.hoisted(() => ({
         types: [{ name: 'image', label: 'Image', fields: [{ name: 'alt' }] }],
       },
       { name: 'names', widget: 'list', field: { name: 'name' } },
+      // Shown only for a title that no test uses
+      { name: 'conditional', condition: { field: 'title', eq: 'Conditional' } },
       // The option isn’t valid, but its value has children all the same
       { name: 'odd' },
       { name: 'faq', widget: 'list', i18n: true, fields: [{ name: 'question', i18n: true }] },
@@ -223,6 +225,7 @@ describe('getEditState()', () => {
     ['a read-only field', 'locked', undefined],
     ['a field in a read-only object', 'legal.note', undefined],
     ['a field in a hidden field group', 'internal.note', undefined],
+    ['a field hidden by its condition', 'conditional', undefined],
     ['a field set on save', 'updated', undefined],
     ['a field numbered on save', 'order', undefined],
     ['a field in an object that hasn’t been added', 'author.name', undefined],

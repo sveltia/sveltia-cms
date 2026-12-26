@@ -1,5 +1,6 @@
 import { locale as appLocale, isRTL } from '@sveltia/i18n';
 
+import { DEFAULT_LOCALE_KEY } from '$lib/services/contents/i18n/config/constants';
 import { fillLocalePlaceholder } from '$lib/services/contents/i18n/placeholder';
 import { getOrCreate } from '$lib/services/utils/cache';
 
@@ -30,7 +31,7 @@ const LANG_FORMATTER_OPTIONS = {
 export const getCanonicalLocale = (locale) => {
   let canonicalLocale = undefined;
 
-  if (locale !== '_default') {
+  if (locale !== DEFAULT_LOCALE_KEY) {
     try {
       [canonicalLocale] = Intl.getCanonicalLocales(locale);
     } catch {
@@ -48,7 +49,7 @@ export const getCanonicalLocale = (locale) => {
  * `locale` is `_default`), `rtl` if the locale is a right-to-left language, and `ltr` otherwise.
  */
 export const getDirection = (locale) =>
-  locale === '_default' ? 'auto' : isRTL(locale) ? 'rtl' : 'ltr';
+  locale === DEFAULT_LOCALE_KEY ? 'auto' : isRTL(locale) ? 'rtl' : 'ltr';
 
 /**
  * Cache of {@link Intl.DisplayNames} instances, keyed by `displayLocale`.
@@ -105,6 +106,14 @@ export const getLocaleLabel = (
     return undefined;
   }
 };
+
+/**
+ * Get the name of the given locale in the application UI locale, to be shown to the user.
+ * @param {InternalLocaleCode} locale Locale code like `en`.
+ * @param {Parameters<typeof getLocaleLabel>[1]} [options] Options for {@link getLocaleLabel}.
+ * @returns {string} Locale label like `English`, or the locale code itself if it has no label.
+ */
+export const getLocaleName = (locale, options) => getLocaleLabel(locale, options) ?? locale;
 
 /**
  * List formatter that, unlike {@link Intl.ListFormat}, accepts items of any type.
@@ -169,3 +178,11 @@ export const getLocalePath = ({ _i18n, locale, path }) => {
     omitLocale: omitDefaultLocaleFromFilePath && locale === defaultLocale,
   });
 };
+
+/**
+ * Format the given items as a list of alternatives in the application UI locale.
+ * @param {Iterable<any>} list List items.
+ * @returns {string} Formatted list, such as `a, b, or c`.
+ */
+export const formatDisjunction = (list) =>
+  getListFormatter(appLocale.current, { type: 'disjunction' }).format(list);

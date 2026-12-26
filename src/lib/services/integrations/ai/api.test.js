@@ -31,7 +31,11 @@ describe('AI API Utilities', () => {
 
         expect(fetch).toHaveBeenCalledWith(
           defaultOptions.endpoint,
-          expect.objectContaining({ method: 'POST', headers: defaultOptions.headers }),
+          expect.objectContaining({
+            method: 'POST',
+            headers: defaultOptions.headers,
+            redirect: 'error',
+          }),
         );
       });
     });
@@ -261,7 +265,11 @@ describe('AI API Utilities', () => {
 
         expect(fetch).toHaveBeenCalledWith(
           defaultOptions.endpoint,
-          expect.objectContaining({ method: 'POST', headers: defaultOptions.headers }),
+          expect.objectContaining({
+            method: 'POST',
+            headers: defaultOptions.headers,
+            redirect: 'error',
+          }),
         );
       });
 
@@ -442,7 +450,11 @@ describe('AI API Utilities', () => {
 
         expect(fetch).toHaveBeenCalledWith(
           defaultOptions.endpoint,
-          expect.objectContaining({ method: 'POST', headers: defaultOptions.headers }),
+          expect.objectContaining({
+            method: 'POST',
+            headers: defaultOptions.headers,
+            redirect: 'error',
+          }),
         );
       });
 

@@ -384,6 +384,7 @@ describe('loadFiles', () => {
       allAssets: { current: undefined },
       gitConfigFiles: { current: undefined },
       assetMetadataFiles: { current: undefined },
+      entryTemplateFiles: { current: undefined },
       entryParseErrors: { current: undefined },
       dataLoaded: { current: undefined },
     };
@@ -432,6 +433,22 @@ describe('loadFiles', () => {
       sha: '',
     };
 
+    const fakeTemplateFile = {
+      handle: /** @type {any} */ ({
+        name: 'rfc.json',
+        getFile: vi.fn(async () => new File(['{}'], 'rfc.json')),
+      }),
+      path: '.sveltia/templates/posts/rfc.json',
+      name: 'rfc.json',
+      size: 0,
+      sha: '',
+    };
+
+    vi.doMock('$lib/services/contents/templates', async () => ({
+      ...(await vi.importActual('$lib/services/contents/templates')),
+      entryTemplateFiles: stores.entryTemplateFiles,
+    }));
+
     vi.doMock('$lib/services/assets/metadata', async () => ({
       ...(await vi.importActual('$lib/services/assets/metadata')),
       assetMetadataFiles: stores.assetMetadataFiles,
@@ -463,9 +480,12 @@ describe('loadFiles', () => {
         assetFiles: [fakeAssetFile],
         configFiles: [fakeConfigFile],
         assetMetadataFiles: [fakeMetadataFile],
+        entryTemplateFiles: [fakeTemplateFile],
       })),
       describeFileList: vi.fn(
-        () => '1 entry files, 1 asset files, 1 config files, 1 asset metadata files',
+        () =>
+          '1 entry files, 1 asset files, 1 config files, 1 asset metadata files, ' +
+          '1 entry template files',
       ),
     }));
 
@@ -540,13 +560,18 @@ describe('loadFiles', () => {
     expect(stores.assetMetadataFiles.current).toEqual([
       expect.objectContaining({ path: '.sveltia/media/static/image.png.json', text: '# Post' }),
     ]);
+    expect(stores.entryTemplateFiles.current).toEqual([
+      expect.objectContaining({ path: '.sveltia/templates/posts/rfc.json', text: '# Post' }),
+    ]);
     // The loading is traced in the console
     expect(mockLog.mock.calls.map((/** @type {string[]} */ [message]) => message)).toEqual([
       'Started: local repository root',
-      'Scanned the directory: 1 entry files, 1 asset files, 1 config files, 1 asset metadata files',
+      'Scanned the directory: 1 entry files, 1 asset files, 1 config files, 1 asset metadata files, ' +
+        '1 entry template files',
       'Read 1 entry files',
       'Read 1 config files',
       'Read 1 asset metadata files',
+      'Read 1 entry template files',
       'Parsed 1 entries (0 errors)',
       'Hashed 1 of 1 asset files (0 cached)',
       'The site data is ready',

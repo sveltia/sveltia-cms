@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { changeSet } from '$lib/services/backends/branch-selection';
 import { fetchAllPages } from '$lib/services/backends/git/gitea/api';
 import {
   createPullRequest,
@@ -20,7 +21,9 @@ import {
   updateForkStatus,
 } from '$lib/services/backends/git/gitea/workflow-fork';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
+import { dataGeneration } from '$lib/services/backends/git/shared/head';
 import { user } from '$lib/services/user/account.svelte';
+import { getChangeSetBranchName } from '$lib/services/workflow/branch';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 
 vi.mock('@sveltia/i18n', async () => (await import('$lib/test/i18n')).createI18nMock());
@@ -85,6 +88,8 @@ const createItem = (overrides = {}) => ({
 describe('Gitea Open Authoring workflow service', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    changeSet.current = undefined;
+    dataGeneration.current += 1;
     forkedRepository.current = { owner: 'me', repo: 'repo' };
     user.account = /** @type {any} */ ({ backendName: 'gitea', id: 5, login: 'me' });
     vi.mocked(fetchAPI).mockResolvedValue([]);
@@ -361,6 +366,29 @@ describe('Gitea Open Authoring workflow service', () => {
       );
       expect(fetchPullRequestFileContents).toHaveBeenCalledTimes(2);
       expect(deleteBranch).not.toHaveBeenCalled();
+    });
+
+    test('reads only a set’s contents while a change set is open', async () => {
+      const setBranch = getChangeSetBranchName('launch-123456');
+
+      changeSet.current = { id: 'launch-123456', branch: setBranch };
+      vi.mocked(fetchAPI).mockImplementation(async (path) => {
+        if (path.includes('/branches')) {
+          return [createBranch(), createBranch({ name: setBranch })];
+        }
+
+        if (path.includes('/pulls?')) {
+          return [];
+        }
+
+        return { commits: [{ files: [{ filename: 'content/posts/draft.md' }] }] };
+      });
+
+      await expect(fetchForkPullRequests()).resolves.toHaveLength(2);
+      expect(fetchPullRequestFileContents).toHaveBeenCalledOnce();
+      expect(fetchPullRequestFileContents).toHaveBeenCalledWith(
+        expect.objectContaining({ branch: setBranch }),
+      );
     });
 
     test('tidies up a branch left behind by a merged pull request', async () => {

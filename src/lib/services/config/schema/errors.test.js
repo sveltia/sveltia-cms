@@ -187,6 +187,96 @@ describe('config/schema/errors', () => {
   });
 
   describe('reportSchemaErrors', () => {
+    test('leaves a mistake in a condition to the parser, which reports it better', () => {
+      const conditional = {
+        singletons: [
+          {
+            name: 'home',
+            file: 'h.md',
+            fields: [
+              { name: 'a', condition: [] },
+              { name: 'b', condition: 'x' },
+            ],
+          },
+        ],
+      };
+
+      /** @type {any} */
+      const collectors = { errors: new Set(), warnings: new Set() };
+
+      reportSchemaErrors({
+        config: /** @type {any} */ (conditional),
+        errors: /** @type {any} */ ([
+          {
+            instancePath: '/singletons/0/fields/0/condition',
+            keyword: 'type',
+            params: { type: 'object' },
+          },
+          {
+            instancePath: '/singletons/0/fields/1/condition',
+            keyword: 'type',
+            params: { type: 'object' },
+          },
+        ]),
+        collectors,
+      });
+
+      expect(collectors.errors.size).toBe(1);
+      expect([...collectors.errors][0]).toContain('b');
+    });
+
+    test('only takes a `condition` segment for the option where a field has it', () => {
+      /**
+       * Collect the messages for a single violation.
+       * @param {any} raw Raw configuration.
+       * @param {string} instancePath JSON pointer of the violation.
+       * @returns {number} Number of errors.
+       */
+      const count = (raw, instancePath) => {
+        /** @type {any} */
+        const collectors = { errors: new Set(), warnings: new Set() };
+
+        reportSchemaErrors({
+          config: raw,
+          errors: /** @type {any} */ ([
+            { instancePath, keyword: 'type', params: { type: 'boolean' } },
+          ]),
+          collectors,
+        });
+
+        return collectors.errors.size;
+      };
+
+      // Names that just happen to be `condition`
+      const fieldset = [{ name: 'x', widget: 'string', required: 'yes' }];
+      const keyValue = { collections: [{ fields: [{ default: { condition: [] } }] }] };
+
+      expect(count({ fieldsets: { condition: fieldset } }, '/fieldsets/condition/0/required')).toBe(
+        1,
+      );
+      expect(count(keyValue, '/collections/0/fields/0/default/condition')).toBe(1);
+
+      // Conditions of fields, which the parser reports
+      const field = { condition: [] };
+
+      expect(count({ fieldsets: { x: [field] } }, '/fieldsets/x/0/condition')).toBe(0);
+      expect(count({ fieldsets: { condition: [field] } }, '/fieldsets/condition/0/condition')).toBe(
+        0,
+      );
+      expect(
+        count(
+          { collections: [{ fields: [{ field }] }] },
+          '/collections/0/fields/0/field/condition',
+        ),
+      ).toBe(0);
+      expect(
+        count(
+          { collections: [{ fields: [{ types: [{ fields: [field] }] }] }] },
+          '/collections/0/fields/0/types/0/fields/0/condition/0',
+        ),
+      ).toBe(0);
+    });
+
     test('warns about an option the schema doesn’t describe', () => {
       const { errors, warnings } = collect([
         {
@@ -461,6 +551,53 @@ describe('config/schema/errors', () => {
 
         expect(messages).toHaveLength(1);
         expect(messages[0]).toContain('structure');
+      });
+    });
+
+    describe('retired stock photo provider', () => {
+      /**
+       * Collect the messages the given provider produces.
+       * @param {any} provider Provider name.
+       * @returns {{ errors: string[], warnings: string[] }} Messages, by collector.
+       */
+      const reportProvider = (provider) => {
+        /** @type {any} */
+        const collectors = { errors: new Set(), warnings: new Set() };
+
+        reportSchemaErrors({
+          config: /** @type {any} */ ({
+            ...config,
+            media_libraries: { stock_assets: { providers: ['pexels', provider] } },
+          }),
+          errors: /** @type {any} */ ([
+            { instancePath: '/media_libraries/stock_assets', keyword: 'anyOf', params: {} },
+            {
+              instancePath: '/media_libraries/stock_assets/providers/1',
+              keyword: 'enum',
+              params: { allowedValues: ['pexels', 'pixabay'] },
+            },
+          ]),
+          collectors,
+        });
+
+        return { errors: [...collectors.errors], warnings: [...collectors.warnings] };
+      };
+
+      test('is a warning, so the configuration still works', () => {
+        expect(reportProvider('unsplash')).toEqual({
+          errors: [],
+          warnings: [
+            'config.warning.retired_stock_provider name=Unsplash ' +
+              'option=media_libraries.stock_assets.providers[1]',
+          ],
+        });
+      });
+
+      test('still rejects any other unknown provider', () => {
+        const { errors, warnings } = reportProvider('bogus');
+
+        expect(errors).toHaveLength(1);
+        expect(warnings).toEqual([]);
       });
     });
 

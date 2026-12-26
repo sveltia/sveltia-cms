@@ -2,6 +2,7 @@ import { backend } from '$lib/services/backends';
 import { createBaseCommitMessage } from '$lib/services/backends/git/shared/commits';
 import { toRepoChanges } from '$lib/services/backends/root-dir';
 import { cmsConfig } from '$lib/services/config';
+import { labelArrayFileChanges } from '$lib/services/contents/file/array';
 import { prefs } from '$lib/services/user/prefs.svelte';
 import { createRawState, requestAnswer } from '$lib/services/utils/state.svelte';
 
@@ -119,8 +120,11 @@ export const promptCommitMessage = async (changes, options) => {
     return options;
   }
 
+  // A file storing all the entries is named after an item, as it will be once the changes are
+  // combined. A re-save is excluded, as its message doesn’t name one
+  const namedChanges = options.commitType === 'resave' ? changes : labelArrayFileChanges(changes);
   // The commit message names the paths relative to the repository root
-  const defaultMessage = createBaseCommitMessage(toRepoChanges(changes), options);
+  const defaultMessage = createBaseCommitMessage(toRepoChanges(namedChanges), options);
   const message = await requestCommitMessage({ mode, defaultMessage });
 
   if (message === null) {

@@ -35,11 +35,19 @@
    * @property {boolean} [open] Whether the dialog is open.
    * @property {FileCommit[]} commits Commits of the entry’s history, newest first.
    * @property {string} [sha] SHA of the commit to show first.
+   * @property {boolean} [showDraft] Whether to show the saved draft of an unpublished entry first,
+   * next to the published version it changes, rather than the commit of `sha`.
    * @property {() => void} [onRestored] Function called once a revision has been restored.
    */
 
   /** @type {Props} */
-  let { open = $bindable(false), commits, sha = undefined, onRestored = undefined } = $props();
+  let {
+    open = $bindable(false),
+    commits,
+    sha = undefined,
+    showDraft = false,
+    onRestored = undefined,
+  } = $props();
 
   const entryDraft = getEntryDraftContext();
 
@@ -59,24 +67,31 @@
   });
   const lastIndex = $derived(revisions.lastIndex);
 
-  let compareTwo = $state(false);
+  /** Whether the user has chosen to compare any two revisions. */
+  let chosenCompareTwo = $state(false);
+  /**
+   * Whether comparing two is needed to show a draft next to the published version, until the switch
+   * is used.
+   */
+  let neededCompareTwo = $state(false);
+  const compareTwo = $derived(neededCompareTwo || chosenCompareTwo);
   let index = $state(0);
   /** @type {[number, number]} */
   let values = $state([0, 0]);
   let showUnchanged = $state(false);
   let showConfirmDialog = $state(false);
 
-  const fromIndex = $derived(compareTwo ? values[0] : index - 1);
+  const fromIndex = $derived(compareTwo ? values[0] : revisions.getPreviousIndex(index));
   const toIndex = $derived(compareTwo ? values[1] : index);
   /** The revision restored with the button: the older one when comparing any two. */
   const targetIndex = $derived(compareTwo ? fromIndex : toIndex);
 
   $effect(() => {
     if (open) {
-      const initialIndex = revisions.indexOf(sha);
+      const selection = revisions.getInitialSelection({ sha, showDraft });
 
-      index = initialIndex;
-      values = [Math.max(0, initialIndex - 1), initialIndex];
+      neededCompareTwo = selection.skipsSaves;
+      ({ index, values } = selection);
       // Try again to load what failed last time
       untrack(() => revisions.forgetFailures());
     }
@@ -145,6 +160,15 @@
   });
 
   /**
+   * Keep the user’s choice of whether to compare any two revisions.
+   * @param {boolean} checked Whether to compare any two.
+   */
+  const chooseCompareTwo = (checked) => {
+    chosenCompareTwo = checked;
+    neededCompareTwo = false;
+  };
+
+  /**
    * Restore the target revision to the draft and close the dialog.
    */
   const restore = () => {
@@ -160,23 +184,30 @@
 </script>
 
 <Dialog {title} size="x-large" bind:open showOk={false} showCancel={false} showClose={true}>
-  <RevisionNavigation {lastIndex} bind:index bind:values bind:compareTwo bind:showUnchanged />
+  <RevisionNavigation
+    {lastIndex}
+    bind:index
+    previousIndex={revisions.getPreviousIndex(index)}
+    bind:values
+    bind:compareTwo={() => compareTwo, chooseCompareTwo}
+    bind:showUnchanged
+  />
   <div role="none" class="summaries">
     <div role="none" class="commits">
       {#if compareTwo}
         <RevisionSummary
           label={_('entry_sidebar.revisions.from')}
-          commit={revisions.getCommit(fromIndex)}
+          commit={revisions.getSummaryCommit(fromIndex)}
           current={revisions.isCurrent(fromIndex)}
         />
         <RevisionSummary
           label={_('entry_sidebar.revisions.to')}
-          commit={revisions.getCommit(toIndex)}
+          commit={revisions.getSummaryCommit(toIndex)}
           current={revisions.isCurrent(toIndex)}
         />
       {:else if toIndex === revisions.draftIndex || revisions.getCommit(toIndex)}
         <RevisionSummary
-          commit={revisions.getCommit(toIndex)}
+          commit={revisions.getSummaryCommit(toIndex)}
           current={revisions.isCurrent(toIndex)}
         />
       {/if}

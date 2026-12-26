@@ -37,6 +37,8 @@ describe('OfflineIndicator', () => {
   test('stays until a session started offline has been resumed', async () => {
     const resume = vi.fn(async () => {
       offlineSessionStatus.current = 'failed';
+
+      return true;
     });
 
     backendName.current = 'github';

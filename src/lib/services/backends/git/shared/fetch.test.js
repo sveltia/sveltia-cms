@@ -3,6 +3,8 @@ import { IndexedDB } from '@sveltia/utils/storage';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { allAssets } from '$lib/services/assets/state';
+import { changeSet } from '$lib/services/backends/branch-selection';
+import { graphqlVars } from '$lib/services/backends/git/shared/api';
 import { gitConfigFiles } from '$lib/services/backends/git/shared/config';
 import { dataGeneration, repositoryHead } from '$lib/services/backends/git/shared/head';
 import { createFileList, describeFileList } from '$lib/services/backends/process';
@@ -86,6 +88,7 @@ describe('git/shared/fetch', () => {
       assetFiles: [],
       configFiles: [],
       assetMetadataFiles: [],
+      entryTemplateFiles: [],
       allFiles: [],
     });
 
@@ -125,6 +128,7 @@ describe('git/shared/fetch', () => {
         assetFiles: [],
         configFiles: [],
         assetMetadataFiles: [],
+        entryTemplateFiles: [],
         allFiles: [],
       });
       vi.mocked(createDebugLogger).mockReturnValue(mockLog);
@@ -388,6 +392,7 @@ describe('git/shared/fetch', () => {
         assetFiles: [],
         configFiles: [],
         assetMetadataFiles: [],
+        entryTemplateFiles: [],
         allFiles: [entryFile],
       });
       vi.mocked(prepareEntries).mockImplementation(async () => {
@@ -418,6 +423,7 @@ describe('git/shared/fetch', () => {
         assetFiles: [],
         configFiles: [],
         assetMetadataFiles: [],
+        entryTemplateFiles: [],
         allFiles: [entryFile],
       });
       vi.mocked(prepareEntries).mockImplementation(async () => {
@@ -536,6 +542,7 @@ describe('git/shared/fetch', () => {
         assetFiles: [assetFile],
         configFiles: [],
         assetMetadataFiles: [],
+        entryTemplateFiles: [],
         allFiles: [entryFile, changedFile, assetFile],
       });
       vi.mocked(prepareEntries).mockResolvedValue({
@@ -564,6 +571,34 @@ describe('git/shared/fetch', () => {
       expect(allEntries.current[0]).toBe(oldEntry);
       expect(allEntries.current[1]).toEqual({ ...newChangedEntry, id: 'b' });
       expect(allAssets.current[0]).toBe(oldAsset);
+    });
+
+    it('looks up the default branch a change set goes to', async () => {
+      changeSet.current = { id: 'a', branch: 'cms/=changes/a' };
+
+      const repository = /** @type {any} */ ({ ...mockRepository, branch: 'cms/=changes/a' });
+
+      graphqlVars.branch = 'cms/=changes/a';
+      // Like the real one, record the branch found as the one being worked on
+      mockFetchDefaultBranchName.mockImplementationOnce(async () => {
+        repository.branch = 'main';
+        graphqlVars.branch = 'main';
+
+        return 'main';
+      });
+
+      await fetchAndParseFiles({
+        repository,
+        fetchDefaultBranchName: mockFetchDefaultBranchName,
+        fetchLastCommit: mockFetchLastCommit,
+        fetchFileList: mockFetchFileList,
+        fetchFileContents: mockFetchFileContents,
+      });
+      changeSet.current = undefined;
+
+      expect(repository.baseBranch).toBe('main');
+      expect(repository.branch).toBe('cms/=changes/a');
+      expect(graphqlVars.branch).toBe('cms/=changes/a');
     });
 
     describe('incremental parse on a later fetch', () => {
@@ -615,6 +650,7 @@ describe('git/shared/fetch', () => {
           assetFiles: [],
           configFiles: [],
           assetMetadataFiles: [],
+          entryTemplateFiles: [],
           allFiles: [fileA],
         });
         mockCacheDB.entries.mockResolvedValue([]);
@@ -630,6 +666,7 @@ describe('git/shared/fetch', () => {
           assetFiles: [],
           configFiles: [],
           assetMetadataFiles: [],
+          entryTemplateFiles: [],
           allFiles: [fileA, fileB],
         });
         mockCacheDB.entries.mockResolvedValue([
@@ -739,6 +776,7 @@ describe('git/shared/fetch', () => {
         assetFiles: mockAssetFiles,
         configFiles: mockConfigFiles,
         assetMetadataFiles: [],
+        entryTemplateFiles: [],
         allFiles: allFilesArray,
       });
 
@@ -778,6 +816,21 @@ describe('git/shared/fetch', () => {
       /** @type {any} */
       let entry;
 
+      /**
+       * Load the site data with the mocked functions.
+       * @param {any} [fetchFileMetadata] Function for the separate metadata pass, if any.
+       * @returns {Promise<void>} Loading.
+       */
+      const load = (fetchFileMetadata) =>
+        fetchAndParseFiles({
+          repository: mockRepository,
+          fetchDefaultBranchName: mockFetchDefaultBranchName,
+          fetchLastCommit: mockFetchLastCommit,
+          fetchFileList: mockFetchFileList,
+          fetchFileContents: mockFetchFileContents,
+          fetchFileMetadata,
+        });
+
       beforeEach(() => {
         // Fresh objects each time: restoring the cache assigns onto the file items in place
         entryFile = { path: 'posts/a.md', name: 'a.md', sha: 'sha1', size: 10, type: 'entry' };
@@ -790,12 +843,19 @@ describe('git/shared/fetch', () => {
           assetFiles: [assetFile],
           configFiles: [],
           assetMetadataFiles: [],
+          entryTemplateFiles: [],
           allFiles: [entryFile, assetFile],
         });
         vi.mocked(prepareEntries).mockResolvedValue({ entries: [entry], errors: [] });
         mockFetchFileContents.mockResolvedValue({
           'posts/a.md': { sha: 'sha1', size: 10, text: 'text', meta: undefined },
           'img/a.png': { sha: 'sha2', size: 20, meta: undefined },
+        });
+        // The cache is read again before it’s completed, so what’s saved has to be there
+        mockCacheDB.saveEntries.mockImplementation(async (/** @type {any} */ records) => {
+          const cached = new Map([...(await mockCacheDB.entries()), ...records]);
+
+          mockCacheDB.entries.mockResolvedValue([...cached]);
         });
         allEntries.current = [];
         allAssets.current = [];
@@ -812,14 +872,7 @@ describe('git/shared/fetch', () => {
           return promise;
         });
 
-        const run = fetchAndParseFiles({
-          repository: mockRepository,
-          fetchDefaultBranchName: mockFetchDefaultBranchName,
-          fetchLastCommit: mockFetchLastCommit,
-          fetchFileList: mockFetchFileList,
-          fetchFileContents: mockFetchFileContents,
-          fetchFileMetadata,
-        });
+        const run = load(fetchFileMetadata);
 
         await vi.waitFor(() => {
           expect(fetchFileMetadata).toHaveBeenCalledWith([entryFile, assetFile]);
@@ -859,14 +912,7 @@ describe('git/shared/fetch', () => {
           ['posts/a.md', { sha: 'sha1', size: 10, text: 'cached text', meta: undefined }],
         ]);
 
-        await fetchAndParseFiles({
-          repository: mockRepository,
-          fetchDefaultBranchName: mockFetchDefaultBranchName,
-          fetchLastCommit: mockFetchLastCommit,
-          fetchFileList: mockFetchFileList,
-          fetchFileContents: mockFetchFileContents,
-          fetchFileMetadata,
-        });
+        await load(fetchFileMetadata);
 
         // The text isn’t requested again, and an asset has none to request
         expect(mockFetchFileContents).not.toHaveBeenCalled();
@@ -885,14 +931,7 @@ describe('git/shared/fetch', () => {
       it('should keep the contents usable when the metadata cannot be fetched', async () => {
         const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-        await fetchAndParseFiles({
-          repository: mockRepository,
-          fetchDefaultBranchName: mockFetchDefaultBranchName,
-          fetchLastCommit: mockFetchLastCommit,
-          fetchFileList: mockFetchFileList,
-          fetchFileContents: mockFetchFileContents,
-          fetchFileMetadata: vi.fn().mockRejectedValue(new Error('rate limited')),
-        });
+        await load(vi.fn().mockRejectedValue(new Error('rate limited')));
 
         expect(dataLoaded.current).toBe(true);
         expect(allEntries.current).toEqual([entry]);
@@ -919,14 +958,7 @@ describe('git/shared/fetch', () => {
         mockCacheDB.entries.mockResolvedValue([['old.md', { sha: 'old', text: 'old' }]]);
         mockCacheDB.deleteEntries.mockRejectedValueOnce(new Error('Delete failed'));
 
-        await fetchAndParseFiles({
-          repository: mockRepository,
-          fetchDefaultBranchName: mockFetchDefaultBranchName,
-          fetchLastCommit: mockFetchLastCommit,
-          fetchFileList: mockFetchFileList,
-          fetchFileContents: mockFetchFileContents,
-          fetchFileMetadata: vi.fn().mockResolvedValue({ 'posts/a.md': meta, 'img/a.png': meta }),
-        });
+        await load(vi.fn().mockResolvedValue({ 'posts/a.md': meta, 'img/a.png': meta }));
 
         expect(consoleError).toHaveBeenCalledWith(
           'Failed to cache the contents.',
@@ -974,6 +1006,125 @@ describe('git/shared/fetch', () => {
         ]);
       });
 
+      it('should look up cached metadata without an author again, but not the contents', async () => {
+        const staleMeta = { commitAuthor: undefined, commitDate: new Date('2023-01-01') };
+        const parsed = { key: 'key', content: { title: 'A' } };
+
+        const fetchFileMetadata = vi.fn().mockResolvedValue({
+          'posts/a.md': meta,
+          'img/a.png': meta,
+        });
+
+        mockCacheDB.entries.mockResolvedValue([
+          ['posts/a.md', { sha: 'sha1', size: 10, text: 'text', meta: staleMeta, parsed }],
+          ['img/a.png', { sha: 'sha2', size: 20, meta: staleMeta }],
+        ]);
+        // As parsed from the cached file
+        vi.mocked(prepareEntries).mockResolvedValue({
+          entries: [{ ...entry, ...staleMeta }],
+          errors: [],
+        });
+
+        /** @type {any} */
+        let firstSaved;
+
+        // Copied, as the objects are completed with the looked-up metadata afterwards
+        mockCacheDB.saveEntries.mockImplementationOnce(async (/** @type {any} */ entries) => {
+          firstSaved = structuredClone(entries);
+        });
+
+        await load(fetchFileMetadata);
+
+        expect(mockFetchFileContents).not.toHaveBeenCalled();
+        expect(fetchFileMetadata).toHaveBeenCalledWith([entryFile, assetFile]);
+
+        // The cached metadata is kept while it’s looked up, in case that’s interrupted
+        expect(firstSaved).toEqual([
+          ['posts/a.md', { sha: 'sha1', size: 10, text: 'text', meta: staleMeta, parsed }],
+          ['img/a.png', { sha: 'sha2', size: 20, text: undefined, meta: staleMeta }],
+        ]);
+        // The store and the cache are repaired
+        expect(allEntries.current[0].commitAuthor).toBe(meta.commitAuthor);
+        expect(allAssets.current[0].commitAuthor).toBe(meta.commitAuthor);
+        expect(mockCacheDB.saveEntries).toHaveBeenLastCalledWith([
+          ['posts/a.md', { sha: 'sha1', size: 10, text: 'text', meta, parsed }],
+          ['img/a.png', { sha: 'sha2', size: 20, text: undefined, meta }],
+        ]);
+      });
+
+      it('should not put back a file saved or deleted while the metadata is fetched', async () => {
+        const staleMeta = { commitAuthor: undefined, commitDate: new Date('2023-01-01') };
+        const saved = { sha: 'sha3', size: 12, text: 'new text', meta };
+
+        mockCacheDB.entries.mockResolvedValue([
+          ['posts/a.md', { sha: 'sha1', size: 10, text: 'text', meta: staleMeta }],
+          ['img/a.png', { sha: 'sha2', size: 20, meta: staleMeta }],
+        ]);
+
+        await load(
+          vi.fn(async () => {
+            // The entry is saved, and the asset is deleted
+            mockCacheDB.entries.mockResolvedValue([['posts/a.md', saved]]);
+
+            return { 'posts/a.md': meta, 'img/a.png': meta };
+          }),
+        );
+
+        // Only cached before the metadata was fetched
+        expect(mockCacheDB.saveEntries).toHaveBeenCalledOnce();
+        expect(await mockCacheDB.entries()).toEqual([['posts/a.md', saved]]);
+        expect(mockMetaDB.saveEntries).toHaveBeenCalled();
+      });
+
+      it.each([
+        ['cannot be fetched', () => Promise.reject(new Error('rate limited'))],
+        ['has no history', () => Promise.resolve({})],
+      ])('should keep the cached date when the metadata %s', async (_, fetchMetadata) => {
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const staleMeta = { commitAuthor: undefined, commitDate: new Date('2023-01-01') };
+
+        mockCacheDB.entries.mockResolvedValue([
+          ['posts/a.md', { sha: 'sha1', size: 10, text: 'text', meta: staleMeta }],
+          ['img/a.png', { sha: 'sha2', size: 20, meta: staleMeta }],
+        ]);
+        // As parsed from the cached file
+        vi.mocked(prepareEntries).mockResolvedValue({
+          entries: [{ ...entry, ...staleMeta }],
+          errors: [],
+        });
+
+        await load(vi.fn(fetchMetadata));
+
+        expect(allEntries.current[0].commitDate).toBe(staleMeta.commitDate);
+        expect(allAssets.current[0].commitDate).toBe(staleMeta.commitDate);
+        // Cached as before, so it’s looked up again next time
+        expect(mockCacheDB.saveEntries).toHaveBeenLastCalledWith([
+          ['posts/a.md', { sha: 'sha1', size: 10, text: 'text', meta: staleMeta }],
+          ['img/a.png', { sha: 'sha2', size: 20, text: undefined, meta: staleMeta }],
+        ]);
+        consoleError.mockRestore();
+      });
+
+      it.each([
+        ['without a metadata pass', undefined],
+        // As loaded offline from GitLab or Gitea/Forgejo, with a stand-in for the pass
+        ['without a date either', vi.fn()],
+      ])('should leave cached metadata without an author alone %s', async (_, fetchMetadata) => {
+        mockCacheDB.entries.mockResolvedValue([
+          ['posts/a.md', { sha: 'sha1', size: 10, text: 'text', meta: {} }],
+          ['img/a.png', { sha: 'sha2', size: 20, meta: {} }],
+        ]);
+
+        await load(fetchMetadata);
+
+        expect(mockFetchFileContents).not.toHaveBeenCalled();
+        expect(mockCacheDB.saveEntries).not.toHaveBeenCalled();
+
+        if (fetchMetadata) {
+          expect(fetchMetadata).not.toHaveBeenCalled();
+        }
+      });
+
       it('should not request the metadata when every file was cached', async () => {
         const fetchFileMetadata = vi.fn();
 
@@ -982,14 +1133,7 @@ describe('git/shared/fetch', () => {
           ['img/a.png', { sha: 'sha2', size: 20, meta }],
         ]);
 
-        await fetchAndParseFiles({
-          repository: mockRepository,
-          fetchDefaultBranchName: mockFetchDefaultBranchName,
-          fetchLastCommit: mockFetchLastCommit,
-          fetchFileList: mockFetchFileList,
-          fetchFileContents: mockFetchFileContents,
-          fetchFileMetadata,
-        });
+        await load(fetchFileMetadata);
 
         expect(mockFetchFileContents).not.toHaveBeenCalled();
         expect(fetchFileMetadata).not.toHaveBeenCalled();
@@ -1008,6 +1152,7 @@ describe('git/shared/fetch', () => {
         assetFiles: mockAssetFiles,
         configFiles: mockConfigFiles,
         assetMetadataFiles: [],
+        entryTemplateFiles: [],
         allFiles: allFilesArray,
       });
 
@@ -1045,6 +1190,7 @@ describe('git/shared/fetch', () => {
         assetFiles: [],
         configFiles: [],
         assetMetadataFiles: [],
+        entryTemplateFiles: [],
         allFiles: allFilesArray.map((file) => ({ ...file, meta: { cached: true } })),
       });
 
@@ -1080,6 +1226,7 @@ describe('git/shared/fetch', () => {
         assetFiles: [],
         configFiles: [],
         assetMetadataFiles: [],
+        entryTemplateFiles: [],
         allFiles: allFilesArray,
       });
 
@@ -1123,6 +1270,7 @@ describe('git/shared/fetch', () => {
         assetFiles: [],
         configFiles: [],
         assetMetadataFiles: [],
+        entryTemplateFiles: [],
         allFiles: allFilesArray,
       });
 
@@ -1169,6 +1317,7 @@ describe('git/shared/fetch', () => {
         assetFiles: [],
         configFiles: [],
         assetMetadataFiles: [],
+        entryTemplateFiles: [],
         allFiles: mockEntryFiles.map((file) => ({ ...file })),
       });
 
@@ -1239,6 +1388,7 @@ describe('git/shared/fetch', () => {
         assetFiles: [],
         configFiles: [],
         assetMetadataFiles: [],
+        entryTemplateFiles: [],
         allFiles,
       });
       // The cache holds the previous commit’s version of the file
@@ -1268,6 +1418,7 @@ describe('git/shared/fetch', () => {
         assetFiles: [],
         configFiles: [],
         assetMetadataFiles: [],
+        entryTemplateFiles: [],
         allFiles,
       });
       mockFetchLastCommit.mockResolvedValue({ hash: 'abc123', message: 'Test commit' });
@@ -1288,9 +1439,11 @@ describe('git/shared/fetch', () => {
           last_config_hash: lastConfigHash,
           last_commit_hash: 'abc123',
           branch: mockRepository.branch,
+          branch_overridden: false,
           owner: expect.any(String),
           git_config_fetched: true,
           asset_metadata_fetched: true,
+          entry_templates_fetched: true,
         }),
       );
     });
@@ -1331,6 +1484,7 @@ describe('git/shared/fetch', () => {
         assetFiles: [],
         configFiles: [],
         assetMetadataFiles: [],
+        entryTemplateFiles: [],
         allFiles: [],
       });
 
@@ -1384,6 +1538,7 @@ describe('git/shared/fetch', () => {
           assetFiles: [],
           configFiles: [],
           assetMetadataFiles: [],
+          entryTemplateFiles: [],
           allFiles,
         });
       });
@@ -1489,6 +1644,7 @@ describe('git/shared/fetch', () => {
           assetFiles: [],
           configFiles: [],
           assetMetadataFiles: [],
+          entryTemplateFiles: [],
           allFiles: [],
         });
 
@@ -1510,6 +1666,7 @@ describe('git/shared/fetch', () => {
           assetFiles: [],
           configFiles: [],
           assetMetadataFiles: [],
+          entryTemplateFiles: [],
           allFiles: [],
         });
         mockCacheDB.deleteEntries.mockRejectedValue(new Error('Delete failed'));

@@ -36,9 +36,7 @@ export const getListedAssetFolders = () => [
 export const getAssetFolderIcon = (folder) => {
   const { icon, collectionName, fileName } = folder;
   const collection = collectionName ? getCollection(collectionName) : undefined;
-
-  const collectionFile =
-    collection && fileName ? getCollectionFile(collection, fileName) : undefined;
+  const collectionFile = getCollectionFile(collection, fileName);
 
   return icon || collectionFile?.icon || collection?.icon || 'folder';
 };

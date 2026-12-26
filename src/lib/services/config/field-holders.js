@@ -33,7 +33,7 @@ export const forEachFieldHolder = ({ collections, singletons }, callback) => {
   };
 
   if (Array.isArray(collections)) {
-    collections.filter(isObject).forEach((collection) => {
+    collections.filter(isObject).forEach((/** @type {any} */ collection) => {
       visit(collection, { collection });
       visit(collection.index_file, { collection, isIndexFile: true });
 

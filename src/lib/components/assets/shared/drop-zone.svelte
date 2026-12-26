@@ -1,12 +1,12 @@
 <script>
-  import { _, locale as appLocale } from '@sveltia/i18n';
+  import { _ } from '@sveltia/i18n';
   import { AlertDialog, Button, FilePicker, Icon } from '@sveltia/ui';
   import { scanFiles } from '@sveltia/utils/file';
   import { onMount } from 'svelte';
 
   import UploadAssetsPreview from '$lib/components/assets/shared/upload-assets-preview.svelte';
   import { isAssetDrag } from '$lib/services/assets/drag';
-  import { getListFormatter } from '$lib/services/contents/i18n';
+  import { formatDisjunction } from '$lib/services/contents/i18n';
   import { env } from '$lib/services/user/env.svelte';
   import { getAcceptedImageFormatLabels } from '$lib/services/utils/media/image';
 
@@ -75,14 +75,6 @@
   };
 
   /**
-   * Format a list of strings for display in the current locale.
-   * @param {string[]} list List of strings.
-   * @returns {string} Formatted list.
-   */
-  const formatList = (list) =>
-    getListFormatter(appLocale.current, { type: 'disjunction' }).format(list);
-
-  /**
    * Cache the selected files, and notify the list.
    * @param {File[]} allFiles Files.
    */
@@ -116,10 +108,12 @@
 
 {#snippet typeMismatchAlert()}
   {#if acceptedImageFormats}
-    {_('dropped_image_type_mismatch', { values: { types: formatList(acceptedImageFormats) } })}
+    {_('dropped_image_type_mismatch', {
+      values: { types: formatDisjunction(acceptedImageFormats) },
+    })}
   {:else}
     {_('dropped_file_type_mismatch', {
-      values: { types: formatList(/** @type {string} */ (accept).split(/,\s*/)) },
+      values: { types: formatDisjunction(/** @type {string} */ (accept).split(/,\s*/)) },
     })}
   {/if}
 {/snippet}

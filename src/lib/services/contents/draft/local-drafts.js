@@ -14,6 +14,7 @@ import { backupToastState } from '$lib/services/contents/draft/backup';
 import { parseBackupKey } from '$lib/services/contents/draft/backup/keys';
 import {
   backupRevision,
+  backupStoreId,
   deleteBackup,
   getBackups,
 } from '$lib/services/contents/draft/backup/storage';
@@ -25,7 +26,7 @@ import {
 } from '$lib/services/contents/editor/route-entry';
 import { getEntrySummary, getEntrySummaryFromContent } from '$lib/services/contents/entry/summary';
 import { prefs } from '$lib/services/user/prefs.svelte';
-import { createRawState } from '$lib/services/utils/state.svelte';
+import { createRawState, createRootEffect } from '$lib/services/utils/state.svelte';
 
 /**
  * @import {
@@ -57,6 +58,21 @@ export const storedBackups = createRawState(/** @type {EntryDraftBackup[]} */ ([
  * Incremented as the backups are read, so a slower earlier read can’t replace a later one.
  */
 let loadCount = 0;
+/**
+ * ID of the backup store {@link storedBackups} were read from.
+ * @type {string | undefined}
+ */
+let loadedStoreId;
+
+// The drafts listed for one user mustn’t be shown to the next one while theirs are being read
+createRootEffect(() => {
+  const storeId = backupStoreId.current;
+
+  if (loadedStoreId !== undefined && storeId !== loadedStoreId) {
+    loadedStoreId = undefined;
+    storedBackups.current = [];
+  }
+});
 
 /**
  * Read the draft backups stored in this browser into {@link storedBackups}. A failure is only
@@ -66,6 +82,7 @@ export const loadStoredBackups = async () => {
   loadCount += 1;
 
   const count = loadCount;
+  const storeId = untrack(() => backupStoreId.current);
   /** @type {EntryDraftBackup[]} */
   let backups = [];
 
@@ -76,7 +93,9 @@ export const loadStoredBackups = async () => {
     console.error('Failed to read the draft backups.', ex);
   }
 
-  if (count === loadCount) {
+  // Another user may have signed in while the backups were being read
+  if (count === loadCount && storeId === untrack(() => backupStoreId.current)) {
+    loadedStoreId = storeId;
     storedBackups.current = backups;
   }
 };
@@ -160,7 +179,7 @@ const getTitleFromValues = (collection, { currentValues }) => {
  * entry has been deleted.
  */
 const toLocalDraft = (collection, backup) => {
-  const { collectionName, slug: key, timestamp, baseEntry } = backup;
+  const { collectionName, slug: key, timestamp, baseEntry, templateId } = backup;
   const base = { key, collectionName, timestamp };
   const { draftId, subPath = '', pullRequestNumber } = parseBackupKey(key);
 
@@ -168,7 +187,7 @@ const toLocalDraft = (collection, backup) => {
     return {
       ...base,
       title: getTitleFromValues(collection, backup) || _('local_draft.untitled'),
-      path: getNewEntryPath(collectionName),
+      path: getNewEntryPath(collectionName, { template: templateId }),
       state: { draftId },
     };
   }
@@ -191,7 +210,7 @@ const toLocalDraft = (collection, backup) => {
     };
   }
 
-  if (!baseEntry && key === getIndexFileName(collection)) {
+  if (!baseEntry && subPath === getIndexFileName(collection)) {
     return {
       ...base,
       title: /** @type {string} */ (getIndexFile(collection)?.label),

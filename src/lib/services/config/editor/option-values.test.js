@@ -8,6 +8,7 @@ import {
   fromLinesValue,
   fromSelectValue,
   getSelectValues,
+  isSupersededOption,
   toChoiceValue,
   toLinesValue,
   toSelectValue,
@@ -78,11 +79,36 @@ describe('lines values', () => {
     expect(toLinesValue([])).toBe('');
     expect(toLinesValue([{ label: 'A', value: 'a' }])).toBeUndefined();
     expect(toLinesValue('a')).toBeUndefined();
+    // Editing these would lose or change them
+    expect(toLinesValue(['', 'a'])).toBeUndefined();
+    expect(toLinesValue([' a'])).toBeUndefined();
+    expect(toLinesValue(['a\nb'])).toBeUndefined();
   });
 
   test('fromLinesValue() reads the lines, skipping blank ones', () => {
     expect(fromLinesValue(' a \r\n\nb\n')).toEqual(['a', 'b']);
     expect(fromLinesValue(' \n')).toBeUndefined();
     expect(fromLinesValue('')).toBeUndefined();
+  });
+});
+
+describe('isSupersededOption()', () => {
+  test('leaves out the single-collection options of a field with `collections`', () => {
+    const values = { collections: ['posts'] };
+
+    expect(isSupersededOption('RelationField', 'collection', values)).toBe(true);
+    expect(isSupersededOption('RelationField', 'file', values)).toBe(true);
+    expect(isSupersededOption('RelationField', 'value_field', values)).toBe(false);
+    expect(isSupersededOption('StringField', 'collection', values)).toBe(false);
+  });
+
+  test('keeps them without `collections`, or once they are set', () => {
+    expect(isSupersededOption('RelationField', 'collection', {})).toBe(false);
+    expect(
+      isSupersededOption('RelationField', 'collection', {
+        collections: ['posts'],
+        collection: 'pages',
+      }),
+    ).toBe(false);
   });
 });

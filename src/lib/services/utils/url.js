@@ -93,3 +93,59 @@ export const encodePathSegments = (path, encodeSegment = encodeURIComponent) =>
  * @returns {string} Trimmed URL or path, e.g. `https://example.com/media`.
  */
 export const trimTrailingSlashes = (url) => url.replace(/\/+$/, '');
+
+/**
+ * Get the file name in the given URL, which is the last segment of its path, decoded with
+ * {@link decodeURIComponentSafely}. The query string and fragment are not part of the name.
+ * @param {string} url Absolute URL.
+ * @param {object} [options] Options.
+ * @param {boolean} [options.ignoreTrailingSlashes] Whether to ignore the slashes the path ends
+ * with, so `/a/` gives `a` rather than an empty string.
+ * @returns {string} File name. Empty if the URL can’t be parsed or its path has no name.
+ */
+export const getURLFileName = (url, { ignoreTrailingSlashes = false } = {}) => {
+  if (!URL.canParse(url)) {
+    return '';
+  }
+
+  let { pathname } = new URL(url);
+
+  if (ignoreTrailingSlashes) {
+    pathname = trimTrailingSlashes(pathname);
+  }
+
+  return decodeURIComponentSafely(pathname.slice(pathname.lastIndexOf('/') + 1));
+};
+
+/**
+ * Check if the given URL scheme, as the `protocol` of a parsed URL, is HTTP or HTTPS.
+ * @param {string | undefined} protocol Scheme with the colon, e.g. `https:`.
+ * @returns {boolean} Result.
+ */
+export const isHttpProtocol = (protocol) => protocol === 'http:' || protocol === 'https:';
+
+/**
+ * Check if the given string starts with the HTTP or HTTPS scheme, which tells a remote URL from a
+ * path. It’s not a validity check: use `isHttpURL()` for a URL that has to be parsed.
+ * @param {string} value String, e.g. a field value or a folder option.
+ * @returns {boolean} Result.
+ */
+export const hasHttpScheme = (value) => /^https?:/.test(value);
+
+/**
+ * Check if the given value is a string holding an absolute HTTPS URL.
+ * @param {unknown} value Value, e.g. one taken from a message or an API response.
+ * @returns {value is string} Result.
+ */
+export const isHttpsURL = (value) =>
+  typeof value === 'string' && URL.canParse(value) && value.startsWith('https://');
+
+/**
+ * Check if the given value is an absolute URL of the given origin. Used before a credential is sent
+ * to a URL taken from an API response, so it can only go to the service it belongs to.
+ * @param {unknown} value Value. A relative URL has no origin, so it doesn’t match.
+ * @param {string} origin Origin, e.g. `https://api.example.com`.
+ * @returns {value is string} Result.
+ */
+export const hasOrigin = (value, origin) =>
+  typeof value === 'string' && URL.parse(value)?.origin === origin;

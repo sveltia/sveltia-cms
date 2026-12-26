@@ -1,10 +1,11 @@
-import { getAssetByPath, isRelativePath } from '$lib/services/assets';
+import { getAssetByPath } from '$lib/services/assets';
 import { allAssetFolders } from '$lib/services/assets/folders';
 import {
   getAssetBlobURL,
   getAssetPublicURL,
   getAssetThumbnailURL,
 } from '$lib/services/assets/info';
+import { isRelativePath } from '$lib/services/assets/relative-path';
 import { getCustomComponentName } from '$lib/services/contents/fields/rich-text/components/definitions';
 import { allCloudStorageServices } from '$lib/services/integrations/media-libraries/cloud';
 import { getMergedLibraryOptions } from '$lib/services/integrations/media-libraries/cloud/cloudinary';

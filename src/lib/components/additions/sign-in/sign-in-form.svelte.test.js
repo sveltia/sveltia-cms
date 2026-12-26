@@ -18,6 +18,10 @@ vi.mock('$lib/services/additions/auth.svelte', async (importOriginal) => ({
   .../** @type {any} */ (await importOriginal()),
   cancelPasswordChange: vi.fn(),
 }));
+vi.mock('$lib/services/additions/connection-repair', () => ({
+  loadRepairConnection: vi.fn(async () => ({})),
+  repairConnection: vi.fn(),
+}));
 vi.mock('$lib/services/additions/email-link', async (importOriginal) => ({
   .../** @type {any} */ (await importOriginal()),
   requestEmailLink: vi.fn(async () => 'state-1'),
@@ -60,10 +64,29 @@ describe('SignInForm', () => {
   beforeEach(() => {
     configure('github');
     additionsAuth.passwordChange = undefined;
+    additionsAuth.connectionRepair = undefined;
     additionsAuth.signInMethods = [];
     additionsAuth.signInPage = 'default';
     additionsSetup.open = false;
     additionsSetup.result = '';
+  });
+
+  test('asks an admin for new tokens while the stored ones are rejected', async () => {
+    cmsConfig.current = /** @type {any} */ ({
+      backend: {
+        name: 'gitlab',
+        repo: 'acme/site',
+        auth_type: 'additions',
+        base_url: 'https://additions.example',
+      },
+    });
+    additionsAuth.connectionRepair = { sessionToken: 'session-1' };
+    await renderForm({});
+
+    await expect
+      .element(page.getByRole('heading', { name: 'New GitLab Tokens Needed' }))
+      .toBeInTheDocument();
+    await expect.element(page.getByRole('textbox', { name: 'Username' })).not.toBeInTheDocument();
   });
 
   test('signs in with a username and password', async () => {

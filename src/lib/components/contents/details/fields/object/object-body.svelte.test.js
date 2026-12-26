@@ -3,6 +3,9 @@ import { describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
+import { initTestConfig } from '$lib/test/config';
+import { createMockDraft, renderWithDraft } from '$lib/test/draft';
+
 import ObjectBody from './object-body.svelte';
 
 /**
@@ -96,6 +99,28 @@ describe('ObjectBody', () => {
     const { container } = await render(ObjectBody, getProps({ getSummary: vi.fn(() => '') }));
 
     expect(container.querySelector('.summary')).toBeNull();
+  });
+
+  test('ends the subfields with the Add Field button if any can be hidden', async () => {
+    await initTestConfig({ output: { unset_optional_fields: true } });
+
+    const subFields = [{ name: 'alt', widget: 'string', required: false, on_demand: true }];
+    const draft = createMockDraft({ fields: [] });
+
+    await renderWithDraft(ObjectBody, {
+      draft,
+      props: getProps({
+        expanded: true,
+        subFields,
+        /**
+         * Get the key paths of the subfield.
+         * @returns {{ keyPath: string, typedKeyPath: string }} Key paths.
+         */
+        getSubFieldProps: () => ({ keyPath: 'alt', typedKeyPath: 'alt' }),
+      }),
+    });
+
+    await expect.element(page.getByRole('button', { name: 'Add Field' })).toBeVisible();
   });
 
   test('draws the given content in place of the summary text', async () => {

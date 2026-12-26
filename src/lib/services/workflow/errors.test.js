@@ -1,7 +1,12 @@
 import { describe, expect, test, vi } from 'vitest';
 
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
-import { getWorkflowErrorMessage, PUBLISH_REFUSED } from '$lib/services/workflow/errors';
+import { PUBLISH_REFUSED } from '$lib/services/backends/git/shared/publish-refusal';
+import {
+  getAssetRequestErrorMessage,
+  getChangeSetErrorMessage,
+  getWorkflowErrorMessage,
+} from '$lib/services/workflow/errors';
 
 vi.mock('@sveltia/i18n', async () =>
   (await import('$lib/test/i18n')).createI18nMock({ values: true }),
@@ -65,5 +70,54 @@ describe('workflow/errors', () => {
         ),
       ).toBe('fallback');
     });
+  });
+});
+
+describe('getChangeSetErrorMessage', () => {
+  test('says why a set can’t be published', () => {
+    /**
+     * @param reason
+     */
+    /**
+     * Create the error of a refused publish.
+     * @param {string} reason Why it’s refused.
+     * @returns {Error} Error.
+     */
+    const refusal = (reason) => new Error(PUBLISH_REFUSED, { cause: { reason } });
+
+    expect(getChangeSetErrorMessage(refusal('entry_changed'), 'fallback')).toBe(
+      'change_set.publish_refused_changed',
+    );
+    expect(getChangeSetErrorMessage(refusal('other_changes'), 'fallback')).toBe(
+      'change_set.publish_refused_other',
+    );
+    // A reason with no message of its own for sets gets the general one
+    expect(getChangeSetErrorMessage(refusal('svg_images'), 'fallback')).toBe(
+      'change_set.publish_refused_other',
+    );
+    expect(getChangeSetErrorMessage(new Error('Merge failed'), 'fallback')).toBe('fallback');
+  });
+});
+
+describe('getAssetRequestErrorMessage', () => {
+  test('says why the files can’t be published', () => {
+    /**
+     * Create the error of a refused publish.
+     * @param {string} reason Why it’s refused.
+     * @returns {Error} Error.
+     */
+    const refusal = (reason) => new Error(PUBLISH_REFUSED, { cause: { reason } });
+
+    expect(getAssetRequestErrorMessage(refusal('entry_changed'), 'fallback')).toBe(
+      'assets_publish_refused_changed',
+    );
+    expect(getAssetRequestErrorMessage(refusal('other_changes'), 'fallback')).toBe(
+      'assets_publish_refused_other',
+    );
+    // A reason with no message of its own for files gets the general one
+    expect(getAssetRequestErrorMessage(refusal('svg_images'), 'fallback')).toBe(
+      'assets_publish_refused_other',
+    );
+    expect(getAssetRequestErrorMessage(new Error('Merge failed'), 'fallback')).toBe('fallback');
   });
 });

@@ -85,7 +85,8 @@ describe('ValueDiff with files', () => {
       props: {
         label: 'Cover',
         rows: [],
-        lang: 'en',
+        // Not a valid language tag, but it’s the code an entry-relative path is looked up with
+        locale: 'en_US',
         media: { field: imageField, typedKeyPath: 'cover', from: undefined, to: '/images/b.png' },
       },
     });
@@ -98,6 +99,7 @@ describe('ValueDiff with files', () => {
 
     await expect.poll(() => cells()[1]?.querySelector('img')).toBeTruthy();
     expect(cells()).toHaveLength(2);
+    expect(getMediaFieldPreview).toHaveBeenCalledWith(expect.objectContaining({ locale: 'en_US' }));
     // Nothing on the side without a file
     expect(cells()[0].childElementCount).toBe(0);
   });

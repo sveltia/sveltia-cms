@@ -1,12 +1,10 @@
 import { getAdditions } from '$lib/services/app/additions';
+import { createUpdateToast } from '$lib/services/app/update-toast';
 import { allAssets } from '$lib/services/assets/state';
 import { saveChanges } from '$lib/services/backends/save';
 import { allEntries } from '$lib/services/contents';
 import { selectedCollection } from '$lib/services/contents/collection';
-import {
-  contentUpdatesToast,
-  UPDATE_TOAST_DEFAULT_STATE,
-} from '$lib/services/contents/collection/data';
+import { contentUpdatesToast } from '$lib/services/contents/collection/data';
 import { buildRenumberChanges } from '$lib/services/contents/collection/entries/reorder';
 import { getArrayItemTarget } from '$lib/services/contents/draft/save/changes';
 import { getPreviousSha, resolveCacheDB } from '$lib/services/contents/draft/save/file-changes';
@@ -34,11 +32,10 @@ export const updateStores = ({ ids, assetPaths }) => {
 
   allEntries.current = _allEntries.filter((file) => !idSet.has(file.id));
 
-  contentUpdatesToast.current = {
-    ...UPDATE_TOAST_DEFAULT_STATE,
+  contentUpdatesToast.current = createUpdateToast({
     deleted: true,
     count: ids.length,
-  };
+  });
 
   if (assetPaths.length) {
     const assetPathSet = new Set(assetPaths);
@@ -68,27 +65,29 @@ export const deleteEntries = async (entries, assets = []) => {
     : [];
 
   const cacheDB = resolveCacheDB();
-  const changes = /** @type {FileChange[]} */ ([]);
-  const action = 'delete';
+  const action = /** @type {const} */ ('delete');
 
-  const ids = await Promise.all(
+  const entryChanges = await Promise.all(
     entries.map(async (entry) => {
-      const { id, slug } = entry;
-      // A single-file i18n entry lists its file once
-      const paths = getEntryPaths(entry);
+      const { slug } = entry;
 
-      await Promise.all(
-        paths.map(async (path) => {
+      return Promise.all(
+        // A single-file i18n entry lists its file once
+        getEntryPaths(entry).map(async (path) => {
           const previousSha = await getPreviousSha({ cacheDB, previousPath: path });
 
           // An entry stored in a file with the other entries is removed from the array instead
-          changes.push({ action, slug, path, previousSha, ...getArrayItemTarget(entry) });
+          return { action, slug, path, previousSha, ...getArrayItemTarget(entry) };
         }),
       );
-
-      return id;
     }),
   );
+
+  // The changes are in the order of the entries, so the commit message, named after the first one,
+  // takes the field values of the same entry
+  /** @type {FileChange[]} */
+  const changes = entryChanges.flat();
+  const ids = entries.map(({ id }) => id);
 
   const assetPaths = assets.map(({ path, sha }) => {
     changes.push({ action, path, previousSha: sha });
@@ -124,6 +123,7 @@ export const deleteEntries = async (entries, assets = []) => {
     options: {
       commitType: 'delete',
       collection: selectedCollection.current,
+      entry: entries[0],
     },
   });
 

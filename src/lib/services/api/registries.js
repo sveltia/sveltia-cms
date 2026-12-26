@@ -13,6 +13,8 @@ import { SvelteMap } from 'svelte/reactivity';
  * CustomEditorComponentDefinition,
  * EditorSyntax,
  * StringTransformer,
+ * CustomValidator,
+ * CustomDefaultValueProvider,
  * } from '$lib/types/public';
  */
 
@@ -89,3 +91,18 @@ export const customStringTransformationRegistry = new Map();
  * @see https://sveltiacms.app/docs/api/events
  */
 export const eventHookRegistry = new Set();
+
+/**
+ * Validators registered with the `CMS.registerValidator` API, in the order of registration.
+ * @type {Set<CustomValidator>}
+ * @see https://sveltiacms.app/docs/api/validators
+ */
+export const validatorRegistry = new Set();
+
+/**
+ * Default value providers registered with the `CMS.registerDefaultValueProvider` API, in the order
+ * of registration.
+ * @type {Set<CustomDefaultValueProvider>}
+ * @see https://sveltiacms.app/docs/api/default-values
+ */
+export const defaultValueProviderRegistry = new Set();

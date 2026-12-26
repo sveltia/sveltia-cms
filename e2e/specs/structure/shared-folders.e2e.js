@@ -1,6 +1,6 @@
 import { createPNG } from '../../fixtures/files.js';
 import { BASE_CONFIG, expect, test } from '../../fixtures/test.js';
-import { getEditor, getEntryRows } from '../../fixtures/ui.js';
+import { getEditor, getEntryRows, getSearchResults } from '../../fixtures/ui.js';
 
 /**
  * Entries and collections sharing a folder: what one of them owns, and where each is listed.
@@ -187,7 +187,7 @@ test.describe('with collections telling the entries of one folder apart', () => 
     // No collection label has the term in it, so only the titles match
     await page.getByRole('searchbox', { name: 'Search for contents…' }).fill('ll');
 
-    const results = page.getByRole('main').getByRole('grid', { name: 'Entries' }).getByRole('row');
+    const results = getSearchResults(page);
 
     // “Hallo” is only in the hidden archive, which can’t be opened
     await expect(results).toHaveText([/English.*Hello/]);

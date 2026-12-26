@@ -14,6 +14,7 @@ const renderNavigation = async (state = {}) => {
   const props = $state({
     lastIndex: 3,
     index: 2,
+    previousIndex: 1,
     values: /** @type {[number, number]} */ ([0, 0]),
     compareTwo: false,
     showUnchanged: false,
@@ -56,6 +57,13 @@ describe('RevisionNavigation', () => {
     await expect.element(page.getByRole('button', { name: 'Next' })).toBeVisible();
     expect(props.compareTwo).toBe(false);
     expect(props.index).toBe(1);
+  });
+
+  test('takes the revision compared with when switching to comparing any two', async () => {
+    const props = await renderNavigation({ previousIndex: 0 });
+
+    await page.getByRole('switch', { name: 'Compare any two revisions' }).click();
+    await expect.poll(() => props.values).toEqual([0, 2]);
   });
 
   test('only offers the unchanged fields for a single revision', async () => {

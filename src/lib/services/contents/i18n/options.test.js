@@ -158,6 +158,10 @@ describe('Test getFieldLabel()', () => {
     expect(getFieldLabel({ config: { name: 'metaTitle', _seoProperty: 'title' } })).toBe(
       'seo_properties.title',
     );
+    // A property of a DateTime field
+    expect(getFieldLabel({ config: { name: 'tz', _dateTimeProperty: 'timezone' } })).toBe(
+      'date_time_properties.timezone',
+    );
     expect(getFieldLabel({ config: { name: 'title', label_localized: { de: '' } } })).toBe('title');
     expect(getFieldLabel({ config: {} })).toBe('');
   });

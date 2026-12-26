@@ -74,6 +74,14 @@ describe('checkCollectionFilter', () => {
     expect(addMessage).not.toHaveBeenCalled();
   });
 
+  test('reports the `_locales` key, which only view filters and groups support', () => {
+    check({ field: '_locales', value: 'en' });
+
+    expect(addMessage).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ strKey: 'invalid_filter_field', values: { name: '_locales' } }),
+    );
+  });
+
   test('accepts the canonical slug key, which is part of the content without being a field', () => {
     const i18n = { locales: ['en', 'fr'] };
 

@@ -1,3 +1,4 @@
+import { branchSelection, changeSet } from '$lib/services/backends/branch-selection';
 import { getIndexFileName } from '$lib/services/contents/collection/entries/index-file';
 import { isForkEntry } from '$lib/services/workflow/forks';
 
@@ -15,6 +16,47 @@ const NEW_DRAFT_KEY_PREFIX = '?_draft=';
  * `subPath`, followed by a pull request number for an entry from a contributor’s fork.
  */
 const ENTRY_KEY_REGEX = /^(.*?)(?:\?_pr=(\d+))?$/;
+/**
+ * Regular expression matching the end of a key that tells which branch a backup was made on. Only
+ * a backup made on a branch other than the configured one has it, so the backups stored before
+ * branch switching belong to the configured branch.
+ */
+const BRANCH_KEY_REGEX = /\?_branch=([^?]*)$/;
+
+/**
+ * Get the part that goes at the end of a backup key when the CMS works on a branch other than the
+ * configured one.
+ * @returns {string} Key suffix, e.g. `?_branch=staging`, or an empty string.
+ */
+const getBranchKeySuffix = () => {
+  const { branch: selected, overridden } = branchSelection.current;
+  const branch = changeSet.current?.branch ?? (overridden ? selected : undefined);
+
+  return branch ? `?_branch=${encodeURIComponent(branch)}` : '';
+};
+
+/**
+ * Check whether the key a backup is stored under was made on the branch the CMS works on, so a
+ * backup made for one branch isn’t offered on another.
+ * @param {string} key Slug part of the key.
+ * @returns {boolean} Result.
+ */
+export const isBackupKeyOnCurrentBranch = (key) =>
+  (key.match(BRANCH_KEY_REGEX)?.[0] ?? '') === getBranchKeySuffix();
+
+/**
+ * Get the key a backup made on the given branch has once that turns out to be the one used without
+ * the `branch` URL parameter.
+ * @param {string} key Slug part of the key.
+ * @param {string} branch Branch name.
+ * @returns {string | undefined} Key without the branch, or `undefined` if the backup was made on
+ * any other branch.
+ */
+export const getKeyWithoutBranch = (key, branch) => {
+  const suffix = `?_branch=${encodeURIComponent(branch)}`;
+
+  return key.endsWith(suffix) ? key.slice(0, -suffix.length) : undefined;
+};
 
 /**
  * Get the slug part of the key the backup of a new entry is stored under.
@@ -54,7 +96,7 @@ export const getBackupSlug = ({ id, collection, fileName, isIndexFile, originalE
     ? /** @type {UnpublishedEntry} */ (originalEntry).workflow.pullRequest.number
     : undefined;
 
-  return number === undefined ? slug : `${slug}?_pr=${number}`;
+  return `${number === undefined ? slug : `${slug}?_pr=${number}`}${getBranchKeySuffix()}`;
 };
 
 /**
@@ -69,10 +111,12 @@ export const getBackupSlug = ({ id, collection, fileName, isIndexFile, originalE
 
 /**
  * Take apart the slug part of the key a backup is stored under, as made by {@link getBackupSlug}.
- * @param {string} key Slug part of the key.
+ * @param {string} fullKey Slug part of the key. The branch the backup was made on is ignored.
  * @returns {BackupKeyParts} Parts.
  */
-export const parseBackupKey = (key) => {
+export const parseBackupKey = (fullKey) => {
+  const key = fullKey.replace(BRANCH_KEY_REGEX, '');
+
   if (key.startsWith(NEW_DRAFT_KEY_PREFIX)) {
     return { draftId: key.slice(NEW_DRAFT_KEY_PREFIX.length) };
   }

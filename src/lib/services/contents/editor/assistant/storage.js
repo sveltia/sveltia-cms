@@ -1,17 +1,16 @@
 /**
  * Storage of the AI Assistant chats, one for each entry, in the IndexedDB database of the
- * repository, next to the draft backups. They stay in the browser, like the API keys.
+ * repository, next to the draft backups. Each user has their own. They stay in the browser, like
+ * the API keys.
  */
 
-import { IndexedDB } from '@sveltia/utils/storage';
-
-import { backend } from '$lib/services/backends';
-import { getBackupDatabaseName } from '$lib/services/backends/fs/test-constants';
 import { getBackupSlug } from '$lib/services/contents/draft/backup/keys';
+import { getRepositoryUserStore } from '$lib/services/user/user-store';
 
 /**
  * @import { Attachment } from '$lib/services/contents/editor/assistant/attachments';
  * @import { AssistantEdit } from '$lib/services/contents/editor/assistant/edits';
+ * @import { UserStore } from '$lib/services/user/user-store';
  * @import { EntryDraft } from '$lib/types/private';
  */
 
@@ -51,37 +50,13 @@ const STORE_NAME = 'assistant-chats';
  * Text that comes before the creation time of the draft in the key of a chat that isn’t stored.
  */
 const TEMPORARY_KEY_PREFIX = '?_item=';
-/**
- * Database handles, keyed by database name.
- * @type {Map<string, IndexedDB>}
- */
-const databases = new Map();
 
 /**
- * Get the name of the database the chats of the current repository are stored in.
- * @returns {string | undefined} Name, or `undefined` if the backend has no database.
+ * Get the store of the signed-in user’s chats in the current repository.
+ * @returns {UserStore | undefined} Store, or `undefined` if the backend has no database or nobody
+ * is signed in.
  */
-export const getChatDatabaseName = () => getBackupDatabaseName(backend.current);
-
-/**
- * Get the store of the chats in a database.
- * @param {string | undefined} databaseName Database name. See {@link getChatDatabaseName}.
- * @returns {IndexedDB | undefined} Store, or `undefined` if there’s no database.
- */
-const getStore = (databaseName) => {
-  if (!databaseName) {
-    return undefined;
-  }
-
-  let db = databases.get(databaseName);
-
-  if (!db) {
-    db = new IndexedDB(databaseName, STORE_NAME, { keyPath: ['collectionName', 'slug'] });
-    databases.set(databaseName, db);
-  }
-
-  return db;
-};
+export const getChatStore = () => getRepositoryUserStore(STORE_NAME, ({ updatedAt }) => updatedAt);
 
 /**
  * Get the key an entry’s chat is stored under. An entry kept in a file with the other entries of
@@ -114,12 +89,13 @@ const isStored = ([, slug]) => !slug.startsWith(TEMPORARY_KEY_PREFIX);
 export const openChats = new Map();
 
 /**
- * Get the ID an open chat is kept under. It includes the repository, as the user can sign in to
- * another one without reloading the page, where the same key belongs to another entry.
+ * Get the ID an open chat is kept under. It includes the store, as someone else can sign in, or the
+ * user can sign in to another repository, without reloading the page, where the same key belongs to
+ * another chat.
  * @param {AssistantChatKey} key Storage key.
  * @returns {string} ID.
  */
-export const getOpenChatId = (key) => JSON.stringify([getChatDatabaseName() ?? '', ...key]);
+export const getOpenChatId = (key) => JSON.stringify([getChatStore()?.id ?? '', ...key]);
 
 /**
  * Read the messages of an entry’s chat.
@@ -134,7 +110,7 @@ export const readChat = async (key) => {
 
   try {
     /** @type {StoredAssistantChat | undefined} */
-    const chat = await getStore(getChatDatabaseName())?.get(key);
+    const chat = await getChatStore()?.get(key);
 
     return Array.isArray(chat?.messages) ? chat.messages : [];
   } catch (ex) {
@@ -149,10 +125,10 @@ export const readChat = async (key) => {
  * Save the messages of an entry’s chat. A failure is only logged: the chat goes on in memory.
  * @param {AssistantChatKey} key Key.
  * @param {AssistantMessage[]} messages Messages, which mustn’t be proxied.
- * @param {string | undefined} databaseName Name of the database the chat was read from. The user
- * may have signed in to another repository while waiting for an answer.
+ * @param {UserStore | undefined} store Store the chat was read from. See {@link getChatStore}. The
+ * user may have signed out, or in to another repository, while waiting for an answer.
  */
-export const writeChat = async (key, messages, databaseName) => {
+export const writeChat = async (key, messages, store) => {
   if (!isStored(key)) {
     return;
   }
@@ -162,7 +138,7 @@ export const writeChat = async (key, messages, databaseName) => {
     /** @type {StoredAssistantChat} */
     const chat = { collectionName, slug, messages, updatedAt: Date.now() };
 
-    await getStore(databaseName)?.put(chat);
+    await store?.put(chat);
   } catch (ex) {
     // eslint-disable-next-line no-console
     console.error(ex);
@@ -197,7 +173,7 @@ export const moveChat = async (from, to) => {
     openChats.set(toId, openChat);
   }
 
-  const store = getStore(getChatDatabaseName());
+  const store = getChatStore();
 
   if (!store) {
     return;

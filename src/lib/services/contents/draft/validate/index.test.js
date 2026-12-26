@@ -32,7 +32,7 @@ describe('draft/validate', () => {
   /**
    * Validate the mock entry draft.
    * @param {object} [options] Options other than the draft.
-   * @returns {boolean} Whether the draft is valid.
+   * @returns {Promise<boolean>} Whether the draft is valid.
    */
   const validateEntry = (options = {}) => _validateEntry({ draft: mockEntryDraft, ...options });
 
@@ -78,54 +78,54 @@ describe('draft/validate', () => {
   });
 
   describe('validateEntry', () => {
-    it('should validate entire entry and update draft', () => {
+    it('should validate entire entry and update draft', async () => {
       mockEntryDraft.currentValues = { en: { title: 'Test Post' } };
 
       vi.mocked(getField).mockReturnValue({ name: 'title', widget: 'string' });
 
-      const result = validateEntry();
+      const result = await validateEntry();
 
       expect(result).toBe(true);
       expect(mockEntryDraft.validities.en.title.valid).toBe(true);
       expect(mockEntryDraft.validationMessages.en.title).toEqual([]);
     });
 
-    it('should return false when validation fails', () => {
+    it('should return false when validation fails', async () => {
       mockEntryDraft.currentValues = { en: { title: '' } };
 
       vi.mocked(getField).mockReturnValue({ name: 'title', widget: 'string', required: true });
       vi.mocked(isFieldRequired).mockReturnValue(true);
 
-      const result = validateEntry();
+      const result = await validateEntry();
 
       expect(result).toBe(false);
     });
 
-    it('should validate slugs when slug editor is shown', () => {
+    it('should validate slugs when slug editor is shown', async () => {
       mockEntryDraft.currentSlugs = { en: '' };
       mockEntryDraft.slugEditor = { en: true };
       mockEntryDraft.currentValues = { en: {} };
 
       vi.mocked(getField).mockReturnValue(undefined);
 
-      const result = validateEntry();
+      const result = await validateEntry();
 
       expect(result).toBe(false);
     });
 
-    it('should not validate slug when slug editor is hidden', () => {
+    it('should not validate slug when slug editor is hidden', async () => {
       mockEntryDraft.currentSlugs = { en: '' };
       mockEntryDraft.slugEditor = { en: false };
       mockEntryDraft.currentValues = { en: {} };
 
       vi.mocked(getField).mockReturnValue(undefined);
 
-      const result = validateEntry();
+      const result = await validateEntry();
 
       expect(result).toBe(true);
     });
 
-    it('should validate both currentValues and extraValues', () => {
+    it('should validate both currentValues and extraValues', async () => {
       mockEntryDraft.currentValues = { en: { title: 'Test' } };
       mockEntryDraft.extraValues = { en: { extra: '' } };
 
@@ -149,35 +149,35 @@ describe('draft/validate', () => {
         ({ fieldConfig }) => fieldConfig?.required ?? false,
       );
 
-      const result = validateEntry();
+      const result = await validateEntry();
 
       expect(result).toBe(false);
       expect(callCount).toBeGreaterThan(0);
     });
 
-    it('should accept an empty required field when required fields are not enforced', () => {
+    it('should accept an empty required field when required fields are not enforced', async () => {
       mockEntryDraft.currentValues = { en: { title: '' } };
 
       vi.mocked(getField).mockReturnValue({ name: 'title', widget: 'string', required: true });
       vi.mocked(isFieldRequired).mockReturnValue(true);
 
-      expect(validateEntry({ enforceRequired: false })).toBe(true);
-      expect(validateEntry()).toBe(false);
+      expect(await validateEntry({ enforceRequired: false })).toBe(true);
+      expect(await validateEntry()).toBe(false);
     });
 
-    it('should still validate the slug when required fields are not enforced', () => {
+    it('should still validate the slug when required fields are not enforced', async () => {
       mockEntryDraft.currentSlugs = { en: '' };
       mockEntryDraft.slugEditor = { en: true };
       mockEntryDraft.currentValues = { en: {} };
 
       vi.mocked(getField).mockReturnValue(undefined);
 
-      expect(validateEntry({ enforceRequired: false })).toBe(false);
+      expect(await validateEntry({ enforceRequired: false })).toBe(false);
     });
   });
 
   describe('validateDraft', () => {
-    it('should validate a draft that is not open in the editor', () => {
+    it('should validate a draft that is not open in the editor', async () => {
       const otherDraft = {
         ...mockEntryDraft,
         currentValues: { en: { title: '' } },
@@ -187,30 +187,30 @@ describe('draft/validate', () => {
       vi.mocked(getField).mockReturnValue({ name: 'title', widget: 'string', required: true });
       vi.mocked(isFieldRequired).mockReturnValue(true);
 
-      const result = validateDraft({ draft: otherDraft });
+      const result = await validateDraft({ draft: otherDraft });
 
       expect(result.valid).toBe(false);
       expect(result.validities.en.title.valueMissing).toBe(true);
       expect(result.validationMessages).toHaveProperty('en');
     });
 
-    it('should not touch the draft', () => {
+    it('should not touch the draft', async () => {
       const otherDraft = { ...mockEntryDraft, currentValues: { en: { title: 'Test Post' } } };
 
       vi.mocked(getField).mockReturnValue({ name: 'title', widget: 'string' });
 
-      expect(validateDraft({ draft: otherDraft }).valid).toBe(true);
+      expect((await validateDraft({ draft: otherDraft })).valid).toBe(true);
       expect(otherDraft.validities).toBeUndefined();
       expect(otherDraft.validationMessages).toBeUndefined();
     });
 
-    it('should honour the `enforceRequired` option', () => {
+    it('should honour the `enforceRequired` option', async () => {
       const otherDraft = { ...mockEntryDraft, currentValues: { en: { title: '' } } };
 
       vi.mocked(getField).mockReturnValue({ name: 'title', widget: 'string', required: true });
       vi.mocked(isFieldRequired).mockReturnValue(true);
 
-      expect(validateDraft({ draft: otherDraft, enforceRequired: false }).valid).toBe(true);
+      expect((await validateDraft({ draft: otherDraft, enforceRequired: false })).valid).toBe(true);
     });
   });
 });

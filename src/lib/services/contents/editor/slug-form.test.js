@@ -25,7 +25,7 @@ vi.mock('$lib/services/contents/draft/validate/slugs', () => ({
   validateSlug: vi.fn(),
 }));
 vi.mock('$lib/services/contents/i18n', () => ({
-  getLocaleLabel: vi.fn((locale) => (locale === 'xx' ? undefined : `Label ${locale}`)),
+  getLocaleName: vi.fn((locale) => (locale === 'xx' ? locale : `Label ${locale}`)),
 }));
 
 /**

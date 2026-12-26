@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createUpdateToast } from '$lib/services/app/update-toast';
 import { assetUpdatesToast } from '$lib/services/assets/data';
 import { prepareAssetChanges } from '$lib/services/assets/data/create';
 import { updateStores as updateDeletedAssetStores } from '$lib/services/assets/data/delete';
@@ -81,10 +82,6 @@ vi.mock('$lib/services/assets/reference-target', () => ({
 }));
 
 vi.mock('$lib/services/assets/reserved', () => ({ assertOutsideCmsFolders: vi.fn() }));
-
-vi.mock('$lib/services/contents/collection/data', () => ({
-  UPDATE_TOAST_DEFAULT_STATE: { moved: false, count: 0 },
-}));
 
 const S3_URL = 'https://bucket.example.com';
 const ENTRY = /** @type {any} */ ({ id: 'a' });
@@ -182,7 +179,7 @@ describe('assets/data/transfer', () => {
         commitType: 'deleteMedia',
       });
       expect(updateDeletedAssetStores).toHaveBeenCalledWith({ assets, notify: false });
-      expect(assetUpdatesToast.current).toEqual({ moved: true, count: 2 });
+      expect(assetUpdatesToast.current).toEqual(createUpdateToast({ moved: true, count: 2 }));
       expect(service.delete).not.toHaveBeenCalled();
     });
 
@@ -266,7 +263,7 @@ describe('assets/data/transfer', () => {
         commitType: 'uploadMedia',
       });
       expect(loadExternalAssets).toHaveBeenCalledWith(service);
-      expect(assetUpdatesToast.current).toEqual({ moved: true, count: 2 });
+      expect(assetUpdatesToast.current).toEqual(createUpdateToast({ moved: true, count: 2 }));
     });
 
     it('lists the folder in full to find the names taken there, when the service can', async () => {
@@ -398,7 +395,7 @@ describe('assets/data/transfer', () => {
       expect(externalAssetsToast.current.show).toBe(false);
       // The service isn’t being browsed
       expect(loadExternalAssets).not.toHaveBeenCalled();
-      expect(assetUpdatesToast.current).toEqual({ moved: true, count: 1 });
+      expect(assetUpdatesToast.current).toEqual(createUpdateToast({ moved: true, count: 1 }));
     });
 
     it('warns when the originals can’t be deleted after the copy', async () => {
@@ -419,7 +416,7 @@ describe('assets/data/transfer', () => {
         status: 'warning',
         message: 'asset_move_cleanup_failed',
       });
-      expect(assetUpdatesToast.current).toEqual({ moved: true, count: 1 });
+      expect(assetUpdatesToast.current).toEqual(createUpdateToast({ moved: true, count: 1 }));
     });
 
     it('deletes the copies on the other service when the entries can’t be saved', async () => {

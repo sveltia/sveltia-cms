@@ -42,7 +42,7 @@ export const getCloudStorageServiceEntries = () =>
 
 /**
  * Get the stock photo services the CMS configuration turns on, which take an API key. Lorem Picsum
- * needs none.
+ * and Wikimedia Commons need none.
  * @returns {[string, MediaLibraryService][]} Services, with their IDs.
  */
 export const getStockPhotoServiceEntries = () => {

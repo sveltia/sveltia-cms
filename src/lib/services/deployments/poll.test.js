@@ -2,7 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { deployments, deployPollTimedOut } from '$lib/services/deployments';
+import { deployments, deployPollTimedOut, requestedRebuild } from '$lib/services/deployments';
 import {
   POLL_INTERVAL,
   POLL_MAX_DURATION,
@@ -77,6 +77,7 @@ describe('Deployment polling', () => {
     /** @type {any} */ (deployTargets).current = [{ sha: 'a', branch: 'main', kind: 'production' }];
     deployments.current = { a: { state: 'pending', checkedTime: 0 } };
     deployPollTimedOut.current = false;
+    requestedRebuild.current = undefined;
     // Let the effects settle
     await vi.advanceTimersByTimeAsync(0);
   });
@@ -120,6 +121,20 @@ describe('Deployment polling', () => {
     expect(vi.getTimerCount()).toBe(0);
 
     release();
+  });
+
+  test('goes on while another deployment of the commit is running', async () => {
+    deployments.current = { a: { state: 'ready', othersPending: true, checkedTime: 0 } };
+
+    retain();
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL);
+    expect(resolveDeployments).toHaveBeenCalledTimes(1);
+
+    deployments.current = { a: { state: 'ready', checkedTime: 0 } };
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL);
+    expect(resolveDeployments).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL * 5);
+    expect(resolveDeployments).toHaveBeenCalledTimes(2);
   });
 
   test('sends no request when nothing is pending to begin with', () => {
@@ -560,6 +575,47 @@ describe('Deployment polling', () => {
     expect(resolveDeployments).toHaveBeenCalledTimes(1);
 
     release();
+  });
+
+  describe('a commit being deployed again', () => {
+    test('restarts a stopped loop that is still held, with a new grace period', async () => {
+      deployments.current = { a: { state: 'error', checkedTime: 0 } };
+
+      const release = retain();
+
+      expect(vi.getTimerCount()).toBe(0);
+      await vi.advanceTimersByTimeAsync(UNKNOWN_GRACE_DURATION * 2);
+
+      // What `triggerDeployment()` records: the same commit, waiting again
+      requestedRebuild.current = { sha: 'a', ignoredIds: [], time: Date.now() };
+      deployments.current = { a: { state: 'checking', checkedTime: 0 } };
+      vi.mocked(resolveDeployments).mockImplementation(async () => {
+        deployments.current = { a: { state: 'unknown', checkedTime: Date.now() } };
+      });
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(vi.getTimerCount()).toBe(1);
+
+      await vi.advanceTimersByTimeAsync(POLL_INTERVAL);
+
+      // An empty answer is waited for, as the new run may not have been reported yet
+      expect(deployments.current.a.state).toBe('checking');
+
+      await vi.advanceTimersByTimeAsync(UNKNOWN_GRACE_DURATION);
+
+      expect(deployments.current.a.state).toBe('unknown');
+      expect(vi.getTimerCount()).toBe(0);
+
+      // A second rebuild of the same commit works the same way
+      requestedRebuild.current = { sha: 'a', ignoredIds: [], time: Date.now() };
+      deployments.current = { a: { state: 'checking', checkedTime: 0 } };
+      await vi.advanceTimersByTimeAsync(POLL_INTERVAL);
+
+      expect(deployments.current.a.state).toBe('checking');
+      expect(vi.getTimerCount()).toBe(1);
+
+      release();
+    });
   });
 
   describe('recheckDeployments', () => {

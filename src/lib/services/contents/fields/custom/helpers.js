@@ -1,4 +1,5 @@
 import { buildPreviewData } from '$lib/services/api/preview-data';
+import { getVisibleValueSnapshots } from '$lib/services/contents/draft/conditions';
 import { getValueMapSnapshots } from '$lib/services/contents/draft/value-map.svelte';
 
 /** @import { EntryDraft } from '$lib/types/private'; */
@@ -31,13 +32,18 @@ export const getPreviewData = ({ draft, locale }) => {
   const cached = draftCache.get(locale);
 
   if (cached) {
+    // The data comes from every locale, e.g. whether a field is hidden can depend on a value in the
+    // default locale, so a control given the cached data has to depend on them all the same
+    void getValueMapSnapshots(draft);
+
     return cached;
   }
 
   // The shared snapshots are read rather than the value maps themselves, so a control only depends
-  // on their versions rather than on every value, and a locale that hasn’t changed isn’t copied
+  // on their versions rather than on every value, and a locale that hasn’t changed isn’t copied.
+  // The values of fields hidden by their `condition` option are left out, as they aren’t saved
   const data = buildPreviewData({
-    draft: { ...draft, currentValues: getValueMapSnapshots(draft) },
+    draft: { ...draft, currentValues: getVisibleValueSnapshots(draft) },
     locale: /** @type {any} */ (locale),
   });
 

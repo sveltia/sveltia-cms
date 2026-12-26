@@ -21,6 +21,7 @@
   import ObjectBody from '$lib/components/contents/details/fields/object/object-body.svelte';
   import ObjectHeader from '$lib/components/contents/details/fields/object/object-header.svelte';
   import RemovedItemNotice from '$lib/components/contents/details/fields/object/removed-item-notice.svelte';
+  import { createHiddenFieldCheck } from '$lib/services/contents/draft/conditions';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { getFieldValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
   import {
@@ -30,6 +31,7 @@
   import { isExpanded } from '$lib/services/contents/editor/fields';
   import { getMemoizedSubtree } from '$lib/services/contents/entry/subtree';
   import { getCustomFieldSummary } from '$lib/services/contents/fields/custom/preview';
+  import { getShownFields } from '$lib/services/contents/fields/field-groups';
   import { isExpandedImageField } from '$lib/services/contents/fields/image/properties';
   import {
     createListActions,
@@ -49,6 +51,7 @@
     warnUnknownType,
   } from '$lib/services/contents/fields/object/helpers';
   import { getDraftObjectThumbnail } from '$lib/services/contents/fields/object/thumbnail';
+  import { getUnlistedEntries } from '$lib/services/contents/fields/relation/quick-add/host';
   import { isFieldTranslatable } from '$lib/services/contents/i18n/fields';
   import { getFieldLabel, getLocalizedOption } from '$lib/services/contents/i18n/options';
   import { isSyncedField } from '$lib/services/contents/i18n/shared-values';
@@ -59,6 +62,7 @@
    * @import { SubtreeMemo } from '$lib/services/contents/entry/subtree';
    * @import {
    * FieldEditorProps,
+   * FieldGroupInfo,
    * FlattenedEntryContent,
    * MediaFieldSource,
    * } from '$lib/types/private';
@@ -81,7 +85,8 @@
 
   const entryDraft = getEntryDraftContext();
 
-  const { valueStoreKey = 'currentValues', parentComponentNames = [] } = getFieldEditorContext();
+  const editorContext = getFieldEditorContext();
+  const { valueStoreKey = 'currentValues', parentComponentNames = [] } = editorContext;
   const componentName = parentComponentNames.at(-1);
 
   /** @type {FieldEditorProps & Props} */
@@ -145,6 +150,17 @@
       summary,
       type,
     });
+
+  /**
+   * Get the field groups of an item: those of its variable type if the list has them, or else those
+   * of the list.
+   * @param {object} [typeConfig] Variable type of the item.
+   * @returns {FieldGroupInfo[] | undefined} Groups.
+   */
+  const getItemFieldGroups = (typeConfig) =>
+    /** @type {{ _fieldGroups?: FieldGroupInfo[] } | undefined} */ (
+      hasVariableTypes ? typeConfig : fieldConfig
+    )?._fieldGroups;
 
   /* v8 ignore start -- the editor is only rendered while the draft is there */
   const isIndexFile = $derived(!!entryDraft.current?.isIndexFile);
@@ -300,6 +316,7 @@
     formatSummary({
       collectionName,
       fileName,
+      componentName,
       keyPath,
       valueMap: itemValueMap,
       locale,
@@ -307,6 +324,9 @@
       hasSingleSubField,
       index,
       isIndexFile,
+      pendingEntries: getUnlistedEntries(entryDraft.current),
+      // Only depends on the values the conditions read, which can be outside the item
+      isFieldHidden: createHiddenFieldCheck(entryDraft.current, locale),
     });
 
   const sorter = createDragSorter({
@@ -446,6 +466,7 @@
     <!-- The display index is the position on screen, which follows a drag preview as well -->
     {#each sorter.displayOrder as index, displayIndex (itemKeys.current[index])}
       {const item = $derived(items[index])}
+      {const reorderControlProps = $derived(sorter.reorderControlProps(index))}
       <!--
       The wrapper is what the `flip` animation moves: `animate:` only works on an element at the top
       level of a keyed `each` block, and the item itself sits inside `VisibilityObserver`.
@@ -453,14 +474,15 @@
       <div role="none" class="item-wrapper" animate:flip={{ duration: 200 }}>
         <!-- The items removed from this position are shown before the item now there -->
         {@render removedItemNotices(displayIndex)}
-        <VisibilityObserver eager={index === listActions.addedItemIndex}>
+        <VisibilityObserver
+          eager={editorContext.eagerFields || index === listActions.addedItemIndex}
+        >
           {const itemKeyPath = $derived(`${keyPath}.${index}`)}
           {const type = $derived(hasVariableTypes ? item[typeKey] : undefined)}
           {const { typeConfig, unknownType, subFields, summaryTemplate } = $derived(
             resolveType(type),
           )}
           {const expanded = $derived(isExpanded(entryDraft.current, itemKeyPath))}
-          {const reorderControlProps = $derived(sorter.reorderControlProps(index))}
           <div
             role="group"
             aria-label={singleItem
@@ -487,7 +509,7 @@
               position={singleItem ? undefined : displayIndex + 1}
               controlId="list-{fieldId}-item-{index}-body"
               {expanded}
-              expandable={subFields.length > 0}
+              expandable={getShownFields(subFields).length > 0}
               toggleExpanded={() => updateExpanderStates({ [itemKeyPath]: !expanded })}
             >
               {#snippet centerContent()}
@@ -568,6 +590,9 @@
                 {unknownType}
                 {typeConfig}
                 {readonly}
+                fieldGroups={getItemFieldGroups(typeConfig)}
+                groupsKey={itemKeyPath}
+                groupsType={type}
                 getSummary={() => _formatSummary(index, summaryTemplate, getItemValueMap(index))}
                 getThumbnail={() => getThumbnail(index, type)}
                 summaryContent={customSummary ? customSummaryContent : undefined}

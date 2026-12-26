@@ -1,5 +1,6 @@
 /* eslint-disable jsdoc/require-jsdoc */
 
+import { sanitize } from 'isomorphic-dompurify';
 import { describe, expect, it, vi } from 'vitest';
 
 import { sanitizeRichTextHTML } from './sanitize.js';
@@ -532,5 +533,48 @@ describe('SANITIZE_OPTIONS UI redress prevention', () => {
     expect(sanitizeRichTextHTML('<p style="position: fixed; color: red !important">x</p>')).toMatch(
       /<p style="color: red !important;?">x<\/p>/,
     );
+  });
+});
+
+describe('sanitizeRichTextHTML links', () => {
+  const attrs = 'target="_blank" rel="noopener noreferrer"';
+
+  it('should open an external link in a new tab', () => {
+    expect(sanitizeRichTextHTML('<a href="https://evil.example/">x</a>')).toBe(
+      `<a href="https://evil.example/" ${attrs}>x</a>`,
+    );
+  });
+
+  it('should override an author-supplied target and rel', () => {
+    const sanitized = sanitizeRichTextHTML('<a href="/x" target="_top" rel="opener">x</a>', {
+      ADD_ATTR: ['target'],
+    });
+
+    expect(sanitized).toContain('target="_blank"');
+    expect(sanitized).toContain('rel="noopener noreferrer"');
+    expect(sanitized).not.toContain('_top');
+    expect(sanitized).not.toContain('"opener"');
+  });
+
+  it('should handle image map areas and SVG links', () => {
+    expect(sanitizeRichTextHTML('<map name="m"><area href="https://a.example/"></map>')).toContain(
+      attrs,
+    );
+    expect(
+      sanitizeRichTextHTML('<svg><a xlink:href="https://a.example/"><text>x</text></a></svg>'),
+    ).toContain('target="_blank"');
+  });
+
+  it('should leave a link without an href alone', () => {
+    expect(sanitizeRichTextHTML('<a name="top" target="_top">x</a>')).toBe('<a name="top">x</a>');
+  });
+
+  it('should leave links as written when turned off, without affecting later calls', () => {
+    const html = '<a href="https://a.example/">x</a>';
+
+    expect(sanitizeRichTextHTML(html, {}, { openLinksInNewTab: false })).toBe(html);
+    expect(sanitizeRichTextHTML(html)).toContain(attrs);
+    // No global DOMPurify hook has been added
+    expect(sanitize(html)).toBe(html);
   });
 });

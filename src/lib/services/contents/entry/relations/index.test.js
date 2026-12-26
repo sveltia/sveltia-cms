@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { fieldConfigCacheMap } from '$lib/services/contents/entry/fields';
 import {
-  getEntryRelationValues,
   getReferencingRelationFields,
   getRelationKeyPaths,
   getRelationValues,
@@ -23,14 +22,9 @@ vi.mock('$lib/services/contents/collection/files', () => ({
   getCollectionFile: vi.fn(),
 }));
 
-vi.mock('$lib/services/contents/fields/relation/helpers', () => ({
-  getEntryOptions: vi.fn(() => []),
-}));
-
 const { collectors } = await import('$lib/services/config');
 const { getCollection } = await import('$lib/services/contents/collection');
 const { getCollectionFile } = await import('$lib/services/contents/collection/files');
-const { getEntryOptions } = await import('$lib/services/contents/fields/relation/helpers');
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -260,25 +254,6 @@ describe('getRelationValues()', () => {
         multiple: true,
       }),
     ).toEqual(['travel', 'food']);
-  });
-});
-
-describe('getEntryRelationValues()', () => {
-  test('maps the entry’s options to their stored values', () => {
-    const fieldConfig = { widget: 'relation', name: 'tag', collection: 'tags' };
-    const entry = { id: 'tag-1', slug: 'travel' };
-
-    getEntryOptions.mockReturnValue([
-      { label: 'Travel', value: 'travel' },
-      { label: 'Voyage', value: 'fr/travel' },
-    ]);
-
-    expect(getEntryRelationValues({ fieldConfig, entry, locale: 'en' })).toEqual([
-      'travel',
-      'fr/travel',
-    ]);
-
-    expect(getEntryOptions).toHaveBeenCalledWith({ locale: 'en', fieldConfig, refEntry: entry });
   });
 });
 

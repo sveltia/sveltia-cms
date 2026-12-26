@@ -5,18 +5,21 @@
 -->
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Alert, TruncatedText, VisibilityObserver } from '@sveltia/ui';
+  import { Alert } from '@sveltia/ui';
 
-  import Image from '$lib/components/assets/shared/image.svelte';
-  import FieldEditor from '$lib/components/contents/details/editor/field-editor.svelte';
+  import FieldList from '$lib/components/contents/details/editor/field-list.svelte';
+  import NestedFieldGroupTabs from '$lib/components/contents/details/editor/nested-field-group-tabs.svelte';
+  import ObjectSummary from '$lib/components/contents/details/fields/object/object-summary.svelte';
+  import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
+  import { getFieldEditorContext } from '$lib/services/contents/editor/field-context';
   import { getLocalizedOption } from '$lib/services/contents/i18n/options';
-  import { env } from '$lib/services/user/env.svelte';
   import { sanitizeHelpText } from '$lib/services/utils/string';
 
   /**
    * @import { Snippet } from 'svelte';
    * @import {
    * FieldContext,
+   * FieldGroupInfo,
    * InternalLocaleCode,
    * MediaFieldSource,
    * TypedFieldKeyPath,
@@ -49,6 +52,11 @@
    * @property {VariableFieldType} [typeConfig] Configuration of the value’s variable type, whose
    * help message is shown above the subfields unless the field is read-only.
    * @property {boolean} [readonly] Whether the field is read-only.
+   * @property {FieldGroupInfo[]} [fieldGroups] Field groups of the value, or of its variable type,
+   * shown as tabs.
+   * @property {FieldKeyPath} [groupsKey] Key path of the object or list item, which the selected
+   * group is kept by. Required with `fieldGroups`.
+   * @property {string} [groupsType] Variable type name of the value, if it has one.
    */
 
   /** @type {Props} */
@@ -64,7 +72,14 @@
     summaryId = undefined,
     typeConfig = undefined,
     readonly = false,
+    fieldGroups = undefined,
+    groupsKey = '',
+    groupsType = undefined,
   } = $props();
+
+  // Only needed with field groups, without which the body can be shown with no draft
+  const entryDraft = getEntryDraftContext();
+  const editorContext = getFieldEditorContext();
 
   const hint = $derived(
     readonly || !typeConfig
@@ -79,28 +94,31 @@
   {#if hint}
     <p class="type-hint">{@html sanitizeHelpText(hint)}</p>
   {/if}
-  {#each subFields as subField (subField.name)}
-    <VisibilityObserver>
-      <FieldEditor {...getSubFieldProps(subField)} {locale} fieldConfig={subField} />
-    </VisibilityObserver>
-  {/each}
+  <NestedFieldGroupTabs
+    draft={entryDraft?.current}
+    {locale}
+    fields={subFields}
+    {fieldGroups}
+    {groupsKey}
+    type={groupsType}
+    eager={editorContext.eagerFields}
+  >
+    {#snippet panel(fields)}
+      <FieldList
+        {locale}
+        fields={fields.map((subField) => ({
+          ...getSubFieldProps(subField),
+          fieldConfig: subField,
+        }))}
+      />
+    {/snippet}
+  </NestedFieldGroupTabs>
 {:else}
   <!-- The summary is only worked out while it’s shown, and only if it’s not drawn otherwise -->
   {const summary = $derived(summaryContent ? '' : getSummary())}
   {const thumbnail = $derived(getThumbnail())}
   {#if summaryContent || summary || thumbnail}
-    <div role="none" class="summary" id={summaryId}>
-      {#if thumbnail}
-        <Image asset={thumbnail.asset} src={thumbnail.url} variant="icon" cover />
-      {/if}
-      {#if summaryContent}
-        {@render summaryContent()}
-      {:else}
-        <TruncatedText lines={env.isSmallScreen ? 2 : 1}>
-          {summary}
-        </TruncatedText>
-      {/if}
-    </div>
+    <ObjectSummary {summary} {thumbnail} {summaryContent} id={summaryId} />
   {/if}
 {/if}
 
@@ -121,12 +139,5 @@
     font-size: var(--sui-font-size-sm);
     line-height: var(--sui-line-height-normal);
     color: var(--sui-color-text-tertiary);
-  }
-
-  .summary {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px;
   }
 </style>

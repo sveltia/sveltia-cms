@@ -46,6 +46,7 @@ describe('Backend Process', () => {
         assetFiles: [],
         configFiles: [],
         assetMetadataFiles: [],
+        entryTemplateFiles: [],
         allFiles: [],
         count: 0,
       });
@@ -97,6 +98,28 @@ describe('Backend Process', () => {
       ]);
       expect(result.allFiles).toHaveLength(2);
       expect(vi.mocked(getEntryFoldersByPath)).toHaveBeenCalledTimes(1);
+    });
+
+    test('should list the entry template files, and nothing else in their folder', () => {
+      const files = [
+        { path: '.sveltia/templates/posts/rfc.json', name: 'rfc.json', size: 20, sha: 'hash1' },
+        { path: '.sveltia/templates/posts/image.png', name: 'image.png', size: 10, sha: 'hash2' },
+        { path: '.sveltia/templates/posts/.gitkeep', name: '.gitkeep', size: 0, sha: 'hash3' },
+        { path: '.sveltia/templates/README.md', name: 'README.md', size: 2, sha: 'hash4' },
+      ];
+
+      // Even if an entry or asset folder at the repository root would take them
+      vi.mocked(getEntryFoldersByPath).mockReturnValue([/** @type {EntryFolderInfo} */ ({})]);
+      vi.mocked(getAssetFoldersByPath).mockReturnValue([
+        createMockAssetFolder({ collectionName: undefined, internalPath: '', publicPath: '/' }),
+      ]);
+
+      const result = createFileList(files);
+
+      expect(result.entryTemplateFiles).toEqual([{ ...files[0], type: 'entryTemplate' }]);
+      expect(result.allFiles).toEqual(result.entryTemplateFiles);
+      expect(result.count).toBe(1);
+      expect(vi.mocked(getEntryFoldersByPath)).not.toHaveBeenCalled();
     });
 
     test('should include Git config files', () => {
@@ -372,10 +395,12 @@ describe('Backend Process', () => {
         assetFiles: [{}, {}],
         configFiles: [{}],
         assetMetadataFiles: [{}, {}, {}, {}],
+        entryTemplateFiles: [{}, {}, {}, {}, {}],
       };
 
       expect(describeFileList(fileList)).toBe(
-        '3 entry files, 2 asset files, 1 config files, 4 asset metadata files',
+        '3 entry files, 2 asset files, 1 config files, 4 asset metadata files, ' +
+          '5 entry template files',
       );
     });
   });

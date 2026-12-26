@@ -65,6 +65,66 @@ export const getEntryPaths = (entry, { includePrevious = false } = {}) => [
 ];
 
 /**
+ * List the paths an unpublished entry occupied before its pull request renamed it. Those of a pull
+ * request read from the Git service cover every file of the collection it moves or deletes, e.g.
+ * the entries under a nested one, so the paths moved to another entry’s file are left out. An entry
+ * being deleted while still at its published paths has none, as those are of everything deleted;
+ * one renamed before being deleted keeps the paths it was published at.
+ * @param {Entry | UnpublishedEntry} entry Entry.
+ * @returns {string[]} Paths.
+ */
+export const getOwnPreviousPaths = (entry) => {
+  if (!isUnpublishedEntry(entry)) {
+    return [];
+  }
+
+  const {
+    status,
+    previousPaths = [],
+    pullRequest,
+  } = /** @type {UnpublishedEntry} */ (entry).workflow;
+
+  const paths = getEntryPaths(entry);
+
+  if (status === 'pending_deletion' && paths.every((path) => previousPaths.includes(path))) {
+    return [];
+  }
+
+  const movedElsewhere = new Set(
+    (pullRequest?.files ?? []).flatMap(({ path, previousPath }) =>
+      previousPath && !paths.includes(path) ? [previousPath] : [],
+    ),
+  );
+
+  return previousPaths.filter((path) => !movedElsewhere.has(path));
+};
+
+/**
+ * List the paths of the published files of an unpublished entry whose pull request has renamed or
+ * removed some of them: the previous paths, along with the current ones it hasn’t renamed, e.g.
+ * those of the other locales when one localized slug is edited.
+ * @param {Entry | UnpublishedEntry} entry Entry.
+ * @returns {string[]} Paths, or an empty list if the entry has no previous paths.
+ */
+export const getPublishedPaths = (entry) => {
+  const previousPaths = getOwnPreviousPaths(entry);
+
+  if (!previousPaths.length) {
+    return [];
+  }
+
+  const { pullRequest } = /** @type {UnpublishedEntry} */ (entry).workflow;
+
+  const renamed = new Set(
+    (pullRequest?.files ?? []).flatMap(({ path, previousPath }) => (previousPath ? [path] : [])),
+  );
+
+  return [
+    ...new Set([...previousPaths, ...getEntryPaths(entry).filter((path) => !renamed.has(path))]),
+  ];
+};
+
+/**
  * Get the folder an entry file is stored in, relative to the collection folder, which is what the
  * `{{dirname}}` template tag stands for. The locale folder added by the `multiple_folders` and
  * `multiple_root_folders` i18n structures, or by the `{{locale}}` placeholder in the `folder`

@@ -119,6 +119,13 @@ describe('adaptBackup()', () => {
     ).not.toHaveProperty('currentPath');
   });
 
+  test('keeps whether the folder was picked along with the path', () => {
+    const backup = createBackup({ currentPath: 'guides', pathPicked: true });
+
+    expect(adaptBackup({ backup, draft: createDraft() })).not.toHaveProperty('pathPicked');
+    expect(adaptBackup({ backup, draft: createDraft({ originalPath: '' }) }).pathPicked).toBe(true);
+  });
+
   test('keeps the base entry only if it’s stored at the same path', () => {
     const baseEntry = { locales: { en: { path: 'posts/a.md' } } };
 

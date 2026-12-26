@@ -41,6 +41,7 @@ vi.mock('$lib/services/backends/git/gitlab/files', () => ({
 }));
 vi.mock('$lib/services/backends/git/gitlab/repository', () => ({
   repository: {},
+  fetchDefaultBranchName: vi.fn(),
   fetchLastCommit: vi.fn(),
   getBaseURLs: vi.fn(),
   parseProjectPath: vi.fn((path) => {
@@ -95,6 +96,31 @@ describe('GitLab backend service', () => {
   });
 
   describe('init', () => {
+    test('works on the branch the URL asks for when allowed', () => {
+      vi.stubGlobal('location', { search: '?branch=staging' });
+      cmsConfig.current = /** @type {any} */ ({
+        backend: { name: 'gitlab', repo: 'owner/repo', branch: 'main', other_branches: true },
+      });
+
+      init();
+
+      expect(repository.branch).toBe('staging');
+      expect(graphqlVars.branch).toBe('staging');
+      vi.unstubAllGlobals();
+    });
+
+    test('ignores a branch the URL asks for when not allowed', () => {
+      vi.stubGlobal('location', { search: '?branch=staging' });
+      cmsConfig.current = /** @type {any} */ ({
+        backend: { name: 'gitlab', repo: 'owner/repo', branch: 'main' },
+      });
+
+      init();
+
+      expect(repository.branch).toBe('main');
+      vi.unstubAllGlobals();
+    });
+
     test('initializes GitLab backend with default configuration', () => {
       const mockConfig = {
         backend: {
@@ -374,6 +400,8 @@ describe('GitLab backend service', () => {
         fetchFilesAtCommit,
         triggerDeployment: expect.any(Function),
         fetchBranchHeadSHA: expect.any(Function),
+        fetchBranches: expect.any(Function),
+        fetchDefaultBranchName: expect.any(Function),
         fetchDeployments: expect.any(Function),
         workflow: expect.any(Object),
       });

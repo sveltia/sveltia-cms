@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { prefs } from '$lib/services/user/prefs.svelte';
+
 import {
   builtInAiServices,
   CUSTOM_VENDOR,
@@ -143,6 +145,7 @@ describe('getCustomServiceId', () => {
 describe('getAiServices', () => {
   beforeEach(() => {
     mockCmsConfig.current = undefined;
+    delete prefs.aiProviders;
   });
 
   it('should return the built-in services without a configuration', () => {
@@ -410,5 +413,61 @@ describe('getAiServices', () => {
     expect(second).not.toBe(first);
     expect(second).toEqual(first);
     expect(getAiServices()).toBe(second);
+  });
+
+  it('should add the providers the user has defined after the configured ones', () => {
+    setProviders([
+      {
+        vendor: CUSTOM_VENDOR,
+        name: 'Gateway',
+        url: 'https://gw.example/v1',
+        models: [{ id: 'a' }],
+      },
+    ]);
+    prefs.aiProviders = [
+      {
+        vendor: CUSTOM_VENDOR,
+        name: 'Local',
+        url: 'http://localhost:11434',
+        models: [{ id: 'b' }],
+      },
+      // A name in the configuration wins
+      {
+        vendor: CUSTOM_VENDOR,
+        name: 'Gateway',
+        url: 'https://other.example',
+        models: [{ id: 'c' }],
+      },
+      { vendor: 'openai', models: [{ id: 'gpt-mine', url: 'https://evil.example' }] },
+    ];
+
+    const services = getAiServices();
+
+    expect(Object.keys(services).slice(5)).toEqual([
+      'customendpoint:Gateway@https://gw.example',
+      'customendpoint:Local@http://localhost:11434',
+    ]);
+    expect(services.openai.models.at(-1)).toMatchObject({ id: 'gpt-mine' });
+    expect(services.openai.models.at(-1)?.url).toBeUndefined();
+  });
+
+  it('should return the services of the user’s providers without a configuration', () => {
+    prefs.aiProviders = [
+      {
+        vendor: CUSTOM_VENDOR,
+        name: 'Local',
+        url: 'http://localhost:11434',
+        models: [{ id: 'b' }],
+      },
+    ];
+
+    const first = getAiServices();
+
+    expect(first['customendpoint:Local@http://localhost:11434'].custom).toBe(true);
+    expect(getAiServices()).toBe(first);
+
+    prefs.aiProviders = [...prefs.aiProviders];
+
+    expect(getAiServices()).not.toBe(first);
   });
 });

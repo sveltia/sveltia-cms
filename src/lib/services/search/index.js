@@ -14,6 +14,15 @@ import { createRawState } from '$lib/services/utils/state.svelte';
  */
 
 /**
+ * Where a search has started from.
+ * @typedef {object} SearchOrigin
+ * @property {string} [path] Path of the page, e.g. an asset folder or a collection, to go back to
+ * once the search terms are cleared. `undefined` if unknown.
+ * @property {SearchScope} scope Collection or asset folder, whose results are listed first. Empty
+ * if there is none. See `$lib/services/search/groups`.
+ */
+
+/**
  * What is being searched, or `null` while the search page is not shown.
  * @type {{ current: 'contents' | 'assets' | null }}
  */
@@ -29,3 +38,17 @@ export const searchTerms = createRawState('');
  * @type {{ current: SearchScope }}
  */
 export const searchScope = createRawState({});
+
+/**
+ * Where the current search has started from. Only kept in memory, so it’s unknown if the search
+ * results page has been opened directly, e.g. by reloading it.
+ * @type {{ current: SearchOrigin }}
+ */
+export const searchOrigin = createRawState({ scope: {} });
+
+/**
+ * Forget where the current search has started from.
+ */
+export const resetSearchOrigin = () => {
+  searchOrigin.current = { scope: {} };
+};

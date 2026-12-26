@@ -1,9 +1,10 @@
 import { getImmutable } from '$lib/services/api/immutable';
-import { getMetaDataPath } from '$lib/services/api/preview-data';
+import { getMetaDataPath } from '$lib/services/api/preview-references';
 import { isReactComponent } from '$lib/services/api/react';
 import { customFieldTypeRegistry } from '$lib/services/api/registries';
 import { getFieldConfigMap } from '$lib/services/contents/fields/custom/field-config';
 import { getPreviewData } from '$lib/services/contents/fields/custom/helpers';
+import { getPublicLocale } from '$lib/services/contents/i18n/public-locale';
 
 /**
  * @import { MapOf } from 'immutable';
@@ -39,6 +40,8 @@ export const getCustomFieldSummary = (fieldConfig) => {
  * @param {any} args.currentValue Current field value.
  * @param {EntryDraft | null | undefined} args.draft Draft entry state.
  * @param {any} args.preview Preview component.
+ * @param {(value: any) => void} [args.onChange] Change handler. Left out for a summary component,
+ * which is read-only.
  * @returns {CustomFieldPreviewProps | undefined} Props object or `undefined` if prerequisites are
  * not met.
  */
@@ -49,6 +52,7 @@ export const buildPreviewProps = ({
   currentValue,
   draft,
   preview,
+  onChange,
 }) => {
   if (!isReactComponent(preview) || !draft) {
     return undefined;
@@ -66,5 +70,7 @@ export const buildPreviewProps = ({
     getAsset,
     entry: entryMap,
     fieldsMetaData,
+    locale: getPublicLocale(locale),
+    ...(onChange ? { onChange } : {}),
   };
 };

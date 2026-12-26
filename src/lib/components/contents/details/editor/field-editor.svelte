@@ -1,6 +1,7 @@
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Alert, Menu, MenuButton, Spacer } from '@sveltia/ui';
+  import { Alert, Button, Menu, MenuButton, Spacer } from '@sveltia/ui';
+  import { tick } from 'svelte';
 
   import ErrorBoundary from '$lib/components/common/error-boundary.svelte';
   import RequiredMark from '$lib/components/common/required-mark.svelte';
@@ -13,6 +14,7 @@
   import { CustomEditor, getEditor } from '$lib/components/contents/details/fields';
   import { customFieldTypeRegistry } from '$lib/services/api/registries';
   import { isDraftReadonly } from '$lib/services/config/readonly';
+  import { isDraftFieldHidden } from '$lib/services/contents/draft/conditions';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { deferDraftWrite } from '$lib/services/contents/draft/update/deferred';
   import { canResetField, resetField } from '$lib/services/contents/draft/update/reset';
@@ -30,6 +32,10 @@
     getFieldInputLabels,
     TRANSLATABLE_FIELD_TYPES,
   } from '$lib/services/contents/editor/field-flags';
+  import {
+    focusAddFieldButton,
+    focusFieldControl,
+  } from '$lib/services/contents/editor/field-focus';
   import { getFieldLocaleAccess } from '$lib/services/contents/editor/locale';
   import { createResetMenuState } from '$lib/services/contents/editor/reset-menu.svelte';
   import {
@@ -38,9 +44,12 @@
     isFieldMultiple,
     isFieldRequired,
   } from '$lib/services/contents/entry/fields';
+  import { hasCondition } from '$lib/services/contents/fields/condition-shape';
   import { isAutoNowField } from '$lib/services/contents/fields/date-time/auto-now';
   import { isAutoIncrementField } from '$lib/services/contents/fields/number/auto-increment';
+  import { isFieldCollapsed } from '$lib/services/contents/fields/on-demand';
   import { getSeoPlaceholder } from '$lib/services/contents/fields/seo/fallback';
+  import { isFieldUnset, isFieldUnsettable } from '$lib/services/contents/fields/unset';
   import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
   import { getFieldLabel, getLocalizedOption } from '$lib/services/contents/i18n/options';
   import { createRawState } from '$lib/services/utils/state.svelte';
@@ -57,6 +66,7 @@
    * InternalLocaleCode,
    * TypedFieldKeyPath,
    * } from '$lib/types/private';
+   * @import { FieldResetAction } from '$lib/services/contents/draft/update/reset';
    * @import { CustomField, Field, FieldKeyPath } from '$lib/types/public';
    */
 
@@ -75,6 +85,8 @@
    * the hint or the validation message, to be placed within a line of text, as an editor component
    * in the `inline` mode does. A Select or Relation field then always shows a dropdown list, as
    * radio buttons wouldn’t fit.
+   * @property {boolean} [hasAddFieldMenu] Whether the field list this field is in ends with the Add
+   * Field button, so a field with the `on_demand` option can be hidden while it has no value.
    */
 
   const entryDraft = getEntryDraftContext();
@@ -89,6 +101,7 @@
     componentName,
     valueStoreKey = parent.valueStoreKey ?? 'currentValues',
     inline = false,
+    hasAddFieldMenu = false,
   } = $props();
 
   const fieldId = $props.id();
@@ -156,6 +169,14 @@
       valueMap,
       inEditorComponent,
     }),
+  );
+  // A field hidden by its `condition` option is not rendered. The fields holding it hide their
+  // subfields themselves. A rich text editor component’s fields don’t support the option yet. Only
+  // the fields the condition reads are depended on, and only for a field that has one
+  const conditionHidden = $derived(
+    !inEditorComponent &&
+      hasCondition(fieldConfig) &&
+      isDraftFieldHidden({ draft: entryDraft.current, locale, keyPath, reactive: true }),
   );
   const canCopy = $derived(!inEditorComponent && canTranslate && otherLocales.length);
   const canRevert = $derived(!inEditorComponent && !isDuplicated);
@@ -236,6 +257,13 @@
       extraHint,
       valueStoreKey,
       /**
+       * Get whether the field editors below are rendered right away.
+       * @returns {boolean | undefined} Result.
+       */
+      get eagerFields() {
+        return parent.eagerFields;
+      },
+      /**
        * Get whether the subfields can’t be edited because this field can’t be.
        * @returns {boolean} Result.
        */
@@ -245,6 +273,18 @@
     }),
   );
 
+  // With the `unset_optional_fields` output option, an optional field can be left unset
+  const unsettable = $derived(
+    !inEditorComponent && isFieldUnsettable({ fieldConfig, keyPath, locale }),
+  );
+  // An Object field has a button of its own to add it
+  const unset = $derived(unsettable && fieldType !== 'object' && isFieldUnset(valueMap, keyPath));
+  // A field with the `on_demand` option is hidden while unset, and added with the Add Field button
+  const collapsed = $derived(
+    hasAddFieldMenu &&
+      !inEditorComponent &&
+      isFieldCollapsed({ draft: entryDraft.current, fieldConfig, keyPath, locale, valueMap }),
+  );
   // A field can be restored to its default value or cleared, unless it can’t be edited or its keys
   // follow the default locale, as with a KeyValue field using the `duplicate_keys` i18n strategy
   const canReset = $derived(!inEditorComponent && !readonly && !areKeysDuplicated);
@@ -255,10 +295,52 @@
     const args = { draft, valueMap, fieldConfig, keyPath, locale };
 
     return {
-      restore: canResetField({ ...args, restore: true }),
+      restore: canResetField({ ...args, action: 'restore' }),
       clear: canResetField(args),
+      ...(unsettable ? { unset: canResetField({ ...args, action: 'unset' }) } : {}),
     };
   });
+
+  /** @type {HTMLElement | undefined} */
+  let fieldWrapper = $state();
+
+  /**
+   * Give a field left unset a value, then move the focus to its input, as the button just pressed
+   * is gone.
+   */
+  const setUnsetValue = async () => {
+    const draft = /** @type {EntryDraft} */ (entryDraft.current);
+
+    resetField({ draft, fieldConfig, keyPath, locale, action: 'set' });
+    await tick();
+    // The wrapper stays while the field does, and the button just pressed was in it
+    focusFieldControl(fieldWrapper);
+  };
+
+  /**
+   * Take an action chosen from the field’s menu. A field with the `on_demand` option can be hidden
+   * by it, which takes away the focused menu button, so move the focus to the Add Field button
+   * then.
+   * @param {'revert' | FieldResetAction} action Action.
+   */
+  const resetFieldValue = async (action) => {
+    const draft = /** @type {EntryDraft} */ (entryDraft.current);
+    // Look up the field list before the field may be gone
+    const container = fieldWrapper?.closest('.field')?.parentElement;
+
+    if (action === 'revert') {
+      revertChanges({ draft, locale, keyPath });
+    } else {
+      resetField({ draft, fieldConfig, keyPath, locale, action });
+    }
+
+    await tick();
+
+    if (collapsed && container) {
+      await focusAddFieldButton(container);
+    }
+  };
+
   const invalid = $derived(validity?.valid === false);
   const editorFieldConfig = $derived(getEditorFieldConfig({ fieldConfig, inline }));
   const editorProps = $derived({
@@ -313,7 +395,7 @@
       />
     </ErrorBoundary>
   </span>
-{:else if entryDraft.current && canEdit && fieldType !== 'hidden'}
+{:else if entryDraft.current && canEdit && !(conditionHidden || collapsed || fieldType === 'hidden')}
   <FieldEditorGroup
     aria-label={_('x_field', { values: { field: fieldLabel } })}
     data-field-type={fieldType}
@@ -365,21 +447,7 @@
                   revert: !isRevertDisabled,
                   ...(canReset ? resetMenu.availability : {}),
                 }}
-                onSelect={(action) => {
-                  const draft = /** @type {EntryDraft} */ (entryDraft.current);
-
-                  if (action === 'revert') {
-                    revertChanges({ draft, locale, keyPath });
-                  } else {
-                    resetField({
-                      draft,
-                      fieldConfig,
-                      keyPath,
-                      locale,
-                      restore: action === 'restore',
-                    });
-                  }
-                }}
+                onSelect={resetFieldValue}
               />
             </Menu>
           {/snippet}
@@ -391,9 +459,25 @@
         {entryDraft.current?.validationMessages[locale][keyPath]?.join(' ')}
       </ValidationError>
     {/if}
-    <div role="none" class={['field-wrapper', { 'has-extra-labels': hasExtraLabels }]}>
+    <div
+      bind:this={fieldWrapper}
+      role="none"
+      class={['field-wrapper', { 'has-extra-labels': hasExtraLabels }]}
+    >
       <ErrorBoundary>
-        {#if customFieldType}
+        {#if unset}
+          <div role="none" class="unset">
+            <span>{_('not_set')}</span>
+            {#if canReset}
+              <Button
+                variant="tertiary"
+                size="small"
+                label={_('set_value')}
+                onclick={() => setUnsetValue()}
+              />
+            {/if}
+          </div>
+        {:else if customFieldType}
           {@render beforeInput()}
           <CustomEditor
             {...{ ...editorProps, fieldConfig: /** @type {CustomField} */ (fieldConfig) }}
@@ -423,7 +507,9 @@
         {#if hint}
           <p class="hint">{@html sanitizeHelpText(hint)}</p>
         {/if}
-        <ExtraHint {fieldConfig} {locale} {currentValue} placeholder={fallbackPlaceholder} />
+        {#if !unset}
+          <ExtraHint {fieldConfig} {locale} {currentValue} placeholder={fallbackPlaceholder} />
+        {/if}
       </div>
     {/if}
   </FieldEditorGroup>
@@ -499,6 +585,13 @@
         pointer-events: auto;
       }
     }
+  }
+
+  .unset {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    color: var(--sui-color-text-tertiary);
   }
 
   .before-input,

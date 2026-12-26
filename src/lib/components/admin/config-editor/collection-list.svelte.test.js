@@ -86,6 +86,17 @@ describe('CollectionList', () => {
     expect(page.getByRole('heading').elements()).toHaveLength(0);
   });
 
+  test('drops the selection along with the list it’s in', async () => {
+    const { config } = await renderList();
+
+    await listbox.getByRole('option', { name: 'about' }).click();
+    await expect.element(page.getByRole('heading', { name: 'about' })).toBeVisible();
+
+    delete config.singletons;
+    await expect.element(page.getByRole('heading', { name: 'about' })).not.toBeInTheDocument();
+    await expect.element(deleteButton).toBeDisabled();
+  });
+
   test('shows the settings of the selected collection, which can be edited', async () => {
     const { config } = await renderList();
 

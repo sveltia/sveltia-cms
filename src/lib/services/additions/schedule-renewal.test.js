@@ -53,7 +53,7 @@ describe('renewEntrySchedule', () => {
         });
       }
 
-      return { schedule: createSchedule({ head_sha: options?.body.head_sha }) };
+      return { schedule: createSchedule({ head_sha: options?.body?.head_sha }) };
     });
 
     // The second save comes while the service is still handling the renewal of the first

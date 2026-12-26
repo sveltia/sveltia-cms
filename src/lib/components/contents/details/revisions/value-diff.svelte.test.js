@@ -39,7 +39,7 @@ const getSegments = (line) => [...line.children].map((el) => [el.tagName, el.tex
 
 describe('ValueDiff', () => {
   test('shows the split diff in a region named after the value', async () => {
-    await render(ValueDiff, { label: 'Title', rows, lang: 'fr' });
+    await render(ValueDiff, { label: 'Title', rows, locale: 'fr' });
 
     const region = page.getByRole('region', { name: 'Title' });
 
@@ -97,6 +97,15 @@ describe('ValueDiff', () => {
     expect(getBackground(firstRight.querySelector('ins'))).not.toBe(transparent);
     expect(getBackground(third.querySelector('ins'))).toBe(transparent);
     expect(getBackground(third.querySelector('.line.added'))).not.toBe(transparent);
+  });
+
+  test.each(['_default', 'en_US'])('has no language for the locale `%s`', async (locale) => {
+    await render(ValueDiff, { label: 'Title', rows, locale });
+
+    const region = page.getByRole('region', { name: 'Title' });
+
+    await expect.element(region).toBeVisible();
+    expect(region.element().querySelector('.rows')).not.toHaveAttribute('lang');
   });
 
   test('has no language without one', async () => {

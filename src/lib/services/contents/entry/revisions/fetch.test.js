@@ -61,24 +61,24 @@ beforeEach(() => {
 });
 
 describe('getCandidatePathSets()', () => {
-  test('lists the current paths, then the earlier ones', () => {
+  test('lists the current paths and the earlier ones', () => {
     vi.mocked(getEarlierEntryPaths).mockReturnValue([
       { subPath: 'hi', paths: ['content/posts/hi.en.md', 'content/posts/hi.fr.md'] },
       { subPath: 'hey', paths: ['content/posts/hey.en.md'] },
     ]);
 
-    expect(getCandidatePathSets({ entry, collection, fields })).toEqual([
-      ['content/posts/hello.en.md', 'content/posts/hello.fr.md'],
-      ['content/posts/hi.en.md', 'content/posts/hi.fr.md'],
-      ['content/posts/hey.en.md'],
-    ]);
+    expect(getCandidatePathSets({ entry, collection, fields })).toEqual({
+      own: [['content/posts/hello.en.md', 'content/posts/hello.fr.md']],
+      earlier: [['content/posts/hi.en.md', 'content/posts/hi.fr.md'], ['content/posts/hey.en.md']],
+    });
     expect(getEarlierEntryPaths).toHaveBeenCalledWith({ collection, fields, entry });
   });
 
   test('lists only the current paths if the entry hasn’t been renamed', () => {
-    expect(getCandidatePathSets({ entry, collection })).toEqual([
-      ['content/posts/hello.en.md', 'content/posts/hello.fr.md'],
-    ]);
+    expect(getCandidatePathSets({ entry, collection })).toEqual({
+      own: [['content/posts/hello.en.md', 'content/posts/hello.fr.md']],
+      earlier: [],
+    });
   });
 });
 
@@ -189,6 +189,64 @@ describe('fetchRevision()', () => {
     });
     expect(revision.deleted).toBe(false);
     expect(revision.unparsable).toBe(false);
+  });
+
+  test('looks for the published files of a renamed draft, on the branch of a draft commit', async () => {
+    const renamed = { ...entry, workflow: { previousPaths: ['content/posts/old.en.md'] } };
+    const fetchFilesAtCommit = serveFiles({ 'content/posts/old.en.md': 'en' });
+
+    const revision = await fetchRevision({
+      entry: renamed,
+      collection,
+      fields,
+      sha: 'abc',
+      branch: 'cms/posts/old',
+    });
+
+    expect(fetchFilesAtCommit).toHaveBeenCalledWith(
+      'abc',
+      [...Object.values(entry.locales).map(({ path }) => path), 'content/posts/old.en.md'],
+      { branch: 'cms/posts/old' },
+    );
+    expect(revision.files).toEqual({ 'content/posts/old.en.md': 'en' });
+  });
+
+  test('takes the previous paths of a draft that renamed only some of its files', async () => {
+    const renamed = {
+      ...entry,
+      workflow: { previousPaths: ['content/posts/old.en.md', 'content/posts/hello.fr.md'] },
+    };
+
+    serveFiles({ 'content/posts/old.en.md': 'en', 'content/posts/hello.fr.md': 'fr' });
+
+    const revision = await fetchRevision({ entry: renamed, collection, fields, sha: 'abc' });
+
+    expect(revision.files).toEqual({
+      'content/posts/old.en.md': 'en',
+      'content/posts/hello.fr.md': 'fr',
+    });
+  });
+
+  test('keeps the other locales’ files of a draft that renamed one of them', async () => {
+    const renamed = {
+      ...entry,
+      locales: { ...entry.locales, en: { path: 'content/posts/new.en.md' } },
+      workflow: {
+        previousPaths: ['content/posts/hello.en.md'],
+        pullRequest: {
+          files: [{ path: 'content/posts/new.en.md', previousPath: 'content/posts/hello.en.md' }],
+        },
+      },
+    };
+
+    serveFiles({ 'content/posts/hello.en.md': 'en', 'content/posts/hello.fr.md': 'fr' });
+
+    const revision = await fetchRevision({ entry: renamed, collection, fields, sha: 'abc' });
+
+    expect(revision.files).toEqual({
+      'content/posts/hello.en.md': 'en',
+      'content/posts/hello.fr.md': 'fr',
+    });
   });
 
   test('takes the current folder for a path in none of the collection’s folders', async () => {

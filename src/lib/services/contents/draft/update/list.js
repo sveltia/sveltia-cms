@@ -3,6 +3,11 @@ import { forEachTargetLocale } from '$lib/services/contents/draft/update/locale'
 import { isKeyPathWithin } from '$lib/services/contents/entry/key-paths';
 import { getSubtree } from '$lib/services/contents/entry/subtree';
 import { getLocalizedRelationValue } from '$lib/services/contents/fields/relation/helpers/locale';
+import {
+  isFieldUnset,
+  isUnsetOptionEnabled,
+  keepEmptyObject,
+} from '$lib/services/contents/fields/unset';
 import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
 import { flattenKeys } from '$lib/services/utils/object';
 
@@ -11,10 +16,16 @@ import { flattenKeys } from '$lib/services/utils/object';
  * DraftValueStoreKey,
  * EntryDraft,
  * ExpanderStateList,
+ * FieldGroupSelectionMap,
  * InternalLocaleCode,
  * } from '$lib/types/private';
  * @import { Field, FieldKeyPath } from '$lib/types/public';
  */
+
+/**
+ * Regular expression matching the key path of a list item’s ID, capturing the item’s key path.
+ */
+const ITEM_ID_KEY_PATH_REGEX = /^(.+\.\d+)\.__sc_item_id$/;
 
 /**
  * Update a flatten object with new properties by adding, updating and deleting properties.
@@ -36,6 +47,27 @@ export const updateObject = (obj, newProps) => {
 };
 
 /**
+ * Give each list item with nothing set, which only holds internal properties like `__sc_item_id`,
+ * an empty object. Those properties are left out on save, so the item would otherwise disappear.
+ * This is only needed with the `unset_optional_fields` output option.
+ * @param {Record<string, any>} flatValues Flattened list, modified in place.
+ * @returns {Record<string, any>} The same object.
+ */
+export const keepEmptyItems = (flatValues) => {
+  if (isUnsetOptionEnabled()) {
+    Object.keys(flatValues).forEach((key) => {
+      const [, itemKeyPath] = key.match(ITEM_ID_KEY_PATH_REGEX) ?? [];
+
+      if (itemKeyPath) {
+        keepEmptyObject(flatValues, itemKeyPath);
+      }
+    });
+  }
+
+  return flatValues;
+};
+
+/**
  * Traverse the given object by decoding dot-notated key path.
  *
  * The object is a draft’s live content, not a snapshot of it, and the caller writes the manipulated
@@ -52,47 +84,82 @@ export const getItemList = (obj, keyPath) => [
 ];
 
 /**
+ * Renumber the keys of a flattened map that belong to a list’s items, so the values follow the
+ * items once the list has been manipulated. Those of the removed items are left out, and any other
+ * key stays as it is.
+ * @template T
+ * @param {Record<string, T>} map Map keyed by key path, e.g. the expander states.
+ * @param {FieldKeyPath} keyPath Dot-notated field name of the list.
+ * @param {ExpanderStateList} expanderStateList Manipulated list.
+ * @param {RegExp} itemKeyRegex Regular expression matching what follows the key path of the list
+ * and a dot in the keys to be renumbered, capturing the item index and the rest.
+ * @returns {Record<string, T>} New map.
+ */
+const moveItemKeys = (map, keyPath, expanderStateList, itemKeyRegex) => {
+  const prefix = `${keyPath}.`;
+  /** @type {Record<string, T>} */
+  const newMap = {};
+  /** @type {Map<number, [suffix: string, value: T][]>} */
+  const itemEntries = new Map();
+
+  Object.entries(map).forEach(([key, value]) => {
+    const [, index, suffix] = key.startsWith(prefix)
+      ? (key.slice(prefix.length).match(itemKeyRegex) ?? [])
+      : [];
+
+    if (index === undefined) {
+      newMap[key] = value;
+    } else {
+      itemEntries.set(Number(index), [...(itemEntries.get(Number(index)) ?? []), [suffix, value]]);
+    }
+  });
+
+  expanderStateList.forEach((item, index) => {
+    if (typeof item === 'number') {
+      itemEntries.get(item)?.forEach(([suffix, value]) => {
+        newMap[`${prefix}${index}${suffix}`] = value;
+      });
+    }
+  });
+
+  return newMap;
+};
+
+/**
  * Move the expander states of a list’s items to follow the items once the list has been
  * manipulated. The states are flattened, so an item’s own state, e.g. `authors.1`, comes with the
  * states of the objects and lists nested in it, e.g. `authors.1.details#` or `authors.1.books.0`,
- * which all have to be renumbered along with the item.
+ * which all have to be renumbered along with the item. The list’s own state, e.g. `authors#`, stays
+ * as it is, as do the states of other fields.
  * @param {Record<string, boolean>} states Flattened expander states.
  * @param {FieldKeyPath} keyPath Dot-notated field name of the list.
  * @param {ExpanderStateList} expanderStateList Manipulated list.
  * @returns {Record<string, boolean>} New expander states.
  */
 export const moveListExpanderStates = (states, keyPath, expanderStateList) => {
-  const prefix = `${keyPath}.`;
-  /** @type {Record<string, boolean>} */
-  const newStates = {};
-  /** @type {Map<number, [suffix: string, state: boolean][]>} */
-  const itemStates = new Map();
-
-  Object.entries(states).forEach(([key, state]) => {
-    // The list’s own state, e.g. `authors#`, stays as it is, as do the states of other fields
-    const [, index, suffix] = key.startsWith(prefix)
-      ? (key.slice(prefix.length).match(/^(\d+)($|[.#].*)/) ?? [])
-      : [];
-
-    if (index === undefined) {
-      newStates[key] = state;
-    } else {
-      itemStates.set(Number(index), [...(itemStates.get(Number(index)) ?? []), [suffix, state]]);
-    }
-  });
+  const newStates = moveItemKeys(states, keyPath, expanderStateList, /^(\d+)($|[.#].*)/);
 
   expanderStateList.forEach((item, index) => {
-    if (typeof item === 'number') {
-      itemStates.get(item)?.forEach(([suffix, state]) => {
-        newStates[`${prefix}${index}${suffix}`] = state;
-      });
-    } else {
-      newStates[`${prefix}${index}`] = item;
+    if (typeof item === 'boolean') {
+      newStates[`${keyPath}.${index}`] = item;
     }
   });
 
   return newStates;
 };
+
+/**
+ * Move the selected field groups of a list’s items, and of the objects and lists nested in them, to
+ * follow the items once the list has been manipulated, like {@link moveListExpanderStates} does for
+ * the expander states. A new item has no selection. The ones of rich text editor components, whose
+ * key path prefix is kept by the component, stay as they are.
+ * @param {FieldGroupSelectionMap} selections Selected groups.
+ * @param {FieldKeyPath} keyPath Dot-notated field name of the list.
+ * @param {ExpanderStateList} expanderStateList Manipulated list.
+ * @returns {FieldGroupSelectionMap} New selections.
+ */
+export const moveListFieldGroupSelections = (selections, keyPath, expanderStateList) =>
+  moveItemKeys(selections, keyPath, expanderStateList, /^(\d+)($|\.[^:]*$)/);
 
 /**
  * Update the value in a list field.
@@ -124,7 +191,7 @@ export const updateListField = ({
 
   suspendAutoDuplication(() => {
     updateObject(draft[valueStoreKey][locale], {
-      ...flattenKeys(valueList, keyPath),
+      ...keepEmptyItems(flattenKeys(valueList, keyPath)),
       ...valueListRemainder,
     });
 
@@ -133,6 +200,13 @@ export const updateListField = ({
         draft.expanderStates._,
         moveListExpanderStates(draft.expanderStates._, keyPath, expanderStateList),
       );
+
+      if (draft.fieldGroupSelections) {
+        updateObject(
+          draft.fieldGroupSelections,
+          moveListFieldGroupSelections(draft.fieldGroupSelections, keyPath, expanderStateList),
+        );
+      }
     }
   });
 };
@@ -347,5 +421,11 @@ export const removeMultiValueItem = ({
       delete values[currentKey];
       break;
     }
+  }
+
+  // With the `unset_optional_fields` output option, a field without any key is left out of the
+  // file, so keep the list emptied here
+  if (isUnsetOptionEnabled() && isFieldUnset(values, keyPath)) {
+    values[keyPath] = [];
   }
 };

@@ -1090,3 +1090,111 @@ describe('FieldEditor (fallback placeholder in a List item)', () => {
     await expect.element(page.getByRole('textbox')).not.toHaveAttribute('placeholder');
   });
 });
+
+describe('FieldEditor with the unset_optional_fields option', () => {
+  /** @type {Field} */
+  const fieldConfig = { name: 'subtitle', widget: 'string', label: 'Subtitle', required: false };
+
+  beforeAll(async () => {
+    await initTestConfig({ output: { unset_optional_fields: true } });
+  });
+
+  test('shows an unset field as such, and gives it a value or removes it', async () => {
+    const { draft } = await renderEditor({ fieldConfig });
+    const group = page.getByRole('group', { name: /“.Subtitle.” Field/ });
+
+    await expect.element(group.getByText('Not set')).toBeVisible();
+    await expect.element(group.getByRole('textbox')).not.toBeInTheDocument();
+
+    await group.getByRole('button', { name: 'Set Value' }).click();
+
+    await expect.element(group.getByRole('textbox')).toHaveValue('');
+    // The keyboard doesn’t lose its place along with the button
+    await expect.element(group.getByRole('textbox')).toHaveFocus();
+    expect(draft.currentValues.en.subtitle).toBe('');
+
+    await group.getByRole('button', { name: 'Show Field Options' }).click();
+    await page.getByRole('menuitem', { name: 'Unset' }).click();
+
+    await expect.element(group.getByText('Not set')).toBeVisible();
+    expect(draft.currentValues.en).not.toHaveProperty('subtitle');
+  });
+
+  test('hides an unset on_demand field only where it can be added', async () => {
+    const onDemand = /** @type {Field} */ ({ ...fieldConfig, on_demand: true });
+
+    // Without the Add Field button, the field is shown like any other
+    await renderEditor({ fieldConfig: onDemand });
+    await expect.element(page.getByText('Not set')).toBeVisible();
+
+    const draft = createMockDraft({
+      fields: [onDemand],
+      i18n: { i18nEnabled: false, defaultLocale: 'en', allLocales: ['en'] },
+      values: { en: {} },
+    });
+
+    const { container } = await renderWithDraft(FieldEditor, {
+      draft,
+      props: {
+        locale: 'en',
+        keyPath: 'subtitle',
+        typedKeyPath: 'subtitle',
+        fieldConfig: onDemand,
+        hasAddFieldMenu: true,
+      },
+    });
+
+    expect(container.querySelector('.field')).toBeNull();
+
+    draft.currentValues.en.subtitle = 'Hello';
+    await expect.poll(() => container.querySelector('input')?.value).toBe('Hello');
+
+    delete draft.currentValues.en.subtitle;
+    await expect.poll(() => container.querySelector('.field')).toBeNull();
+
+    // A field with an error is never out of sight
+    draft.validities.en.subtitle = /** @type {any} */ ({ valid: false });
+    await expect.poll(() => container.querySelector('.field')).not.toBeNull();
+  });
+
+  test('doesn’t offer to give a read-only field a value', async () => {
+    await renderEditor({ fieldConfig: { ...fieldConfig, readonly: true } });
+
+    const group = page.getByRole('group', { name: /“.Subtitle.” Field/ });
+
+    await expect.element(group.getByText('Not set')).toBeVisible();
+    expect(group.getByRole('button', { name: 'Set Value' }).elements()).toHaveLength(0);
+  });
+});
+
+describe('FieldEditor with a condition', () => {
+  /** @type {Field} */
+  const fieldConfig = {
+    name: 'note',
+    widget: 'string',
+    label: 'Note',
+    condition: { field: 'show', eq: true },
+  };
+
+  test('renders the field only while the condition is met', async () => {
+    const draft = createMockDraft({
+      fields: [{ name: 'show', widget: 'boolean' }, fieldConfig],
+      i18n: { i18nEnabled: false, defaultLocale: 'en', allLocales: ['en'] },
+      values: { en: { show: false, note: 'kept' } },
+    });
+
+    const { container } = await renderWithDraft(FieldEditor, {
+      draft,
+      props: { locale: 'en', keyPath: 'note', typedKeyPath: 'note', fieldConfig },
+    });
+
+    expect(container.querySelector('h4')).toBeNull();
+
+    draft.currentValues.en.show = true;
+    await expect.element(page.getByRole('textbox')).toHaveValue('kept');
+
+    draft.currentValues.en.show = false;
+    await expect.element(page.getByRole('textbox')).not.toBeInTheDocument();
+    expect(draft.currentValues.en.note).toBe('kept');
+  });
+});

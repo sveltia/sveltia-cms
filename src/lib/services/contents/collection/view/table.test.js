@@ -169,15 +169,15 @@ describe('Test template columns', () => {
         sortKeys: [],
       }),
     ).toEqual([
-      { key: '{{locales}}', label: 'table_column_keys.locales' },
-      { key: '{{ dirname }}', label: 'table_column_keys.dirname' },
-      { key: '{{fields.date}}', label: 'label:date' },
-      { key: '{{commit_date}}', label: 'label:commit_date' },
+      { key: '{{locales}}', label: 'label:{{locales}}' },
+      { key: '{{ dirname }}', label: 'label:{{ dirname }}' },
+      { key: '{{fields.date}}', label: 'label:{{fields.date}}' },
+      { key: '{{commit_date}}', label: 'label:{{commit_date}}' },
       {
         key: '{{dirname}}/{{filename}}.{{extension}}',
-        label: '{{dirname}}/{{filename}}.{{extension}}',
+        label: 'label:{{dirname}}/{{filename}}.{{extension}}',
       },
-      { key: '{{date | date("YYYY")}}', label: '{{date | date("YYYY")}}' },
+      { key: '{{date | date("YYYY")}}', label: 'label:{{date | date("YYYY")}}' },
       { key: '{{filename}}', label: 'File' },
     ]);
   });

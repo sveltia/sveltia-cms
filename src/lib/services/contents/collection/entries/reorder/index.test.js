@@ -12,7 +12,6 @@ vi.mock('$lib/services/backends/save', () => ({
 
 vi.mock('$lib/services/contents/collection/data', () => ({
   contentUpdatesToast: { current: null },
-  UPDATE_TOAST_DEFAULT_STATE: { count: 0, saved: false, deleted: false },
 }));
 
 vi.mock('$lib/services/contents/collection/entries', () => ({
@@ -432,7 +431,24 @@ describe('reorderEntries()', () => {
         },
       ],
       savingEntries: [b, a],
-      options: { commitType: 'update', collection },
+      // Named after the first item of the new order
+      options: { commitType: 'update', collection, entry: b },
+    });
+  });
+
+  test('names an array file commit after the first item, even if it has not moved', async () => {
+    const collection = makeArrayFileCollection();
+    const a = makeArrayEntry('a', 0);
+    const b = makeArrayEntry('b', 1);
+    const c = makeArrayEntry('c', 2);
+
+    await reorderEntries(collection, [a, c, b]);
+
+    const { saveChanges } = await import('$lib/services/backends/save');
+
+    expect(vi.mocked(saveChanges).mock.lastCall?.[0]).toMatchObject({
+      savingEntries: [c, b],
+      options: { entry: a },
     });
   });
 
