@@ -3,7 +3,11 @@ import { isObject } from '@sveltia/utils/object';
 import { customFieldTypeRegistry } from '$lib/services/api/registries';
 import { DOCS_BASE_URL } from '$lib/services/app';
 import { isFieldItem } from '$lib/services/config/editor/properties';
-import { findMemberDefinition, getSchemaDefinitions } from '$lib/services/config/editor/schema';
+import {
+  addRequiredOptions,
+  findMemberDefinition,
+  getSchemaDefinitions,
+} from '$lib/services/config/editor/schema';
 import { fitIncludedItem } from '$lib/services/config/fieldset-include';
 import {
   BUILTIN_FIELD_TYPES,
@@ -198,51 +202,6 @@ export const getFieldDefinition = ({ item, isType, isGroup = false }) => {
 
   // List and Object fields, which have more than one definition, are handled above
   return findMemberDefinition(['VisibleField', 'HiddenField'], 'widget', type) ?? 'CustomField';
-};
-
-/**
- * Get an empty value for a required option, which the user then fills in. Validation reports an
- * empty string, so a missing value isn’t saved unnoticed.
- * @param {Record<string, any> | undefined} schema Schema of the option.
- * @returns {any} Value.
- */
-const getEmptyValue = (schema) => {
-  const type = schema?.type ?? schema?.anyOf?.[0]?.type;
-
-  if (type === 'array') {
-    return [];
-  }
-
-  if (type === 'object') {
-    return {};
-  }
-
-  if (type === 'boolean') {
-    return false;
-  }
-
-  if (type === 'number' || type === 'integer') {
-    return 0;
-  }
-
-  return '';
-};
-
-/**
- * Add the options a field definition requires that a field lacks.
- * @param {Record<string, any>} field Field.
- * @param {string} definitionName Name of the definition in the JSON schema.
- */
-const addRequiredOptions = (field, definitionName) => {
-  const definition = getSchemaDefinitions()[definitionName];
-  /** @type {string[]} */
-  const required = definition?.required ?? [];
-
-  required.forEach((key) => {
-    if (!(key in field)) {
-      field[key] = getEmptyValue(definition?.properties?.[key]);
-    }
-  });
 };
 
 /**

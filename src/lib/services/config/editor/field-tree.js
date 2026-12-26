@@ -350,6 +350,20 @@ export const removeField = (holder, target) => {
 };
 
 /**
+ * Remove the `fields` and `field_groups` options of a holder that can do without them, such as an
+ * index file, once they’re empty, as an empty list would mean it has no fields rather than the
+ * collection’s.
+ * @param {Record<string, any>} holder Holder of the fields, a deep state.
+ */
+export const removeEmptyFieldLists = (holder) => {
+  ['fields', 'field_groups'].forEach((key) => {
+    if (Array.isArray(holder[key]) && !holder[key].length) {
+      delete holder[key];
+    }
+  });
+};
+
+/**
  * Get every field of a holder, across its field groups if it has them. The names of the fields must
  * be unique across the groups.
  * @param {Record<string, any>} holder Holder of the fields.

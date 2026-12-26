@@ -513,6 +513,74 @@ test.describe('test backend', () => {
     );
   });
 
+  test('edits the view filters, table columns and index file of a collection', async ({
+    cms,
+    page,
+  }) => {
+    await cms.start({ [CONFIG_PATH]: configText });
+    await openConfigSection(page);
+    await page.getByRole('tab', { name: 'Collections' }).click();
+    await page.getByRole('option', { name: 'Posts' }).click();
+
+    /**
+     * Choose an option in a list.
+     * @param {string} name Name of the list.
+     * @param {string} option Option.
+     */
+    const choose = async (name, option) => {
+      await page.getByRole('combobox', { name, exact: true }).click();
+      await page.getByRole('option', { name: option, exact: true }).click();
+    };
+
+    // An item of a list, whose value keeps its type
+    await choose('view_filters', 'List');
+
+    const filters = page.getByRole('group', { name: 'view_filters', exact: true });
+
+    await filters.getByRole('button', { name: 'Add', exact: true }).click();
+    await filters.getByRole('textbox', { name: 'label', exact: true }).fill('This Year');
+    await filters.getByRole('textbox', { name: 'field', exact: true }).fill('title');
+    await choose('gte', 'Number');
+    await filters.getByRole('spinbutton', { name: 'gte' }).fill('2026');
+
+    // A list of names
+    const columns = page.getByRole('group', { name: 'table_columns', exact: true });
+
+    await columns.getByRole('button', { name: 'Add', exact: true }).click();
+    await columns.getByRole('textbox').fill('title');
+
+    // The fields of the index file, which are only discarded once confirmed
+    await choose('index_file', 'Custom');
+    await page.getByRole('tab', { name: 'Index File' }).click();
+    await page.getByRole('button', { name: 'Add Field', exact: true }).click();
+
+    const addDialog = page.getByRole('dialog', { name: 'Add Field' });
+
+    await addDialog.getByRole('textbox', { name: 'Name' }).fill('heading');
+    await addDialog.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(addDialog).toBeHidden();
+    await page.getByRole('tab', { name: 'Settings', exact: true }).click();
+    await choose('index_file', 'true');
+    await page
+      .getByRole('alertdialog', { name: 'Discard Settings' })
+      .getByRole('button', { name: 'Cancel' })
+      .click();
+    await expect(page.getByRole('combobox', { name: 'index_file', exact: true })).toHaveText(
+      /Custom/,
+    );
+
+    const reloaded = page.waitForEvent('load');
+
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await reloaded;
+
+    const [collection] = parse((await cms.readRepo())[CONFIG_PATH]).collections;
+
+    expect(collection.view_filters).toEqual([{ label: 'This Year', field: 'title', gte: 2026 }]);
+    expect(collection.table_columns).toEqual(['title']);
+    expect(collection.index_file.fields).toMatchObject([{ name: 'heading' }]);
+  });
+
   test('makes a field required in some locales only', async ({ cms, page }) => {
     await cms.start({ [CONFIG_PATH]: configText });
     await openConfigSection(page);

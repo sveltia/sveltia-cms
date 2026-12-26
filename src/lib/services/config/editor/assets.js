@@ -6,7 +6,12 @@ import { getNestedObject } from '$lib/services/config/editor/nested-options';
  * Global options about assets, which are edited in the Assets tab along with the media libraries
  * rather than with the other global settings.
  */
-export const ASSET_OPTIONS = ['media_folder', 'public_folder', 'asset_library'];
+export const ASSET_OPTIONS = [
+  'media_folder',
+  'public_folder',
+  'asset_library',
+  'asset_collections',
+];
 
 /**
  * A group of media library options to edit.
@@ -71,13 +76,12 @@ export const getMediaLibraryGroups = (config) => {
       exclude: [],
       expanded: !!sharedOptions.length,
     },
-    // The libraries with simple options, like `stock_assets`, and the image creation
+    // The other libraries, like `stock_assets` and the storage services, and the image creation
     {
       path: ['media_libraries'],
       definitionName: 'MediaLibraries',
       exclude: ['default', 'all'],
-      expanded:
-        isObject(libraries) && ('stock_assets' in libraries || 'image_creation' in libraries),
+      expanded: getOptionNames(libraries).some((key) => key !== 'default' && key !== 'all'),
     },
   ];
 };

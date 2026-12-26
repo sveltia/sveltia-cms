@@ -751,3 +751,29 @@ describe('includes in field groups', () => {
     ).toEqual(['types']);
   });
 });
+
+describe('fieldsets included in an index file', () => {
+  test('renames the includes, and copies the fields as the fieldset is removed', () => {
+    const config = {
+      fieldsets: { link: [{ name: 'url' }] },
+      collections: [
+        {
+          name: 'posts',
+          folder: 'posts',
+          fields: [],
+          index_file: {
+            field_groups: [{ name: 'main', fields: [{ include: 'link' }] }],
+          },
+        },
+      ],
+    };
+
+    const indexFile = config.collections[0].index_file;
+
+    expect(isFieldsetUsed(config, 'link')).toBe(true);
+    renameFieldset(config, 'link', 'anchor');
+    expect(indexFile.field_groups[0].fields).toEqual([{ include: 'anchor' }]);
+    removeFieldset(config, 'anchor');
+    expect(indexFile.field_groups[0].fields).toEqual([{ name: 'url' }]);
+  });
+});

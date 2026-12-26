@@ -18,6 +18,7 @@
     TabList,
     TabPanel,
   } from '@sveltia/ui';
+  import { isObject } from '@sveltia/utils/object';
 
   import AddCollectionDialog from '$lib/components/admin/config-editor/add-collection-dialog.svelte';
   import CollectionFiles from '$lib/components/admin/config-editor/collection-files.svelte';
@@ -68,8 +69,7 @@
   let showAddDialog = $state(false);
   /** @type {Exclude<CollectionItemKind, 'divider'>} */
   let addingKind = $state('entry');
-  /** @type {'settings' | 'fields'} */
-  let selectedTab = $state('settings');
+  let selectedTab = $state(/** @type {'settings' | 'fields' | 'index_file'} */ ('settings'));
 
   const formId = $props.id();
   // Items can be dragged within their own list: the collections, or the singletons
@@ -90,6 +90,19 @@
     selectedKind ? getCollectionItemDefinition(selectedKind) : undefined,
   );
   /* v8 ignore stop */
+
+  /**
+   * Index file of the selected entry collection, if it has options of its own, which can include
+   * fields.
+   * @type {Record<string, any> | undefined}
+   */
+  const indexFile = $derived(
+    selectedKind === 'entry' && isObject(selectedItem?.index_file)
+      ? selectedItem.index_file
+      : undefined,
+  );
+  // The tab goes away along with the index file, e.g. as it’s turned off in the settings
+  const activeTab = $derived(selectedTab === 'index_file' && !indexFile ? 'settings' : selectedTab);
 
   /**
    * Get the label of a list item.
@@ -240,7 +253,7 @@
           >
             <Tab
               label={_('config_editor.settings')}
-              selected={selectedTab === 'settings'}
+              selected={activeTab === 'settings'}
               aria-controls="{formId}-settings"
               onSelect={() => {
                 selectedTab = 'settings';
@@ -248,12 +261,22 @@
             />
             <Tab
               label={_(selectedKind === 'file' ? 'config_editor.files' : 'config_editor.fields')}
-              selected={selectedTab === 'fields'}
+              selected={activeTab === 'fields'}
               aria-controls="{formId}-fields"
               onSelect={() => {
                 selectedTab = 'fields';
               }}
             />
+            {#if indexFile}
+              <Tab
+                label={_('index_file')}
+                selected={activeTab === 'index_file'}
+                aria-controls="{formId}-index-file"
+                onSelect={() => {
+                  selectedTab = 'index_file';
+                }}
+              />
+            {/if}
           </TabList>
           <TabPanel id="{formId}-settings">
             <SchemaForm {definitionName} target={selectedItem} exclude={['divider']} />
@@ -265,6 +288,22 @@
               <FieldTree holder={selectedItem} {config} {onOpenFieldset} />
             {/if}
           </TabPanel>
+          {#if indexFile}
+            <TabPanel id="{formId}-index-file">
+              {#key indexFile}
+                <FieldTree
+                  holder={indexFile}
+                  {config}
+                  {onOpenFieldset}
+                  optional
+                  emptyMessage={indexFile.fields === undefined &&
+                  indexFile.field_groups === undefined
+                    ? _('config_editor.index_file_no_fields')
+                    : undefined}
+                />
+              {/key}
+            </TabPanel>
+          {/if}
         {:else}
           <p>{_('config_editor.no_options')}</p>
         {/if}

@@ -40,6 +40,7 @@
     groupFields,
     hasFieldGroups,
     moveFieldToGroup,
+    removeEmptyFieldLists,
     removeField,
     ungroupFields,
   } from '$lib/services/config/editor/field-tree';
@@ -82,10 +83,14 @@
    * @property {string} [fieldsetName] Name of the fieldset the fields are in, if any.
    * @property {(name: string) => void} onOpenFieldset Function called to edit a fieldset included
    * in the fields.
+   * @property {boolean} [optional] Whether the holder can do without fields, like an index file, so
+   * the options are removed once their last item is.
+   * @property {string} [emptyMessage] Message shown without any field. Default: “There are no
+   * fields.”.
    */
 
   /** @type {Props} */
-  let { holder, config, fieldsetName, onOpenFieldset } = $props();
+  let { holder, config, fieldsetName, onOpenFieldset, optional = false, emptyMessage } = $props();
 
   /**
    * The `max_depth` option given to a new include that closes a loop, which has to have one.
@@ -270,6 +275,10 @@
     if (selected) {
       removeField(holder, selected.item);
       selected = undefined;
+
+      if (optional) {
+        removeEmptyFieldLists(holder);
+      }
     }
   };
 
@@ -375,7 +384,7 @@
         {/each}
       </Tree>
     {:else}
-      <p>{_('config_editor.no_fields')}</p>
+      <p>{emptyMessage ?? _('config_editor.no_fields')}</p>
     {/if}
   </div>
   <div role="none" class="settings">
@@ -598,6 +607,10 @@
     }
 
     ungroupFields(/** @type {Record<string, any>} */ (groupingHolder));
+
+    if (optional && groupingHolder === holder) {
+      removeEmptyFieldLists(holder);
+    }
   }}
 >
   {_('config_editor.ungroup_fields_confirm')}

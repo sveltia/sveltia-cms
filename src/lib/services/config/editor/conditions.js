@@ -5,12 +5,7 @@
 
 import { isObject } from '@sveltia/utils/object';
 
-import {
-  CHOICE_LIST_VALUE,
-  CHOICE_OBJECT_VALUE,
-  CHOICE_TEXT_VALUE,
-  toLinesValue,
-} from '$lib/services/config/editor/option-values';
+import { RESERVED_CHOICE_VALUES, toLinesValue } from '$lib/services/config/editor/option-values';
 import { CONDITION_OPERATORS } from '$lib/services/contents/fields/condition-shape';
 
 /**
@@ -293,9 +288,8 @@ const getSelectChoices = ({ widget, options }) => {
     return undefined;
   }
 
-  // The list uses these for its own choices
-  const reserved = ['', CHOICE_OBJECT_VALUE, CHOICE_TEXT_VALUE, CHOICE_LIST_VALUE];
-  const choices = [...new Set(values)].filter((value) => !reserved.includes(value));
+  // The list uses the reserved ones for its own choices
+  const choices = [...new Set(values)].filter((value) => !RESERVED_CHOICE_VALUES.includes(value));
 
   return choices.length ? choices : undefined;
 };

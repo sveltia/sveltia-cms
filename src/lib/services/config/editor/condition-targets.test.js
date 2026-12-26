@@ -328,3 +328,16 @@ describe('getConditionTargets() with field groups', () => {
     expect([...getConditionTargets({}, holder, self).keys()]).toEqual(['y']);
   });
 });
+
+describe('getConditionTargets() in an index file', () => {
+  test('lists the fields of the index file, not those of the collection', () => {
+    const self = { name: 'self' };
+    const holder = { fields: [self, { name: 'heading' }] };
+
+    const config = {
+      collections: [{ name: 'posts', fields: [{ name: 'title' }], index_file: holder }],
+    };
+
+    expect([...getConditionTargets(config, holder, self).keys()]).toEqual(['heading']);
+  });
+});

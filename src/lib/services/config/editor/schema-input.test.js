@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
-import { getSchemaFormOptions, getSchemaInput, hasSchemaFormOptions } from './schema-input';
+import { getSchemaFormOptions } from './form-options';
+import { getSchemaInput } from './schema-input';
 
 const { mockGetRawConfigSchema } = vi.hoisted(() => ({ mockGetRawConfigSchema: vi.fn() }));
 
@@ -15,28 +16,143 @@ const DEFINITIONS = {
   Property: { type: 'object', properties: { property: { $ref: '#/definitions/Mode' } } },
   Value: { type: ['string', 'number'] },
   Choice: { type: 'object', properties: { label: { type: 'string' } } },
-  Thing: {
+};
+
+const VIEW_DEFINITIONS = {
+  Value: { type: ['string', 'number', 'boolean'] },
+  Filter: {
     type: 'object',
     properties: {
-      title: { type: 'string' },
-      label: { type: 'string' },
-      count: { type: 'integer' },
-      ratio: { type: 'number' },
-      enabled: { type: 'boolean' },
-      mode: { anyOf: [{ type: 'string', const: '' }, { $ref: '#/definitions/Mode' }] },
-      options: { $ref: '#/definitions/Options' },
-      name: { type: 'string' },
-      either: { type: ['string', 'boolean'] },
+      field: { type: 'string' },
+      eq: { $ref: '#/definitions/Value' },
+      in: { type: 'array', items: { $ref: '#/definitions/Value' } },
     },
-    required: ['name', 'mode'],
+    required: ['field'],
+  },
+  Filters: {
+    type: 'object',
+    properties: {
+      filters: { type: 'array', items: { $ref: '#/definitions/Filter' } },
+      default: { type: 'string' },
+    },
+    required: ['filters'],
+  },
+  Sortable: {
+    type: 'object',
+    properties: { field: { type: 'string' }, label: { type: 'string' } },
+    required: ['field'],
+  },
+  SortableFields: {
+    type: 'object',
+    properties: { fields: { type: 'array', items: { type: 'string' } } },
+    required: ['fields'],
+  },
+  CollectionFilter: {
+    type: 'object',
+    properties: { field: { type: 'string' }, value: { anyOf: [{}, { type: 'array' }] } },
+  },
+  RelationFieldFilterOptions: {
+    type: 'object',
+    properties: { field: { type: 'string' }, values: { type: 'array', items: {} } },
+    required: ['field', 'values'],
+  },
+  RelationField: {
+    type: 'object',
+    properties: {
+      default: { type: 'array', items: {} },
+      filters: { type: 'array', items: { $ref: '#/definitions/RelationFieldFilterOptions' } },
+    },
   },
 };
 
-describe('getSchemaInput()', () => {
-  test('offers no input for a list of preview sizes, so the value is left as it is', () => {
-    const items = { $ref: '#/definitions/Thing' };
+describe('view options', () => {
+  test('offers a value whose type the user chooses, and lists of them', () => {
+    expect(getSchemaInput({ $ref: '#/definitions/Value' }, VIEW_DEFINITIONS)).toEqual({
+      kind: 'value',
+    });
+    expect(getSchemaInput(VIEW_DEFINITIONS.Filter.properties.in, VIEW_DEFINITIONS)).toEqual({
+      kind: 'values',
+    });
+  });
 
-    expect(getSchemaInput({ type: 'array', items }, DEFINITIONS)).toBeUndefined();
+  test('offers a list of items or an object holding it', () => {
+    const list = { type: 'array', items: { $ref: '#/definitions/Filter' } };
+
+    expect(
+      getSchemaInput({ anyOf: [{ $ref: '#/definitions/Filters' }, list] }, VIEW_DEFINITIONS),
+    ).toEqual({
+      kind: 'wrapped',
+      definition: 'Filters',
+      listKey: 'filters',
+      item: { kind: 'items', definition: 'Filter', nameKey: 'field' },
+    });
+
+    const strings = {
+      type: 'array',
+      items: { anyOf: [{ type: 'string' }, { $ref: '#/definitions/Sortable' }] },
+    };
+
+    expect(
+      getSchemaInput(
+        { anyOf: [{ $ref: '#/definitions/SortableFields' }, strings] },
+        VIEW_DEFINITIONS,
+      ),
+    ).toEqual({
+      kind: 'wrapped',
+      definition: 'SortableFields',
+      listKey: 'fields',
+      item: { kind: 'items', definition: 'Sortable', nameKey: 'field', text: true },
+      stringList: true,
+    });
+  });
+
+  test('doesn’t offer a choice whose object doesn’t hold the list', () => {
+    const list = { type: 'array', items: { $ref: '#/definitions/Filter' } };
+
+    [
+      // Its list is of other items
+      [{ $ref: '#/definitions/SortableFields' }, list],
+      // It requires more than the list
+      [{ $ref: '#/definitions/RelationFieldFilterOptions' }, list],
+      [{ $ref: '#/definitions/Filters' }, { type: 'array', items: { type: 'number' } }],
+    ].forEach((anyOf) => {
+      expect(getSchemaInput({ anyOf }, VIEW_DEFINITIONS)).toBeUndefined();
+    });
+  });
+
+  test('offers untyped values only where they’re known to be strings, numbers or booleans', () => {
+    mockGetRawConfigSchema.mockReturnValue({ definitions: VIEW_DEFINITIONS });
+
+    expect(getSchemaFormOptions('CollectionFilter').map(({ key, kind }) => [key, kind])).toEqual([
+      ['field', 'string'],
+      ['value', 'values'],
+    ]);
+    expect(getSchemaFormOptions('CollectionFilter')[1].single).toBe(true);
+    // The filters require `values`, so they’re only offered because it has an input
+    expect(getSchemaFormOptions('RelationField').map(({ key, kind }) => [key, kind])).toEqual([
+      ['filters', 'items'],
+    ]);
+  });
+});
+
+describe('getSchemaInput()', () => {
+  test('tells a list of objects that get forms of their own', () => {
+    const definitions = {
+      ...DEFINITIONS,
+      Size: {
+        type: 'object',
+        properties: { label: { type: 'string' }, width: { type: 'number' } },
+        required: ['label', 'width'],
+      },
+    };
+
+    expect(
+      getSchemaInput({ type: 'array', items: { $ref: '#/definitions/Size' } }, definitions),
+    ).toEqual({ kind: 'items', definition: 'Size', nameKey: 'label' });
+    // No required property to name an item by
+    expect(
+      getSchemaInput({ type: 'array', items: { $ref: '#/definitions/Options' } }, definitions),
+    ).toEqual({ kind: 'items', definition: 'Options' });
   });
 
   test('tells the input of a simple value', () => {
@@ -211,25 +327,87 @@ describe('getSchemaInput()', () => {
     ).toBeUndefined();
   });
 
-  test('takes the collections of a Relation field as a list of names', () => {
+  test('tells a list of names or objects, like the columns of a table', () => {
+    const definitions = {
+      Path: { type: 'string' },
+      Column: {
+        type: 'object',
+        properties: { field: { $ref: '#/definitions/Path' }, label: { type: 'string' } },
+        required: ['field'],
+      },
+    };
+
+    const column = { $ref: '#/definitions/Column' };
+    const expected = { kind: 'items', definition: 'Column', nameKey: 'field', text: true };
+
     expect(
       getSchemaInput(
-        {
-          type: 'array',
-          minItems: 1,
-          items: {
-            anyOf: [{ type: 'string' }, { $ref: '#/definitions/RelationFieldCollection' }],
-          },
-        },
-        DEFINITIONS,
+        { type: 'array', items: { anyOf: [{ type: 'string' }, column] } },
+        definitions,
       ),
-    ).toEqual({ kind: 'strings' });
+    ).toEqual(expected);
+    // The string can be a definition of its own
     expect(
       getSchemaInput(
-        { type: 'array', items: { anyOf: [{ type: 'string' }, { $ref: '#/definitions/Other' }] } },
-        DEFINITIONS,
+        { type: 'array', items: { anyOf: [{ $ref: '#/definitions/Path' }, column] } },
+        definitions,
       ),
-    ).toBeUndefined();
+    ).toEqual(expected);
+  });
+
+  test('offers no input for a list whose items couldn’t be completed', () => {
+    /**
+     * Get the schema of a list.
+     * @param {Record<string, any>} items Schema of the items.
+     * @returns {Record<string, any>} Schema.
+     */
+    const list = (items) => ({ type: 'array', items });
+    /**
+     * Get a reference to a definition.
+     * @param {string} name Definition name.
+     * @returns {Record<string, any>} Reference.
+     */
+    const ref = (name) => ({ $ref: `#/definitions/${name}` });
+
+    const definitions = {
+      // A required property without an input
+      Filter: {
+        type: 'object',
+        properties: { field: { type: 'string' }, values: { type: 'array', items: {} } },
+        required: ['field', 'values'],
+      },
+      // Requires a list of itself
+      Loop: {
+        type: 'object',
+        properties: { name: { type: 'string' }, loop: list(ref('Loop')) },
+        required: ['loop'],
+      },
+      // A string can’t stand for a required number
+      Pair: {
+        type: 'object',
+        properties: { a: { type: 'string' }, b: { type: 'number' } },
+        required: ['a', 'b'],
+      },
+      // Nor for none
+      Flag: { type: 'object', properties: { a: { type: 'boolean' } } },
+      CollectionFile: { type: 'object', properties: { name: { type: 'string' } } },
+      AiProviderConfig: { type: 'object', properties: { vendor: { type: 'string' } } },
+      Other: { type: 'object', properties: {} },
+    };
+
+    [
+      list(ref('Filter')),
+      list(ref('Loop')),
+      list({ anyOf: [{ type: 'string' }, ref('Pair')] }),
+      list({ anyOf: [{ type: 'string' }, ref('Flag')] }),
+      list({ anyOf: [ref('Pair'), ref('Flag')] }),
+      list(ref('CollectionFile')),
+      list(ref('AiProviderConfig')),
+      { type: 'array', items: [ref('Other')] },
+      { type: 'array' },
+    ].forEach((schema) => {
+      expect(getSchemaInput(schema, definitions)).toBeUndefined();
+    });
   });
 
   test('tells a list of strings', () => {
@@ -279,78 +457,197 @@ describe('getSchemaInput()', () => {
     expect(getSchemaInput({ const: true }, DEFINITIONS)).toBeUndefined();
     // An object without a definition of its own
     expect(getSchemaInput({ type: 'object', properties: {} }, DEFINITIONS)).toBeUndefined();
-    expect(getSchemaInput({ type: ['string', 'boolean'] }, DEFINITIONS)).toBeUndefined();
-  });
-});
-
-describe('getSchemaFormOptions()', () => {
-  beforeEach(() => {
-    mockGetRawConfigSchema.mockReturnValue({ definitions: DEFINITIONS });
+    expect(getSchemaInput({ type: ['string', 'number'] }, DEFINITIONS)).toBeUndefined();
+    expect(getSchemaInput({ type: ['string', 'boolean', 'null'] }, DEFINITIONS)).toBeUndefined();
   });
 
-  test('lists the options with an input, the name and label first, and which are required', () => {
-    expect(getSchemaFormOptions('Thing', { exclude: ['title'] })).toEqual([
-      { key: 'name', required: true, kind: 'string' },
-      { key: 'label', required: false, kind: 'string' },
-      { key: 'count', required: false, kind: 'number', integer: true },
-      { key: 'ratio', required: false, kind: 'number', integer: false },
-      { key: 'enabled', required: false, kind: 'boolean' },
-      { key: 'mode', required: true, kind: 'select', values: ['simple', 'preview'] },
-      { key: 'options', required: false, kind: 'object', definition: 'Options' },
-    ]);
-    // A definition without a list of required options
-    expect(getSchemaFormOptions('Options').every(({ required }) => !required)).toBe(true);
-  });
+  test('tells a choice of a boolean and constant strings, as a choice to keep booleans', () => {
+    // Like the `collapsed` option of an Object field
+    expect(
+      getSchemaInput({ anyOf: [{ type: 'boolean' }, { type: 'string', const: 'auto' }] }, {}),
+    ).toEqual({ kind: 'choice', values: ['true', 'false', 'auto'] });
 
-  test('lists nothing for an unknown definition or without a schema', () => {
-    expect(getSchemaFormOptions('Missing')).toEqual([]);
-
-    mockGetRawConfigSchema.mockReturnValue(undefined);
-
-    expect(getSchemaFormOptions('Thing')).toEqual([]);
-  });
-
-  test('finds the options once for each definition of a schema', () => {
-    const options = getSchemaFormOptions('Thing');
-
-    expect(getSchemaFormOptions('Thing')).toBe(options);
-    expect(getSchemaFormOptions('Thing', { exclude: ['title'] })).toHaveLength(options.length - 1);
-    expect(getSchemaFormOptions('Thing', { include: ['title'] }).map(({ key }) => key)).toEqual([
-      'title',
-    ]);
-
-    // Another schema has options of its own
-    mockGetRawConfigSchema.mockReturnValue({
-      definitions: { Thing: { properties: { other: { type: 'string' } } } },
-    });
-
-    expect(getSchemaFormOptions('Thing')).toEqual([
-      { key: 'other', required: false, kind: 'string' },
-    ]);
-  });
-});
-
-describe('hasSchemaFormOptions()', () => {
-  beforeEach(() => {
-    mockGetRawConfigSchema.mockReturnValue({
-      definitions: {
-        Outer: { properties: { inner: { $ref: '#/definitions/Inner' } } },
-        Inner: { type: 'object', properties: { leaf: { $ref: '#/definitions/Leaf' } } },
-        Leaf: { type: 'object', properties: { size: { type: 'number' } } },
-        Empty: { type: 'object', properties: {} },
+    // Like the field `i18n` option of some field types, which is a choice within a choice
+    const definitions = {
+      Strategy: {
+        anyOf: [
+          { type: 'boolean' },
+          { type: 'string', const: 'duplicate' },
+          { type: 'string', const: 'none' },
+        ],
       },
+    };
+
+    expect(getSchemaInput({ $ref: '#/definitions/Strategy' }, definitions)).toEqual({
+      kind: 'choice',
+      values: ['true', 'false', 'duplicate', 'none'],
+    });
+    expect(
+      getSchemaInput(
+        {
+          anyOf: [
+            { $ref: '#/definitions/Strategy' },
+            { type: 'string', const: 'duplicate_if_empty' },
+          ],
+        },
+        definitions,
+      ),
+    ).toEqual({
+      kind: 'choice',
+      values: ['true', 'false', 'duplicate', 'none', 'duplicate_if_empty'],
+    });
+    // Strings only stay a plain list
+    expect(
+      getSchemaInput(
+        {
+          anyOf: [
+            { type: 'string', const: 'a' },
+            { type: 'string', const: 'b' },
+          ],
+        },
+        {},
+      ),
+    ).toEqual({ kind: 'select', values: ['a', 'b'] });
+  });
+
+  test('tells a string or a boolean', () => {
+    // Like the `date_format` option of a DateTime field
+    expect(getSchemaInput({ type: ['string', 'boolean'] }, {})).toEqual({
+      kind: 'choice',
+      values: ['true', 'false'],
+      text: true,
+    });
+    expect(getSchemaInput({ type: ['boolean', 'string'] }, {})).toEqual({
+      kind: 'choice',
+      values: ['true', 'false'],
+      text: true,
     });
   });
 
-  test('tells if the form of an object would show anything within the nesting limit', () => {
-    expect(hasSchemaFormOptions('Leaf', 0)).toBe(true);
-    expect(hasSchemaFormOptions('Inner', 0)).toBe(false);
-    expect(hasSchemaFormOptions('Inner', 1)).toBe(true);
-    expect(hasSchemaFormOptions('Outer', 1)).toBe(false);
-    expect(hasSchemaFormOptions('Outer', 2)).toBe(true);
-    expect(hasSchemaFormOptions('Empty', 2)).toBe(false);
-    // Found once
-    expect(hasSchemaFormOptions('Outer', 2)).toBe(true);
-    expect(hasSchemaFormOptions('Empty', 2)).toBe(false);
+  test('tells a pair of numbers', () => {
+    const pair = { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 };
+
+    // Like the `center` option of a Map field
+    expect(getSchemaInput(pair, {})).toEqual({ kind: 'pair' });
+    // Like the `length` option of an SEO property
+    expect(getSchemaInput({ anyOf: [{ type: 'boolean', const: false }, pair] }, {})).toEqual({
+      kind: 'choice',
+      values: ['false'],
+      pair: true,
+    });
+
+    // Not a pair
+    [
+      { ...pair, maxItems: 3 },
+      { ...pair, minItems: undefined },
+      { ...pair, items: { type: 'string' } },
+      { ...pair, items: [{ type: 'number' }, { type: 'number' }] },
+    ].forEach((schema) => {
+      expect(getSchemaInput(schema, {})?.kind).not.toBe('pair');
+    });
+  });
+
+  test('tells a number or a constant string', () => {
+    // Like the `step` option of a DateTime field
+    expect(
+      getSchemaInput({ anyOf: [{ type: 'number' }, { type: 'string', const: 'any' }] }, {}),
+    ).toEqual({ kind: 'choice', values: ['any'], number: true, integer: false });
+    expect(
+      getSchemaInput({ anyOf: [{ type: 'integer' }, { type: 'string', const: 'any' }] }, {}),
+    ).toEqual({ kind: 'choice', values: ['any'], number: true, integer: true });
+
+    // A number along with any text, or with nothing to choose, can’t be told apart
+    expect(getSchemaInput({ anyOf: [{ type: 'number' }, { type: 'string' }] }, {})).toBeUndefined();
+    expect(getSchemaInput({ anyOf: [{ type: 'number' }, { type: 'number' }] }, {})).toBeUndefined();
+    expect(
+      getSchemaInput({ anyOf: [{ type: 'number', const: 1 }, { type: 'boolean' }] }, {}),
+    ).toBeUndefined();
+  });
+
+  test('keeps the other kinds of values of a choice within a choice', () => {
+    const definitions = {
+      Inner: {
+        anyOf: [
+          { type: 'boolean' },
+          { type: 'string' },
+          { type: 'array', items: { type: 'string' } },
+          {
+            type: 'array',
+            items: { type: 'number' },
+            minItems: 2,
+            maxItems: 2,
+          },
+        ],
+      },
+      Numbered: { anyOf: [{ type: 'integer' }, { type: 'string', const: 'any' }] },
+    };
+
+    expect(
+      getSchemaInput(
+        { anyOf: [{ $ref: '#/definitions/Inner' }, { type: 'string', const: 'x' }] },
+        definitions,
+      ),
+    ).toEqual({
+      kind: 'choice',
+      values: ['true', 'false', 'x'],
+      text: true,
+      list: true,
+      pair: true,
+    });
+    expect(
+      getSchemaInput(
+        { anyOf: [{ $ref: '#/definitions/Numbered' }, { type: 'string', const: 'x' }] },
+        definitions,
+      ),
+    ).toEqual({ kind: 'choice', values: ['any', 'x'], number: true, integer: true });
+  });
+});
+
+describe('getSchemaInput() of a list taking strings for two properties', () => {
+  const definitions = {
+    Option: {
+      type: 'object',
+      properties: { label: { type: 'string' }, value: { type: 'string' } },
+      required: ['label', 'value'],
+    },
+    Mixed: {
+      type: 'object',
+      properties: { label: { type: 'string' }, value: { type: ['string', 'null'] } },
+      required: ['label', 'value'],
+    },
+    Count: {
+      type: 'object',
+      properties: { label: { type: 'string' }, count: { type: 'number' } },
+      required: ['label', 'count'],
+    },
+  };
+
+  /**
+   * Get the input of a list of strings or objects of the given definition.
+   * @param {string} name Definition name.
+   * @returns {any} Input.
+   */
+  const getListInput = (name) =>
+    getSchemaInput(
+      {
+        type: 'array',
+        items: { anyOf: [{ type: 'string' }, { $ref: `#/definitions/${name}` }] },
+      },
+      definitions,
+    );
+
+  test('lets a string stand for both', () => {
+    expect(getListInput('Option')).toEqual({
+      kind: 'items',
+      definition: 'Option',
+      nameKey: 'label',
+      text: true,
+      stringKeys: ['label', 'value'],
+    });
+  });
+
+  test('leaves out a list whose objects require more than strings', () => {
+    expect(getListInput('Mixed')).toBeUndefined();
+    expect(getListInput('Count')).toBeUndefined();
   });
 });

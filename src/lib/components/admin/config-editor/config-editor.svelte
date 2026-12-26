@@ -340,10 +340,12 @@
         {/each}
       </TabList>
       <TabPanel id="{formId}-global">
-        <SchemaForm definitionName="CmsConfig" target={draft} exclude={GLOBAL_EXCLUDED_OPTIONS} />
+        <!-- Start afresh when the draft is replaced, e.g. when the changes are discarded -->
+        {#key draft}
+          <SchemaForm definitionName="CmsConfig" target={draft} exclude={GLOBAL_EXCLUDED_OPTIONS} />
+        {/key}
       </TabPanel>
       <TabPanel id="{formId}-assets">
-        <!-- Start afresh when the draft is replaced, e.g. when the changes are discarded -->
         {#key draft}
           <AssetSettings config={draft} />
         {/key}

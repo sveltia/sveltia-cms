@@ -433,6 +433,34 @@ describe('ConfigEditor', () => {
     await expect.element(saveButton).toBeDisabled();
   });
 
+  test('starts the global settings afresh once the changes are discarded', async () => {
+    vi.mocked(getRawConfigSchema).mockReturnValue({
+      definitions: {
+        ...SCHEMA.definitions,
+        CmsConfig: {
+          properties: { site_url: { type: 'string' }, note: { type: ['string', 'boolean'] } },
+        },
+      },
+    });
+    await renderEditor(createReadySession());
+
+    const note = page.getByRole('combobox', { name: 'note' });
+
+    // A choice kept by its input, not by the configuration
+    await siteURL.fill('https://example.org');
+    await note.click();
+    await page.getByRole('option', { name: 'Text' }).click();
+    await expect.element(page.getByRole('textbox', { name: 'note' })).toBeVisible();
+
+    await discardButton.click();
+    await page
+      .getByRole('alertdialog', { name: 'Discard' })
+      .getByRole('button', { name: 'Discard' })
+      .click();
+    await expect.element(note).toHaveTextContent('Default');
+    await expect.element(page.getByRole('textbox', { name: 'note' })).not.toBeInTheDocument();
+  });
+
   test('asks before the page with changes is closed', async () => {
     await renderEditor(createReadySession());
     expect(tryToLeave()).toBe(false);

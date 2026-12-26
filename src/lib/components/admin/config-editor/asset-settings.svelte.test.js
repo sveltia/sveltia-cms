@@ -23,12 +23,30 @@ const SCHEMA = {
         media_folder: { type: 'string' },
         site_url: { type: 'string' },
         asset_library: { $ref: '#/definitions/AssetLibraryOptions' },
+        asset_collections: { type: 'array', items: { $ref: '#/definitions/AssetCollection' } },
       },
+    },
+    AssetCollection: {
+      type: 'object',
+      properties: { media_folder: { type: 'string' }, name: { type: 'string' } },
+      required: ['media_folder', 'name'],
+    },
+    AssetMetadataField: {
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+        widget: { type: 'string', enum: ['string', 'text'] },
+      },
+      required: ['name'],
     },
     AssetLibraryOptions: { type: 'object', properties: { readonly: { type: 'boolean' } } },
     GlobalDefaultMediaLibraryConfig: {
       type: 'object',
-      properties: { metadata: { type: 'boolean' }, ...libraryProperties },
+      properties: {
+        metadata: { type: 'boolean' },
+        fields: { type: 'array', items: { $ref: '#/definitions/AssetMetadataField' } },
+        ...libraryProperties,
+      },
     },
     SharedMediaLibraryOptions: { type: 'object', properties: libraryProperties },
     ImageTransformations: {
@@ -44,10 +62,16 @@ const SCHEMA = {
       type: 'object',
       properties: {
         all: { $ref: '#/definitions/SharedMediaLibraryOptions' },
+        imagekit: { $ref: '#/definitions/ImageKit' },
         stock_assets: {
           anyOf: [{ type: 'boolean', const: false }, { $ref: '#/definitions/StockMediaLibrary' }],
         },
       },
+    },
+    ImageKit: {
+      type: 'object',
+      // The options passed on to the widget are free-form
+      properties: { url_endpoint: { type: 'string' }, config: { type: 'object' } },
     },
     StockMediaLibrary: {
       type: 'object',
@@ -78,6 +102,31 @@ describe('AssetSettings', () => {
     await expect.element(page.getByRole('textbox', { name: 'site_url' })).not.toBeInTheDocument();
   });
 
+  test('edits the asset collections and the custom metadata fields', async () => {
+    /** @type {Record<string, any>} */
+    const config = $state({});
+
+    await render(AssetSettings, { config });
+
+    await page
+      .getByRole('toolbar', { name: 'asset_collections' })
+      .getByRole('button', { name: 'Add' })
+      .click();
+    await page.getByRole('textbox', { name: 'name', exact: true }).fill('images');
+    await page
+      .getByRole('toolbar', { name: 'fields' })
+      .getByRole('button', { name: 'Add' })
+      .click();
+    await page.getByRole('textbox', { name: 'name', exact: true }).nth(1).fill('credit');
+
+    await expect
+      .poll(() => config)
+      .toEqual({
+        asset_collections: [{ media_folder: '', name: 'images' }],
+        media_libraries: { default: { config: { fields: [{ name: 'credit' }] } } },
+      });
+  });
+
   test('edits the image transformations of the repository', async () => {
     /** @type {Record<string, any>} */
     const config = $state({});
@@ -99,6 +148,20 @@ describe('AssetSettings', () => {
           default: { config: { transformations: { raster_image: { fit: 'cover' } } } },
         },
       });
+  });
+
+  test('sets ImageKit’s URL endpoint globally, keeping its free-form options', async () => {
+    /** @type {Record<string, any>} */
+    const config = $state({ media_libraries: { imagekit: { config: { initialView: {} } } } });
+
+    await render(AssetSettings, { config });
+
+    // Open, as it’s set, like the group of the other libraries
+    await page.getByRole('textbox', { name: 'url_endpoint' }).fill('https://ik.imagekit.io/x');
+
+    await expect
+      .poll(() => config.media_libraries.imagekit)
+      .toEqual({ config: { initialView: {} }, url_endpoint: 'https://ik.imagekit.io/x' });
   });
 
   test('edits the options where the configuration has them', async () => {

@@ -1369,6 +1369,8 @@ describe('Relation Field Config Parser', () => {
       [{ file: 'authors', collections: ['pages'] }, 'file_with_collections'],
       [{}, 'no_collection'],
       [{ collections: [] }, 'no_collection'],
+      [{ collections: [''] }, 'no_collection'],
+      [{ collections: [{ collection: '' }] }, 'no_collection'],
       [{ collections: 'posts' }, 'no_collection'],
     ])('should report %o', async (options, key) => {
       expect(await parse(options)).toContainEqual([`relation_field_${key}`, undefined]);

@@ -36,11 +36,102 @@ beforeEach(() => {
 
 describe('getSchemaDefinitions()', () => {
   test('returns the definitions, or an empty object without the schema', () => {
-    expect(getSchemaDefinitions()).toBe(DEFINITIONS);
+    expect(getSchemaDefinitions()).toEqual(DEFINITIONS);
+    expect(getSchemaDefinitions()).toBe(getSchemaDefinitions());
     mockGetRawConfigSchema.mockReturnValue(undefined);
     expect(getSchemaDefinitions()).toEqual({});
     mockGetRawConfigSchema.mockReturnValue({});
     expect(getSchemaDefinitions()).toEqual({});
+  });
+});
+
+describe('getSchemaDefinitions() with objects described inline', () => {
+  const imagekit = {
+    anyOf: [
+      { type: 'boolean', const: false },
+      {
+        type: 'object',
+        properties: { url_endpoint: { type: 'string' }, config: { type: 'object' } },
+      },
+    ],
+  };
+
+  const raw = {
+    MediaLibraries: { type: 'object', properties: { imagekit } },
+    // A real definition with the name that would be given, and two branches of one property
+    'Field~keys': { type: 'object', properties: {} },
+    Field: {
+      type: 'object',
+      properties: {
+        keys: {
+          type: 'object',
+          properties: { code: { type: 'string' } },
+          required: ['code'],
+        },
+        options: {
+          type: 'array',
+          items: {
+            anyOf: [
+              { type: 'string' },
+              { type: 'object', properties: { value: { type: 'string' } } },
+              {
+                type: 'object',
+                properties: { inner: { type: 'object', properties: { a: {} } } },
+              },
+            ],
+          },
+        },
+        tuple: { type: 'array', items: [{ type: 'object', properties: { a: {} } }] },
+        legacy: { $ref: '#/definitions/Legacy' },
+        anything: true,
+      },
+    },
+    // The variants of a definition itself are left as they are
+    Legacy: { anyOf: [{ type: 'object', properties: { name: {} } }] },
+  };
+
+  const schema = { definitions: raw };
+
+  beforeEach(() => {
+    mockGetRawConfigSchema.mockReturnValue(schema);
+  });
+
+  test('gives each a definition of its own, referred to instead', () => {
+    const definitions = getSchemaDefinitions();
+
+    expect(definitions.MediaLibraries.properties.imagekit.anyOf).toEqual([
+      { type: 'boolean', const: false },
+      { $ref: '#/definitions/MediaLibraries~imagekit' },
+    ]);
+    expect(definitions['MediaLibraries~imagekit']).toEqual(imagekit.anyOf[1]);
+  });
+
+  test('gives names of their own, which don’t clash', () => {
+    const definitions = getSchemaDefinitions();
+
+    expect(definitions.Field.properties.keys).toEqual({ $ref: '#/definitions/Field~keys~2' });
+    expect(definitions['Field~keys']).toEqual(raw['Field~keys']);
+    expect(definitions['Field~keys~2'].required).toEqual(['code']);
+    expect(definitions.Field.properties.options.items.anyOf).toEqual([
+      { type: 'string' },
+      { $ref: '#/definitions/Field~options' },
+      { $ref: '#/definitions/Field~options~2' },
+    ]);
+    expect(definitions['Field~options~2'].properties.inner).toEqual({
+      $ref: '#/definitions/Field~options~2~inner',
+    });
+    expect(definitions.Field.properties.tuple.items).toEqual([
+      { $ref: '#/definitions/Field~tuple' },
+    ]);
+    expect(definitions.Legacy).toBe(raw.Legacy);
+  });
+
+  test('leaves the schema as it is, and does it once', () => {
+    const copy = structuredClone(raw);
+    const definitions = getSchemaDefinitions();
+
+    expect(raw).toEqual(copy);
+    expect(getSchemaDefinitions()).toBe(definitions);
   });
 });
 

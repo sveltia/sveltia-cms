@@ -20,6 +20,7 @@ const SCHEMA = {
     EntryCollection: { properties: { name: { type: 'string' }, folder: { type: 'string' } } },
     FileCollection: { properties: { name: { type: 'string' } } },
     CollectionFile: { properties: { name: { type: 'string' }, file: { type: 'string' } } },
+    CollectionIndexFile: { type: 'object', properties: { label: { type: 'string' } } },
   },
 };
 
@@ -377,5 +378,110 @@ describe('CollectionList', () => {
 
     expect(config.collections).toEqual([{ divider: true }]);
     await expect.element(page.getByRole('heading', { name: 'Divider' })).toBeVisible();
+  });
+
+  test('edits the fields of the index file, in a tab of its own', async () => {
+    const { config } = await renderList({
+      collections: [
+        {
+          name: 'posts',
+          label: 'Posts',
+          folder: 'content/posts',
+          fields: [{ name: 'title' }],
+          index_file: { name: '_index' },
+        },
+        { name: 'docs', folder: 'content/docs', fields: [], index_file: true },
+      ],
+    });
+
+    const indexTab = page.getByRole('tab', { name: 'Index File' });
+    const notice = page.getByText(/^The index file uses the fields of the collection\./);
+    const tree = page.getByRole('tree', { name: 'Fields' });
+
+    await listbox.getByRole('option', { name: 'Posts' }).click();
+    await indexTab.click();
+    await expect.element(notice).toBeVisible();
+    // Showing the tab changes nothing
+    expect(config.collections[0].index_file).toEqual({ name: '_index' });
+
+    await page.getByRole('button', { name: 'Add Field' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Add Field' });
+
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('heading');
+    await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect.element(tree.getByRole('treeitem', { name: 'heading string' })).toBeVisible();
+    expect(config.collections[0].index_file.fields).toEqual([
+      { name: 'heading', widget: 'string' },
+    ]);
+    expect(config.collections[0].fields).toEqual([{ name: 'title' }]);
+
+    // The last field gone, the option is too, rather than left as an empty list
+    await deleteButton.last().click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+    await expect.poll(() => config.collections[0].index_file).toEqual({ name: '_index' });
+    await expect.element(notice).toBeVisible();
+
+    // Another collection whose index file has no options has no such tab
+    await listbox.getByRole('option', { name: 'docs' }).click();
+    await expect.element(indexTab).not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole('tab', { name: 'Settings' }))
+      .toHaveAttribute('aria-selected', 'true');
+    await expect.element(page.getByRole('textbox', { name: 'folder' })).toBeVisible();
+  });
+
+  test('groups the fields of the index file, and drops the option along with the last group', async () => {
+    const { config } = await renderList({
+      collections: [
+        {
+          name: 'posts',
+          label: 'Posts',
+          folder: 'content/posts',
+          fields: [{ name: 'title' }],
+          index_file: { fields: [{ name: 'heading' }] },
+        },
+      ],
+    });
+
+    await listbox.getByRole('option', { name: 'Posts' }).click();
+    await page.getByRole('tab', { name: 'Index File' }).click();
+    await page.getByRole('button', { name: 'Group Fields' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Group Fields' });
+
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('main');
+    await dialog.getByRole('button', { name: 'Group' }).click();
+    await expect
+      .poll(() => config.collections[0].index_file.field_groups?.[0].fields)
+      .toEqual([{ name: 'heading' }]);
+
+    await page.getByRole('button', { name: 'Ungroup Fields' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Ungroup Fields' }).click();
+    await expect
+      .poll(() => config.collections[0].index_file)
+      .toEqual({ fields: [{ name: 'heading' }] });
+  });
+
+  test('goes back to the settings as the index file is turned off', async () => {
+    const { config } = await renderList({
+      collections: [
+        { name: 'posts', label: 'Posts', folder: 'content/posts', index_file: { fields: [] } },
+      ],
+    });
+
+    await listbox.getByRole('option', { name: 'Posts' }).click();
+    await page.getByRole('tab', { name: 'Index File' }).click();
+    // A list the file has, even an empty one, isn’t described as using the collection’s fields
+    await expect
+      .element(page.getByRole('tabpanel', { name: 'Index File' }).getByText('There are no fields.'))
+      .toBeVisible();
+
+    delete config.collections[0].index_file;
+    await expect.element(page.getByRole('tab', { name: 'Index File' })).not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole('tab', { name: 'Settings' }))
+      .toHaveAttribute('aria-selected', 'true');
+    await expect.element(page.getByRole('textbox', { name: 'folder' })).toBeVisible();
   });
 });

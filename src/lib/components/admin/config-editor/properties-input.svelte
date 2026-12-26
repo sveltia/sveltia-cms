@@ -7,17 +7,11 @@
 -->
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Icon, Listbox, Menu, MenuButton, MenuItem, Option } from '@sveltia/ui';
+  import { Icon, Menu, MenuButton, MenuItem } from '@sveltia/ui';
   import { isObject } from '@sveltia/utils/object';
 
-  import ChoiceInput from '$lib/components/admin/config-editor/choice-input.svelte';
-  import ListToolbar from '$lib/components/admin/config-editor/list-toolbar.svelte';
-  import { createListDrag } from '$lib/services/config/editor/drag.svelte';
-  import {
-    getIndexAfterMove,
-    moveListItemBy,
-    moveListItemTo,
-  } from '$lib/services/config/editor/list';
+  import ItemChoice from '$lib/components/admin/config-editor/item-choice.svelte';
+  import ListEditor from '$lib/components/admin/config-editor/list-editor.svelte';
   import {
     createPropertyList,
     customizeItem,
@@ -45,8 +39,6 @@
   /** @type {Props} */
   let { label, value, properties, onChange, options } = $props();
 
-  const formId = $props.id();
-
   let selectedIndex = $state(-1);
 
   const items = $derived(value ?? []);
@@ -56,15 +48,6 @@
   /* v8 ignore start -- only read once an item is selected */
   const selectedName = $derived(selected !== undefined ? getItemName(selected) : '');
   /* v8 ignore stop */
-
-  // Properties can be dragged within the list
-  const drag = createListDrag({
-    // eslint-disable-next-line jsdoc/require-jsdoc
-    onMove: (list, from, to) => {
-      moveListItemTo(list, from, to);
-      selectedIndex = getIndexAfterMove(selectedIndex, from, to);
-    },
-  });
 
   /**
    * Add a property to the end of the list, and select it.
@@ -82,25 +65,17 @@
   };
 </script>
 
-<div role="group" class="wrapper" aria-label={label}>
-  <ListToolbar
-    ariaLabel={label}
-    index={selected !== undefined ? selectedIndex : -1}
-    length={items.length}
-    canDelete={selected !== undefined}
-    deleteMessage={_('config_editor.delete_field_confirm', { values: { name: selectedName } })}
-    onMove={(offset) => {
-      selectedIndex = moveListItemBy(items, selectedIndex, offset);
-    }}
-    onDelete={() => {
-      items.splice(selectedIndex, 1);
-      selectedIndex = -1;
-
-      if (!items.length) {
-        onChange(undefined);
-      }
-    }}
-  >
+<ListEditor
+  {label}
+  {items}
+  bind:selectedIndex
+  getName={getItemName}
+  deleteMessage={_('config_editor.delete_field_confirm', { values: { name: selectedName } })}
+  onEmpty={() => {
+    onChange(undefined);
+  }}
+>
+  {#snippet addControl()}
     <MenuButton
       variant="secondary"
       label={_('config_editor.add_item')}
@@ -123,56 +98,21 @@
         </Menu>
       {/snippet}
     </MenuButton>
-  </ListToolbar>
-  {#if items.length}
-    <Listbox ariaLabel={label}>
-      <!-- Keyed by position, as an invalid list can have a name twice -->
-      {#each items as item, index (index)}
-        <Option
-          label={getItemName(item)}
-          selected={index === selectedIndex}
-          onSelect={() => {
-            selectedIndex = index;
-          }}
-          {...drag.itemProps(items, index)}
-        />
-      {/each}
-    </Listbox>
-  {/if}
+  {/snippet}
   {#if selected !== undefined && isFieldItem(selected)}
     <p>{_('config_editor.edit_in_field_list')}</p>
   {:else if selected !== undefined}
     {#key selectedIndex}
-      <div role="none" class="choice">
-        <code id="{formId}-label">{selectedName}</code>
-        <ChoiceInput
-          labelId="{formId}-label"
-          value={isObject(selected) ? selected : undefined}
-          custom
-          onChange={(newValue) => {
-            items[selectedIndex] = customizeItem(selected, !!newValue);
-          }}
-        />
-      </div>
+      <ItemChoice
+        name={selectedName}
+        value={isObject(selected) ? selected : undefined}
+        onChange={(customized) => {
+          items[selectedIndex] = customizeItem(selected, customized);
+        }}
+      />
       {#if isObject(selected)}
         {@render options(selected)}
       {/if}
     {/key}
   {/if}
-</div>
-
-<style>
-  .wrapper {
-    display: flex;
-    flex: auto;
-    flex-direction: column;
-    gap: 8px;
-    min-width: 0;
-  }
-
-  .choice {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-</style>
+</ListEditor>

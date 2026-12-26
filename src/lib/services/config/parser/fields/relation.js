@@ -465,8 +465,12 @@ export const parseRelationFieldConfig = (args) => {
 
   if (collections === undefined && collectionName === undefined) {
     addMessage({ strKey: 'relation_field_no_collection', context, collectors });
-  } else if (collections !== undefined && !(Array.isArray(collections) && collections.length)) {
-    // A value of the wrong type is reported against the JSON schema as well
+  } else if (
+    collections !== undefined &&
+    !(Array.isArray(collections) && getRelationTargets(fieldConfig).length)
+  ) {
+    // A list naming no collection, like `['']`, would leave the field without entries to choose. A
+    // value of the wrong type is reported against the JSON schema as well
     addMessage({ strKey: 'relation_field_no_collection', context, collectors });
   } else {
     const targets = getRelationTargets(fieldConfig);

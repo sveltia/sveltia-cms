@@ -3823,6 +3823,16 @@ config_editor:
   text: Text
   # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
   list: List
+  # Choice of a value that is a number
+  number: Number
+  # Actions on a list of values, e.g. of a Relation field filter
+  add_value: Add Value
+  delete_value: Delete Value
+  # Asked before a change of an option that would lose some of its settings; {$name} is the option name
+  discard_settings: Discard Settings
+  discard_settings_confirm: Some settings of “{$name}” can’t be kept with this choice. Discard them?
+  # Shown in the Index File tab while the index file has no fields of its own
+  index_file_no_fields: The index file uses the fields of the collection. Add a field to give it fields of its own.
   no_options: There is nothing to edit here.
   no_schema: The options can’t be edited, as this build of the CMS doesn’t include the configuration schema.
   # Tabs of a collection or singleton
@@ -3899,6 +3909,8 @@ config_editor:
   delete_field_confirm: Delete “{$name}”? Values entered in it are kept in the content files.
   # {$name} is the file label or name
   delete_file_confirm: Delete “{$name}”? Its content file is kept in the repository.
+  # {$name} is the name of an item in a list, e.g. a preview size
+  delete_item_confirm: Delete “{$name}”?
   # Dialog to add a collection, a file of a file collection, or a singleton
   add_dialog_title:
     entry: Add Entry Collection

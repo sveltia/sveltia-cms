@@ -1,91 +1,84 @@
 import { unique } from '@sveltia/utils/array';
-import { isObject } from '@sveltia/utils/object';
 
-import { getDefinitionName, getSchemaDefinitions } from '$lib/services/config/editor/schema';
+import { getDefinitionName } from '$lib/services/config/editor/schema';
+import {
+  isNumberPairSchema,
+  isObjectDefinition,
+  isScalarSchema,
+  isStringListSchema,
+  isStringOrBooleanSchema,
+  isTextSchema,
+  resolveSchema,
+} from '$lib/services/config/editor/schema-shapes';
 
 /**
  * An option of the configuration that the configuration editor offers a simple input for, as its
- * value is a single string, number or boolean.
+ * value is a single string, number or boolean, or a short list of them.
  * @typedef {object} SchemaFormOption
  * @property {string} key Property name, e.g. `site_url`.
  * @property {boolean} required Whether the object has to have the option, like the `name` of a
  * field.
- * @property {'string' | 'number' | 'boolean' | 'select' | 'strings' | 'object' | 'choice' |
- * 'properties'} kind
+ * @property {'string' | 'number' | 'boolean' | 'select' | 'strings' | 'pair' | 'object' |
+ * 'choice' | 'properties' | 'items' | 'value' | 'values' | 'wrapped'} kind
  * Kind of input: a text input, a number input, a list to choose from, which offers `true` and
  * `false` for a boolean, see {@link getSelectValues}, a multi-line text input for a list of
- * strings, one per line, a form of its own for an object, or a list to choose from that also
- * offers an object, which then gets a form of its own, like the `i18n` option of a collection,
- * which is `true`, `false` or an object, or a list of properties, each a name or an object, like
- * the `fields` option of an Image or SEO field.
+ * strings, one per line, two number inputs for a pair of numbers, like the `center` of a Map
+ * field, a form of its own for an object, or a list to choose from that also offers an object,
+ * which then gets a form of its own, like the `i18n` option of a collection, which is `true`,
+ * `false` or an object, a list of properties, each a name or an object, like the `fields` option
+ * of an Image or SEO field, or a list of objects, each of which gets a form of its own, like the
+ * `preview_sizes` option of the editor. The items of such a list can be strings as well, like the
+ * `table_columns` option of a collection. A value is a string, a number or a boolean whose type the
+ * user chooses, like the `eq` option of a view filter, and values are a list of them, like the
+ * `values` option of a Relation field filter. A wrapped list is a list of items, or an object
+ * holding that list along with a `default`, like the `view_filters` option of a collection.
  * @property {string[]} [values] Values to choose from. `select`, `choice` and `properties` only. A
  * boolean is offered as `true` and `false`.
- * @property {boolean} [integer] Whether the number has to be an integer. `number` only.
+ * @property {boolean} [integer] Whether the number has to be an integer. `number` and `choice`
+ * with `number` only.
  * @property {string} [definition] Name of the definition describing the object in the JSON schema.
- * `object`, `choice` and `properties` only, and optional for `choice`.
+ * `object`, `choice`, `properties`, `items` and `wrapped` only, and optional for `choice`. For
+ * `wrapped`, it describes the object holding the list.
  * @property {boolean} [text] Whether any text can be entered as well, like the template the `slug`
- * option of a collection takes along with an object. `choice` only.
+ * option of a collection takes along with an object, or the items of a list can be strings.
+ * `choice` and `items` only.
+ * @property {string} [nameKey] Property of an item that names it, its first required string one,
+ * which a string item stands for. `items` only.
+ * @property {string[]} [stringKeys] Properties of an item a string item stands for, all set to it,
+ * when an object requires more than one, like the `label` and `value` of an option of a rich text
+ * image’s `class`. `items` with `text` only.
  * @property {boolean} [list] Whether a list of strings can be entered as well, one per line, like
  * the field names the `thumbnail` option of a collection takes along with a single one. `choice`
  * only.
+ * @property {boolean} [number] Whether a number can be entered as well, like the `step` option of a
+ * DateTime field, which is a number or `any`. `choice` only.
+ * @property {boolean} [pair] Whether a pair of numbers can be entered as well, like the `length`
+ * option of an SEO property, which is `false` or a pair. `choice` only.
+ * @property {boolean} [single] Whether a single value can be given instead of a list, like the
+ * `value` option of a collection filter. `values` only.
+ * @property {string} [listKey] Property of the object holding the list, e.g. `filters`. `wrapped`
+ * only.
+ * @property {SchemaFormInput} [item] Input of the list given on its own. `wrapped` only.
+ * @property {boolean} [stringList] Whether the object’s list is a list of strings, like the
+ * `fields` of the sortable fields, rather than of the items. `wrapped` only.
  */
 
 /**
  * @typedef {Pick<
- * SchemaFormOption, 'kind' | 'values' | 'integer' | 'definition' | 'text' | 'list'
+ * SchemaFormOption,
+ * 'kind' | 'values' | 'integer' | 'definition' | 'text' | 'list' | 'number' | 'pair' | 'nameKey' |
+ * 'stringKeys' | 'single' | 'listKey' | 'item' | 'stringList'
  * >} SchemaFormInput
  */
 
 /**
- * Resolve a reference to a definition in the JSON schema.
- * @param {Record<string, any>} schema Schema, which may be a reference.
- * @param {Record<string, any>} definitions Definitions of the JSON schema.
- * @returns {Record<string, any> | undefined} Schema the reference points to, or the schema itself.
+ * Inputs of options the schema gives no type, which are known to take strings, numbers or booleans.
+ * Others, like the `default` option of a List field, are only edited in the file.
+ * @type {Record<string, Record<string, SchemaFormInput>>}
  */
-const resolveSchema = (schema, definitions) =>
-  typeof schema?.$ref === 'string' ? definitions[getDefinitionName(schema.$ref)] : schema;
-
-/**
- * Check if a schema describes a list whose items can be strings.
- * @param {Record<string, any> | undefined} schema Schema, already resolved.
- * @param {Record<string, any>} definitions Definitions of the JSON schema.
- * @returns {boolean} Result. A tuple, whose `items` is an array, is not such a list.
- */
-const isStringListSchema = (schema, definitions) => {
-  if (schema?.type !== 'array' || !schema.items || Array.isArray(schema.items)) {
-    return false;
-  }
-
-  const itemType = resolveSchema(schema.items, definitions)?.type;
-
-  return itemType === 'string' || (Array.isArray(itemType) && itemType.includes('string'));
-};
-
-/**
- * Check if a schema describes the `collections` option of a Relation field: a list whose items are
- * each a collection name or an object with options.
- * @param {Record<string, any>} schema Schema, already resolved.
- * @returns {boolean} Result.
- */
-const isCollectionList = ({ type, items }) =>
-  type === 'array' &&
-  !!items?.anyOf?.some(
-    (/** @type {Record<string, any>} */ item) =>
-      item.$ref === '#/definitions/RelationFieldCollection',
-  );
-
-/**
- * Check if a schema refers to a definition describing an object, which can get a form of its own.
- * @param {Record<string, any>} schema Schema.
- * @param {Record<string, any>} definitions Definitions of the JSON schema.
- * @returns {schema is { $ref: string }} Result.
- */
-const isObjectDefinition = (schema, definitions) => {
-  const resolved = resolveSchema(schema, definitions);
-
-  return (
-    typeof schema?.$ref === 'string' && resolved?.type === 'object' && isObject(resolved.properties)
-  );
+const UNTYPED_INPUTS = {
+  CollectionFilter: { value: { kind: 'values', single: true } },
+  RelationFieldFilterOptions: { values: { kind: 'values' } },
 };
 
 /**
@@ -93,20 +86,24 @@ const isObjectDefinition = (schema, definitions) => {
  * kinds of values.
  * @param {Record<string, any>[]} schemas Schemas of the values.
  * @param {Record<string, any>} definitions Definitions of the JSON schema.
- * @returns {{ values: string[], text: boolean, list: boolean } | undefined} Values, booleans as
- * `true` and `false`, and whether any text, or a list of strings, can be entered, or `undefined`
- * if any of the schemas isn’t a boolean, a string to choose, any text or a list of strings.
+ * @returns {{ values: string[], text: boolean, list: boolean, number: boolean, pair: boolean,
+ * integer: boolean } | undefined} Values, booleans as `true` and `false`, and whether any text, a
+ * list of strings, a number or a pair of numbers can be entered, or `undefined` if any of the
+ * schemas isn’t one of those.
  */
 const getChoiceValues = (schemas, definitions) => {
   /** @type {string[][]} */
   const lists = [];
   let text = false;
   let list = false;
+  let number = false;
+  let pair = false;
+  let integer = false;
 
   const valid = schemas.every((schema) => {
     const resolved = resolveSchema(schema, definitions);
 
-    if (resolved?.type === 'string' && !('const' in resolved) && !('enum' in resolved)) {
+    if (isTextSchema(resolved)) {
       text = true;
 
       return true;
@@ -118,8 +115,25 @@ const getChoiceValues = (schemas, definitions) => {
       return true;
     }
 
+    if (isNumberPairSchema(resolved, definitions)) {
+      pair = true;
+
+      return true;
+    }
+
     if (resolved?.type === 'boolean') {
       lists.push('const' in resolved ? [String(resolved.const)] : ['true', 'false']);
+
+      return true;
+    }
+
+    if (
+      (resolved?.type === 'number' || resolved?.type === 'integer') &&
+      !('const' in resolved) &&
+      !('enum' in resolved)
+    ) {
+      number = true;
+      integer = resolved.type === 'integer';
 
       return true;
     }
@@ -133,10 +147,22 @@ const getChoiceValues = (schemas, definitions) => {
       return true;
     }
 
+    // A choice within a choice, like a field’s `i18n` strategy along with another value
+    if (input?.kind === 'choice' && !input.definition) {
+      lists.push(/** @type {string[]} */ (input.values));
+      text ||= !!input.text;
+      list ||= !!input.list;
+      number ||= !!input.number;
+      pair ||= !!input.pair;
+      integer ||= !!input.integer;
+
+      return true;
+    }
+
     return false;
   });
 
-  return valid ? { values: unique(lists.flat()), text, list } : undefined;
+  return valid ? { values: unique(lists.flat()), text, list, number, pair, integer } : undefined;
 };
 
 /**
@@ -173,13 +199,175 @@ const getPropertiesInput = ({ type, items }, definitions) => {
 };
 
 /**
+ * Definitions of the items of lists that have an editor of their own, or are only edited in the
+ * file, like the AI providers, which can hold API keys.
+ */
+const SEPARATE_ITEM_DEFINITIONS = [
+  'AiProviderConfig',
+  'CollectionFile',
+  'FieldGroup',
+  'VariableFieldType',
+];
+
+/**
+ * Get the input to offer for a list whose items are objects of one definition, each with a form of
+ * its own, or strings or such objects. A list whose objects require a property without an input
+ * isn’t offered, as an item added to it couldn’t be completed.
+ * @param {Record<string, any>} schema Schema, already resolved.
+ * @param {Record<string, any>} definitions Definitions of the JSON schema.
+ * @param {string[]} seen Definitions of the lists this one is in as a required property, which
+ * stops a definition that requires a list of itself.
+ * @returns {SchemaFormInput | undefined} Input, or `undefined` if the schema isn’t such a list.
+ */
+const getItemsInput = ({ type, items }, definitions, seen) => {
+  if (type !== 'array' || !items || Array.isArray(items)) {
+    return undefined;
+  }
+
+  /** @type {Record<string, any>[]} */
+  const branches = Array.isArray(items.anyOf) ? items.anyOf : [items];
+  /** @type {{ $ref: string }[]} */
+  const objects = branches.filter((branch) => isObjectDefinition(branch, definitions));
+  const others = branches.filter((branch) => !objects.includes(/** @type {any} */ (branch)));
+  const allStrings = others.every((branch) => isTextSchema(resolveSchema(branch, definitions)));
+
+  if (objects.length !== 1 || !allStrings) {
+    return undefined;
+  }
+
+  const definition = getDefinitionName(objects[0].$ref);
+
+  if (SEPARATE_ITEM_DEFINITIONS.includes(definition) || seen.includes(definition)) {
+    return undefined;
+  }
+
+  const { properties } = definitions[definition];
+  /** @type {string[]} */
+  const required = definitions[definition].required ?? [];
+
+  const inputs = required.map((key) =>
+    // eslint-disable-next-line no-use-before-define
+    getOptionInput(definition, key, properties[key], definitions, [...seen, definition]),
+  );
+
+  if (inputs.includes(undefined)) {
+    return undefined;
+  }
+
+  const nameKey = required.find((_key, index) => inputs[index]?.kind === 'string');
+
+  // A string item stands for the properties an object of it requires, which have to be strings
+  if (others.length && (!nameKey || inputs.some((input) => input?.kind !== 'string'))) {
+    return undefined;
+  }
+
+  return {
+    kind: 'items',
+    definition,
+    ...(nameKey ? { nameKey } : {}),
+    ...(others.length ? { text: true } : {}),
+    ...(others.length && required.length > 1 ? { stringKeys: required } : {}),
+  };
+};
+
+/**
+ * Get the input of a choice between a list of items and an object holding that list, along with
+ * other options, like the `view_filters` option of a collection.
+ * @param {Record<string, any>[]} branches Schemas of the values.
+ * @param {Record<string, any>} definitions Definitions of the JSON schema.
+ * @param {string[]} seen See {@link getItemsInput}.
+ * @returns {SchemaFormInput | undefined} Input, or `undefined` if it’s not such a choice.
+ */
+const getWrappedInput = (branches, definitions, seen) => {
+  const object = branches.find((branch) => isObjectDefinition(branch, definitions));
+  const list = branches.find((branch) => branch !== object);
+
+  if (branches.length !== 2 || !object || !list) {
+    return undefined;
+  }
+
+  const item = getItemsInput(
+    /** @type {Record<string, any>} */ (resolveSchema(list, definitions)),
+    definitions,
+    seen,
+  );
+
+  const definition = getDefinitionName(object.$ref);
+  const { properties, required } = definitions[definition];
+
+  if (!item || required?.length !== 1) {
+    return undefined;
+  }
+
+  const [listKey] = required;
+  // eslint-disable-next-line no-use-before-define
+  const input = getSchemaInput(properties[listKey], definitions);
+  const stringList = input?.kind === 'strings' && !!item.text;
+
+  return stringList || (input?.kind === 'items' && input.definition === item.definition)
+    ? { kind: 'wrapped', definition, listKey, item, ...(stringList ? { stringList } : {}) }
+    : undefined;
+};
+
+/**
+ * Get the input of a choice between a set of values and, optionally, an object. A choice of strings
+ * only is left to the caller, as it’s a plain list to choose from, and so are numbers or text that
+ * can’t be told apart from each other in a single list.
+ * @param {Record<string, any>[]} branches Schemas of the values.
+ * @param {Record<string, any>} definitions Definitions of the JSON schema.
+ * @returns {SchemaFormInput | undefined} Input, or `undefined` if it’s not such a choice.
+ */
+const getChoiceInput = (branches, definitions) => {
+  /** @type {{ $ref: string }[]} */
+  const objects = branches.filter((item) => isObjectDefinition(item, definitions));
+
+  const choice = getChoiceValues(
+    branches.filter((item) => !objects.includes(/** @type {any} */ (item))),
+    definitions,
+  );
+
+  if (!choice || objects.length > 1) {
+    return undefined;
+  }
+
+  const { values, text, list, number, pair, integer } = choice;
+  // A boolean along with strings can’t be a plain list, which would save `true` as a string
+  const hasBoolean = values.some((value) => value === 'true' || value === 'false');
+
+  // Only a number next to constant strings can be told apart from them
+  if (number && (text || list || !values.length)) {
+    return undefined;
+  }
+
+  if (!objects.length && !text && !list && !number && !pair && !hasBoolean) {
+    return undefined;
+  }
+
+  // Text of more than one form, like a pattern that is also a regular expression
+  if (!objects.length && !values.length && !list && !pair) {
+    return { kind: 'string' };
+  }
+
+  return {
+    kind: 'choice',
+    values,
+    ...(text ? { text: true } : {}),
+    ...(list ? { list: true } : {}),
+    ...(number ? { number: true, integer } : {}),
+    ...(pair ? { pair: true } : {}),
+    ...(objects.length ? { definition: getDefinitionName(objects[0].$ref) } : {}),
+  };
+};
+
+/**
  * Get the input to offer for a value described by the given schema.
  * @param {Record<string, any>} schema Schema of the value.
  * @param {Record<string, any>} definitions Definitions of the JSON schema.
+ * @param {string[]} [seen] See {@link getItemsInput}.
  * @returns {SchemaFormInput | undefined} Input, or `undefined` if the value isn’t a single string,
  * number or boolean, or may be more than one of them, which the editor doesn’t handle yet.
  */
-export const getSchemaInput = (schema, definitions) => {
+export const getSchemaInput = (schema, definitions, seen = []) => {
   const resolved = resolveSchema(schema, definitions);
 
   if (!resolved) {
@@ -209,10 +397,14 @@ export const getSchemaInput = (schema, definitions) => {
     return propertiesInput;
   }
 
-  // A list of collections, each a name or an object with options. Only one of names can be edited:
-  // a list with an object is left as it is
-  if (isCollectionList(resolved)) {
-    return { kind: 'strings' };
+  const itemsInput = getItemsInput(resolved, definitions, seen);
+
+  if (itemsInput) {
+    return itemsInput;
+  }
+
+  if (resolved.type === 'array' && isScalarSchema(resolveSchema(resolved.items, definitions))) {
+    return { kind: 'values' };
   }
 
   // A list of strings, or a choice between lists of which one takes strings, like the `options`
@@ -228,32 +420,31 @@ export const getSchemaInput = (schema, definitions) => {
     return { kind: 'strings' };
   }
 
+  if (isNumberPairSchema(resolved, definitions)) {
+    return { kind: 'pair' };
+  }
+
+  if (isScalarSchema(resolved)) {
+    return { kind: 'value' };
+  }
+
+  if (isStringOrBooleanSchema(resolved)) {
+    return { kind: 'choice', values: ['true', 'false'], text: true };
+  }
+
   // A choice of values, any text or an object, like `true`, `false` or the options of a
   // collection’s i18n, or a template or the options of a collection’s slug
   if (Array.isArray(resolved.anyOf) && resolved.anyOf.length > 1) {
-    /** @type {Record<string, any>[]} */
-    const branches = resolved.anyOf;
-    /** @type {{ $ref: string }[]} */
-    const objects = branches.filter((item) => isObjectDefinition(item, definitions));
+    const wrappedInput = getWrappedInput(resolved.anyOf, definitions, seen);
 
-    const choice = getChoiceValues(
-      branches.filter((item) => !objects.includes(/** @type {any} */ (item))),
-      definitions,
-    );
+    if (wrappedInput) {
+      return wrappedInput;
+    }
 
-    if (choice && objects.length <= 1 && (objects.length || choice.text || choice.list)) {
-      // Text of more than one form, like a pattern that is also a regular expression
-      if (!objects.length && !choice.values.length && !choice.list) {
-        return { kind: 'string' };
-      }
+    const choiceInput = getChoiceInput(resolved.anyOf, definitions);
 
-      return {
-        kind: 'choice',
-        values: choice.values,
-        ...(choice.text ? { text: true } : {}),
-        ...(choice.list ? { list: true } : {}),
-        ...(objects.length ? { definition: getDefinitionName(objects[0].$ref) } : {}),
-      };
+    if (choiceInput) {
+      return choiceInput;
     }
   }
 
@@ -289,127 +480,13 @@ export const getSchemaInput = (schema, definitions) => {
 };
 
 /**
- * Options listed first, as they identify the object, e.g. a collection, while the schema lists them
- * after the others.
- */
-const LEADING_OPTIONS = ['name', 'label'];
-
-/**
- * Get the position of an option among the {@link LEADING_OPTIONS}.
- * @param {string} key Option name.
- * @returns {number} Position, or the number of leading options if it’s not one of them, so the
- * others keep their order after them.
- */
-const getLeadingIndex = (key) => {
-  const index = LEADING_OPTIONS.indexOf(key);
-
-  return index === -1 ? LEADING_OPTIONS.length : index;
-};
-
-/**
- * Options of each definition, and whether each would have anything to show, keyed by the
- * definitions of the JSON schema they were found in, which don’t change once loaded, then by
- * definition name, see {@link getSchemaFormOptions} and {@link hasSchemaFormOptions}.
- * @type {WeakMap<Record<string, any>, { options: Map<string, SchemaFormOption[]>, nestable:
- * Map<string, boolean> }>}
- */
-const cache = new WeakMap();
-
-/**
- * Get the cache for the given definitions of the JSON schema.
- * @param {Record<string, any>} definitions Definitions.
- * @returns {{ options: Map<string, SchemaFormOption[]>, nestable: Map<string, boolean> }} Cache.
- */
-const getCache = (definitions) => {
-  let entry = cache.get(definitions);
-
-  if (!entry) {
-    entry = { options: new Map(), nestable: new Map() };
-    cache.set(definitions, entry);
-  }
-
-  return entry;
-};
-
-/**
- * Get all the options of an object that the configuration editor offers a simple input for.
+ * Get the input to offer for an option of a definition, see {@link getSchemaInput}.
  * @param {string} definitionName Name of the definition in the JSON schema.
+ * @param {string} key Option name.
+ * @param {Record<string, any>} schema Schema of the option.
  * @param {Record<string, any>} definitions Definitions of the JSON schema.
- * @returns {SchemaFormOption[]} Options, shared between the calls, so they mustn’t be changed.
+ * @param {string[]} [seen] See {@link getItemsInput}.
+ * @returns {SchemaFormInput | undefined} Input, or `undefined` if the option isn’t offered.
  */
-const getAllSchemaFormOptions = (definitionName, definitions) => {
-  const { options: cachedOptions } = getCache(definitions);
-  const cached = cachedOptions.get(definitionName);
-
-  if (cached) {
-    return cached;
-  }
-
-  /** @type {Record<string, Record<string, any>>} */
-  const properties = definitions[definitionName]?.properties ?? {};
-  /** @type {string[]} */
-  const required = definitions[definitionName]?.required ?? [];
-
-  const entries = Object.entries(properties).sort(
-    ([a], [b]) => getLeadingIndex(a) - getLeadingIndex(b),
-  );
-
-  const options = entries.flatMap(([key, schema]) => {
-    const input = getSchemaInput(schema, definitions);
-
-    return input ? [{ key, required: required.includes(key), ...input }] : [];
-  });
-
-  cachedOptions.set(definitionName, options);
-
-  return options;
-};
-
-/**
- * Get the options of an object in the configuration that the configuration editor offers a simple
- * input for, from the JSON schema bundled with the app, in the order the schema lists them, the
- * {@link LEADING_OPTIONS} first. The bundled schema has no descriptions, which would make it much
- * larger, so the options are shown by name. They’re found once for each definition, as the schema
- * doesn’t change.
- * @param {string} definitionName Name of the definition in the JSON schema, e.g. `CmsConfig` or
- * `EntryCollection`.
- * @param {object} [options] Options.
- * @param {string[]} [options.exclude] Property names to leave out.
- * @param {string[]} [options.include] Property names to keep. Default: all of them.
- * @returns {SchemaFormOption[]} Options. Empty if the app was built without the schema. They’re
- * shared between the calls, so they mustn’t be changed.
- */
-export const getSchemaFormOptions = (definitionName, { exclude = [], include } = {}) => {
-  const options = getAllSchemaFormOptions(definitionName, getSchemaDefinitions());
-
-  return exclude.length || include
-    ? options.filter(({ key }) => !exclude.includes(key) && (!include || include.includes(key)))
-    : options;
-};
-
-/**
- * Check if the form of an object would have anything to show.
- * @param {string} definitionName Name of the definition describing the object in the JSON schema.
- * @param {number} nesting How many more levels of forms the form can hold for objects of its own.
- * @returns {boolean} Whether it has an option other than an object, or an object whose own form
- * would have something to show.
- */
-export const hasSchemaFormOptions = (definitionName, nesting) => {
-  const { nestable } = getCache(getSchemaDefinitions());
-  const cacheKey = `${definitionName}:${nesting}`;
-  const cached = nestable.get(cacheKey);
-
-  if (cached !== undefined) {
-    return cached;
-  }
-
-  const result = getSchemaFormOptions(definitionName).some(
-    ({ kind, definition }) =>
-      kind !== 'object' ||
-      (nesting > 0 && hasSchemaFormOptions(/** @type {string} */ (definition), nesting - 1)),
-  );
-
-  nestable.set(cacheKey, result);
-
-  return result;
-};
+export const getOptionInput = (definitionName, key, schema, definitions, seen = []) =>
+  UNTYPED_INPUTS[definitionName]?.[key] ?? getSchemaInput(schema, definitions, seen);

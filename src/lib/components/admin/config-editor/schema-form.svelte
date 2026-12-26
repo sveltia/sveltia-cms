@@ -1,23 +1,31 @@
 <!--
   @component
   A form editing the options of an object in the configuration whose value is a single string,
-  number or boolean, or a list of strings, built from the JSON schema bundled with the app. An
-  option holding an object of its own, like `i18n`, gets a nested form, and one listing the
-  properties of an image, a page or a date gets a list of them. Every other option is left as it is.
+  number or boolean, a list of them, or a pair of numbers, built from the JSON schema bundled
+  with the app. An option holding an object of its own, like `i18n`, gets a nested form, and one
+  listing the properties of an image, a page or a date gets a list of them, as does one listing
+  objects, like the preview sizes, or a list that can be wrapped in an object, like view filters.
+  Every other option is left as it is.
 -->
 <script>
   import { _ } from '@sveltia/i18n';
   import { Disclosure, NumberInput, Option, Select, TextInput } from '@sveltia/ui';
   import { isObject } from '@sveltia/utils/object';
   import { untrack } from 'svelte';
+  import { SvelteSet } from 'svelte/reactivity';
 
   import ChoiceInput from '$lib/components/admin/config-editor/choice-input.svelte';
+  import ItemsInput from '$lib/components/admin/config-editor/items-input.svelte';
   import LinesInput from '$lib/components/admin/config-editor/lines-input.svelte';
   import OptionRow from '$lib/components/admin/config-editor/option-row.svelte';
+  import PairInput from '$lib/components/admin/config-editor/pair-input.svelte';
   import PropertiesInput from '$lib/components/admin/config-editor/properties-input.svelte';
   // The component renders itself for the options holding an object
   import SchemaForm from '$lib/components/admin/config-editor/schema-form.svelte';
   import TemplateInput from '$lib/components/admin/config-editor/template-input.svelte';
+  import ValuesInput from '$lib/components/admin/config-editor/values-input.svelte';
+  import WrappedListInput from '$lib/components/admin/config-editor/wrapped-list-input.svelte';
+  import { getSchemaFormOptions } from '$lib/services/config/editor/form-options';
   import {
     getNestedObject,
     setNestedOptionValue,
@@ -25,15 +33,10 @@
   import {
     fromSelectValue,
     getSelectValues,
-    isSupersededOption,
-    toLinesValue,
     toSelectValue,
   } from '$lib/services/config/editor/option-values';
-  import { getUnusedOptions, isPropertyList } from '$lib/services/config/editor/properties';
-  import {
-    getSchemaFormOptions,
-    hasSchemaFormOptions,
-  } from '$lib/services/config/editor/schema-input';
+  import { canNestForm, canShowOption } from '$lib/services/config/editor/option-visibility';
+  import { getUnusedOptions } from '$lib/services/config/editor/properties';
   import { getRawConfigSchema } from '$lib/services/config/schema/loader';
 
   /**
@@ -48,8 +51,9 @@
    * has none.
    * @property {number} [keepDepth] How many of the objects on the path are kept even when left
    * empty, for an object chosen in a list, whose emptiness means something, e.g. `i18n: {}`.
-   * @property {number} [depth] How many forms this one is nested in. It’s not the length of the
-   * path, as the outermost form can edit an object deep in the target.
+   * @property {string[]} [ancestors] Names of the definitions of the forms this one is in, which
+   * don’t get a form again inside it. It’s not the path, as the outermost form can edit an object
+   * deep in the target.
    */
 
   /** @type {Props} */
@@ -60,22 +64,11 @@
     include = undefined,
     path = [],
     keepDepth = 0,
-    depth = 0,
+    ancestors = [],
   } = $props();
 
-  /**
-   * How deep forms can be nested, which stops a definition that refers to itself.
-   */
-  const MAX_NESTING = 2;
-
-  /**
-   * Check if an object can get a form of its own here: within the nesting limit, and with something
-   * to show.
-   * @param {string} definition Name of the definition describing the object in the JSON schema.
-   * @returns {boolean} Result.
-   */
-  const canNest = (definition) =>
-    depth < MAX_NESTING && hasSchemaFormOptions(definition, MAX_NESTING - depth - 1);
+  /** Definitions of this form and those it’s in. */
+  const chain = $derived([...ancestors, definitionName]);
 
   /** @type {Record<string, any>} */
   const values = $derived(getNestedObject(target, path) ?? {});
@@ -85,36 +78,7 @@
   const allOptions = $derived(getSchemaFormOptions(definitionName, { exclude, include }));
 
   const options = $derived(
-    allOptions.filter(({ key, kind, definition }) => {
-      if (isSupersededOption(definitionName, key, values)) {
-        return false;
-      }
-
-      // A list the input can’t show, e.g. of objects, is left out
-      if (kind === 'strings') {
-        return toLinesValue(values[key]) !== undefined;
-      }
-
-      if (kind === 'properties') {
-        return isPropertyList(values[key]);
-      }
-
-      // So is an object that isn’t one, e.g. `true` for options that also take a boolean, or whose
-      // form would have nothing to show within the nesting limit
-      if (kind === 'object') {
-        return (
-          (values[key] === undefined || isObject(values[key])) &&
-          canNest(/** @type {string} */ (definition))
-        );
-      }
-
-      // A list that also offers an object can only show one within the nesting limit
-      if (kind === 'choice') {
-        return !isObject(values[key]) || canNest(/** @type {string} */ (definition));
-      }
-
-      return true;
-    }),
+    allOptions.filter((option) => canShowOption(option, { definitionName, values, chain })),
   );
 
   /**
@@ -126,6 +90,13 @@
   );
 
   /**
+   * Groups opened since. Their forms are only rendered from then on, so a form with many nested
+   * groups doesn’t slow down selecting a field.
+   * @type {SvelteSet<string>}
+   */
+  const opened = new SvelteSet();
+
+  /**
    * Set an option of the object the form edits.
    * @param {string} key Option name.
    * @param {string | number | boolean | any[] | Record<string, any> | undefined} value Value.
@@ -133,6 +104,16 @@
   const setValue = (key, value) => {
     setNestedOptionValue(target, path, key, value, keepDepth);
   };
+
+  /**
+   * Get the function an input calls with the new value of its option.
+   * @param {string} key Option name.
+   * @returns {(value: Parameters<typeof setValue>[1]) => void} Function.
+   */
+  const getChangeHandler = (key) => (value) => {
+    setValue(key, value);
+  };
+
   const formId = $props.id();
 </script>
 
@@ -148,18 +129,37 @@
         definition,
         text,
         list,
+        number,
+        pair,
+        nameKey,
+        stringKeys,
+        single,
+        listKey,
+        item: itemInput,
+        stringList,
       } = $derived(option)}
       {const labelId = $derived(`${formId}-${key}-label`)}
+      {const onChange = $derived(getChangeHandler(key))}
       {#if kind === 'object' && definition}
         <div role="none" class="group">
-          <Disclosure label={key} expanded={initiallyOpen.has(key)}>
-            <SchemaForm
-              definitionName={definition}
-              {target}
-              path={[...path, key]}
-              {keepDepth}
-              depth={depth + 1}
-            />
+          <Disclosure
+            label={key}
+            expanded={initiallyOpen.has(key)}
+            onChange={(event) => {
+              if (event.detail.expanded) {
+                opened.add(key);
+              }
+            }}
+          >
+            {#if initiallyOpen.has(key) || opened.has(key)}
+              <SchemaForm
+                definitionName={definition}
+                {target}
+                path={[...path, key]}
+                {keepDepth}
+                ancestors={chain}
+              />
+            {/if}
           </Disclosure>
         </div>
       {:else}
@@ -167,21 +167,63 @@
           {#if kind === 'properties' && definition}
             <PropertiesInput
               label={key}
-              value={values[key]}
+              value={values[key] ?? undefined}
               properties={choices}
-              onChange={(value) => {
-                setValue(key, value);
-              }}
+              {onChange}
             >
               {#snippet options(item)}
                 <SchemaForm
                   definitionName={definition}
                   target={item}
                   exclude={getUnusedOptions(item, /** @type {string[]} */ (choices))}
-                  depth={depth + 1}
+                  ancestors={chain}
                 />
               {/snippet}
             </PropertiesInput>
+          {:else if kind === 'items' && definition}
+            <ItemsInput
+              label={key}
+              value={values[key] ?? undefined}
+              {definition}
+              {nameKey}
+              {text}
+              {stringKeys}
+              onChange={(value) => {
+                // An object has to have a list it requires, even an empty one
+                setValue(key, value ?? (required ? [] : undefined));
+              }}
+            >
+              {#snippet options(item)}
+                <SchemaForm definitionName={definition} target={item} ancestors={chain} />
+              {/snippet}
+            </ItemsInput>
+          {:else if kind === 'wrapped' && definition && itemInput && listKey}
+            {const itemDefinition = $derived(/** @type {string} */ (itemInput.definition))}
+            <WrappedListInput
+              {labelId}
+              label={key}
+              value={values[key] ?? undefined}
+              {listKey}
+              stringList={!!stringList}
+              item={itemInput}
+              {onChange}
+            >
+              {#snippet options(entry)}
+                <SchemaForm definitionName={itemDefinition} target={entry} ancestors={chain} />
+              {/snippet}
+            </WrappedListInput>
+          {:else if kind === 'value'}
+            <ChoiceInput
+              {labelId}
+              value={values[key]}
+              values={['true', 'false']}
+              text
+              number
+              numberLabel={_('config_editor.number')}
+              {onChange}
+            />
+          {:else if kind === 'values'}
+            <ValuesInput {labelId} value={values[key]} {single} {onChange} />
           {:else if kind === 'choice'}
             <ChoiceInput
               {labelId}
@@ -189,10 +231,12 @@
               values={choices}
               {text}
               {list}
-              custom={!!definition && canNest(definition)}
-              onChange={(value) => {
-                setValue(key, value);
-              }}
+              {number}
+              {integer}
+              {pair}
+              custom={canNestForm(definition, chain)}
+              name={key}
+              {onChange}
             />
           {:else if kind === 'boolean' || kind === 'select'}
             {const selectedValue = $derived(toSelectValue(values[key]))}
@@ -201,7 +245,11 @@
               {required}
               value={selectedValue}
               onChange={(event) => {
-                setValue(key, fromSelectValue(kind, event.detail.value));
+                // The list reports its value as it’s shown, which mustn’t change anything, e.g.
+                // remove a blank value in the file
+                if (event.detail.value !== selectedValue) {
+                  setValue(key, fromSelectValue(kind, event.detail.value));
+                }
               }}
             >
               <Option value="" label={_('config_editor.default')} selected={selectedValue === ''} />
@@ -210,13 +258,9 @@
               {/each}
             </Select>
           {:else if kind === 'strings'}
-            <LinesInput
-              {labelId}
-              value={values[key]}
-              onChange={(value) => {
-                setValue(key, value);
-              }}
-            />
+            <LinesInput {labelId} value={values[key] ?? undefined} {onChange} />
+          {:else if kind === 'pair'}
+            <PairInput {labelId} value={values[key]} {onChange} />
           {:else if kind === 'number'}
             <NumberInput
               aria-labelledby={labelId}
@@ -225,35 +269,26 @@
               bind:value={
                 () => (typeof values[key] === 'number' ? values[key] : undefined),
                 (value) => {
-                  setValue(key, value);
+                  // The input reports being empty as it’s shown, which would remove a blank value
+                  if (value !== undefined || typeof values[key] === 'number') {
+                    setValue(key, value);
+                  }
                 }
               }
             />
           {:else if definitionName === 'EntryCollection' && key === 'default_template'}
-            <TemplateInput
-              {labelId}
-              value={values[key]}
-              collectionName={values.name}
-              onChange={(value) => {
-                setValue(key, value);
-              }}
-            />
+            <TemplateInput {labelId} value={values[key]} collectionName={values.name} {onChange} />
           {:else}
             <TextInput
               flex
               aria-labelledby={labelId}
               {required}
               spellcheck="false"
-              bind:value={
-                () => (typeof values[key] === 'string' ? values[key] : ''),
-                (value) => {
-                  setValue(key, value);
-                }
-              }
+              bind:value={() => (typeof values[key] === 'string' ? values[key] : ''), onChange}
             />
           {/if}
         </OptionRow>
-        {#if kind === 'choice' && definition && isObject(values[key])}
+        {#if (kind === 'choice' || kind === 'wrapped') && definition && isObject(values[key])}
           <!-- The object stays, even when emptied, until another value is chosen -->
           <div role="group" aria-labelledby={labelId}>
             <SchemaForm
@@ -261,7 +296,7 @@
               {target}
               path={[...path, key]}
               keepDepth={path.length + 1}
-              depth={depth + 1}
+              ancestors={chain}
             />
           </div>
         {/if}

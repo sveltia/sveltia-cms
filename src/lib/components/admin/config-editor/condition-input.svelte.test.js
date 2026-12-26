@@ -175,6 +175,24 @@ describe('ConditionInput', () => {
     expect(field.condition).toEqual({ field: 'kind', ne: 'other' });
   });
 
+  test('chooses a Select option spelled like a boolean, keeping it a string', async () => {
+    const fields = structuredClone(FIELDS);
+
+    Object.assign(fields[3], { options: ['true', 'false'] });
+    Object.assign(fields[4], { condition: { field: 'kind' } });
+
+    /** @type {Record<string, any>} */
+    const config = $state({ collections: [{ name: 'posts', fields }] });
+    const [holder] = config.collections;
+
+    await render(ConditionInput, { config, holder, field: holder.fields[4] });
+    await choose(get('Operator'), 'eq');
+    await choose(get('Value'), 'true');
+    expect(holder.fields[4].condition).toEqual({ field: 'kind', eq: 'true' });
+    await expect.element(get('Value')).toHaveTextContent('true');
+    await expect.element(get('Value', 'textbox')).not.toBeInTheDocument();
+  });
+
   test('enters a list, keeping it between list operators', async () => {
     const field = await renderInput({ field: 'title', in: [1, true] });
     const lines = get('Value', 'textbox');

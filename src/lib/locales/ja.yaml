@@ -3679,6 +3679,16 @@ config_editor:
   text: テキスト
   # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
   list: リスト
+  # Choice of a value that is a number
+  number: 数値
+  # Actions on a list of values, e.g. of a Relation field filter
+  add_value: 値を追加
+  delete_value: 値を削除
+  # Asked before a change of an option that would lose some of its settings; {$name} is the option name
+  discard_settings: 設定を破棄
+  discard_settings_confirm: 「{$name}」の設定の一部は、この選択肢では保持できません。破棄しますか？
+  # Shown in the Index File tab while the index file has no fields of its own
+  index_file_no_fields: インデックスファイルはコレクションのフィールドを使用します。独自のフィールドを持たせるには、フィールドを追加してください。
   no_options: ここで編集できる項目はありません。
   no_schema: この CMS のビルドには設定スキーマが含まれていないため、オプションを編集できません。
   # Tabs of a collection or singleton
@@ -3755,6 +3765,8 @@ config_editor:
   delete_field_confirm: 「{$name}」を削除しますか？入力済みの値はコンテンツファイルに残ります。
   # {$name} is the file label or name
   delete_file_confirm: 「{$name}」を削除しますか？コンテンツファイルはリポジトリに残ります。
+  # {$name} is the name of an item in a list, e.g. a preview size
+  delete_item_confirm: 「{$name}」を削除しますか？
   # Dialog to add a collection, a file of a file collection, or a singleton
   add_dialog_title:
     entry: エントリーコレクションを追加
