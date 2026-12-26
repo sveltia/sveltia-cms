@@ -2,7 +2,11 @@
   import { _ } from '@sveltia/i18n';
   import { Dialog, Table, TableCell, TableRow } from '@sveltia/ui';
 
-  import { SAVE_SHORTCUT } from '$lib/services/app/shortcuts';
+  import {
+    NEXT_PAGE_SHORTCUT,
+    PREVIOUS_PAGE_SHORTCUT,
+    SAVE_SHORTCUT,
+  } from '$lib/services/app/shortcuts';
   import { env } from '$lib/services/user/env.svelte';
 
   /**
@@ -18,6 +22,8 @@
     { feature: 'view_content_library', keys: 'Alt+1' },
     { feature: 'view_asset_library', keys: 'Alt+2' },
     { feature: 'search', keys: 'Accel+F' },
+    { feature: 'next_page', keys: NEXT_PAGE_SHORTCUT },
+    { feature: 'previous_page', keys: PREVIOUS_PAGE_SHORTCUT },
     { feature: 'create_entry', keys: 'Accel+E' },
     { feature: 'save_entry', keys: SAVE_SHORTCUT },
     { feature: 'cancel_editing', keys: 'Escape' },

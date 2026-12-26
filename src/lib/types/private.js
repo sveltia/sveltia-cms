@@ -2590,6 +2590,8 @@
  * shown, under each grouping condition’s key. Used instead of `collapsedGroups` when the view group
  * has the `collapsed` option enabled, so the groups start collapsed.
  * @property {boolean} [showMedia] Whether to show the Media pane.
+ * @property {number} [pageSize] Number of entries on a page the user has picked, if the entry
+ * list is paginated.
  */
 
 /**

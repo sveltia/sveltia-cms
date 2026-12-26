@@ -21,6 +21,7 @@ import { parseEditorOptions } from '$lib/services/config/parser/editor';
 import { parseFields } from '$lib/services/config/parser/fields';
 import { checkI18nOverrides } from '$lib/services/config/parser/i18n';
 import { checkFolderTemplateTags } from '$lib/services/config/parser/media';
+import { parsePagination } from '$lib/services/config/parser/pagination';
 import { parsePublishMode } from '$lib/services/config/parser/publish-mode';
 import { REMOVED_COLLECTION_OPTIONS } from '$lib/services/config/parser/removed';
 import { forEachNamedItem } from '$lib/services/config/parser/utils/named-items';
@@ -250,6 +251,8 @@ export const parseEntryCollection = (context, collectors) => {
 
   // Validate the `nested.folders` option, which overrides some of the options above for a folder
   checkNestedFolders(context, collectors);
+
+  parsePagination({ value: collection.pagination, context, collectors });
 };
 
 /**

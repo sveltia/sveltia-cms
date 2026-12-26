@@ -2,6 +2,8 @@
   import { _ } from '@sveltia/i18n';
   import { Checkbox } from '@sveltia/ui';
 
+  import { togglePageSelection } from '$lib/services/common/pagination';
+
   /**
    * @import { Asset, Entry, ExternalAsset } from '$lib/types/private';
    */
@@ -14,24 +16,59 @@
    * @typedef {object} Props
    * @property {Item[]} allItems All available items.
    * @property {{ current: Item[] }} selectedItems Selected items.
+   * @property {Item[]} [pageItems] Items on the current page of a paginated list. The checkbox then
+   * selects and deselects these alone, keeping the items selected on other pages.
    */
 
   /** @type {Props} */
-  let { allItems, selectedItems } = $props();
+  let { allItems, selectedItems, pageItems = undefined } = $props();
+
+  /** @type {HTMLElement | undefined} */
+  let wrapper;
 
   const totalCount = $derived(allItems.length);
   const selectedCount = $derived(selectedItems.current.length);
   const anySelected = $derived(!!selectedCount);
-  const allSelected = $derived(anySelected && selectedCount === totalCount);
+  // Number of the items the checkbox toggles, and how many of them are selected
+  const toggledCount = $derived(pageItems ? pageItems.length : totalCount);
+  const checkedCount = $derived.by(() => {
+    if (!pageItems) {
+      return selectedCount;
+    }
+
+    const selected = new Set(selectedItems.current);
+
+    return pageItems.filter((item) => selected.has(item)).length;
+  });
+  const anyChecked = $derived(!!checkedCount);
+  const allChecked = $derived(anyChecked && checkedCount === toggledCount);
+
+  /**
+   * Move focus to the checkbox.
+   */
+  export const focus = () => {
+    /** @type {HTMLElement | null | undefined} */
+    (wrapper?.querySelector('[role="checkbox"]'))?.focus();
+  };
 </script>
 
-<div role="none" class="wrapper">
+<div
+  role="none"
+  class="wrapper"
+  {@attach (element) => {
+    wrapper = element;
+  }}
+>
   <Checkbox
-    disabled={!totalCount}
+    disabled={!toggledCount}
     ariaLabel={_('select_all')}
-    checked={anySelected && !allSelected ? 'mixed' : anySelected}
+    checked={anyChecked && !allChecked ? 'mixed' : anyChecked}
     onChange={() => {
-      selectedItems.current = allSelected ? [] : [...allItems];
+      if (pageItems) {
+        selectedItems.current = togglePageSelection(selectedItems.current, pageItems);
+      } else {
+        selectedItems.current = allChecked ? [] : [...allItems];
+      }
     }}
   />
   {#if anySelected}

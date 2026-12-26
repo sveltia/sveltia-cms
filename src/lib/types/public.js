@@ -2827,6 +2827,10 @@
  * contain slashes to create subfolders. Default: `{{slug}}`. To use Hugo’s page bundle, set this to
  * `{{slug}}/index`.
  * @property {CollectionFilter} [filter] Entry filter.
+ * @property {boolean | PaginationOptions} [pagination] Whether to split the entry list into pages,
+ * rather than loading the entries as the list is scrolled. `true` or an object enables it. It can’t
+ * be overridden for a folder of a nested collection. Default: `false`. See the
+ * [documentation](https://sveltiacms.app/docs/collections/entries/views#pagination) for details.
  * @property {(FieldKeyPath | string)[]} [search_fields] Fields to be searched with the content
  * search, e.g. `[title, author.name, tags]`. Only these are searched, rather than every field and
  * the entry summary. A field name can contain `*` wildcards for List field items, like
@@ -3631,6 +3635,14 @@
  * provider uses the provider’s endpoint: its `url`, `apiType`, `reasoningEffortFormat` and
  * `requestHeaders` options are ignored, so a user’s API key is never sent anywhere else.
  * @see https://code.visualstudio.com/docs/agent-customization/model-providers
+ */
+
+/**
+ * Pagination options of the entry list.
+ * @typedef {object} PaginationOptions
+ * @property {number} [per_page] Number of entries on a page, a positive integer. Users can pick
+ * another size, among 25, 50, 100 and this one. Default: `25`.
+ * @see https://sveltiacms.app/docs/collections/entries/views#pagination
  */
 
 /**

@@ -6,18 +6,14 @@
 
   import ListContainer from '$lib/components/common/list-container.svelte';
   import ListingGrid from '$lib/components/common/listing-grid.svelte';
+  import PaginationBar from '$lib/components/common/pagination-bar.svelte';
   import EntryBulkEditList from '$lib/components/contents/list/entry-bulk-edit-list.svelte';
   import EntryListItem from '$lib/components/contents/list/entry-list-item.svelte';
   import EntryReorderList from '$lib/components/contents/list/entry-reorder-list.svelte';
   import EntryTableHead from '$lib/components/contents/list/entry-table-head.svelte';
   import LocalDraftList from '$lib/components/contents/list/local-draft-list.svelte';
   import CreateEntryButton from '$lib/components/contents/toolbar/create-entry-button.svelte';
-  import {
-    getGroupLabel,
-    isCollapsedByDefault,
-    isGroupCollapsed,
-    setGroupCollapsed,
-  } from '$lib/services/common/view';
+  import { getGroupLabel, isCollapsedByDefault, isGroupCollapsed } from '$lib/services/common/view';
   import { selectedCollection } from '$lib/services/contents/collection';
   import {
     bulkEditing,
@@ -29,6 +25,15 @@
   import { viewGroups } from '$lib/services/contents/collection/view/group';
   import { listCollection } from '$lib/services/contents/collection/view/list-collection';
   import {
+    listableGroups,
+    pageLayout,
+    pageSize,
+    pageSizes,
+    setGroupExpanded,
+    setPage,
+    setPageSize,
+  } from '$lib/services/contents/collection/view/pagination';
+  import {
     currentView,
     getEntryOrderKey,
     getEntryViewType,
@@ -37,7 +42,6 @@
   import { sortKeys } from '$lib/services/contents/collection/view/sort-keys';
   import { getTableColumns } from '$lib/services/contents/collection/view/table';
   import { getLocalDrafts, watchStoredBackups } from '$lib/services/contents/draft/local-drafts';
-  import { getEntryLocaleFile } from '$lib/services/contents/entry/paths';
   import { retainDeployPolling } from '$lib/services/deployments/poll';
   import { env } from '$lib/services/user/env.svelte';
   import { isContributorRestricted } from '$lib/services/workflow/write-access';
@@ -77,6 +81,15 @@
   // again from the top: the rows are rendered anew a chunk at a time, rather than every row loaded
   // so far being rendered at once in the new order, and the list is scrolled back to the top
   const orderKey = $derived(getEntryOrderKey(currentView.current));
+  // The current page, if the list is paginated
+  const layout = $derived(pageLayout.current);
+  const shownGroups = $derived(layout ? layout.groups : listableGroups.current);
+  // The drafts and the unpublished entries are pinned to the top of the first page
+  const showsPinned = $derived(!layout || layout.page === 1);
+  // Likewise, the rows of another page are rendered anew, from the top
+  const renderKey = $derived(
+    layout ? `${orderKey}\n${layout.page}\n${pageSize.current}` : orderKey,
+  );
 
   /**
    * Get a promise that defers rendering the rows of a group by a tick, so the toolbar stays
@@ -88,6 +101,25 @@
    * @returns {Promise<void> | undefined} Promise, or `undefined` to render right away.
    */
   const deferRows = () => (untrack(() => viewType) === 'table' ? undefined : sleep());
+
+  /**
+   * Name of the group to focus once it’s rendered anew. A plain variable, as nothing reacts to it.
+   * @type {string | undefined}
+   */
+  let groupToFocus;
+
+  /**
+   * Give the focus back to the header of a group that has just been collapsed or expanded, if that
+   * took the user to another page, whose rows are rendered anew.
+   * @param {HTMLElement} element Row group.
+   * @param {string} name Group name.
+   */
+  const restoreGroupFocus = (element, name) => {
+    if (groupToFocus === name) {
+      groupToFocus = undefined;
+      /** @type {HTMLElement | null} */ (element.querySelector('.expander'))?.focus();
+    }
+  };
 
   // Drafts that only exist in this browser. They aren’t sorted, filtered or grouped with the other
   // entries, nor can they be reordered or bulk edited, as they aren’t in the repository yet
@@ -116,30 +148,26 @@
   /** @type {string} */ name,
   /** @type {Entry[]} */ entries,
 )}
-  {const { defaultLocale } = $derived(_collection._i18n)}
   <GridBody
     label={name !== '*'
       ? getGroupLabel(name)
-      : listedUnpublishedEntries.current.length
+      : showsPinned && listedUnpublishedEntries.current.length
         ? _('workflow.published_entries')
-        : localDrafts.length
+        : showsPinned && localDrafts.length
           ? _('local_draft.saved_entries')
           : undefined}
     collapsible={name !== '*'}
     expanded={!isGroupCollapsed(currentView.current, name, collapsedByDefault)}
+    {@attach (/** @type {HTMLElement} */ element) => {
+      restoreGroupFocus(element, name);
+    }}
     onChange={({ detail: { expanded } }) => {
-      currentView.current = setGroupCollapsed(
-        currentView.current,
-        name,
-        !expanded,
-        collapsedByDefault,
-      );
+      if (setGroupExpanded(name, expanded)) {
+        groupToFocus = name;
+      }
     }}
   >
-    <InfiniteScroll
-      items={entries.filter((entry) => !!getEntryLocaleFile(entry, { defaultLocale })?.content)}
-      itemKey="id"
-    >
+    <InfiniteScroll items={entries} itemKey="id">
       {#snippet renderItem(/** @type {Entry} */ entry)}
         <EntryListItem collection={_collection} {entry} {viewType} {columns} {rowOffset} />
       {/snippet}
@@ -159,7 +187,7 @@
       <ListingGrid
         {viewType}
         aria-label={_('entries')}
-        scrollKey={orderKey}
+        scrollKey={renderKey}
         aria-rowcount={listedEntries.current.length +
           listedUnpublishedEntries.current.length +
           rowOffset}
@@ -175,7 +203,7 @@
               showCheckbox={!isContributorRestricted()}
             />
           {/if}
-          {#if localDrafts.length}
+          {#if showsPinned && localDrafts.length}
             <LocalDraftList
               {collection}
               drafts={localDrafts}
@@ -184,15 +212,15 @@
               showCheckbox={!isContributorRestricted()}
             />
           {/if}
-          {#if listedUnpublishedEntries.current.length}
+          {#if showsPinned && listedUnpublishedEntries.current.length}
             <GridBody label={_('workflow.unpublished_entries')}>
               {#each listedUnpublishedEntries.current as entry (entry.id)}
                 <EntryListItem {collection} {entry} {viewType} {columns} {rowOffset} />
               {/each}
             </GridBody>
           {/if}
-          {#key orderKey}
-            {#each entryGroups.current as { name, entries } (name)}
+          {#key renderKey}
+            {#each shownGroups as { name, entries } (name)}
               {#await deferRows() then}
                 {@render group(collection, name, entries)}
               {/await}
@@ -220,3 +248,18 @@
     </EmptyState>
   {/if}
 </ListContainer>
+
+{#if collection && layout}
+  <PaginationBar
+    page={layout.page}
+    pageCount={layout.pageCount}
+    first={layout.first}
+    last={layout.last}
+    total={layout.total}
+    pageSize={pageSize.current}
+    pageSizes={pageSizes.current}
+    onPageChange={setPage}
+    onPageSizeChange={setPageSize}
+    aria-controls="entry-list"
+  />
+{/if}

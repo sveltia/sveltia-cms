@@ -1096,6 +1096,44 @@ file_not_found: ファイルが見つかりませんでした
 # {$selected} is the selected item count and {$total} is the total item count
 x_of_x_selected: '{$total} 個のうち {$selected} 個を選択中'
 
+# Pagination of the entry list, shown below it
+# Accessible name of the pagination controls
+pagination: ページネーション
+previous_page: 前のページ
+next_page: 次のページ
+# Accessible name of the menu to pick a page
+page: ページ
+# {$page} is a page number, as listed in the menu
+page_x: '{$page :integer} ページ'
+# Accessible name of the menu to pick the number of items on a page
+items_per_page: 1 ページの表示件数
+# {$count} is the number of items on a page, as listed in the menu
+x_per_page: '{$count :integer} 件ずつ表示'
+# Position of the items on the current page, e.g. “26–50 of 340”. {$first} and {$last} are the
+# positions of the first and last items, and {$total} is the total number of items
+page_range: '{$total :integer} 件中 {$first :integer}～{$last :integer} 件'
+# Announced to screen readers when the page changes. {$page} is the page number and {$count} is the
+# number of pages
+page_x_of_y: '{$count :integer} ページ中 {$page :integer} ページ目'
+# Banner shown above the entry list when every entry on the current page is selected, like Gmail’s.
+# {$count} is the number of entries on the page
+all_x_entries_on_page_selected: |
+  .input {$count :integer}
+  .match $count
+    * {{ このページの {$count} 件のエントリーをすべて選択しました。 }}
+# Button in the banner that selects the entries on the other pages too. {$count} is the total number
+# of entries
+select_all_x_entries: |
+  .input {$count :integer}
+  .match $count
+    * {{ {$count} 件のエントリーをすべて選択 }}
+# Banner shown once every entry on every page is selected. {$count} is the total number of entries
+all_x_entries_selected: |
+  .input {$count :integer}
+  .match $count
+    * {{ {$count} 件のエントリーがすべて選択されています。 }}
+clear_selection: 選択を解除
+
 # View switcher: toggle between list and grid views
 switch_view: ビューを切り替え
 table_view: テーブルビュー
@@ -3130,6 +3168,8 @@ config:
     invalid_sanitize_replacement: '`sanitize_replacement` オプションに `{$replacement}` が指定されていますが、スラッグに使用できない文字が含まれているため、置換文字として使用できません。'
     # {$option} is the option name (`site_url` or `display_url`) and {$url} is the configured value
     invalid_url_option: '`{$option}` オプションに `{$url}` が指定されていますが、`https://` または `http://` で始まる絶対 URL を指定する必要があります。'
+    # Don’t localize `per_page` and `pagination`
+    invalid_pagination_per_page: '`pagination` の `per_page` オプションには、`50` のような正の整数を指定する必要があります。'
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: '`publish_mode` の `stages` オプションは `draft` で始まり、`draft`、`pending_review`、`pending_publish` の順に、重複なく指定する必要があります。'
     # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
@@ -4296,6 +4336,8 @@ keyboard_shortcuts_:
   view_content_library: コンテンツライブラリを表示
   view_asset_library: アセットライブラリを表示
   search: エントリーとアセットを検索
+  next_page: ページ分割されたリストの次のページへ移動
+  previous_page: ページ分割されたリストの前のページへ移動
   create_entry: 新しいエントリーを作成
   save_entry: エントリーを保存
   cancel_editing: エントリーの編集をキャンセル

@@ -36,8 +36,10 @@ describe('EntryListItem', () => {
     const row = page.getByRole('row');
 
     await expect.element(row).toHaveAttribute('aria-rowindex', '1');
+    await expect.element(row).toHaveAttribute('aria-selected', 'false');
     await page.getByRole('checkbox').click();
     await expect.poll(() => selectedEntries.current).toEqual([entry]);
+    await expect.element(row).toHaveAttribute('aria-selected', 'true');
 
     // The grid reports a selection change made with the keyboard on the row itself
     row.element().dispatchEvent(new CustomEvent('Change', { detail: { selected: false } }));

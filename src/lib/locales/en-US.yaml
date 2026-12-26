@@ -1108,6 +1108,47 @@ file_not_found: File not found.
 # {$selected} is the selected item count and {$total} is the total item count
 x_of_x_selected: '{$selected} of {$total} selected'
 
+# Pagination of the entry list, shown below it
+# Accessible name of the pagination controls
+pagination: Pagination
+previous_page: Previous Page
+next_page: Next Page
+# Accessible name of the menu to pick a page
+page: Page
+# {$page} is a page number, as listed in the menu
+page_x: 'Page {$page :integer}'
+# Accessible name of the menu to pick the number of items on a page
+items_per_page: Items per Page
+# {$count} is the number of items on a page, as listed in the menu
+x_per_page: '{$count :integer} per page'
+# Position of the items on the current page, e.g. “26–50 of 340”. {$first} and {$last} are the
+# positions of the first and last items, and {$total} is the total number of items
+page_range: '{$first :integer}–{$last :integer} of {$total :integer}'
+# Announced to screen readers when the page changes. {$page} is the page number and {$count} is the
+# number of pages
+page_x_of_y: 'Page {$page :integer} of {$count :integer}'
+# Banner shown above the entry list when every entry on the current page is selected, like Gmail’s.
+# {$count} is the number of entries on the page
+all_x_entries_on_page_selected: |
+  .input {$count :integer}
+  .match $count
+    one {{ {$count} entry on this page is selected. }}
+    *   {{ All {$count} entries on this page are selected. }}
+# Button in the banner that selects the entries on the other pages too. {$count} is the total number
+# of entries
+select_all_x_entries: |
+  .input {$count :integer}
+  .match $count
+    one {{ Select all {$count} entry }}
+    *   {{ Select all {$count} entries }}
+# Banner shown once every entry on every page is selected. {$count} is the total number of entries
+all_x_entries_selected: |
+  .input {$count :integer}
+  .match $count
+    one {{ {$count} entry is selected. }}
+    *   {{ All {$count} entries are selected. }}
+clear_selection: Clear Selection
+
 # View switcher: toggle between list and grid views
 switch_view: Switch View
 table_view: Table View
@@ -3303,6 +3344,8 @@ config:
     invalid_sanitize_replacement: The `sanitize_replacement` option is set to `{$replacement}`, but it contains a character that can’t be used in a slug, so it can’t stand in for one.
     # {$option} is the option name (`site_url` or `display_url`) and {$url} is the configured value
     invalid_url_option: The `{$option}` option is set to `{$url}`, but it must be an absolute URL starting with `https://` or `http://`.
+    # Don’t localize `per_page` and `pagination`
+    invalid_pagination_per_page: The `per_page` option of `pagination` must be a positive integer, such as `50`.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: The `stages` option of `publish_mode` must start with `draft` and list the stages in the order `draft`, `pending_review`, `pending_publish`, without repeating any.
     # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
@@ -4486,6 +4529,8 @@ keyboard_shortcuts_:
   view_content_library: View Content Library
   view_asset_library: View Asset Library
   search: Search for entries and assets
+  next_page: Go to the next page of a paginated list
+  previous_page: Go to the previous page of a paginated list
   create_entry: Create a new entry
   save_entry: Save an entry
   cancel_editing: Cancel entry editing

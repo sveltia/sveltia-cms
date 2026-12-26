@@ -7,6 +7,7 @@
   import ItemSelector from '$lib/components/common/page-toolbar/item-selector.svelte';
   import SortMenu from '$lib/components/common/page-toolbar/sort-menu.svelte';
   import ViewSwitcher from '$lib/components/common/page-toolbar/view-switcher.svelte';
+  import SelectionBanner from '$lib/components/contents/list/selection-banner.svelte';
   import ValueFilterDialog from '$lib/components/contents/list/value-filter-dialog.svelte';
   import ValueFilterMenuItems from '$lib/components/contents/list/value-filter-menu-items.svelte';
   import { getAssetFolder } from '$lib/services/assets/folders';
@@ -16,13 +17,18 @@
     bulkEditing,
     entryGroups,
     listedEntryCount,
-    listedUnpublishedEntries,
     reordering,
     valueFilterMenus,
   } from '$lib/services/contents/collection/view';
   import { viewFilters } from '$lib/services/contents/collection/view/filter';
   import { viewGroups } from '$lib/services/contents/collection/view/group';
   import { listCollection } from '$lib/services/contents/collection/view/list-collection';
+  import {
+    allSelectableEntries,
+    pageEntries,
+    paginating,
+    selectionBannerState,
+  } from '$lib/services/contents/collection/view/pagination';
   import { currentView, getEntryViewTypes } from '$lib/services/contents/collection/view/settings';
   import { sortKeys } from '$lib/services/contents/collection/view/sort-keys';
   import { env } from '$lib/services/user/env.svelte';
@@ -42,6 +48,18 @@
   const hasListedEntries = $derived(!!listedEntryCount.current);
   const hasMultipleEntries = $derived(listedEntryCount.current > 1);
 
+  const canSelect = $derived(
+    !(env.isSmallScreen || env.isMediumScreen) && !isContributorRestricted(),
+  );
+
+  // Without any row on the page, e.g. while every group is collapsed, the checkbox works on the
+  // whole list instead, as in a list that isn’t paginated
+  const pageItems = $derived(
+    paginating.current && pageEntries.current.length ? pageEntries.current : undefined,
+  );
+
+  /** @type {ItemSelector | undefined} */
+  let itemSelector = $state();
   /** @type {FilterMenu | undefined} */
   let filterMenu = $state();
   /** @type {ValueFilterDialog | undefined} */
@@ -50,12 +68,11 @@
 
 {#if entryCollection && !reordering.current && !bulkEditing.current}
   <Toolbar variant="secondary" ariaLabel={_('entry_list')}>
-    {#if !(env.isSmallScreen || env.isMediumScreen) && !isContributorRestricted()}
+    {#if canSelect}
       <ItemSelector
-        allItems={[
-          ...listedUnpublishedEntries.current,
-          ...entryGroups.current.flatMap(({ entries }) => entries),
-        ]}
+        bind:this={itemSelector}
+        allItems={allSelectableEntries.current}
+        {pageItems}
         selectedItems={selectedEntries}
       />
     {/if}
@@ -128,6 +145,20 @@
       </Button>
     {/if}
   </Toolbar>
+  {#if canSelect && paginating.current}
+    <SelectionBanner
+      status={selectionBannerState.current}
+      onSelectAll={() => {
+        selectedEntries.current = [...allSelectableEntries.current];
+      }}
+      onClear={() => {
+        selectedEntries.current = [];
+      }}
+      onFocusLost={() => {
+        itemSelector?.focus();
+      }}
+    />
+  {/if}
 {/if}
 
 <!-- Out of the menu, whose content is removed once it closes. An open dialog is dropped along with

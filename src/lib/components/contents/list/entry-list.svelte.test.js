@@ -5,7 +5,9 @@ import { render } from 'vitest-browser-svelte';
 
 import { OTHER_GROUP_NAME } from '$lib/services/common/view';
 import { cmsConfigVersion } from '$lib/services/config';
+import { allEntries } from '$lib/services/contents';
 import { getCollection, selectedCollection } from '$lib/services/contents/collection';
+import { selectedEntries } from '$lib/services/contents/collection/entries';
 import { nestedFilterPath } from '$lib/services/contents/collection/nested';
 import { setBulkEditMode, setReorderMode } from '$lib/services/contents/collection/view';
 import { currentView, entryListSettings } from '$lib/services/contents/collection/view/settings';
@@ -107,6 +109,21 @@ const PAGES = {
 };
 
 /**
+ * Configuration of a paginated collection with two entries on a page.
+ */
+const LOGS = {
+  name: 'logs',
+  label: 'Logs',
+  folder: 'content/logs',
+  pagination: { per_page: 2 },
+  fields: [
+    { name: 'title', label: 'Title', widget: 'string' },
+    { name: 'category', label: 'Category', widget: 'string' },
+  ],
+  view_groups: [{ label: 'Category', field: 'category' }],
+};
+
+/**
  * Load the configuration of all the collections the tests list the entries of.
  */
 const initConfig = async () => {
@@ -117,6 +134,7 @@ const initConfig = async () => {
       structuredClone(PHOTOS),
       structuredClone(EVENTS),
       structuredClone(PAGES),
+      structuredClone(LOGS),
     ],
   });
 };
@@ -845,6 +863,160 @@ describe('EntryList', () => {
 
       setBulkEditMode(true);
       await expect.element(drafts).not.toBeInTheDocument();
+    });
+  });
+
+  describe('with pagination', () => {
+    /**
+     * Make entries of the paginated collection.
+     * @param {string[]} titles Titles.
+     * @param {(title: string) => string} [getCategory] Get the category of an entry.
+     * @returns {any[]} Entries.
+     */
+    const makeEntries = (titles, getCategory = () => 'x') =>
+      titles.map((title) =>
+        createMockEntry({
+          slug: title,
+          folder: 'content/logs',
+          content: { _default: { title, category: getCategory(title) } },
+        }),
+      );
+
+    /**
+     * Select the paginated collection, sorted by title.
+     * @param {any} [view] View settings.
+     */
+    const selectLogs = (view = {}) => {
+      entryListSettings.current = {
+        logs: { sort: { key: 'title', order: 'ascending' }, ...view },
+      };
+      selectedCollection.current = getCollection('logs');
+    };
+
+    /**
+     * Get the titles of the rows of the list.
+     * @returns {(string | undefined)[]} Titles.
+     */
+    const getTitles = () =>
+      page
+        .getByRole('grid', { name: 'Entries' })
+        .getByRole('row')
+        .elements()
+        .filter((element) => element.getAttribute('aria-rowindex'))
+        .map((element) => element.getAttribute('aria-label') ?? undefined);
+
+    /**
+     * Find the Next Page button.
+     * @returns {ReturnType<typeof page.getByRole>} Locator.
+     */
+    const next = () => page.getByRole('button', { name: 'Next Page' });
+
+    test('shows a page at a time', async () => {
+      setEntries(makeEntries(['a', 'b', 'c', 'd', 'e']));
+      selectLogs();
+
+      await render(EntryList, {});
+
+      const grid = page.getByRole('grid', { name: 'Entries' });
+
+      await expect.poll(getTitles).toEqual(['a', 'b']);
+      await expect.element(grid).toHaveAttribute('aria-rowcount', '5');
+      await expect.element(page.getByText('1–2 of 5')).toBeVisible();
+
+      // Selections are kept across pages
+      selectedEntries.current = [allEntries.current[0]];
+      await next().click();
+      await expect.poll(getTitles).toEqual(['c', 'd']);
+      await expect.element(page.getByText('3–4 of 5')).toBeVisible();
+      expect(
+        grid
+          .getByRole('row')
+          .elements()
+          .map((element) => element.getAttribute('aria-rowindex')),
+      ).toEqual(['3', '4']);
+      expect(selectedEntries.current).toEqual([allEntries.current[0]]);
+
+      // The page holding the first entry of the current one
+      await page.getByRole('combobox', { name: 'Items per Page' }).click();
+      await page.getByRole('option', { name: '25 per page' }).click();
+      await expect.poll(() => currentView.current.pageSize).toBe(25);
+      await expect.poll(getTitles).toEqual(['a', 'b', 'c', 'd', 'e']);
+    });
+
+    test('keeps the rows selected when the user returns to a page', async () => {
+      setEntries(makeEntries(['a', 'b', 'c']));
+      selectLogs();
+      await render(EntryList, {});
+      await expect.poll(getTitles).toEqual(['a', 'b']);
+      selectedEntries.current = allEntries.current.slice(0, 2);
+
+      await next().click();
+      await expect.poll(getTitles).toEqual(['c']);
+      await page.getByRole('button', { name: 'Previous Page' }).click();
+      await expect.poll(getTitles).toEqual(['a', 'b']);
+
+      const row = page.getByRole('row', { name: 'a', exact: true });
+
+      await expect.element(row).toHaveAttribute('aria-selected', 'true');
+      // The first press deselects the row
+      /** @type {HTMLElement} */ (row.element()).focus();
+      await userEvent.keyboard(' ');
+      await expect.poll(() => selectedEntries.current).toEqual([allEntries.current[1]]);
+      await expect.element(row).toHaveAttribute('aria-selected', 'false');
+    });
+
+    test('pins the drafts and the unpublished entries to the first page', async () => {
+      setEntries(makeEntries(['b', 'c', 'd']));
+      allUnpublishedEntries.current = [
+        /** @type {any} */ ({
+          ...makeEntries(['new'])[0],
+          workflow: {
+            status: 'draft',
+            collectionName: 'logs',
+            pullRequest: { number: 1, branch: 'cms/logs/new' },
+          },
+        }),
+      ];
+      selectLogs();
+
+      await render(EntryList, {});
+
+      await expect.poll(getTitles).toEqual(['new', 'b', 'c']);
+      await next().click();
+      await expect.poll(getTitles).toEqual(['d']);
+      expect(page.getByText('Unpublished Entries').elements()).toHaveLength(0);
+      expect(page.getByText('Published Entries').elements()).toHaveLength(0);
+    });
+
+    test('follows a group that moves to another page', async () => {
+      setEntries(makeEntries(['a', 'b', 'c', 'd'], (title) => (title < 'c' ? 'first' : 'second')));
+      selectLogs({
+        group: { field: 'category' },
+        collapsedGroups: { '["category"]': ['second'] },
+      });
+
+      await render(EntryList, {});
+
+      // The collapsed group takes no room, so there is one page
+      await expect.poll(getTitles).toEqual(['a', 'b']);
+      expect(page.getByRole('navigation', { name: 'Pagination' }).elements()).toHaveLength(0);
+
+      // Expanded, it goes to the next page, which is shown
+      await page.getByRole('button', { name: 'second' }).click();
+      await expect.poll(getTitles).toEqual(['c', 'd']);
+    });
+
+    test('lists every entry while bulk editing', async () => {
+      setEntries(makeEntries(['a', 'b', 'c']));
+      selectLogs();
+
+      await render(EntryList, {});
+      await expect.element(page.getByRole('navigation', { name: 'Pagination' })).toBeVisible();
+
+      setBulkEditMode(true);
+      await expect
+        .poll(() => page.getByRole('navigation', { name: 'Pagination' }).elements().length)
+        .toBe(0);
     });
   });
 

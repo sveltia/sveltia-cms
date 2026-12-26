@@ -4,6 +4,7 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import { getCollection, selectedCollection } from '$lib/services/contents/collection';
+import { selectedEntries } from '$lib/services/contents/collection/entries';
 import { nestedFilterPath } from '$lib/services/contents/collection/nested';
 import { setBulkEditMode, setReorderMode } from '$lib/services/contents/collection/view';
 import { currentView } from '$lib/services/contents/collection/view/settings';
@@ -88,6 +89,13 @@ describe('SecondaryToolbar', () => {
             { name: 'title', widget: 'string' },
             { name: 'draft', widget: 'boolean' },
           ],
+        },
+        {
+          name: 'reports',
+          folder: 'content/reports',
+          pagination: { per_page: 2 },
+          fields: [{ name: 'title', widget: 'string' }],
+          view_groups: [{ label: 'Title', field: 'title', collapsed: true }],
         },
         {
           name: 'settings',
@@ -381,5 +389,84 @@ describe('SecondaryToolbar', () => {
     await expect.element(toolbar.getByRole('radio', { name: 'Table View' })).toBeInTheDocument();
 
     nestedFilterPath.current = '';
+  });
+
+  test('leaves the entries without a row out of Select All', async () => {
+    const [listed, unlisted] = ['a', 'b'].map((slug) =>
+      createMockEntry({
+        slug,
+        folder: 'content/posts',
+        content: { _default: { title: slug } },
+      }),
+    );
+
+    // An entry without content isn’t listed
+    delete (/** @type {any} */ (unlisted.locales._default).content);
+    setEntries([listed, unlisted]);
+    selectedCollection.current = getCollection('posts');
+
+    await render(SecondaryToolbar, {});
+    await page.getByRole('checkbox', { name: 'Select All' }).click();
+    await expect.poll(() => selectedEntries.current).toEqual([listed]);
+    await expect.element(page.getByText('1 of 1 selected')).toBeVisible();
+    selectedEntries.current = [];
+  });
+
+  test('selects a page at a time, offering to select the rest, in a paginated list', async () => {
+    setEntries(
+      ['a', 'b', 'c'].map((slug) =>
+        createMockEntry({
+          slug,
+          folder: 'content/reports',
+          content: { _default: { title: slug } },
+        }),
+      ),
+    );
+    selectedCollection.current = getCollection('reports');
+
+    await render(SecondaryToolbar, {});
+
+    const checkbox = page.getByRole('checkbox', { name: 'Select All' });
+
+    await checkbox.click();
+    await expect.poll(() => selectedEntries.current.length).toBe(2);
+    await expect.element(page.getByText('2 of 3 selected')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Select all 3 entries' }).click();
+    await expect.poll(() => selectedEntries.current.length).toBe(3);
+
+    const clear = page.getByRole('button', { name: 'Clear Selection' });
+
+    clear.element().focus();
+    await clear.click();
+    await expect.poll(() => selectedEntries.current.length).toBe(0);
+    // The button is gone, so the focus goes to the checkbox
+    await expect.element(checkbox).toHaveFocus();
+  });
+
+  test('selects every entry of a paginated list while all the groups are collapsed', async () => {
+    setEntries(
+      ['a', 'b', 'c'].map((slug) =>
+        createMockEntry({
+          slug,
+          folder: 'content/reports',
+          content: { _default: { title: slug } },
+        }),
+      ),
+    );
+    selectedCollection.current = getCollection('reports');
+    flushSync();
+    currentView.current = { ...currentView.current, group: { field: 'title' } };
+
+    await render(SecondaryToolbar, {});
+
+    const checkbox = page.getByRole('checkbox', { name: 'Select All' });
+
+    await expect.element(checkbox).toBeEnabled();
+    await checkbox.click();
+    await expect.poll(() => selectedEntries.current.length).toBe(3);
+    await expect.element(checkbox).toBeChecked();
+    await checkbox.click();
+    await expect.poll(() => selectedEntries.current.length).toBe(0);
   });
 });

@@ -18,7 +18,7 @@ describe('ShortcutsDialog', () => {
 
     const rows = dialog.getByRole('row').elements();
 
-    expect(rows).toHaveLength(6);
+    expect(rows).toHaveLength(8);
     expect(rows[2].textContent).toContain('Search');
     expect([...rows[2].querySelectorAll('kbd')].map((kbd) => kbd.textContent)).toEqual([
       'Ctrl',
@@ -65,6 +65,8 @@ describe('ShortcutsDialog', () => {
       ['View Content Library', 'Alt+1'],
       ['View Asset Library', 'Alt+2'],
       ['Search for entries and assets', 'Ctrl+F'],
+      ['Go to the next page of a paginated list', 'Alt+N'],
+      ['Go to the previous page of a paginated list', 'Alt+P'],
       ['Create a new entry', 'Ctrl+E'],
       ['Save an entry', 'Ctrl+S'],
       ['Cancel entry editing', 'Escape'],
