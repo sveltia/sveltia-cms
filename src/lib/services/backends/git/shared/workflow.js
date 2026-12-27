@@ -568,13 +568,14 @@ export const updatePullRequestDescription = async (repository, pullRequest, tran
  * @param {WorkflowPullRequest} pullRequest Pull request.
  * @param {string} event Review event that approves it, which the services name differently:
  * `APPROVE` on GitHub, `APPROVED` on Gitea/Forgejo.
+ * @param {string} [body] Text of the review, if any.
  * @see https://docs.github.com/en/rest/pulls/reviews#create-a-review-for-a-pull-request
  * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoCreatePullReview
  */
-export const approvePullRequest = async (repository, pullRequest, event) => {
+export const approvePullRequest = async (repository, pullRequest, event, body) => {
   await fetchAPI(`${getPullRequestPath(repository, pullRequest.number)}/reviews`, {
     method: 'POST',
-    body: { event, commit_id: pullRequest.headSHA },
+    body: { event, commit_id: pullRequest.headSHA, ...(body ? { body } : {}) },
   });
 };
 

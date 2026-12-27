@@ -26,6 +26,23 @@ describe('renderSafeMarkdown', () => {
     );
   });
 
+  test('keeps only the text of a link to the CMS itself', () => {
+    expect(
+      renderSafeMarkdown('[**A**](?code=1) [b](#/x) [c](/d) <a>e</a> [f](mailto:f@example.com)'),
+    ).toBe(
+      '<p><strong>A</strong> b c e <a href="mailto:f@example.com" target="_blank" ' +
+        'rel="noopener noreferrer">f</a></p>\n',
+    );
+  });
+
+  test('takes a web address without slashes for a relative URL', () => {
+    expect(
+      renderSafeMarkdown(
+        '[a](https:.?x=1#/y) [b](HTTPS:/admin/) ![c](https:p.png)<img src="https:q">',
+      ),
+    ).toBe('<p>a b </p>\n');
+  });
+
   test('drops anything that could run script or change the page', () => {
     const html = renderSafeMarkdown(
       '<script>alert(1)</script><img src=x onerror=alert(1)><a href="javascript:alert(1)">x</a>' +

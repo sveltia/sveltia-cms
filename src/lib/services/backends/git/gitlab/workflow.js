@@ -15,6 +15,18 @@ import {
 } from '$lib/services/backends/git/gitlab/merge-requests';
 import { getProjectId, repository } from '$lib/services/backends/git/gitlab/repository';
 import {
+  addReviewComment,
+  fetchApprovalState,
+  fetchReviewActivity,
+  fetchReviewerCandidates,
+  fetchReviewStates,
+  replyToThread,
+  resolveThread,
+  setReviewerRequest,
+  submitReview,
+  withdrawApproval,
+} from '$lib/services/backends/git/gitlab/reviews';
+import {
   fetchForkPullRequests,
   updateForkStatus,
 } from '$lib/services/backends/git/gitlab/workflow-fork';
@@ -205,53 +217,30 @@ export const updateStatus = async (pullRequest, status) => {
 };
 
 /**
- * Fetch whether the signed-in user has approved the merge request, and whether they may.
- * @param {string} path API path of the merge request.
- * @returns {Promise<{ hasApproved?: boolean, canApprove?: boolean }>} Approval state.
- * @see https://docs.gitlab.com/api/merge_request_approvals/
- */
-const fetchApprovalState = async (path) => {
-  const { user_has_approved: hasApproved, user_can_approve: canApprove } =
-    /** @type {{ user_has_approved?: boolean, user_can_approve?: boolean }} */ (
-      await fetchAPI(`${path}/approvals`)
-    );
-
-  return { hasApproved, canApprove };
-};
-
-/**
  * Approve the merge request on behalf of the signed-in user, pinned to the head commit the entry
  * was reviewed at: GitLab refuses the approval if the branch has moved on since. GitLab answers an
  * approval the user has already given, e.g. after moving the entry back and forth, with 401
  * Unauthorized, which would be taken for an expired token and refresh it, so the approval state is
- * checked first.
+ * checked first. The text of the review goes in a note, which is posted even when there is nothing
+ * to approve, so it isn’t lost.
  * @param {WorkflowPullRequest} pullRequest Merge request.
+ * @param {string} [body] Text of the review, if any.
  * @see https://docs.gitlab.com/api/merge_request_approvals/
  */
-export const approve = async (pullRequest) => {
+export const approve = async (pullRequest, body) => {
   const path = getMergeRequestPath(pullRequest.number);
   const { hasApproved, canApprove } = await fetchApprovalState(path);
 
-  if (hasApproved || canApprove === false) {
-    return;
+  if (!hasApproved && canApprove !== false) {
+    await fetchAPI(`${path}/approve`, { method: 'POST', body: { sha: pullRequest.headSHA } });
   }
 
-  await fetchAPI(`${path}/approve`, { method: 'POST', body: { sha: pullRequest.headSHA } });
-};
-
-/**
- * Withdraw the signed-in user’s approval of the merge request. GitLab answers a withdrawal of an
- * approval the user hasn’t given with 404 Not Found, so the approval state is checked first.
- * @param {WorkflowPullRequest} pullRequest Merge request.
- * @see https://docs.gitlab.com/api/merge_request_approvals/
- */
-export const withdrawApproval = async (pullRequest) => {
-  const path = getMergeRequestPath(pullRequest.number);
-
-  if ((await fetchApprovalState(path)).hasApproved) {
-    await fetchAPI(`${path}/unapprove`, { method: 'POST' });
+  if (body) {
+    await addReviewComment(pullRequest, body);
   }
 };
+
+export { withdrawApproval };
 
 /**
  * Commit the given changes on the workflow branch, creating the branch and the merge request if
@@ -650,4 +639,12 @@ export default {
   createBranch,
   openRequest,
   deleteBranch,
+  fetchReviewStates,
+  fetchReviewActivity,
+  submitReview,
+  addReviewComment,
+  replyToThread,
+  resolveThread,
+  fetchReviewerCandidates,
+  setReviewerRequest,
 };

@@ -60,6 +60,53 @@ export const fetchPages = async (fetchPage, options) =>
   (await readPages(fetchPage, options)).results;
 
 /**
+ * Fetch the pages of a GraphQL connection from the last one back to the first, without waiting
+ * between them. If there are more than can be read, it’s the oldest results that are left out.
+ * @template T Result type.
+ * @param {(cursor: string | undefined) => Promise<{ nodes: T[], pageInfo?: { hasPreviousPage:
+ * boolean, startCursor?: string | null } }>} fetchPage Function to fetch the page before a cursor.
+ * @param {object} [options] Options.
+ * @param {number} [options.maxPages] Maximum number of pages to fetch. Default: 10.
+ * @returns {Promise<T[]>} Results of all the fetched pages, in the order of the connection.
+ */
+export const fetchPagesBackward = async (fetchPage, { maxPages } = {}) => {
+  const pages = await fetchPages(
+    async (/** @type {string | undefined} */ cursor) => {
+      const { nodes, pageInfo } = await fetchPage(cursor);
+
+      return { results: [nodes], next: pageInfo?.hasPreviousPage ? pageInfo.startCursor : null };
+    },
+    { maxPages, delay: 0 },
+  );
+
+  return pages.reverse().flat();
+};
+
+/**
+ * Get all the nodes of a GraphQL connection whose last page has been fetched, reading the earlier
+ * pages if there are any: see {@link fetchPagesBackward}.
+ * @template T Result type.
+ * @param {{ nodes?: T[], pageInfo?: { hasPreviousPage: boolean, startCursor?: string | null } } |
+ * null | undefined} connection Last page.
+ * @param {(cursor: string) => Promise<{ nodes: T[], pageInfo?: { hasPreviousPage: boolean,
+ * startCursor?: string | null } }>} fetchPage Function to fetch the page before a cursor.
+ * @returns {Promise<T[]>} Nodes, in the order of the connection.
+ */
+export const completeConnection = async (connection, fetchPage) => {
+  const { nodes = [], pageInfo } = connection ?? {};
+
+  if (!pageInfo?.hasPreviousPage) {
+    return nodes;
+  }
+
+  const earlier = await fetchPagesBackward((cursor) =>
+    fetchPage(cursor ?? /** @type {string} */ (pageInfo.startCursor)),
+  );
+
+  return [...earlier, ...nodes];
+};
+
+/**
  * Fetch results by page number, starting at 1, until a page comes back with fewer results than the
  * page size, which marks it as the last one: see {@link readPages}. This suits a REST API that
  * pages a list without saying how many pages there are.

@@ -36,6 +36,14 @@ describe('getLazyWorkflowService()', () => {
       'createBranch',
       'openRequest',
       'deleteBranch',
+      'fetchReviewStates',
+      'fetchReviewActivity',
+      'submitReview',
+      'addReviewComment',
+      'replyToThread',
+      'resolveThread',
+      'fetchReviewerCandidates',
+      'setReviewerRequest',
     ]);
     expect(loadChunk).not.toHaveBeenCalled();
 

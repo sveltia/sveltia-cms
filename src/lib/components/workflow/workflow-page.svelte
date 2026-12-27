@@ -22,6 +22,8 @@
   import ChangeSetCard from '$lib/components/workflow/change-set-card.svelte';
   import ChangeSetReview from '$lib/components/workflow/change-set-review.svelte';
   import LocalDraftCard from '$lib/components/workflow/local-draft-card.svelte';
+  import ReviewWarning from '$lib/components/workflow/review-warning.svelte';
+  import AssetReviewDialog from '$lib/components/workflow/reviews/asset-review-dialog.svelte';
   import UnscheduleDialog from '$lib/components/workflow/unschedule-dialog.svelte';
   import WorkflowEntryCard from '$lib/components/workflow/workflow-entry-card.svelte';
   import WorkflowTray from '$lib/components/workflow/workflow-tray.svelte';
@@ -130,6 +132,16 @@
   let targetRequest = $state.raw();
   let showDiscardRequestDialog = $state(false);
   let showPublishRequestDialog = $state(false);
+  /**
+   * Branch of the asset pull request under review, rather than the request, which is replaced as it
+   * changes.
+   * @type {string | undefined}
+   */
+  let reviewedBranch = $state();
+  let showReviewRequestDialog = $state(false);
+  const reviewedRequest = $derived(
+    assetRequests.current.find(({ branch }) => branch === reviewedBranch),
+  );
 
   /** @type {WorkflowStatus | undefined} */
   let dropTarget = $state();
@@ -520,6 +532,10 @@
                           targetRequest = request;
                           showPublishRequestDialog = true;
                         }}
+                        onReview={() => {
+                          reviewedBranch = request.branch;
+                          showReviewRequestDialog = true;
+                        }}
                       />
                     {/each}
                     {#if !entries.length && !requestsByStage.get(status)?.length}
@@ -630,6 +646,7 @@
   }}
 >
   {publishDialogStrings.message}
+  <ReviewWarning pullRequest={publishedEntry.workflow.pullRequest} />
   <AttachedFiles entry={publishedEntry} />
 </ConfirmationDialog>
 
@@ -671,6 +688,8 @@
       getAssetRequestErrorMessage,
     )}
 />
+
+<AssetReviewDialog bind:open={showReviewRequestDialog} request={reviewedRequest} />
 
 <DiscardDraftDialog bind:open={showDiscardDraftDialog} draft={discardingDraft} />
 

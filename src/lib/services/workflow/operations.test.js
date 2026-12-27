@@ -5,15 +5,25 @@ import { dataGeneration } from '$lib/services/backends/git/shared/head';
 import { unpublishedEntriesLoaded, unpublishedEntriesLoading } from '$lib/services/workflow';
 import { workflowServices } from '$lib/services/workflow/backend';
 import {
+  addReviewComment,
   checkForWorkflowChanges,
   deleteWorkflowEntries,
   discardWorkflowEntries,
   discardWorkflowEntry,
+  fetchReviewerCandidates,
+  loadReviewActivity,
   loadUnpublishedEntries,
   publishReviewedEntry,
   publishWorkflowEntry,
   reloadUnpublishedEntries,
+  replyToComment,
+  replyToThread,
+  resolveComment,
+  resolveThread,
   saveWorkflowChanges,
+  setReviewerRequest,
+  submitEntryReview,
+  submitRequestReview,
   updateWorkflowStatus,
 } from '$lib/services/workflow/operations';
 import { getReadyWorkflow, startLoadingPullRequests } from '$lib/services/workflow/ready';
@@ -67,6 +77,16 @@ const createChunk = () =>
       'loadUnpublishedEntries',
       'reloadUnpublishedEntries',
       'checkForWorkflowChanges',
+      'loadReviewActivity',
+      'submitEntryReview',
+      'submitRequestReview',
+      'addReviewComment',
+      'replyToComment',
+      'resolveComment',
+      'replyToThread',
+      'resolveThread',
+      'fetchReviewerCandidates',
+      'setReviewerRequest',
     ].map((name) => [name, vi.fn(async () => name)]),
   );
 
@@ -94,6 +114,16 @@ describe('workflow/operations', () => {
     ['discardWorkflowEntry', discardWorkflowEntry],
     ['discardWorkflowEntries', discardWorkflowEntries],
     ['deleteWorkflowEntries', deleteWorkflowEntries],
+    ['loadReviewActivity', loadReviewActivity],
+    ['submitEntryReview', submitEntryReview],
+    ['submitRequestReview', submitRequestReview],
+    ['addReviewComment', addReviewComment],
+    ['replyToComment', replyToComment],
+    ['resolveComment', resolveComment],
+    ['replyToThread', replyToThread],
+    ['resolveThread', resolveThread],
+    ['fetchReviewerCandidates', fetchReviewerCandidates],
+    ['setReviewerRequest', setReviewerRequest],
   ])('%s() calls its counterpart in the `workflow` chunk', async (name, operation) => {
     const args = [{ id: 'entry' }, 'pending_review'];
 

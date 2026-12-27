@@ -24,6 +24,7 @@
   import ViewMenuItems from '$lib/components/contents/details/editor/view-menu-items.svelte';
   import EntryRemoval from '$lib/components/contents/details/entry-removal.svelte';
   import PreviewLinkButton from '$lib/components/contents/details/preview-link-button.svelte';
+  import ReviewButton from '$lib/components/contents/details/review-button.svelte';
   import SaveConflictDialog from '$lib/components/contents/details/save-conflict-dialog.svelte';
   import SaveTemplateDialog from '$lib/components/contents/details/save-template-dialog.svelte';
   import EntryStatusMenu from '$lib/components/workflow/entry-status-menu.svelte';
@@ -354,6 +355,9 @@
   {/if}
   {#if unpublishedEntry && !locked}
     <EntryStatusMenu entry={unpublishedEntry} disabled={controlsDisabled} />
+  {/if}
+  {#if unpublishedEntry}
+    <ReviewButton entry={unpublishedEntry} disabled={controlsDisabled} {modified} />
   {/if}
   <!-- Announced politely as the count changes, for a save that takes a while -->
   <span class="save-progress" aria-live="polite">

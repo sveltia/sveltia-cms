@@ -158,6 +158,14 @@ describe('GitLab Editorial Workflow service', () => {
       createBranch: expect.any(Function),
       openRequest: expect.any(Function),
       deleteBranch: expect.any(Function),
+      fetchReviewStates: expect.any(Function),
+      fetchReviewActivity: expect.any(Function),
+      submitReview: expect.any(Function),
+      addReviewComment: expect.any(Function),
+      replyToThread: expect.any(Function),
+      resolveThread: expect.any(Function),
+      fetchReviewerCandidates: expect.any(Function),
+      setReviewerRequest: expect.any(Function),
     });
   });
 
@@ -1217,6 +1225,22 @@ describe('GitLab Editorial Workflow service', () => {
       await approve(/** @type {any} */ ({ number: 1, headSHA: 'abc' }));
 
       expect(fetchAPI).toHaveBeenCalledOnce();
+    });
+
+    test.each([
+      ['after approving', { user_has_approved: false, user_can_approve: true }, 3],
+      ['when already approved', { user_has_approved: true, user_can_approve: false }, 2],
+      ['when not allowed to approve', { user_has_approved: false, user_can_approve: false }, 2],
+    ])('adds the review text as a note %s', async (_label, state, calls) => {
+      vi.mocked(fetchAPI).mockResolvedValueOnce(state);
+
+      await approve(/** @type {any} */ ({ number: 1, headSHA: 'abc' }), 'Looks good');
+
+      expect(fetchAPI).toHaveBeenCalledTimes(calls);
+      expect(fetchAPI).toHaveBeenLastCalledWith(`/projects/${PROJECT_ID}/merge_requests/1/notes`, {
+        method: 'POST',
+        body: { body: 'Looks good' },
+      });
     });
   });
 

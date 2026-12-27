@@ -37,6 +37,7 @@ describe('SidebarPanel', () => {
   test.each([
     ['slug', 'Slug'],
     ['history', 'History'],
+    ['review', 'Review'],
     ['backlinks', 'Backlinks'],
     ['validation', 'Validation'],
     ['conversation', 'Conversation'],

@@ -5,6 +5,7 @@
 
   import CollectionTreeItem from '$lib/components/contents/list/collection-tree-item.svelte';
   import SingletonTreeItem from '$lib/components/contents/list/singleton-tree-item.svelte';
+  import NotificationsButton from '$lib/components/global/toolbar/items/notifications-button.svelte';
   import PublishButton from '$lib/components/global/toolbar/items/publish-button.svelte';
   import QuickSearchBar from '$lib/components/global/toolbar/items/quick-search-bar.svelte';
   import SiteStatus from '$lib/components/global/toolbar/items/site-status.svelte';
@@ -58,6 +59,7 @@
       <div role="none" class="header-actions">
         <PublishButton />
         <SiteStatus />
+        <NotificationsButton />
       </div>
     </header>
     <QuickSearchBar

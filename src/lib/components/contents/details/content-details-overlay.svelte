@@ -22,6 +22,7 @@
   import PaneHeader from '$lib/components/contents/details/pane-header.svelte';
   import PendingEditInfobar from '$lib/components/contents/details/pending-edit-infobar.svelte';
   import RemoteChangeInfobar from '$lib/components/contents/details/remote-change-infobar.svelte';
+  import ReviewInfobar from '$lib/components/contents/details/review-infobar.svelte';
   import SidebarSheet from '$lib/components/contents/details/sidebar/sidebar-sheet.svelte';
   import Sidebar from '$lib/components/contents/details/sidebar/sidebar.svelte';
   import Toolbar from '$lib/components/contents/details/toolbar.svelte';
@@ -580,6 +581,7 @@
       <RemoteChangeInfobar />
       <PendingEditInfobar />
       <ExistingDraftInfobar />
+      <ReviewInfobar />
       <div role="none" class="body" onpointerdown={markInteracted} onkeydown={markInteracted}>
         {#key `${collectionName}|${fileName}|${isIndexFile}`}
           <div role="none" class="content-area">

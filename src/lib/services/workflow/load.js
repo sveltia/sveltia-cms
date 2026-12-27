@@ -25,6 +25,7 @@ import { changeSetRequests } from '$lib/services/workflow/change-set-state';
 import { WORKFLOW_CHECK_INTERVAL } from '$lib/services/workflow/constants';
 import { convertPullRequests } from '$lib/services/workflow/entries';
 import { getReadyWorkflow, startLoadingPullRequests } from '$lib/services/workflow/ready';
+import { loadReviewStates } from '$lib/services/workflow/reviews/load';
 
 /**
  * @import {
@@ -121,6 +122,8 @@ export const loadUnpublishedEntries = async (pullRequests = startLoadingPullRequ
   } finally {
     if (!isStale()) {
       finishLoadingUnpublishedEntries();
+      // Not awaited, as the entries don’t depend on the reviews
+      loadReviewStates();
     }
   }
 };
@@ -418,9 +421,17 @@ export const reloadUnpublishedEntries = async ({ fresh = false } = {}) => {
   }
 
   if (!pendingReload) {
-    pendingReload = reload(workflow).finally(() => {
-      pendingReload = undefined;
-    });
+    pendingReload = reload(workflow)
+      .then((changed) => {
+        // Read again even when nothing has changed, as a review doesn’t move the branch. Not
+        // awaited, as the entries don’t depend on the reviews
+        loadReviewStates();
+
+        return changed;
+      })
+      .finally(() => {
+        pendingReload = undefined;
+      });
   }
 
   return pendingReload;

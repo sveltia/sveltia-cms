@@ -55,7 +55,7 @@ import {
   runPrePublishHook,
 } from '$lib/services/workflow/publish-update';
 import { getWorkflowService } from '$lib/services/workflow/service';
-import { reviewPullRequest } from '$lib/services/workflow/status';
+import { reviewPullRequest, verifyBeforeApproval } from '$lib/services/workflow/status';
 import { applyCommitToFiles } from '$lib/services/workflow/unpublished-store';
 import { classifyPath } from '$lib/services/workflow/verify';
 
@@ -303,12 +303,14 @@ export const verifyChangeSet = (request, state) => {
  * Move a change set to another stage.
  * @param {WorkflowPullRequest} request Pull request.
  * @param {WorkflowStatus} status New stage.
+ * @param {object} [options] Options.
+ * @param {string} [options.reviewBody] Text of a review approving the set, submitted with the
+ * approval the move to the ready stage makes.
  * @returns {Promise<WorkflowPullRequest>} Updated pull request.
- * @throws {Error} When the set can’t be moved, or, with a `PUBLISH_REFUSED` message, when it has
- * been committed to elsewhere, or it has moved to the ready stage but its pull request isn’t
- * approved; see {@link reviewPullRequest}.
+ * @throws {Error} When the set can’t be moved, including, with a `PUBLISH_REFUSED` message, when it
+ * has been committed to elsewhere, or can’t be approved; see {@link verifyBeforeApproval}.
  */
-export const moveChangeSet = async (request, status) => {
+export const moveChangeSet = async (request, status, { reviewBody } = {}) => {
   // Marking the set ready approves it
   if (status === 'pending_publish') {
     assertSeen(request);
@@ -324,6 +326,17 @@ export const moveChangeSet = async (request, status) => {
       : request;
 
   const workflow = getWorkflowService();
+
+  const verified =
+    status === 'pending_publish'
+      ? await verifyBeforeApproval(request, async () => {
+          const state = await workflow.fetchMergeState(request);
+
+          assertSeen(request);
+          verifyChangeSet(request, state);
+        })
+      : undefined;
+
   const updated = await workflow.updateStatus(current, status);
   const next = { ...current, ...updated, status, files: request.files };
 
@@ -333,14 +346,7 @@ export const moveChangeSet = async (request, status) => {
 
   if (status === 'pending_publish') {
     // Pinned to the commit the user has seen, not whatever the backend reports now
-    const seen = { ...next, headSHA: request.headSHA };
-
-    await reviewPullRequest(seen, true, async () => {
-      const state = await workflow.fetchMergeState(seen);
-
-      assertSeen(request);
-      verifyChangeSet(seen, state);
-    });
+    await reviewPullRequest({ ...next, headSHA: request.headSHA }, true, verified, reviewBody);
   } else if (previous === 'pending_publish') {
     await reviewPullRequest(next, false);
   }
@@ -563,8 +569,10 @@ export const discardChangeSet = async () => {
  * to the editor, and the other files.
  * @param {WorkflowFile[]} files Files of the pull request.
  * @param {Entry[]} branchEntries Entries on the branch of the set.
- * @returns {{ entries: { key: string, label: string, path: string }[], others: WorkflowFile[] }}
- * Changes.
+ * @returns {{
+ * entries: { key: string, label: string, path: string, filePaths: string[] }[],
+ * others: WorkflowFile[],
+ * }} Changes.
  */
 export const getChangeSetContents = (files, branchEntries) => {
   const paths = new Set(files.map(({ path }) => path));
@@ -588,6 +596,8 @@ export const getChangeSetContents = (files, branchEntries) => {
         key: entry.id,
         label: getEntrySummary(collection, entry),
         path: getEntryEditorPath(folder.collectionName, folder.fileName ?? entry.subPath),
+        // Comments on the entry are kept with the first of its files the set changes
+        filePaths: own,
       },
     ];
   });

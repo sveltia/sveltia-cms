@@ -780,6 +780,76 @@
  */
 
 /**
+ * Outcome of a review. `commented` is feedback that neither approves nor asks for changes.
+ * @typedef {'approved' | 'changes_requested' | 'commented'} ReviewVerdict
+ */
+
+/**
+ * Someone who takes part in a review.
+ * @typedef {object} ReviewUser
+ * @property {string} login Username on the Git service.
+ * @property {string} name Display name. Same as `login` if the service doesn’t give one.
+ * @property {string} [avatarURL] Avatar URL.
+ * @property {number | string} [id] User ID on the Git service, if it’s needed to refer to the user.
+ */
+
+/**
+ * A review or comment on a pull request, as a backend reads it from the Git service.
+ * @typedef {object} ReviewItem
+ * @property {string} id ID, unique among the items of the pull request.
+ * @property {ReviewUser} [author] Author. `undefined` once their account has been deleted.
+ * @property {boolean} trusted Whether the author can write to the repository, or opened the pull
+ * request. Anyone can comment on a public repository, so nothing but the text of an untrusted item
+ * is taken into account: neither its verdict nor the records the CMS keeps in comments.
+ * @property {boolean} [isBot] Whether the author can be the bot account of Sveltia CMS Additions,
+ * the only one that can review in someone else’s name. `undefined` if the service doesn’t tell bots
+ * from people.
+ * @property {boolean} [edited] Whether someone other than the author has edited it, or may have, so
+ * the records in it can’t be taken for the author’s. `undefined` if the service doesn’t tell.
+ * @property {string} body Raw Markdown, with the records the CMS keeps in it. It can be empty.
+ * @property {ReviewVerdict} [verdict] Outcome recorded by the Git service. `undefined` for a
+ * comment that isn’t part of a review.
+ * @property {boolean} [dismissed] Whether the review has been dismissed, so it no longer counts.
+ * @property {boolean} [nonBinding] Whether it’s an approval the Git service doesn’t count, e.g. as
+ * the reviewer can only read the repository.
+ * @property {string} [commitSHA] Commit the review was given for, if the service tells.
+ * @property {Date} [date] When it was submitted, if the service tells.
+ * @property {string} [url] URL on the Git service.
+ */
+
+/**
+ * A discussion on a line or file, started on the Git service rather than in the CMS.
+ * @typedef {object} ReviewThread
+ * @property {string} id Thread ID, to be passed back to the backend.
+ * @property {string} [path] Path of the file the thread is about.
+ * @property {number} [line] Line number the thread is about, if it’s still in the file.
+ * @property {boolean} resolved Whether the thread has been resolved.
+ * @property {boolean} canReply Whether the CMS can reply to the thread.
+ * @property {boolean} canResolve Whether the signed-in user can resolve and reopen the thread.
+ * @property {ReviewItem[]} comments Comments, oldest first. Never empty.
+ */
+
+/**
+ * What the board needs to know about the reviews of a pull request.
+ * @typedef {object} ReviewState
+ * @property {ReviewItem[]} reviews Reviews with a verdict, oldest first.
+ * @property {ReviewUser[]} requestedReviewers Users asked for a review who haven’t given it yet.
+ * @property {boolean} [isPublic] Whether anyone can read what is said, as the repository is public.
+ * `undefined` if the service doesn’t tell.
+ */
+
+/**
+ * Everything said about a pull request.
+ * @typedef {object} ReviewActivity
+ * @property {ReviewItem[]} reviews Reviews with a verdict, oldest first.
+ * @property {ReviewItem[]} comments General comments, oldest first.
+ * @property {ReviewThread[]} threads Threads started on the Git service, oldest first.
+ * @property {ReviewUser[]} requestedReviewers Users asked for a review who haven’t given it yet.
+ * @property {boolean} [isPublic] Whether anyone can read what is said, as the repository is public.
+ * `undefined` if the service doesn’t tell.
+ */
+
+/**
  * Editorial Workflow implementation provided by a backend service.
  * @typedef {object} WorkflowBackendService
  * @property {() => Promise<WorkflowPullRequest[]>} fetchPullRequests Function to fetch all the open
@@ -790,9 +860,10 @@
  * @property {(pullRequest: WorkflowPullRequest, status: WorkflowStatus) =>
  * Promise<WorkflowPullRequest>} updateStatus Function to update the pull request’s status label and
  * draft state.
- * @property {(pullRequest: WorkflowPullRequest) => Promise<void>} approve Function to approve the
- * pull request on behalf of the signed-in user, pinned to its `headSHA`, so a branch protection
- * rule requiring an approval doesn’t stand in the way of publishing it.
+ * @property {(pullRequest: WorkflowPullRequest, body?: string) => Promise<void>} approve Function
+ * to approve the pull request on behalf of the signed-in user, pinned to its `headSHA`, so a branch
+ * protection rule requiring an approval doesn’t stand in the way of publishing it. The body, if
+ * any, is the text of the review.
  * @property {(pullRequest: WorkflowPullRequest) => Promise<void>} withdrawApproval Function to
  * withdraw the signed-in user’s approval of the pull request, if they have given one.
  * @property {(branch: string) => Promise<string | undefined>} fetchBranchHead Function to fetch
@@ -820,6 +891,24 @@
  * @property {(args: { branch: string, title: string }) => Promise<WorkflowPullRequest>} openRequest
  * Function to open the pull request of a change set, once its branch holds a commit.
  * @property {(branch: string) => Promise<void>} deleteBranch Function to delete a branch.
+ * @property {(pullRequests: WorkflowPullRequest[]) => Promise<Map<number, ReviewState>>}
+ * fetchReviewStates Function to read the verdicts given on the pull requests, keyed by number. A
+ * pull request that can’t be read is left out.
+ * @property {(pullRequest: WorkflowPullRequest) => Promise<ReviewActivity>} fetchReviewActivity
+ * Function to read all the reviews and comments on a pull request.
+ * @property {(pullRequest: WorkflowPullRequest, review: { verdict: 'changes_requested' |
+ * 'commented', body: string }) => Promise<void>} submitReview Function to submit a review that
+ * doesn’t approve the pull request, for its `headSHA`. The body is never empty.
+ * @property {(pullRequest: WorkflowPullRequest, body: string) => Promise<void>} addReviewComment
+ * Function to add a general comment to a pull request.
+ * @property {(pullRequest: WorkflowPullRequest, threadId: string, body: string) => Promise<void>}
+ * replyToThread Function to reply to a thread started on the Git service.
+ * @property {(pullRequest: WorkflowPullRequest, threadId: string, resolved: boolean) =>
+ * Promise<void>} resolveThread Function to resolve or reopen a thread started on the Git service.
+ * @property {(pullRequest: WorkflowPullRequest) => Promise<ReviewUser[]>} fetchReviewerCandidates
+ * Function to list the users who can be asked to review a pull request.
+ * @property {(pullRequest: WorkflowPullRequest, user: ReviewUser, requested: boolean) =>
+ * Promise<void>} setReviewerRequest Function to ask a user for a review, or withdraw the request.
  */
 
 /**

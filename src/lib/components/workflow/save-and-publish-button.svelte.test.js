@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
+import { resetReviews } from '$lib/services/workflow/reviews/state';
 import { createMockWorkflowEntry, initTestConfig } from '$lib/test/config';
+import { createReview, setReviews } from '$lib/test/reviews';
 
 import SaveAndPublishButton from './save-and-publish-button.svelte';
 
@@ -56,5 +58,22 @@ describe('SaveAndPublishButton', () => {
     await expect
       .element(page.getByRole('alertdialog', { name: 'Publish Entry' }))
       .toBeInTheDocument();
+  });
+
+  test('warns of requested changes in the confirmation', async () => {
+    const entry = createMockWorkflowEntry({
+      slug: 'hello',
+      status: 'draft',
+      pullRequest: { number: 9 },
+    });
+
+    setReviews(9, [createReview('Ann', 'changes_requested')]);
+    await render(SaveAndPublishButton, { entry, save: vi.fn(async () => true) });
+    await page.getByRole('button', { name: 'Publish Entry' }).click();
+
+    await expect
+      .element(page.getByRole('alertdialog').getByText(/requested changes/))
+      .toBeVisible();
+    resetReviews();
   });
 });

@@ -24,6 +24,7 @@ import {
 } from '$lib/services/workflow/asset-requests';
 import { canManageAssetRequest, canPublishAssetRequest } from '$lib/services/workflow/asset-stages';
 import { getWorkflowService } from '$lib/services/workflow/service';
+import { reviewPullRequest, verifyBeforeApproval } from '$lib/services/workflow/status';
 
 const BRANCH = 'cms/=assets/aaaa1111';
 
@@ -99,6 +100,10 @@ vi.mock('$lib/services/workflow/verify', async (importOriginal) => ({
   }),
 }));
 vi.mock('$lib/services/workflow/service', () => ({ getWorkflowService: vi.fn() }));
+vi.mock('$lib/services/workflow/status', () => ({
+  reviewPullRequest: vi.fn(),
+  verifyBeforeApproval: vi.fn(),
+}));
 vi.mock('$lib/services/workflow/unpublished-store', () => ({
   applyCommitToFiles: vi.fn((files, changes) => [
     ...files,
@@ -564,6 +569,80 @@ describe('workflow/asset-requests', () => {
       expect(assetRequests.current).toEqual([
         expect.objectContaining({ status: 'pending_review' }),
       ]);
+    });
+
+    test('withdraws the approval when taken back from the ready stage', async () => {
+      const request = createRequest({ status: 'pending_publish' });
+
+      assetRequests.current = [request];
+      workflow.updateStatus.mockImplementation(async (_request, status) => ({
+        ...request,
+        status,
+      }));
+
+      await moveAssetRequest(request, 'pending_publish');
+      expect(reviewPullRequest).not.toHaveBeenCalled();
+
+      await moveAssetRequest(request, 'draft');
+      expect(reviewPullRequest).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ branch: BRANCH }),
+        false,
+      );
+
+      await moveAssetRequest(request, 'pending_review');
+      expect(reviewPullRequest).toHaveBeenCalledOnce();
+    });
+
+    test('approves the files moved to the ready stage, once verified', async () => {
+      const request = createRequest({ status: 'pending_review' });
+      const verified = vi.fn();
+
+      assetRequests.current = [request];
+      workflow.fetchMergeState.mockResolvedValue(createMergeState());
+      vi.mocked(verifyBeforeApproval).mockImplementationOnce(async (_request, verify) => {
+        await verify();
+        expect(workflow.updateStatus).not.toHaveBeenCalled();
+
+        return verified;
+      });
+      workflow.updateStatus.mockResolvedValue({
+        ...request,
+        status: 'pending_publish',
+        headSHA: 'newer',
+      });
+
+      await moveAssetRequest(request, 'pending_publish', { reviewBody: 'Good' });
+
+      expect(workflow.fetchMergeState).toHaveBeenCalledWith(request);
+      expect(reviewPullRequest).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ branch: BRANCH, headSHA: 'head1', status: 'pending_publish' }),
+        true,
+        verified,
+        'Good',
+      );
+    });
+
+    test('leaves the files where they are when the approval would be refused', async () => {
+      const request = createRequest({ status: 'pending_review' });
+
+      assetRequests.current = [request];
+      workflow.fetchMergeState.mockResolvedValue(createMergeState({ headSHA: 'pushed' }));
+      vi.mocked(verifyBeforeApproval).mockImplementationOnce(async (_request, verify) => {
+        await verify();
+
+        return async () => undefined;
+      });
+
+      await expect(moveAssetRequest(request, 'pending_publish')).rejects.toThrow(PUBLISH_REFUSED);
+      // Another version than the one shown isn’t even looked at
+      await expect(
+        moveAssetRequest({ ...request, headSHA: 'old' }, 'pending_publish'),
+      ).rejects.toThrow(PUBLISH_REFUSED);
+
+      expect(verifyBeforeApproval).toHaveBeenCalledOnce();
+      expect(workflow.updateStatus).not.toHaveBeenCalled();
+      expect(assetRequests.current).toEqual([request]);
+      expect(reviewPullRequest).not.toHaveBeenCalled();
     });
 
     test('refuses a pull request that is no longer there', async () => {

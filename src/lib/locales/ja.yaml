@@ -66,7 +66,7 @@ equation_display: 表示方法
 equation_inline: 行内
 equation_block: ブロック
 # Error message below the TeX input; Don’t localize `$`
-equation_invalid: 'ドル記号で囲んで記述できません。`$` が含まれていないか確認してください。`$` は `\\$` と記述します。'
+equation_invalid: ドル記号で囲んで記述できません。`$` が含まれていないか確認してください。`$` は `\\$` と記述します。
 
 # ==============================================================================
 # Common UI Elements
@@ -866,10 +866,10 @@ assets: アセット
 editorial_workflow: 編集ワークフロー
 # Label and tooltip of the Editorial Workflow button in the page switcher when it has a badge with
 # the number of items in review. {$count} is that number
-editorial_workflow_in_review_count: '編集ワークフロー (レビュー中 {$count :integer} 件)'
+editorial_workflow_in_review_count: 編集ワークフロー (レビュー中 {$count :integer} 件)
 # Same, but used when the workflow has no In Review stage, so the items in the Ready stage are
 # counted instead. {$count} is that number
-editorial_workflow_ready_count: '編集ワークフロー (公開可 {$count :integer} 件)'
+editorial_workflow_ready_count: 編集ワークフロー (公開可 {$count :integer} 件)
 # Name of the Editorial Workflow page when all the content uses Preview Workflow, which has no
 # review stages, so the page only lists the drafts
 drafts: 下書き
@@ -943,7 +943,11 @@ publishing_changes_failed: 変更を公開できませんでした。再度お�
 
 # Notifications: button aria-labels and section headings
 show_notifications: 通知を表示
+# Same, but used when there are some. {$count} is the number of notifications
+show_notifications_count: '通知を表示 ({$count :integer} 件)'
 notifications: 通知
+# Shown in the notifications menu when it’s empty
+no_notifications: 通知はありません。
 
 # Account menu: button aria-labels and section headings
 show_account_menu: アカウントメニューを表示
@@ -1297,12 +1301,19 @@ back_to_parent_folder: 親フォルダーへ戻る
 
 # Search page: headings and aria-labels
 search_results: 検索結果
+# Accessible name of the dropdown that limits a search to a collection or an asset folder
 search_in: 検索対象
+# Dropdown option to search every collection
 all_contents: すべてのコンテンツ
+# Heading of the search results outside the collection the search has started from
 other_collections: その他のコレクション
+# Heading of the search results outside the asset folder the search has started from
 other_folders: その他のフォルダー
+# Buttons shown when nothing matches in the collection or folder being searched
 search_all_contents: すべてのコンテンツを検索
 search_all_assets: すべてのアセットを検索
+# Added to the screen reader announcement when a search is limited
+# {$target} is the name of a collection or an asset folder
 searching_in_x: 検索対象は{$target}です。
 # {$terms} is the current search query text
 search_results_for_x: 「{$terms}」の検索結果
@@ -2463,6 +2474,10 @@ entry_sidebar:
     generated_on_save: スラッグはエントリーの保存時にその内容から生成されます。スラッグに含まれる日時は保存時のものになります。
     unavailable: このエントリーにはスラッグがありません。
 
+  # Review panel: shows the reviews and comments on an unpublished entry
+  review:
+    title: レビュー
+
   # History panel: shows entry commit history
   history:
     title: 履歴
@@ -3446,11 +3461,11 @@ config:
     on_demand_required: '`on_demand` オプションは必須フィールドには使用できません。`required` オプションを `false` に設定してください。'
     # Don’t localize `on_demand`
     on_demand_unsupported: '`on_demand` オプションは、未設定にできないこのフィールドではサポートされていません。'
-    # Don’t localize `field`, `fields`, and `types`
+    # Don’t localize `field`, `fields`, `field_groups` and `types`
     invalid_list_field: List フィールドは `field`、`fields`、`types` オプションを同時に持つことはできません。
     # {$widget} is the configured widget value of the invalid variable type; Don’t localize `widget` and `object`
     invalid_list_variable_type: List フィールドの変数タイプが無効です。`widget` オプションは `{$widget}` に設定されていますが、`object` でなければなりません。
-    # Don’t localize `fields`, and `types`
+    # Don’t localize `fields`, `field_groups` and `types`
     invalid_object_field: Object フィールドは `fields` と `types` オプションを同時に持つことはできません。
     # {$min} and {$max} are option names such as `min` and `max` or `minlength` and `maxlength`
     invalid_range_options: '`{$min}` オプションは `{$max}` オプションより大きくすることはできません。'
@@ -3609,10 +3624,10 @@ config:
     unsupported_ignored_option: '`{$prop}` オプションは Sveltia CMS ではサポートされていません。このオプションは無視されます。'
     # {$name} is the name of a stock photo service, such as “Unsplash”. {$option} is an option path from
     # the configuration, such as `media_libraries.stock_assets.providers[0]`
-    retired_stock_provider: 'ストックフォトプロバイダーの {$name} はサポートを終了しました。この設定は無視されます。`{$option}` から削除してください。'
+    retired_stock_provider: ストックフォトプロバイダーの {$name} はサポートを終了しました。この設定は無視されます。`{$option}` から削除してください。
     # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
     invalid_theme_option: '`{$option}` オプションに設定されている `{$value}` は使用できないため、デフォルト値が使用されます。'
-    invalid_preview_size: 'プレビューサイズ `{$name}` は無視されます。`width` と `height` には {$min} から {$max} までの整数を指定してください。'
+    invalid_preview_size: プレビューサイズ `{$name}` は無視されます。`width` と `height` には {$min} から {$max} までの整数を指定してください。
     # Don’t localize `editor.live_preview` and `preview_path`
     live_preview_without_preview_path: '`editor.live_preview` オプションが有効ですが、`preview_path` が設定されていないため、内蔵プレビューが表示されます。'
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
@@ -3658,7 +3673,7 @@ config:
     # {$suggestion} is a template tag to use instead; see above for the others
     unsupported_template_tag_suggestion: '{$widget} フィールドの `{$option}` オプションで使用されている `{$tag}` はサポートされていないため、空の値になります。代わりに `{$suggestion}` を使用してください。'
     # {$option} is an option name and {$tag} is a template tag; Don’t localize `fields.*`
-    hidden_field_unsupported_field_tag: 'Hidden フィールドの `{$option}` オプションで使用されている `{$tag}` はサポートされていないため、空の値になります。他のフィールドを参照するには Compute フィールドを使用してください。'
+    hidden_field_unsupported_field_tag: Hidden フィールドの `{$option}` オプションで使用されている `{$tag}` はサポートされていないため、空の値になります。他のフィールドを参照するには Compute フィールドを使用してください。
     # Don’t localize `localize_format`, `true` and `de`
     localize_format_without_i18n: '`localize_format` オプションが `true` に設定されていますが、コレクションで i18n が有効になっていないため、値は英語で書き込まれます。代わりに `de` のようなロケールコードを指定してください。'
     # {$locale} is the locale code from the configuration; Don’t localize `localize_format`
@@ -3805,7 +3820,7 @@ config_editor:
   # Field groups, shown as tabs in the entry editor
   field_group: フィールドグループ
   add_field_group: フィールドグループを追加
-  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  # Action to put the fields of a collection, file or Object/List field in a field group, so more groups can be added
   group_fields: フィールドをグループ化
   # Button submitting the dialog of the action above
   group: グループ化
@@ -4033,6 +4048,134 @@ status:
   deploying: デプロイ中
 
 workflow:
+  # Reviews of unpublished entries
+  review:
+    # Warning notification when an entry has been moved to the Ready stage but the pull request
+    # couldn’t be approved on the Git service
+    approval_failed: ステータスは変更されましたが、Git サービスに承認を記録できませんでした。
+    # Error when the review has been sent but the status couldn’t be changed afterwards
+    submitted_but_not_moved: レビューは送信されましたが、ステータスを変更できませんでした。レビューを再送信せず、ステータスを手動で変更してください。
+    # Error when the same review or comment is already being sent
+    already_submitting: すでに送信中です。
+    # Error when the user isn’t permitted to do something with a review
+    not_allowed: このレビューではその操作を行えません。
+    # Button that opens the Review dialog, in the editor toolbar and the Review panel, and the title of
+    # that dialog
+    review: レビュー
+    # Button in the notice saying changes have been requested, which opens the Review panel
+    show: レビューを表示
+    # Buttons in the Review dialog that submit the review, and the button on a changed field that
+    # opens a text box to comment on it
+    comment: コメント
+    request_changes: 修正を依頼
+    approve: 承認
+    # Outcome of a review in the Review panel
+    verdict_approved: 承認済み
+    verdict_changes_requested: 修正依頼
+    verdict_commented: コメント
+    # A review posted through a shared account on behalf of someone. {$name} is who reviewed, {$login}
+    # is the shared account
+    author_via: '{$name} ({$login} 経由)'
+    # Stands for someone whose account no longer exists
+    unknown_author: 不明なユーザー
+    # Note on a review made before the entry was last changed
+    outdated: 古いレビュー
+    # Note on a review that has been dismissed on the Git service
+    dismissed: 却下済み
+    # Note on a review or comment by someone who can’t make changes to the repository
+    outsider: 書き込み権限なし
+    refresh: 更新
+    # Notes in the Review panel and dialog, for a public and a private repository, and for one that
+    # may be either. {$service} is the Git service name
+    visibility_public: コメントは {$service} に投稿され、誰でも閲覧できます。
+    visibility_private: コメントは {$service} に投稿され、リポジトリにアクセスできるユーザーが閲覧できます。
+    visibility_unknown: コメントは {$service} に投稿され、リポジトリが公開されている場合は誰でも閲覧できます。
+    # Added to the notes above for a user whose reviews are posted through a shared account
+    visibility_signature: レビューにはあなたの名前とユーザー名が記載されます。
+    load_failed: レビューを読み込めませんでした。
+    empty: レビューやコメントはまだありません。
+    # Label of the text box and button for a general comment in the Review panel
+    add_comment_label: コメントを追加
+    add_comment: コメントを追加
+    reply: 返信
+    # Accessible name of the text box of a reply
+    reply_label: 返信内容
+    resolve: 解決
+    reopen: 再開
+    # Heading of a collapsed resolved comment. {$label} is the field label
+    resolved_label: '解決済み: {$label}'
+    # Heading of a resolved discussion started on the Git service
+    resolved_thread: 解決済みのスレッド
+    # Where a discussion started on the Git service is. {$path} is a file path, {$line} a line number
+    thread_line: '{$path} の {$line} 行目'
+    # Link to a discussion the CMS can’t reply to. {$service} is the Git service name
+    reply_on: '{$service} で返信'
+    # Accessible name of the button with a field label that jumps to the field. {$label} is the label
+    go_to_field: '{$label} に移動'
+    comment_failed: コメントを投稿できませんでした。もう一度お試しください。
+    failed: レビューを送信できませんでした。もう一度お試しください。
+    submitted: レビューを送信しました。
+    # Section of the Review panel listing who is asked to review
+    requested_reviewers: レビュー依頼先
+    no_requested_reviewers: まだ誰にもレビューを依頼していません。
+    request_review: レビューを依頼
+    # Accessible name of the button to withdraw a review request. {$name} is the person
+    remove_reviewer: '{$name} を削除'
+    no_candidates: 他に依頼できる人はいません。
+    candidates_failed: ユーザーの一覧を読み込めませんでした。
+    reviewer_failed: レビュー担当者を更新できませんでした。もう一度お試しください。
+    # Shown in the Review panel when the entry has no unpublished changes
+    nothing_to_review: レビューするものはありません。
+    # Explains why the Review button is disabled
+    unsaved: レビューする前に変更を保存してください。
+    # Accessible name of the Comment button of a changed field, file or entry. {$label} is the field
+    # label, with the language name if there are several, or the name of the file or entry
+    comment_on_field: '{$label} にコメント'
+    comment_on_entry: エントリー全体にコメント
+    # Label of a comment on a whole entry, which is also written to the Git service
+    whole_entry: エントリー全体
+    # Note on a comment not submitted yet
+    pending: 未送信
+    summary_label: 概要
+    # Heading of the changes in the Review dialog
+    changes: 変更内容
+    new_entry: このエントリーはまだ公開されていないため、すべて新規の内容です。
+    diff_failed: 変更内容を読み込めませんでした。
+    head_changed: ダイアログを開いた後にこのエントリーが変更されました。送信する前に最新の変更内容を確認してください。
+    show_latest: 最新の変更内容を表示
+    # Warning on the change set page and in the Review dialog of asset files, when there are new
+    # changes
+    files_changed: 開いた後にファイルが変更されました。送信する前に最新の変更内容を確認してください。
+    # Kind of change of a file in the Review dialog of the files changed in the Asset Library
+    file_uploaded: アップロード
+    file_deleted: 削除
+    file_metadata: メタデータ変更
+    # Confirmation shown when the Review dialog is closed with text that hasn’t been sent
+    discard_title: レビューを破棄しますか？
+    discard_message: 入力した内容は送信されておらず、失われます。
+    discard: 破棄
+    # Notice at the top of the entry editor. {$names} lists who asked for changes
+    changes_requested_by: '{$names} が修正を依頼しました。'
+    changes_requested_by_updated: '{$names} が修正を依頼しました。その後、エントリーは更新されています。'
+  # Notifications in the global toolbar, shown above the title of the entry or change set, or the
+  # number of files
+  review_notifications:
+    # The signed-in user is asked to review the change
+    review_requested: レビューの依頼が届いています
+    # Reviewers have asked the signed-in user to revise their change. {$names} lists the reviewers
+    changes_requested: '{$names} が修正を依頼しました'
+  # Summary of the reviews of an unpublished entry, shown on the cards of the Editorial Workflow page
+  review_badge:
+    changes_requested: 修正依頼
+    approved: 承認済み
+    # The signed-in user has been asked to review and hasn’t done so yet
+    review_requested: レビュー依頼あり
+    # Shown next to “Changes requested” or “Approved”. {$names} is the list of reviewers
+    by: '{$names} より'
+    # Shown next to “Changes requested” when changes have been made since they were asked for
+    updated_since: その後更新あり
+    # Stands for a reviewer whose account no longer exists
+    unknown_reviewer: 不明なユーザー
   # Buttons on a pending deletion card, and their confirmation dialogs. The two actions are the
   # reverse of a normal card’s: one calls the removal off, the other carries it out. The card’s own
   # buttons are labelled “Cancel” and “Delete”; the dialog needs the longer form, because it already
@@ -4125,6 +4268,14 @@ workflow:
       *   {{ そのうち {$count} 件はまだ公開されていないため、未公開の変更は破棄されます。公開版があればそのまま公開されたままになります。 }}
   # Confirmation dialog shown before merging the pull request. Keep the wording free of Git jargon.
   confirm_publishing_entry_after_build: このエントリーを公開してもよろしいですか？ 変更はサイトの再構築後に反映されます。
+  # Publish dialogs of entries, change sets and asset requests: warning shown when reviewers have
+  # requested changes, which doesn’t prevent publishing. {$names} is the list of those reviewers
+  publish_changes_requested: '{$names} が修正を依頼しました。'
+  # Same as above, when changes have been made since they were requested
+  publish_changes_requested_updated: '{$names} が修正を依頼しました。その後、さらに変更が加えられています。'
+  # Same place, when changes have been made since every approval. {$names} is the list of those who
+  # approved
+  publish_approval_outdated: '{$names} が以前のバージョンを承認しました。その後、さらに変更が加えられています。'
   # Publish and schedule dialogs: heading of the list of the files in the media folder that are
   # published along with the entry, followed by the note on each file, next to its path
   files_published_along: '以下のファイルもエントリーと一緒に公開されます:'
@@ -4409,7 +4560,7 @@ prefs:
       api_type_responses: Responses API
       api_type_messages: Messages API
       url: エンドポイント URL
-      url_placeholder: 'http://localhost:11434'
+      url_placeholder: http://localhost:11434
       api_key: API キー (省略可)
       # Model step of the dialog
       model_id: モデル ID

@@ -28,6 +28,16 @@ const operations = createLazyMethods(workflowServices, (module) => module, [
   'reloadUnpublishedEntries',
   'checkForWorkflowChanges',
   'syncChangeSetRequest',
+  'loadReviewActivity',
+  'submitEntryReview',
+  'submitRequestReview',
+  'addReviewComment',
+  'replyToComment',
+  'resolveComment',
+  'replyToThread',
+  'resolveThread',
+  'fetchReviewerCandidates',
+  'setReviewerRequest',
 ]);
 
 /**
@@ -36,7 +46,7 @@ const operations = createLazyMethods(workflowServices, (module) => module, [
  * `publish.js`, getting it ready to be published later, in `prepare-schedule.js`, discarding and
  * deleting entries, in `removal.js`, and saving, publishing and discarding the assets uploaded from
  * the Asset Library, in `asset-requests.js`, and keeping the pull request of a change set, in
- * `change-sets.js`.
+ * `change-sets.js`. Reviews are read in `reviews/load.js` and submitted in `reviews/submit.js`.
  */
 export const {
   saveWorkflowChanges,
@@ -51,6 +61,16 @@ export const {
   publishAssetRequest,
   discardAssetRequest,
   syncChangeSetRequest,
+  loadReviewActivity,
+  submitEntryReview,
+  submitRequestReview,
+  addReviewComment,
+  replyToComment,
+  resolveComment,
+  replyToThread,
+  resolveThread,
+  fetchReviewerCandidates,
+  setReviewerRequest,
 } = operations;
 
 /**

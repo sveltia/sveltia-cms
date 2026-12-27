@@ -8,6 +8,7 @@
   import { getCanonicalLocale } from '$lib/services/contents/i18n';
 
   /**
+   * @import { Snippet } from 'svelte';
    * @import { DiffLine, DiffRow, MediaDiff } from '$lib/services/contents/entry/revisions/diff';
    * @import { InternalLocaleCode } from '$lib/types/private';
    */
@@ -18,10 +19,11 @@
    * @property {DiffRow[]} rows Rows of the diff.
    * @property {InternalLocaleCode} [locale] Locale of the content. Missing for a raw file diff.
    * @property {MediaDiff} [media] Files a File or Image field refers to, shown as thumbnails.
+   * @property {Snippet} [actions] Content below the diff, e.g. a button to comment on the field.
    */
 
   /** @type {Props} */
-  let { label, rows, locale = undefined, media = undefined } = $props();
+  let { label, rows, locale = undefined, media = undefined, actions = undefined } = $props();
 
   /** Language of the content, unless the locale isn’t a valid language tag. */
   const lang = $derived(locale ? getCanonicalLocale(locale) : undefined);
@@ -74,6 +76,7 @@
       </div>
     {/each}
   </div>
+  {@render actions?.()}
 </section>
 
 <style>

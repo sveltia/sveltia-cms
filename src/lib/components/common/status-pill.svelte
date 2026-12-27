@@ -4,6 +4,8 @@
   preview state of an unpublished entry.
 -->
 <script>
+  import { Icon } from '@sveltia/ui';
+
   /**
    * @import { StatusPillTone } from '$lib/types/private';
    */
@@ -12,15 +14,19 @@
    * @typedef {object} Props
    * @property {StatusPillTone} tone Color tone of the pill.
    * @property {string} label Text to be shown.
+   * @property {string} [icon] Name of an icon shown before the label.
    * @property {string} [title] Further detail shown as a tooltip on hover.
    * @property {string} [class] Additional class names for the element.
    */
 
   /** @type {Props} */
-  let { tone, label, title, class: className = '' } = $props();
+  let { tone, label, icon, title, class: className = '' } = $props();
 </script>
 
 <span role="none" class={['status-pill', tone, className]} {title}>
+  {#if icon}
+    <Icon name={icon} />
+  {/if}
   {label}
 </span>
 
@@ -32,7 +38,9 @@
    */
 
   .status-pill {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     border-width: 1px;
     border-style: solid;
     border-radius: 12px;
@@ -40,6 +48,11 @@
     font-size: var(--sui-font-size-xs);
     line-height: var(--sui-line-height-normal);
     white-space: nowrap;
+
+    :global(.icon) {
+      font-size: 1.2em;
+      line-height: 1;
+    }
 
     &.info {
       border-color: var(--sui-color-info-border);

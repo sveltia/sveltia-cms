@@ -2,6 +2,7 @@ import { beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
+import { backendName } from '$lib/services/backends';
 import { getCollection, selectedCollection } from '$lib/services/contents/collection';
 import { searchMode } from '$lib/services/search';
 import { env } from '$lib/services/user/env.svelte';
@@ -95,6 +96,26 @@ describe('PrimarySidebar', () => {
     await expect
       .element(page.getByRole('tree', { name: 'Collection List' }))
       .not.toHaveAttribute('aria-controls');
+  });
+
+  test('has the notifications on a small screen, which shows no global toolbar', async () => {
+    await initTestConfig({
+      ...config,
+      backend: { name: 'github', repo: 'me/site' },
+      publish_mode: 'editorial_workflow',
+    });
+    backendName.current = 'github';
+
+    try {
+      const { container } = await render(PrimarySidebar, {});
+
+      expect(container.querySelector('[aria-label="Show Notifications"]')).toBeNull();
+      env.isSmallScreen = true;
+      await expect.element(page.getByRole('button', { name: 'Show Notifications' })).toBeVisible();
+    } finally {
+      backendName.current = undefined;
+      await initTestConfig(config);
+    }
   });
 
   test('searches from the small-screen search bar', async () => {

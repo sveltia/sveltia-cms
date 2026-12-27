@@ -87,6 +87,7 @@ vi.mock('$lib/services/workflow/operations', async (importOriginal) => ({
   discardWorkflowEntry: vi.fn(),
   discardWorkflowEntries: vi.fn(),
   deleteWorkflowEntries: vi.fn(),
+  loadReviewActivity: vi.fn(async () => undefined),
 }));
 
 const fields = [{ name: 'title', widget: 'string' }];
@@ -2224,6 +2225,15 @@ describe('Toolbar', () => {
       expect(menu.getByRole('menuitem', { name: /Discard|Delete/ }).elements()).toHaveLength(0);
     });
 
+    test('offers a review to someone other than the author', async () => {
+      await renderExisting();
+
+      const toolbar = page.getByRole('toolbar', { name: 'Primary' });
+      const review = toolbar.getByRole('button', { name: 'Review', exact: true });
+
+      await expect.element(review).toBeEnabled();
+    });
+
     test('moves the actions into the menu on a small screen', async () => {
       env.isSmallScreen = true;
       env.isLargeScreen = false;
@@ -2246,6 +2256,7 @@ describe('Toolbar', () => {
         'View on Live Site',
         'Validation',
         'History',
+        'Review',
         'Slug',
         'Backlinks',
         'AI Assistant',

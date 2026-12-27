@@ -95,6 +95,14 @@ describe('Gitea Editorial Workflow service', () => {
       createBranch: expect.any(Function),
       openRequest: expect.any(Function),
       deleteBranch: expect.any(Function),
+      fetchReviewStates: expect.any(Function),
+      fetchReviewActivity: expect.any(Function),
+      submitReview: expect.any(Function),
+      addReviewComment: expect.any(Function),
+      replyToThread: expect.any(Function),
+      resolveThread: expect.any(Function),
+      fetchReviewerCandidates: expect.any(Function),
+      setReviewerRequest: expect.any(Function),
     });
   });
 
@@ -1143,6 +1151,15 @@ describe('Gitea Editorial Workflow service', () => {
       expect(fetchAPI).toHaveBeenCalledWith(`${REPO_PATH}/pulls/1/reviews`, {
         method: 'POST',
         body: { event: 'APPROVED', commit_id: 'abc' },
+      });
+    });
+
+    test('sends the text of the review', async () => {
+      await approve(/** @type {any} */ ({ number: 1, headSHA: 'abc' }), 'Looks good');
+
+      expect(fetchAPI).toHaveBeenCalledWith(`${REPO_PATH}/pulls/1/reviews`, {
+        method: 'POST',
+        body: { event: 'APPROVED', commit_id: 'abc', body: 'Looks good' },
       });
     });
   });

@@ -1,3 +1,4 @@
+import { createRawSnippet } from 'svelte';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
@@ -85,5 +86,31 @@ describe('RevisionDiff', () => {
 
     await expect.element(page.getByRole('heading', { name: 'French' })).toBeVisible();
     await expect.element(page.getByRole('heading', { name: 'invalid_locale_code' })).toBeVisible();
+  });
+
+  test('takes its own message for a new entry, and renders content below each field', async () => {
+    const fieldActions = createRawSnippet((getField) => ({
+      /**
+       * Render the field.
+       * @returns {string} HTML.
+       */
+      render: () => {
+        const { locale, keyPath, label } = /** @type {any} */ (getField());
+
+        return `<button type="button">${locale} ${keyPath} ${label}</button>`;
+      },
+    }));
+
+    await renderDiff(
+      /** @type {any} */ ({
+        to: createRevision({ _default: { title: 'A', extra: 'B' } }),
+        newMessage: 'All new',
+        fieldActions,
+      }),
+    );
+
+    await expect.element(page.getByText('All new')).toBeVisible();
+    await expect.element(page.getByRole('button', { name: '_default title Title' })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: '_default extra extra' })).toBeVisible();
   });
 });

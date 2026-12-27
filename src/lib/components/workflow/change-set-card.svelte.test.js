@@ -5,6 +5,8 @@ import { render } from 'vitest-browser-svelte';
 import { switchChangeSet } from '$lib/services/backends/branch-selection';
 import { changeSetRequests } from '$lib/services/workflow/change-set-state';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
+import { resetReviews } from '$lib/services/workflow/reviews/state';
+import { createReview, setReviews } from '$lib/test/reviews';
 
 import ChangeSetCard from './change-set-card.svelte';
 
@@ -55,5 +57,13 @@ describe('ChangeSetCard', () => {
     await render(ChangeSetCard, { request: { ...request, author: undefined } });
 
     await expect.element(page.getByText('Alex')).not.toBeInTheDocument();
+  });
+
+  test('shows what its reviews add up to', async () => {
+    setReviews(3, [createReview('Ann', 'changes_requested')]);
+    await render(ChangeSetCard, { request: { ...request, number: 3 } });
+
+    await expect.element(page.getByText(/Changes requested/)).toBeVisible();
+    resetReviews();
   });
 });

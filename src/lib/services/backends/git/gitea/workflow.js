@@ -24,6 +24,16 @@ import {
 } from '$lib/services/backends/git/gitea/pull-requests';
 import { repository } from '$lib/services/backends/git/gitea/repository';
 import {
+  addReviewComment,
+  fetchReviewActivity,
+  fetchReviewerCandidates,
+  fetchReviewStates,
+  replyToThread,
+  resolveThread,
+  setReviewerRequest,
+  submitReview,
+} from '$lib/services/backends/git/gitea/reviews';
+import {
   fetchForkPullRequests,
   updateForkStatus,
 } from '$lib/services/backends/git/gitea/workflow-fork';
@@ -320,9 +330,11 @@ export const updateStatus = (pullRequest, status) =>
  * Approve the pull request on behalf of the signed-in user, pinned to the head commit the entry was
  * reviewed at.
  * @param {WorkflowPullRequest} pullRequest Pull request.
+ * @param {string} [body] Text of the review, if any.
  * @returns {Promise<void>}
  */
-export const approve = (pullRequest) => approvePullRequest(repository, pullRequest, 'APPROVED');
+export const approve = (pullRequest, body) =>
+  approvePullRequest(repository, pullRequest, 'APPROVED', body);
 
 /**
  * Withdraw the signed-in user’s approval of the pull request by deleting their approving reviews,
@@ -591,4 +603,12 @@ export default {
   createBranch,
   openRequest,
   deleteBranch,
+  fetchReviewStates,
+  fetchReviewActivity,
+  submitReview,
+  addReviewComment,
+  replyToThread,
+  resolveThread,
+  fetchReviewerCandidates,
+  setReviewerRequest,
 };

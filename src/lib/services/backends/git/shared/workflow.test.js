@@ -800,6 +800,20 @@ describe('approvePullRequest()', () => {
       body: { event: 'X', commit_id: 'abc' },
     });
   });
+
+  test('sends the text of the review', async () => {
+    await approvePullRequest(
+      { owner: 'owner', repo: 'repo' },
+      { number: 1, headSHA: 'abc' },
+      'X',
+      'Looks good',
+    );
+
+    expect(fetchAPI).toHaveBeenCalledWith('/repos/owner/repo/pulls/1/reviews', {
+      method: 'POST',
+      body: { event: 'X', commit_id: 'abc', body: 'Looks good' },
+    });
+  });
 });
 
 describe('findOwnApprovals()', () => {

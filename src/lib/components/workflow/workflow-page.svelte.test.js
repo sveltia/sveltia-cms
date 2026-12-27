@@ -29,6 +29,7 @@ import { reloadUnpublishedEntries } from '$lib/services/workflow/load';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 import { publishReviewedEntry } from '$lib/services/workflow/publish';
 import { discardWorkflowEntry } from '$lib/services/workflow/removal';
+import { resetReviews } from '$lib/services/workflow/reviews/state';
 import { isUnscheduledByMove } from '$lib/services/workflow/schedule';
 import { updateWorkflowStatus } from '$lib/services/workflow/status';
 import { canMoveToStatus, canPublish } from '$lib/services/workflow/validate';
@@ -38,6 +39,7 @@ import {
   initTestConfig,
   setEntries,
 } from '$lib/test/config';
+import { createReview, setReviews } from '$lib/test/reviews';
 import { waitForToastsToHide } from '$lib/test/toast';
 
 import WorkflowPage from './workflow-page.svelte';
@@ -88,6 +90,10 @@ vi.mock('$lib/services/workflow/asset-requests', () => ({
   moveAssetRequest: vi.fn(),
   publishAssetRequest: vi.fn(),
   discardAssetRequest: vi.fn(),
+}));
+vi.mock('$lib/services/workflow/reviews/load', () => ({
+  loadReviewActivity: vi.fn(),
+  loadReviewStates: vi.fn(),
 }));
 vi.mock('$lib/services/workflow/schedule', () => ({ isUnscheduledByMove: vi.fn(() => false) }));
 vi.mock('$lib/services/workflow/validate', () => ({
@@ -1156,6 +1162,21 @@ describe('WorkflowPage', () => {
       await vi.waitFor(() => expect(moveAssetRequest).toHaveBeenCalledTimes(1));
     });
 
+    test('opens the Review dialog of the files', async () => {
+      openRequest('draft');
+      assetRequests.current[0].number = 7;
+      await render(WorkflowPage);
+
+      await page
+        .getByRole('list', { name: 'Drafts' })
+        .getByRole('button', { name: 'Review' })
+        .click();
+
+      const dialog = page.getByRole('dialog', { name: 'Review' });
+
+      await expect.element(dialog.getByRole('list', { name: 'Changes' })).toBeVisible();
+    });
+
     test('discards the files after confirmation', async () => {
       openRequest('draft');
       await render(WorkflowPage);
@@ -1277,5 +1298,27 @@ describe('WorkflowPage', () => {
         .element(page.getByRole('button', { name: 'New Change Set' }))
         .not.toBeInTheDocument();
     });
+  });
+
+  test('warns of requested changes before publishing', async () => {
+    const ready = createMockWorkflowEntry({
+      slug: 'ready-1',
+      status: 'pending_publish',
+      content: { _default: { title: 'ready-1' } },
+      pullRequest: { number: 9, updatedDate: new Date() },
+    });
+
+    allUnpublishedEntries.current = [ready];
+    setReviews(9, [createReview('Ann', 'changes_requested')]);
+    await render(WorkflowPage);
+    await page
+      .getByRole('list', { name: 'Ready' })
+      .getByRole('button', { name: 'Publish Entry' })
+      .click();
+
+    await expect
+      .element(page.getByRole('alertdialog').getByText(/requested changes/))
+      .toBeVisible();
+    resetReviews();
   });
 });

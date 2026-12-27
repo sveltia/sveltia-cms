@@ -1,3 +1,4 @@
+// cSpell:ignore issuecomment unresolve
 import { getBlobSHA, MockGitRepository } from './git.js';
 
 /**
@@ -29,6 +30,10 @@ import { getBlobSHA, MockGitRepository } from './git.js';
  * @property {string} [mergeBaseSHA] Commit the pull request shared with the configured branch when
  * it was merged, which the instance stores and lists its files from afterwards.
  * @property {MockUser} author Author.
+ * @property {import('./git.js').MockReview[]} [reviews] Reviews other than standing approvals.
+ * @property {import('./git.js').MockComment[]} [comments] General comments.
+ * @property {import('./git.js').MockThread[]} [threads] Threads on lines.
+ * @property {string[]} [requestedReviewers] User names asked for a review.
  * @property {{ id: number, login: string, commitId?: string }[]} [approvals] Approvals the pull
  * request has been given and that still stand, not deleted.
  */
@@ -69,11 +74,6 @@ export class MockGitea extends MockGitRepository {
    * @type {boolean | undefined}
    */
   forgejo = undefined;
-
-  /**
-   * Number of reviews submitted so far, which gives each one its ID.
-   */
-  reviewCount = 0;
 
   /**
    * Version the instance reports. A Forgejo version carries the Gitea version it’s based on, e.g.
@@ -535,6 +535,30 @@ export class MockGitea extends MockGitRepository {
       }
     }
 
+    // The people who can be assigned or asked for a review, which are those who can write to the
+    // repository
+    if (method === 'GET' && (path === 'assignees' || path === 'reviewers')) {
+      return { json: this.getWriters().map((user) => this.toUserItem(user.login)) };
+    }
+
+    // Resolving and reopening a thread, addressed by its first comment
+    const [, commentId, resolution] =
+      path.match(/^pulls\/comments\/(\d+)\/(resolve|unresolve)$/) ?? [];
+
+    if (method === 'POST' && resolution) {
+      const thread = this.pullRequests
+        .flatMap(({ threads = [] }) => threads)
+        .find(({ id }) => id === Number(commentId));
+
+      if (!thread) {
+        return { status: 404, json: { message: 'Not Found' } };
+      }
+
+      thread.resolved = resolution === 'resolve';
+
+      return { status: 204 };
+    }
+
     if (resource === 'issues') {
       return this.handleIssueRequest(method, rest, body, searchParams);
     }
@@ -925,6 +949,25 @@ export class MockGitea extends MockGitRepository {
 
     const pullRequest = this.pullRequests.find(({ number }) => number === Number(segments[0]));
 
+    if (pullRequest && segments[1] === 'comments') {
+      if (method === 'GET') {
+        return {
+          json: (pullRequest.comments ?? []).map(({ id, login, body: text, date }) => ({
+            id,
+            body: text,
+            user: this.toUserItem(login),
+            created_at: date.toISOString(),
+          })),
+        };
+      }
+
+      if (method === 'POST') {
+        const { id } = this.addComment(pullRequest, { login: this.user.login, body: body?.body });
+
+        return { status: 201, json: { id } };
+      }
+    }
+
     if (!pullRequest || segments[1] !== 'labels') {
       return undefined;
     }
@@ -1055,17 +1098,64 @@ export class MockGitea extends MockGitRepository {
     }
 
     if (method === 'GET' && segments[1] === 'reviews' && !segments[2]) {
+      const items = [
+        ...this.getReviews(pullRequest).map((review) => this.toReviewItem(pullRequest, review)),
+        ...(pullRequest.requestedReviewers ?? []).map((login) => ({
+          id: 0,
+          state: 'REQUEST_REVIEW',
+          body: '',
+          user: this.toUserItem(login),
+          submitted_at: new Date().toISOString(),
+        })),
+      ];
+
+      return { json: this.paginate(items, searchParams) };
+    }
+
+    // The comments on lines of a review
+    if (method === 'GET' && segments[1] === 'reviews' && segments[3] === 'comments') {
       return {
-        json: this.paginate(pullRequest.approvals ?? [], searchParams).map(
-          ({ id, login, commitId }) => ({
-            id,
-            state: 'APPROVED',
-            dismissed: false,
-            commit_id: commitId,
-            user: { login },
-          }),
-        ),
+        json: (pullRequest.threads ?? [])
+          .filter(({ reviewId }) => reviewId === Number(segments[2]))
+          .flatMap(({ path, line, resolved, comments }) =>
+            comments.map(({ id, login, body: text, date }) => ({
+              id,
+              path,
+              position: line,
+              original_position: line,
+              body: text,
+              user: this.toUserItem(login),
+              created_at: date.toISOString(),
+              resolver: resolved ? this.toUserItem(this.user.login) : null,
+            })),
+          ),
       };
+    }
+
+    if (method === 'POST' && segments[1] === 'comments' && segments[3] === 'replies') {
+      const thread = pullRequest.threads?.find(({ id }) => id === Number(segments[2]));
+
+      if (!thread) {
+        return { status: 404, json: { message: 'Not Found' } };
+      }
+
+      this.addThreadReply(thread, { login: this.user.login, body: body?.body });
+
+      return { status: 201, json: {} };
+    }
+
+    if (segments[1] === 'requested_reviewers' && (method === 'POST' || method === 'DELETE')) {
+      const reviewers = /** @type {string[]} */ (body?.reviewers ?? []);
+
+      if (method === 'POST' && reviewers.includes(pullRequest.author.login)) {
+        return { status: 422, json: { message: 'poster of pr can\u2019t be reviewer' } };
+      }
+
+      reviewers.forEach((login) => {
+        this.requestReview(pullRequest, login, method === 'POST');
+      });
+
+      return method === 'POST' ? { status: 201, json: [] } : { status: 204 };
     }
 
     if (method === 'DELETE' && segments[1] === 'reviews' && segments[2]) {
@@ -1086,23 +1176,24 @@ export class MockGitea extends MockGitRepository {
     }
 
     if (method === 'POST' && segments[1] === 'reviews') {
-      // Like Gitea, refuse an approval of one’s own pull request
-      if (body?.event === 'APPROVED' && pullRequest.author.login === this.user.login) {
-        return { status: 422, json: { message: 'approve your own pull is not allowed' } };
+      // Like Gitea, refuse a verdict on one’s own pull request
+      if (body?.event !== 'COMMENT' && pullRequest.author.login === this.user.login) {
+        const action = body?.event === 'APPROVED' ? 'approve' : 'reject';
+
+        return { status: 422, json: { message: `${action} your own pull is not allowed` } };
       }
 
-      this.reviewCount += 1;
+      const state =
+        { APPROVED: 'approved', REQUEST_CHANGES: 'changes_requested' }[body?.event] ?? 'commented';
 
-      const id = this.reviewCount;
+      const id = this.addReview(pullRequest, {
+        login: this.user.login,
+        state: /** @type {import('./git.js').MockReview['state']} */ (state),
+        body: body?.body,
+        commitId: body?.commit_id,
+      });
 
-      if (body?.event === 'APPROVED') {
-        pullRequest.approvals = [
-          ...(pullRequest.approvals ?? []),
-          { id, login: this.user.login, commitId: body.commit_id },
-        ];
-      }
-
-      return { json: { id, state: 'APPROVED', commit_id: body?.commit_id } };
+      return { json: { id, state: body?.event, commit_id: body?.commit_id } };
     }
 
     if (segments[1] === 'merge') {
@@ -1135,6 +1226,40 @@ export class MockGitea extends MockGitRepository {
     }
 
     return undefined;
+  }
+
+  /**
+   * Make the user object of the API.
+   * @param {string} login User name.
+   * @returns {Record<string, any>} User.
+   */
+  toUserItem(login) {
+    const { id, name } = this.findUser(login);
+
+    return { id, login, full_name: name, avatar_url: '' };
+  }
+
+  /**
+   * Make a review of the reviews listing.
+   * @param {MockPullRequest} pullRequest Pull request.
+   * @param {import('./git.js').MockReview} review Review.
+   * @returns {Record<string, any>} Item.
+   */
+  toReviewItem(pullRequest, { id, login, state, body, commitId, date }) {
+    const states = { approved: 'APPROVED', changes_requested: 'REQUEST_CHANGES' };
+
+    return {
+      id,
+      state: states[/** @type {keyof typeof states} */ (state)] ?? 'COMMENT',
+      body: body ?? '',
+      dismissed: state === 'dismissed',
+      official: this.isWriter(login) && state !== 'commented',
+      commit_id: commitId,
+      submitted_at: date?.toISOString(),
+      comments_count: pullRequest.threads?.filter(({ reviewId }) => reviewId === id).length ?? 0,
+      user: this.toUserItem(login),
+      html_url: `${this.apiRoot}/pulls/${pullRequest.number}#issuecomment-${id}`,
+    };
   }
 
   /**

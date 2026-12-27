@@ -16,7 +16,8 @@
   import { getLocaleName } from '$lib/services/contents/i18n';
 
   /**
-   * @import { EntryDraft } from '$lib/types/private';
+   * @import { Snippet } from 'svelte';
+   * @import { EntryDraft, InternalLocaleCode } from '$lib/types/private';
    * @import { Revision } from '$lib/services/contents/entry/revisions/fetch';
    */
 
@@ -26,10 +27,21 @@
    * @property {Revision} [from] Older revision. Missing if the newer one is the first.
    * @property {Revision} to Newer revision.
    * @property {boolean} [showUnchanged] Whether to show the fields that haven’t changed.
+   * @property {string} [newMessage] Message shown instead of the default when there is no older
+   * revision.
+   * @property {Snippet<[{ locale: InternalLocaleCode, keyPath: string, label: string }]>}
+   * [fieldActions] Content below the diff of each field, e.g. a button to comment on it.
    */
 
   /** @type {Props} */
-  let { draft, from = undefined, to, showUnchanged = false } = $props();
+  let {
+    draft,
+    from = undefined,
+    to,
+    showUnchanged = false,
+    newMessage = undefined,
+    fieldActions = undefined,
+  } = $props();
 
   const localeDiffs = $derived(getLocaleDiffs({ draft, from, to, showUnchanged }));
   const rawRows = $derived(getRawDiffRows(from, to));
@@ -37,8 +49,21 @@
   const multipleLocales = $derived(localeDiffs.length > 1);
 </script>
 
+{#snippet field(
+  /** @type {InternalLocaleCode} */ locale,
+  /** @type {string} */ keyPath,
+  /** @type {string} */ label,
+  /** @type {any} */ rows,
+  /** @type {any} */ media = undefined,
+)}
+  {#snippet actions()}
+    {@render fieldActions?.({ locale, keyPath, label })}
+  {/snippet}
+  <ValueDiff {label} {rows} {media} {locale} {actions} />
+{/snippet}
+
 {#if !from}
-  <p class="message">{_('entry_sidebar.revisions.first_revision')}</p>
+  <p class="message">{newMessage ?? _('entry_sidebar.revisions.first_revision')}</p>
 {/if}
 {#if to.deleted}
   <p class="message">{_('entry_sidebar.revisions.deleted')}</p>
@@ -54,12 +79,12 @@
     <h3 class="locale">{getLocaleName(locale)}</h3>
   {/if}
   {#each values as { keyPath, labels, rows, media } (keyPath)}
-    <ValueDiff label={labels.join(' › ')} {rows} {media} {locale} />
+    {@render field(locale, keyPath, labels.join(' › '), rows, media)}
   {/each}
   {#if others.length}
     <h3 class="others">{_('entry_sidebar.revisions.other_fields')}</h3>
     {#each others as { keyPath, labels, rows } (keyPath)}
-      <ValueDiff label={labels.join('.')} {rows} {locale} />
+      {@render field(locale, keyPath, labels.join('.'), rows)}
     {/each}
   {/if}
 {/each}

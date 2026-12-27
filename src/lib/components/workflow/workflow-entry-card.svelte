@@ -14,6 +14,7 @@
   import CardLayout from '$lib/components/workflow/card-layout.svelte';
   import DeployStatusBadge from '$lib/components/workflow/deploy-status-badge.svelte';
   import ExternalReviewButton from '$lib/components/workflow/external-review-button.svelte';
+  import ReviewBadge from '$lib/components/workflow/review-badge.svelte';
   import { getAdditions } from '$lib/services/app/additions';
   import { goto } from '$lib/services/app/navigation';
   import { isReadonly } from '$lib/services/config/readonly';
@@ -134,6 +135,10 @@ a merged or read-only one, or one with no other stage to move to -->
   {#each companionNotes as note (note)}
     <p class="companions">{note}</p>
   {/each}
+  <!-- A merged change has nothing left to review -->
+  {#if !deploying}
+    <ReviewBadge {pullRequest} />
+  {/if}
   {#snippet meta()}
     {#if pullRequest.fork}
       <span role="none" class="note">{_('workflow.from_fork')}</span>

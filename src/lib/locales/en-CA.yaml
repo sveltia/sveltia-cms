@@ -66,7 +66,7 @@ equation_display: Display
 equation_inline: Inline
 equation_block: Block
 # Error message below the TeX input; Don’t localize `$`
-equation_invalid: 'This can’t be written between dollar signs. Check for a `$` in it, which has to be written as `\\$`.'
+equation_invalid: This can’t be written between dollar signs. Check for a `$` in it, which has to be written as `\\$`.
 
 # ==============================================================================
 # Common UI Elements
@@ -878,10 +878,10 @@ assets: Assets
 editorial_workflow: Editorial Workflow
 # Label and tooltip of the Editorial Workflow button in the page switcher when it has a badge with
 # the number of items in review. {$count} is that number
-editorial_workflow_in_review_count: 'Editorial Workflow ({$count :integer} in review)'
+editorial_workflow_in_review_count: Editorial Workflow ({$count :integer} in review)
 # Same, but used when the workflow has no In Review stage, so the items in the Ready stage are
 # counted instead. {$count} is that number
-editorial_workflow_ready_count: 'Editorial Workflow ({$count :integer} ready)'
+editorial_workflow_ready_count: Editorial Workflow ({$count :integer} ready)
 # Name of the Editorial Workflow page when all the content uses Preview Workflow, which has no
 # review stages, so the page only lists the drafts
 drafts: Drafts
@@ -955,7 +955,11 @@ publishing_changes_failed: Couldn’t publish changes. Please try again.
 
 # Notifications: button aria-labels and section headings
 show_notifications: Show Notifications
+# Same, but used when there are some. {$count} is the number of notifications
+show_notifications_count: 'Show Notifications ({$count :integer})'
 notifications: Notifications
+# Shown in the notifications menu when it’s empty
+no_notifications: You have no notifications.
 
 # Account menu: button aria-labels and section headings
 show_account_menu: Show Account Menu
@@ -1021,9 +1025,9 @@ offline_notice:
   # When the CMS has been started offline, with the content loaded on the last visit
   cached: You’re offline. The content is from your last visit, and your changes can’t be saved until you’re back online.
   # Back online after that. {$service} is the backend service label, e.g., GitHub or GitLab
-  resuming: 'Reconnecting to {$service}…'
+  resuming: Reconnecting to {$service}…
   # With a Try Again button. {$service} is the backend service label, e.g., GitHub or GitLab
-  failed: 'Couldn’t connect to {$service}. The content is from your last visit, and your changes can’t be saved yet.'
+  failed: Couldn’t connect to {$service}. The content is from your last visit, and your changes can’t be saved yet.
 
 # Backend status notifications
 # Shown when the Git backend (GitHub, GitLab, etc.) is experiencing issues
@@ -1125,7 +1129,7 @@ next_page: Next Page
 # Accessible name of the menu to pick a page
 page: Page
 # {$page} is a page number, as listed in the menu
-page_x: 'Page {$page :integer}'
+page_x: Page {$page :integer}
 # Accessible name of the menu to pick the number of items on a page
 items_per_page: Items per Page
 # {$count} is the number of items on a page, as listed in the menu
@@ -1135,7 +1139,7 @@ x_per_page: '{$count :integer} per page'
 page_range: '{$first :integer}–{$last :integer} of {$total :integer}'
 # Announced to screen readers when the page changes. {$page} is the page number and {$count} is the
 # number of pages
-page_x_of_y: 'Page {$page :integer} of {$count :integer}'
+page_x_of_y: Page {$page :integer} of {$count :integer}
 # Banner shown above the entry list when every entry on the current page is selected, like Gmail’s.
 # {$count} is the number of entries on the page
 all_x_entries_on_page_selected: |
@@ -1327,14 +1331,19 @@ back_to_parent_folder: Back to Parent Folder
 
 # Search page: headings and aria-labels
 search_results: Search Results
+# Accessible name of the dropdown that limits a search to a collection or an asset folder
 search_in: Search In
+# Dropdown option to search every collection
 all_contents: All Contents
 # Heading of the search results outside the collection the search has started from
 other_collections: Other Collections
 # Heading of the search results outside the asset folder the search has started from
 other_folders: Other Folders
+# Buttons shown when nothing matches in the collection or folder being searched
 search_all_contents: Search All Contents
 search_all_assets: Search All Assets
+# Added to the screen reader announcement when a search is limited
+# {$target} is the name of a collection or an asset folder
 searching_in_x: Searching in {$target}.
 # {$terms} is the current search query text
 search_results_for_x: Search Results for “{$terms}”
@@ -2335,9 +2344,9 @@ unsupported_field_type_x: 'Unsupported field type: {$name}'
 # Warnings below a rich text field holding MDX or another syntax, which would make the site build fail
 # {$line} is the line number, and {$tag} is a tag like `<Callout>`
 mdx_issue:
-  unclosed_tag: 'The {$tag} tag on line {$line} isn’t closed. This may break your site.'
-  unopened_tag: 'The {$tag} tag on line {$line} has no opening tag. This may break your site.'
-  split_tag: 'The {$tag} tag on line {$line} and its closing tag aren’t in the same paragraph, list item or quote. Put each on a line of its own, in the same place. This may break your site.'
+  unclosed_tag: The {$tag} tag on line {$line} isn’t closed. This may break your site.
+  unopened_tag: The {$tag} tag on line {$line} has no opening tag. This may break your site.
+  split_tag: The {$tag} tag on line {$line} and its closing tag aren’t in the same paragraph, list item or quote. Put each on a line of its own, in the same place. This may break your site.
   unreadable: The syntax on line {$line} can’t be read. This may break your site.
 
 # Locale management actions
@@ -2582,6 +2591,10 @@ entry_sidebar:
     generated_on_save: The slug is generated from the entry’s content when it’s saved. Any date and time in it will be those of the save.
     unavailable: This entry doesn’t have a slug.
 
+  # Review panel: shows the reviews and comments on an unpublished entry
+  review:
+    title: Review
+
   # History panel: shows entry commit history
   history:
     title: History
@@ -2712,7 +2725,7 @@ entry_sidebar:
 save_progress:
   preparing: 'Preparing files: {$done} of {$total}'
   committing: 'Saving to {$service}: {$done} of about {$total} commits'
-  retrying: 'The server is busy. Waiting to try again…'
+  retrying: The server is busy. Waiting to try again…
 
 # Entry save error dialog
 saving_entry:
@@ -3563,7 +3576,7 @@ config:
     removed_save_all_locales: 'The `save_all_locales` i18n option was removed in Sveltia CMS 5.0. Use the `initial_locales` option instead. `save_all_locales: false` is equivalent to `initial_locales: all`.'
     removed_omit_default_locale_from_filename: The `omit_default_locale_from_filename` i18n option was removed in Sveltia CMS 5.0. Use the `omit_default_locale_from_file_path` option instead.
     removed_multiple_folders_i18n_root: The `multiple_folders_i18n_root` i18n structure was removed in Sveltia CMS 5.0. Use the `multiple_root_folders` structure instead, which has the same file structure.
-    removed_slug_editor_tag: 'The `\{\{fields._slug\}\}` and `\{\{fields._slug | localize\}\}` slug template tags were removed in Sveltia CMS 5.0. Use the `editable` and `i18n` slug options instead. `slug: ''\{\{fields._slug\}\}''` is equivalent to `slug: \{ editable: true \}`, and `slug: ''\{\{fields._slug | localize\}\}''` is equivalent to `slug: \{ editable: true, i18n: true \}`.'
+    removed_slug_editor_tag: "The `\\{\\{fields._slug\\}\\}` and `\\{\\{fields._slug | localize\\}\\}` slug template tags were removed in Sveltia CMS 5.0. Use the `editable` and `i18n` slug options instead. `slug: '\\{\\{fields._slug\\}\\}'` is equivalent to `slug: \\{ editable: true \\}`, and `slug: '\\{\\{fields._slug | localize\\}\\}'` is equivalent to `slug: \\{ editable: true, i18n: true \\}`."
     removed_slug_length: The `slug_length` collection option was removed in Sveltia CMS 5.0. Use the `maxlength` option in the global `slug` options instead.
     removed_yaml_quote: 'The `yaml_quote` collection option was removed in Sveltia CMS 5.0. Use the `quote` option in the global `output.yaml` options instead. `yaml_quote: true` is equivalent to `quote: double`.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
@@ -3590,11 +3603,11 @@ config:
     on_demand_required: The `on_demand` option can’t be used on a required field. Set the `required` option to `false`.
     # Don’t localize `on_demand`
     on_demand_unsupported: The `on_demand` option is not supported for this field, as it can’t be left unset.
-    # Don’t localize `field`, `fields`, and `types`
+    # Don’t localize `field`, `fields`, `field_groups` and `types`
     invalid_list_field: The List field cannot have the `field`, `fields` and `types` options together.
     # {$widget} is the configured widget value of the invalid variable type; Don’t localize `widget` and `object`
     invalid_list_variable_type: The List field’s variable type is invalid. The `widget` option is set to `{$widget}` but it must be `object`.
-    # Don’t localize `fields`, and `types`
+    # Don’t localize `fields`, `field_groups` and `types`
     invalid_object_field: The Object field cannot have the `fields` and `types` options together.
     # {$min} and {$max} are option names such as `min` and `max` or `minlength` and `maxlength`
     invalid_range_options: The `{$min}` option must not be greater than the `{$max}` option.
@@ -3776,13 +3789,13 @@ config:
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'The `{$name}` item of the `{$option}` option is ignored, as a field with `multiline: false` can only hold inline content.'
     # {$name} is a button or component name; Don’t localize `toolbar_menus`
-    toolbar_menu_item_unsupported: 'The `{$name}` item of the `toolbar_menus` option is ignored, as it can’t be placed in a toolbar menu.'
+    toolbar_menu_item_unsupported: The `{$name}` item of the `toolbar_menus` option is ignored, as it can’t be placed in a toolbar menu.
     # {$name} is a button or component name; Don’t localize `toolbar_menus`
-    toolbar_menu_item_duplicate: 'The `{$name}` item is listed more than once in the `toolbar_menus` option, so only the first one is used.'
+    toolbar_menu_item_duplicate: The `{$name}` item is listed more than once in the `toolbar_menus` option, so only the first one is used.
     # {$name} is a button or component name; Don’t localize `toolbar_menus`, `buttons` and `editor_components`
-    toolbar_menu_item_disabled: 'The `{$name}` item of the `toolbar_menus` option isn’t shown, as it isn’t enabled with the `buttons` or `editor_components` option.'
+    toolbar_menu_item_disabled: The `{$name}` item of the `toolbar_menus` option isn’t shown, as it isn’t enabled with the `buttons` or `editor_components` option.
     # Don’t localize `math` and `toolbar_menus`
-    toolbar_menu_math_disabled: 'The `math` item of the `toolbar_menus` option isn’t shown, as the `math` option isn’t turned on.'
+    toolbar_menu_math_disabled: The `math` item of the `toolbar_menus` option isn’t shown, as the `math` option isn’t turned on.
     # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
     image_ai_unsupported_property: The `use_ai` option isn’t available for the `{$name}` property. Use it with `alt`, `description` or `focus`.
     # RichText field: `image_fields` option given along with the options it replaces
@@ -3949,7 +3962,7 @@ config_editor:
   # Field groups, shown as tabs in the entry editor
   field_group: Field Group
   add_field_group: Add Field Group
-  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  # Action to put the fields of a collection, file or Object/List field in a field group, so more groups can be added
   group_fields: Group Fields
   # Button submitting the dialog of the action above
   group: Group
@@ -4190,6 +4203,134 @@ status:
   deploying: Deploying
 
 workflow:
+  # Reviews of unpublished entries
+  review:
+    # Warning notification when an entry has been moved to the Ready stage but the pull request
+    # couldn’t be approved on the Git service
+    approval_failed: The status has changed, but the approval couldn’t be recorded on the Git service.
+    # Error when the review has been sent but the status couldn’t be changed afterwards
+    submitted_but_not_moved: Your review has been submitted, but the status couldn’t be changed. Don’t submit the review again; change the status manually.
+    # Error when the same review or comment is already being sent
+    already_submitting: This is already being submitted.
+    # Error when the user isn’t permitted to do something with a review
+    not_allowed: You can’t do that with this review.
+    # Button that opens the Review dialog, in the editor toolbar and the Review panel, and the title of
+    # that dialog
+    review: Review
+    # Button in the notice saying changes have been requested, which opens the Review panel
+    show: View Review
+    # Buttons in the Review dialog that submit the review, and the button on a changed field that
+    # opens a text box to comment on it
+    comment: Comment
+    request_changes: Request Changes
+    approve: Approve
+    # Outcome of a review in the Review panel
+    verdict_approved: Approved
+    verdict_changes_requested: Changes requested
+    verdict_commented: Commented
+    # A review posted through a shared account on behalf of someone. {$name} is who reviewed, {$login}
+    # is the shared account
+    author_via: '{$name} via {$login}'
+    # Stands for someone whose account no longer exists
+    unknown_author: Unknown user
+    # Note on a review made before the entry was last changed
+    outdated: Outdated
+    # Note on a review that has been dismissed on the Git service
+    dismissed: Dismissed
+    # Note on a review or comment by someone who can’t make changes to the repository
+    outsider: No write access
+    refresh: Refresh
+    # Notes in the Review panel and dialog, for a public and a private repository, and for one that
+    # may be either. {$service} is the Git service name
+    visibility_public: Comments are posted on {$service}, where anyone can read them.
+    visibility_private: Comments are posted on {$service}, where anyone with access to the repository can read them.
+    visibility_unknown: Comments are posted on {$service}. If the repository is public, anyone can read them.
+    # Added to the notes above for a user whose reviews are posted through a shared account
+    visibility_signature: Your reviews include your name and username.
+    load_failed: Couldn’t load the reviews.
+    empty: No reviews or comments yet.
+    # Label of the text box and button for a general comment in the Review panel
+    add_comment_label: Add a comment
+    add_comment: Add Comment
+    reply: Reply
+    # Accessible name of the text box of a reply
+    reply_label: Your reply
+    resolve: Resolve
+    reopen: Reopen
+    # Heading of a collapsed resolved comment. {$label} is the field label
+    resolved_label: 'Resolved: {$label}'
+    # Heading of a resolved discussion started on the Git service
+    resolved_thread: Resolved thread
+    # Where a discussion started on the Git service is. {$path} is a file path, {$line} a line number
+    thread_line: '{$path}, line {$line}'
+    # Link to a discussion the CMS can’t reply to. {$service} is the Git service name
+    reply_on: Reply on {$service}
+    # Accessible name of the button with a field label that jumps to the field. {$label} is the label
+    go_to_field: Go to {$label}
+    comment_failed: Couldn’t post the comment. Please try again.
+    failed: Couldn’t send your review. Please try again.
+    submitted: Your review has been submitted.
+    # Section of the Review panel listing who is asked to review
+    requested_reviewers: Requested Reviewers
+    no_requested_reviewers: No one has been asked to review.
+    request_review: Request Review
+    # Accessible name of the button to withdraw a review request. {$name} is the person
+    remove_reviewer: Remove {$name}
+    no_candidates: There is no one else to ask.
+    candidates_failed: Couldn’t load the list of people.
+    reviewer_failed: Couldn’t update the reviewers. Please try again.
+    # Shown in the Review panel when the entry has no unpublished changes
+    nothing_to_review: There’s nothing to review.
+    # Explains why the Review button is disabled
+    unsaved: Save your changes before reviewing.
+    # Accessible name of the Comment button of a changed field, file or entry. {$label} is the field
+    # label, with the language name if there are several, or the name of the file or entry
+    comment_on_field: Comment on {$label}
+    comment_on_entry: Comment on the Whole Entry
+    # Label of a comment on a whole entry, which is also written to the Git service
+    whole_entry: Whole entry
+    # Note on a comment not submitted yet
+    pending: Pending
+    summary_label: Summary
+    # Heading of the changes in the Review dialog
+    changes: Changes
+    new_entry: This entry hasn’t been published yet, so everything in it is new.
+    diff_failed: Couldn’t load the changes.
+    head_changed: This entry has been changed since you opened the dialog. Look at the latest changes before you submit.
+    show_latest: Show Latest Changes
+    # Warning on the change set page and in the Review dialog of asset files, when there are new
+    # changes
+    files_changed: The files have been changed since you opened them. Look at the latest changes before you submit.
+    # Kind of change of a file in the Review dialog of the files changed in the Asset Library
+    file_uploaded: Uploaded
+    file_deleted: Deleted
+    file_metadata: Metadata changed
+    # Confirmation shown when the Review dialog is closed with text that hasn’t been sent
+    discard_title: Discard Review?
+    discard_message: What you’ve written hasn’t been sent and will be lost.
+    discard: Discard
+    # Notice at the top of the entry editor. {$names} lists who asked for changes
+    changes_requested_by: '{$names} requested changes.'
+    changes_requested_by_updated: '{$names} requested changes. The entry has been updated since.'
+  # Notifications in the global toolbar, shown above the title of the entry or change set, or the
+  # number of files
+  review_notifications:
+    # The signed-in user is asked to review the change
+    review_requested: Your review is requested
+    # Reviewers have asked the signed-in user to revise their change. {$names} lists the reviewers
+    changes_requested: Changes requested by {$names}
+  # Summary of the reviews of an unpublished entry, shown on the cards of the Editorial Workflow page
+  review_badge:
+    changes_requested: Changes requested
+    approved: Approved
+    # The signed-in user has been asked to review and hasn’t done so yet
+    review_requested: Review requested
+    # Shown next to “Changes requested” or “Approved”. {$names} is the list of reviewers
+    by: by {$names}
+    # Shown next to “Changes requested” when changes have been made since they were asked for
+    updated_since: updated since
+    # Stands for a reviewer whose account no longer exists
+    unknown_reviewer: unknown user
   # Buttons on a pending deletion card, and their confirmation dialogs. The two actions are the
   # reverse of a normal card’s: one calls the removal off, the other carries it out. The card’s own
   # buttons are labelled “Cancel” and “Delete”; the dialog needs the longer form, because it already
@@ -4286,6 +4427,14 @@ workflow:
       *   {{ {$count} of them haven’t been published yet, so your unpublished changes will be discarded. Any published versions will remain published. }}
   # Confirmation dialog shown before merging the pull request. Keep the wording free of Git jargon.
   confirm_publishing_entry_after_build: Are you sure you want to publish this entry? Your changes will go live once your site has been rebuilt.
+  # Publish dialogs of entries, change sets and asset requests: warning shown when reviewers have
+  # requested changes, which doesn’t prevent publishing. {$names} is the list of those reviewers
+  publish_changes_requested: '{$names} requested changes.'
+  # Same as above, when changes have been made since they were requested
+  publish_changes_requested_updated: '{$names} requested changes. More changes have been made since.'
+  # Same place, when changes have been made since every approval. {$names} is the list of those who
+  # approved
+  publish_approval_outdated: '{$names} approved an earlier version. More changes have been made since.'
   # Workflow page: toast notifications shown while an entry is being published from a card, and
   # once publishing has completed
   publishing_entry: Publishing Entry…
@@ -4561,7 +4710,7 @@ prefs:
       api_type_responses: Responses API
       api_type_messages: Messages API
       url: Endpoint URL
-      url_placeholder: 'http://localhost:11434'
+      url_placeholder: http://localhost:11434
       api_key: API Key (optional)
       # Model step of the dialog
       model_id: Model ID

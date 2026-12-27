@@ -1,3 +1,4 @@
+// cSpell:ignore PRRT PRRC issuecomment pullrequestreview unresolve Unresolve
 import { createHash } from 'crypto';
 
 import { getBlobSHA, MockGitRepository } from './git.js';
@@ -30,6 +31,10 @@ import { getBlobSHA, MockGitRepository } from './git.js';
  * the pull request is set to be merged when its required checks pass.
  * @property {{ id: number, login: string, commitId?: string }[]} [approvals] Approvals the pull
  * request has been given and that still stand, not dismissed.
+ * @property {import('./git.js').MockReview[]} [reviews] Reviews other than standing approvals.
+ * @property {import('./git.js').MockComment[]} [comments] General comments.
+ * @property {import('./git.js').MockThread[]} [threads] Threads on lines.
+ * @property {string[]} [requestedReviewers] User names asked for a review.
  * @property {string[]} [dismissals] Messages the pull request’s reviews were dismissed with.
  */
 
@@ -119,11 +124,6 @@ export class MockGitHub extends MockGitRepository {
    * Whether the API rate limit is exhausted, so the repository can’t be read for now.
    */
   rateLimited = false;
-
-  /**
-   * Number of reviews submitted so far, which gives each one its ID.
-   */
-  reviewCount = 0;
 
   /**
    * Paths of the files whose commit history comes back empty, as for a file deleted since the CMS
@@ -816,6 +816,12 @@ export class MockGitHub extends MockGitRepository {
       return this.handleGitDataRequest(method, path.slice('git/'.length), body);
     }
 
+    if (method === 'GET' && path === 'assignees') {
+      return {
+        json: this.getWriters().map(({ id, login }) => ({ id, login, avatar_url: '' })),
+      };
+    }
+
     if (method === 'POST' && path === 'pulls') {
       return this.handleCreatePullRequest(/** @type {Record<string, any>} */ (body));
     }
@@ -1284,40 +1290,66 @@ export class MockGitHub extends MockGitRepository {
     }
 
     if (request === 'POST pulls/reviews') {
-      // Like GitHub, refuse an approval of one’s own pull request
-      if (body.event === 'APPROVE' && pullRequest.author.login === this.user.login) {
+      // Like GitHub, refuse a verdict on one’s own pull request
+      if (body.event !== 'COMMENT' && pullRequest.author.login === this.user.login) {
+        const action = body.event === 'APPROVE' ? 'approve' : 'request changes on';
+
         return {
           status: 422,
           json: {
             message: 'Unprocessable Entity',
-            errors: ['Can not approve your own pull request'],
+            errors: [`Can not ${action} your own pull request`],
           },
         };
       }
 
-      this.reviewCount += 1;
+      const state =
+        { APPROVE: 'approved', REQUEST_CHANGES: 'changes_requested' }[body.event] ?? 'commented';
 
-      const id = this.reviewCount;
+      const id = this.addReview(pullRequest, {
+        login: this.user.login,
+        state: /** @type {import('./git.js').MockReview['state']} */ (state),
+        body: body.body,
+        commitId: body.commit_id,
+      });
 
-      if (body.event === 'APPROVE') {
-        pullRequest.approvals = [
-          ...(pullRequest.approvals ?? []),
-          { id, login: this.user.login, commitId: body.commit_id },
-        ];
-      }
-
-      return { json: { id, state: 'APPROVED', commit_id: body.commit_id } };
+      return { json: { id, state: state.toUpperCase(), commit_id: body.commit_id } };
     }
 
     if (request === 'GET pulls/reviews') {
       return {
-        json: (pullRequest.approvals ?? []).map(({ id, login, commitId }) => ({
+        json: this.getReviews(pullRequest).map(({ id, login, state, body: text, commitId }) => ({
           id,
-          state: 'APPROVED',
+          state: state.toUpperCase(),
+          body: text,
           commit_id: commitId,
           user: { login },
         })),
       };
+    }
+
+    if (request === 'POST issues/comments') {
+      const { id } = this.addComment(pullRequest, { login: this.user.login, body: body.body });
+
+      return { status: 201, json: { id } };
+    }
+
+    if (path === 'pulls/requested_reviewers' && (method === 'POST' || method === 'DELETE')) {
+      const reviewers = /** @type {string[]} */ (body.reviewers ?? []);
+
+      // Like GitHub, refuse a review request made to the author
+      if (method === 'POST' && reviewers.includes(pullRequest.author.login)) {
+        return {
+          status: 422,
+          json: { message: 'Review cannot be requested from pull request author.' },
+        };
+      }
+
+      reviewers.forEach((login) => {
+        this.requestReview(pullRequest, login, method === 'POST');
+      });
+
+      return { status: method === 'POST' ? 201 : 200, json: this.toRestPullRequest(pullRequest) };
     }
 
     const [, dismissedId] = request.match(/^PUT pulls\/reviews\/(\d+)\/dismissals$/) ?? [];
@@ -1330,6 +1362,11 @@ export class MockGitHub extends MockGitRepository {
       }
 
       pullRequest.approvals = pullRequest.approvals?.filter((approval) => approval !== review);
+      // A dismissed review stays listed on the pull request
+      pullRequest.reviews = [
+        ...(pullRequest.reviews ?? []),
+        { ...review, id: review.id ?? 0, state: 'dismissed' },
+      ];
       pullRequest.dismissals = [...(pullRequest.dismissals ?? []), body.message];
 
       return { json: { id: review.id, state: 'DISMISSED' } };
@@ -1473,6 +1510,12 @@ export class MockGitHub extends MockGitRepository {
 
     if (query.includes('createRef(')) {
       return this.createRef(variables.input);
+    }
+
+    const reviewResponse = this.handleReviewGraphQL(query, variables);
+
+    if (reviewResponse) {
+      return reviewResponse;
     }
 
     const draftMutation = query.match(
@@ -1815,6 +1858,148 @@ export class MockGitHub extends MockGitRepository {
     }
 
     return undefined;
+  }
+
+  /**
+   * Answer the queries and mutations about reviews.
+   * @param {string} query Query.
+   * @param {Record<string, any>} variables Variables.
+   * @returns {Record<string, any> | undefined} Response body, or `undefined` if the query isn’t
+   * about reviews.
+   */
+  handleReviewGraphQL(query, variables) {
+    const reply = query.includes('addPullRequestReviewThreadReply');
+    const resolving = /\b(resolve|unresolve)ReviewThread\(/.exec(query)?.[1];
+
+    if (reply || resolving) {
+      const thread = this.pullRequests
+        .flatMap(({ threads = [] }) => threads)
+        .find(({ id }) => `PRRT_${id}` === variables.threadId);
+
+      if (!thread) {
+        return {
+          data: null,
+          errors: [{ type: 'NOT_FOUND', message: 'Could not resolve to a node' }],
+        };
+      }
+
+      if (reply) {
+        this.addThreadReply(thread, { login: this.user.login, body: variables.body });
+
+        return { data: { addPullRequestReviewThreadReply: { clientMutationId: null } } };
+      }
+
+      thread.resolved = resolving === 'resolve';
+
+      return { data: { [`${resolving}ReviewThread`]: { clientMutationId: null } } };
+    }
+
+    if (!query.includes('reviewRequests(')) {
+      return undefined;
+    }
+
+    // The verdicts of several pull requests are read with an alias for each
+    const aliases = [...query.matchAll(/(pr_\d+):\s*pullRequest\(number:\s*(\d+)\)/g)];
+
+    if (aliases.length) {
+      return {
+        data: {
+          repository: Object.fromEntries(
+            aliases.map(([, alias, number]) => [
+              alias,
+              this.toReviewNode(this.getPullRequest(Number(number))),
+            ]),
+          ),
+        },
+      };
+    }
+
+    if (query.includes('reviewThreads(')) {
+      return {
+        data: {
+          repository: {
+            pullRequest: this.toReviewNode(this.getPullRequest(variables.number)),
+          },
+        },
+      };
+    }
+
+    return undefined;
+  }
+
+  /**
+   * Convert the reviews and comments of a pull request to the fields of a GraphQL `PullRequest`.
+   * @param {MockPullRequest | undefined} pullRequest Pull request.
+   * @returns {Record<string, any> | null} Node, or `null` if there’s no such pull request.
+   */
+  toReviewNode(pullRequest) {
+    if (!pullRequest) {
+      return null;
+    }
+
+    /**
+     * Make the author fields of a review or comment.
+     * @param {string} login User name.
+     * @returns {Record<string, any>} Fields.
+     */
+    const toAuthor = (login) => ({
+      author: { __typename: 'User', login, avatarUrl: '', name: this.findUser(login).name },
+      authorAssociation: this.isWriter(login) ? 'COLLABORATOR' : 'NONE',
+    });
+
+    const url = `https://github.com/${this.owner}/${this.repo}/pull/${pullRequest.number}`;
+
+    return {
+      author: { __typename: 'User', login: pullRequest.author.login },
+      repository: { isPrivate: false },
+      reviews: {
+        nodes: this.getReviews(pullRequest).map(({ id, login, state, body, commitId, date }) => ({
+          id: `PRR_${id}`,
+          body: body ?? '',
+          url: `${url}#pullrequestreview-${id}`,
+          ...toAuthor(login),
+          authorCanPushToRepository: this.isWriter(login),
+          state: state.toUpperCase(),
+          submittedAt: date?.toISOString(),
+          commit: commitId ? { oid: commitId } : null,
+        })),
+      },
+      reviewRequests: {
+        nodes: (pullRequest.requestedReviewers ?? []).map((login) => ({
+          requestedReviewer: { login, name: this.findUser(login).name, avatarUrl: '' },
+        })),
+      },
+      comments: {
+        nodes: (pullRequest.comments ?? []).map(({ id, login, body, date }) => ({
+          id: `IC_${id}`,
+          body,
+          url: `${url}#issuecomment-${id}`,
+          ...toAuthor(login),
+          createdAt: date.toISOString(),
+        })),
+      },
+      reviewThreads: {
+        nodes: (pullRequest.threads ?? []).map(({ id, path, line, resolved, comments }) => ({
+          id: `PRRT_${id}`,
+          isResolved: resolved,
+          path,
+          line,
+          viewerCanReply: true,
+          viewerCanResolve: !resolved && this.canWrite,
+          viewerCanUnresolve: resolved && this.canWrite,
+          comments: {
+            nodes: comments.map((comment) => ({
+              id: `PRRC_${comment.id}`,
+              body: comment.body,
+              url: `${url}#discussion_r${comment.id}`,
+              ...toAuthor(comment.login),
+              state: 'SUBMITTED',
+              createdAt: comment.date.toISOString(),
+            })),
+          },
+        })),
+      },
+    };
   }
 
   /**

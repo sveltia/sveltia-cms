@@ -955,7 +955,11 @@ publishing_changes_failed: Couldn’t publish changes. Please try again.
 
 # Notifications: button aria-labels and section headings
 show_notifications: Show Notifications
+# Same, but used when there are some. {$count} is the number of notifications
+show_notifications_count: 'Show Notifications ({$count :integer})'
 notifications: Notifications
+# Shown in the notifications menu when it’s empty
+no_notifications: You have no notifications.
 
 # Account menu: button aria-labels and section headings
 show_account_menu: Show Account Menu
@@ -2612,6 +2616,10 @@ entry_sidebar:
     generated_on_save: The slug is generated from the entry’s content when it’s saved. Any date and time in it will be those of the save.
     unavailable: This entry doesn’t have a slug.
 
+  # Review panel: shows the reviews and comments on an unpublished entry
+  review:
+    title: Review
+
   # History panel: shows entry commit history
   history:
     title: History
@@ -4222,6 +4230,134 @@ status:
   deploying: Deploying
 
 workflow:
+  # Reviews of unpublished entries
+  review:
+    # Warning notification when an entry has been moved to the Ready stage but the pull request
+    # couldn’t be approved on the Git service
+    approval_failed: The status has changed, but the approval couldn’t be recorded on the Git service.
+    # Error when the review has been sent but the status couldn’t be changed afterwards
+    submitted_but_not_moved: Your review has been submitted, but the status couldn’t be changed. Don’t submit the review again; change the status manually.
+    # Error when the same review or comment is already being sent
+    already_submitting: This is already being submitted.
+    # Error when the user isn’t permitted to do something with a review
+    not_allowed: You can’t do that with this review.
+    # Button that opens the Review dialog, in the editor toolbar and the Review panel, and the title of
+    # that dialog
+    review: Review
+    # Button in the notice saying changes have been requested, which opens the Review panel
+    show: View Review
+    # Buttons in the Review dialog that submit the review, and the button on a changed field that
+    # opens a text box to comment on it
+    comment: Comment
+    request_changes: Request Changes
+    approve: Approve
+    # Outcome of a review in the Review panel
+    verdict_approved: Approved
+    verdict_changes_requested: Changes requested
+    verdict_commented: Commented
+    # A review posted through a shared account on behalf of someone. {$name} is who reviewed, {$login}
+    # is the shared account
+    author_via: '{$name} via {$login}'
+    # Stands for someone whose account no longer exists
+    unknown_author: Unknown user
+    # Note on a review made before the entry was last changed
+    outdated: Outdated
+    # Note on a review that has been dismissed on the Git service
+    dismissed: Dismissed
+    # Note on a review or comment by someone who can’t make changes to the repository
+    outsider: No write access
+    refresh: Refresh
+    # Notes in the Review panel and dialog, for a public and a private repository, and for one that
+    # may be either. {$service} is the Git service name
+    visibility_public: Comments are posted on {$service}, where anyone can read them.
+    visibility_private: Comments are posted on {$service}, where anyone with access to the repository can read them.
+    visibility_unknown: Comments are posted on {$service}. If the repository is public, anyone can read them.
+    # Added to the notes above for a user whose reviews are posted through a shared account
+    visibility_signature: Your reviews include your name and username.
+    load_failed: Couldn’t load the reviews.
+    empty: No reviews or comments yet.
+    # Label of the text box and button for a general comment in the Review panel
+    add_comment_label: Add a comment
+    add_comment: Add Comment
+    reply: Reply
+    # Accessible name of the text box of a reply
+    reply_label: Your reply
+    resolve: Resolve
+    reopen: Reopen
+    # Heading of a collapsed resolved comment. {$label} is the field label
+    resolved_label: 'Resolved: {$label}'
+    # Heading of a resolved discussion started on the Git service
+    resolved_thread: Resolved thread
+    # Where a discussion started on the Git service is. {$path} is a file path, {$line} a line number
+    thread_line: '{$path}, line {$line}'
+    # Link to a discussion the CMS can’t reply to. {$service} is the Git service name
+    reply_on: Reply on {$service}
+    # Accessible name of the button with a field label that jumps to the field. {$label} is the label
+    go_to_field: Go to {$label}
+    comment_failed: Couldn’t post the comment. Please try again.
+    failed: Couldn’t send your review. Please try again.
+    submitted: Your review has been submitted.
+    # Section of the Review panel listing who is asked to review
+    requested_reviewers: Requested Reviewers
+    no_requested_reviewers: No one has been asked to review.
+    request_review: Request Review
+    # Accessible name of the button to withdraw a review request. {$name} is the person
+    remove_reviewer: Remove {$name}
+    no_candidates: There is no one else to ask.
+    candidates_failed: Couldn’t load the list of people.
+    reviewer_failed: Couldn’t update the reviewers. Please try again.
+    # Shown in the Review panel when the entry has no unpublished changes
+    nothing_to_review: There’s nothing to review.
+    # Explains why the Review button is disabled
+    unsaved: Save your changes before reviewing.
+    # Accessible name of the Comment button of a changed field, file or entry. {$label} is the field
+    # label, with the language name if there are several, or the name of the file or entry
+    comment_on_field: Comment on {$label}
+    comment_on_entry: Comment on the Whole Entry
+    # Label of a comment on a whole entry, which is also written to the Git service
+    whole_entry: Whole entry
+    # Note on a comment not submitted yet
+    pending: Pending
+    summary_label: Summary
+    # Heading of the changes in the Review dialog
+    changes: Changes
+    new_entry: This entry hasn’t been published yet, so everything in it is new.
+    diff_failed: Couldn’t load the changes.
+    head_changed: This entry has been changed since you opened the dialog. Look at the latest changes before you submit.
+    show_latest: Show Latest Changes
+    # Warning on the change set page and in the Review dialog of asset files, when there are new
+    # changes
+    files_changed: The files have been changed since you opened them. Look at the latest changes before you submit.
+    # Kind of change of a file in the Review dialog of the files changed in the Asset Library
+    file_uploaded: Uploaded
+    file_deleted: Deleted
+    file_metadata: Metadata changed
+    # Confirmation shown when the Review dialog is closed with text that hasn’t been sent
+    discard_title: Discard Review?
+    discard_message: What you’ve written hasn’t been sent and will be lost.
+    discard: Discard
+    # Notice at the top of the entry editor. {$names} lists who asked for changes
+    changes_requested_by: '{$names} requested changes.'
+    changes_requested_by_updated: '{$names} requested changes. The entry has been updated since.'
+  # Notifications in the global toolbar, shown above the title of the entry or change set, or the
+  # number of files
+  review_notifications:
+    # The signed-in user is asked to review the change
+    review_requested: Your review is requested
+    # Reviewers have asked the signed-in user to revise their change. {$names} lists the reviewers
+    changes_requested: Changes requested by {$names}
+  # Summary of the reviews of an unpublished entry, shown on the cards of the Editorial Workflow page
+  review_badge:
+    changes_requested: Changes requested
+    approved: Approved
+    # The signed-in user has been asked to review and hasn’t done so yet
+    review_requested: Review requested
+    # Shown next to “Changes requested” or “Approved”. {$names} is the list of reviewers
+    by: by {$names}
+    # Shown next to “Changes requested” when changes have been made since they were asked for
+    updated_since: updated since
+    # Stands for a reviewer whose account no longer exists
+    unknown_reviewer: unknown user
   # Buttons on a pending deletion card, and their confirmation dialogs. The two actions are the
   # reverse of a normal card’s: one calls the removal off, the other carries it out. The card’s own
   # buttons are labelled “Cancel” and “Delete”; the dialog needs the longer form, because it already
@@ -4318,6 +4454,14 @@ workflow:
       *   {{ {$count} of them haven’t been published yet, so your unpublished changes will be discarded. Any published versions will remain published. }}
   # Confirmation dialog shown before merging the pull request. Keep the wording free of Git jargon.
   confirm_publishing_entry_after_build: Are you sure you want to publish this entry? Your changes will go live once your site has been rebuilt.
+  # Publish dialogs of entries, change sets and asset requests: warning shown when reviewers have
+  # requested changes, which doesn’t prevent publishing. {$names} is the list of those reviewers
+  publish_changes_requested: '{$names} requested changes.'
+  # Same as above, when changes have been made since they were requested
+  publish_changes_requested_updated: '{$names} requested changes. More changes have been made since.'
+  # Same place, when changes have been made since every approval. {$names} is the list of those who
+  # approved
+  publish_approval_outdated: '{$names} approved an earlier version. More changes have been made since.'
   # Publish and schedule dialogs: heading of the list of the files in the media folder that are
   # published along with the entry, followed by the note on each file, next to its path
   files_published_along: 'These files will be published along with the entry:'

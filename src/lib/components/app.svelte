@@ -12,6 +12,7 @@
   import UpdateNotification from '$lib/components/global/infobars/update-notification.svelte';
   import LocaleLoadErrorToast from '$lib/components/global/locale-load-error-toast.svelte';
   import MainRouter from '$lib/components/global/main-router.svelte';
+  import ReviewNoticeToast from '$lib/components/global/review-notice-toast.svelte';
   import { announcedSiteStatus } from '$lib/components/global/toolbar/items/site-status.svelte';
   import ModelApiKeyDialog from '$lib/components/settings/controls/model-api-key-dialog.svelte';
   import ForkPermissionDialog from '$lib/components/workflow/fork-permission-dialog.svelte';
@@ -177,6 +178,7 @@
     around it working; this one catches a failure in those -->
     <ErrorBoundary scope="page">
       <LocaleLoadErrorToast />
+      <ReviewNoticeToast />
       <ForkPermissionDialog />
       <CommitMessageDialog />
       <ConflictResolutionDialog />

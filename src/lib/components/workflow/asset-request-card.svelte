@@ -2,7 +2,7 @@
   @component
   Render a draggable card for the files uploaded from the Asset Library that are waiting for review
   in a pull request, on the Editorial Workflow page. Dragging it to another column changes the
-  status of the pull request, and the buttons publish or discard the files.
+  status of the pull request, and the buttons review, publish or discard the files.
 -->
 <script>
   import { _ } from '@sveltia/i18n';
@@ -10,6 +10,7 @@
 
   import CardLayout from '$lib/components/workflow/card-layout.svelte';
   import ExternalReviewButton from '$lib/components/workflow/external-review-button.svelte';
+  import ReviewBadge from '$lib/components/workflow/review-badge.svelte';
   import { getBaseName } from '$lib/services/utils/file';
   import { getRequestChanges } from '$lib/services/workflow/asset-branch';
   import { getAssetChangeLabel } from '$lib/services/workflow/asset-dialogs';
@@ -17,6 +18,7 @@
     canManageAssetRequest,
     canPublishAssetRequest,
     canReviewAssetRequestExternally,
+    getAssetRequestStages,
     getNextAssetRequestStage,
   } from '$lib/services/workflow/asset-stages';
   import { WORKFLOW_STATUS_LABELS } from '$lib/services/workflow/constants';
@@ -35,6 +37,7 @@
    * @property {() => void} [onMove] Handler of the button that moves the files to the next stage.
    * @property {() => void} [onDiscard] Discard button click handler.
    * @property {() => void} [onPublish] Publish button click handler.
+   * @property {() => void} [onReview] Review button click handler.
    */
 
   /** @type {Props} */
@@ -47,6 +50,7 @@
     onMove = undefined,
     onDiscard = undefined,
     onPublish = undefined,
+    onReview = undefined,
   } = $props();
 
   // What the pull request changes: the files uploaded and deleted, and the metadata edited
@@ -62,9 +66,29 @@
   const publishable = $derived(canPublishAssetRequest(request));
   // Opening the pull request changes nothing, so it’s offered even to a user who can’t manage it
   const reviewable = $derived(canReviewAssetRequestExternally(request));
+  // Without a review stage there is nothing to review; anyone can read the reviews otherwise
+  const hasReview = $derived(
+    request.number !== undefined && getAssetRequestStages(request).length > 1,
+  );
 </script>
 
 {#snippet actionButtons()}
+  {#if hasReview}
+    <Button
+      variant="ghost"
+      size="small"
+      iconic
+      disabled={busy}
+      aria-label={_('workflow.review.review')}
+      onclick={() => {
+        onReview?.();
+      }}
+    >
+      {#snippet startIcon()}
+        <Icon name="rate_review" />
+      {/snippet}
+    </Button>
+  {/if}
   {#if allowed}
     {#if nextStage}
       <Button
@@ -128,7 +152,7 @@
   assetRequest
   {onDragStart}
   {onDragEnd}
-  actions={allowed || reviewable ? actionButtons : undefined}
+  actions={hasReview || allowed || reviewable ? actionButtons : undefined}
 >
   <span role="none" class="text">
     <span role="none" class="title">
@@ -136,6 +160,7 @@
     </span>
     <span role="none" class="files" title={paths.join('\n')}><bdi>{names.join(', ')}</bdi></span>
   </span>
+  <ReviewBadge pullRequest={request} />
 </CardLayout>
 
 <style>

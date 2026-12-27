@@ -1,7 +1,13 @@
 import { sleep } from '@sveltia/utils/misc';
 import { describe, expect, it, vi } from 'vitest';
 
-import { fetchPages, readNumberedPages, readPages } from '$lib/services/utils/paging';
+import {
+  completeConnection,
+  fetchPages,
+  fetchPagesBackward,
+  readNumberedPages,
+  readPages,
+} from '$lib/services/utils/paging';
 
 vi.mock('@sveltia/utils/misc', () => ({ sleep: vi.fn(async () => undefined) }));
 
@@ -107,5 +113,43 @@ describe('readNumberedPages()', () => {
       complete: false,
     });
     expect(fetchPage).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('fetchPagesBackward()', () => {
+  it('should fetch the pages from the last one, and return the results in order', async () => {
+    const fetchPage = vi.fn(async (/** @type {string | undefined} */ cursor) =>
+      cursor
+        ? { nodes: [1, 2] }
+        : { nodes: [3, 4], pageInfo: { hasPreviousPage: true, startCursor: 'x' } },
+    );
+
+    expect(await fetchPagesBackward(fetchPage)).toEqual([1, 2, 3, 4]);
+    expect(fetchPage.mock.calls).toEqual([[undefined], ['x']]);
+    expect(await fetchPagesBackward(fetchPage, { maxPages: 1 })).toEqual([3, 4]);
+    expect(sleep).not.toHaveBeenCalled();
+  });
+});
+
+describe('completeConnection()', () => {
+  it('should put the earlier pages before the last one', async () => {
+    const fetchPage = vi.fn(async (/** @type {string} */ cursor) =>
+      cursor === 'b'
+        ? { nodes: [3], pageInfo: { hasPreviousPage: true, startCursor: 'a' } }
+        : { nodes: [1, 2] },
+    );
+
+    const pageInfo = { hasPreviousPage: true, startCursor: 'b' };
+
+    expect(await completeConnection({ nodes: [4], pageInfo }, fetchPage)).toEqual([1, 2, 3, 4]);
+    expect(fetchPage.mock.calls).toEqual([['b'], ['a']]);
+  });
+
+  it('should fetch nothing without an earlier page', async () => {
+    const fetchPage = vi.fn();
+
+    expect(await completeConnection({ nodes: [1] }, fetchPage)).toEqual([1]);
+    expect(await completeConnection(undefined, fetchPage)).toEqual([]);
+    expect(fetchPage).not.toHaveBeenCalled();
   });
 });

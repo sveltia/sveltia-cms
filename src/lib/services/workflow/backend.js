@@ -28,6 +28,14 @@ const WORKFLOW_METHOD_NAMES = [
   'createBranch',
   'openRequest',
   'deleteBranch',
+  'fetchReviewStates',
+  'fetchReviewActivity',
+  'submitReview',
+  'addReviewComment',
+  'replyToThread',
+  'resolveThread',
+  'fetchReviewerCandidates',
+  'setReviewerRequest',
 ];
 
 /**

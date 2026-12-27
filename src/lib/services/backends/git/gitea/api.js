@@ -67,10 +67,12 @@ const getPageSize = async () =>
  * with, so the pages are requested at that size and read until one comes back short, rather than
  * asking for one large page and silently losing whatever didn’t fit.
  * @param {string} path API endpoint path, with any query parameters of its own.
+ * @param {object} [options] Options.
+ * @param {number} [options.maxPages] Maximum number of pages to read. Default: {@link MAX_PAGES}.
  * @returns {Promise<{ items: Record<string, any>[], complete: boolean }>} Items, and whether they
- * are all of them: the reading stops at {@link MAX_PAGES} pages, which may leave some out.
+ * are all of them: the reading stops at the maximum number of pages, which may leave some out.
  */
-export const fetchPages = async (path) => {
+export const fetchPages = async (path, { maxPages = MAX_PAGES } = {}) => {
   const limit = await getPageSize();
   const separator = path.includes('?') ? '&' : '?';
 
@@ -79,7 +81,7 @@ export const fetchPages = async (path) => {
       /** @type {Record<string, any>[]} */ (
         await fetchAPI(`${path}${separator}page=${page}&limit=${limit}`)
       ),
-    { pageSize: limit, maxPages: MAX_PAGES, delay: 0 },
+    { pageSize: limit, maxPages, delay: 0 },
   );
 
   return { items: results, complete };

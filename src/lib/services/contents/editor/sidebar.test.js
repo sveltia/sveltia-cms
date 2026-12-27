@@ -12,6 +12,9 @@ import {
 import { hasEntrySlug } from '$lib/services/contents/editor/slug';
 import { getReferencingRelationFields } from '$lib/services/contents/entry/relations';
 import { env } from '$lib/services/user/env.svelte';
+import { getUnpublishedEntryByDraft, isWorkflowEnabled } from '$lib/services/workflow';
+import { getUnresolvedCount } from '$lib/services/workflow/reviews/timeline';
+import { getWorkflowStages } from '$lib/services/workflow/stages';
 
 vi.mock('@sveltia/i18n', () => ({
   _: vi.fn((key, { values } = {}) => (values ? `${key} ${JSON.stringify(values)}` : key)),
@@ -32,6 +35,14 @@ vi.mock('$lib/services/contents/entry/relations', () => ({
   getReferencingRelationFields: vi.fn(() => []),
 }));
 vi.mock('$lib/services/user/env.svelte', () => ({ env: { isSmallScreen: false } }));
+vi.mock('$lib/services/workflow', () => ({
+  getUnpublishedEntryByDraft: vi.fn(),
+  isWorkflowEnabled: vi.fn(() => false),
+}));
+vi.mock('$lib/services/workflow/reviews/timeline', () => ({ getUnresolvedCount: vi.fn(() => 0) }));
+vi.mock('$lib/services/workflow/stages', () => ({
+  getWorkflowStages: vi.fn(() => ['draft', 'pending_review']),
+}));
 
 /** The backend store is read-only outside its module. */
 const mockBackend = /** @type {{ current: any }} */ (backend);
@@ -86,6 +97,38 @@ describe('getSidebarPanels()', () => {
     } finally {
       vi.mocked(isAdditionsEnabled).mockReturnValue(false);
     }
+  });
+
+  test('offers the review panel for a reviewed collection or an unpublished entry', () => {
+    const draft = /** @type {any} */ ({ collectionName: 'posts', collection: {} });
+    /**
+     * Get the panel.
+     * @returns {any} Panel.
+     */
+    const getPanel = () => getSidebarPanels(draft).find(({ key }) => key === 'review');
+
+    expect(getPanel()).toBeUndefined();
+
+    vi.mocked(isWorkflowEnabled).mockReturnValue(true);
+    vi.mocked(getWorkflowStages).mockReturnValue(['draft']);
+    expect(getPanel()).toBeUndefined();
+
+    vi.mocked(getWorkflowStages).mockReturnValue(['draft', 'pending_review']);
+    expect(getPanel()).toEqual({ key: 'review', icon: 'rate_review', disabled: true, badge: 0 });
+    expect(getSidebarPanels(draft).map(({ key }) => key)[2]).toBe('review');
+
+    vi.mocked(isWorkflowEnabled).mockReturnValue(false);
+    vi.mocked(getUnpublishedEntryByDraft).mockReturnValue(
+      /** @type {any} */ ({ workflow: { pullRequest: { number: 1 } } }),
+    );
+    vi.mocked(getUnresolvedCount).mockReturnValue(2);
+    expect(getPanel()).toEqual({ key: 'review', icon: 'rate_review', disabled: false, badge: 2 });
+
+    vi.mocked(getUnpublishedEntryByDraft).mockReturnValue(
+      /** @type {any} */ ({ workflow: { pullRequest: {} } }),
+    );
+    expect(getPanel()?.disabled).toBe(true);
+    vi.mocked(getUnpublishedEntryByDraft).mockReturnValue(undefined);
   });
 
   test('offers the AI Assistant unless the `editor.assistant` option turns it off', () => {
