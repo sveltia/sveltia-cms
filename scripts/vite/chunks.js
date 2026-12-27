@@ -36,12 +36,12 @@ const CHUNKS = Object.fromEntries(
  * Chunks made of app modules rather than a package, which take the modules they share with the rest
  * of the app from the main bundle, keyed by chunk name: the AI services and the AI Assistant panel,
  * which only users with an API key use, the backends a site may not use, the Map field, which few
- * sites have, the Asset Library and the asset dialogs, the configuration schema and its validator,
- * which are only needed once the configuration changes, the configuration editor, which only
- * developers use, the image editor and the Create Image panels, which are only needed once a user
- * edits or creates an image, the settings and the re-saving of all content, which only those who
- * open the settings need, and Sveltia CMS Additions. The value is the directories whose modules the
- * chunk owns. See {@link getChunkModules}.
+ * sites have, the live preview, which is an option, the Asset Library and the asset dialogs, the
+ * configuration schema and its validator, which are only needed once the configuration changes, the
+ * configuration editor, which only developers use, the image editor and the Create Image panels,
+ * which are only needed once a user edits or creates an image, the settings and the re-saving of
+ * all content, which only those who open the settings need, and Sveltia CMS Additions. The value is
+ * the directories whose modules the chunk owns. See {@link getChunkModules}.
  */
 const APP_CHUNK_DIRS = {
   additions: ['src/lib/components/additions', 'src/lib/services/additions'],
@@ -58,6 +58,10 @@ const APP_CHUNK_DIRS = {
   fs: ['src/lib/services/backends/fs'],
   gitea: ['src/lib/services/backends/git/gitea'],
   gitlab: ['src/lib/services/backends/git/gitlab'],
+  'live-preview': [
+    'src/lib/components/contents/details/preview/live',
+    'src/lib/services/contents/editor/live-preview',
+  ],
   'image-tools': [
     'src/lib/components/assets/shared/image-creation',
     'src/lib/components/assets/shared/image-editor',

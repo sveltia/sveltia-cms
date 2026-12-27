@@ -523,3 +523,12 @@ export const fetchFilesAtCommit = async (sha, paths, workflowRef) => {
 
   return mapConcurrently(paths, (path) => fetchRawText(path, sha, source));
 };
+
+/**
+ * List the paths of all the files in the repository.
+ * @param {string} [commit] Commit to list the files at. Default: the branch.
+ * @returns {Promise<string[]>} Paths from the repository root, of the files in the `root_dir` if
+ * one is configured.
+ */
+export const fetchFilePaths = async (commit) =>
+  (await fetchFileList(commit)).map(({ path }) => path);

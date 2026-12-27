@@ -233,16 +233,27 @@ export const buildDraft = ({
    * Get an editor option from the most specific configuration that sets it: the index file, the
    * collection file, the collection, or else the whole site.
    * @param {keyof EditorOptions} key Option name.
-   * @returns {any} Value. Default: `true`.
+   * @returns {any} Value, or `undefined` if it isn’t set anywhere.
    */
-  const getEditorOption = (key) =>
+  const findEditorOption = (key) =>
     indexFile?.editor?.[key] ??
     collectionFile?.editor?.[key] ??
     collection.editor?.[key] ??
-    cmsConfig.current?.editor?.[key] ??
-    true;
+    cmsConfig.current?.editor?.[key];
 
+  /**
+   * Get an editor option that’s turned on unless configured otherwise.
+   * @param {keyof EditorOptions} key Option name.
+   * @returns {any} Value. Default: `true`.
+   */
+  const getEditorOption = (key) => findEditorOption(key) ?? true;
   const canPreview = getEditorOption('preview');
+
+  // The page is found with the `preview_path` option, so there is nothing to show without it
+  const canLivePreview =
+    findEditorOption('live_preview') === true &&
+    !!(collectionFile ?? /** @type {InternalEntryCollection} */ (collection)).preview_path;
+
   const canShowSecondPane = getEditorOption('second_pane');
   const canUseAssistant = getEditorOption('assistant') !== false;
   // `getEditorOption()` gives `true` when the option isn’t set anywhere
@@ -339,6 +350,7 @@ export const buildDraft = ({
       isNew,
       isIndexFile,
       canPreview,
+      canLivePreview,
       canShowSecondPane,
       canUseAssistant,
       previewSizes,

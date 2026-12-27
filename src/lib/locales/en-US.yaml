@@ -2306,6 +2306,18 @@ preview_content: Preview Content
 # Preview iframe labels
 content_preview: Content Preview
 
+# Live preview in the preview pane
+live_preview:
+  connecting: Connecting to the live preview…
+  unavailable: Live preview isn’t available, so the built-in preview is shown.
+  unavailable_same_origin: Live preview isn’t available, so the built-in preview is shown. A page on the same origin as the CMS has no storage, and its scripts and fonts have to be served with CORS headers. See the browser console.
+  unavailable_redirected: The preview page was redirected to the CMS’s origin, so the built-in preview is shown. Check the `site_url` option.
+  out_of_date: The preview is out of date.
+  invalid_entry: The entry has invalid values, so the page can’t be rendered.
+  not_found: The site has no page for this entry.
+  render_failed: The page couldn’t be rendered.
+  no_url: The page address can’t be worked out yet. Fill in the fields it uses.
+
 # Locale content options
 # {$locale} is the localized language name for the content options menu, e.g., English
 show_content_options_x_locale: Show {$locale} Content Options
@@ -3774,6 +3786,8 @@ config:
     # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
     invalid_theme_option: The `{$option}` option is set to `{$value}`, which can’t be used, so the default is used instead.
     invalid_preview_size: The preview size `{$name}` is ignored. The `width` and `height` have to be integers from {$min} to {$max}.
+    # Don’t localize `editor.live_preview` and `preview_path`
+    live_preview_without_preview_path: The `editor.live_preview` option is on, but `preview_path` isn’t set, so the built-in preview is shown.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: The `stages` option of `publish_mode` only applies to the `editorial_workflow` publish mode, so it’s ignored with `{$type}`.
     # Don’t localize `external_review`, `publish_mode`, `editorial_workflow` and `draft`

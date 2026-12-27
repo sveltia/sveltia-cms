@@ -9,6 +9,7 @@ import {
   fetchDirSHA,
   fetchFileContents,
   fetchFileList,
+  fetchFilePaths,
   fetchFiles,
   fetchFilesAtCommit,
   fetchFileText,
@@ -280,6 +281,15 @@ describe('GitLab files service', () => {
       await expect(fetchTreeListing('content', 'main')).rejects.toThrow(
         'Failed to list the files: Oops',
       );
+    });
+  });
+
+  describe('fetchFilePaths', () => {
+    test('lists the whole tree, not only the folders the CMS manages', async () => {
+      vi.mocked(listTrees).mockResolvedValueOnce([{ type: 'blob', path: 'src/a.js', sha: '1' }]);
+
+      expect(await fetchFilePaths('commit-sha')).toEqual(['src/a.js']);
+      expect(listTrees).toHaveBeenCalledWith(expect.objectContaining({ roots: [{ path: '' }] }));
     });
   });
 

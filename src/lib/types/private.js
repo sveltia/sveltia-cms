@@ -546,6 +546,8 @@
  * @property {() => Promise<{ hash: string, message: string }>} [fetchLastCommit] Function to fetch
  * the configured branch’s head commit, to tell whether the repository has changed since the site
  * data was loaded. Git backends only.
+ * @property {(commit?: string) => Promise<string[]>} [fetchFilePaths] Function to list the paths of
+ * all the files in the repository, from its root, not only those the CMS manages.
  * @property {(asset: Asset) => Promise<Blob>} [fetchBlob] Function to fetch an asset as a Blob. Git
  * backends only.
  * @property {(path: string, options?: { working?: boolean }) => Promise<string | undefined>
@@ -1662,6 +1664,8 @@
  * @property {boolean} isIndexFile Whether the corresponding entry is the collection’s special index
  * file used specifically in Hugo.
  * @property {boolean} canPreview Whether the entry draft can show the preview pane.
+ * @property {boolean} [canLivePreview] Whether the preview pane shows the entry’s page, updated as
+ * the draft is edited. See the `editor.live_preview` option.
  * @property {boolean} canShowSecondPane Whether the entry draft can show the second pane.
  * @property {EditorPreviewSize[]} [previewSizes] Sizes given in the `editor.preview_sizes`
  * option that applies to the entry, if any.

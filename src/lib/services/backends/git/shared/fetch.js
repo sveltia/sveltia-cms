@@ -1,6 +1,7 @@
 import { IndexedDB } from '@sveltia/utils/storage';
 
 import { changeSet } from '$lib/services/backends/branch-selection';
+import { fileCacheRevision } from '$lib/services/backends/file-cache-revision';
 import { hasSkipCIMarker } from '$lib/services/backends/git/shared/commits';
 import { deferRejection } from '$lib/services/backends/git/shared/defer';
 import {
@@ -275,6 +276,7 @@ const finishLoad = async ({
     cacheOwner,
     cacheUpdate: startCacheUpdate(),
   });
+  fileCacheRevision.current += 1;
 };
 
 /**

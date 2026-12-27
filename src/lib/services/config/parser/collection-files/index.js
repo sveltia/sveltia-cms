@@ -1,7 +1,10 @@
 import { getPathInfo } from '@sveltia/utils/file';
 
 import { checkBodyField, isFormatMismatch } from '$lib/services/config/parser/collections/format';
-import { checkPathOptions } from '$lib/services/config/parser/collections/preview';
+import {
+  checkLivePreview,
+  checkPathOptions,
+} from '$lib/services/config/parser/collections/preview';
 import { checkSummaryTemplate } from '$lib/services/config/parser/collections/templates';
 import { parseEditorOptions } from '$lib/services/config/parser/editor';
 import { parseFields } from '$lib/services/config/parser/fields';
@@ -123,6 +126,8 @@ export const parseCollectionFile = (context, collectors) => {
     collectors,
   });
 
+  checkLivePreview({ editor: collectionFile.editor, previewPath, context, collectors });
+
   // Validate the `summary` option against the file’s fields, like an entry collection’s
   checkSummaryTemplate({ template: summary, fields, context, collectors });
 };
@@ -143,4 +148,16 @@ export const parseCollectionFiles = (context, collectors) => {
     (/** @type {CollectionFile} */ collectionFile) => ({ cmsConfig, collection, collectionFile }),
     (_collectionFile, newContext) => parseCollectionFile(newContext, collectors),
   );
+
+  // Turned on for the whole collection, the option only needs one of the files to have a page. A
+  // singleton collection has no `editor` option of its own, and a value that isn’t a list has
+  // already been reported
+  const files = Array.isArray(collection.files) ? collection.files : [];
+
+  checkLivePreview({
+    editor: /** @type {FileCollection} */ (collection).editor,
+    previewPath: files.map((file) => /** @type {any} */ (file).preview_path).find(Boolean),
+    context,
+    collectors,
+  });
 };

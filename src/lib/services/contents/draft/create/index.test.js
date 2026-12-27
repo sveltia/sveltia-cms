@@ -674,6 +674,30 @@ describe('contents/draft/create/index', () => {
       );
     });
 
+    it('should set canLivePreview when the option is on and there is a preview path', () => {
+      const collection = {
+        name: 'posts',
+        _type: 'entry',
+        fields: [],
+        editor: { live_preview: true },
+        preview_path: '/{{slug}}',
+        _i18n: {
+          i18nEnabled: true,
+          structureMap: {},
+          allLocales: ['en'],
+          initialLocales: ['en'],
+          defaultLocale: 'en',
+          canonicalSlug: { key: 'translationKey' },
+        },
+      };
+
+      createDraft({ entryDraft, collection });
+      expect(entryDraft.current).toEqual(expect.objectContaining({ canLivePreview: true }));
+
+      createDraft({ entryDraft, collection: { ...collection, preview_path: undefined } });
+      expect(entryDraft.current).toEqual(expect.objectContaining({ canLivePreview: false }));
+    });
+
     it('should set canPreview from collectionFile config', () => {
       const collection = {
         name: 'pages',

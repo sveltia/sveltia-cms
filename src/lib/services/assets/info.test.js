@@ -395,6 +395,32 @@ describe('assets/info', () => {
       expect(mockBackend.fetchBlob).toHaveBeenCalledTimes(1);
     });
 
+    it('should not share a request between versions of a file at the same path', async () => {
+      const published = {
+        ...mockAsset,
+        handle: undefined,
+        blobURL: undefined,
+        sha: 'published',
+      };
+
+      const draft = { ...published, sha: 'draft', workflow: { branch: 'cms/x' } };
+
+      mockBackend.fetchBlob.mockImplementation(
+        async (/** @type {any} */ { sha }) => new Blob([sha]),
+      );
+
+      const { default: mime } = await import('$lib/services/utils/mime');
+
+      vi.mocked(mime).getType.mockReturnValue('image/jpeg');
+
+      const blobs = await Promise.all([
+        getAssetBlob(/** @type {any} */ (published)),
+        getAssetBlob(/** @type {any} */ (draft)),
+      ]);
+
+      expect(await Promise.all(blobs.map((blob) => blob.text()))).toEqual(['published', 'draft']);
+    });
+
     it('should retry the backend request after a failure', async () => {
       const assetWithoutHandle = {
         ...mockAsset,

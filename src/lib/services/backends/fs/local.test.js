@@ -436,6 +436,7 @@ describe('Local Backend Service', () => {
         fetchFiles: expect.any(Function),
         fetchBlob: expect.any(Function),
         fetchFileText: expect.any(Function),
+        fetchFilePaths: expect.any(Function),
         commitChanges: expect.any(Function),
       });
     });
@@ -1023,6 +1024,41 @@ describe('Local Backend Service', () => {
     it('should return nothing before signing in', async () => {
       await expect(localBackend.default.fetchFileText?.('cms/config.yml')).resolves.toBeUndefined();
       expect(mockReadFileIfExists).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('fetchFilePaths', () => {
+    it('should list every file of the directory', async () => {
+      mockDirHandle.requestPermission.mockResolvedValue('granted');
+      mockDirHandle.entries.mockReturnValue({
+        next: vi.fn().mockResolvedValue({ done: false }),
+      });
+      mockDirHandle.getDirectoryHandle.mockResolvedValue({});
+
+      // @ts-ignore - Mock setup
+      global.window = /** @type {any} */ ({
+        showDirectoryPicker: /** @type {any} */ (vi.fn().mockResolvedValue(mockDirHandle)),
+      });
+
+      mockDBGet.mockResolvedValue(null);
+
+      const service = localBackend.default;
+
+      service.init();
+      await service.signIn({ auto: false });
+      mockDirHandle.entries.mockReturnValue(
+        /** @type {any} */ ([['a.md', { kind: 'file' }]].values()),
+      );
+
+      await expect(service.fetchFilePaths?.()).resolves.toEqual(['a.md']);
+    });
+
+    it('should fail before signing in', async () => {
+      vi.resetModules();
+
+      const { default: service } = await import('$lib/services/backends/fs/local');
+
+      await expect(service.fetchFilePaths?.()).rejects.toThrow('not available');
     });
   });
 

@@ -30,6 +30,7 @@ import {
   fetchDirSHA,
   fetchFileContents,
   fetchFileList,
+  fetchFilePaths,
   fetchFiles,
   fetchFilesAtCommit,
   fetchFileText,
@@ -120,6 +121,20 @@ describe('Gitea Files Service', () => {
     vi.mocked(isOpenAuthoringConfigured).mockReturnValue(false);
     forkedRepository.current = undefined;
     openAuthoringInitialized.current = false;
+  });
+
+  describe('fetchFilePaths', () => {
+    test('gives the path of every file from the repository root', async () => {
+      vi.mocked(getPathInfo).mockReturnValue(
+        /** @type {any} */ ({ basename: 'a.js', dirname: 'src', filename: 'a' }),
+      );
+      vi.mocked(fetchAPI).mockResolvedValue({
+        tree: [{ type: 'blob', path: 'src/a.js', sha: '1' }],
+        truncated: false,
+      });
+
+      expect(await fetchFilePaths('commit-sha')).toEqual(['src/a.js']);
+    });
   });
 
   describe('fetchFileList', () => {

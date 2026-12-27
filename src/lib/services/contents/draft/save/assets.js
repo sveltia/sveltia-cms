@@ -338,6 +338,10 @@ const hasFileName = (names, name) => names.some((n) => foldFileName(n) === foldF
  * @param {FileChange[]} args.changes Changeset.
  * @param {Asset[]} args.savingAssets List of assets to be saved.
  * @param {boolean} args.encodingEnabled Whether the file path encoding is enabled.
+ * @param {boolean} [args.dryRun] Whether the file isn’t really being saved, so the save progress
+ * isn’t advanced.
+ * @param {Asset[]} [args.reusedAssets] List the stored asset referred to instead of saving the
+ * file is added to, with the blob URL of the file.
  */
 export const replaceBlobURL = async ({
   file,
@@ -356,10 +360,14 @@ export const replaceBlobURL = async ({
   changes,
   savingAssets,
   encodingEnabled,
+  dryRun = false,
+  reusedAssets,
 }) => {
   const sha = await getGitHash(file);
 
-  advancePreparing();
+  if (!dryRun) {
+    advancePreparing();
+  }
 
   const {
     savingAssetProps,
@@ -428,6 +436,7 @@ export const replaceBlobURL = async ({
       );
 
   if (storedAsset) {
+    reusedAssets?.push({ ...storedAsset, blobURL });
     replaceWithPublicURL(storedAsset.name);
 
     return;

@@ -10,7 +10,10 @@ import { checkCollectionFilter } from '$lib/services/config/parser/collections/f
 import { checkBodyField, isFormatMismatch } from '$lib/services/config/parser/collections/format';
 import { checkIdentifierField } from '$lib/services/config/parser/collections/identifier';
 import { checkNestedFolders } from '$lib/services/config/parser/collections/nested';
-import { checkPathOptions } from '$lib/services/config/parser/collections/preview';
+import {
+  checkLivePreview,
+  checkPathOptions,
+} from '$lib/services/config/parser/collections/preview';
 import { checkSlugOptions } from '$lib/services/config/parser/collections/slug';
 import {
   checkCollectionTemplates,
@@ -173,6 +176,12 @@ export const parseEntryCollection = (context, collectors) => {
         context: indexFileContext,
         collectors,
       });
+      checkLivePreview({
+        editor: /** @type {CollectionIndexFile} */ (index_file).editor,
+        previewPath: collection.preview_path,
+        context: indexFileContext,
+        collectors,
+      });
     }
 
     // The index file can have fields or a format of its own, unlike the collection’s checked above.
@@ -241,6 +250,13 @@ export const parseEntryCollection = (context, collectors) => {
     linkPath: link_path,
     dateFieldName: preview_path_date_field,
     fields: [...(fields ?? []), ...(isObject(index_file) ? (index_file.fields ?? []) : [])],
+    context,
+    collectors,
+  });
+
+  checkLivePreview({
+    editor: /** @type {EntryCollection} */ (collection).editor,
+    previewPath: preview_path,
     context,
     collectors,
   });

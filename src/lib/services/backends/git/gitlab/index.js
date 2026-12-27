@@ -20,6 +20,7 @@ import {
 import {
   fetchBlob,
   fetchDirSHA,
+  fetchFilePaths,
   fetchFiles,
   fetchFilesAtCommit,
   fetchFileText,
@@ -123,6 +124,7 @@ export default {
   fetchFiles,
   fetchLastCommit,
   fetchBlob,
+  fetchFilePaths,
   fetchFileText,
   fetchDirSHA,
   commitChanges,

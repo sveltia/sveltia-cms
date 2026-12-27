@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 
 import {
   fileStates,
+  peekFileState,
   setFileState,
   takeOverFileState,
   updateFileState,
@@ -77,5 +78,16 @@ describe('takeOverFileState()', () => {
 
     expect(takeOverFileState({ previousPath: 'old.md', path: 'new.md' })).toEqual({});
     expect(fileStates.has('new.md')).toBe(false);
+  });
+});
+
+describe('peekFileState()', () => {
+  test('gets what is remembered without changing it', () => {
+    updateFileState('a.md', { leadingComment: '# Note' });
+
+    expect(peekFileState({ previousPath: 'a.md' })).toEqual({ leadingComment: '# Note' });
+    expect(peekFileState({ previousPath: 'b.md' })).toEqual({});
+    expect(peekFileState({})).toEqual({});
+    expect([...fileStates.keys()]).toEqual(['a.md']);
   });
 });

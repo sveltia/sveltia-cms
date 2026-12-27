@@ -115,6 +115,9 @@ const getNestedCanonicalSlug = ({ draft, slugs: { defaultLocaleSlug, localizedSl
  * @property {AssetFolderInfo | undefined} globalAssetFolder Global asset folder, which a file is
  * saved to unless it’s associated with another folder. `undefined` without the global
  * `media_folder` option.
+ * @property {boolean} dryRun Whether nothing is really being saved. See
+ * {@link createSavingEntryData}.
+ * @property {Asset[]} [reusedAssets] See {@link createSavingEntryData}.
  */
 
 /**
@@ -133,6 +136,8 @@ const replaceBlobURLs = async ({
   getFieldArgs,
   encodingEnabled,
   globalAssetFolder: _globalAssetFolder,
+  dryRun,
+  reusedAssets,
   locale,
   slug,
   content,
@@ -163,6 +168,8 @@ const replaceBlobURLs = async ({
     slug: isMirrored ? undefined : slug,
     keyPath,
     content,
+    dryRun,
+    reusedAssets,
     // Enable encoding for markdown fields to support embedded images
     encodingEnabled: RICH_TEXT_FIELD_TYPES.includes(field?.widget ?? '') || encodingEnabled,
   };
@@ -318,10 +325,12 @@ const normalizeLocaleContent = async ({ path, canonicalSlug, canonicalSlugKey, .
  * @param {object} args Arguments.
  * @param {EntryDraft} args.draft Entry draft.
  * @param {EntrySlugVariants} args.slugs Entry slugs.
+ * @param {boolean} [args.dryRun] See {@link createSavingEntryData}.
+ * @param {Asset[]} [args.reusedAssets] See {@link createSavingEntryData}.
  * @returns {Promise<{ localizedEntryMap: LocalizedEntryMap, changes: FileChange[], savingAssets:
  * Asset[] }>} Localized entry map, file changeset and asset list.
  */
-export const createBaseSavingEntryData = async ({ draft, slugs }) => {
+export const createBaseSavingEntryData = async ({ draft, slugs, dryRun = false, reusedAssets }) => {
   const { defaultLocaleSlug, localizedSlugs } = slugs;
   const _globalAssetFolder = globalAssetFolder.current;
   const { collection, collectionFile, currentLocales, currentValues, files } = draft;
@@ -350,6 +359,8 @@ export const createBaseSavingEntryData = async ({ draft, slugs }) => {
     getFieldArgs,
     encodingEnabled,
     globalAssetFolder: _globalAssetFolder,
+    dryRun,
+    reusedAssets,
   };
 
   const localizedEntryMap = Object.fromEntries(
@@ -552,6 +563,11 @@ const callBeforeCommitHooks = async ({ directPublish, isIndexFile = false, ...ar
  * ones. An entry saved to a pull request gets them when the pull request is published instead.
  * @param {ImageReplacement[]} [args.otherReplacements] Images replaced in the entries saved along
  * with the entry.
+ * @param {boolean} [args.dryRun] Whether to only work out what a save would write, e.g. for the
+ * live preview. Nothing remembered about the files or the save is changed. The event hooks are
+ * left out with `runPreSave`.
+ * @param {Asset[]} [args.reusedAssets] List the stored assets referred to instead of saving an
+ * identical file again are added to, each with the blob URL of that file.
  * @returns {Promise<{ savingEntry: Entry, savingAssets: Asset[], changes: FileChange[] }>} Saving
  * entry, assets and file changes.
  */
@@ -562,6 +578,8 @@ export const createSavingEntryData = async ({
   runPreSave = true,
   directPublish = false,
   otherReplacements = [],
+  dryRun = false,
+  reusedAssets,
 }) => {
   const { id, collection, collectionFile } = draft;
   const { defaultLocaleSlug } = slugs;
@@ -577,6 +595,8 @@ export const createSavingEntryData = async ({
   const { localizedEntryMap, changes, savingAssets } = await createBaseSavingEntryData({
     draft,
     slugs,
+    dryRun,
+    reusedAssets,
   });
 
   // An entry may have no file in the default locale, e.g. when only `hello.fr.md` exists. Another
@@ -657,7 +677,9 @@ export const createSavingEntryData = async ({
       config: entryCollection,
       _file: resolveFileConfig({ collection, collectionFile, isIndexFile: draft.isIndexFile }),
       entry: savingEntry,
-      cacheDB: resolveCacheDB(),
+      // The previous SHAs are only needed to commit the files
+      cacheDB: dryRun ? undefined : resolveCacheDB(),
+      dryRun,
       /**
        * Plan the change to a file of the entry.
        * @param {InternalLocaleCode} [locale] Locale of the file, or `undefined` for the single

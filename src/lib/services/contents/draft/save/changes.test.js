@@ -151,6 +151,10 @@ describe('draft/save/changes', () => {
         localizedSlugs: undefined,
       };
 
+      const dryResult = await createSavingEntryData({ draft, slugs, dryRun: true });
+
+      expect(dryResult.changes).toHaveLength(1);
+
       const result = await createSavingEntryData({ draft, slugs });
 
       expect(result.savingEntry).toBeDefined();

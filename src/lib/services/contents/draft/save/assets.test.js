@@ -1823,6 +1823,33 @@ describe('Test replaceBlobURL()', () => {
     vi.mocked(getGitHash).mockResolvedValue('sha123');
   });
 
+  test('should not advance the save progress for a dry run', async () => {
+    const blobURL = 'blob:http://localhost:5173/abc-123';
+    const content = { image: blobURL };
+    /** @type {any[]} */
+    const changes = [];
+
+    await replaceBlobURL({
+      file: new File(['test'], 'a.jpg'),
+      folder: createImagesFolder(),
+      replace: false,
+      blobURL,
+      draft: createPostDraft(),
+      locale: 'en',
+      slug: 'test-post',
+      defaultLocaleSlug: 'test-post',
+      keyPath: 'image',
+      content,
+      changes,
+      savingAssets: [],
+      encodingEnabled: false,
+      dryRun: true,
+    });
+
+    expect(content.image).toBe('/images/a.jpg');
+    expect(changes).toHaveLength(1);
+  });
+
   test('should replace blob URL with public URL for new file', async () => {
     const mockFile = new File(['test content'], 'test-image.jpg', { type: 'image/jpeg' });
     const blobURL = 'blob:http://localhost:5173/abc-123';
@@ -2739,6 +2766,8 @@ describe('Test replaceBlobURL()', () => {
     const changes = [];
     /** @type {any[]} */
     const savingAssets = [];
+    /** @type {any[]} */
+    const reusedAssets = [];
 
     await replaceBlobURL({
       file: mockFile,
@@ -2752,11 +2781,13 @@ describe('Test replaceBlobURL()', () => {
       changes,
       savingAssets,
       encodingEnabled: false,
+      reusedAssets,
     });
 
     // The file isn’t saved again, let alone as `photo-1.jpg`
     expect(changes).toEqual([]);
     expect(savingAssets).toEqual([]);
+    expect(reusedAssets).toEqual([{ name: 'photo.jpg', sha: 'sha-stored', blobURL }]);
     expect(content.image).toBe('/images/photo.jpg');
   });
 

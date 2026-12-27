@@ -66,8 +66,8 @@
   $effect(() => {
     // Initialize the scroll synchronization when the content area is ready. The pane mode is also a
     // dependency because the edit mode always uses the main content area, while the preview mode
-    // uses an iframe if a custom preview stylesheet or template applies. The iframe is only there
-    // once it has loaded, so it initializes the sync again then.
+    // uses an iframe if a custom preview stylesheet, template or renderer applies. The iframe is
+    // only there once it has loaded, so it initializes the sync again then.
     void [thisPane.current?.mode, contentArea];
     // The initialization writes `thisPaneContentArea`, which it also reads, so it’s left out of
     // the dependencies to keep the effect from running again on its own account

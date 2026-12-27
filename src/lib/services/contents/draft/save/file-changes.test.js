@@ -193,6 +193,36 @@ describe('buildEntryFileChanges()', () => {
     });
   });
 
+  test('leaves what is remembered about the files alone for a dry run', async () => {
+    fileStates.clear();
+    updateFileState('posts/old.md', { leadingComment: '# Note' });
+
+    await buildEntryFileChanges({
+      draft,
+      config: singleFileConfig,
+      _file,
+      entry,
+      cacheDB: undefined,
+      /**
+       * Test double.
+       * @returns {any} Result.
+       */
+      planChange: () =>
+        /** @type {any} */ ({
+          action: 'move',
+          path: 'posts/new.md',
+          previousPath: 'posts/old.md',
+          currentPath: 'posts/old.md',
+        }),
+      dryRun: true,
+    });
+
+    expect(vi.mocked(formatEntryData).mock.lastCall?.[0].state).toEqual({
+      leadingComment: '# Note',
+    });
+    expect([...fileStates.keys()]).toEqual(['posts/old.md']);
+  });
+
   test('passes the source text of the values read from the file being overwritten', async () => {
     const sourceMap = { price: { value: 10, source: '10.0' } };
 

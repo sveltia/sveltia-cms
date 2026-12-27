@@ -2685,11 +2685,16 @@
  * editor sidebar, where users can chat with an AI model about the entry, using their own API key,
  * or the options for it. Default: `true`.
  * @property {EditorPreviewSize[]} [preview_sizes] Viewport sizes offered in the responsive design
- * mode of the preview pane, which is available with a custom preview template or preview style.
- * The list replaces the built-in Mobile, Tablet and Desktop sizes; an empty list, or one without a
- * valid size, keeps them.
+ * mode of the preview pane, which is available with a custom preview template, preview style or
+ * live preview. The list replaces the built-in Mobile, Tablet and Desktop sizes; an empty list, or
+ * one without a valid size, keeps them.
+ * @property {boolean} [live_preview] Whether to show the entry’s own page in the preview pane,
+ * updated as the entry is edited. It needs the `preview_path` option, and either a renderer worker
+ * (`<link rel="cms-preview-renderer">` on the admin page) or a page that accepts drafts. The
+ * built-in preview is used when neither is available. Default: `false`.
  * @see https://decapcms.org/docs/configuration-options/#editor
  * @see https://sveltiacms.app/docs/ui/content-editor/previews#disabling-previews
+ * @see https://sveltiacms.app/docs/ui/content-editor/live-preview
  */
 
 /**

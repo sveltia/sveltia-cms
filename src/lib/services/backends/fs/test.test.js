@@ -87,6 +87,7 @@ describe('Test Backend Service', () => {
         fetchFiles: expect.any(Function),
         fetchBlob: expect.any(Function),
         fetchFileText: expect.any(Function),
+        fetchFilePaths: expect.any(Function),
         commitChanges: expect.any(Function),
       });
     });
@@ -463,6 +464,27 @@ describe('Test Backend Service', () => {
 
       // @ts-ignore - Testing actual implementation signature
       await expect(testBackend.commitChanges(changes)).rejects.toThrow('Save failed');
+    });
+  });
+
+  describe('fetchFilePaths', () => {
+    it('should fail before signing in', async () => {
+      await expect(testBackend.fetchFilePaths?.()).rejects.toThrow('not available');
+    });
+
+    it('should list every file of the directory', async () => {
+      mockGetScopedRootDirHandle.mockResolvedValueOnce(
+        /** @type {any} */ ({
+          /**
+           * List the directory.
+           * @returns {Iterable<any>} Entries.
+           */
+          entries: () => [['a.md', { kind: 'file' }]].values(),
+        }),
+      );
+      await testBackend.signIn({ auto: false });
+
+      await expect(testBackend.fetchFilePaths?.()).resolves.toEqual(['a.md']);
     });
   });
 });

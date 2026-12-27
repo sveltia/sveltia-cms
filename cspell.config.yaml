@@ -58,6 +58,7 @@ words:
   - customendpoint
   - CVEs
   - danurbanowicz
+  - debouncer
   - Decap
   - DeepL
   - deepmerge
@@ -141,6 +142,7 @@ words:
   - longtask
   - Lume
   - lvml
+  - mathml
   - maxresults
   - mdsvex
   - mdwn

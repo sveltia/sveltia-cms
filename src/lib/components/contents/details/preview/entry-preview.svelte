@@ -4,6 +4,7 @@
 
   import EntryPreviewIframe from '$lib/components/contents/details/preview/entry-preview-iframe.svelte';
   import FieldPreview from '$lib/components/contents/details/preview/field-preview.svelte';
+  import LivePreviewLoader from '$lib/components/contents/details/preview/live-preview-loader.svelte';
   import PreviewViewport from '$lib/components/contents/details/preview/preview-viewport.svelte';
   import { immutableLoaded, loadImmutable } from '$lib/services/api/immutable';
   import { getVisibleValueSnapshots } from '$lib/services/contents/draft/conditions';
@@ -21,7 +22,8 @@
    * @typedef {object} Props
    * @property {InternalLocaleCode} locale Current pane’s locale.
    * @property {(iframe: HTMLIFrameElement) => void} [onFrameLoad] Function called with the preview
-   * iframe once its content has been loaded, if a custom preview stylesheet or template is used.
+   * iframe once its content has been loaded, if a custom preview stylesheet or template, or a
+   * renderer worker, is used.
    */
 
   const entryDraft = getEntryDraftContext();
@@ -85,7 +87,7 @@
   {/each}
 {/snippet}
 
-<VisibilityObserver>
+{#snippet builtIn()}
   {#if (reactComponent && reactProps) || styleURLs.length}
     <PreviewViewport {locale}>
       {#if reactComponent && reactProps}
@@ -112,6 +114,17 @@
     >
       {@render children()}
     </div>
+  {/if}
+{/snippet}
+
+<VisibilityObserver>
+  {#if entryDraft.current?.canLivePreview}
+    <!-- Start over for another entry or locale, so a page of the previous one is never shown -->
+    {#key `${entryDraft.current.id} ${locale}`}
+      <LivePreviewLoader {locale} fallback={builtIn} {onFrameLoad} />
+    {/key}
+  {:else}
+    {@render builtIn()}
   {/if}
 </VisibilityObserver>
 

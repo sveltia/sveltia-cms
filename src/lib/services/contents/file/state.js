@@ -57,3 +57,13 @@ export const takeOverFileState = ({ previousPath, path }) => {
 
   return state ?? {};
 };
+
+/**
+ * Get what is remembered about a file, like {@link takeOverFileState} does, without changing
+ * anything, e.g. to format an entry that isn’t being saved.
+ * @param {object} args Arguments.
+ * @param {string} [args.previousPath] Path of the file, if it exists.
+ * @returns {FileState} What is remembered. Empty if nothing is.
+ */
+export const peekFileState = ({ previousPath }) =>
+  (previousPath ? fileStates.get(previousPath) : undefined) ?? {};
