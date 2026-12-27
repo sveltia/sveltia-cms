@@ -135,6 +135,30 @@ export const addWorkflow = ({ entry, pullRequest, collectionName }) => ({
 });
 
 /**
+ * Remove the pull request from a companion entry that has been published.
+ * @param {Entry | UnpublishedEntry} entry Companion entry.
+ * @returns {Entry} Entry.
+ */
+export const removeWorkflow = (entry) => {
+  const { workflow: _workflow, ...rest } = /** @type {UnpublishedEntry} */ (entry);
+
+  return rest;
+};
+
+/**
+ * Get the companion files an entry in a pull request has on the configured branch. A new entry can
+ * take over the ones left there without an entry. The publish check and the Review dialog both go
+ * by this, so nothing the former accepts is missing from the latter.
+ * @param {object} args Arguments.
+ * @param {string} args.collectionName Collection name.
+ * @param {Entry | UnpublishedEntry} args.entry Entry as it stands in the pull request.
+ * @param {Entry | undefined} args.publishedEntry Published version of the entry.
+ * @returns {ReturnType<typeof getCompanionFileEntries>} Companion files.
+ */
+export const getPublishedCompanionFiles = ({ collectionName, entry, publishedEntry }) =>
+  getCompanionFileEntries(collectionName, publishedEntry ?? removeWorkflow(entry));
+
+/**
  * Get the pull request’s version of each companion file of an entry that the pull request touches.
  * The locales the pull request doesn’t touch come from the published file, and those of a file it
  * deletes are left out.
@@ -154,13 +178,13 @@ export const getCompanionFileVersions = ({
   pullRequest,
 }) => {
   // A file at the slug of the index file belongs to no entry, so it’s not accounted for
-  if (!canHaveCompanionFiles(collectionName, entry)) {
+  if (!canHaveCompanionFiles({ collectionName, entry })) {
     return [];
   }
 
   const changedPaths = new Set(pullRequest.files.map(({ path }) => path));
 
-  return getCompanionFileEntries(collectionName, publishedEntry ?? entry).flatMap(
+  return getPublishedCompanionFiles({ collectionName, entry, publishedEntry }).flatMap(
     ({ name, collectionName: companionCollectionName, entry: published }) => {
       // The localized files of an entry are parsed as an entry each. A file of another published
       // entry with the same slug is left out, so it’s not accounted for
@@ -211,17 +235,6 @@ export const getCompanionFileVersions = ({
       return [{ name, collectionName: companionCollectionName, entry: version, previousPaths }];
     },
   );
-};
-
-/**
- * Remove the pull request from a companion entry that has been published.
- * @param {Entry | UnpublishedEntry} entry Companion entry.
- * @returns {Entry} Entry.
- */
-export const removeWorkflow = (entry) => {
-  const { workflow: _workflow, ...rest } = /** @type {UnpublishedEntry} */ (entry);
-
-  return rest;
 };
 
 /**

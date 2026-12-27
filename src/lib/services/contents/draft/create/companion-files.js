@@ -1,5 +1,6 @@
 import { getCollection } from '$lib/services/contents/collection';
 import {
+  canHaveCompanionFiles,
   getCollectionCompanions,
   getCompanionFileEntries,
 } from '$lib/services/contents/collection/companions';
@@ -24,15 +25,10 @@ import { setHostDraft } from '$lib/services/contents/draft/host-draft';
  * Workflow entry gets the versions of the files its pull request holds.
  */
 export const createCompanionFileDrafts = ({ draft, buildDraft, previous, keepExtraValues }) => {
-  const { collection, collectionName, originalEntry, isIndexFile } = draft;
-
-  if (collection._type !== 'entry' || isIndexFile) {
-    return undefined;
-  }
-
+  const { collectionName, originalEntry, isIndexFile } = draft;
   const companions = getCollectionCompanions(collectionName);
 
-  if (!companions.length) {
+  if (!companions.length || !canHaveCompanionFiles({ collectionName, isIndexFile })) {
     return undefined;
   }
 

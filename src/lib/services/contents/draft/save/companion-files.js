@@ -24,10 +24,7 @@ import { getUnpublishedEntryByDraft } from '$lib/services/workflow';
  * FileChange,
  * } from '$lib/types/private';
  * @import { ImageReplacement } from '$lib/services/assets/data/image-references';
- * @import {
- * CompanionFileMove,
- * EntryAssetMovePlan,
- * } from '$lib/services/contents/draft/save/asset-move';
+ * @import { EntryAssetMovePlan } from '$lib/services/contents/draft/save/asset-move';
  * @import { PreparedEntryData } from '$lib/services/contents/draft/save/changes';
  */
 
@@ -259,8 +256,11 @@ export const prepareEntryFiles = async ({ draft, fileDrafts, slugs, recreate }) 
     collection,
     originalEntry,
     savingEntry: getPlannedEntry(originalEntry, main),
+    // The files added to the entry, and the entry files themselves
     takenPaths: new Set(
-      [main, ...companions].flatMap(({ changes }) => changes.map(({ path }) => path)),
+      [main, ...companions].flatMap(({ changes, localizedEntryMap }) =>
+        [...changes, ...Object.values(localizedEntryMap)].map(({ path }) => path),
+      ),
     ),
     companionMoves: fileDrafts.flatMap((fileDraft, index) =>
       fileDraft.originalEntry && !isDeleted(fileDraft, storedEntries)
@@ -288,9 +288,8 @@ export const prepareEntryFiles = async ({ draft, fileDrafts, slugs, recreate }) 
  * @param {EntrySlugVariants} args.slugs Slugs of the entry.
  * @param {PreparedEntryFiles} args.prepared Data from {@link prepareEntryFiles}.
  * @param {ImageReplacement[]} args.otherReplacements Images replaced in the other files.
- * @returns {Promise<{ changes: FileChange[], savingAssets: Asset[], savingEntries: Entry[],
- * moves: CompanionFileMove[] }>} File changes, files to save and entries of the companion files,
- * along with what’s needed to move the assets stored with them.
+ * @returns {Promise<{ changes: FileChange[], savingAssets: Asset[], savingEntries: Entry[] }>} File
+ * changes, files to save and entries of the companion files.
  */
 export const buildCompanionFileChanges = async ({
   draft,
@@ -305,22 +304,17 @@ export const buildCompanionFileChanges = async ({
   const assets = [];
   /** @type {Entry[]} */
   const savingEntries = [];
-  /** @type {CompanionFileMove[]} */
-  const moves = [];
   const existingEntries = draft.originalEntry ? getStoredCompanionEntries(draft) : [];
 
   // eslint-disable-next-line no-restricted-syntax
   for (const [index, fileDraft] of fileDrafts.entries()) {
-    const { originalEntry } = fileDraft;
-    const deleted = isDeleted(fileDraft, existingEntries);
-
     // eslint-disable-next-line no-await-in-loop
     const result = await createSavingEntryData({
       draft: fileDraft,
       // A companion file has no canonical slug
       slugs: { ...slugs, canonicalSlug: undefined },
       // The main file being written anew doesn’t mean this one is gone
-      recreate: deleted,
+      recreate: isDeleted(fileDraft, existingEntries),
       runPreSave: false,
       otherReplacements,
       prepared: companions[index],
@@ -333,16 +327,8 @@ export const buildCompanionFileChanges = async ({
     assets.push(...result.savingAssets);
     savingEntries.push(savingEntry);
 
-    if (originalEntry && !deleted) {
-      moves.push({
-        collection: fileDraft.collection,
-        originalEntry,
-        savingEntry: result.savingEntry,
-      });
-    }
-
     changes.push(...getDraftAssetMetadataChanges({ draft: fileDraft, changes, savingEntry }));
   }
 
-  return { changes, savingAssets: assets, savingEntries, moves };
+  return { changes, savingAssets: assets, savingEntries };
 };

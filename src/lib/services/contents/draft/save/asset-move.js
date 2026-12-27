@@ -189,8 +189,8 @@ export const planEntryAssetMoves = ({
  * @param {Entry} args.savingEntry Entry being saved.
  * @param {FileChange[]} args.changes Changes collected so far, which are left untouched. An asset
  * the save already writes to the entry’s new folder wins over the one being moved there.
- * @param {CompanionFileMove[]} [args.companionMoves] Companion files written along with the entry,
- * whose folders are moved along as well. A folder two files share is only moved once.
+ * @param {EntryAssetMovePlan} [args.plan] Plan made beforehand for an entry with companion files,
+ * which the references have been rewritten after. It’s made from the other arguments by default.
  * @returns {Promise<{ changes: FileChange[], savingAssets: Asset[] }>} Collected changes and the
  * assets to be saved.
  */
@@ -200,7 +200,7 @@ export const buildEntryAssetMoveChanges = async ({
   originalEntry,
   savingEntry,
   changes,
-  companionMoves = [],
+  plan,
 }) => {
   /** @type {{ changes: FileChange[], savingAssets: Asset[] }} */
   const noChanges = { changes: [], savingAssets: [] };
@@ -213,13 +213,14 @@ export const buildEntryAssetMoveChanges = async ({
     return noChanges;
   }
 
-  const { moves, deletions } = planEntryAssetMoves({
-    collection,
-    originalEntry,
-    savingEntry,
-    takenPaths: new Set(changes.map(({ path }) => path)),
-    companionMoves,
-  });
+  const { moves, deletions } =
+    plan ??
+    planEntryAssetMoves({
+      collection,
+      originalEntry,
+      savingEntry,
+      takenPaths: new Set(changes.map(({ path }) => path)),
+    });
 
   /** @type {FileChange[]} */
   const deleteChanges = deletions.map(({ path, sha }) => ({

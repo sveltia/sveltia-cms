@@ -4,9 +4,8 @@
  */
 
 import { getCollectionLabel } from '$lib/services/contents/collection';
-import { getCompanionFileEntries } from '$lib/services/contents/collection/companions';
 import { MAIN_FILE } from '$lib/services/contents/draft/file-drafts';
-import { removeWorkflow } from '$lib/services/workflow/companion-files';
+import { getPublishedCompanionFiles } from '$lib/services/workflow/companion-files';
 import { createReviewRevision } from '$lib/services/workflow/reviews/view';
 
 /**
@@ -38,12 +37,7 @@ import { createReviewRevision } from '$lib/services/workflow/reviews/view';
  */
 export const getReviewFiles = ({ draft, entry, publishedEntry }) => {
   const { collectionName, companionFiles: versions = [] } = entry.workflow;
-
-  // A new entry can take over a companion file left without one, which the reviewer has to see too
-  const published = getCompanionFileEntries(
-    collectionName,
-    publishedEntry ?? removeWorkflow(entry),
-  );
+  const published = getPublishedCompanionFiles({ collectionName, entry, publishedEntry });
 
   return [
     {

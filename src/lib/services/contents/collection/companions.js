@@ -62,14 +62,20 @@ export const getCompanionCollection = (collectionName, companionName) =>
  * Check whether an entry can have companion files. The index file of a collection has none, so its
  * editor shows no tab for them. A file at its slug is left without an entry, or a pull request
  * could publish the file unnoticed along with the index file.
- * @param {string} collectionName Parent collection name.
- * @param {Entry} entry Main entry.
+ * @param {object} args Arguments.
+ * @param {string} args.collectionName Parent collection name.
+ * @param {Entry} [args.entry] Main entry. Not needed if `isIndexFile` is given.
+ * @param {boolean} [args.isIndexFile] Whether the entry is the index file, if that’s known already,
+ * e.g. for one being created.
  * @returns {boolean} Result.
  */
-export const canHaveCompanionFiles = (collectionName, entry) => {
+export const canHaveCompanionFiles = ({ collectionName, entry, isIndexFile }) => {
   const collection = getCollection(collectionName);
 
-  return !!collection && !isCollectionIndexFile(collection, entry);
+  return (
+    !!collection &&
+    !(isIndexFile ?? isCollectionIndexFile(collection, /** @type {Entry} */ (entry)))
+  );
 };
 
 /**
@@ -92,7 +98,9 @@ export const getMainEntry = (companionCollectionName, companionEntry) => {
     getCollection(names.parentName)?._i18n.defaultLocale,
   );
 
-  return entry && canHaveCompanionFiles(names.parentName, entry) ? entry : undefined;
+  return entry && canHaveCompanionFiles({ collectionName: names.parentName, entry })
+    ? entry
+    : undefined;
 };
 
 /**
@@ -137,7 +145,7 @@ export const getCompanionFileEntries = (collectionName, entry) => {
 
   const companions = getCollectionCompanions(collectionName);
 
-  if (companions.length && !canHaveCompanionFiles(collectionName, publishedEntry)) {
+  if (companions.length && !canHaveCompanionFiles({ collectionName, entry: publishedEntry })) {
     return companions.map((companion) => ({ ...companion, entry: undefined }));
   }
 

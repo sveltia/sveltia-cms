@@ -79,7 +79,7 @@ import { saveWorkflowChanges } from '$lib/services/workflow/operations';
  * PendingEntry,
  * } from '$lib/types/private';
  * @import { ImageReplacement } from '$lib/services/assets/data/image-references';
- * @import { CompanionFileMove } from '$lib/services/contents/draft/save/asset-move';
+ * @import { EntryAssetMovePlan } from '$lib/services/contents/draft/save/asset-move';
  * @import { PreparedEntryFiles } from '$lib/services/contents/draft/save/companion-files';
  * @import { EntryConflict } from '$lib/services/contents/draft/save/conflict';
  */
@@ -246,12 +246,12 @@ const buildChanges = async ({
  * @param {boolean} args.recreate Whether the entry is written anew.
  * @param {Entry} args.savingEntry Entry to save, with the disabled locales.
  * @param {FileChange[]} args.changes Changes collected so far.
- * @param {CompanionFileMove[]} args.companionMoves Companion files written along.
+ * @param {EntryAssetMovePlan} [args.plan] Plan made beforehand for an entry with companion files.
  * @returns {Promise<{ changes: FileChange[], savingAssets: Asset[] }>} Changes and assets.
  * @throws {Error} A `saving_failed` error when the changes could not be worked out, with the
  * original error as its `cause`.
  */
-const buildAssetChanges = ({ draft, recreate, savingEntry, changes, companionMoves }) => {
+const buildAssetChanges = ({ draft, recreate, savingEntry, changes, plan }) => {
   const { collection, fileName, originalEntry } = draft;
 
   return takeSavingStep(() =>
@@ -261,7 +261,7 @@ const buildAssetChanges = ({ draft, recreate, savingEntry, changes, companionMov
       originalEntry: recreate ? undefined : originalEntry,
       savingEntry,
       changes,
-      ...(companionMoves.length ? { companionMoves } : {}),
+      ...(plan ? { plan } : {}),
     }),
   );
 };
@@ -289,7 +289,7 @@ const prepareFiles = async (args) =>
 const buildCompanionChanges = async ({ prepared, ...args }) =>
   prepared
     ? takeSavingStep(() => buildCompanionFileChanges({ ...args, prepared }))
-    : { changes: [], savingAssets: [], savingEntries: [], moves: [] };
+    : { changes: [], savingAssets: [], savingEntries: [] };
 
 /**
  * Add the changes to the list, leaving out any file already changed, e.g. the metadata of an asset
@@ -705,55 +705,33 @@ const finishSave = async ({
 };
 
 /**
- * Save the entry draft.
+ * Check whether the main file is to be written. The one of an entry with companion files is left as
+ * it is when only they have changed. A pull request can’t be saved to without a change, so the main
+ * file is written again then.
  * @param {object} args Arguments.
  * @param {EntryDraft} args.draft Draft to save.
- * @param {boolean} [args.skipCI] Whether to disable automatic deployments for the change.
- * @param {boolean} [args.overwrite] Whether to save even if someone else has changed the entry
- * since the draft was opened. Without it, such a save is refused with a `save_conflict` error whose
- * `cause` is the conflict found by {@link detectEntryConflict}, so the user can be asked first.
- * An entry stored in a file with the other entries of the collection is still refused if its item
- * has changed, as it’s told by its position, and the item at the position may now be another entry
- * that has moved there.
- * @param {boolean} [args.publish] Whether to publish the entry along with the save, bypassing the
- * review: see the `direct_publish` publish mode option. A workflow draft without a pull request is
- * then committed straight to the configured branch. One with a pull request is still saved to it,
- * as the pull request may hold earlier changes too, and it’s up to the caller to merge it. The
- * `prePublish` and `postPublish` event hooks are only called here in the former case, as merging a
- * pull request calls them itself.
- * @returns {Promise<Entry>} Saved entry.
- * @throws {Error} When the entry is read-only, could not be validated or saved, would overwrite
- * someone else’s change, or is to be published along with changes that have to be reviewed
- * externally.
+ * @param {EntryDraft[]} args.companionDrafts Companion file drafts that have been changed.
+ * @param {boolean} args.useWorkflow Whether the changes go to a pull request.
+ * @param {boolean} args.recreate Whether the entry is written anew.
+ * @returns {boolean} Result.
  */
-export const saveEntry = async ({
-  draft,
-  skipCI = undefined,
-  overwrite = false,
-  publish = false,
-}) => {
-  // A collection can opt in or out of Editorial Workflow on its own, but an entry that already has
-  // a pull request stays in it
-  const useWorkflow = publish ? !!getUnpublishedEntryByDraft(draft) : isWorkflowDraft(draft);
-  // Publishing without a pull request commits everything straight to the branch, so this commit is
-  // what publishes the entry
-  const directPublish = publish && !useWorkflow;
-  const conflict = await checkSavable({ draft, useWorkflow, overwrite, publish });
-  // Saving over a deletion writes the entry anew, as its files and the assets stored with it are
-  // gone
-  const recreate = conflict?.type === 'deleted';
-  const companionDrafts = getCompanionDraftsToSave(draft);
+const isMainFileToSave = ({ draft, companionDrafts, useWorkflow, recreate }) =>
+  draft.isNew ||
+  recreate ||
+  !draft.companionFiles ||
+  (useWorkflow && !companionDrafts.length) ||
+  isDraftModified(draft) ||
+  (!!companionDrafts.length && isMainFileMovedBySlugField(draft));
 
-  // The main file of an entry with companion files is left as it is when only they have changed. A
-  // pull request can’t be saved to without a change, so the main file is written again then
-  const mainModified =
-    draft.isNew ||
-    recreate ||
-    !draft.companionFiles ||
-    (useWorkflow && !companionDrafts.length) ||
-    isDraftModified(draft) ||
-    (!!companionDrafts.length && isMainFileMovedBySlugField(draft));
-
+/**
+ * Assign the values only known once an entry is saved, e.g. an auto-increment number, to the drafts
+ * of the files that have been changed.
+ * @param {object} args Arguments.
+ * @param {EntryDraft} args.draft Draft to save.
+ * @param {EntryDraft[]} args.companionDrafts Companion file drafts that have been changed.
+ * @param {boolean} args.saveMain Whether the main file is to be written.
+ */
+const assignValues = ({ draft, companionDrafts, saveMain }) => {
   companionDrafts.forEach((fileDraft) => {
     assignSaveTimeValues(fileDraft, 0);
     updateComputedValues(fileDraft, { saving: true });
@@ -761,7 +739,7 @@ export const saveEntry = async ({
 
   // The entries added to the same collection from a Relation field have already taken the orders
   // and numbers after the highest ones, so the new entry comes after them
-  if (mainModified) {
+  if (saveMain) {
     assignSaveTimeValues(
       draft,
       getNewPendingEntriesByCollection(draft, draft.collectionName).length,
@@ -772,6 +750,37 @@ export const saveEntry = async ({
     // an existing entry are also updated only now
     updateComputedValues(draft, { saving: true });
   }
+};
+
+/**
+ * Everything a save commits.
+ * @typedef {object} SavePlan
+ * @property {Entry} savingEntry Entry to save.
+ * @property {boolean} writeMain Whether the main file of the entry is written.
+ * @property {FileChange[]} changes File changes.
+ * @property {Asset[]} savingAssets Assets to save.
+ * @property {{ collectionName: string, entry: Entry }[]} companionEntries Entries of the companion
+ * files, each with its companion collection.
+ * @property {PendingEntry[]} pendingEntries Entries created from a Relation field.
+ * @property {Entry[]} otherSavingEntries Other entries rewritten or created in the same commit,
+ * the pending ones included.
+ */
+
+/**
+ * Work out everything the save commits: the files of the entry, and the other entries and assets
+ * that go along with it.
+ * @param {object} args Arguments.
+ * @param {EntryDraft} args.draft Draft to save.
+ * @param {boolean} args.useWorkflow Whether the changes go to a pull request.
+ * @param {boolean} args.recreate Whether the entry is written anew.
+ * @param {boolean} args.directPublish Whether the save publishes the entry without a pull request.
+ * @returns {Promise<SavePlan>} What to commit.
+ */
+const planSave = async ({ draft, useWorkflow, recreate, directPublish }) => {
+  const companionDrafts = getCompanionDraftsToSave(draft);
+  const saveMain = isMainFileToSave({ draft, companionDrafts, useWorkflow, recreate });
+
+  assignValues({ draft, companionDrafts, saveMain });
 
   const slugs = getSlugs({ draft });
 
@@ -797,7 +806,7 @@ export const saveEntry = async ({
     prepared,
   });
 
-  const writeMain = mainModified || main.updatedByHooks;
+  const writeMain = saveMain || main.updatedByHooks;
   const { savingEntry } = main;
   // Nothing of the main file is committed when it’s left as it is
   const changes = writeMain ? main.changes : [];
@@ -825,7 +834,7 @@ export const saveEntry = async ({
       recreate,
       savingEntry: main.plannedEntry,
       changes,
-      companionMoves: companion.moves,
+      plan: prepared?.assetMovePlan,
     });
 
     changes.push(...moved.changes);
@@ -870,19 +879,65 @@ export const saveEntry = async ({
     checkDirectPublish({ draft, changes, savingEntry });
   }
 
-  const results = await commitChanges({
-    draft,
-    useWorkflow,
-    changes,
+  return {
     savingEntry,
     writeMain,
+    changes,
+    savingAssets,
     companionEntries: companion.savingEntries.map((entry, index) => ({
       collectionName: fileDrafts[index].collectionName,
       entry,
     })),
-    otherSavingEntries,
     pendingEntries,
-    savingAssets,
+    otherSavingEntries,
+  };
+};
+
+/**
+ * Save the entry draft.
+ * @param {object} args Arguments.
+ * @param {EntryDraft} args.draft Draft to save.
+ * @param {boolean} [args.skipCI] Whether to disable automatic deployments for the change.
+ * @param {boolean} [args.overwrite] Whether to save even if someone else has changed the entry
+ * since the draft was opened. Without it, such a save is refused with a `save_conflict` error whose
+ * `cause` is the conflict found by {@link detectEntryConflict}, so the user can be asked first.
+ * An entry stored in a file with the other entries of the collection is still refused if its item
+ * has changed, as it’s told by its position, and the item at the position may now be another entry
+ * that has moved there.
+ * @param {boolean} [args.publish] Whether to publish the entry along with the save, bypassing the
+ * review: see the `direct_publish` publish mode option. A workflow draft without a pull request is
+ * then committed straight to the configured branch. One with a pull request is still saved to it,
+ * as the pull request may hold earlier changes too, and it’s up to the caller to merge it. The
+ * `prePublish` and `postPublish` event hooks are only called here in the former case, as merging a
+ * pull request calls them itself.
+ * @returns {Promise<Entry>} Saved entry.
+ * @throws {Error} When the entry is read-only, could not be validated or saved, would overwrite
+ * someone else’s change, or is to be published along with changes that have to be reviewed
+ * externally.
+ */
+export const saveEntry = async ({
+  draft,
+  skipCI = undefined,
+  overwrite = false,
+  publish = false,
+}) => {
+  // A collection can opt in or out of Editorial Workflow on its own, but an entry that already has
+  // a pull request stays in it
+  const useWorkflow = publish ? !!getUnpublishedEntryByDraft(draft) : isWorkflowDraft(draft);
+  // Publishing without a pull request commits everything straight to the branch, so this commit is
+  // what publishes the entry
+  const directPublish = publish && !useWorkflow;
+  const conflict = await checkSavable({ draft, useWorkflow, overwrite, publish });
+  // Saving over a deletion writes the entry anew, as its files and the assets stored with it are
+  // gone
+  const recreate = conflict?.type === 'deleted';
+  const plan = await planSave({ draft, useWorkflow, recreate, directPublish });
+  const { savingEntry, writeMain, pendingEntries, otherSavingEntries } = plan;
+
+  const results = await commitChanges({
+    ...plan,
+    draft,
+    useWorkflow,
     options: {
       commitType: draft.isNew || recreate ? 'create' : 'update',
       collection: draft.collection,
