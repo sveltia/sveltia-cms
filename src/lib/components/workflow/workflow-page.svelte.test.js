@@ -333,6 +333,65 @@ describe('WorkflowPage', () => {
     }
   });
 
+  test('keeps asking about the first of two scheduled entries moved in a row', async () => {
+    const first = Promise.withResolvers();
+    const second = Promise.withResolvers();
+
+    vi.mocked(isUnscheduledByMove).mockReturnValue(true);
+    vi.mocked(canMoveToStatus).mockImplementation(
+      ({ entry }) => /** @type {any} */ ((entry.slug === 'ready-1' ? first : second).promise),
+    );
+
+    try {
+      const { container } = await render(WorkflowPage);
+
+      await expect.poll(() => container.querySelectorAll('.card').length).toBe(5);
+
+      /**
+       * Drag the card of an entry to a column.
+       * @param {string} slug Entry slug.
+       * @param {string} name Column label.
+       */
+      const move = (slug, name) => {
+        dragTo(
+          /** @type {HTMLElement} */ (
+            [...container.querySelectorAll('.card')].find((el) => el.textContent?.includes(slug))
+          ),
+          /** @type {HTMLElement} */ (page.getByRole('list', { name }).element()),
+        );
+      };
+
+      // Both are dropped before either has been validated, so no dialog is in the way yet
+      move('ready-1', 'In Review');
+      move('review-1', 'Drafts');
+      first.resolve(true);
+
+      const dialog = page.getByRole('alertdialog', { name: 'Unschedule and Move' });
+
+      await expect.element(dialog).toBeVisible();
+      second.resolve(true);
+      await vi.waitFor(() =>
+        expect(isUnscheduledByMove).toHaveBeenCalledWith(
+          expect.objectContaining({ slug: 'review-1' }),
+          'draft',
+        ),
+      );
+
+      await expect
+        .element(dialog)
+        .toMatchTextContent(/Moving it to \u2068In Review\u2069 unschedules it\./);
+      await dialog.getByRole('button', { name: 'Move and Unschedule' }).click();
+      await expect.element(dialog).not.toBeInTheDocument();
+
+      expect(updateWorkflowStatus).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ slug: 'ready-1' }),
+        'pending_review',
+      );
+    } finally {
+      vi.mocked(isUnscheduledByMove).mockReturnValue(false);
+    }
+  });
+
   test('says what stands in the way of a status change', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.mocked(updateWorkflowStatus).mockRejectedValue(
@@ -1162,18 +1221,25 @@ describe('WorkflowPage', () => {
       await vi.waitFor(() => expect(moveAssetRequest).toHaveBeenCalledTimes(1));
     });
 
-    test('opens the Review dialog of the files', async () => {
+    test('opens and closes the Review dialog of the files', async () => {
       openRequest('draft');
       assetRequests.current[0].number = 7;
       await render(WorkflowPage);
 
-      await page
+      const reviewButton = page
         .getByRole('list', { name: 'Drafts' })
-        .getByRole('button', { name: 'Review' })
-        .click();
+        .getByRole('button', { name: 'Review' });
 
       const dialog = page.getByRole('dialog', { name: 'Review' });
 
+      await reviewButton.click();
+
+      await expect.element(dialog.getByRole('list', { name: 'Changes' })).toBeVisible();
+      await dialog.getByRole('button', { name: 'Close' }).click();
+      await expect.element(dialog).not.toBeInTheDocument();
+
+      // The dialog can be opened again once closed
+      await reviewButton.click();
       await expect.element(dialog.getByRole('list', { name: 'Changes' })).toBeVisible();
     });
 
