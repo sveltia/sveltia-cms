@@ -177,13 +177,24 @@ const checkI18nTargets = (context, collectors) => {
     return;
   }
 
-  const { fields, index_file: indexFile } = /** @type {EntryCollection} */ (collection);
+  const {
+    fields,
+    index_file: indexFile,
+    companion_files: companionFiles,
+  } = /** @type {EntryCollection} */ (collection);
 
   // A missing or empty field list is reported on its own. An index file can define its own fields,
   // which count as well
   if (
     isNonEmptyArray(fields) &&
-    !hasLocalizedField([...fields, ...(isObject(indexFile) ? (indexFile.fields ?? []) : [])])
+    !hasLocalizedField([
+      ...fields,
+      ...(isObject(indexFile) ? (indexFile.fields ?? []) : []),
+      // A localized companion file makes use of the collection’s locales too
+      ...(Array.isArray(companionFiles)
+        ? companionFiles.filter((file) => !!file?.i18n).flatMap((file) => file.fields ?? [])
+        : []),
+    ])
   ) {
     addMessage({ strKey: 'collection_i18n_no_fields', context, collectors });
   }

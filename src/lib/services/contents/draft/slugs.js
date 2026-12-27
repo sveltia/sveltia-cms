@@ -1,6 +1,7 @@
 import { stripSlashes } from '@sveltia/utils/string';
 
 import { fillTemplate } from '$lib/services/common/template';
+import { getOrphanedCompanionEntries } from '$lib/services/contents/collection/companions';
 import { getEntriesInCollectionFolder } from '$lib/services/contents/collection/entries';
 import { getIndexFile } from '$lib/services/contents/collection/entries/index-file';
 import {
@@ -282,6 +283,7 @@ export const getNextSlugNumber = ({ draft, pendingEntries = draft.pendingEntries
   const max = [
     ...getEntriesInCollectionFolder(collectionName),
     ...getPullRequestEntries(collectionName),
+    ...getOrphanedCompanionEntries(collectionName),
     ...pendingEntries
       .filter((pendingEntry) => pendingEntry.collectionName === collectionName)
       .map(({ entry }) => entry),

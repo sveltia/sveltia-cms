@@ -2,6 +2,7 @@ import { _ } from '@sveltia/i18n';
 
 import { slugify } from '$lib/services/common/slug';
 import { cmsConfig } from '$lib/services/config';
+import { getOrphanedCompanionEntries } from '$lib/services/contents/collection/companions';
 import {
   getEntriesByCollection,
   getEntriesInCollectionFolder,
@@ -50,8 +51,8 @@ import { getPullRequestEntries } from '$lib/services/workflow';
  * @param {EntryDraft} draft Entry draft.
  * @param {object} [options] Options.
  * @param {boolean} [options.inFolder] Whether to include every published entry stored in the
- * collection folder. When `false`, only the published entries the collection lists, which pass its
- * `filter` option, are included.
+ * collection folder, and the companion files left there without an entry. When `false`, only the
+ * published entries the collection lists, which pass its `filter` option, are included.
  * @returns {(Entry | UnpublishedEntry)[]} Entries.
  */
 export const getOtherEntries = (draft, { inFolder = true } = {}) => {
@@ -67,6 +68,8 @@ export const getOtherEntries = (draft, { inFolder = true } = {}) => {
   return [
     ...(inFolder ? getEntriesInCollectionFolder : getEntriesByCollection)(collectionName),
     ...getPullRequestEntries(collectionName),
+    // A companion file without a main entry must not be taken over. It’s no entry of the collection
+    ...(inFolder ? getOrphanedCompanionEntries(collectionName) : []),
   ].filter(
     (entry) =>
       entry.id !== id && !Object.values(entry.locales).some(({ path }) => ownPaths.has(path)),

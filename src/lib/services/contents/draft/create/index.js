@@ -14,6 +14,7 @@ import {
 import { getSlugOptions, hasLocalizedSlugs } from '$lib/services/contents/collection/slug';
 import { revokeDraftFileURLs, STATIC_DRAFT_KEYS } from '$lib/services/contents/draft';
 import { cancelRestoreCheck, restoreBackupIfNeeded } from '$lib/services/contents/draft/backup';
+import { createCompanionFileDrafts } from '$lib/services/contents/draft/create/companion-files';
 import { applyProviderValues } from '$lib/services/contents/draft/create/default-values';
 import { normalizeContentMap } from '$lib/services/contents/draft/create/normalize';
 import { createProxy } from '$lib/services/contents/draft/create/proxy.svelte';
@@ -27,6 +28,7 @@ import {
 } from '$lib/services/contents/draft/create/unique-values';
 import { createValueMap } from '$lib/services/contents/draft/create/versioned-map.svelte';
 import { getDefaultValues } from '$lib/services/contents/draft/defaults';
+import { sharePendingEntries } from '$lib/services/contents/draft/file-drafts';
 import { latestDraft } from '$lib/services/contents/draft/state.svelte';
 import { resetCustomFieldValidation } from '$lib/services/contents/draft/validate/custom-fields';
 import { getSlugKey, getUrlSlug } from '$lib/services/contents/entry/slug-key';
@@ -464,9 +466,11 @@ export const buildDraft = ({
  * @param {ProviderValues} [args.providerValues] See {@link buildDraft}.
  * @param {boolean} [args.restoreConfirmed] Whether to restore the backup of the draft, if any,
  * without asking, because the user has opened it from a list of drafts.
+ * @param {EntryDraft} [args.previousDraft] Draft of the same entry being replaced, whose view state
+ * the companion file drafts take over.
  * @returns {EntryDraft} Created draft.
  */
-export const createDraft = ({ entryDraft, restoreConfirmed, ...args }) => {
+export const createDraft = ({ entryDraft, restoreConfirmed, previousDraft, ...args }) => {
   const { originalEntry = {} } = args;
 
   // Custom field validation state is keyed by locale and key path only, so discard it to prevent
@@ -476,6 +480,19 @@ export const createDraft = ({ entryDraft, restoreConfirmed, ...args }) => {
   revokeDraftFileURLs(entryDraft.current);
 
   const draft = buildDraft(args);
+
+  const companionFiles = createCompanionFileDrafts({
+    draft,
+    buildDraft,
+    previous: previousDraft,
+    keepExtraValues: !!args.extraValues,
+  });
+
+  if (companionFiles) {
+    draft.companionFiles = companionFiles;
+    draft.activeFile = previousDraft?.activeFile ?? '';
+    sharePendingEntries(draft);
+  }
 
   entryDraft.current = draft;
   latestDraft.current = draft;
@@ -518,5 +535,6 @@ export const recreateDraft = ({ entryDraft, draft, originalEntry, extraValues })
     expanderStates,
     fieldGroupSelections,
     prefilled,
+    previousDraft: draft,
   });
 };

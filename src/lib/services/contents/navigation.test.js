@@ -282,6 +282,12 @@ describe('resolveContentsRoute()', () => {
       expect(selectedCollection.current).toBe(posts);
     });
 
+    test('doesn’t open a companion file by its internal name', () => {
+      visit('/collections/posts>validity');
+
+      expect(resolve()).toEqual({ ...initial, notFoundKey: 'collection_not_found' });
+    });
+
     test('reports an unknown or hidden collection', () => {
       selectedCollection.current = posts;
       visit('/collections/nope');

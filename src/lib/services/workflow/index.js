@@ -8,6 +8,7 @@ import { cmsConfig } from '$lib/services/config';
 import { isDraftReadonly } from '$lib/services/config/readonly';
 import { allEntries, findEntryByPaths } from '$lib/services/contents';
 import { getCollection } from '$lib/services/contents/collection';
+import { getHostDraft } from '$lib/services/contents/draft/host-draft';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import {
   createDerivedState,
@@ -362,14 +363,18 @@ export const getUnpublishedEntryByBranch = (branch) =>
  * read from the store rather than from that snapshot. The branch the entry is already associated
  * with is preferred over the one derived from the slug: the branch keeps the slug the pull request
  * was opened with, so an entry whose slug has been edited since no longer matches it by slug.
- * @param {object} args Arguments. A draft can be passed as is.
- * @param {string} args.collectionName Collection name.
- * @param {string} [args.fileName] Collection file name, if the entry is a collection file.
- * @param {Entry} [args.originalEntry] Entry being edited, before the changes. `undefined` for a new
- * entry, which has no pull request yet.
+ * @param {EntryDraft | { collectionName: string, fileName?: string, originalEntry?: Entry }} draft
+ * Draft, or the collection, collection file and original entry of one. There’s no original entry
+ * for a new entry, which has no pull request yet.
  * @returns {UnpublishedEntry | undefined} Unpublished entry.
  */
-export const getUnpublishedEntryByDraft = ({ collectionName, fileName, originalEntry }) => {
+export const getUnpublishedEntryByDraft = (draft) => {
+  // The draft of a companion file is that of an entry of its own, while the pull request is the
+  // main entry’s
+  const { collectionName, fileName, originalEntry } = getHostDraft(
+    /** @type {EntryDraft} */ (draft),
+  );
+
   if (!originalEntry) {
     return undefined;
   }
@@ -406,16 +411,14 @@ export const isOrphanedForkDraft = (draft) =>
  * collection’s publish mode, and a maintainer editing that entry has to keep working in it — saving
  * the pull request’s unreviewed content straight to the configured branch would bypass the review
  * and leave the pull request open.
- * @param {object} args Arguments. A draft can be passed as is.
- * @param {Collection} [args.collection] Collection.
- * @param {string} args.collectionName Collection name.
- * @param {string} [args.fileName] Collection file name, if the entry is a collection file.
- * @param {Entry} [args.originalEntry] Entry being edited, before the changes.
+ * @param {EntryDraft | { collection?: Collection, collectionName: string, fileName?: string,
+ * originalEntry?: Entry }} draft Draft, or the collection, collection file and original entry of
+ * one. A draft has to be passed as is, as that of a companion file is only linked to the main draft
+ * by its identity.
  * @returns {boolean} `true` if the draft is saved through Editorial Workflow.
  */
-export const isWorkflowDraft = ({ collection, collectionName, fileName, originalEntry }) =>
-  isWorkflowEnabled(collection) ||
-  !!getUnpublishedEntryByDraft({ collectionName, fileName, originalEntry });
+export const isWorkflowDraft = (draft) =>
+  isWorkflowEnabled(draft.collection) || !!getUnpublishedEntryByDraft(draft);
 
 /**
  * Check whether the given entry is awaiting removal from the site. Such an entry can’t be edited:

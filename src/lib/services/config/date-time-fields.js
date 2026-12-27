@@ -553,10 +553,18 @@ const redirectDateTimeOptions = (config) => {
         return;
       }
 
-      const { files, index_file: indexFile } = /** @type {any} */ (collection);
+      const {
+        files,
+        index_file: indexFile,
+        companion_files: companionFiles,
+      } = /** @type {any} */ (collection);
 
       redirectRelations(collection);
       redirectRelations(indexFile);
+
+      if (Array.isArray(companionFiles)) {
+        companionFiles.forEach(redirectRelations);
+      }
 
       if (Array.isArray(files)) {
         files.forEach(redirectRelations);

@@ -5,6 +5,7 @@ import { gitConfigFiles } from '$lib/services/backends/git/shared/config';
 import { reconcileAssets, reconcileEntries } from '$lib/services/backends/git/shared/reconcile';
 import { mergeEntries, planEntryReparse } from '$lib/services/backends/git/shared/reparse';
 import { allEntries, dataLoaded, entryParseErrors } from '$lib/services/contents';
+import { mergeLocalizedCompanionEntries } from '$lib/services/contents/collection/companion-merge';
 import { prepareEntries } from '$lib/services/contents/file/process';
 import { entryTemplateFiles } from '$lib/services/contents/templates';
 
@@ -207,7 +208,14 @@ const parseEntryFiles = async ({ entryFiles, changedPaths, parsedFileMap }) => {
   const { reusedEntries, dirtyFiles } = planEntryReparse({ entryFiles, previous, changedPaths });
   const { entries: parsedEntries, errors } = await prepareEntries(dirtyFiles, { parsedFileMap });
 
-  return { entries: mergeEntries({ entryFiles, reusedEntries, parsedEntries }), errors };
+  return {
+    // The main entry that tells which localized files of a companion belong together may be one of
+    // those kept from before
+    entries: mergeLocalizedCompanionEntries(
+      mergeEntries({ entryFiles, reusedEntries, parsedEntries }),
+    ),
+    errors,
+  };
 };
 
 /**

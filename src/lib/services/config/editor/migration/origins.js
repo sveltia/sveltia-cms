@@ -50,7 +50,8 @@ export const copyOrigin = (from, to) => {
 
 /**
  * Mark everything in a configuration that the content migration compares with the edited one: each
- * collection, collection file, index file, singleton, field and variable type, including those in
+ * collection, collection file, companion file, index file, singleton, field and variable type,
+ * including those in
  * collection groups, fieldsets and field groups. The configuration is changed in place. The IDs
  * only depend on where things are, so reading the same file again gives the same IDs, which matters
  * as the changes kept when the user leaves the editor are restored over a configuration read anew.
@@ -87,9 +88,11 @@ export const markOrigins = (config) => {
     mark(item);
     mark(item.index_file);
 
-    if (Array.isArray(item.files)) {
-      item.files.forEach(mark);
-    }
+    [item.files, item.companion_files].forEach((list) => {
+      if (Array.isArray(list)) {
+        list.forEach(mark);
+      }
+    });
   });
 
   if (isObject(config.fieldsets)) {

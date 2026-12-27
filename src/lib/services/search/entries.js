@@ -1,5 +1,7 @@
 import { allEntries } from '$lib/services/contents';
 import { isHiddenSingleton } from '$lib/services/contents/collection/admin-singletons';
+import { isCompanionCollectionName } from '$lib/services/contents/collection/companion-names';
+import { getCompanionFileEntries } from '$lib/services/contents/collection/companions';
 import { SINGLETONS_COLLECTION_NAME } from '$lib/services/contents/collection/constants';
 import { getListedCollections } from '$lib/services/contents/collection/entries';
 import { getCollectionFilesByEntry } from '$lib/services/contents/collection/files';
@@ -130,6 +132,19 @@ const scanWholeEntry = ({
   // Count the number of matches, weighting the collection name and title
   let points = count;
 
+  // A match in a companion file leads to the main entry, without a locale or field to open
+  collections.forEach((collection) => {
+    getCompanionFileEntries(collection.name, entry).forEach(({ entry: companionEntry }) => {
+      if (companionEntry) {
+        points += scanContent({
+          entry: companionEntry,
+          terms,
+          valueCache: getNormalizedValueCache(companionEntry),
+        }).count;
+      }
+    });
+  });
+
   collections.forEach((collection) => {
     // Check if the collection label or name matches
     if (
@@ -209,6 +224,8 @@ export const scanEntry = ({
   // An entry that every associated collection filters out can’t be opened — the content editor
   // would show “Entry not found” — so it must not be listed as a result at all
   const collections = getListedCollections(entry)
+    // A companion file is never a result of its own
+    .filter(({ name }) => !isCompanionCollectionName(name))
     .filter(({ name }) => !collectionName || name === collectionName)
     .filter((collection) => !isHiddenIn(collection, entry))
     .map((collection) => ({ collection, searchFields: getSearchFields(collection, entry) }));

@@ -1,5 +1,10 @@
 import { allEntryFolders } from '$lib/services/contents';
 import { getCollection } from '$lib/services/contents/collection';
+import {
+  isCompanionCollectionName,
+  parseCompanionCollectionName,
+} from '$lib/services/contents/collection/companion-names';
+import { isCollectionIndexFilePath } from '$lib/services/contents/collection/entries/index-file';
 import { getOrCreate, memoizeOnSource } from '$lib/services/utils/cache';
 
 /**
@@ -48,6 +53,56 @@ const getEntryFolderCache = memoizeOnSource(
 );
 
 /**
+ * Apply the precedence of companion files to the entry collection folders matching a path: a file
+ * that is a companion file of an entry is not a main file of that collection, or of another one
+ * sharing the folder, even though the path matches. The collection’s index file is never a
+ * companion file. If several companion files of a collection match, the one with the longest fixed
+ * part of the path wins.
+ * @param {string} path Entry path.
+ * @param {EntryFolderInfo[]} folders Matching folders.
+ * @returns {EntryFolderInfo[]} Folders.
+ */
+const preferCompanionFolders = (path, folders) => {
+  if (!folders.some(({ collectionName }) => isCompanionCollectionName(collectionName))) {
+    return folders;
+  }
+
+  /** @type {Map<string, { folder: EntryFolderInfo, specificity: number }>} */
+  const winners = new Map();
+
+  folders.forEach((folder) => {
+    const names = parseCompanionCollectionName(folder.collectionName);
+
+    if (!names) {
+      return;
+    }
+
+    const parent = /** @type {InternalEntryCollection} */ (getCollection(names.parentName));
+
+    if (isCollectionIndexFilePath(parent, path)) {
+      return;
+    }
+
+    const { _file } = /** @type {InternalEntryCollection} */ (getCollection(folder.collectionName));
+    const specificity = String(_file.subPath).replaceAll('{{slug}}', '').length;
+    const current = winners.get(names.parentName);
+
+    if (!current || specificity > current.specificity) {
+      winners.set(names.parentName, { folder, specificity });
+    }
+  });
+
+  const companions = new Set([...winners.values()].map(({ folder }) => folder));
+  const claimedPaths = new Set([...companions].map(({ folderPath }) => folderPath));
+
+  return folders.filter((folder) =>
+    isCompanionCollectionName(folder.collectionName)
+      ? companions.has(folder)
+      : !claimedPaths.has(folder.folderPath),
+  );
+};
+
+/**
  * Get collection entry folders that match the given path.
  * @param {string} path Entry path.
  * @returns {EntryFolderInfo[]} Entry folders. Sometimes it’s hard to find the right folder because
@@ -69,8 +124,10 @@ export const getEntryFoldersByPath = (path) => {
   }
 
   // Deeper folder paths are more specific, so sort them in descending order
-  return regexFolders
+  const matches = regexFolders
     .filter(([, regex]) => regex?.test(path))
     .map(([folder]) => folder)
     .sort((a, b) => (b.folderPath ?? '').localeCompare(a.folderPath ?? ''));
+
+  return preferCompanionFolders(path, matches);
 };

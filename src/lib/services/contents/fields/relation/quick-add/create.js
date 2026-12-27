@@ -2,6 +2,7 @@ import { unique } from '@sveltia/utils/array';
 
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
 import { getDraftValues } from '$lib/services/contents/draft';
+import { getHostDraft } from '$lib/services/contents/draft/host-draft';
 import {
   getNewPendingEntriesByCollection,
   getReferencedPendingEntrySet,
@@ -148,8 +149,15 @@ export const createPendingEntry = async ({ draft, parentDraft, fieldConfig }) =>
 
   // The value can be localized, e.g. `{{locale}}/{{slug}}`, so collect it for every locale the
   // parent entry has
+  // With companion files, the value can also be picked in the main file, which may have more
+  // locales than the file being edited
+  const locales = unique([
+    ...Object.keys(getHostDraft(parentDraft).currentValues),
+    ...Object.keys(parentDraft.currentValues),
+  ]);
+
   const values = unique(
-    Object.keys(parentDraft.currentValues).flatMap((locale) =>
+    locales.flatMap((locale) =>
       getEntryValues({
         fieldConfig,
         collectionName,

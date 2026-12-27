@@ -17,9 +17,9 @@
   import { revisionsChunk } from '$lib/services/contents/entry/revisions-loader';
   import { getPublishedVersion } from '$lib/services/workflow';
   import { ReviewDraft } from '$lib/services/workflow/reviews/draft.svelte';
+  import { getReviewFiles } from '$lib/services/workflow/reviews/files';
   import { getReviewPermissions } from '$lib/services/workflow/reviews/permissions';
   import {
-    createReviewRevision,
     getFieldName,
     getLocalePath,
     getReviewErrorMessage,
@@ -27,7 +27,7 @@
   } from '$lib/services/workflow/reviews/view';
 
   /**
-   * @import { EntryDraft, ReviewVerdict, UnpublishedEntry } from '$lib/types/private';
+   * @import { Entry, EntryDraft, ReviewVerdict, UnpublishedEntry } from '$lib/types/private';
    */
 
   /**
@@ -56,20 +56,26 @@
   const moved = $derived(
     !!shown && shown.workflow.pullRequest.headSHA !== entry.workflow.pullRequest.headSHA,
   );
-  /* v8 ignore start -- the content is only rendered once the entry to show is set */
-  const published = $derived(shown ? getPublishedVersion(shown) : undefined);
-  /* v8 ignore stop */
-  const from = $derived(published ? createReviewRevision(published) : undefined);
-  const to = $derived(shown ? createReviewRevision(shown) : undefined);
   const RevisionDiff = $derived(
     revisionsChunk.loaded.current ? revisionsChunk.get().RevisionDiff : undefined,
   );
   const draft = $derived(/** @type {EntryDraft} */ (entryDraft.current));
-  /* v8 ignore start -- the content is only rendered once the entry to show is set */
-  const locales = $derived(Object.keys(shown?.locales ?? {}));
-  const wholePath = $derived(
-    shown ? (shown.locales[draft.defaultLocale] ?? Object.values(shown.locales)[0])?.path : '',
+  const files = $derived(
+    shown
+      ? getReviewFiles({ draft, entry: shown, publishedEntry: getPublishedVersion(shown) })
+      : [],
   );
+
+  /**
+   * Get the path a comment on a whole file, or on a removed locale, is kept with.
+   * @param {Entry} file Entry of the file.
+   * @returns {string} Path.
+   */
+  const getWholePath = ({ locales }) =>
+    (locales[draft.defaultLocale] ?? Object.values(locales)[0])?.path;
+
+  /* v8 ignore start -- the content is only rendered once the entry to show is set */
+  const wholePath = $derived(shown ? getWholePath(shown) : '');
   /* v8 ignore stop */
 
   /**
@@ -160,30 +166,43 @@
       </Alert>
     {/if}
     <section aria-label={_('workflow.review.changes')}>
-      {#if RevisionDiff && to}
-        <RevisionDiff {draft} {from} {to} newMessage={_('workflow.review.new_entry')}>
-          {#snippet fieldActions(
-            /** @type {{ locale: string, keyPath: string, label: string }} */ field,
-          )}
-            {const name = $derived(getFieldName(field.label, field.locale, locales))}
-            <ReviewCommentField
-              draft={review}
-              target={{
-                path: getLocalePath(
-                  /** @type {UnpublishedEntry} */ (shown),
-                  field.locale,
-                  wholePath,
-                ),
-                locale: field.locale,
-                field: field.keyPath,
-                label: field.label,
-              }}
-              buttonLabel={_('workflow.review.comment')}
-              buttonName={_('workflow.review.comment_on_field', { values: { label: name } })}
-              textLabel={_('workflow.review.comment_on_field', { values: { label: name } })}
-            />
-          {/snippet}
-        </RevisionDiff>
+      {#if RevisionDiff && files.length}
+        {#each files as file (file.name)}
+          {#if files.length > 1}
+            <h2 class="file">{file.label}</h2>
+          {/if}
+          {#if file.deleted}
+            <p class="message">{_('workflow.review.deleted_file')}</p>
+          {/if}
+          <RevisionDiff
+            draft={file.draft}
+            from={file.from}
+            to={file.to}
+            newMessage={file.name ? _('workflow.review.new_file') : _('workflow.review.new_entry')}
+          >
+            {#snippet fieldActions(
+              /** @type {{ locale: string, keyPath: string, label: string }} */ field,
+            )}
+              {const label = $derived(file.name ? `${file.label} › ${field.label}` : field.label)}
+              {const name = $derived(
+                getFieldName(label, field.locale, Object.keys(file.entry.locales)),
+              )}
+              <ReviewCommentField
+                draft={review}
+                target={{
+                  path: getLocalePath(file.entry, field.locale, getWholePath(file.entry)),
+                  locale: field.locale,
+                  field: field.keyPath,
+                  file: file.name,
+                  label,
+                }}
+                buttonLabel={_('workflow.review.comment')}
+                buttonName={_('workflow.review.comment_on_field', { values: { label: name } })}
+                textLabel={_('workflow.review.comment_on_field', { values: { label: name } })}
+              />
+            {/snippet}
+          </RevisionDiff>
+        {/each}
       {:else if loadFailed}
         <p class="message" role="alert">
           {_('workflow.review.diff_failed')}
@@ -240,6 +259,15 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
+  }
+
+  .file {
+    margin: 32px 0 12px;
+    font-size: var(--sui-font-size-xl);
+
+    &:first-child {
+      margin-top: 0;
+    }
   }
 
   .message {

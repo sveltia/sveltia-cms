@@ -216,10 +216,11 @@ export const expandInvalidFields = ({ draft }) => {
  * @param {object} args Arguments object.
  * @param {InternalLocaleCode} args.locale The locale of the field to highlight.
  * @param {FieldKeyPath} args.keyPath The key path of the field to highlight.
+ * @param {string} [args.file] Name of the companion file the field is in. The main file by default.
  */
-export const highlightEditorField = ({ locale, keyPath }) => {
+export const highlightEditorField = ({ locale, keyPath, file }) => {
   window.postMessage(
-    { type: 'highlight-editor-field', payload: { locale, keyPath } },
+    { type: 'highlight-editor-field', payload: { locale, keyPath, ...(file ? { file } : {}) } },
     window.location.origin,
   );
 };
@@ -292,10 +293,14 @@ export const findEditorField = async ({ locale, keyPath, maxAttempts = 20, inter
     window.requestAnimationFrame(resolve);
   });
 
-  /** @type {HTMLElement | null} */
-  const pane = document.querySelector(
-    `.content-editor .pane[data-mode="edit"][data-locale="${CSS.escape(locale)}"]`,
-  );
+  // The panes of the companion files that aren’t shown are kept in the page, hidden
+  const pane = [
+    .../** @type {NodeListOf<HTMLElement>} */ (
+      document.querySelectorAll(
+        `.content-editor .pane[data-mode="edit"][data-locale="${CSS.escape(locale)}"]`,
+      )
+    ),
+  ].find((element) => !element.closest('[data-file-panel][hidden]'));
 
   if (!pane) {
     return null;

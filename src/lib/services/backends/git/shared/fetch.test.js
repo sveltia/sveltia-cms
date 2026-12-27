@@ -31,6 +31,7 @@ vi.mock('$lib/services/contents', () => ({
   allEntries: { current: [] },
   dataLoaded: { current: false },
   entryParseErrors: { current: [] },
+  allEntryFolders: { current: [] },
 }));
 vi.mock('$lib/services/contents/file/process');
 // No collection uses a multi-file i18n structure, so each entry is made of a single file

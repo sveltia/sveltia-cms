@@ -4,9 +4,8 @@ import { getAssetPublicURL } from '$lib/services/assets/info';
 import { getEntriesByAssets } from '$lib/services/assets/references';
 import { allAssets } from '$lib/services/assets/state';
 import { hasTemplateTags } from '$lib/services/common/template/tags';
-import { planEntryAssetMoves } from '$lib/services/contents/draft/save/asset-move';
+import { canMergeFolders, planEntryAssetMoves } from '$lib/services/contents/draft/save/asset-move';
 import { getPathInMovedFolder } from '$lib/services/contents/draft/save/moved-folders';
-import { getSlugKey } from '$lib/services/contents/entry/slug-key';
 import { getBaseName, getDirPrefix } from '$lib/services/utils/file';
 import { getEntryAssetVersion } from '$lib/services/workflow/assets';
 
@@ -21,6 +20,7 @@ import { getEntryAssetVersion } from '$lib/services/workflow/assets';
  * LocalizedEntry,
  * } from '$lib/types/private';
  * @import { AssetReferenceTarget } from '$lib/services/assets/reference-matcher';
+ * @import { EntryAssetMovePlan } from '$lib/services/contents/draft/save/asset-move';
  */
 
 /**
@@ -132,6 +132,8 @@ const getLocaleTargets = ({
  * @param {Entry} args.savingEntry Entry being saved. It’s left untouched.
  * @param {FileChange[]} [args.changes] Changes collected so far, whose paths a renamed asset can’t
  * take. See `planEntryAssetMoves()`.
+ * @param {EntryAssetMovePlan} [args.plan] Plan of the moves of an entry with companion files, whose
+ * assets are moved along with all of its files. It’s made from the other arguments by default.
  * @returns {Promise<Entry>} The entry with its references rewritten in a copy of the content of
  * each locale holding any of them, or the given entry if there’s nothing to rewrite.
  */
@@ -142,6 +144,7 @@ export const rewriteEntryAssetReferences = async ({
   originalEntry,
   savingEntry,
   changes = [],
+  plan,
 }) => {
   const { name: collectionName } = collection;
   const folder = getAssetFolder({ collectionName, fileName: collectionFile?.name, isIndexFile });
@@ -155,18 +158,20 @@ export const rewriteEntryAssetReferences = async ({
   // is resolved against wherever the entry is
   const templated = !!publicPath?.startsWith('/') && hasTemplateTags(publicPath);
   // With the `slug_field` option, a file can be renamed on the way
-  const merging = !!getSlugKey({ collection, isIndexFile });
+  const merging = canMergeFolders({ collection, isIndexFile });
 
   if (!templated && !merging) {
     return savingEntry;
   }
 
-  const { movedFolders, moves } = planEntryAssetMoves({
-    collection,
-    originalEntry,
-    savingEntry,
-    takenPaths: new Set(changes.map(({ path }) => path)),
-  });
+  const { movedFolders, moves } =
+    plan ??
+    planEntryAssetMoves({
+      collection,
+      originalEntry,
+      savingEntry,
+      takenPaths: new Set(changes.map(({ path }) => path)),
+    });
 
   const renamedPaths = new Map(
     moves

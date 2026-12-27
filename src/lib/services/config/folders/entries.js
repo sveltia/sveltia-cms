@@ -1,6 +1,10 @@
 import { compare, stripSlashes } from '@sveltia/utils/string';
 
 import { getValidCollections } from '$lib/services/contents/collection';
+import {
+  getCompanionFiles,
+  getCompanionRawCollection,
+} from '$lib/services/contents/collection/companion-config';
 import { SINGLETONS_COLLECTION_NAME } from '$lib/services/contents/collection/constants';
 import {
   getValidSingletonFiles,
@@ -64,59 +68,73 @@ export const compareFilePath = (a, b) =>
   compare(Object.values(a.filePathMap ?? {})[0], Object.values(b.filePathMap ?? {})[0]);
 
 /**
- * Get entry collection folders.
+ * Get the folder information of an entry collection, or of the companion collection of one.
+ * @param {Collection} collection Collection.
+ * @returns {EntryFolderInfo} Entry folder.
+ */
+const getEntryCollectionFolder = (collection) => {
+  const { name: collectionName, folder, file } = /** @type {EntryCollection} */ (collection);
+
+  // All the entries are stored in one file, which is matched by its path like a file
+  // collection’s file. A collection file name is not given, as the file is not one
+  if (typeof file === 'string') {
+    return { collectionName, filePathMap: { _default: stripSlashes(file) } };
+  }
+
+  const folderPath = stripSlashes(/** @type {string} */ (folder));
+  const _i18n = normalizeI18nConfig(collection);
+
+  const {
+    allLocales,
+    defaultLocale,
+    omitDefaultLocaleFromFilePath,
+    structureMap: { i18nMultiRootFolder },
+  } = _i18n;
+
+  /**
+   * Get the folder path for the given locale.
+   * @param {InternalLocaleCode} locale Locale code.
+   * @returns {string} Folder path.
+   */
+  const getFolderPath = (locale) => {
+    // The `{{locale}}` placeholder says where the locale folder goes
+    if (hasLocalePlaceholder(folderPath)) {
+      return getLocalePath({ _i18n, locale, path: folderPath });
+    }
+
+    if (i18nMultiRootFolder) {
+      return omitDefaultLocaleFromFilePath && locale === defaultLocale
+        ? folderPath
+        : `${locale}/${folderPath}`;
+    }
+
+    return folderPath;
+  };
+
+  return {
+    collectionName,
+    folderPath,
+    folderPathMap: Object.fromEntries(allLocales.map((locale) => [locale, getFolderPath(locale)])),
+  };
+};
+
+/**
+ * Get entry collection folders, including those of the companion files of the collections.
  * @param {InternalCmsConfig} config CMS configuration.
  * @returns {EntryFolderInfo[]} Entry folders.
  */
 export const getEntryCollectionFolders = ({ collections }) =>
   getValidCollections({ collections, type: 'entry' })
-    .map((collection) => {
-      const { name: collectionName, folder, file } = /** @type {EntryCollection} */ (collection);
-
-      // All the entries are stored in one file, which is matched by its path like a file
-      // collection’s file. A collection file name is not given, as the file is not one
-      if (typeof file === 'string') {
-        return { collectionName, filePathMap: { _default: stripSlashes(file) } };
-      }
-
-      const folderPath = stripSlashes(/** @type {string} */ (folder));
-      const _i18n = normalizeI18nConfig(collection);
-
-      const {
-        allLocales,
-        defaultLocale,
-        omitDefaultLocaleFromFilePath,
-        structureMap: { i18nMultiRootFolder },
-      } = _i18n;
-
-      /**
-       * Get the folder path for the given locale.
-       * @param {InternalLocaleCode} locale Locale code.
-       * @returns {string} Folder path.
-       */
-      const getFolderPath = (locale) => {
-        // The `{{locale}}` placeholder says where the locale folder goes
-        if (hasLocalePlaceholder(folderPath)) {
-          return getLocalePath({ _i18n, locale, path: folderPath });
-        }
-
-        if (i18nMultiRootFolder) {
-          return omitDefaultLocaleFromFilePath && locale === defaultLocale
-            ? folderPath
-            : `${locale}/${folderPath}`;
-        }
-
-        return folderPath;
-      };
-
-      return {
-        collectionName,
-        folderPath,
-        folderPathMap: Object.fromEntries(
-          allLocales.map((locale) => [locale, getFolderPath(locale)]),
-        ),
-      };
-    })
+    .flatMap((collection) => [
+      collection,
+      // Companion files can’t go with a collection stored in one file
+      ...('file' in collection
+        ? []
+        : getCompanionFiles(collection).map((companion) =>
+            getCompanionRawCollection(collection, companion),
+          )),
+    ])
+    .map(getEntryCollectionFolder)
     .sort((a, b) =>
       // A collection storing all the entries in one file has a file path instead of a folder path
       compare(

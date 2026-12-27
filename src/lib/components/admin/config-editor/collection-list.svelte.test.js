@@ -699,4 +699,43 @@ describe('CollectionList with collection groups', () => {
     expect(config.singletons.map((/** @type {any} */ c) => c.name)).toEqual(['site', 'history']);
     await expect.element(page.getByRole('heading')).not.toBeInTheDocument();
   });
+
+  test('offers companion files for an entry collection that supports them', async () => {
+    const { config } = await renderList();
+    const tab = page.getByRole('tab', { name: 'Companion Files' });
+
+    await listbox.getByRole('option', { name: 'pages' }).click();
+    await expect.element(tab).not.toBeInTheDocument();
+
+    await listbox.getByRole('option', { name: 'Posts' }).click();
+    await tab.click();
+    await expect.element(page.getByRole('button', { name: 'Add Companion File' })).toBeEnabled();
+
+    // Not supported, so the tab goes away
+    config.collections[0].nested = { depth: 2 };
+    await expect.element(tab).not.toBeInTheDocument();
+    await expect
+      .element(page.getByRole('tab', { name: 'Settings' }))
+      .toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('keeps the companion files of an unsupported collection to be deleted', async () => {
+    await renderList({
+      collections: [
+        {
+          name: 'posts',
+          label: 'Posts',
+          folder: 'content/posts',
+          nested: { depth: 2 },
+          fields: [],
+          companion_files: [{ name: 'a', path: '{{slug}}/a', fields: [] }],
+        },
+      ],
+    });
+
+    await listbox.getByRole('option', { name: 'Posts' }).click();
+    await page.getByRole('tab', { name: 'Companion Files' }).click();
+    await expect.element(page.getByText(/can’t be used with/)).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Add Companion File' })).toBeDisabled();
+  });
 });

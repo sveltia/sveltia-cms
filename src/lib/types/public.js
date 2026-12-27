@@ -2899,6 +2899,25 @@
  */
 
 /**
+ * A companion file of an entry collection, given with the `companion_files` option: another file of
+ * each entry, with its own fields, edited in a tab of its own.
+ * @typedef {object} CompanionFile
+ * @property {string} name Unique identifier for the file within the collection.
+ * @property {string} [label] Label of the file’s tab. Default: `name`.
+ * @property {string} path File path template, relative to the collection `folder`, without the file
+ * extension. `{{slug}}` is the only supported template tag, and it’s required.
+ * @property {FileExtension} [extension] File extension. Default: the same as for a collection.
+ * @property {FileFormat} [format] File format. Default: the same as for a collection.
+ * @property {string | string[]} [frontmatter_delimiter] Delimiters to be used for the front matter.
+ * @property {BodyFieldOptions} [body_field] Options for the field that holds the Markdown body.
+ * @property {I18nOptions | boolean} [i18n] I18n options, like those of a collection file, on top of
+ * the collection’s. Default: `false`, a file that’s not localized.
+ * @property {FieldListItem[]} fields Fields of the file.
+ * @property {FieldGroup[]} [field_groups] Named groups of fields, shown in the editor as tabs. Use
+ * it instead of `fields`.
+ */
+
+/**
  * Entry collection properties.
  * @typedef {object} EntryCollectionProps
  * @property {string} [folder] Base folder path relative to the project root. It can contain
@@ -2926,6 +2945,10 @@
  * `field_groups` option is required.
  * @property {FieldGroup[]} [field_groups] Set of field groups, each shown as a tab in the editor,
  * to be used in place of the `fields` option.
+ * @property {CompanionFile[]} [companion_files] Other files of each entry, each with its own
+ * fields, format and i18n, edited in tabs next to the main file. All the files of an entry are
+ * saved together. Not supported with the `file`, `nested` or `meta.path` option. `{{slug}}` is then
+ * the only template tag allowed in the collection’s `path`, and it’s required.
  * @property {string} [path] File path relative to `folder`, without a file extension. It can
  * contain slashes to create subfolders. Default: `{{slug}}`. To use Hugo’s page bundle, set this to
  * `{{slug}}/index`.

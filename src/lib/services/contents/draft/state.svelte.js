@@ -1,6 +1,6 @@
 import { getContext, setContext, untrack } from 'svelte';
 
-import { isDraftModified } from '$lib/services/contents/draft';
+import { isEntryModified } from '$lib/services/contents/draft/entry-modified';
 import { getValueMapSnapshots } from '$lib/services/contents/draft/value-map.svelte';
 import { getOrCreate } from '$lib/services/utils/cache';
 
@@ -50,7 +50,7 @@ const getOriginalValueSnapshots = (draft) =>
   );
 
 /**
- * Get a copy of the given draft for {@link isDraftModified} to compare, holding the shared value
+ * Get a copy of the given draft for `isDraftModified()` to compare, holding the shared value
  * map snapshots rather than the value map proxies. The check is recomputed on every keystroke, and
  * reading the values through the proxies would make it depend on every value of every locale, and
  * pay for each read.
@@ -82,9 +82,11 @@ export class EntryDraftState {
   current = $state.raw();
 
   /**
-   * Whether the current draft has been modified.
+   * Whether the current draft, or any of its companion file drafts, has been modified.
    */
-  modified = $derived(isDraftModified(getComparedDraft(this.current)));
+  modified = $derived(
+    isEntryModified(this.current, (draft) => /** @type {EntryDraft} */ (getComparedDraft(draft))),
+  );
 }
 
 /**

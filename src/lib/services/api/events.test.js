@@ -1223,6 +1223,7 @@ describe('events module', () => {
         entry: savingEntry,
         collectionName: 'blog-posts',
         fileName: undefined,
+        mainFileOnly: true,
       });
     });
 

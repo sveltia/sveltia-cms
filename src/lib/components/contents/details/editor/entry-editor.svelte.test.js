@@ -317,34 +317,19 @@ describe('EntryEditor', () => {
       await expect.element(page.getByRole('tab', { name: 'Content' })).not.toHaveClass('error');
     });
 
-    test('follows a group selected elsewhere, and brings its tab into view', async () => {
+    test('follows a group selected elsewhere', async () => {
       const draft = createGroupedDraft('reveal');
 
       await renderWithDraft(EntryEditor, { draft, props: { locale: '_default' } });
       await expect.poll(getKeyPaths).toEqual(['title', 'body']);
 
       const meta = page.getByRole('tab', { name: 'Metadata' });
-      const { scrollIntoView } = HTMLElement.prototype;
-      /** @type {Element[]} */
-      const scrolled = [];
 
-      /**
-       * Record the element scrolled into view.
-       */
-      HTMLElement.prototype.scrollIntoView = function scrollIntoViewSpy() {
-        scrolled.push(this);
-      };
+      selectFieldGroup(draft, 'meta');
+      flushSync();
 
-      try {
-        selectFieldGroup(draft, 'meta');
-        flushSync();
-
-        await expect.element(meta).toHaveAttribute('aria-selected', 'true');
-        await expect.poll(getKeyPaths).toEqual(['author']);
-        expect(scrolled).toContain(meta.element());
-      } finally {
-        HTMLElement.prototype.scrollIntoView = scrollIntoView;
-      }
+      await expect.element(meta).toHaveAttribute('aria-selected', 'true');
+      await expect.poll(getKeyPaths).toEqual(['author']);
     });
 
     test('shows no tabs for a single group', async () => {

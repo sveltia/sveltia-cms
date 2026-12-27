@@ -5,6 +5,8 @@ import { getSlugTimeZone, trimSlugEnd } from '$lib/services/common/slug';
 import { replaceTemplatePlaceholder } from '$lib/services/common/template/replacers';
 import { replaceTemplateTags } from '$lib/services/common/template/tags';
 import { cmsConfig } from '$lib/services/config';
+import { allEntries } from '$lib/services/contents';
+import { getOrphanedCompanionEntries } from '$lib/services/contents/collection/companions';
 import { getEntriesInCollectionFolder } from '$lib/services/contents/collection/entries';
 import { getIdentifierFieldName } from '$lib/services/contents/collection/identifier';
 import { getNameInFolder } from '$lib/services/contents/collection/nested';
@@ -57,8 +59,17 @@ const existingSlugCache = new Map();
 const getExistingSlugs = (collectionName, locale, dirPath, { slugKey, defaultLocale } = {}) => {
   const getCache = getOrCreate(existingSlugCache, collectionName, () =>
     memoizeOnSources(
-      () => [getEntriesInCollectionFolder(collectionName), unpublishedEntries.current],
-      (folderEntries, _pullRequestEntries) => ({ folderEntries, slugs: new Map() }),
+      // The entries themselves are included to notice a change in the companion files too
+      () => [
+        getEntriesInCollectionFolder(collectionName),
+        unpublishedEntries.current,
+        allEntries.current,
+      ],
+      (folderEntries, _pullRequestEntries, _allEntries) => ({
+        // A companion file without a main entry must not be taken over by a new entry
+        folderEntries: [...folderEntries, ...getOrphanedCompanionEntries(collectionName)],
+        slugs: new Map(),
+      }),
     ),
   );
 

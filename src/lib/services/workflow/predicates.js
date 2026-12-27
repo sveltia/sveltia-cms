@@ -11,3 +11,14 @@
  * @returns {entry is UnpublishedEntry} Result.
  */
 export const isUnpublishedEntry = (entry) => !!entry && 'workflow' in entry && !!entry.workflow;
+
+/**
+ * Get the versions of the companion files that the pull request of an unpublished entry holds,
+ * other than the files it deletes. See the `companion_files` collection option.
+ * @param {Entry | UnpublishedEntry} entry Entry.
+ * @returns {Entry[]} Companion entries. Empty for any other entry.
+ */
+export const getWorkflowFileEntries = (entry) =>
+  isUnpublishedEntry(entry)
+    ? (entry.workflow.companionFiles ?? []).flatMap(({ entry: file }) => file ?? [])
+    : [];

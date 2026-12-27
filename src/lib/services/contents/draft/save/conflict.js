@@ -3,6 +3,8 @@ import equal from 'fast-deep-equal';
 
 import { tryCheckForRemoteChanges } from '$lib/services/backends/remote-check';
 import { allEntries } from '$lib/services/contents';
+import { getCompanionFileEntries } from '$lib/services/contents/collection/companions';
+import { getOrCreate } from '$lib/services/utils/cache';
 import { getCommitAuthorName } from '$lib/services/utils/commit-author';
 import { formatDate } from '$lib/services/utils/date';
 
@@ -61,6 +63,66 @@ export const compareWithStore = (originalEntry) =>
   );
 
 /**
+ * Entry given with a conflict in a companion file, keyed by the version of the file it has been
+ * made for, so the same object is returned until the file changes again.
+ * @type {WeakMap<Entry, Entry>}
+ */
+const companionConflictEntries = new WeakMap();
+
+/**
+ * Find out whether a companion file of the entry has been changed, added or deleted since the draft
+ * was opened.
+ * @param {EntryDraft} draft Main draft of an existing entry.
+ * @param {Entry} [currentEntry] Main entry as it is now, if it’s not the one on the configured
+ * branch.
+ * @returns {EntryConflict | undefined} The conflict, if any. It’s given in terms of the whole
+ * entry: the `entry` is the main entry as it is now, with the author and date of the change.
+ */
+export const compareCompanionFiles = (draft, currentEntry) => {
+  const { originalEntry, collectionName, companionFiles } = draft;
+
+  if (!companionFiles?.length || !originalEntry) {
+    return undefined;
+  }
+
+  // A deleted main entry has been reported by then
+  const main =
+    currentEntry ??
+    /** @type {Entry} */ (allEntries.current.find(({ id }) => id === originalEntry.id));
+
+  const entries = getCompanionFileEntries(collectionName, main);
+
+  const changed = companionFiles.find(({ name, draft: fileDraft }) => {
+    const base = fileDraft.originalEntry;
+    const current = entries.find((item) => item.name === name)?.entry;
+
+    return base ? !!compareEntries(base, current) : !!current;
+  });
+
+  if (!changed) {
+    return undefined;
+  }
+
+  const current = entries.find((item) => item.name === changed.name)?.entry;
+
+  const entry = getOrCreate(companionConflictEntries, current ?? main, () => ({
+    ...main,
+    commitAuthor: current?.commitAuthor,
+    commitDate: current?.commitDate,
+  }));
+
+  return { type: 'modified', entry, canOverwrite: true };
+};
+
+/**
+ * Compare every file of the entry the draft was made from with what’s on the configured branch now.
+ * @param {EntryDraft} draft Main draft of an existing entry.
+ * @returns {EntryConflict | undefined} The conflict, if any. One in the main file comes first.
+ */
+export const compareDraftWithStore = (draft) =>
+  compareWithStore(/** @type {Entry} */ (draft.originalEntry)) ?? compareCompanionFiles(draft);
+
+/**
  * Find out whether saving the draft would overwrite someone else’s change: the repository is
  * checked for commits made since the site data was loaded, and the entry the draft was made from is
  * then compared with the entry as it is now. The check is only about an existing entry on the
@@ -81,7 +143,7 @@ export const detectEntryConflict = async (draft) => {
 
   await tryCheckForRemoteChanges();
 
-  return compareWithStore(originalEntry);
+  return compareDraftWithStore(draft);
 };
 
 /**

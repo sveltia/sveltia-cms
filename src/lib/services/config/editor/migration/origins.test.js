@@ -81,6 +81,20 @@ describe('markOrigins()', () => {
     expect(getOrigin(groups[0])).toBeUndefined();
   });
 
+  test('marks the companion files and their fields', () => {
+    const {
+      collections: [collection],
+    } = markOrigins({
+      collections: [{ name: 'a', companion_files: [{ name: 'b', fields: [{ name: 'c' }] }] }],
+    });
+
+    const [file] = collection.companion_files;
+    const ids = [collection, file, file.fields[0]].map(getOrigin);
+
+    expect(ids).not.toContain(undefined);
+    expect(new Set(ids).size).toBe(3);
+  });
+
   test('gives the same IDs to the same configuration', () => {
     const [a, b] = [markOrigins(buildConfig()), markOrigins(buildConfig())];
 

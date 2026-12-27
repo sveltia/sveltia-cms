@@ -4,6 +4,7 @@ import { allAssets } from '$lib/services/assets/state';
 import { saveChanges } from '$lib/services/backends/save';
 import { allEntries } from '$lib/services/contents';
 import { selectedCollection } from '$lib/services/contents/collection';
+import { getExistingCompanionFileEntries } from '$lib/services/contents/collection/companions';
 import { contentUpdatesToast } from '$lib/services/contents/collection/data';
 import { buildRenumberChanges } from '$lib/services/contents/collection/entries/reorder';
 import { getArrayItemTarget } from '$lib/services/contents/draft/save/changes';
@@ -25,10 +26,12 @@ import { runConcurrently } from '$lib/services/utils/scheduling';
  * @param {object} args Arguments.
  * @param {string[]} args.ids List of entry IDs.
  * @param {string[]} args.assetPaths List of associated asset paths.
+ * @param {string[]} [args.companionIds] IDs of the companion entries deleted along with the
+ * entries, which aren’t counted.
  */
-export const updateStores = ({ ids, assetPaths }) => {
+export const updateStores = ({ ids, assetPaths, companionIds = [] }) => {
   const _allEntries = allEntries.current;
-  const idSet = new Set(ids);
+  const idSet = new Set([...ids, ...companionIds]);
 
   allEntries.current = _allEntries.filter((file) => !idSet.has(file.id));
 
@@ -67,8 +70,13 @@ export const deleteEntries = async (entries, assets = []) => {
   const cacheDB = resolveCacheDB();
   const action = /** @type {const} */ ('delete');
 
+  // The companion files of an entry go with it
+  const companionEntries = collection
+    ? getExistingCompanionFileEntries(collection.name, entries)
+    : [];
+
   const entryChanges = await Promise.all(
-    entries.map(async (entry) => {
+    [...entries, ...companionEntries].map(async (entry) => {
       const { slug } = entry;
 
       return Promise.all(
@@ -127,7 +135,7 @@ export const deleteEntries = async (entries, assets = []) => {
     },
   });
 
-  updateStores({ ids, assetPaths });
+  updateStores({ ids, assetPaths, companionIds: companionEntries.map(({ id }) => id) });
 
   const additions = getAdditions();
 

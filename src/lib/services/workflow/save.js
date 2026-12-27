@@ -21,6 +21,7 @@ import { getUnpublishedEntryByBranch, getUnpublishedEntryBySlug } from '$lib/ser
 import { mergeWorkflowAssets, removeWorkflowAssetsAt } from '$lib/services/workflow/asset-list';
 import { getUsedAssetPaths } from '$lib/services/workflow/assets';
 import { getBranchName } from '$lib/services/workflow/branch';
+import { getWrittenCompanionFileVersions } from '$lib/services/workflow/companion-files';
 import { parseForkBranchName } from '$lib/services/workflow/forks';
 import { getWorkflowService } from '$lib/services/workflow/service';
 import { createPullRequestTitle } from '$lib/services/workflow/title';
@@ -36,6 +37,7 @@ import {
  * ChangeResults,
  * CommitResults,
  * CompanionEntry,
+ * CompanionFileVersion,
  * Entry,
  * FileChange,
  * CommitOptions,
@@ -215,6 +217,15 @@ const getReplacedAssetChanges = async ({
 };
 
 /**
+ * Find the published version of an entry, whose companion files may be under other names than
+ * those in the pull request.
+ * @param {Entry | undefined} entry Entry as it stands before a save.
+ * @returns {Entry | undefined} Published entry.
+ */
+const getPublishedMainEntry = (entry) =>
+  entry ? findEntryByPaths(getEntryPaths(entry, { includePrevious: true })) : undefined;
+
+/**
  * Commit the given entry changes to a workflow branch, creating the branch and the pull request if
  * they don’t exist yet, and bring the stores up to date with the commit.
  * @param {object} args Arguments.
@@ -231,6 +242,8 @@ const getReplacedAssetChanges = async ({
  * @param {Entry} [args.originalEntry] Entry being edited, before the changes.
  * @param {CompanionEntry[]} args.companions New entries of other collections in the pull request
  * after the commit.
+ * @param {CompanionFileVersion[]} [args.companionFiles] Versions of the companion files of the
+ * entry in the pull request after the commit. Those it holds already by default.
  * @returns {Promise<{ commit: CommitResults, unpublishedEntry: UnpublishedEntry,
  * savedAssets: Asset[] }>} Commit results, the entry as stored, and the saved assets.
  */
@@ -246,6 +259,7 @@ export const commitWorkflowChanges = async ({
   branch,
   originalEntry,
   companions,
+  companionFiles = existingEntry?.workflow.companionFiles,
 }) => {
   const workflow = getWorkflowService();
 
@@ -254,7 +268,10 @@ export const commitWorkflowChanges = async ({
   const replacedAssetChanges = existingEntry
     ? await getReplacedAssetChanges({
         existingEntry,
-        savingEntry,
+        // The companion files held after the commit use their assets too
+        savingEntry: companionFiles?.length
+          ? /** @type {UnpublishedEntry} */ ({ ...savingEntry, workflow: { companionFiles } })
+          : savingEntry,
         companions,
         changes,
         slug,
@@ -328,6 +345,7 @@ export const commitWorkflowChanges = async ({
       fileName,
       previousPaths,
       companions,
+      companionFiles,
     },
   );
 
@@ -352,6 +370,10 @@ export const commitWorkflowChanges = async ({
  * @param {Entry} [args.originalEntry] Entry being edited, before the changes.
  * @param {CompanionEntry[]} [args.companions] New entries of other collections created from a
  * Relation field of the entry, whose changes are among the ones to be committed.
+ * @param {{ collectionName: string, entry: Entry }[]} [args.companionEntries] Companion files of
+ * the entry written by the save, given with their companion collections.
+ * @param {boolean} [args.keepMain] Whether the main file of the entry is left as it is, in which
+ * case the `savingEntry` isn’t stored.
  * @returns {Promise<ChangeResults>} Change results.
  */
 export const saveWorkflowChanges = async ({
@@ -364,6 +386,8 @@ export const saveWorkflowChanges = async ({
   slug,
   originalEntry,
   companions = [],
+  companionEntries = [],
+  keepMain = false,
 }) => {
   // The message the user enters goes into the title of a new pull request as well as the commit
   const commitOptions = await promptCommitMessage(changes, options);
@@ -374,9 +398,19 @@ export const saveWorkflowChanges = async ({
     entry: originalEntry,
   });
 
+  const companionFiles = companionEntries.length
+    ? getWrittenCompanionFileVersions({
+        collectionName,
+        versions: existingEntry?.workflow.companionFiles,
+        publishedEntry: getPublishedMainEntry(existingEntry ?? originalEntry),
+        written: companionEntries,
+      })
+    : existingEntry?.workflow.companionFiles;
+
   const { commit, unpublishedEntry, savedAssets } = await commitWorkflowChanges({
     changes,
-    savingEntry,
+    // A main file that isn’t written keeps what the pull request or the branch holds
+    savingEntry: (keepMain ? (existingEntry ?? originalEntry) : undefined) ?? savingEntry,
     savingAssets,
     options: commitOptions,
     collectionName,
@@ -386,6 +420,7 @@ export const saveWorkflowChanges = async ({
     branch,
     originalEntry,
     companions: mergeCompanions(existingEntry?.workflow.companions ?? [], companions),
+    companionFiles,
   });
 
   // A publish scheduled with Sveltia CMS Additions is pinned to the commit it was checked at, so it

@@ -8,11 +8,11 @@ import { getCollectionHolders } from '$lib/services/config/collection-holders';
 
 /**
  * Call a function for everything that holds top-level fields in a configuration: each collection,
- * index file, collection file and singleton, and each field group of theirs, which comes right
- * after its holder, with `isFieldGroup` in the context. The configuration can be as the user wrote
- * it, with its collections and singletons still in collection groups: a list that isn’t one, and an
- * item that isn’t an object, are skipped. A holder doesn’t necessarily have fields, like a file
- * collection or a divider.
+ * index file, companion file, collection file and singleton, and each field group of theirs, which
+ * comes right after its holder, with `isFieldGroup` in the context. The configuration can be as the
+ * user wrote it, with its collections and singletons still in collection groups: a list that isn’t
+ * one, and an item that isn’t an object, are skipped. A holder doesn’t necessarily have fields,
+ * like a file collection or a divider.
  * @param {Record<string, any>} config Configuration.
  * @param {(holder: Record<string, any>, context: ConfigParserContext) => void} callback Function
  * called with the holder, and the context to report a problem in it with.
@@ -40,6 +40,12 @@ export const forEachFieldHolder = (config, callback) => {
       collections.filter(isObject).forEach((/** @type {any} */ collection) => {
         visit(collection, { collection });
         visit(collection.index_file, { collection, isIndexFile: true });
+
+        if (Array.isArray(collection.companion_files)) {
+          collection.companion_files.forEach((/** @type {any} */ companionFile) => {
+            visit(companionFile, { collection, companionFile });
+          });
+        }
 
         if (Array.isArray(collection.files)) {
           collection.files.forEach((/** @type {any} */ collectionFile) => {

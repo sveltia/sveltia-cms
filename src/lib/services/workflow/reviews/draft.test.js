@@ -18,6 +18,19 @@ describe('workflow/reviews/draft', () => {
     expect(getCommentKey({ locale: 'en' })).toBe('');
     // The comments on the files of a change set are kept apart
     expect(getCommentKey({ path: 'a.md' })).toBe('a.md');
+    // So are those on the fields of a companion file and the main file
+    expect(getCommentKey({ ...target, file: '' })).toBe(key);
+    expect(getCommentKey({ ...target, file: 'seo' })).toBe('seo>en title');
+  });
+
+  test('leaves the companion file name out of the comment', () => {
+    const draft = new ReviewDraft();
+
+    draft.edit({ ...target, file: 'seo' });
+    draft.comments['seo>en title'].text = 'Shorter';
+    expect(draft.pendingComments).toEqual([
+      { ...target, id: draft.comments['seo>en title'].id, body: 'Shorter' },
+    ]);
   });
 
   test('writes, edits and removes comments', () => {

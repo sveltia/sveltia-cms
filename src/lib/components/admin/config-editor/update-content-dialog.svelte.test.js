@@ -21,7 +21,16 @@ vi.mock('$lib/services/config/editor/migration/plan', () => ({
 }));
 vi.mock('$lib/services/contents/collection', async (importOriginal) => ({
   ...(await importOriginal()),
-  getCollection: vi.fn((name) => (name === 'gone' ? undefined : { name })),
+  getCollection: vi.fn((name) => {
+    if (name.startsWith('gone')) {
+      return undefined;
+    }
+
+    // A companion file’s collection is given the labels of its parent
+    return name === 'posts>validity'
+      ? { name: 'posts', _companion: { label: 'Validity' } }
+      : { name };
+  }),
   getCollectionLabel: vi.fn(({ name }) => name.toUpperCase()),
 }));
 vi.mock('$lib/services/contents/collection/files', async (importOriginal) => ({
@@ -319,6 +328,24 @@ describe('UpdateContentDialog', () => {
     ]);
     await render(UpdateContentDialog, props);
 
+    await expect.element(dialog.getByText(/Unpublished entries aren’t updated/)).toBeVisible();
+  });
+
+  test('names companion files by their labels, never by their internal names', async () => {
+    allUnpublishedEntries.current = /** @type {any} */ ([
+      { workflow: { collectionName: 'posts' } },
+    ]);
+    await render(UpdateContentDialog, {
+      ...props,
+      changes: [
+        createChange('note', { collectionName: 'posts>validity' }),
+        createChange('memo', { collectionName: 'gone>details' }),
+      ],
+    });
+
+    await expect.element(checkbox('POSTS / Validity: note')).toBeVisible();
+    await expect.element(checkbox('gone / details: memo')).toBeVisible();
+    // Companion files are in the pull request of their entry
     await expect.element(dialog.getByText(/Unpublished entries aren’t updated/)).toBeVisible();
   });
 

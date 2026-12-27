@@ -6,6 +6,7 @@ import { isObject } from '@sveltia/utils/object';
 import { parseCollectionFiles } from '$lib/services/config/parser/collection-files';
 import { checkArrayFileOptions } from '$lib/services/config/parser/collections/array-file';
 import { checkBulkEditFields } from '$lib/services/config/parser/collections/bulk-edit';
+import { checkCompanionFiles } from '$lib/services/config/parser/collections/companion-files';
 import { checkCollectionFilter } from '$lib/services/config/parser/collections/filter';
 import { checkBodyField, isFormatMismatch } from '$lib/services/config/parser/collections/format';
 import { checkIdentifierField } from '$lib/services/config/parser/collections/identifier';
@@ -273,6 +274,8 @@ export const parseEntryCollection = (context, collectors) => {
   checkNestedFolders(context, collectors);
 
   parsePagination({ value: collection.pagination, context, collectors });
+
+  checkCompanionFiles(context, collectors);
 };
 
 /**
@@ -344,6 +347,14 @@ export const parseCollection = ({ cmsConfig, collection }, collectors) => {
   });
 
   if (hasFiles) {
+    if ('companion_files' in collection) {
+      addMessage({
+        strKey: 'unsupported_companion_files',
+        context: { cmsConfig, collection: /** @type {Collection} */ (collection) },
+        collectors,
+      });
+    }
+
     parseCollectionFiles({ cmsConfig, collection }, collectors);
   } else if (hasFolder || hasFile) {
     parseEntryCollection({ cmsConfig, collection }, collectors);

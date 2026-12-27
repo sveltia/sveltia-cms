@@ -4,10 +4,12 @@ import { hasSingletonList } from '$lib/services/contents/collection';
 import { isAdminSingleton } from '$lib/services/contents/collection/admin-singletons';
 import { isSingletonCollection } from '$lib/services/contents/collection/predicates';
 import { duplicateDraft } from '$lib/services/contents/draft/create/duplicate';
+import { getFilesToValidate } from '$lib/services/contents/draft/entry-modified';
+import { getFileDrafts } from '$lib/services/contents/draft/file-drafts';
 import { saveEntry } from '$lib/services/contents/draft/save';
 import { validateDraft } from '$lib/services/contents/draft/validate';
 import {
-  countInvalidFields,
+  countEntryInvalidFields,
   getEntryErrorMessages,
 } from '$lib/services/contents/draft/validate/reveal';
 import { getChatKey, moveChat } from '$lib/services/contents/editor/assistant/storage';
@@ -96,7 +98,12 @@ export const saveEntryDraftFlow = async ({
       return { type: 'skipped' };
     }
 
-    startPreparing(Object.keys(draft.files ?? {}).length);
+    startPreparing(
+      getFileDrafts(draft).reduce(
+        (total, { draft: fileDraft }) => total + Object.keys(fileDraft.files ?? {}).length,
+        0,
+      ),
+    );
 
     let savedEntry = await saveEntry({ draft, skipCI, overwrite, publish });
 
@@ -155,9 +162,13 @@ export const saveEntryDraftFlow = async ({
      */
     const isReadyForReview = async () => {
       try {
-        const { valid } = await validateDraft({ draft });
+        const results = await Promise.all(
+          getFilesToValidate(draft).map((file) => validateDraft({ draft: file.draft })),
+        );
 
-        return valid && isDraftOpen() && !!getUnmovedEntry(savedDraft);
+        return (
+          results.every(({ valid }) => valid) && isDraftOpen() && !!getUnmovedEntry(savedDraft)
+        );
       } catch (ex) {
         // The entry is saved all the same
         // eslint-disable-next-line no-console
@@ -224,7 +235,7 @@ export const saveEntryDraftFlow = async ({
     if (failure.type === 'validation') {
       return {
         type: 'invalid',
-        errorCount: countInvalidFields(draft.validities),
+        errorCount: countEntryInvalidFields(draft),
         entryErrorMessages: getEntryErrorMessages(draft.validities),
       };
     }

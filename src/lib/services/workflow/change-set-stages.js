@@ -9,6 +9,7 @@ import { unique } from '@sveltia/utils/array';
 import { cmsConfig } from '$lib/services/config';
 import { allEntries, allEntryFolders } from '$lib/services/contents';
 import { getCollection } from '$lib/services/contents/collection';
+import { getBaseCollectionName } from '$lib/services/contents/collection/companion-names';
 import { matchesCollectionFilter } from '$lib/services/contents/collection/entries';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { getEntryFoldersByPath } from '$lib/services/contents/folders';
@@ -54,7 +55,13 @@ export const getFileCollections = (path, entry) => {
     ? candidates.find(({ collection }) => matchesCollectionFilter(collection, entry))
     : undefined;
 
-  return matched ? [matched] : candidates;
+  // A companion file belongs to the collection of its entry
+  return (matched ? [matched] : candidates).map(({ folder, collection }) => ({
+    folder,
+    collection: /** @type {InternalCollection} */ (
+      getCollection(getBaseCollectionName(collection.name))
+    ),
+  }));
 };
 
 /**

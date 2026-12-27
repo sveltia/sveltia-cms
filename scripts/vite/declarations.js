@@ -116,6 +116,7 @@ export const allowFieldsetIncludes = (declarations) =>
  */
 const FIELD_GROUP_HOLDER_TYPES = [
   'CollectionFile',
+  'CompanionFile',
   'EditorComponentDefinition',
   'EntryCollectionProps',
 ];

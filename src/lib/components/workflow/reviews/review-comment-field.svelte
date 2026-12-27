@@ -18,8 +18,8 @@
   /**
    * @typedef {object} Props
    * @property {ReviewDraft} draft Review being written.
-   * @property {Pick<FieldComment, 'path' | 'locale' | 'field' | 'label'>} target What the comment
-   * is on.
+   * @property {Pick<FieldComment, 'path' | 'locale' | 'field' | 'label'> & { file?: string }}
+   * target What the comment is on. See `ReviewDraft.edit()`.
    * @property {string} buttonLabel Label of the button.
    * @property {string} [buttonName] Accessible name of the button, if it differs.
    * @property {string} textLabel Accessible name of the text box and the comment.

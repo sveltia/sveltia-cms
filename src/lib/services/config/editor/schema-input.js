@@ -205,6 +205,7 @@ const getPropertiesInput = ({ type, items }, definitions) => {
 const SEPARATE_ITEM_DEFINITIONS = [
   'AiProviderConfig',
   'CollectionFile',
+  'CompanionFile',
   'FieldGroup',
   'VariableFieldType',
 ];

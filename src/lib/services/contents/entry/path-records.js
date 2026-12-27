@@ -1,3 +1,4 @@
+import { isCompanionCollection } from '$lib/services/contents/collection/companion-config';
 import { refreshPermalinks } from '$lib/services/contents/entry/permalink';
 import { addRedirectAliases } from '$lib/services/contents/entry/redirects';
 
@@ -28,8 +29,13 @@ export const recordSitePaths = ({
   entry,
   defaultContent,
   recordRedirects = true,
-}) =>
-  refreshPermalinks({
+}) => {
+  // A companion file is never a page of its own, so it gets no alias or permalink
+  if (isCompanionCollection(collection)) {
+    return entry;
+  }
+
+  return refreshPermalinks({
     collection,
     isIndexFile,
     entry: recordRedirects
@@ -37,3 +43,4 @@ export const recordSitePaths = ({
       : entry,
     defaultContent,
   });
+};

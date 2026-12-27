@@ -1,6 +1,7 @@
 import { unique } from '@sveltia/utils/array';
 
 import { allEntries } from '$lib/services/contents';
+import { getHostDraft } from '$lib/services/contents/draft/host-draft';
 import { compareEntries } from '$lib/services/contents/draft/save/conflict';
 import {
   getUnpublishedEntryByBranch,
@@ -28,13 +29,21 @@ import {
  * @param {EntryDraft} draft Draft.
  * @returns {QuickAddHost} Host entry.
  */
-export const getQuickAddHost = (draft) =>
-  draft.quickAddHost ?? {
-    collectionName: draft.collectionName,
-    workflow: isWorkflowDraft(draft),
-    branch: getUnpublishedEntryByDraft(draft)?.workflow.pullRequest.branch,
-    entryIds: [draft.id],
+export const getQuickAddHost = (draft) => {
+  if (draft.quickAddHost) {
+    return draft.quickAddHost;
+  }
+
+  // The draft of a companion file is saved along with the main one
+  const host = getHostDraft(draft);
+
+  return {
+    collectionName: host.collectionName,
+    workflow: isWorkflowDraft(host),
+    branch: getUnpublishedEntryByDraft(host)?.workflow.pullRequest.branch,
+    entryIds: [host.id],
   };
+};
 
 /**
  * Get the host to give the draft of a quick-add dialog opened from the given draft: the same host,

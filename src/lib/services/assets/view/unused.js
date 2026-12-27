@@ -4,6 +4,7 @@ import { findTemplatesByAssets, getTemplateUsageSource } from '$lib/services/ass
 import { allEntries } from '$lib/services/contents';
 import { getOrCreate, memoizeOnSources } from '$lib/services/utils/cache';
 import { allUnpublishedEntries } from '$lib/services/workflow';
+import { getWorkflowFileEntries } from '$lib/services/workflow/predicates';
 
 /**
  * @import { Asset, Entry } from '$lib/types/private';
@@ -76,6 +77,7 @@ const getSearchedEntries = memoizeOnSources(
           ...entries,
           ...drafts.flatMap((draft) => [
             draft,
+            ...getWorkflowFileEntries(draft),
             ...(draft.workflow.companions ?? []).map(({ entry }) => entry),
           ]),
         ]

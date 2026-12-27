@@ -1,11 +1,11 @@
 import { MIN_CHECK_GAP } from '$lib/services/backends/refresh';
 import { tryCheckForRemoteChanges } from '$lib/services/backends/remote-check';
-import { isDraftModified } from '$lib/services/contents/draft';
 import { cancelBackup } from '$lib/services/contents/draft/backup';
 import { getBackupSlug } from '$lib/services/contents/draft/backup/keys';
 import { deleteBackup, getBackup } from '$lib/services/contents/draft/backup/storage';
 import { recreateDraft } from '$lib/services/contents/draft/create';
-import { compareWithStore } from '$lib/services/contents/draft/save/conflict';
+import { isEntryModified } from '$lib/services/contents/draft/entry-modified';
+import { compareDraftWithStore } from '$lib/services/contents/draft/save/conflict';
 import { isWorkflowDraft } from '$lib/services/workflow';
 
 /**
@@ -40,7 +40,7 @@ export const reloadDraft = async ({ entryDraft, entry }) => {
  * @returns {boolean} Result.
  */
 const isDraftUntouched = (entryDraft, draft) =>
-  entryDraft.current === draft && !draft.interacted && !isDraftModified(draft);
+  entryDraft.current === draft && !draft.interacted && !isEntryModified(draft);
 
 /**
  * Bring a draft that has just been opened for an existing entry up to date with the repository, so
@@ -70,7 +70,7 @@ export const refreshOpenedDraft = async (entryDraft) => {
     return;
   }
 
-  const conflict = compareWithStore(draft.originalEntry);
+  const conflict = compareDraftWithStore(draft);
 
   // An entry stored in a file with the other entries of the collection is told by its position, and
   // the item at the position may now be another entry that has moved there, which would silently

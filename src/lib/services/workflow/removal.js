@@ -9,6 +9,7 @@ import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import { toFileListItem } from '$lib/services/backends/git/shared/tree';
 import { createFileList } from '$lib/services/backends/process';
 import { toRepoChanges } from '$lib/services/backends/root-dir';
+import { getCompanionFileEntries } from '$lib/services/contents/collection/companions';
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
 import { resolveCacheDB } from '$lib/services/contents/draft/save/file-changes';
 import { getEntryKey } from '$lib/services/contents/entry/entry-key';
@@ -268,6 +269,18 @@ export const deleteWorkflowEntry = async (
     ({ entry: e, edited }) => (edited ? [] : getEntryPaths(e)),
   );
 
+  // The companion files of the entry go along with it, as they stand on the branch. Where the pull
+  // request has deleted or moved one already, the published file stays removed
+  const fileEntries = getCompanionFileEntries(collectionName, existingEntry ?? entry).flatMap(
+    (companion) => companion.entry ?? [],
+  );
+
+  const filePaths = fileEntries.flatMap((file) => getEntryPaths(file));
+
+  const previousFilePaths = (existingEntry?.workflow.companionFiles ?? []).flatMap(
+    (file) => file.previousPaths,
+  );
+
   const companionRevertChanges = existingEntry
     ? await getEditedCompanionRevertChanges(existingEntry, slug)
     : [];
@@ -287,6 +300,8 @@ export const deleteWorkflowEntry = async (
         handledPaths: new Set([
           ...paths,
           ...previousPaths,
+          ...filePaths,
+          ...previousFilePaths,
           ...assetPaths,
           ...companionPaths,
           ...[...companionRevertChanges, ...cascadeChanges].map(({ path }) => path),
@@ -298,7 +313,7 @@ export const deleteWorkflowEntry = async (
   // the pending changes away with no way back if opening the replacement then failed
   /** @type {FileChange[]} */
   const changes = [
-    ...[...paths, ...assetPaths, ...companionPaths].map(
+    ...[...paths, ...filePaths, ...assetPaths, ...companionPaths].map(
       (path) => /** @type {FileChange} */ ({ action: 'delete', slug, path }),
     ),
     // A file the references are removed from is written from the configured branch anyway

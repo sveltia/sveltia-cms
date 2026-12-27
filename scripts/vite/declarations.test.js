@@ -187,6 +187,7 @@ describe('allowFieldGroups()', () => {
   const getDeclarations = (entryFields) =>
     '\nexport type ListField = {\n    fields: FieldListItem[];\n};\n' +
     '\nexport type CollectionFile = {\n    name: string;\n    fields: FieldListItem[];\n};\n' +
+    '\nexport type CompanionFile = {\n    path: string;\n    fields: FieldListItem[];\n};\n' +
     '\nexport type EditorComponentDefinition = {\n    id: string;\n    fields: Field[];\n};\n' +
     `\nexport type EntryCollectionProps = {\n    folder?: string;\n    ${entryFields}\n};\n`;
 
@@ -194,6 +195,8 @@ describe('allowFieldGroups()', () => {
     expect(allowFieldGroups(getDeclarations('fields: FieldListItem[];'))).toBe(
       '\nexport type ListField = {\n    fields: FieldListItem[];\n};\n' +
         '\nexport type CollectionFile = {\n    name: string;\n' +
+        '    fields?: FieldListItem[] | undefined;\n};\n' +
+        '\nexport type CompanionFile = {\n    path: string;\n' +
         '    fields?: FieldListItem[] | undefined;\n};\n' +
         '\nexport type EditorComponentDefinition = {\n    id: string;\n' +
         '    fields?: Field[] | undefined;\n};\n' +

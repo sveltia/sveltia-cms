@@ -17,6 +17,10 @@
   } from '$lib/services/config/editor/migration/save';
   import { ConfigFileConflictError, getSaveErrorMessage } from '$lib/services/config/editor/save';
   import { getCollection, getCollectionLabel } from '$lib/services/contents/collection';
+  import {
+    getBaseCollectionName,
+    parseCompanionCollectionName,
+  } from '$lib/services/contents/collection/companion-names';
   import { getCollectionFile } from '$lib/services/contents/collection/files';
   import { createLatestGuard } from '$lib/services/utils/scheduling';
   import { allUnpublishedEntries } from '$lib/services/workflow';
@@ -25,6 +29,7 @@
    * @import {
    * ConfigReferenceChange,
    * ContentFieldChange,
+   * InternalEntryCollection,
    * MigrationPlan,
    * } from '$lib/types/private';
    */
@@ -88,7 +93,10 @@
   );
   const removing = $derived(selectedChanges.some(({ type }) => type === 'remove'));
   const hasUnpublishedEntries = $derived.by(() => {
-    const names = new Set(changes.map(({ collectionName }) => collectionName));
+    // Companion files are in the pull request of their entry
+    const names = new Set(
+      changes.map(({ collectionName }) => getBaseCollectionName(collectionName)),
+    );
 
     return allUnpublishedEntries.current.some(
       ({ workflow: { collectionName, companions = [] } }) =>
@@ -103,7 +111,18 @@
    */
   const getChangeLabel = ({ collectionName, fileName, isIndexFile, label, newLabel }) => {
     const collection = getCollection(collectionName);
-    const names = [collection ? getCollectionLabel(collection) : collectionName];
+    // The internal name of a companion file’s collection is never shown
+    const companion = parseCompanionCollectionName(collectionName);
+
+    const names = [
+      collection ? getCollectionLabel(collection) : getBaseCollectionName(collectionName),
+    ];
+
+    if (companion) {
+      const marker = /** @type {InternalEntryCollection | undefined} */ (collection)?._companion;
+
+      names.push(marker?.label ?? companion.companionName);
+    }
 
     if (fileName) {
       const collectionFile = collection ? getCollectionFile(collection, fileName) : undefined;

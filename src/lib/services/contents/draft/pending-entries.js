@@ -1,4 +1,5 @@
 import { getVisibleValues, isDraftFieldHidden } from '$lib/services/contents/draft/conditions';
+import { getFileDrafts } from '$lib/services/contents/draft/file-drafts';
 import { getField } from '$lib/services/contents/entry/fields';
 import { findRelationTargets } from '$lib/services/contents/fields/relation/helpers/targets';
 import { getSnapshot } from '$lib/services/utils/state.svelte';
@@ -150,6 +151,18 @@ export const getReferencedPendingEntrySet = (draft) => {
 
   return referenced;
 };
+
+/**
+ * Get the pending entries referred to by any of the files of an entry.
+ * @param {EntryDraft} draft Main draft.
+ * @returns {Set<PendingEntry>} Referenced pending entries, as they are on the drafts.
+ */
+export const getReferencedPendingEntrySetOfFiles = (draft) =>
+  new Set(
+    getFileDrafts(draft).flatMap(({ draft: fileDraft }) => [
+      ...getReferencedPendingEntrySet(fileDraft),
+    ]),
+  );
 
 /**
  * Get the existing entries edited from a Relation field that the given draft still refers to, as

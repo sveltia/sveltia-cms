@@ -1,4 +1,5 @@
 import { findEntriesByAssets } from '$lib/services/assets/references';
+import { getWorkflowFileEntries } from '$lib/services/workflow/predicates';
 
 /**
  * @import { Asset, CompanionEntry, Entry, UnpublishedEntry } from '$lib/types/private';
@@ -30,8 +31,8 @@ export const getEntryAssetVersion = (asset, entry) => {
 /**
  * Get those of the given asset paths that the given entry uses, in a media field or as a media URL
  * in a Markdown or RichText field, the way the editor resolves them to display the files. So do the
- * new entries created or edited from a Relation field of the entry, which are committed along with
- * it.
+ * companion files of an unpublished entry that its pull request holds, and the new entries created
+ * or edited from a Relation field of the entry, which are committed along with it.
  * @param {Entry} entry Entry, published or not.
  * @param {CompanionEntry[]} companions Entries of other collections committed along with it.
  * @param {string[]} paths Asset paths.
@@ -44,7 +45,13 @@ export const getUsedAssetPaths = (entry, companions, paths) => {
 
   const results = findEntriesByAssets(
     paths.map((path) => ({ asset: /** @type {Asset} */ ({ path }) })),
-    { entries: [entry, ...companions.map(({ entry: companion }) => companion)] },
+    {
+      entries: [
+        entry,
+        ...getWorkflowFileEntries(entry),
+        ...companions.map(({ entry: companion }) => companion),
+      ],
+    },
   );
 
   return new Set(paths.filter((_path, index) => results[index].length));

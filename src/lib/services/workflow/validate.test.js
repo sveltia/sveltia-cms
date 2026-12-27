@@ -12,6 +12,8 @@ import {
 
 vi.mock('$lib/services/contents/collection');
 vi.mock('$lib/services/contents/draft/create');
+// The entries here have no companion files; `companion-files.integration.test.js` covers those
+vi.mock('$lib/services/contents/draft/create/companion-files');
 vi.mock('$lib/services/contents/draft/validate');
 // The partial drafts here have no collection to read the field groups from
 vi.mock('$lib/services/contents/editor/field-groups.svelte');

@@ -431,6 +431,17 @@ describe('getSchemaInput()', () => {
     ).toEqual({ kind: 'strings' });
   });
 
+  test('leaves out companion files, which have an editor of their own', () => {
+    const items = { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] };
+
+    expect(
+      getSchemaInput(
+        { type: 'array', items: { $ref: '#/definitions/CompanionFile' } },
+        { CompanionFile: items },
+      ),
+    ).toBeUndefined();
+  });
+
   test('leaves out a list the editor doesn’t handle', () => {
     expect(
       getSchemaInput({ type: 'array', items: { type: 'number' } }, DEFINITIONS),

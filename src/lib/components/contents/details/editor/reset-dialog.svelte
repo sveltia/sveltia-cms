@@ -7,6 +7,7 @@
 <script>
   import { ConfirmationDialog } from '@sveltia/ui';
 
+  import { getFileDrafts } from '$lib/services/contents/draft/file-drafts';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { resetEntry } from '$lib/services/contents/draft/update/reset';
   import { revertChanges } from '$lib/services/contents/draft/update/revert';
@@ -48,11 +49,20 @@
       return;
     }
 
-    if (action === 'revert') {
-      revertChanges({ draft, locale });
-    } else {
-      resetEntry({ draft, locale, action: action === 'restore' ? 'restore' : 'clear' });
-    }
+    // An action on the whole entry takes every file of it
+    const drafts = locale ? [draft] : getFileDrafts(draft).map((file) => file.draft);
+
+    drafts.forEach((fileDraft) => {
+      if (action === 'revert') {
+        revertChanges({ draft: fileDraft, locale });
+      } else {
+        resetEntry({
+          draft: fileDraft,
+          locale,
+          action: action === 'restore' ? 'restore' : 'clear',
+        });
+      }
+    });
   }}
   onClose={() => {
     onClose?.();

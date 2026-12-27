@@ -1,25 +1,15 @@
 <script>
   import { _ } from '@sveltia/i18n';
-  import {
-    Alert,
-    Button,
-    EmptyState,
-    Group,
-    Icon,
-    ResizableHandle,
-    ResizablePane,
-    ResizablePaneGroup,
-    Spacer,
-    Toast,
-  } from '@sveltia/ui';
+  import { Alert, Button, EmptyState, Toast } from '@sveltia/ui';
   import { sleep } from '@sveltia/utils/misc';
   import { onMount, tick, untrack } from 'svelte';
 
   import AppFrame from '$lib/components/common/app-frame.svelte';
   import PaneInfobar from '$lib/components/common/pane-infobar.svelte';
+  import ErrorTabs from '$lib/components/contents/details/error-tabs.svelte';
   import ExistingDraftInfobar from '$lib/components/contents/details/existing-draft-infobar.svelte';
-  import PaneBody from '$lib/components/contents/details/pane-body.svelte';
-  import PaneHeader from '$lib/components/contents/details/pane-header.svelte';
+  import FileDraftProvider from '$lib/components/contents/details/file-draft-provider.svelte';
+  import PaneGroup from '$lib/components/contents/details/pane-group.svelte';
   import PendingEditInfobar from '$lib/components/contents/details/pending-edit-infobar.svelte';
   import RemoteChangeInfobar from '$lib/components/contents/details/remote-change-infobar.svelte';
   import ReviewInfobar from '$lib/components/contents/details/review-infobar.svelte';
@@ -35,12 +25,18 @@
     isDraftConfigReadonly,
     isDraftLockedByOthers,
   } from '$lib/services/config/readonly';
-  import { selectedCollection } from '$lib/services/contents/collection';
+  import { getCollectionLabel, selectedCollection } from '$lib/services/contents/collection';
   import { collectionState } from '$lib/services/contents/collection/view';
   import { resetBackupToastState, scheduleBackup } from '$lib/services/contents/draft/backup';
   import { getValueMapVersion } from '$lib/services/contents/draft/create/versioned-map.svelte';
   import { initEntryDraftEditor } from '$lib/services/contents/draft/editor.svelte';
+  import {
+    getActiveFileDraft,
+    getFileDrafts,
+    MAIN_FILE,
+  } from '$lib/services/contents/draft/file-drafts';
   import { setEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
+  import { hasInvalidFields } from '$lib/services/contents/draft/validate/reveal';
   import {
     editorFirstPane,
     editorSecondPane,
@@ -48,24 +44,15 @@
     showDuplicateToast,
   } from '$lib/services/contents/editor';
   import { revealEditorField } from '$lib/services/contents/editor/fields';
-  import {
-    getDefaultPanes,
-    getPaneLabel,
-    getPanesEditingLocale,
-    getPaneSizes,
-    getPaneSplit,
-    getPaneStateKey,
-    getRestoredPanes,
-    savePaneSplit,
-    savePaneState,
-  } from '$lib/services/contents/editor/panes';
+  import { createFilePanes } from '$lib/services/contents/editor/file-panes.svelte';
+  import { getPaneStateKey } from '$lib/services/contents/editor/panes';
   import {
     afterPendingFieldUpdates,
     awaitPendingFieldUpdates,
   } from '$lib/services/contents/editor/pending';
   import { getCollectionPath } from '$lib/services/contents/editor/route';
   import { entryEditorSettings } from '$lib/services/contents/editor/settings';
-  import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
+  import { createVisitedTabs } from '$lib/services/contents/editor/visited-tabs';
   import { env } from '$lib/services/user/env.svelte';
   import { prefs } from '$lib/services/user/prefs.svelte';
   import { createLatestGuard } from '$lib/services/utils/scheduling';
@@ -75,7 +62,12 @@
 
   /**
    * @import { EntryDraftState } from '$lib/services/contents/draft/state.svelte';
-   * @import { EntryDraft, EntryEditorPane, InternalLocaleCode } from '$lib/types/private';
+   * @import {
+   * CompanionFileDraft,
+   * EntryDraft,
+   * InternalCollection,
+   * InternalLocaleCode,
+   * } from '$lib/types/private';
    * @import { FieldKeyPath } from '$lib/types/public';
    */
 
@@ -94,34 +86,27 @@
   // svelte-ignore state_referenced_locally
   setEntryDraftContext(entryDraft);
 
-  let restoring = false;
-  let switching = false;
+  const panes = createFilePanes({
+    // eslint-disable-next-line jsdoc/require-jsdoc
+    getDraft: () => entryDraft.current,
+    // eslint-disable-next-line jsdoc/require-jsdoc
+    getEditorLocale: () => editorLocale,
+  });
   /**
    * Guard for field highlight requests, so a request still looking for its field can tell whether a
    * newer one has come in.
    */
   const highlightRequestGuard = createLatestGuard();
-  /**
-   * Width of the first pane in pixels, used to place the pane swap button over the gutter between
-   * the panes. The button sits next to the resize handle rather than inside it: the handle is a
-   * focusable `separator`, and a button nested in it is an interactive control inside another one.
-   * @type {number}
-   */
-  let firstPaneWidth = $state(0);
+  // Unique to the component, to label the panels of the files by their tabs
+  const uid = $props.id();
 
   let hidden = $state(true);
   /** @type {HTMLElement | undefined} */
   let wrapper = $state();
-  /** @type {HTMLElement | undefined} */
-  let firstPaneContentArea = $state();
-  /** @type {HTMLElement | undefined} */
-  let secondPaneContentArea = $state();
-
   const notFound = $derived(entryDraft.current === undefined);
   const {
     isNew = true,
     canPreview = true,
-    canShowSecondPane = true,
     collection,
     collectionName,
     collectionFile,
@@ -131,12 +116,41 @@
   const { showPreview, showSecondPane: secondPaneShown = true } = $derived(
     entryEditorSettings.current ?? {},
   );
-  // The user’s choice only applies where the `editor.second_pane` option allows the second pane
-  const showSecondPane = $derived(canShowSecondPane && secondPaneShown);
-  const { i18nEnabled, allLocales, defaultLocale } = $derived(
-    getDraftI18nConfig(entryDraft.current),
+  // The files of the entry, when the collection has companion files
+  const companionFiles = $derived(entryDraft.current?.companionFiles);
+  const activeName = $derived(
+    companionFiles ? /** @type {string} */ (entryDraft.current?.activeFile) : MAIN_FILE,
   );
-  const paneStateKey = $derived(getPaneStateKey({ collection, collectionFile }));
+  // The draft the panes show, which is that of a companion file when its tab is selected
+  const activeDraft = $derived(getActiveFileDraft(entryDraft.current));
+  const mainPaneStateKey = $derived(getPaneStateKey({ collection, collectionFile }));
+  const visit = createVisitedTabs();
+  // A file is rendered once its tab is selected, then only hidden while another one is
+  const shownFiles = $derived.by(() => {
+    // Only read while the draft of an entry with companion files is there
+    const draft = /** @type {EntryDraft} */ (entryDraft.current);
+    const visitedNames = visit(activeName, draft.id);
+
+    return getFileDrafts(draft).filter(({ name }) => visitedNames.has(name));
+  });
+  // Only read while the draft of an entry with companion files is there
+  const fileTabs = $derived([
+    {
+      name: MAIN_FILE,
+      label: getCollectionLabel(/** @type {InternalCollection} */ (collection), {
+        useSingular: true,
+      }),
+    },
+    .../** @type {CompanionFileDraft[]} */ (
+      /** @type {EntryDraft} */ (entryDraft.current).companionFiles
+    ),
+  ]);
+  // Only read while the draft of an entry with companion files is there
+  const invalidFileNames = $derived(
+    getFileDrafts(/** @type {EntryDraft} */ (entryDraft.current))
+      .filter(({ draft }) => Object.values(draft.validities).some(hasInvalidFields))
+      .map(({ name }) => name),
+  );
   const {
     readonly: collectionReadonly,
     canCreate,
@@ -169,103 +183,16 @@
   // Only someone who can edit the entry takes its lock, or they would keep those who can from
   // editing it. A viewer, or anyone else who can’t, only sees whether someone else is editing it
   const holdsLock = $derived(!readonly && !isLockedForkEntry(entryDraft.current?.originalEntry));
-  const [firstPaneSize, secondPaneSize, minPaneSize] = $derived(
-    getPaneSizes({
-      firstPane: editorFirstPane.current,
-      secondPane: editorSecondPane.current,
-      split: getPaneSplit(paneStateKey),
-    }),
-  );
-
   /**
-   * Restore the pane state from IndexedDB.
-   * @returns {Promise<boolean>} Whether the panes are restored.
+   * Show another file of the entry, once what was just typed has reached the draft.
+   * @param {string} name File name.
    */
-  const restorePanes = async () => {
-    // Guard against re-entrance while the panes are being applied, which the `await`s below leave
-    // room for
-    /* v8 ignore next 3 */
-    if (restoring) {
-      return false;
-    }
-
-    const panes = getRestoredPanes({
-      /* v8 ignore next -- there’s no key without a collection, and then no draft to restore for */
-      savedPanes: entryEditorSettings.current?.paneStates?.[paneStateKey ?? ''],
-      editorLocale,
-      allLocales,
-      defaultLocale,
-      canPreview,
-      showPreview,
-      showSecondPane,
-    });
-
-    if (!panes) {
-      return false;
-    }
-
-    restoring = true;
-    await tick();
-    [editorFirstPane.current, editorSecondPane.current] = panes;
-
-    if (env.isSmallScreen || env.isMediumScreen) {
-      editorSecondPane.current = null;
-    }
-
-    await tick();
-    restoring = false;
-
-    return true;
-  };
-
-  /**
-   * Hide the preview pane if it’s disabled by the user or the collection/file.
-   */
-  const switchPanes = async () => {
-    if (!entryDraft.current || switching) {
-      return;
-    }
-
-    switching = true;
-
-    if (!(await restorePanes())) {
-      [editorFirstPane.current, editorSecondPane.current] = getDefaultPanes({
-        editorLocale,
-        currentLocale: editorFirstPane.current?.locale,
-        defaultLocale,
-        allLocales,
-        i18nEnabled,
-        canPreview,
-        showPreview,
-        showSecondPane,
-        singlePane: env.isSmallScreen || env.isMediumScreen,
-      });
-    }
-
-    switching = false;
-  };
-
-  /**
-   * Save the pane state to IndexedDB.
-   */
-  const savePanes = () => {
-    const firstPane = editorFirstPane.current;
-    const secondPane = editorSecondPane.current;
-
-    if (collection && !restoring && firstPane && secondPane && paneStateKey) {
-      savePaneState(paneStateKey, [firstPane, secondPane]);
-    }
-  };
-
-  /**
-   * Swap the panes.
-   */
-  const swapPanes = () => {
+  const selectFile = (name) => {
     afterPendingFieldUpdates(() => {
-      [editorFirstPane.current, editorSecondPane.current] = [
-        editorSecondPane.current,
-        editorFirstPane.current,
-      ];
+      /* v8 ignore next -- the tabs are only shown while the draft is there */
+      if (entryDraft.current) {
+        entryDraft.current.activeFile = name;
+      }
     });
   };
 
@@ -274,9 +201,16 @@
    * @param {Event} event DOM event.
    */
   const markInteracted = (event) => {
-    if (event.isTrusted && entryDraft.current && !entryDraft.current.interacted) {
-      entryDraft.current.interacted = true;
+    if (!event.isTrusted || !entryDraft.current) {
+      return;
     }
+
+    // The file shown is marked as well, so a companion file not there yet is created once edited
+    [entryDraft.current, activeDraft].forEach((draft) => {
+      if (draft && !draft.interacted) {
+        draft.interacted = true;
+      }
+    });
   };
 
   /**
@@ -287,18 +221,10 @@
     // The panes are about to change, so let what was just typed reach the draft first
     await awaitPendingFieldUpdates();
 
-    const panes = getPanesEditingLocale({
-      firstPane: editorFirstPane.current,
-      secondPane: editorSecondPane.current,
-      locale,
-    });
-
     // Already visible in an edit pane
-    if (!panes) {
+    if (!panes.editLocale(activeName, locale)) {
       return;
     }
-
-    [editorFirstPane.current, editorSecondPane.current] = panes;
 
     // Wait for the DOM to update after the pane switch
     await sleep(100);
@@ -310,13 +236,27 @@
    * @param {object} args Arguments.
    * @param {InternalLocaleCode} args.locale Locale code.
    * @param {FieldKeyPath} args.keyPath Key path of the field.
+   * @param {string} [args.file] Name of the companion file the field is in. The main file by
+   * default.
    */
-  const revealRequestedField = async ({ locale, keyPath }) => {
+  const revealRequestedField = async ({ locale, keyPath, file = MAIN_FILE }) => {
     const isLatest = highlightRequestGuard.next();
+
+    if (entryDraft.current?.companionFiles) {
+      await awaitPendingFieldUpdates();
+      entryDraft.current.activeFile = file;
+      await tick();
+
+      // Restoring saved panes can take longer than it takes to show the file
+      /* v8 ignore next 3 */
+      if (!panes.getStores(activeName).first.current) {
+        await panes.setUp(activeName);
+      }
+    }
 
     await ensureEditPaneVisible(locale);
 
-    const draft = entryDraft.current;
+    const draft = getActiveFileDraft(entryDraft.current);
 
     // The draft may have gone away while the pane was switched
     /* v8 ignore next 3 */
@@ -340,10 +280,10 @@
    */
   const revealRequestedFieldIfNeeded = async () => {
     const { state } = window.history;
-    const { locale, keyPath } = state?.highlight ?? {};
+    const { locale, keyPath, file } = state?.highlight ?? {};
 
     if (typeof locale === 'string' && typeof keyPath === 'string' && locale && keyPath) {
-      await revealRequestedField({ locale, keyPath });
+      await revealRequestedField({ locale, keyPath, file });
       window.history.replaceState({ ...state, highlight: null }, '');
     }
   };
@@ -400,17 +340,19 @@
     const draft = entryDraft.current;
 
     if (draft) {
-      // Depend on everything that goes into a backup
-      Object.values(draft.currentValues).forEach(getValueMapVersion);
-      void $state.snapshot(draft.currentLocales);
+      // Depend on everything that goes into a backup, in every file of the entry
+      getFileDrafts(draft).forEach(({ draft: fileDraft }) => {
+        Object.values(fileDraft.currentValues).forEach(getValueMapVersion);
+        void $state.snapshot(fileDraft.currentLocales);
+        // The files map holds `File` objects, which can’t be snapshotted; a file can be replaced
+        Object.values(fileDraft.files).forEach(({ file }) => void file);
+        void fileDraft.interacted;
+      });
       void $state.snapshot(draft.currentSlugs);
       void draft.currentPath;
       void draft.pathPicked;
-      // The files map holds `File` objects, which can’t be snapshotted; a file can be replaced
-      Object.values(draft.files).forEach(({ file }) => void file);
       // A pending entry opened again and changed takes the place of its earlier version
       draft.pendingEntries.forEach((pendingEntry) => void pendingEntry);
-      void draft.interacted;
     }
 
     // Back up the draft automatically whenever it changes, or drop a pending backup once it’s gone
@@ -434,7 +376,7 @@
   });
 
   $effect(() => {
-    if (paneStateKey) {
+    if (mainPaneStateKey) {
       // Reset the editor panes
       editorFirstPane.current = null;
       editorSecondPane.current = null;
@@ -445,22 +387,39 @@
   // the collection
   watch(
     () => [
-      paneStateKey,
+      mainPaneStateKey,
       collection,
-      showSecondPane,
+      secondPaneShown,
+      entryDraft.current?.canShowSecondPane,
       showPreview,
       canPreview,
       env.isSmallScreen,
       env.isMediumScreen,
     ],
     () => {
-      switchPanes();
+      // The panes of the companion files that have been set up are done again as well
+      panes.setUp(MAIN_FILE);
+      Object.entries(panes.companionStores)
+        .filter(([, { first }]) => first.current)
+        .forEach(([name]) => panes.setUp(name));
+    },
+  );
+
+  // The panes of a companion file are set up once it’s shown
+  watch(
+    () => [activeName, panes.companionStores],
+    () => {
+      if (activeName && !panes.getStores(activeName).first.current) {
+        panes.setUp(activeName);
+      }
     },
   );
 
   $effect(() => {
-    void [editorFirstPane.current, editorSecondPane.current];
-    savePanes();
+    const { first, second } = panes.getStores(activeName);
+
+    void [first.current, second.current];
+    panes.save(activeName);
   });
 
   $effect(() => {
@@ -471,7 +430,12 @@
         // closed; the page shows the backup toast then
         if (hidden) {
           hidden = false;
-          await switchPanes();
+          await panes.setUp(MAIN_FILE);
+
+          if (activeName) {
+            await panes.setUp(activeName);
+          }
+
           await focusOverlay(() => wrapper);
           await revealRequestedFieldIfNeeded();
           resetBackupToastState();
@@ -480,39 +444,6 @@
     }
   });
 </script>
-
-{#snippet pane(
-  /** @type {'first' | 'second'} */ position,
-  /** @type {EntryEditorPane} */ { locale, mode },
-)}
-  {const thisPane = $derived(position === 'first' ? editorFirstPane : editorSecondPane)}
-  {const thatPane = $derived(position === 'first' ? editorSecondPane : editorFirstPane)}
-  <div class="pane-wrapper">
-    <Group
-      class="pane"
-      ariaLabel={getPaneLabel({ locale, mode })}
-      data-locale={locale}
-      data-mode={mode}
-    >
-      <PaneHeader id={`${position}-pane-header`} {thisPane} {thatPane} />
-      {#if position === 'first'}
-        <PaneBody
-          id="first-pane-body"
-          {thisPane}
-          bind:thisPaneContentArea={firstPaneContentArea}
-          thatPaneContentArea={secondPaneContentArea}
-        />
-      {:else}
-        <PaneBody
-          id="second-pane-body"
-          {thisPane}
-          bind:thisPaneContentArea={secondPaneContentArea}
-          thatPaneContentArea={firstPaneContentArea}
-        />
-      {/if}
-    </Group>
-  </div>
-{/snippet}
 
 <div
   role="group"
@@ -584,44 +515,49 @@
       <ReviewInfobar />
       <div role="none" class="body" onpointerdown={markInteracted} onkeydown={markInteracted}>
         {#key `${collectionName}|${fileName}|${isIndexFile}`}
-          <div role="none" class="content-area">
-            {#if editorFirstPane.current && editorSecondPane.current}
-              <ResizablePaneGroup
-                onResize={({ sizes }) => {
-                  /* v8 ignore next -- there’s no key without a collection, and then no draft */
-                  if (paneStateKey) {
-                    savePaneSplit(paneStateKey, sizes[0]);
-                  }
-                }}
-              >
-                <ResizablePane defaultSize={firstPaneSize} minSize={minPaneSize}>
-                  <div role="none" class="pane-measure" bind:clientWidth={firstPaneWidth}>
-                    {@render pane('first', editorFirstPane.current)}
-                  </div>
-                </ResizablePane>
-                <ResizableHandle ariaLabel={getPaneLabel(editorFirstPane.current)} />
-                <ResizablePane defaultSize={secondPaneSize} minSize={minPaneSize}>
-                  {@render pane('second', editorSecondPane.current)}
-                </ResizablePane>
-              </ResizablePaneGroup>
-              <Button
-                class="swap-button"
-                iconic
-                size="small"
-                variant="tertiary"
-                tooltip={_('swap_panes')}
-                aria-label={_('swap_panes')}
-                style="--gutter-position: {firstPaneWidth}px"
-                onclick={swapPanes}
-              >
-                <Icon name="swap_horiz" />
-              </Button>
-            {:else if editorFirstPane.current}
-              {@render pane('first', editorFirstPane.current)}
-            {:else if editorSecondPane.current}
-              {@render pane('second', editorSecondPane.current)}
+          <div role="none" class={['content-area', companionFiles && 'has-file-tabs']}>
+            {#if companionFiles}
+              <ErrorTabs
+                tabs={fileTabs}
+                selectedName={activeName}
+                invalidNames={invalidFileNames}
+                ariaLabel={_('entry_files')}
+                idPrefix="file-tab-{uid}"
+                onSelect={selectFile}
+              />
+              {#each shownFiles as { name, draft } (name)}
+                <div
+                  role="tabpanel"
+                  class="file-panel"
+                  aria-labelledby="file-tab-{uid}-{name}"
+                  data-file-panel
+                  hidden={name !== activeName}
+                >
+                  {#if name}
+                    {const stores = $derived(panes.getStores(name))}
+                    <FileDraftProvider {draft}>
+                      <PaneGroup
+                        firstPane={stores.first}
+                        secondPane={stores.second}
+                        paneStateKey={getPaneStateKey(draft)}
+                        idSuffix="-{name}"
+                      />
+                    </FileDraftProvider>
+                  {:else}
+                    <PaneGroup
+                      firstPane={editorFirstPane}
+                      secondPane={editorSecondPane}
+                      paneStateKey={mainPaneStateKey}
+                    />
+                  {/if}
+                </div>
+              {/each}
             {:else}
-              <Spacer flex />
+              <PaneGroup
+                firstPane={editorFirstPane}
+                secondPane={editorSecondPane}
+                paneStateKey={mainPaneStateKey}
+              />
             {/if}
           </div>
           <!-- The sidebar doesn’t fit on a small screen, so its panels open in a bottom sheet -->
@@ -652,20 +588,6 @@
     background-color: var(--sui-color-background-secondary);
   }
 
-  .pane-wrapper {
-    display: contents;
-
-    :global {
-      & > .pane {
-        flex: auto;
-        height: 100%;
-        overflow: hidden;
-        display: flex;
-        flex-direction: column;
-      }
-    }
-  }
-
   .body {
     flex: auto;
     display: flex;
@@ -681,6 +603,25 @@
     &:not(:only-child) {
       border-inline-end: var(--area-border); /* sidebar is present */
       border-start-end-radius: 16px;
+    }
+
+    &.has-file-tabs {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    /* Where the swap button of the panes of a file is placed */
+    .file-panel {
+      position: relative;
+      flex: auto;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+
+      &[hidden] {
+        display: none;
+      }
     }
 
     :global {
@@ -715,11 +656,5 @@
         }
       }
     }
-  }
-
-  .pane-measure {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
   }
 </style>

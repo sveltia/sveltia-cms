@@ -21,6 +21,8 @@ import {
   getSingletonCollection,
   getValidCollections,
 } from '$lib/services/contents/collection';
+import { getBaseCollectionName } from '$lib/services/contents/collection/companion-names';
+import { getCollectionCompanions } from '$lib/services/contents/collection/companions';
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
 import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
 import { saveEntryUpdates } from '$lib/services/contents/collection/entries/save';
@@ -91,13 +93,22 @@ export const canResaveContent = () =>
  * @returns {ResaveTarget[]} Targets.
  */
 export const getResaveTargets = ({ onReadonly, shared = false } = {}) => {
+  const entryCollectionNames = getValidCollections({ type: 'entry' }).flatMap(({ name }) => [
+    /** @type {string} */ (name),
+    // The companion files of a collection are re-saved along with its entries
+    ...getCollectionCompanions(/** @type {string} */ (name)).map(
+      ({ collectionName }) => collectionName,
+    ),
+  ]);
+
   const collections = /** @type {InternalCollection[]} */ (
     [
       // The more specific collections come first
       getSingletonCollection(),
-      ...[...getValidCollections({ type: 'file' }), ...getValidCollections({ type: 'entry' })].map(
-        ({ name }) => getCollection(/** @type {string} */ (name)),
+      ...getValidCollections({ type: 'file' }).map(({ name }) =>
+        getCollection(/** @type {string} */ (name)),
       ),
+      ...entryCollectionNames.map((name) => getCollection(name)),
     ].filter(Boolean)
   );
 
@@ -354,7 +365,8 @@ export const planResave = async () => {
       return;
     }
 
-    const { name } = target.collection;
+    // The files of a companion are counted as those of its parent collection
+    const name = getBaseCollectionName(target.collection.name);
 
     getOrCreate(collections, name, () => ({
       name,

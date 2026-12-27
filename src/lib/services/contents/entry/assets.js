@@ -13,6 +13,11 @@ import { isRelativePath } from '$lib/services/assets/relative-path';
 import { allAssets } from '$lib/services/assets/state';
 import { allEntries } from '$lib/services/contents';
 import { getCollection } from '$lib/services/contents/collection';
+import { getBaseCollectionName } from '$lib/services/contents/collection/companion-names';
+import {
+  getCompanionFileEntries,
+  getExistingCompanionFileEntries,
+} from '$lib/services/contents/collection/companions';
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
 import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
 import { isArrayFileCollection } from '$lib/services/contents/collection/predicates';
@@ -326,57 +331,113 @@ const getOwnedEntryFolderPaths = (collection, entry) =>
   mapEntryFolderPaths(entry, (path) => getOwnedEntryFolderPath(collection, path));
 
 /**
- * Get a list of assets associated with the given entry.
+ * A file of an entry, with the collection it belongs to: the main file, or a companion file.
+ * @typedef {object} EntryFile
+ * @property {Entry} entry Entry.
+ * @property {string} collectionName Collection name.
+ * @property {InternalCollection} collection Collection.
+ */
+
+/**
+ * Get the files of an entry: the main one, and the companion files that exist.
+ * @param {Entry} entry Main entry.
+ * @param {string} collectionName Collection name.
+ * @returns {EntryFile[]} Files.
+ */
+const getEntryFiles = (entry, collectionName) =>
+  [
+    { entry, collectionName },
+    ...getCompanionFileEntries(collectionName, entry).flatMap(
+      ({ entry: companionEntry, collectionName: companionCollectionName }) =>
+        companionEntry ? [{ entry: companionEntry, collectionName: companionCollectionName }] : [],
+    ),
+  ].map((file) => ({
+    ...file,
+    // Both the main collection and the companion ones are known to exist
+    collection: /** @type {InternalCollection} */ (getCollection(file.collectionName)),
+  }));
+
+/**
+ * Get the assets referred to by the fields of a file of an entry.
+ * @param {object} args Arguments.
+ * @param {EntryFile} args.file File.
+ * @param {string} [args.fileName] Collection file name. File/singleton collection only.
+ * @param {boolean} args.relative Whether to only collect assets stored at a relative path.
+ * @returns {Asset[]} Assets.
+ */
+const getReferencedAssets = ({
+  file: { entry, collectionName, collection },
+  fileName,
+  relative,
+}) => {
+  const isIndexFile = isCollectionIndexFile(collection, entry);
+
+  return /** @type {Asset[]} */ (
+    Object.entries(entry.locales)
+      .flatMap(([locale, { content }]) =>
+        Object.entries(content ?? {}).map(([keyPath, value]) => {
+          if (typeof value === 'string' && (relative ? isRelativePath(value) : true)) {
+            const widget =
+              getField({ collectionName, fileName, keyPath, isIndexFile })?.widget ?? 'string';
+
+            if (!MEDIA_FIELD_TYPES.includes(widget)) {
+              return undefined;
+            }
+
+            const asset = getAssetByPath({ value, entry, collectionName, fileName, locale });
+
+            if (
+              asset &&
+              getAssetFoldersByPath(asset.path).some(
+                (f) =>
+                  // A companion file has the folders of its parent collection
+                  (f.collectionName === collectionName ||
+                    f.collectionName === getBaseCollectionName(collectionName)) &&
+                  f.fileName === fileName &&
+                  (relative ? f.entryRelative : true),
+              )
+            ) {
+              return asset;
+            }
+          }
+
+          return undefined;
+        }),
+      )
+      .filter(Boolean)
+  );
+};
+
+/**
+ * Get a list of assets associated with the given entry, including those only referred to by its
+ * companion files, or only stored next to them.
  * @param {object} args Arguments.
  * @param {Entry} args.entry Entry.
  * @param {string} args.collectionName Name of a collection that the entry belongs to.
  * @param {string} [args.fileName] Collection file name. File/singleton collection only.
  * @param {boolean} [args.relative] Whether to only collect assets stored at a relative path.
+ * @param {boolean} [args.mainFileOnly] Whether to leave the companion files out.
  * @returns {Asset[]} Assets.
  */
-export const getAssociatedAssets = ({ entry, collectionName, fileName, relative = false }) => {
-  const { locales } = entry;
+export const getAssociatedAssets = ({
+  entry,
+  collectionName,
+  fileName,
+  relative = false,
+  mainFileOnly = false,
+}) => {
   const collection = getCollection(collectionName);
 
   if (!collection) {
     return [];
   }
 
-  const isIndexFile = isCollectionIndexFile(collection, entry);
+  const files = mainFileOnly
+    ? [{ entry, collectionName, collection }]
+    : getEntryFiles(entry, collectionName);
 
   const assets = /** @type {Asset[]} */ (
-    unique(
-      Object.entries(locales)
-        .flatMap(([locale, { content }]) =>
-          Object.entries(content ?? {}).map(([keyPath, value]) => {
-            if (typeof value === 'string' && (relative ? isRelativePath(value) : true)) {
-              const widget =
-                getField({ collectionName, fileName, keyPath, isIndexFile })?.widget ?? 'string';
-
-              if (!MEDIA_FIELD_TYPES.includes(widget)) {
-                return undefined;
-              }
-
-              const asset = getAssetByPath({ value, entry, collectionName, fileName, locale });
-
-              if (
-                asset &&
-                getAssetFoldersByPath(asset.path).some(
-                  (f) =>
-                    f.collectionName === collectionName &&
-                    f.fileName === fileName &&
-                    (relative ? f.entryRelative : true),
-                )
-              ) {
-                return asset;
-              }
-            }
-
-            return undefined;
-          }),
-        )
-        .filter(Boolean),
-    )
+    unique(files.flatMap((file) => getReferencedAssets({ file, fileName, relative })))
   );
 
   // Add orphaned/unused entry-relative assets
@@ -385,7 +446,10 @@ export const getAssociatedAssets = ({ entry, collectionName, fileName, relative 
     // folder of its own, so the entry’s assets are spread across all of them. Only a folder the
     // entry occupies by itself counts: when entries are files sharing a folder, the other files in
     // it can belong to any of them, so none of those is this entry’s to move or delete
-    const entryFolderPaths = new Set(getOwnedEntryFolderPaths(collection, entry));
+    const entryFolderPaths = new Set(
+      files.flatMap((file) => getOwnedEntryFolderPaths(file.collection, file.entry)),
+    );
+
     const existingPaths = new Set(assets.map(({ path }) => path));
     const entryIdsByFolder = getEntryIdsByFolder(collectionName);
 
@@ -449,17 +513,19 @@ const getEntryRelativeAssetVersions = ({ entry, collectionName, fileName }) =>
 /**
  * Collect the assets stored outside the folders their entry occupies by itself, which another
  * entry may refer to.
- * @param {InternalCollection} collection Collection the entries belong to.
+ * @param {string} collectionName Name of the collection the entries belong to.
  * @param {Entry[]} entries Entries.
  * @param {Asset[][]} assetLists Assets of each entry, in the order of the entries.
  * @returns {Asset[]} Assets, deduplicated by path.
  */
-const collectSharedAssets = (collection, entries, assetLists) => {
+const collectSharedAssets = (collectionName, entries, assetLists) => {
   /** @type {Map<string, Asset>} */
   const sharedAssets = new Map();
 
   entries.forEach((entry, index) => {
-    const folderPaths = getOwnedEntryFolderPaths(collection, entry);
+    const folderPaths = getEntryFiles(entry, collectionName).flatMap((file) =>
+      getOwnedEntryFolderPaths(file.collection, file.entry),
+    );
 
     assetLists[index].forEach((asset) => {
       if (!folderPaths.some((folderPath) => asset.path.startsWith(`${folderPath}/`))) {
@@ -528,7 +594,7 @@ export const getEntriesRelativeAssets = ({ entries, collectionName, fileName }) 
     getEntryRelativeAssetVersions({ entry, collectionName, fileName }),
   );
 
-  const sharedAssets = collectSharedAssets(collection, entries, assetLists);
+  const sharedAssets = collectSharedAssets(collectionName, entries, assetLists);
 
   if (!sharedAssets.length) {
     return assetLists;
@@ -536,11 +602,17 @@ export const getEntriesRelativeAssets = ({ entries, collectionName, fileName }) 
 
   const referringIds = getReferringEntryIds(sharedAssets, collectionName);
 
-  return assetLists.map((list, index) =>
-    list.filter((asset) =>
-      (referringIds.get(asset.path) ?? []).every((id) => id === entries[index].id),
-    ),
-  );
+  return assetLists.map((list, index) => {
+    // The entry’s own companion files don’t count as other entries
+    const ownIds = new Set([
+      entries[index].id,
+      ...getExistingCompanionFileEntries(collectionName, [entries[index]]).map(({ id }) => id),
+    ]);
+
+    return list.filter((asset) =>
+      (referringIds.get(asset.path) ?? []).every((id) => ownIds.has(id)),
+    );
+  });
 };
 
 /**

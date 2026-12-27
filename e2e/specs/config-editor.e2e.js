@@ -230,6 +230,47 @@ test.describe('test backend', () => {
     );
   });
 
+  test('adds a companion file to a collection', async ({ cms, page }) => {
+    await cms.start({ [CONFIG_PATH]: configText });
+    await openConfigSection(page);
+
+    await page.getByRole('tab', { name: 'Collections' }).click();
+    await page.getByRole('option', { name: 'Posts' }).click();
+    await page.getByRole('tab', { name: 'Companion Files' }).click();
+    await page.getByRole('button', { name: 'Add Companion File' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Add Companion File' });
+
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('details');
+    await dialog.getByRole('textbox', { name: 'Label' }).fill('Details');
+    await dialog.getByRole('textbox', { name: 'File Path' }).fill('{{slug}}/details');
+    await dialog.getByRole('button', { name: 'Add' }).click();
+    await expect(dialog).toBeHidden();
+    // It starts with one field
+    await expect(
+      page.getByRole('tree', { name: 'Fields' }).getByRole('treeitem', { name: /Title/ }),
+    ).toBeVisible();
+
+    const reloaded = page.waitForEvent('load');
+
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await reloaded;
+
+    const text = (await cms.readRepo())[CONFIG_PATH];
+    const [posts] = parse(text).collections;
+
+    expect(posts.companion_files).toEqual([
+      {
+        name: 'details',
+        label: 'Details',
+        path: '{{slug}}/details',
+        fields: [{ name: 'title', label: 'Title', widget: 'string' }],
+      },
+    ]);
+    expect(posts.fields).toEqual(BASE_CONFIG.collections[0].fields);
+    expect(text).not.toContain('posts>');
+  });
+
   test('edits the fields of a collection', async ({ cms, page }) => {
     await cms.start({ [CONFIG_PATH]: configText });
     await openConfigSection(page);

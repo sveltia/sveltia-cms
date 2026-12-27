@@ -1,3 +1,5 @@
+import { getFilesToValidate } from '$lib/services/contents/draft/entry-modified';
+import { getFileDrafts } from '$lib/services/contents/draft/file-drafts';
 import { validateEntry } from '$lib/services/contents/draft/validate';
 import { awaitCustomFieldValidations } from '$lib/services/contents/draft/validate/custom-fields';
 import { ENTRY_KEY } from '$lib/services/contents/draft/validate/validity';
@@ -25,13 +27,45 @@ import { awaitPendingFieldUpdates } from '$lib/services/contents/editor/pending'
  * @returns {Promise<boolean>} Whether the entry draft is valid.
  */
 export const revealInvalidFields = async ({ draft, enforceRequired = true }) => {
-  if (await validateEntry({ draft, enforceRequired })) {
+  /** @type {{ name: string, draft: EntryDraft }[]} */
+  const invalidFiles = [];
+  const names = new Set(getFilesToValidate(draft).map(({ name }) => name));
+
+  // eslint-disable-next-line no-restricted-syntax
+  for (const file of getFileDrafts(draft)) {
+    const { name, draft: fileDraft } = file;
+
+    // A file that doesn’t exist yet and hasn’t been edited isn’t going to be created, so it’s left
+    // alone until the user edits it
+    if (!names.has(name)) {
+      fileDraft.validities = Object.fromEntries(
+        Object.keys(fileDraft.validities).map((locale) => [locale, {}]),
+      );
+      fileDraft.validationMessages = Object.fromEntries(
+        Object.keys(fileDraft.validationMessages).map((locale) => [locale, {}]),
+      );
+    } else if (
+      // eslint-disable-next-line no-await-in-loop
+      !(await validateEntry({ draft: fileDraft, enforceRequired }))
+    ) {
+      invalidFiles.push(file);
+    }
+  }
+
+  if (!invalidFiles.length) {
     return true;
   }
 
-  expandInvalidFields({ draft });
-  revealInvalidFieldGroup(draft);
-  revealInvalidNestedFieldGroups(draft);
+  invalidFiles.forEach(({ draft: fileDraft }) => {
+    expandInvalidFields({ draft: fileDraft });
+    revealInvalidFieldGroup(fileDraft);
+    revealInvalidNestedFieldGroups(fileDraft);
+  });
+
+  // Show a file with an error, unless the one shown has one already
+  if (draft.companionFiles && !invalidFiles.some(({ name }) => name === draft.activeFile)) {
+    draft.activeFile = invalidFiles[0].name;
+  }
 
   return false;
 };
@@ -98,3 +132,14 @@ export const countInvalidFields = (validities) =>
   Object.values(validities).flatMap((validityMap) =>
     Object.entries(validityMap).filter(([keyPath, { valid }]) => !valid && keyPath !== ENTRY_KEY),
   ).length;
+
+/**
+ * Count the invalid fields of every file of an entry.
+ * @param {EntryDraft} draft Main draft.
+ * @returns {number} Number of invalid fields.
+ */
+export const countEntryInvalidFields = (draft) =>
+  getFileDrafts(draft).reduce(
+    (total, { draft: fileDraft }) => total + countInvalidFields(fileDraft.validities),
+    0,
+  );

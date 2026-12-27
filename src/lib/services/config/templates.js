@@ -170,6 +170,20 @@ const normalizeCollectionFileTemplates = (file) => {
 };
 
 /**
+ * Normalize the template tags in the options of a companion file, in place.
+ * @param {any} file Companion file.
+ */
+const normalizeCompanionFileTemplates = (file) => {
+  if (!isObject(file)) {
+    return;
+  }
+
+  normalizeOptions(file, ['path']);
+  normalizeI18nTemplates(file);
+  normalizeFieldTemplates(file.fields);
+};
+
+/**
  * Normalize the template tags in the view filters or groups of a collection, in place.
  * @param {any} views The `view_filters` or `view_groups` option: a list of filters or groups, or an
  * object holding the list in the given property.
@@ -229,7 +243,13 @@ const normalizeCollectionTemplates = (collection) => {
     return;
   }
 
-  const { slug, nested, index_file: indexFile, files } = collection;
+  const {
+    slug,
+    nested,
+    index_file: indexFile,
+    files,
+    companion_files: companionFiles,
+  } = collection;
 
   // `folder` and `file` (an entry collection stored in one file) can contain `{{locale}}`
   normalizeOptions(collection, [
@@ -264,6 +284,10 @@ const normalizeCollectionTemplates = (collection) => {
 
   if (Array.isArray(files)) {
     files.forEach(normalizeCollectionFileTemplates);
+  }
+
+  if (Array.isArray(companionFiles)) {
+    companionFiles.forEach(normalizeCompanionFileTemplates);
   }
 };
 

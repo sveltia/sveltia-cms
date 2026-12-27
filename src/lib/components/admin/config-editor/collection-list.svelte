@@ -9,6 +9,7 @@
 <script>
   import { _ } from '@sveltia/i18n';
   import {
+    Alert,
     Button,
     ConfirmationDialog,
     Icon,
@@ -56,6 +57,7 @@
     moveCollectionItem,
     removeCollectionItem,
   } from '$lib/services/config/editor/collections';
+  import { canHaveCompanionFiles } from '$lib/services/config/editor/companion-files';
   import { createListDrag } from '$lib/services/config/editor/drag.svelte';
   import { moveListItemBy, moveListItemTo } from '$lib/services/config/editor/list';
 
@@ -90,7 +92,9 @@
    * @type {Record<string, any> | undefined}
    */
   let addingTarget = $state.raw();
-  let selectedTab = $state(/** @type {'settings' | 'fields' | 'index_file'} */ ('settings'));
+  let selectedTab = $state(
+    /** @type {'settings' | 'fields' | 'index_file' | 'companion_files'} */ ('settings'),
+  );
 
   const formId = $props.id();
   // Items can be dragged within their own list, and groups among themselves
@@ -132,8 +136,23 @@
       ? selectedItem.index_file
       : undefined,
   );
-  // The tab goes away along with the index file, e.g. as it’s turned off in the settings
-  const activeTab = $derived(selectedTab === 'index_file' && !indexFile ? 'settings' : selectedTab);
+  /* v8 ignore start -- only read once an item is selected */
+  const companionSupported = $derived(
+    selectedKind === 'entry' && !!selectedItem && canHaveCompanionFiles(selectedItem),
+  );
+  // Files already in the configuration can be seen and deleted even if they’re not supported
+  const showCompanionTab = $derived(
+    companionSupported ||
+      (selectedKind === 'entry' && Array.isArray(selectedItem?.companion_files)),
+  );
+  /* v8 ignore stop */
+  // A tab goes away along with what it’s about, like the index file turned off in the settings
+  const activeTab = $derived(
+    (selectedTab === 'index_file' && !indexFile) ||
+      (selectedTab === 'companion_files' && !showCompanionTab)
+      ? 'settings'
+      : selectedTab,
+  );
 
   /**
    * Get the label of a list item.
@@ -379,6 +398,16 @@
                 selectedTab = 'fields';
               }}
             />
+            {#if showCompanionTab}
+              <Tab
+                label={_('config_editor.companion_files')}
+                selected={activeTab === 'companion_files'}
+                aria-controls="{formId}-companion-files"
+                onSelect={() => {
+                  selectedTab = 'companion_files';
+                }}
+              />
+            {/if}
             {#if indexFile}
               <Tab
                 label={_('index_file')}
@@ -400,6 +429,22 @@
               <FieldTree holder={selectedItem} {config} {onOpenFieldset} />
             {/if}
           </TabPanel>
+          {#if showCompanionTab}
+            <TabPanel id="{formId}-companion-files">
+              {#if !companionSupported}
+                <Alert status="warning">
+                  {_('config_editor.companion_files_unsupported')}
+                </Alert>
+              {/if}
+              <CollectionFiles
+                collection={selectedItem}
+                {config}
+                {onOpenFieldset}
+                companion
+                canAdd={companionSupported}
+              />
+            </TabPanel>
+          {/if}
           {#if indexFile}
             <TabPanel id="{formId}-index-file">
               {#key indexFile}

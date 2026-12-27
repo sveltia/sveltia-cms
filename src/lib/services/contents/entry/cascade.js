@@ -26,6 +26,7 @@ import { getFieldLabel } from '$lib/services/contents/i18n/options';
  * FlattenedEntryContent,
  * InternalCollection,
  * InternalCollectionFile,
+ * InternalEntryCollection,
  * InternalLocaleCode,
  * } from '$lib/types/private';
  * @import { Field, FieldKeyPath } from '$lib/types/public';
@@ -125,12 +126,15 @@ export const getFieldBlockers = ({
     }
 
     const collectionName = collection.name;
+    // A companion file’s own label tells which file of the entry holds the field
+    const companionLabel = /** @type {InternalEntryCollection} */ (collection)._companion?.label;
+    const fieldLabel = getFieldLabel({ config: fieldConfig });
 
     return [
       /** @type {CascadeDeleteBlocker} */ ({
         collectionName,
         collectionLabel: collection.label || collectionName,
-        fieldLabel: getFieldLabel({ config: fieldConfig }),
+        fieldLabel: companionLabel ? `${companionLabel} › ${fieldLabel}` : fieldLabel,
         entry,
         summary: getEntrySummary(collection, entry),
         locale,

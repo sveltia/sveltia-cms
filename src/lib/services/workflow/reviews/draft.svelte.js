@@ -19,12 +19,15 @@ import { createCommentId } from '$lib/services/workflow/reviews/records';
 
 /**
  * Get the key of the pending comment on a field, or on the whole entry or file. A change set or an
- * asset request has one for each of its files.
- * @param {{ path?: string, locale?: string, field?: string }} [target] Field or file.
+ * asset request has one for each of its files. A companion file can have a field with the same name
+ * as the main file, so its name is part of the key. The path isn’t, as it can change while the
+ * review is being written.
+ * @param {{ path?: string, locale?: string, field?: string, file?: string }} [target] Field or
+ * file.
  * @returns {string} Key.
  */
-export const getCommentKey = ({ path, locale, field } = {}) =>
-  field ? `${locale} ${field}` : (path ?? '');
+export const getCommentKey = ({ path, locale, field, file } = {}) =>
+  field ? `${file ? `${file}>` : ''}${locale} ${field}` : (path ?? '');
 
 /**
  * Get what a pending comment says: the text being edited, if any, else what was added.
@@ -86,10 +89,12 @@ export class ReviewDraft {
 
   /**
    * Start writing the comment on a target, or editing it.
-   * @param {Pick<FieldComment, 'path' | 'locale' | 'field' | 'label'>} target What is commented on.
+   * @param {Pick<FieldComment, 'path' | 'locale' | 'field' | 'label'> & { file?: string }} target
+   * What is commented on. The `file` is the name of a companion file, which isn’t sent, as the path
+   * tells the file.
    */
-  edit(target) {
-    const key = getCommentKey(target);
+  edit({ file, ...target }) {
+    const key = getCommentKey({ ...target, file });
     const comment = this.comments[key];
 
     if (comment) {

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
+import { getCollection } from '$lib/services/contents/collection';
 import { revisionsChunk } from '$lib/services/contents/entry/revisions-loader';
 import { user } from '$lib/services/user/account.svelte';
 import { submitEntryReview } from '$lib/services/workflow/operations';
@@ -98,6 +99,108 @@ describe('ReviewDialog', () => {
 
     await expect.element(dialog().getByText(/hasn’t been published yet/)).toBeVisible();
     await expect.element(titleComment()).toBeVisible();
+  });
+
+  test('shows the changes in the companion files, with comments of their own', async () => {
+    const [posts] = reviewConfig.collections;
+    const seoFields = [{ name: 'title', label: 'SEO Title', widget: 'string' }];
+
+    await initTestConfig({
+      ...reviewConfig,
+      collections: [
+        {
+          ...posts,
+          path: '{{slug}}',
+          companion_files: [
+            {
+              name: 'seo',
+              label: 'SEO',
+              path: '{{slug}}/seo',
+              extension: 'yaml',
+              fields: seoFields,
+            },
+            { name: 'ad', label: 'Ad', path: '{{slug}}/ad', extension: 'yaml', fields: seoFields },
+          ],
+        },
+      ],
+    });
+
+    /**
+     * Create a companion entry.
+     * @param {string} name File name.
+     * @param {string} title Title.
+     * @returns {any} Entry.
+     */
+    const createFile = (name, title) => {
+      const path = `content/posts/hello/${name}.yaml`;
+
+      return {
+        id: name,
+        slug: 'hello',
+        subPath: `hello/${name}`,
+        locales: { _default: { slug: 'hello', path, content: { title } } },
+      };
+    };
+
+    setEntries([publishedEntry, createFile('ad', 'Old ad')]);
+
+    const entry = addEntry();
+
+    entry.workflow.companionFiles = [
+      {
+        name: 'seo',
+        collectionName: 'posts>seo',
+        entry: createFile('seo', 'New'),
+        previousPaths: [],
+      },
+      {
+        name: 'ad',
+        collectionName: 'posts>ad',
+        entry: undefined,
+        previousPaths: ['content/posts/hello/ad.yaml'],
+      },
+    ];
+
+    const files = ['seo', 'ad'].map((name) => ({
+      name,
+      label: name === 'seo' ? 'SEO' : 'Ad',
+      draft: createDraft(entry, {
+        fields: seoFields,
+        collection: getCollection(`posts>${name}`),
+        collectionName: `posts>${name}`,
+      }),
+    }));
+
+    await renderWithDraft(ReviewDialog, {
+      draft: createDraft(entry, { companionFiles: files }),
+      props: { open: true, entry, isBranchAuthor: false },
+    });
+
+    await expect.element(dialog().getByRole('heading', { name: 'SEO' })).toBeVisible();
+    await expect.element(dialog().getByText(/This file hasn’t been published yet/)).toBeVisible();
+    await expect.element(dialog().getByText(/This file will be deleted/)).toBeVisible();
+
+    // Both files have a field with the same name
+    await titleComment().click();
+    await dialog().getByRole('textbox', { name: 'Comment on \u2068Title\u2069' }).fill('Main');
+    await button('Comment on \u2068SEO › SEO Title\u2069').click();
+    await dialog()
+      .getByRole('textbox', { name: 'Comment on \u2068SEO › SEO Title\u2069' })
+      .fill('Other');
+    await button('Request Changes').click();
+    await expect.poll(() => submitEntryReview).toHaveBeenCalledOnce();
+    expect(vi.mocked(submitEntryReview).mock.calls[0][0].comments).toEqual([
+      expect.objectContaining({ path: publishedEntry.locales._default.path, body: 'Main' }),
+      {
+        id: expect.any(String),
+        path: 'content/posts/hello/seo.yaml',
+        locale: '_default',
+        field: 'title',
+        label: 'SEO › SEO Title',
+        body: 'Other',
+      },
+    ]);
+    await waitForToastsToHide();
   });
 
   test('writes, edits and removes comments, then sends them', async () => {

@@ -81,7 +81,7 @@ export const getTakenCollectionNames = (config) =>
  * @param {string} name Name.
  * @returns {boolean} Result.
  */
-const isValidCollectionName = (name) => /^[\w-]+$/.test(name);
+export const isValidCollectionName = (name) => /^[\w-]+$/.test(name);
 
 /**
  * Check the name of a new collection or singleton.
@@ -114,7 +114,7 @@ export const checkNewCollectionFileName = (name, collection) =>
  * rename or replace it.
  * @returns {Record<string, any>[]} Fields.
  */
-const getDefaultFields = () => [{ name: 'title', label: 'Title', widget: 'string' }];
+export const getDefaultFields = () => [{ name: 'title', label: 'Title', widget: 'string' }];
 
 /**
  * Create a collection list item.

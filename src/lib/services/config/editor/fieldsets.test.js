@@ -174,6 +174,24 @@ describe('renameFieldset()', () => {
   });
 });
 
+describe('companion files', () => {
+  test('have their includes found, renamed and replaced', () => {
+    /** @type {Record<string, any>} */
+    const config = {
+      fieldsets: { link: [{ name: 'url' }] },
+      collections: [{ name: 'a', companion_files: [{ name: 'b', fields: [{ include: 'link' }] }] }],
+    };
+
+    const [{ companion_files: files }] = config.collections;
+
+    expect(isFieldsetUsed(config, 'link')).toBe(true);
+    renameFieldset(config, 'link', 'url');
+    expect(files[0].fields).toEqual([{ include: 'url' }]);
+    removeFieldset(config, 'url');
+    expect(files[0].fields).toEqual([{ name: 'url' }]);
+  });
+});
+
 describe('removeFieldset()', () => {
   test('gives a type to a field put among the properties of an SEO field', () => {
     /** @type {any} */

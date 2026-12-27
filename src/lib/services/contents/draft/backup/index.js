@@ -4,8 +4,12 @@ import {
   isDraftLockedByOthers,
   isDraftReadonly,
 } from '$lib/services/config/readonly';
-import { getDraftValues, isDraftModified } from '$lib/services/contents/draft';
+import { getDraftValues } from '$lib/services/contents/draft';
 import { adaptBackup } from '$lib/services/contents/draft/backup/adapt';
+import {
+  getCompanionBackups,
+  restoreCompanionBackups,
+} from '$lib/services/contents/draft/backup/companion-files';
 import { getBackupSlug, parseBackupKey } from '$lib/services/contents/draft/backup/keys';
 import { restoreBackup } from '$lib/services/contents/draft/backup/restore';
 import {
@@ -14,6 +18,7 @@ import {
   isBackupAvailable,
   putBackup,
 } from '$lib/services/contents/draft/backup/storage';
+import { isEntryModified } from '$lib/services/contents/draft/entry-modified';
 import { prefs } from '$lib/services/user/prefs.svelte';
 import { createDeepState, getSnapshot } from '$lib/services/utils/state.svelte';
 
@@ -109,7 +114,7 @@ export const saveBackup = async (draft) => {
   // editing keeps the backup of earlier changes until it can be edited again
   if (
     isDraftLockedByOthers(draft)
-      ? !!draft.restorePending || isDraftConfigReadonly(draft) || !isDraftModified(draft)
+      ? !!draft.restorePending || isDraftConfigReadonly(draft) || !isEntryModified(draft)
       : isDraftReadonly(draft)
   ) {
     return;
@@ -118,7 +123,9 @@ export const saveBackup = async (draft) => {
   const { collectionName, isNew, originalEntry, pendingEntries = [] } = draft;
   const slug = getBackupSlug(draft);
 
-  if (isDraftModified(draft)) {
+  if (isEntryModified(draft)) {
+    const companionFiles = getCompanionBackups(draft);
+
     /** @type {EntryDraftBackup} */
     const backup = {
       timestamp: new Date(),
@@ -128,6 +135,7 @@ export const saveBackup = async (draft) => {
       ...getDraftValues(draft),
       // The entries hold `File` objects among their changes, so a JSON round trip won’t do
       pendingEntries: getSnapshot(pendingEntries),
+      ...(companionFiles.length ? { companionFiles } : {}),
       // The version of an existing entry the edits were made to, so a restore can tell whether
       // someone else has changed the entry since
       ...(!isNew && originalEntry ? { baseEntry: getSnapshot(originalEntry) } : {}),
@@ -232,7 +240,10 @@ export const restoreBackupIfNeeded = async ({ draft, confirmed = false }) => {
     }
 
     if (doRestore) {
-      await restoreBackup({ backup: outdated ? adaptBackup({ backup, draft }) : backup, draft });
+      const adapted = outdated ? adaptBackup({ backup, draft }) : backup;
+
+      await restoreBackup({ backup: adapted, draft });
+      await restoreCompanionBackups({ backup: adapted, draft });
       draft.interacted = true;
     } else {
       await deleteBackup(collectionName, slug);

@@ -3,6 +3,11 @@ import { stripSlashes } from '@sveltia/utils/string';
 
 import { cmsConfig } from '$lib/services/config';
 import { resolveImageKeyPath } from '$lib/services/config/image-fields';
+import {
+  getCompanionFiles,
+  getCompanionRawCollection,
+} from '$lib/services/contents/collection/companion-config';
+import { parseCompanionCollectionName } from '$lib/services/contents/collection/companion-names';
 import { SINGLETONS_COLLECTION_NAME } from '$lib/services/contents/collection/constants';
 import {
   getValidSingletonFiles,
@@ -192,7 +197,31 @@ export const getSingletonCollection = () => {
 };
 
 /**
- * Get a collection by name.
+ * Get the internal collection of a companion file.
+ * @param {{ parentName: string, companionName: string }} names Names.
+ * @returns {InternalEntryCollection | undefined} Collection, or `undefined` if there is none.
+ */
+const createCompanionCollection = ({ parentName, companionName }) => {
+  // eslint-disable-next-line no-use-before-define
+  const parent = getCollection(parentName);
+
+  const companion =
+    parent?._type === 'entry'
+      ? getCompanionFiles(parent).find(({ name }) => name === companionName)
+      : undefined;
+
+  if (!companion) {
+    return undefined;
+  }
+
+  const rawCollection = getCompanionRawCollection(parent, companion);
+
+  return parseEntryCollection(rawCollection, normalizeI18nConfig(rawCollection));
+};
+
+/**
+ * Get a collection by name. It can also be the internal name of a companion file’s collection,
+ * which `getValidCollections()` doesn’t list.
  * @param {string} name Collection name.
  * @returns {InternalCollection | undefined} Collection, including some extra, normalized
  * properties.
@@ -206,6 +235,16 @@ export const getCollection = (name) => {
 
   if (name === SINGLETONS_COLLECTION_NAME) {
     const collection = getSingletonCollection();
+
+    collectionCacheMap.set(name, collection);
+
+    return collection;
+  }
+
+  const companionNames = parseCompanionCollectionName(name);
+
+  if (companionNames) {
+    const collection = createCompanionCollection(companionNames);
 
     collectionCacheMap.set(name, collection);
 

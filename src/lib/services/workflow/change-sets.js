@@ -17,6 +17,8 @@ import { cmsConfig } from '$lib/services/config';
 import { getPublicRawConfig } from '$lib/services/config/init';
 import { getPrivateConfigFile } from '$lib/services/config/private-path';
 import { allEntries } from '$lib/services/contents';
+import { isCompanionCollectionName } from '$lib/services/contents/collection/companion-names';
+import { getMainEntry } from '$lib/services/contents/collection/companions';
 import { getCollectionFile } from '$lib/services/contents/collection/files';
 import { getEntryEditorPath } from '$lib/services/contents/editor/route';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
@@ -367,7 +369,8 @@ const getHookArgs = (request) => {
     const path = getEntryPaths(entry).find((p) => paths.has(p));
     const match = path ? getFileCollections(path, entry)[0] : undefined;
 
-    if (!match) {
+    // The hooks only see the main file of an entry with companion files
+    if (!match || isCompanionCollectionName(match.folder.collectionName)) {
       return [];
     }
 
@@ -566,7 +569,7 @@ export const discardChangeSet = async () => {
 
 /**
  * Split what the pull request of a change set changes into the entries, listed by title with a link
- * to the editor, and the other files.
+ * to the editor, and the other files. A companion file is listed as part of its entry.
  * @param {WorkflowFile[]} files Files of the pull request.
  * @param {Entry[]} branchEntries Entries on the branch of the set.
  * @returns {{
@@ -578,33 +581,48 @@ export const getChangeSetContents = (files, branchEntries) => {
   const paths = new Set(files.map(({ path }) => path));
   /** @type {Set<string>} */
   const entryPaths = new Set();
+  /** @type {Map<string, { key: string, label: string, path: string, filePaths: string[] }>} */
+  const listed = new Map();
 
-  const entries = branchEntries.flatMap((entry) => {
+  branchEntries.forEach((entry) => {
     const own = getEntryPaths(entry).filter((path) => paths.has(path));
-    const match = own.length ? getFileCollections(own[0], entry)[0] : undefined;
 
-    if (!match) {
-      return [];
+    if (!own.length) {
+      return;
+    }
+
+    let main = /** @type {Entry | undefined} */ (entry);
+    /** @type {ReturnType<typeof getFileCollections>[number] | undefined} */
+    let match = getFileCollections(own[0], entry)[0];
+
+    if (match && isCompanionCollectionName(match.folder.collectionName)) {
+      main = getMainEntry(match.folder.collectionName, entry);
+      match = main && getFileCollections(getEntryPaths(main)[0], main)[0];
+    }
+
+    if (!main || !match) {
+      return;
     }
 
     const { folder, collection } = match;
 
     own.forEach((path) => entryPaths.add(path));
 
-    return [
-      {
-        key: entry.id,
-        label: getEntrySummary(collection, entry),
-        path: getEntryEditorPath(folder.collectionName, folder.fileName ?? entry.subPath),
-        // Comments on the entry are kept with the first of its files the set changes
-        filePaths: own,
-      },
-    ];
+    const listedPaths = listed.get(main.id)?.filePaths ?? [];
+
+    listed.set(main.id, {
+      key: main.id,
+      label: getEntrySummary(collection, main),
+      path: getEntryEditorPath(folder.collectionName, folder.fileName ?? main.subPath),
+      // Comments on the entry are kept with the first of its files the set changes, the main file
+      // before a companion file
+      filePaths: main === entry ? [...own, ...listedPaths] : [...listedPaths, ...own],
+    });
   });
 
   // A renamed file is listed even as part of an entry, as its old path is taken off the site
   return {
-    entries,
+    entries: [...listed.values()],
     others: files.filter(({ path, previousPath }) => !!previousPath || !entryPaths.has(path)),
   };
 };

@@ -2292,6 +2292,9 @@ field_groups: Field Groups
 # Short status indicator appended to field group names
 field_group_error_short: (error)
 
+# Accessible name of the tabs for the files an entry is made of, shown in the editor
+entry_files: Entry Files
+
 # Pane labels
 edit: Edit
 preview: Preview
@@ -3559,6 +3562,30 @@ config:
     collection_no_fields: The collection must have the `fields` or `field_groups` option defined with at least one field.
     # Don’t localize `fields` and `field_groups`
     collection_file_no_fields: The collection file must have the `fields` or `field_groups` option defined with at least one field.
+    # {$count} is the 1-based companion file index; Don’t localize `name`
+    missing_companion_file_name: The companion file {$count} must have the `name` option defined as a non-empty string.
+    # {$name} is the invalid or duplicate companion file name
+    invalid_companion_file_name: The companion file name `{$name}` is invalid. It must not contain special characters.
+    duplicate_companion_file_name: Companion file names must be unique, but `{$name}` is used more than once.
+    # Don’t localize `fields` and `field_groups`
+    companion_file_no_fields: The companion file must have the `fields` or `field_groups` option defined with at least one field.
+    # Don’t localize `path`
+    companion_file_no_path: The companion file must have the `path` option defined.
+    # {$path} is the option value; Don’t localize `path`
+    invalid_companion_file_path: The companion file `path` `{$path}` is invalid. It must be a path relative to the collection folder, without a file extension.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`. The curly brackets
+    # are escaped with backslashes for MessageFormat 2
+    invalid_companion_path_tag: The `path` option `{$path}` is invalid. The `\{\{slug\}\}` tag is the only template tag supported with the `companion_files` option.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`
+    companion_path_slug_required: The `path` option `{$path}` is invalid. It must contain the `\{\{slug\}\}` tag with the `companion_files` option.
+    # {$path} is the option value
+    duplicate_companion_path: The path `{$path}` is the same as that of another file of the entry.
+    # Don’t localize `i18n`, `locale` and `folder`
+    companion_file_i18n_required: The companion file must have the `i18n` option defined if the `locale` placeholder is used in the `folder` path.
+    # Don’t localize `companion_files`
+    unsupported_companion_files: The `companion_files` option is only supported in an entry collection.
+    # {$prop} is the option name; Don’t localize `companion_files`
+    companion_files_unsupported_option: The `companion_files` option can’t be used with the `{$prop}` option.
     # Don’t localize `fields` and `field_groups`
     field_groups_with_fields: The `fields` and `field_groups` options can’t be used together. The `field_groups` option is ignored.
     # {$count} is the 1-based field group index; Don’t localize `name`
@@ -3977,6 +4004,16 @@ config_editor:
   fields: Fields
   files: Files
   add_file: Add File
+  # Companion files: other files of each entry of an entry collection, edited in tabs
+  companion_files: Companion Files
+  add_companion_file: Add Companion File
+  # {$name} is the companion file label or name
+  delete_companion_file_confirm: Delete “{$name}”? Its content files are kept in the repository.
+  # Don’t localize `nested`, `meta.path` and `file`
+  companion_files_unsupported: Companion files can’t be used with the `nested`, `meta.path` or `file` option.
+  # Below the input for the path of a new companion file. The curly brackets are escaped; Don’t localize `slug`
+  companion_path_description: The path relative to the collection folder, without a file extension, e.g. \{\{slug\}\}/details.
+  companion_path_error: Enter a path relative to the collection folder that contains \{\{slug\}\}.
   # Field tree
   add_field: Add Field
   add_subfield: Add Subfield
@@ -4056,6 +4093,7 @@ config_editor:
     file: Add File Collection
     singleton: Add Singleton
     collection_file: Add File
+    companion_file: Add Companion File
   name: Name
   label: Label
   folder: Folder
@@ -4322,6 +4360,9 @@ workflow:
     # Heading of the changes in the Review dialog
     changes: Changes
     new_entry: This entry hasn’t been published yet, so everything in it is new.
+    # The same messages for one of the files of an entry made of several files
+    new_file: This file hasn’t been published yet, so everything in it is new.
+    deleted_file: This file will be deleted when the entry is published.
     diff_failed: Couldn’t load the changes.
     head_changed: This entry has been changed since you opened the dialog. Look at the latest changes before you submit.
     show_latest: Show Latest Changes

@@ -15,6 +15,7 @@ import {
   isAdminSingleton,
   isHiddenSingleton,
 } from '$lib/services/contents/collection/admin-singletons';
+import { isCompanionCollectionName } from '$lib/services/contents/collection/companion-names';
 import { SINGLETONS_COLLECTION_NAME } from '$lib/services/contents/collection/constants';
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
 import {
@@ -553,7 +554,10 @@ export const resolveContentsRoute = ({ entryDraft }) => {
   }
 
   /** @type {InternalCollection | undefined} */
-  const collection = getCollection(/** @type {string} */ (routeCollectionName));
+  // A companion file’s internal name can’t be used in a URL
+  const collection = isCompanionCollectionName(routeCollectionName)
+    ? undefined
+    : getCollection(/** @type {string} */ (routeCollectionName));
 
   selectRouteCollection(collection);
 

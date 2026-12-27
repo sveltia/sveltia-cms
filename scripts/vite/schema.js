@@ -198,7 +198,7 @@ export const generateSchema = async () => {
   // types can only make optional. Having both is reported by the configuration parser. The rule is
   // wrapped in `allOf`, as an `anyOf` would make the object a union, whose branches are told apart
   // by what they require, e.g. a file collection by `files`
-  ['EntryCollection', 'CollectionFile'].forEach((name) => {
+  ['EntryCollection', 'CollectionFile', 'CompanionFile'].forEach((name) => {
     schema.definitions[name].allOf = [
       { anyOf: [{ required: ['fields'] }, { required: ['field_groups'] }] },
     ];

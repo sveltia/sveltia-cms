@@ -58,6 +58,10 @@ export const parseCollectionFile = (context, collectors) => {
     });
   }
 
+  if ('companion_files' in collectionFile) {
+    addMessage({ strKey: 'unsupported_companion_files', context, collectors });
+  }
+
   if (collectionFile.admin !== undefined && collection.name !== SINGLETONS_COLLECTION_NAME) {
     addMessage({
       type: 'warning',

@@ -59,6 +59,30 @@ describe('getHolders()', () => {
     ]);
   });
 
+  test('lists the companion files under an internal name, with their own file options', () => {
+    const file = { name: 'b', extension: 'yaml', format: 'yaml', fields: [] };
+
+    const holders = getHolders({
+      collections: [
+        {
+          name: 'a',
+          folder: 'content/a',
+          extension: 'md',
+          companion_files: [file, {}, null],
+        },
+        // Not supported in a collection stored in one file
+        { name: 'c', file: 'c.json', companion_files: [file] },
+      ],
+    });
+
+    expect(holders.map(({ collectionName }) => collectionName)).toEqual(['a', 'a>b', 'c']);
+    expect(holders[1]).toMatchObject({
+      holder: file,
+      isIndexFile: false,
+      collection: { name: 'a>b', extension: 'yaml', format: 'yaml' },
+    });
+  });
+
   test('gives no key to something without an ID', () => {
     expect(getHolders({ collections: [{ name: 'a', index_file: { fields: [] } }] })).toMatchObject([
       { key: undefined },

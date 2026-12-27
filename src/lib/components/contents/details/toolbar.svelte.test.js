@@ -1674,6 +1674,21 @@ describe('Toolbar', () => {
       await expect
         .element(page.getByRole('menuitem', { name: 'Save and Publish', exact: true }))
         .not.toHaveAttribute('aria-disabled', 'true');
+
+      // Referenced from a companion file of the entry
+      entryDraft.current.companionFiles = [
+        {
+          name: 'validity',
+          label: 'Validity',
+          draft: { ...entryDraft.current, extraValues: { _default: { ref: 'x' } } },
+        },
+      ];
+      await expect.element(item).toHaveAttribute('aria-disabled', 'true');
+
+      entryDraft.current.companionFiles = undefined;
+      await expect
+        .element(page.getByRole('menuitem', { name: 'Save and Publish', exact: true }))
+        .not.toHaveAttribute('aria-disabled', 'true');
     });
 
     test('saves a draft as usual when direct publishing is enabled', async () => {

@@ -1,3 +1,4 @@
+import { isCompanionCollection } from '$lib/services/contents/collection/companion-config';
 import { validateFields } from '$lib/services/contents/draft/validate/fields';
 import { validatePath } from '$lib/services/contents/draft/validate/path';
 import { validateSlugs } from '$lib/services/contents/draft/validate/slugs';
@@ -47,7 +48,10 @@ const shownValidations = new WeakMap();
  * validationMessages: LocaleValidationMessagesMap }>} Validation results.
  */
 export const validateDraft = async ({ draft, enforceRequired = true }) => {
-  const validators = enforceRequired ? getMatchingValidators(draft) : [];
+  // A companion file has no slug or path of its own, and the validators registered with a public
+  // API are only given the main file
+  const isCompanion = isCompanionCollection(draft.collection);
+  const validators = enforceRequired && !isCompanion ? getMatchingValidators(draft) : [];
 
   const validatorErrors = validators.length
     ? await collectValidatorErrors({ draft, validators })
@@ -67,9 +71,14 @@ export const validateDraft = async ({ draft, enforceRequired = true }) => {
 
   // The slug is what the entry’s file is named after, so an empty or malformed one blocks the save
   // whether or not the entry is complete
-  const { valid: slugsValid, validities: slugsValidities } = validateSlugs(draft);
+  const { valid: slugsValid, validities: slugsValidities } = isCompanion
+    ? { valid: true, validities: /** @type {LocaleValidityMap} */ ({}) }
+    : validateSlugs(draft);
+
   // Likewise for the folder chosen with the path editor, which decides where the file goes
-  const { valid: pathValid, validities: pathValidities } = validatePath(draft);
+  const { valid: pathValid, validities: pathValidities } = isCompanion
+    ? { valid: true, validities: /** @type {LocaleValidityMap} */ ({}) }
+    : validatePath(draft);
 
   const results = {
     valid: currentValuesValid && extraValuesValid && slugsValid && pathValid,
@@ -132,7 +141,11 @@ export const validateEntry = async ({ draft, enforceRequired = true }) => {
   // An earlier validation may have turned the reruns on in the meantime
   stopValidatorReruns(draft);
 
-  if (enforceRequired && getMatchingValidators(draft).length) {
+  if (
+    enforceRequired &&
+    !isCompanionCollection(draft.collection) &&
+    getMatchingValidators(draft).length
+  ) {
     enableValidatorReruns(draft);
   }
 

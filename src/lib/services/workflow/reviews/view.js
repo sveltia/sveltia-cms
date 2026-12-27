@@ -5,6 +5,7 @@
 import { _ } from '@sveltia/i18n';
 
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
+import { getFileDrafts, MAIN_FILE } from '$lib/services/contents/draft/file-drafts';
 import { getListFormatter, getLocaleName } from '$lib/services/contents/i18n';
 import { getWorkflowErrorMessage } from '$lib/services/workflow/errors';
 import { submitEntryReview } from '$lib/services/workflow/operations';
@@ -88,21 +89,31 @@ export const getChangesRequestedMessage = ({ names, updatedSince, locale }) =>
 
 /**
  * Get the field a comment points at, if it can still be shown in the editor: the field has to be in
- * the draft, in a locale that is enabled, and the comment on one of the entry’s files.
- * @param {EntryDraft | null | undefined} draft Entry draft.
+ * the draft, in a locale that is enabled, and the comment on one of the entry’s files. The name of
+ * a companion file is given along, so its tab can be selected.
+ * @param {EntryDraft | null | undefined} draft Main draft.
  * @param {FieldComment | { path: string, locale?: string, field?: string }} comment Comment.
- * @returns {{ locale: string, keyPath: string } | undefined} Locale and key path, or `undefined`.
+ * @returns {{ locale: string, keyPath: string, file?: string } | undefined} Locale, key path and
+ * companion file name, or `undefined`.
  */
 export const getFieldTarget = (draft, { path, locale, field }) => {
-  if (!draft || !locale || !field || !draft.currentLocales[locale]) {
+  if (!draft || !locale || !field) {
     return undefined;
   }
 
-  const paths = Object.values(draft.originalEntry?.locales ?? {}).map((item) => item.path);
-  const keys = Object.keys(draft.currentValues[locale] ?? {});
+  const file = getFileDrafts(draft).find(({ draft: { originalEntry } }) =>
+    Object.values(originalEntry?.locales ?? {}).some((item) => item.path === path),
+  );
 
-  return paths.includes(path) && keys.some((key) => key === field || key.startsWith(`${field}.`))
-    ? { locale, keyPath: field }
+  if (!file?.draft.currentLocales[locale]) {
+    return undefined;
+  }
+
+  // A locale that is enabled has values
+  const keys = Object.keys(file.draft.currentValues[locale]);
+
+  return keys.some((key) => key === field || key.startsWith(`${field}.`))
+    ? { locale, keyPath: field, ...(file.name === MAIN_FILE ? {} : { file: file.name }) }
     : undefined;
 };
 
@@ -128,7 +139,7 @@ export const getLocalePath = (entry, locale, fallback) => entry.locales[locale]?
 
 /**
  * Get the revision holding an entry, for the diff of the published and unpublished ones.
- * @param {Entry} entry Entry.
+ * @param {Entry | undefined} entry Entry, or `undefined` for a file that is deleted.
  * @returns {Revision} Revision.
  */
 export const createReviewRevision = (entry) => ({

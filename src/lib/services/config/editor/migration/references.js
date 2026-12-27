@@ -30,6 +30,10 @@ import {
 } from '$lib/services/config/editor/migration/slots';
 import { getChildNodes } from '$lib/services/config/editor/migration/tree';
 import { cloneConfig } from '$lib/services/config/editor/session';
+import {
+  isCompanionCollectionName,
+  parseCompanionCollectionName,
+} from '$lib/services/contents/collection/companion-names';
 import { SINGLETONS_COLLECTION_NAME } from '$lib/services/contents/collection/constants';
 
 /**
@@ -213,6 +217,12 @@ const getLabel = ({ collectionName, fileName, isIndexFile }) => {
     return `singletons.${fileName}`;
   }
 
+  const companion = parseCompanionCollectionName(collectionName);
+
+  if (companion) {
+    return `collections.${companion.parentName}.companion_files.${companion.companionName}`;
+  }
+
   const base = `collections.${collectionName}`;
 
   if (isIndexFile) {
@@ -302,11 +312,20 @@ const visitCollections = (ctx) => {
 const visitGlobalOptions = (ctx) => {
   const { original, next, oldHolders, newHolders } = ctx;
 
-  // Global options apply to every entry, so all of them have to agree
-  const globalFields = {
-    from: oldHolders.flatMap((info) => getTop(original, info)),
-    to: newHolders.flatMap((info) => getTop(next, info)),
-  };
+  /**
+   * Get the fields of the holders of both versions.
+   * @param {(info: FieldHolder) => boolean} filter Holders to take.
+   * @returns {HolderFields} Fields.
+   */
+  const getAllFields = (filter) => ({
+    from: oldHolders.filter(filter).flatMap((info) => getTop(original, info)),
+    to: newHolders.filter(filter).flatMap((info) => getTop(next, info)),
+  });
+
+  // Global options apply to every file, so all of them have to agree
+  const globalFields = getAllFields(() => true);
+  // Commit messages are those of entries, which only have the main file’s fields
+  const entryFields = getAllFields((info) => !isCompanionCollectionName(info.collectionName));
 
   const globalSlots = [
     { item: next, old: original, label: '' },
@@ -317,16 +336,39 @@ const visitGlobalOptions = (ctx) => {
     })),
   ];
 
+  /**
+   * Check whether a slot is of a commit message.
+   * @param {Slot} slot Slot.
+   * @returns {boolean} Result.
+   */
+  const isCommitMessage = ({ option }) => option.startsWith('backend.commit_messages.');
+
   globalSlots.forEach(({ item, old, label }) => {
-    addSlots(ctx, {
-      slots: getGlobalSlots(item),
-      originals: old ? getGlobalSlots(old) : [],
-      label,
-      /**
-       * Get the scope of a slot.
-       * @returns {NameScope} Scope.
-       */
-      getScope: () => createScope(ctx, getTopRoot(globalFields.from), getTopRoot(globalFields.to)),
+    const slots = getGlobalSlots(item);
+    const originals = old ? getGlobalSlots(old) : [];
+
+    [
+      { fields: entryFields, filter: isCommitMessage },
+      {
+        fields: globalFields,
+        /**
+         * Check whether a slot is of another option.
+         * @param {Slot} slot Slot.
+         * @returns {boolean} Result.
+         */
+        filter: (/** @type {Slot} */ slot) => !isCommitMessage(slot),
+      },
+    ].forEach(({ fields: { from, to }, filter }) => {
+      addSlots(ctx, {
+        slots: slots.filter(filter),
+        originals: originals.filter(filter),
+        label,
+        /**
+         * Get the scope of a slot.
+         * @returns {NameScope} Scope.
+         */
+        getScope: () => createScope(ctx, getTopRoot(from), getTopRoot(to)),
+      });
     });
   });
 };

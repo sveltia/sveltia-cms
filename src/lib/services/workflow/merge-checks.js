@@ -13,6 +13,7 @@ import {
 } from '$lib/services/backends/git/shared/publish-refusal';
 import { findEntryByPaths } from '$lib/services/contents';
 import { getCollection } from '$lib/services/contents/collection';
+import { getCompanionFileEntries } from '$lib/services/contents/collection/companions';
 import { getCollectionFile } from '$lib/services/contents/collection/files';
 import { buildNestedMoveChanges } from '$lib/services/contents/collection/nested/move';
 import { planEntryAssetMoves } from '$lib/services/contents/draft/save/asset-move';
@@ -218,7 +219,7 @@ const getExpectedRewrites = async ({
  * Get the assets the CMS moves along with the given entry, in a collection storing them with the
  * entries: everything below a folder the entry occupies by itself goes to the folder it occupies
  * now, as is, though folders being merged can have files renamed or dropped: see
- * {@link planEntryAssetMoves}.
+ * {@link planEntryAssetMoves}. So are the folders of the companion files the pull request moves.
  * @param {object} args Arguments.
  * @param {UnpublishedEntry} args.entry Unpublished entry being published.
  * @param {InternalCollection | undefined} args.collection Collection the entry belongs to.
@@ -242,6 +243,17 @@ const getMovedAssets = ({ entry, collection, updatedEntry, uploadedPaths, branch
     return { removedPaths, addedSHAs };
   }
 
+  const publishedFiles = getCompanionFileEntries(collection.name, updatedEntry);
+
+  const companionMoves = (entry.workflow.companionFiles ?? []).flatMap((version) => {
+    const originalEntry = publishedFiles.find(({ name }) => name === version.name)?.entry;
+    const fileCollection = getCollection(version.collectionName);
+
+    return originalEntry && version.entry && fileCollection
+      ? [{ collection: fileCollection, originalEntry, savingEntry: version.entry }]
+      : [];
+  });
+
   const publishedSHAs = new Set(
     allAssets.current.map((asset) => getEntryAssetVersion(asset, updatedEntry)?.sha),
   );
@@ -255,6 +267,7 @@ const getMovedAssets = ({ entry, collection, updatedEntry, uploadedPaths, branch
     takenPaths: new Set(
       uploadedPaths.filter((path) => !publishedSHAs.has(branchFiles.get(path)?.sha)),
     ),
+    companionMoves,
   });
 
   deletions.forEach(({ path }) => {
@@ -372,6 +385,38 @@ const isExpectedRewrite = ({ path, change }, { rewrites, branchFiles }) => {
 };
 
 /**
+ * Get the paths of the companion files of the entry that the pull request can change: those of the
+ * versions it was read with, which the editor shows, and those it may remove, which are where those
+ * files were on the configured branch, or every published one when the entry is deleted. A change
+ * to any other companion file has not been read, so it isn’t accounted for.
+ * @param {object} args Arguments.
+ * @param {UnpublishedEntry} args.entry Unpublished entry being published.
+ * @param {Entry | undefined} args.updatedEntry Published version of the entry.
+ * @param {boolean} args.deletion Whether the entry is being deleted.
+ * @returns {{ filePaths: Set<string>, removableFilePaths: Set<string> }} Paths.
+ */
+const getCompanionFilePaths = ({ entry, updatedEntry, deletion }) => {
+  const { collectionName, companionFiles = [] } = entry.workflow;
+
+  const publishedPaths =
+    deletion && updatedEntry
+      ? getCompanionFileEntries(collectionName, updatedEntry).flatMap(({ entry: file }) =>
+          file ? getEntryPaths(file) : [],
+        )
+      : [];
+
+  return {
+    filePaths: new Set(
+      companionFiles.flatMap(({ entry: file }) => (file ? getEntryPaths(file) : [])),
+    ),
+    removableFilePaths: new Set([
+      ...companionFiles.flatMap(({ previousPaths }) => previousPaths),
+      ...publishedPaths,
+    ]),
+  };
+};
+
+/**
  * Find the changes in a pull request that the CMS doesn’t account for. The board shows an entry
  * and its assets, but publishing merges the whole pull request, so anything else on the branch —
  * code, workflows, configuration, another entry, a file in a media folder — would otherwise go
@@ -379,7 +424,8 @@ const isExpectedRewrite = ({ path, change }, { rewrites, branchFiles }) => {
  * entry’s own files, and those of its published version, which a rename removes; the assets the
  * entry uses, which the editor shows, as long as their type suits the field using them (see
  * {@link getPublishableAssetPaths}), except for any file in an `admin` or `cms` folder, where the
- * CMS itself is served from; in a collection storing assets with the entries, those of the
+ * CMS itself is served from; the companion files of the entry (see
+ * {@link getCompanionFilePaths}); in a collection storing assets with the entries, those of the
  * published entry, which are removed when it’s deleted, or moved as they are when it’s moved; the
  * files of the other entries the CMS rewrites along with it, exactly as it writes them (see
  * {@link getExpectedRewrites}); and the entries of other collections created or edited from a
@@ -412,6 +458,12 @@ export const findUnexpectedChanges = async (entry, files) => {
   const companionPaths = new Set(
     companions.flatMap(({ entry: companion, edited }) => (edited ? [] : getEntryPaths(companion))),
   );
+
+  const { filePaths, removableFilePaths } = getCompanionFilePaths({
+    entry,
+    updatedEntry,
+    deletion,
+  });
 
   // The files the edited entries have on the configured branch, which the pull request can only
   // change or remove: one it adds is an entry that has appeared there since, which would be
@@ -481,7 +533,11 @@ export const findUnexpectedChanges = async (entry, files) => {
       return false;
     }
 
-    if (ownPaths.has(path)) {
+    if (ownPaths.has(path) || filePaths.has(path)) {
+      return true;
+    }
+
+    if (change === 'removed' && removableFilePaths.has(path)) {
       return true;
     }
 

@@ -16,7 +16,8 @@ const checkName = (name) => checkNewCollectionName(name, config);
 
 /**
  * Render the dialog, open.
- * @param {'entry' | 'file' | 'singleton' | 'collection_file'} [kind] Kind of the item to add.
+ * @param {'entry' | 'file' | 'singleton' | 'collection_file' | 'companion_file'} [kind] Kind of the
+ * item to add.
  * @returns {Promise<{ props: { open: boolean, kind: string, onAdd: import('vitest').Mock } }>}
  * Props, which follow the bindings.
  */
@@ -141,5 +142,24 @@ describe('AddCollectionDialog', () => {
     const dialog = page.getByRole('dialog', { name: 'Add File' });
 
     await expect.element(dialog.getByRole('textbox', { name: 'File' })).toBeVisible();
+  });
+
+  test('asks for a path with the slug tag for a companion file', async () => {
+    const { props } = await renderDialog('companion_file');
+    const dialog = page.getByRole('dialog', { name: 'Add Companion File' });
+    const path = dialog.getByRole('textbox', { name: 'File Path' });
+
+    await expect.element(path).toHaveAccessibleDescription(/relative to the collection folder/);
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('details');
+    await path.fill('details');
+    await dialog.getByRole('button', { name: 'Add' }).click();
+    await expect.element(dialog.getByRole('alert')).toMatchTextContent('that contains {{slug}}');
+    expect(props.onAdd).not.toHaveBeenCalled();
+
+    await path.fill('{{slug}}/details');
+    await dialog.getByRole('button', { name: 'Add' }).click();
+    await expect
+      .poll(() => props.onAdd)
+      .toHaveBeenCalledExactlyOnceWith({ name: 'details', label: '', path: '{{slug}}/details' });
   });
 });

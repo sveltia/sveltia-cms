@@ -5,7 +5,7 @@ import { isDraftModified } from '$lib/services/contents/draft';
 import { cancelBackup } from '$lib/services/contents/draft/backup';
 import { deleteBackup, getBackup } from '$lib/services/contents/draft/backup/storage';
 import { recreateDraft } from '$lib/services/contents/draft/create';
-import { compareWithStore } from '$lib/services/contents/draft/save/conflict';
+import { compareDraftWithStore } from '$lib/services/contents/draft/save/conflict';
 import { isWorkflowDraft } from '$lib/services/workflow';
 
 import { refreshOpenedDraft, reloadDraft } from './reload';
@@ -24,7 +24,7 @@ vi.mock('$lib/services/contents/draft/backup/storage', () => ({
   getBackup: vi.fn(),
 }));
 vi.mock('$lib/services/contents/draft/create', () => ({ recreateDraft: vi.fn() }));
-vi.mock('$lib/services/contents/draft/save/conflict', () => ({ compareWithStore: vi.fn() }));
+vi.mock('$lib/services/contents/draft/save/conflict', () => ({ compareDraftWithStore: vi.fn() }));
 vi.mock('$lib/services/workflow', () => ({ isWorkflowDraft: vi.fn(() => false) }));
 
 const collection = { name: 'posts' };
@@ -75,7 +75,7 @@ describe('refreshOpenedDraft', () => {
     vi.mocked(checkForRemoteChanges).mockResolvedValue(undefined);
     vi.mocked(isDraftModified).mockReturnValue(false);
     vi.mocked(isWorkflowDraft).mockReturnValue(false);
-    vi.mocked(compareWithStore).mockReturnValue({
+    vi.mocked(compareDraftWithStore).mockReturnValue({
       type: 'modified',
       canOverwrite: true,
       entry: /** @type {any} */ (entry),
@@ -90,7 +90,7 @@ describe('refreshOpenedDraft', () => {
 
     // In passing: an entry opened right after another costs nothing
     expect(checkForRemoteChanges).toHaveBeenCalledWith({ maxAge: MIN_CHECK_GAP });
-    expect(compareWithStore).toHaveBeenCalledWith(originalEntry);
+    expect(compareDraftWithStore).toHaveBeenCalledWith(expect.objectContaining({ originalEntry }));
     expect(recreateDraft).toHaveBeenCalledWith({
       entryDraft,
       draft: entryDraft.current,
@@ -101,11 +101,11 @@ describe('refreshOpenedDraft', () => {
   });
 
   test('leaves the draft alone when the entry is unchanged or gone', async () => {
-    vi.mocked(compareWithStore).mockReturnValue(undefined);
+    vi.mocked(compareDraftWithStore).mockReturnValue(undefined);
     await refreshOpenedDraft(makeEntryDraft());
 
     // A deletion is reported by the notice in the editor instead
-    vi.mocked(compareWithStore).mockReturnValue({ type: 'deleted', canOverwrite: true });
+    vi.mocked(compareDraftWithStore).mockReturnValue({ type: 'deleted', canOverwrite: true });
     await refreshOpenedDraft(makeEntryDraft());
 
     expect(recreateDraft).not.toHaveBeenCalled();
@@ -113,7 +113,7 @@ describe('refreshOpenedDraft', () => {
 
   test('leaves the draft alone when another entry may have taken its position', async () => {
     // An entry stored in a file with the other entries is told by its position
-    vi.mocked(compareWithStore).mockReturnValue({
+    vi.mocked(compareDraftWithStore).mockReturnValue({
       type: 'modified',
       canOverwrite: false,
       entry: /** @type {any} */ (entry),

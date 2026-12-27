@@ -14,6 +14,7 @@
  * Collection,
  * CollectionDivider,
  * CollectionFile,
+ * CompanionFile,
  * CustomField,
  * DateTimeFieldProps,
  * DateTimeInputType,
@@ -685,6 +686,19 @@
  * @property {CompanionEntry[]} [companions] Entries in other collections that were created or
  * edited from a Relation field of the entry and committed to its pull request, so they’re reviewed
  * and published along with it.
+ * @property {CompanionFileVersion[]} [companionFiles] Pull request’s version of each companion
+ * file of the entry that the pull request touches. See the `companion_files` collection option.
+ */
+
+/**
+ * The pull request’s version of a companion file of an unpublished entry.
+ * @typedef {object} CompanionFileVersion
+ * @property {string} name Companion file name.
+ * @property {string} collectionName Internal name of the companion collection.
+ * @property {Entry | undefined} entry Entry as it stands on the pull request’s branch, with every
+ * locale the file has there, or `undefined` if the pull request deletes the file.
+ * @property {string[]} previousPaths Paths of the published file that the pull request deletes or
+ * renames.
  */
 
 /**
@@ -1462,6 +1476,25 @@
  * @property {FieldKeyPath[]} _thumbnailFieldNames A list of field key paths, or file path templates
  * starting with a slash, to be used to find an entry thumbnail. See {@link Collection.thumbnail}
  * for details.
+ * @property {CompanionCollectionMarker} [_companion] Set on the internal collection that stands for
+ * a companion file, which the user never sees as a collection of its own.
+ */
+
+/**
+ * What a companion file’s internal collection stands for.
+ * @typedef {object} CompanionCollectionMarker
+ * @property {string} collectionName Name of the parent collection.
+ * @property {string} name Companion file name.
+ * @property {string} label Companion file label.
+ */
+
+/**
+ * A companion file of an entry collection.
+ * @typedef {object} CompanionFileInfo
+ * @property {string} name Companion file name.
+ * @property {string} label Companion file label.
+ * @property {string} collectionName Internal name of the companion file’s collection. Never show it
+ * to the user, put it in a URL or a commit message, or pass it to a public API.
  */
 
 /**
@@ -1744,6 +1777,14 @@
  */
 
 /**
+ * Draft of a companion file of an entry, given with the `companion_files` option.
+ * @typedef {object} CompanionFileDraft
+ * @property {string} name Companion file name.
+ * @property {string} label Label of the companion file.
+ * @property {EntryDraft} draft Draft of the companion file.
+ */
+
+/**
  * Entry draft.
  * @typedef {object} EntryDraft
  * @property {string} id Unique draft ID. For a new entry, it’s a randomly-generated UUID. For an
@@ -1817,6 +1858,11 @@
  * @property {boolean} [prefilled] Whether the entry was opened with values given in the URL, which
  * anyone can craft, so its preview is always sanitized. It stays so once the entry is saved, as
  * long as the editor is open.
+ * @property {CompanionFileDraft[]} [companionFiles] Drafts of the companion files given with the
+ * `companion_files` option of the collection, edited and saved along with this one. Only the main
+ * file’s draft has them.
+ * @property {string} [activeFile] Name of the companion file shown in the editor, or an empty
+ * string for the main file.
  * @property {string} [templateId] ID of the template picked for a new entry, or an empty string for
  * a blank entry. Missing if none has been picked, in which case the collection’s default template
  * applies.
@@ -1879,6 +1925,14 @@
  */
 
 /**
+ * The backup of a companion file of an entry, held in the backup of the main file.
+ * @typedef {EntryDraftValues & { name: string, baseEntry?: Entry, missing?: boolean }
+ * } CompanionFileBackup
+ * The `name` is that of the companion file. The `missing` flag tells that the file didn’t exist
+ * when the backup was made.
+ */
+
+/**
  * Entry draft backup, which is a subset of {@link EntryDraft} plus metadata.
  * @typedef {object} EntryDraftBackup
  * @property {Date} timestamp When the backup was created.
@@ -1911,6 +1965,8 @@
  * along with the entry. Missing from a backup taken before they were introduced.
  * @property {Entry} [baseEntry] Existing entry the edits were made to, as it was when the draft was
  * opened. Missing from a backup of a new entry, and from one taken before it was introduced.
+ * @property {CompanionFileBackup[]} [companionFiles] Companion files to be restored, if the entry
+ * has any to be saved.
  */
 
 /**
@@ -3132,6 +3188,8 @@
  * @property {CmsConfig} [cmsConfig] Raw site config to parse.
  * @property {Collection | InternalSingletonCollection} [collection] Collection config to parse.
  * @property {CollectionFile} [collectionFile] File config to parse.
+ * @property {CompanionFile} [companionFile] Companion file the fields belong to. The `collection`
+ * is then the parent collection, or that of the companion file itself while its fields are parsed.
  * @property {string} [nestedFolder] Path of the folder in a collection with nested entries whose
  * options are being checked.
  * @property {string} [componentName] Name of the editor component.

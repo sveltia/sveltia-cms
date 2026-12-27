@@ -49,6 +49,7 @@ import { isDuplicatedField } from '$lib/services/contents/i18n/shared-values';
  * PendingEntry,
  * } from '$lib/types/private';
  * @import { FieldKeyPath } from '$lib/types/public';
+ * @import { EntryAssetMovePlan } from '$lib/services/contents/draft/save/asset-move';
  * @import { ImageReplacement } from '$lib/services/assets/data/image-references';
  * @import { EntryFilePlan } from '$lib/services/contents/draft/save/file-changes';
  */
@@ -320,10 +321,17 @@ const normalizeLocaleContent = async ({ canonicalSlug, canonicalSlugKey, ...args
  * @param {EntrySlugVariants} args.slugs Entry slugs.
  * @param {boolean} [args.dryRun] See {@link createSavingEntryData}.
  * @param {Asset[]} [args.reusedAssets] See {@link createSavingEntryData}.
+ * @param {Asset[]} [args.priorSavingAssets] See {@link createSavingEntryData}.
  * @returns {Promise<{ localizedEntryMap: LocalizedEntryMap, changes: FileChange[], savingAssets:
  * Asset[] }>} Localized entry map, file changeset and asset list.
  */
-export const createBaseSavingEntryData = async ({ draft, slugs, dryRun = false, reusedAssets }) => {
+export const createBaseSavingEntryData = async ({
+  draft,
+  slugs,
+  dryRun = false,
+  reusedAssets,
+  priorSavingAssets = [],
+}) => {
   const { defaultLocaleSlug, localizedSlugs } = slugs;
   const _globalAssetFolder = globalAssetFolder.current;
   const { collection, collectionFile, currentLocales, currentValues, files } = draft;
@@ -336,8 +344,10 @@ export const createBaseSavingEntryData = async ({ draft, slugs, dryRun = false, 
 
   /** @type {FileChange[]} */
   const changes = [];
+  // Starts with the files already being saved along, so an identical file isn’t saved twice, and
+  // another one doesn’t take the same name
   /** @type {Asset[]} */
-  const savingAssets = [];
+  const savingAssets = [...priorSavingAssets];
   const { encode_file_path: encodingEnabled = false } = cmsConfig.current?.output ?? {};
   const getFieldArgs = getDraftFieldArgs(draft, { keyPath: '', valueMap: {} });
   const canonicalSlug = getNestedCanonicalSlug({ draft, slugs }) ?? slugs.canonicalSlug;
@@ -412,7 +422,7 @@ export const createBaseSavingEntryData = async ({ draft, slugs, dryRun = false, 
     ),
   );
 
-  return { localizedEntryMap, changes, savingAssets };
+  return { localizedEntryMap, changes, savingAssets: savingAssets.slice(priorSavingAssets.length) };
 };
 
 /**
@@ -585,6 +595,37 @@ const recordDraftSitePaths = ({ draft, savingEntry }) => {
 };
 
 /**
+ * Values and files of an entry to be saved, before its references are updated and its files built.
+ * @typedef {object} PreparedEntryData
+ * @property {Record<InternalLocaleCode, FlattenedEntryContent>} draftValues Copy of the values in
+ * the draft.
+ * @property {LocalizedEntryMap} localizedEntryMap Localized entry map.
+ * @property {FileChange[]} changes Changes saving the files added to the entry.
+ * @property {Asset[]} savingAssets Files added to the entry.
+ */
+
+/**
+ * Prepare the values and files of an entry to be saved. It’s the first step of
+ * {@link createSavingEntryData}, taken beforehand for every file of an entry with companion files,
+ * as the names the moved assets get depend on the files added to any of them.
+ * @param {object} args Arguments. See {@link createSavingEntryData}.
+ * @param {EntryDraft} args.draft Entry draft.
+ * @param {EntrySlugVariants} args.slugs Entry slugs.
+ * @param {boolean} [args.dryRun] Whether to only work out what a save would write.
+ * @param {Asset[]} [args.reusedAssets] List the stored assets referred to are added to.
+ * @param {Asset[]} [args.priorSavingAssets] Files already being saved in the same commit.
+ * @returns {Promise<PreparedEntryData>} Prepared data.
+ */
+export const prepareSavingEntryData = async ({ draft, ...args }) => {
+  // Hashing large files takes a while, and the user can go on editing the entry
+  const draftValues = Object.fromEntries(
+    Object.entries(draft.currentValues).map(([locale, valueMap]) => [locale, { ...valueMap }]),
+  );
+
+  return { draftValues, ...(await createBaseSavingEntryData({ draft, ...args })) };
+};
+
+/**
  * Create saving entry data.
  * @param {object} args Arguments.
  * @param {EntryDraft} args.draft Entry draft.
@@ -606,8 +647,15 @@ const recordDraftSitePaths = ({ draft, savingEntry }) => {
  * left out with `runPreSave`.
  * @param {Asset[]} [args.reusedAssets] List the stored assets referred to instead of saving an
  * identical file again are added to, each with the blob URL of that file.
- * @returns {Promise<{ savingEntry: Entry, savingAssets: Asset[], changes: FileChange[] }>} Saving
- * entry, assets and file changes.
+ * @param {Asset[]} [args.priorSavingAssets] Files already being saved in the same commit, e.g. by
+ * another file of the same entry, which are referred to rather than saved again.
+ * @param {PreparedEntryData} [args.prepared] Data from {@link prepareSavingEntryData}, if the step
+ * has been taken already.
+ * @param {EntryAssetMovePlan} [args.assetMovePlan] Plan of the assets moved along with an entry
+ * with companion files. It’s worked out from the entry itself by default.
+ * @returns {Promise<{ savingEntry: Entry, savingAssets: Asset[], changes: FileChange[],
+ * updatedByHooks: boolean }>} Saving entry, assets and file changes, and whether the event hooks
+ * have updated the content.
  */
 export const createSavingEntryData = async ({
   draft,
@@ -618,6 +666,9 @@ export const createSavingEntryData = async ({
   otherReplacements = [],
   dryRun = false,
   reusedAssets,
+  priorSavingAssets,
+  prepared,
+  assetMovePlan,
 }) => {
   const { id, collection, collectionFile } = draft;
   const { defaultLocaleSlug } = slugs;
@@ -625,17 +676,9 @@ export const createSavingEntryData = async ({
   const entryCollection = collectionFile ?? /** @type {InternalEntryCollection} */ (collection);
   const { defaultLocale } = entryCollection._i18n;
 
-  // Hashing large files takes a while, and the user can go on editing the entry
-  const draftValues = Object.fromEntries(
-    Object.entries(draft.currentValues).map(([locale, valueMap]) => [locale, { ...valueMap }]),
-  );
-
-  const { localizedEntryMap, changes, savingAssets } = await createBaseSavingEntryData({
-    draft,
-    slugs,
-    dryRun,
-    reusedAssets,
-  });
+  const { draftValues, localizedEntryMap, changes, savingAssets } =
+    prepared ??
+    (await prepareSavingEntryData({ draft, slugs, dryRun, reusedAssets, priorSavingAssets }));
 
   // An entry may have no file in the default locale, e.g. when only `hello.fr.md` exists. Another
   // locale then stands in for it, just like when the entry is read from the repository
@@ -688,6 +731,7 @@ export const createSavingEntryData = async ({
     originalEntry: draft.isNew || recreate ? undefined : draft.originalEntry,
     savingEntry,
     changes,
+    ...(assetMovePlan ? { plan: assetMovePlan } : {}),
   });
 
   savingEntry = await updateReplacedImages({
@@ -702,6 +746,8 @@ export const createSavingEntryData = async ({
   // The entry’s path on the live site is only known now that it has its real slug and file path,
   // and its blob URLs have been replaced, which a field in the path can hold
   savingEntry = recordDraftSitePaths({ draft, savingEntry });
+
+  const contentsBeforeHooks = Object.values(savingEntry.locales).map(({ content }) => content);
 
   if (runPreSave) {
     await callBeforeCommitHooks({
@@ -736,7 +782,12 @@ export const createSavingEntryData = async ({
     })),
   );
 
-  return { savingEntry, savingAssets, changes };
+  // A hook updating the entry replaces the content of the locales
+  const updatedByHooks = Object.values(savingEntry.locales).some(
+    ({ content }, index) => content !== contentsBeforeHooks[index],
+  );
+
+  return { savingEntry, savingAssets, changes, updatedByHooks };
 };
 
 /**

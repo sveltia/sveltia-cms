@@ -102,7 +102,14 @@ export const callEventHooks = async ({
   // not one of the other locales
   const mainLocale = /** @type {string} */ (getEntryDisplayLocale(locales, defaultLocale));
   const otherLocales = Object.keys(locales).filter((locale) => locale !== mainLocale);
-  const associatedAssets = getAssociatedAssets({ entry, collectionName, fileName });
+
+  // The hooks only see the main file of an entry with companion files
+  const associatedAssets = getAssociatedAssets({
+    entry,
+    collectionName,
+    fileName,
+    mainFileOnly: true,
+  });
 
   // We need to use a for loop here to call handlers sequentially
   // eslint-disable-next-line no-restricted-syntax

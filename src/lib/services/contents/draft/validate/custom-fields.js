@@ -1,6 +1,7 @@
 import { _ } from '@sveltia/i18n';
 
 import { loadImmutable } from '$lib/services/api/immutable';
+import { isCompanionCollectionName } from '$lib/services/contents/collection/companion-names';
 import { getFieldConfigMap } from '$lib/services/contents/fields/custom/field-config';
 import { incrementCount } from '$lib/services/utils/object';
 
@@ -33,13 +34,25 @@ const pendingValidations = new Map();
  * @type {Map<string, number>}
  */
 const validationSequences = new Map();
+
+/**
+ * Get the scope that keeps the custom fields of a companion file apart from those of the main file,
+ * which can have the same locales and key paths.
+ * @param {string | undefined} collectionName Collection name of the draft.
+ * @returns {string} Scope. An empty string for any collection but a companion one.
+ */
+export const getCustomFieldScope = (collectionName) =>
+  isCompanionCollectionName(collectionName) ? /** @type {string} */ (collectionName) : '';
+
 /**
  * Get the internal cache key for a custom field instance.
  * @param {InternalLocaleCode} locale Locale code.
  * @param {FieldKeyPath} keyPath Field key path.
+ * @param {string} [scope] See {@link getCustomFieldScope}.
  * @returns {string} Cache key.
  */
-const getCacheKey = (locale, keyPath) => `${locale}:${keyPath}`;
+const getCacheKey = (locale, keyPath, scope = '') =>
+  scope ? `${scope}:${locale}:${keyPath}` : `${locale}:${keyPath}`;
 
 /**
  * Register a custom field component instance for validation.
@@ -47,10 +60,11 @@ const getCacheKey = (locale, keyPath) => `${locale}:${keyPath}`;
  * @param {InternalLocaleCode} args.locale Locale code.
  * @param {FieldKeyPath} args.keyPath Field key path.
  * @param {any} args.instance Custom field component instance (may have an `isValid()` method).
+ * @param {string} [args.scope] See {@link getCustomFieldScope}.
  */
-export const registerCustomFieldInstance = ({ locale, keyPath, instance }) => {
+export const registerCustomFieldInstance = ({ locale, keyPath, instance, scope }) => {
   if (instance && typeof instance === 'object') {
-    customFieldInstances.set(getCacheKey(locale, keyPath), instance);
+    customFieldInstances.set(getCacheKey(locale, keyPath, scope), instance);
   }
 };
 
@@ -63,9 +77,10 @@ export const registerCustomFieldInstance = ({ locale, keyPath, instance }) => {
  * @param {InternalLocaleCode} args.locale Locale code.
  * @param {FieldKeyPath} args.keyPath Field key path.
  * @param {any} args.instance Instance registered by the caller, if any.
+ * @param {string} [args.scope] See {@link getCustomFieldScope}.
  */
-export const unregisterCustomFieldInstance = ({ locale, keyPath, instance }) => {
-  const cacheKey = getCacheKey(locale, keyPath);
+export const unregisterCustomFieldInstance = ({ locale, keyPath, instance, scope }) => {
+  const cacheKey = getCacheKey(locale, keyPath, scope);
 
   if (customFieldInstances.has(cacheKey) && customFieldInstances.get(cacheKey) !== instance) {
     return;
@@ -125,10 +140,17 @@ const parseValidationResult = (result) => {
  * @param {FieldKeyPath} args.keyPath Field key path.
  * @param {any} args.value Field value.
  * @param {CustomField} args.fieldConfig Field configuration.
+ * @param {string} [args.scope] See {@link getCustomFieldScope}.
  * @returns {Promise<void>} Promise that resolves when validation is complete.
  */
-export const triggerCustomFieldValidation = async ({ locale, keyPath, value, fieldConfig }) => {
-  const cacheKey = getCacheKey(locale, keyPath);
+export const triggerCustomFieldValidation = async ({
+  locale,
+  keyPath,
+  value,
+  fieldConfig,
+  scope,
+}) => {
+  const cacheKey = getCacheKey(locale, keyPath, scope);
   const instance = customFieldInstances.get(cacheKey);
 
   if (typeof instance?.isValid !== 'function') {
@@ -207,9 +229,10 @@ export const awaitCustomFieldValidations = async () => {
  * @param {InternalLocaleCode} args.locale Locale code.
  * @param {FieldKeyPath} args.keyPath Field key path.
  * @param {EntryValidityState} args.validity Validity state to update.
+ * @param {string} [args.scope] See {@link getCustomFieldScope}.
  */
-export const validateCustomField = ({ locale, keyPath, validity }) => {
-  const cacheKey = getCacheKey(locale, keyPath);
+export const validateCustomField = ({ locale, keyPath, validity, scope }) => {
+  const cacheKey = getCacheKey(locale, keyPath, scope);
   const instance = customFieldInstances.get(cacheKey);
 
   // Only validate if there’s a validator registered

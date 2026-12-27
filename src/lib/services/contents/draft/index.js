@@ -99,7 +99,8 @@ export const suspendAutoDuplication = (fn) => {
 };
 
 /**
- * Revoke the blob URLs of the given outgoing draft’s unsaved files.
+ * Revoke the blob URLs of the given outgoing draft’s unsaved files, including those of its
+ * companion files.
  *
  * Each of these URLs keeps its entire file in memory until it’s revoked, and nothing else releases
  * them: the URL is the field value for the duration of the editing session, and is swapped for the
@@ -110,8 +111,10 @@ export const suspendAutoDuplication = (fn) => {
  * @param {EntryDraft | null | undefined} draft The outgoing draft, if any.
  */
 export const revokeDraftFileURLs = (draft) => {
-  Object.keys(draft?.files ?? {}).forEach((blobURL) => {
-    URL.revokeObjectURL(blobURL);
+  [draft, ...(draft?.companionFiles ?? []).map((file) => file.draft)].forEach((fileDraft) => {
+    Object.keys(fileDraft?.files ?? {}).forEach((blobURL) => {
+      URL.revokeObjectURL(blobURL);
+    });
   });
 };
 

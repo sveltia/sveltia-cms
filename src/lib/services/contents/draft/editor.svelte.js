@@ -1,3 +1,4 @@
+import { getFileDrafts } from '$lib/services/contents/draft/file-drafts';
 import { setEntryDraftRoot } from '$lib/services/contents/draft/state.svelte';
 import { trackComputedValues } from '$lib/services/contents/draft/update/compute-tracking.svelte';
 
@@ -28,7 +29,8 @@ export const initEntryDraftEditor = (getEntryDraft, getRoot) => {
     const draft = getEntryDraft().current;
 
     if (draft) {
-      trackComputedValues(draft);
+      // Companion files are saved too, whether they’ve been shown or not
+      getFileDrafts(draft).forEach((file) => trackComputedValues(file.draft));
     }
   });
 };

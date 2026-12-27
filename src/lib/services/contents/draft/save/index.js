@@ -14,12 +14,15 @@ import { saveChanges } from '$lib/services/backends/save';
 import { getReadonlyMessage, isDraftReadonly } from '$lib/services/config/readonly';
 import { allEntries } from '$lib/services/contents';
 import { getCollection, getCollectionLabel } from '$lib/services/contents/collection';
+import { countEntries } from '$lib/services/contents/collection/companions';
 import { contentUpdatesToast } from '$lib/services/contents/collection/data';
 import { buildNestedMoveChanges } from '$lib/services/contents/collection/nested/move';
+import { isDraftModified } from '$lib/services/contents/draft';
 import { getDraftAssetMetadataChanges } from '$lib/services/contents/draft/asset-metadata';
 import { cancelBackup } from '$lib/services/contents/draft/backup';
 import { getBackupSlug } from '$lib/services/contents/draft/backup/keys';
 import { deleteBackup } from '$lib/services/contents/draft/backup/storage';
+import { getFileDrafts } from '$lib/services/contents/draft/file-drafts';
 import {
   getNewPendingEntriesByCollection,
   getReferencedEditedEntries,
@@ -31,6 +34,13 @@ import {
   preparePendingEntryCommit,
   removeDisabledLocales,
 } from '$lib/services/contents/draft/save/changes';
+import {
+  buildCompanionFileChanges,
+  getCompanionDraftsToSave,
+  getCompanionDraftsToWrite,
+  isMainFileMovedBySlugField,
+  prepareEntryFiles,
+} from '$lib/services/contents/draft/save/companion-files';
 import { detectEntryConflict } from '$lib/services/contents/draft/save/conflict';
 import { updateImagesInSavingEntry } from '$lib/services/contents/draft/save/image-properties';
 import { assignSaveTimeValues } from '$lib/services/contents/draft/save/save-time';
@@ -69,6 +79,8 @@ import { saveWorkflowChanges } from '$lib/services/workflow/operations';
  * PendingEntry,
  * } from '$lib/types/private';
  * @import { ImageReplacement } from '$lib/services/assets/data/image-references';
+ * @import { CompanionFileMove } from '$lib/services/contents/draft/save/asset-move';
+ * @import { PreparedEntryFiles } from '$lib/services/contents/draft/save/companion-files';
  * @import { EntryConflict } from '$lib/services/contents/draft/save/conflict';
  */
 
@@ -105,6 +117,22 @@ const logSavingFailure = (ex) => {
 };
 
 /**
+ * Take a step of the save that works something out.
+ * @template T
+ * @param {() => Promise<T>} step Function taking the step.
+ * @returns {Promise<T>} What the function returns.
+ * @throws {Error} A `saving_failed` error when the step fails, with the original error as its
+ * `cause`.
+ */
+const takeSavingStep = async (step) => {
+  try {
+    return await step();
+  } catch (ex) {
+    throw logSavingFailure(ex);
+  }
+};
+
+/**
  * Work out the file changes for saving the entry draft, including those of the entries and assets
  * the save takes along. An entry file that can’t be formatted, e.g. in a custom format registered
  * without a formatter, fails the save rather than being written empty.
@@ -118,9 +146,12 @@ const logSavingFailure = (ex) => {
  * @param {ImageReplacement[]} args.otherReplacements Images replaced in the pending entries saved
  * along with the entry.
  * @param {boolean} args.directPublish Whether the save publishes the entry without a pull request.
- * @returns {Promise<{ savingEntry: Entry, changes: FileChange[], savingAssets: Asset[],
- * cascadeEntries: Entry[], movedEntries: Entry[] }>} Saving entry, file changes, assets, and the
- * other entries rewritten in the same commit.
+ * @param {PreparedEntryFiles} [args.prepared] Data prepared for every file of an entry with
+ * companion files to be written.
+ * @returns {Promise<{ savingEntry: Entry, plannedEntry: Entry, changes: FileChange[],
+ * savingAssets: Asset[], cascadeEntries: Entry[], movedEntries: Entry[], updatedByHooks: boolean
+ * }>} Saving entry, the same entry with the disabled locales, file changes, assets, the other
+ * entries rewritten in the same commit, and whether the event hooks have updated the content.
  * @throws {Error} A `saving_failed` error when the changes could not be worked out, with the
  * original error as its `cause`, so the message can be shown to the user.
  */
@@ -131,16 +162,18 @@ const buildChanges = async ({
   recreate,
   otherReplacements,
   directPublish,
+  prepared,
 }) => {
-  const { collection, fileName, originalEntry } = draft;
+  const { collection, originalEntry } = draft;
 
   try {
-    const { savingEntry, changes, savingAssets } = await createSavingEntryData({
+    const { savingEntry, changes, savingAssets, updatedByHooks } = await createSavingEntryData({
       draft,
       slugs,
       recreate,
       otherReplacements,
       directPublish,
+      ...(prepared ? { prepared: prepared.main, assetMovePlan: prepared.assetMovePlan } : {}),
     });
 
     const replacements = [...getImageReplacements({ changes, savingAssets }), ...otherReplacements];
@@ -188,31 +221,86 @@ const buildChanges = async ({
 
     changes.push(...moveChanges);
 
-    // Assets stored next to the entry belong to it, so they follow it to its new folder. An entry
-    // someone else has deleted has taken its assets along, so there’s nothing left to move
-    const { changes: assetMoveChanges, savingAssets: movedAssets } =
-      await buildEntryAssetMoveChanges({
-        collection,
-        fileName,
-        originalEntry: recreate ? undefined : originalEntry,
-        savingEntry,
-        changes,
-      });
-
-    changes.push(...assetMoveChanges);
-    savingAssets.push(...movedAssets);
-
     return {
       // The locales turned off have served their purpose in the change plan, deleting their files
       savingEntry: removeDisabledLocales(savingEntry),
+      // Their paths are still needed to move the assets
+      plannedEntry: savingEntry,
       changes,
       savingAssets,
       cascadeEntries,
       movedEntries,
+      updatedByHooks,
     };
   } catch (ex) {
     throw logSavingFailure(ex);
   }
+};
+
+/**
+ * Work out the changes moving the assets stored next to the entry’s files to their new folders, as
+ * the assets belong to the entry. An entry someone else has deleted has taken its assets along, so
+ * there’s nothing left to move.
+ * @param {object} args Arguments.
+ * @param {EntryDraft} args.draft Draft to save.
+ * @param {boolean} args.recreate Whether the entry is written anew.
+ * @param {Entry} args.savingEntry Entry to save, with the disabled locales.
+ * @param {FileChange[]} args.changes Changes collected so far.
+ * @param {CompanionFileMove[]} args.companionMoves Companion files written along.
+ * @returns {Promise<{ changes: FileChange[], savingAssets: Asset[] }>} Changes and assets.
+ * @throws {Error} A `saving_failed` error when the changes could not be worked out, with the
+ * original error as its `cause`.
+ */
+const buildAssetChanges = ({ draft, recreate, savingEntry, changes, companionMoves }) => {
+  const { collection, fileName, originalEntry } = draft;
+
+  return takeSavingStep(() =>
+    buildEntryAssetMoveChanges({
+      collection,
+      fileName,
+      originalEntry: recreate ? undefined : originalEntry,
+      savingEntry,
+      changes,
+      ...(companionMoves.length ? { companionMoves } : {}),
+    }),
+  );
+};
+
+/**
+ * Prepare every file of the entry, if it has any companion files to be saved.
+ * @param {Parameters<typeof prepareEntryFiles>[0]} args Arguments.
+ * @returns {Promise<PreparedEntryFiles | undefined>} Prepared data, or `undefined` if only the main
+ * file is to be saved.
+ * @throws {Error} A `saving_failed` error when a file could not be prepared, with the original
+ * error as its `cause`.
+ */
+const prepareFiles = async (args) =>
+  args.fileDrafts.length ? takeSavingStep(() => prepareEntryFiles(args)) : undefined;
+
+/**
+ * Work out the file changes of the companion files, if the entry has any to be saved.
+ * @param {Omit<Parameters<typeof buildCompanionFileChanges>[0], 'prepared'> & {
+ * prepared: PreparedEntryFiles | undefined }} args Arguments.
+ * @returns {ReturnType<typeof buildCompanionFileChanges>} File changes, files to save and entries
+ * of the companion files.
+ * @throws {Error} A `saving_failed` error when the changes could not be worked out, with the
+ * original error as its `cause`.
+ */
+const buildCompanionChanges = async ({ prepared, ...args }) =>
+  prepared
+    ? takeSavingStep(() => buildCompanionFileChanges({ ...args, prepared }))
+    : { changes: [], savingAssets: [], savingEntries: [], moves: [] };
+
+/**
+ * Add the changes to the list, leaving out any file already changed, e.g. the metadata of an asset
+ * used by more than one file of the entry.
+ * @param {FileChange[]} changes Changes, modified in place.
+ * @param {FileChange[]} newChanges Changes to add.
+ */
+const addChanges = (changes, newChanges) => {
+  const paths = new Set(changes.map(({ path }) => path));
+
+  changes.push(...newChanges.filter(({ path }) => !paths.has(path)));
 };
 
 /**
@@ -229,7 +317,9 @@ const buildChanges = async ({
  */
 const checkPendingEntryConflicts = async (draft, { remoteChecked }) => {
   // The entries are only read, so they’re not copied
-  const editedEntries = getReferencedEditedEntries(draft);
+  const editedEntries = getFileDrafts(draft).flatMap(({ draft: fileDraft }) =>
+    getReferencedEditedEntries(fileDraft),
+  );
 
   if (!editedEntries.length) {
     return;
@@ -450,6 +540,9 @@ const checkDirectPublish = ({ draft, changes, savingEntry }) => {
  * configured branch.
  * @param {FileChange[]} args.changes File changes.
  * @param {Entry} args.savingEntry Entry to save.
+ * @param {boolean} args.writeMain Whether the main file of the entry is written.
+ * @param {{ collectionName: string, entry: Entry }[]} args.companionEntries Entries of the
+ * companion files, each with its companion collection.
  * @param {Entry[]} args.otherSavingEntries Other entries rewritten or created in the same commit.
  * @param {PendingEntry[]} args.pendingEntries Entries created from a Relation field, among the
  * other entries. With Editorial Workflow, they ride along in the entry’s pull request.
@@ -464,6 +557,8 @@ const commitChanges = async ({
   useWorkflow,
   changes,
   savingEntry,
+  writeMain,
+  companionEntries,
   otherSavingEntries,
   pendingEntries,
   savingAssets,
@@ -484,6 +579,8 @@ const commitChanges = async ({
           // collection, so an entry doesn’t take the branch of another with the same file name
           slug: savingEntry.slug,
           originalEntry,
+          keepMain: !writeMain,
+          companionEntries,
           companions: pendingEntries.map(({ collectionName: name, entry, baseEntry }) => ({
             collectionName: name,
             entry,
@@ -496,7 +593,11 @@ const commitChanges = async ({
         })
       : await saveChanges({
           changes,
-          savingEntries: [savingEntry, ...otherSavingEntries],
+          savingEntries: [
+            ...(writeMain ? [savingEntry] : []),
+            ...companionEntries.map(({ entry }) => entry),
+            ...otherSavingEntries,
+          ],
           savingAssets,
           options,
         });
@@ -638,30 +739,98 @@ export const saveEntry = async ({
   // what publishes the entry
   const directPublish = publish && !useWorkflow;
   const conflict = await checkSavable({ draft, useWorkflow, overwrite, publish });
-
-  // The entries added to the same collection from a Relation field have already taken the orders
-  // and numbers after the highest ones, so the new entry comes after them
-  assignSaveTimeValues(draft, getNewPendingEntriesByCollection(draft, draft.collectionName).length);
-  // The values are copied for the save right away, while the Compute fields are otherwise only
-  // resolved again by the editor later, so resolve them now: one can refer to a value assigned
-  // above, e.g. `INV-{{fields.number}}` with an auto-increment `number`. The date and author in an
-  // existing entry are also updated only now
-  updateComputedValues(draft, { saving: true });
-
-  const slugs = getSlugs({ draft });
   // Saving over a deletion writes the entry anew, as its files and the assets stored with it are
   // gone
   const recreate = conflict?.type === 'deleted';
-  const referencedEntries = getReferencedPendingEntries(draft);
+  const companionDrafts = getCompanionDraftsToSave(draft);
 
-  const { savingEntry, changes, savingAssets, cascadeEntries, movedEntries } = await buildChanges({
+  // The main file of an entry with companion files is left as it is when only they have changed. A
+  // pull request can’t be saved to without a change, so the main file is written again then
+  const mainModified =
+    draft.isNew ||
+    recreate ||
+    !draft.companionFiles ||
+    (useWorkflow && !companionDrafts.length) ||
+    isDraftModified(draft) ||
+    (!!companionDrafts.length && isMainFileMovedBySlugField(draft));
+
+  companionDrafts.forEach((fileDraft) => {
+    assignSaveTimeValues(fileDraft, 0);
+    updateComputedValues(fileDraft, { saving: true });
+  });
+
+  // The entries added to the same collection from a Relation field have already taken the orders
+  // and numbers after the highest ones, so the new entry comes after them
+  if (mainModified) {
+    assignSaveTimeValues(
+      draft,
+      getNewPendingEntriesByCollection(draft, draft.collectionName).length,
+    );
+    // The values are copied for the save right away, while the Compute fields are otherwise only
+    // resolved again by the editor later, so resolve them now: one can refer to a value assigned
+    // above, e.g. `INV-{{fields.number}}` with an auto-increment `number`. The date and author in
+    // an existing entry are also updated only now
+    updateComputedValues(draft, { saving: true });
+  }
+
+  const slugs = getSlugs({ draft });
+
+  // The same entry can be referred to from more than one file
+  const referencedEntries = [
+    ...new Map(
+      [draft, ...companionDrafts]
+        .flatMap(getReferencedPendingEntries)
+        .map((pendingEntry) => [pendingEntry.entry.id, pendingEntry]),
+    ).values(),
+  ];
+
+  const fileDrafts = getCompanionDraftsToWrite({ draft, slugs, recreate });
+  const prepared = await prepareFiles({ draft, fileDrafts, slugs, recreate });
+
+  const main = await buildChanges({
     draft,
     slugs,
     useWorkflow,
     recreate,
     otherReplacements: referencedEntries.flatMap(getImageReplacements),
     directPublish,
+    prepared,
   });
+
+  const writeMain = mainModified || main.updatedByHooks;
+  const { savingEntry } = main;
+  // Nothing of the main file is committed when it’s left as it is
+  const changes = writeMain ? main.changes : [];
+  const savingAssets = writeMain ? main.savingAssets : [];
+  const cascadeEntries = writeMain ? main.cascadeEntries : [];
+  const movedEntries = writeMain ? main.movedEntries : [];
+
+  const companion = await buildCompanionChanges({
+    draft,
+    fileDrafts,
+    slugs,
+    prepared,
+    otherReplacements: [
+      ...referencedEntries.flatMap(getImageReplacements),
+      ...getImageReplacements({ changes, savingAssets }),
+    ],
+  });
+
+  addChanges(changes, companion.changes);
+  savingAssets.push(...companion.savingAssets);
+
+  if (writeMain) {
+    const moved = await buildAssetChanges({
+      draft,
+      recreate,
+      savingEntry: main.plannedEntry,
+      changes,
+      companionMoves: companion.moves,
+    });
+
+    changes.push(...moved.changes);
+    savingAssets.push(...moved.savingAssets);
+  }
 
   const pendingEntries = await preparePendingEntries(
     referencedEntries,
@@ -673,7 +842,7 @@ export const saveEntry = async ({
   savingAssets.push(...pendingEntries.flatMap((pendingEntry) => pendingEntry.savingAssets));
   // The metadata edits made to the assets the entry uses go along with it, after the changes that
   // may move the assets
-  changes.push(...getDraftAssetMetadataChanges({ draft, changes, savingEntry }));
+  addChanges(changes, getDraftAssetMetadataChanges({ draft, changes, savingEntry }));
 
   const otherSavingEntries = [
     ...cascadeEntries,
@@ -685,7 +854,11 @@ export const saveEntry = async ({
     useWorkflow,
     changes,
     savingAssets,
-    savingEntries: [savingEntry, ...otherSavingEntries],
+    savingEntries: [
+      ...(writeMain ? [savingEntry] : []),
+      ...companion.savingEntries,
+      ...otherSavingEntries,
+    ],
   });
 
   changes.push(...imageChanges);
@@ -702,6 +875,11 @@ export const saveEntry = async ({
     useWorkflow,
     changes,
     savingEntry,
+    writeMain,
+    companionEntries: companion.savingEntries.map((entry, index) => ({
+      collectionName: fileDrafts[index].collectionName,
+      entry,
+    })),
     otherSavingEntries,
     pendingEntries,
     savingAssets,
@@ -720,9 +898,15 @@ export const saveEntry = async ({
     pendingEntries,
     useWorkflow,
     skipCI,
-    count: 1 + otherSavingEntries.length,
+    count: countEntries([savingEntry, ...otherSavingEntries]),
     directPublish,
   });
 
-  return results.savedEntries[0];
+  // A pull request stands for the whole entry, whichever of its files have been written
+  if (writeMain || useWorkflow) {
+    return results.savedEntries[0];
+  }
+
+  // The main file hasn’t been written, so the entry is still the one in the store
+  return /** @type {Entry} */ (allEntries.current.find(({ id }) => id === savingEntry.id));
 };

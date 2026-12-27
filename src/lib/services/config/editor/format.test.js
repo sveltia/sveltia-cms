@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, test } from 'vitest';
+import { parse } from 'yaml';
 
 import { tomlLibrary } from '$lib/services/contents/file/toml';
 
@@ -138,6 +139,41 @@ describe('serializeConfig()', () => {
         { type: 'application/toml', originalText: `${TOML_SCHEMA_LINE}\n[backend]\n` },
       ),
     ).toBe(`${TOML_SCHEMA_LINE}\n[backend]\nname = "github"\n`);
+  });
+});
+
+describe('serializeConfig() with companion files', () => {
+  test('writes a file read with them back as it was', () => {
+    const originalText = [
+      'backend:',
+      '  name: github',
+      'collections:',
+      '  - name: application',
+      '    folder: content/application',
+      "    path: '{{slug}}/index'",
+      '    fields:',
+      '      - name: title',
+      '    companion_files:',
+      '      - name: validity',
+      '        label: Validity',
+      "        path: '{{slug}}/validity'",
+      '        extension: yaml',
+      '        i18n: false',
+      '        field_groups:',
+      '          - name: main',
+      '            fields:',
+      '              - name: note',
+      '',
+    ].join('\n');
+
+    const text = serializeConfig(parse(originalText), { type: 'application/yaml', originalText });
+
+    // Quoting can differ, as the file is written anew, like with any other option
+    expect(parse(text)).toEqual(parse(originalText));
+    expect(serializeConfig(parse(text), { type: 'application/yaml', originalText: text })).toBe(
+      text,
+    );
+    expect(text).toContain('    companion_files:\n      - name: validity\n');
   });
 });
 

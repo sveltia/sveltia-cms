@@ -353,6 +353,29 @@ describe('options naming a DateTime field with `fields`', () => {
     return config;
   };
 
+  test('points the options of a Relation field in a companion file to the date', () => {
+    const { collections } = expandConfig({
+      collections: [
+        { name: 'events', folder: 'events', fields: [dateField] },
+        {
+          name: 'posts',
+          folder: 'posts',
+          fields: [],
+          companion_files: [
+            {
+              name: 'c',
+              fields: [
+                { name: 'r', widget: 'relation', collection: 'events', value_field: 'start' },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(collections[1].companion_files[0].fields[0].value_field).toBe('start.datetime');
+  });
+
   test('works without collections', () => {
     const { singletons } = expandConfig({ singletons: [{ name: 's', fields: [dateField] }] });
 

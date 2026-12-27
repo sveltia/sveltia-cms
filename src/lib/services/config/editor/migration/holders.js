@@ -7,16 +7,19 @@ import { isObject } from '@sveltia/utils/object';
 
 import { getCollectionItems } from '$lib/services/config/collection-holders';
 import { getOrigin } from '$lib/services/config/editor/migration/origins';
+import { getCompanionCollectionName } from '$lib/services/contents/collection/companion-names';
 import { SINGLETONS_COLLECTION_NAME } from '$lib/services/contents/collection/constants';
 
 /**
  * @typedef {object} FieldHolder
  * @property {string | undefined} key ID, the same in the original and the edited configuration.
  * `undefined` for something added since the configuration was read.
- * @property {string} collectionName Collection name.
+ * @property {string} collectionName Collection name. For a companion file, the internal name of the
+ * collection standing for it, which must never be shown or saved, see `companion-names.js`.
  * @property {string} [fileName] Name of the collection file or singleton.
  * @property {boolean} isIndexFile Whether it’s the index file of a collection.
- * @property {Record<string, any>} collection Collection, or `{ name: '_singletons' }`.
+ * @property {Record<string, any>} collection Collection, or `{ name: '_singletons' }`. For a
+ * companion file, its own file options under the internal name.
  * @property {Record<string, any>} holder Object holding the fields.
  */
 
@@ -30,8 +33,8 @@ export const hasOwnFields = (indexFile) =>
   ['fields', 'field_groups'].some((key) => Array.isArray(/** @type {any} */ (indexFile)[key]));
 
 /**
- * Get the holder of the fields of each entry collection, collection file, singleton and index file,
- * including those in collection groups.
+ * Get the holder of the fields of each entry collection, companion file, collection file, singleton
+ * and index file, including those in collection groups.
  * @param {Record<string, any>} config Configuration.
  * @param {object} [args] Arguments.
  * @param {boolean} [args.sharedIndex] Whether to list an index file without fields of its own, with
@@ -79,6 +82,24 @@ export const getHolders = (config, { sharedIndex = false } = {}) => {
     }
 
     add({ origin, collectionName, collection, holder: collection });
+
+    const { folder, companion_files: companionFiles } = collection;
+
+    // The parser doesn’t take companion files for a collection stored in one file
+    if (typeof folder === 'string' && Array.isArray(companionFiles)) {
+      named(companionFiles).forEach((file) => {
+        const name = getCompanionCollectionName(collectionName, file.name);
+        // A companion file doesn’t take the file options of its collection
+        const { extension, format, body_field: bodyField } = file;
+
+        add({
+          origin: getOrigin(file),
+          collectionName: name,
+          collection: { name, extension, format, body_field: bodyField },
+          holder: file,
+        });
+      });
+    }
 
     if (hasOwnFields(indexFile)) {
       add({ origin, collectionName, collection, holder: indexFile, isIndexFile: true });

@@ -17,6 +17,7 @@ import {
 } from '$lib/services/config/editor/migration/targets';
 import { isReadonly } from '$lib/services/config/readonly';
 import { getCollection, getCollectionLabel } from '$lib/services/contents/collection';
+import { getBaseCollectionName } from '$lib/services/contents/collection/companion-names';
 import { getFieldHolder } from '$lib/services/contents/collection/entries/field-holder';
 import { isArrayFileCollection } from '$lib/services/contents/collection/predicates';
 import { getFieldComments, getSingleFileComments } from '$lib/services/contents/draft/save/content';
@@ -425,7 +426,8 @@ export const planMigration = async (changes) => {
   const collections = new Map();
 
   ctx.changes.forEach(({ collection }) => {
-    const { name } = collection;
+    // The files of a companion are counted as those of its parent collection
+    const name = getBaseCollectionName(collection.name);
 
     getOrCreate(collections, name, () => ({
       name,

@@ -28,13 +28,14 @@ const LAST_SEGMENT_REGEX = /(?:\.[^.<]*|<[^>]*>)$/;
  * Get what holds the fields the context is about. An index file without fields of its own uses the
  * collection’s ones.
  * @param {ConfigParserContext} context Context.
- * @returns {any} Collection, index file, collection file or singleton, if any.
+ * @returns {any} Collection, index file, collection file, singleton or companion file, if any.
  */
-const getHolder = ({ collection, collectionFile, isIndexFile }) => {
+const getHolder = ({ collection, collectionFile, companionFile, isIndexFile }) => {
   const { index_file: indexFile } = /** @type {any} */ (collection ?? {});
 
   return (
     collectionFile ??
+    companionFile ??
     // The field groups are moved to the `fields` option later
     (isIndexFile && (indexFile?.fields || indexFile?.field_groups) ? indexFile : collection)
   );

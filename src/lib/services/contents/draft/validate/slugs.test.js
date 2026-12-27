@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { getOrphanedCompanionEntries } from '$lib/services/contents/collection/companions';
 import {
   getEntriesByCollection,
   getEntriesInCollectionFolder,
@@ -17,6 +18,9 @@ import {
 } from './slugs';
 
 vi.mock('@sveltia/i18n', async () => (await import('$lib/test/i18n')).createI18nMock());
+vi.mock('$lib/services/contents/collection/companions', () => ({
+  getOrphanedCompanionEntries: vi.fn(() => []),
+}));
 vi.mock('$lib/services/contents/collection/entries', () => ({
   getEntriesByCollection: vi.fn(() => []),
   getEntriesInCollectionFolder: vi.fn(() => []),
@@ -128,6 +132,21 @@ describe('draft/validate/slugs', () => {
 
       expect(getOtherEntries(mockEntryDraft, { inFolder: false })).toEqual([listed, unpublished]);
       expect(getEntriesByCollection).toHaveBeenCalledWith('posts');
+    });
+
+    it('should include the companion files without an entry only when checking the folder', () => {
+      const listed = createEntry('a', { en: 'a' });
+      const orphan = createEntry('b', { en: 'b' });
+
+      vi.mocked(getEntriesByCollection).mockReturnValue([listed]);
+      vi.mocked(getEntriesInCollectionFolder).mockReturnValue([listed]);
+      vi.mocked(getOrphanedCompanionEntries).mockReturnValue([orphan]);
+
+      expect(getOtherEntries(mockEntryDraft)).toEqual([listed, orphan]);
+      // They’re no entries of the collection, so their values don’t count as taken
+      expect(getOtherEntries(mockEntryDraft, { inFolder: false })).toEqual([listed]);
+
+      vi.mocked(getOrphanedCompanionEntries).mockReturnValue([]);
     });
 
     it('should leave out the entry being edited', () => {

@@ -770,6 +770,28 @@ describe('updateFieldReferences()', () => {
     });
   });
 
+  test('leaves companion files out of the commit messages, but not of media options', () => {
+    const { config, references } = update(
+      {
+        backend: { commit_messages: { update: 'Update {{fields.title}}' } },
+        media_libraries: { default: { config: { prefix: '{{fields.title}}-' } } },
+        ...posts([{ name: 'title' }], {
+          path: '{{slug}}/index',
+          companion_files: [{ name: 'a', path: '{{slug}}/a', fields: [{ name: 'title' }] }],
+        }),
+      },
+      renameField(0, 'heading'),
+    );
+
+    // The commit messages are of entries, which have the fields of the main file alone
+    expect(config.backend.commit_messages.update).toBe('Update {{fields.heading}}');
+    // The media options apply to every file, and the two disagree
+    expect(config.media_libraries.default.config.prefix).toBe('{{fields.title}}-');
+    expect(references.map(({ option }) => option)).not.toContain(
+      'media_libraries.default.config.prefix',
+    );
+  });
+
   test('updates the global commit messages if every collection agrees', () => {
     const original = {
       backend: {
