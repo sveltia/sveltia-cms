@@ -29,6 +29,7 @@ import { createValueMap } from '$lib/services/contents/draft/create/versioned-ma
 import { getDefaultValues } from '$lib/services/contents/draft/defaults';
 import { latestDraft } from '$lib/services/contents/draft/state.svelte';
 import { resetCustomFieldValidation } from '$lib/services/contents/draft/validate/custom-fields';
+import { getSlugKey, getUrlSlug } from '$lib/services/contents/entry/slug-key';
 import { createState, getSnapshot } from '$lib/services/utils/state.svelte';
 import { isNonEmptyString } from '$lib/services/utils/string';
 import { isPendingDeletion } from '$lib/services/workflow';
@@ -281,6 +282,27 @@ export const buildDraft = ({
   );
 
   const originalPath = getOriginalPath({ collection, originalEntry, initialPath });
+  const slugKey = getSlugKey({ collection, isIndexFile });
+
+  /**
+   * Get the original slug of each locale with the `slug_field` option: the file name in the default
+   * locale, which names every file, and the slug in the URL in the others. A locale without a file
+   * has none yet.
+   * @returns {LocaleSlugMap} Slugs.
+   */
+  const getFieldSlugs = () =>
+    Object.fromEntries(
+      allLocales.map((locale) => {
+        const { slug, content } = locales?.[locale] ?? {};
+
+        return [
+          locale,
+          locale === defaultLocale
+            ? (slug ?? originalEntry.slug)
+            : getUrlSlug({ content, slugKey, slug }),
+        ];
+      }),
+    );
 
   // An entry can lack the default locale, as with Editorial Workflow when a pull request only
   // touches another locale, or when a localized file has lost the link to its counterparts. The
@@ -288,9 +310,11 @@ export const buildDraft = ({
   // @see https://github.com/sveltia/sveltia-cms/issues/984
   const originalSlugs = isNew
     ? {}
-    : canonicalSlugKey in (locales?.[defaultLocale]?.content ?? {})
-      ? Object.fromEntries(allLocales.map((locale) => [locale, locales?.[locale]?.slug]))
-      : { _: locales?.[defaultLocale]?.slug ?? originalEntry.slug };
+    : slugKey
+      ? getFieldSlugs()
+      : canonicalSlugKey in (locales?.[defaultLocale]?.content ?? {})
+        ? Object.fromEntries(allLocales.map((locale) => [locale, locales?.[locale]?.slug]))
+        : { _: locales?.[defaultLocale]?.slug ?? originalEntry.slug };
 
   /** @type {LocaleContentMap} */
   const originalValues = Object.fromEntries(

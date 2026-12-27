@@ -95,7 +95,10 @@ export const needsSlugInput = (draft) =>
 export const getSlugPreviewDetails = (draft, { templateOnly = false } = {}) => {
   /** @type {Map<InternalLocaleCode, string>} */
   const numberedSlugs = new Map();
-  const { defaultLocaleSlug, localizedSlugs } = getSlugs({ draft, templateOnly, numberedSlugs });
+  const slugs = getSlugs({ draft, templateOnly, numberedSlugs });
+  const { defaultLocaleSlug } = slugs;
+  // The slugs that differ between locales, whether they name the files or only the URLs
+  const localizedSlugs = slugs.urlSlugs ?? slugs.localizedSlugs;
 
   /**
    * Get the preview of a slug.

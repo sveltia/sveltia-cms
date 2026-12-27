@@ -1,6 +1,9 @@
 import { cmsConfig } from '$lib/services/config';
 import { getVisibleValueSnapshot } from '$lib/services/contents/draft/conditions';
-import { getDraftEntryLocation } from '$lib/services/contents/draft/save/entry-path';
+import {
+  applyDraftUrlSlug,
+  getDraftEntryLocation,
+} from '$lib/services/contents/draft/save/entry-path';
 import { getFieldValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
 import { getPreviewPath } from '$lib/services/contents/entry';
 import { getSeoFallback } from '$lib/services/contents/fields/seo/fallback';
@@ -58,7 +61,11 @@ export const getDraftSitePath = (draft, locale) => {
       locale,
       slug,
       path,
-      content: getVisibleValueSnapshot(draft, locale),
+      content: applyDraftUrlSlug({
+        draft,
+        locale,
+        content: getVisibleValueSnapshot(draft, locale),
+      }),
       defaultContent: getVisibleValueSnapshot(draft, defaultLocale),
       isIndexFile,
     }) ?? ''

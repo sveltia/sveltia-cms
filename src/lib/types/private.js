@@ -2977,8 +2977,10 @@
  * Entry slug variants.
  * @typedef {object} EntrySlugVariants
  * @property {string} defaultLocaleSlug Default locale’s entry slug.
- * @property {LocaleSlugMap | undefined} localizedSlugs Localized slug map.
+ * @property {LocaleSlugMap | undefined} localizedSlugs Localized slug map, naming the files.
  * @property {string | undefined} canonicalSlug Canonical slug.
+ * @property {LocaleSlugMap} [urlSlugs] With the `slug_field` option, the slug of each locale in its
+ * URL. Every file is named after `defaultLocaleSlug`, so `localizedSlugs` is `undefined`.
  */
 
 /**

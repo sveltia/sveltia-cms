@@ -355,6 +355,22 @@ describe('readRepositoryAssets() for a moved entry', () => {
     ).toEqual([{ path: 'posts/new/a.png', file: blob }]);
     expect(getAssetBlob).toHaveBeenCalledWith(asset);
   });
+
+  test('reads a file renamed on the way, listed by itself', async () => {
+    const asset = /** @type {any} */ ({ path: 'posts/old/a.png' });
+
+    allAssets.current = [asset];
+    vi.mocked(getAssetBlob).mockResolvedValue(new Blob(['x']));
+
+    await readRepositoryAssets(
+      ['posts/new/a-1.png'],
+      new Map([
+        ['posts/old/a.png', 'posts/new/a-1.png'],
+        ['posts/old', 'posts/new'],
+      ]),
+    );
+    expect(getAssetBlob).toHaveBeenCalledWith(asset);
+  });
 });
 
 describe('assets of Editorial Workflow entries', () => {

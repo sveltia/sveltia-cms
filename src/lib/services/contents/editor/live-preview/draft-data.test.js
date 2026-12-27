@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { cmsConfig } from '$lib/services/config';
 import { getVisibleValueSnapshot } from '$lib/services/contents/draft/conditions';
-import { getMovedFolders } from '$lib/services/contents/draft/save/asset-move';
 import { createSavingEntryData } from '$lib/services/contents/draft/save/changes';
+import { getMovedFolders } from '$lib/services/contents/draft/save/moved-folders';
 import {
   buildEntryMessage,
   buildRenderMessage,
@@ -20,7 +20,7 @@ vi.mock('$lib/services/contents/draft/conditions', () => ({ getVisibleValueSnaps
 vi.mock('$lib/services/contents/draft/pending-entries', () => ({
   getReferencedPendingEntrySet: vi.fn(({ pendingEntries }) => new Set(pendingEntries.slice(0, 1))),
 }));
-vi.mock('$lib/services/contents/draft/save/asset-move', () => ({ getMovedFolders: vi.fn() }));
+vi.mock('$lib/services/contents/draft/save/moved-folders', () => ({ getMovedFolders: vi.fn() }));
 vi.mock('$lib/services/contents/draft/save/changes', () => ({ createSavingEntryData: vi.fn() }));
 vi.mock('$lib/services/contents/draft/slugs', () => ({ getSlugs: vi.fn(() => ({})) }));
 vi.mock('$lib/services/contents/entry/site-path', () => ({ getSitePath: vi.fn() }));

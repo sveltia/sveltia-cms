@@ -13,6 +13,7 @@ import { isShowingPreviewLinks } from '$lib/services/config/preview-links';
 import { getEntryFields } from '$lib/services/contents/collection/entries/field-holder';
 import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
 import { findDateTimeField, resolveDateTimeValue } from '$lib/services/contents/entry/date-time';
+import { getSlugKey, getUrlSlug } from '$lib/services/contents/entry/slug-key';
 import { isZonePicked, parseDateTimeConfig } from '$lib/services/contents/fields/date-time/config';
 import { getDate, isValidDate } from '$lib/services/contents/fields/date-time/parse';
 import { omitLocalePlaceholder } from '$lib/services/contents/i18n/placeholder';
@@ -216,7 +217,8 @@ export const getPreviewPath = ({
     collection,
     collectionFile,
     locale,
-    slug,
+    // With the `slug_field` option, the URL has a slug of its own, unlike the file
+    slug: getUrlSlug({ content, slugKey: getSlugKey({ collection, isIndexFile }), slug }),
     entryFilePath,
     // A field that isn’t translated has no value in another locale’s content
     content: addSharedValues({

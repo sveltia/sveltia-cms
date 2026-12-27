@@ -4,17 +4,26 @@ import { toRepoPath } from '$lib/services/backends/root-dir';
 import { filterRealValues } from '$lib/services/contents/draft';
 import { getVisibleValueSnapshot } from '$lib/services/contents/draft/conditions';
 import { getReferencedPendingEntrySet } from '$lib/services/contents/draft/pending-entries';
-import { getMovedFolders } from '$lib/services/contents/draft/save/asset-move';
+import { planEntryAssetMoves } from '$lib/services/contents/draft/save/asset-move';
 import { createSavingEntryData } from '$lib/services/contents/draft/save/changes';
+import { applyDraftUrlSlug } from '$lib/services/contents/draft/save/entry-path';
 import { getSlugs } from '$lib/services/contents/draft/slugs';
 import { PROTOCOL_VERSION } from '$lib/services/contents/editor/live-preview/constants';
 import { getSitePath } from '$lib/services/contents/entry/site-path';
+import { getSlugKey } from '$lib/services/contents/entry/slug-key';
 import { combineArrayFileChanges } from '$lib/services/contents/file/array';
 import { getGitHash } from '$lib/services/utils/file';
 import { unflattenKeys } from '$lib/services/utils/object';
 
 /**
- * @import { Asset, EntryDraft, FileChange, InternalLocaleCode } from '$lib/types/private';
+ * @import {
+ * Asset,
+ * Entry,
+ * EntryDraft,
+ * FileChange,
+ * InternalCollection,
+ * InternalLocaleCode,
+ * } from '$lib/types/private';
  */
 
 /**
@@ -78,6 +87,35 @@ export const splitChanges = (changes) => {
   });
 
   return { files, assets };
+};
+
+/**
+ * Get where the files the entry is taking along come from, for the preview to find them. With the
+ * `slug_field` option, folders being merged can have files renamed on the way, so each file is
+ * listed by itself before the folders.
+ * @param {object} args Arguments.
+ * @param {InternalCollection} args.collection Collection.
+ * @param {Entry} args.originalEntry Entry as it is stored now.
+ * @param {Entry} args.savingEntry Entry as it would be saved.
+ * @param {FileChange[]} args.changes Changes the save would make apart from the moves.
+ * @returns {Map<string, string>} New paths keyed by the old ones.
+ */
+const getPreviewMoves = ({ collection, originalEntry, savingEntry, changes }) => {
+  const { movedFolders, moves } = planEntryAssetMoves({
+    collection,
+    originalEntry,
+    savingEntry,
+    takenPaths: new Set(changes.map(({ path }) => path)),
+  });
+
+  if (!getSlugKey({ collection })) {
+    return movedFolders;
+  }
+
+  return new Map([
+    .../** @type {[string, string][]} */ (moves.map(({ asset, path }) => [asset.path, path])),
+    ...movedFolders,
+  ]);
 };
 
 /**
@@ -158,7 +196,7 @@ export const getPreviewData = async ({ draft, locale }) => {
     ...splitChanges(combinedChanges),
     savingAssets: [...savingAssets, ...reusedAssets],
     movedFolders: originalEntry
-      ? getMovedFolders({ collection, originalEntry, savingEntry })
+      ? getPreviewMoves({ collection, originalEntry, savingEntry, changes })
       : new Map(),
   };
 };
@@ -196,7 +234,8 @@ export const buildRenderMessage = ({ path, url, files, assets }) => ({
  */
 export const buildEntryMessage = async ({ draft, data }) => {
   const { collection, file, locale, slug, path, isNew, files, savingAssets } = data;
-  const values = filterRealValues(getVisibleValueSnapshot(draft, locale) ?? {});
+  const content = getVisibleValueSnapshot(draft, locale) ?? {};
+  const values = filterRealValues(applyDraftUrlSlug({ draft, locale, content }));
 
   const blobURLs = new Set(
     Object.values(values).flatMap((value) =>

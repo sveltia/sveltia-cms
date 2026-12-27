@@ -245,4 +245,19 @@ describe('Test refreshPermalinks()', () => {
       entry,
     );
   });
+
+  test('should use the given shared values when the default locale is disabled', () => {
+    const entry = createEntry();
+
+    entry.locales.en = { path: 'content/en/foo.md' };
+    refreshPermalinks({
+      collection: createCollection(),
+      entry,
+      defaultContent: { date: 'tomorrow' },
+    });
+
+    expect(getPreviewPath).toHaveBeenCalledWith(
+      expect.objectContaining({ locale: 'fr', defaultContent: { date: 'tomorrow' } }),
+    );
+  });
 });

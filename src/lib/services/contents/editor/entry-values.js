@@ -2,6 +2,7 @@ import { isDraftFieldHidden } from '$lib/services/contents/draft/conditions';
 import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
 import { getBulkEditRowContext } from '$lib/services/contents/editor/bulk-edit-row';
 import { getFieldEditorContext } from '$lib/services/contents/editor/field-context';
+import { getSlugKey } from '$lib/services/contents/entry/slug-key';
 import { getDraftSharedValues } from '$lib/services/contents/i18n/shared-values';
 
 /**
@@ -90,7 +91,14 @@ export const getEditorEntryValues = () => {
   const getSlug = (locale) => {
     const draft = entryDraft?.current;
 
-    return draft ? (draft.currentSlugs[locale] ?? draft.currentSlugs._) : bulkEditRow?.slug;
+    if (!draft) {
+      return bulkEditRow?.slug;
+    }
+
+    // With the `slug_field` option, the entry’s slug is the default locale’s in every locale
+    const slugLocale = getSlugKey(draft) ? draft.defaultLocale : locale;
+
+    return draft.currentSlugs[slugLocale] ?? draft.currentSlugs._;
   };
 
   return { getValues, getSharedValues, isFieldHidden, getSlug };

@@ -18,6 +18,7 @@ import {
   hasChildKeyPaths,
 } from '$lib/services/contents/entry/key-paths';
 import { getPermalinkKey } from '$lib/services/contents/entry/permalink';
+import { getSlugKey } from '$lib/services/contents/entry/slug-key';
 import { isPlaceholder } from '$lib/services/contents/entry/subtree';
 import { hasCondition } from '$lib/services/contents/fields/condition-shape';
 import { parseDateTimeConfig } from '$lib/services/contents/fields/date-time/config';
@@ -447,6 +448,8 @@ const copyWildcardField = (ctx, keyPath, field) => {
  * enabled.
  * @param {FlattenedEntryContent} args.valueMap Flattened entry content.
  * @param {string} [args.canonicalSlugKey] Property name of a canonical slug.
+ * @param {string} [args.slugKey] Property name of the localized slug, placed after the canonical
+ * slug.
  * @param {string} [args.permalinkKey] Property name of the entry’s permalink. Placed right after
  * the canonical slug, ahead of all configured fields, when present in the value map.
  * @param {string} [args.aliasesKey] Property name of the entry’s URL aliases. Placed right after
@@ -459,7 +462,7 @@ const copyWildcardField = (ctx, keyPath, field) => {
  * @param {boolean} [args.isTomlOutput] Whether the output it TOML format.
  * @param {boolean} [args.keepEmptyValues] See {@link copyProperty}.
  * @returns {RawEntryContent} Unflattened entry content sorted by fields. Output order is: canonical
- * slug → permalink → aliases → order → configured fields → remainder.
+ * slug → localized slug → permalink → aliases → order → configured fields → remainder.
  */
 const finalizeContent = ({
   collectionName,
@@ -469,6 +472,7 @@ const finalizeContent = ({
   defaultLocale,
   valueMap,
   canonicalSlugKey,
+  slugKey,
   permalinkKey,
   aliasesKey,
   orderKey,
@@ -505,6 +509,7 @@ const finalizeContent = ({
   // copied too in case the user stores something else in it
   [
     canonicalSlugKey,
+    slugKey,
     permalinkKey,
     aliasesKey,
     ...(aliasesKey ? getAliasKeyPaths(unsortedMap, aliasesKey) : []),
@@ -597,6 +602,7 @@ export const serializeContent = ({ draft, locale, valueMap, format, keepEmptyVal
     defaultLocale,
     valueMap,
     canonicalSlugKey,
+    slugKey: getSlugKey({ collection, isIndexFile }),
     permalinkKey: getPermalinkKey({ collection, fields }),
     aliasesKey: getAliasesKey({ collection, fields }),
     orderKey: getOrderFieldKey(collection),

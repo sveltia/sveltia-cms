@@ -18,6 +18,7 @@ import {
 import { getVisibleValues } from '$lib/services/contents/draft/conditions';
 import { extractDateTime } from '$lib/services/contents/entry';
 import { isDateTimeField } from '$lib/services/contents/entry/date-time';
+import { getSlugKey } from '$lib/services/contents/entry/slug-key';
 import { getOrCreate } from '$lib/services/utils/cache';
 import { getBaseName } from '$lib/services/utils/file';
 import { isNumeric } from '$lib/services/utils/number';
@@ -512,6 +513,17 @@ export const getSlugs = ({
     templateOnly,
     numberedSlugs,
   });
+
+  // With the `slug_field` option, every file is named after the default locale’s slug, so the
+  // localized slugs are only for the URLs
+  if (!collectionFile && getSlugKey({ collection })) {
+    return {
+      defaultLocaleSlug,
+      localizedSlugs: undefined,
+      canonicalSlug: undefined,
+      urlSlugs: localizedSlugs,
+    };
+  }
 
   const canonicalSlug = getCanonicalSlug({
     draft,

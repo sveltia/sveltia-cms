@@ -3,6 +3,7 @@ import { isObject } from '@sveltia/utils/object';
 import { getTemplateTags, replaceTemplateTags } from '$lib/services/common/template/tags';
 import { stripFieldTagPrefix } from '$lib/services/common/template/utils';
 import { hasSlugTag } from '$lib/services/config/parser/collections/array-file';
+import { isSlugFieldActive } from '$lib/services/config/parser/collections/slug-field';
 import { checkMultipleDefault } from '$lib/services/config/parser/utils/defaults';
 import {
   getCanonicalSlugKey,
@@ -236,6 +237,49 @@ const checkArrayFileValueField = ({ fieldConfig, context, collectors }) => {
 };
 
 /**
+ * Validate the `value_field` option of a Relation field referring to an entry collection with the
+ * `slug_field` option, where the canonical slug property is no longer saved, so a reference to it
+ * couldn’t be resolved.
+ * @param {object} args Arguments.
+ * @param {RelationField} args.fieldConfig Relation field configuration.
+ * @param {EntryCollection} args.collection Referenced collection.
+ * @param {string | undefined} args.canonicalSlugKey The canonical slug key of the collection.
+ * @param {ConfigParserContext} args.context Context.
+ * @param {ConfigParserCollectors} args.collectors Collectors.
+ */
+const checkUnsavedCanonicalSlug = ({
+  fieldConfig,
+  collection,
+  canonicalSlugKey,
+  context,
+  collectors,
+}) => {
+  const { value_field: valueField } = fieldConfig;
+
+  if (
+    !canonicalSlugKey ||
+    typeof valueField !== 'string' ||
+    // A field with the same name is saved as any other
+    hasField(/** @type {Field[]} */ (collection.fields), canonicalSlugKey) ||
+    !isSlugFieldActive({ cmsConfig: context.cmsConfig, collection })
+  ) {
+    return;
+  }
+
+  const tags = getTemplateTags(valueField).map(({ content }) => content);
+  const keyPaths = tags.length ? tags : [valueField];
+
+  if (keyPaths.some((keyPath) => stripFieldTagPrefix(keyPath) === canonicalSlugKey)) {
+    addMessage({
+      strKey: 'relation_field_slug_field',
+      context,
+      collectors,
+      values: { field: canonicalSlugKey, collection: collection.name },
+    });
+  }
+};
+
+/**
  * Validate a Relation field in an entry collection that stores all the entries in one file, which
  * can’t refer to a collection with Editorial Workflow. Renaming or deleting an entry there updates
  * the references to it in the same pull request, but the file can only be written as a whole on
@@ -363,6 +407,10 @@ const checkTarget = ({ fieldConfig, context, collectors }) => {
     : /** @type {EntryCollection | undefined} */ (collection)?.fields;
 
   if (targetFields?.length) {
+    if (collection && 'folder' in collection) {
+      checkUnsavedCanonicalSlug({ fieldConfig, collection, canonicalSlugKey, context, collectors });
+    }
+
     checkFieldReferences({
       fieldConfig,
       fields: targetFields,

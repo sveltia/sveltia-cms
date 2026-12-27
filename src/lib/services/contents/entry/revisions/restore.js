@@ -2,6 +2,8 @@ import { suspendAutoDuplication } from '$lib/services/contents/draft';
 import { updateObject } from '$lib/services/contents/draft/update/list';
 import { replaceLocaleValues } from '$lib/services/contents/draft/update/replace';
 import { adaptRevision, getEntryContentMap } from '$lib/services/contents/entry/revisions/adapt';
+import { getSlugKey } from '$lib/services/contents/entry/slug-key';
+import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
 import { getSnapshot } from '$lib/services/utils/state.svelte';
 
 /**
@@ -18,11 +20,26 @@ import { getSnapshot } from '$lib/services/utils/state.svelte';
  * @returns {RevisionAdaptation} Content to restore, with what was done to fit it.
  */
 export const getRevisionAdaptation = ({ draft, revisionEntry }) => {
-  const { fields, defaultLocale, originalValues, originalLocales } = draft;
+  const { collection, isIndexFile, fields, defaultLocale, originalValues, originalLocales } = draft;
+  // Plain copies, as a value kept in a state, e.g. an empty list, can’t be cloned
+  let revisionContent = getSnapshot(getEntryContentMap(revisionEntry));
+  const slugKey = getSlugKey({ collection, isIndexFile });
+
+  if (slugKey) {
+    const { canonicalSlug } = getDraftI18nConfig(draft);
+    const slugKeys = [slugKey, canonicalSlug.key];
+
+    // The slugs aren’t restored, so the properties holding them aren’t reported as dropped
+    revisionContent = Object.fromEntries(
+      Object.entries(revisionContent).map(([locale, content]) => [
+        locale,
+        Object.fromEntries(Object.entries(content).filter(([key]) => !slugKeys.includes(key))),
+      ]),
+    );
+  }
 
   return adaptRevision({
-    // Plain copies, as a value kept in a state, e.g. an empty list, can’t be cloned
-    revisionContent: getSnapshot(getEntryContentMap(revisionEntry)),
+    revisionContent,
     // Enabling a locale gives it original values too, though it hasn’t been saved yet
     currentContent: Object.fromEntries(
       Object.entries(getSnapshot(originalValues)).filter(([locale]) => originalLocales[locale]),

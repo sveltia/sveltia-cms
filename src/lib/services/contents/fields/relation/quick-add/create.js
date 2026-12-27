@@ -49,7 +49,7 @@ import { getCompanionEntries } from '$lib/services/workflow';
 export const getPendingEntrySlugs = ({ draft, pendingEntries }) => {
   // A numbered slug comes after the ones the entries pending on the parent draft have taken
   const slugs = getSlugs({ draft, pendingEntries });
-  const { defaultLocaleSlug, localizedSlugs } = slugs;
+  const { defaultLocaleSlug, localizedSlugs, urlSlugs } = slugs;
 
   // The entries riding along in a pull request, this one’s or another’s, aren’t there either
   const pendingSlugs = [
@@ -75,6 +75,20 @@ export const getPendingEntrySlugs = ({ draft, pendingEntries }) => {
   const renamedLocalizedSlugs = localizedSlugs
     ? { ...localizedSlugs, [draft.defaultLocale]: renamedSlug }
     : undefined;
+
+  // With the `slug_field` option, a URL slug that was the same as the default one follows it
+  if (urlSlugs) {
+    return {
+      ...slugs,
+      defaultLocaleSlug: renamedSlug,
+      urlSlugs: Object.fromEntries(
+        Object.entries(urlSlugs).map(([locale, slug]) => [
+          locale,
+          slug === defaultLocaleSlug ? renamedSlug : slug,
+        ]),
+      ),
+    };
+  }
 
   return {
     defaultLocaleSlug: renamedSlug,

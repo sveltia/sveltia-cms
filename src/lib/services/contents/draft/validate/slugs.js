@@ -8,8 +8,10 @@ import {
 } from '$lib/services/contents/collection/entries';
 import { getNameInFolder, getSharedEntryFileName } from '$lib/services/contents/collection/nested';
 import { getSlugOptions } from '$lib/services/contents/collection/slug';
+import { createEntryPath } from '$lib/services/contents/draft/save/entry-path';
 import { getSlugDirPath } from '$lib/services/contents/draft/slugs';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
+import { getSlugKey, getUrlSlug } from '$lib/services/contents/entry/slug-key';
 import { getRegex } from '$lib/services/utils/regex';
 import { getPullRequestEntries } from '$lib/services/workflow';
 
@@ -86,8 +88,27 @@ export const getOtherEntries = (draft, { inFolder = true } = {}) => {
  * @returns {Record<InternalLocaleCode, string[]>} Taken slugs for each locale.
  */
 export const getTakenSlugs = (draft, locales = Object.keys(draft.currentSlugs)) => {
-  const { originalSlugs } = draft;
+  const { originalSlugs, collection, isIndexFile, defaultLocale } = draft;
   const otherEntries = getOtherEntries(draft);
+  const slugKey = getSlugKey({ collection, isIndexFile });
+
+  /**
+   * Get the slugs of an entry that a slug in the given locale can collide with. With the
+   * `slug_field` option, the default locale’s slug names the files of every locale, so it collides
+   * with any of them, while another locale’s is only a slug in the URL.
+   * @param {Entry} entry Entry.
+   * @param {InternalLocaleCode} locale Locale.
+   * @returns {(string | undefined)[]} Slugs.
+   */
+  const getSlugsInLocale = (entry, locale) => {
+    if (locale === '_' || (slugKey && locale === defaultLocale)) {
+      return Object.values(entry.locales).map(({ slug }) => slug);
+    }
+
+    const { slug, content } = entry.locales[locale] ?? {};
+
+    return [getUrlSlug({ content, slugKey, slug })];
+  };
 
   return Object.fromEntries(
     locales.map((locale) => {
@@ -98,11 +119,7 @@ export const getTakenSlugs = (draft, locales = Object.keys(draft.currentSlugs)) 
       return [
         locale,
         otherEntries
-          .flatMap((entry) =>
-            locale === '_'
-              ? Object.values(entry.locales).map(({ slug }) => slug)
-              : [entry.locales[locale]?.slug],
-          )
+          .flatMap((entry) => getSlugsInLocale(entry, locale))
           .flatMap((slug) => {
             if (typeof slug !== 'string' || slug === ownSlug) {
               return [];
@@ -230,6 +247,43 @@ const isSlugEditable = ({ draft, locale }) => {
 };
 
 /**
+ * With the `slug_field` option, find a locale of an existing entry whose file would be written over
+ * another entry’s. That can happen without the slug being edited: a file named after its localized
+ * slug, written before the option was turned on, takes the default locale’s name on the next save,
+ * as does the file of a locale just enabled.
+ * @param {EntryDraft} draft Entry draft.
+ * @returns {InternalLocaleCode | undefined} Locale.
+ */
+const findTakenFileLocale = (draft) => {
+  const { collection, isIndexFile, isNew, defaultLocale, originalEntry, currentLocales } = draft;
+
+  if (isNew || !getSlugKey({ collection, isIndexFile })) {
+    return undefined;
+  }
+
+  const slug = /** @type {string} */ (draft.currentSlugs[defaultLocale]);
+  /** @type {Set<string> | undefined} */
+  let otherPaths;
+
+  return Object.keys(currentLocales).find((locale) => {
+    const original = originalEntry?.locales[locale];
+
+    // A file that keeps its name stays where it is
+    if (!currentLocales[locale] || original?.slug === slug) {
+      return false;
+    }
+
+    otherPaths ??= new Set(
+      getOtherEntries(draft).flatMap((entry) =>
+        Object.values(entry.locales).map(({ path }) => path),
+      ),
+    );
+
+    return otherPaths.has(createEntryPath({ draft, locale, slug }));
+  });
+};
+
+/**
  * Validate the slugs and return the results. A slug is validated when the user can edit it: in a
  * new entry with the slug editor shown, or in an existing entry whose slug has been edited.
  * @param {EntryDraft} draft Draft to validate.
@@ -248,11 +302,16 @@ export const validateSlugs = (draft) => {
   // A slug editor that has never been shown, e.g. in a closed sidebar panel, hasn’t set its slug
   // yet, and the slug must still be given
   const locales = new Set([...Object.keys(currentSlugs), ...Object.keys(slugEditor)]);
+  const takenFileLocale = findTakenFileLocale(draft);
+
+  if (takenFileLocale) {
+    locales.add(takenFileLocale);
+  }
 
   locales.forEach((locale) => {
     const slug = currentSlugs[locale];
 
-    const error = isSlugEditable({ draft, locale })
+    let error = isSlugEditable({ draft, locale })
       ? validateSlug({
           slug,
           // An existing entry always needs a slug, while a new entry’s slug can come from the
@@ -265,6 +324,10 @@ export const validateSlugs = (draft) => {
           locale,
         })
       : undefined;
+
+    if (locale === takenFileLocale) {
+      error ??= 'duplicate';
+    }
 
     /** @type {EntryValidityState} */
     const validity = {

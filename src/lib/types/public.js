@@ -3013,11 +3013,13 @@
  * it, a new entry is blank unless the user picks a template. Index files don’t use templates.
  * @property {FieldKeyPath | boolean} [aliases_field] Property name used to store URL aliases
  * (redirects) from an entry’s previous paths to its current path. Default: `aliases`, which is what
- * Hugo and Zola support out of the box. When an editor changes an entry’s slug, the entry’s
- * previous path is appended to this property. Set this to `false` to skip the processing. It has no
- * effect unless the `preview_path` option is also defined, because that option is what tells the
- * CMS an entry’s path on the live site. It also has no effect if a field with the same name is
- * defined in the `fields` option, in which case the property is left to the editor to manage.
+ * Hugo and Zola support out of the box. Whenever an entry’s path on the live site changes, e.g.
+ * because its slug, its folder or a field used in the `preview_path` option is edited, the previous
+ * published path is appended to this property. Set this to `false` to skip the processing. It has
+ * no effect unless the `preview_path` option is also defined, because that option is what tells the
+ * CMS an entry’s path on the live site, or if that option has a `{{uuid}}` tag or the like. It also
+ * has no effect if a field with the same name is defined in the `fields` option, in which case the
+ * property is left to the editor to manage.
  * @property {FieldKeyPath | boolean} [permalink_field] Property name used to store the entry’s path
  * on the live site, filled from the `preview_path` option each time the entry is saved, so a static
  * site generator can build the page at that path. Default: `false`. Set this to `true` to use
@@ -3026,6 +3028,18 @@
  * Eleventy not to build the page, is left untouched. It has no effect unless the `preview_path`
  * option is also defined, or if a field with the same name is defined in the `fields` option, in
  * which case the property is left to the editor to manage.
+ * @property {FieldKeyPath | boolean} [slug_field] Property name used to store a localized slug, so
+ * every locale’s file of an entry has the same name. Default: `false`. Set this to `true` to use
+ * the `slug` property, which is what Hugo builds a page’s URL from. Every locale’s file is named
+ * after the default locale’s slug, and the slug of each other locale is stored in this property of
+ * that locale’s file, unless it’s the same as the default one. With it, `{{slug}}` in
+ * `preview_path` stands for the localized slug. Files named after localized slugs are renamed when
+ * their entry is next saved. It only has an effect with localized slugs, enabled with the `i18n`
+ * slug option or the `localize` flag in the slug template, along with an i18n structure that has a
+ * file for each locale. Collections with nested entries are not supported. It also has no effect if
+ * a field with the same name is defined in the `fields` option, in which case the property is left
+ * to the editor to manage.
+ * @see https://gohugo.io/content-management/urls/#slug
  * @see https://www.11ty.dev/docs/permalinks/
  * @see https://decapcms.org/docs/collection-folder/
  * @see https://sveltiacms.app/docs/collections/entries

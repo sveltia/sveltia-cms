@@ -15,6 +15,7 @@ import {
   checkPathOptions,
 } from '$lib/services/config/parser/collections/preview';
 import { checkSlugOptions } from '$lib/services/config/parser/collections/slug';
+import { checkSlugField } from '$lib/services/config/parser/collections/slug-field';
 import {
   checkCollectionTemplates,
   checkSummaryTemplate,
@@ -137,6 +138,9 @@ export const parseEntryCollection = (context, collectors) => {
 
   // Validate the `slug` option itself
   checkSlugOptions({ collection, context, collectors });
+
+  // Validate the `slug_field` option
+  checkSlugField({ collection, context, collectors });
 
   // Validate the `slug`, `path`, `summary` and `thumbnail` options against the fields
   checkCollectionTemplates({ collection, context, collectors });

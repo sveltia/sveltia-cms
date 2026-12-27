@@ -22,6 +22,7 @@ import {
   hasKeyPath,
   isArrayItemKeyPath,
 } from '$lib/services/contents/entry/key-paths';
+import { getSlugKey } from '$lib/services/contents/entry/slug-key';
 import { deleteSubtree, pickSubtree } from '$lib/services/contents/entry/subtree';
 import { TEXT_FIELD_TYPES } from '$lib/services/contents/fields';
 import { getDateTimeProperty } from '$lib/services/contents/fields/date-time/properties';
@@ -319,6 +320,13 @@ export const copyDefaultLocaleValues = ({ draft, content, targetLanguage, keyPat
   // URL aliases are redirects from the previous paths of each locale, added on save, so the source
   // locale’s don’t apply to another locale
   removeAliases(sourceContent, getAliasesKey({ collection, fields }));
+
+  // Each locale has a slug of its own, so the source locale’s doesn’t apply either
+  const slugKey = getSlugKey({ collection, isIndexFile: draft.isIndexFile });
+
+  if (slugKey) {
+    delete sourceContent[slugKey];
+  }
 
   const newContent = {
     ...omitReplacedDefaults({

@@ -3552,6 +3552,9 @@ config:
     relation_field_invalid_collection_file: 参照されている `{$file}` ファイルは無効であるか定義されていません。
     # Don’t localize `file`
     relation_field_missing_file_name: ファイルコレクションへの参照には `file` オプションを定義する必要があります。
+    # Don’t localize `slug_field`, `value_field` and `slug`
+    slug_field_conflict: '`slug_field` オプションは、`{$option}` オプションですでに使われている `{$key}` プロパティを使えません。'
+    relation_field_slug_field: '`{$collection}` コレクションは `slug_field` オプションを使っているため、`{$field}` プロパティは保存されません。代わりに `value_field` オプションで `\{\{slug\}\}` を使ってください。'
     relation_field_invalid_value_field: 参照されている値フィールド `{$field}` は無効であるか定義されていません。
     # {$collection} is the referenced collection name; Don’t localize `file`, `value_field` and `slug`.
     # The curly brackets are escaped with backslashes for MessageFormat 2
@@ -3678,6 +3681,10 @@ config:
     slug_i18n_ineffective: コレクションが各ロケールのファイルを個別に持つ `multiple_files`、`multiple_folders`、`multiple_root_folders` のいずれの i18n 構造も使用していないため、`slug` の `i18n` オプションは効果がありません。
     # Don’t localize `slug`, `template` and `auto_increment`
     slug_template_ignored: スラッグは `auto_increment` オプションによって連番になるため、`slug` の `template` オプションは無視されます。
+    # Don’t localize `slug_field`, `i18n` and `localize`
+    slug_field_not_localized: '`slug_field` オプションは、ローカライズされたスラッグがないと効果がありません。ロケールごとにファイルを持つ i18n 構造にした上で、スラッグの `i18n` オプションを有効にするか、スラッグテンプレートで `localize` フラグを使ってください。'
+    slug_field_nested: '`slug_field` オプションは、エントリーをネストするコレクションでは効果がありません。'
+    slug_field_field: '`{$key}` という名前のフィールドが定義されているため、`slug_field` オプションは効果がありません。'
     # {$file} is the file path; Don’t localize `file`, `locale`, `i18n`, `false`,
     # `omit_default_locale_from_file_path` and the example paths. The curly brackets in the examples
     # are escaped with backslashes for MessageFormat 2

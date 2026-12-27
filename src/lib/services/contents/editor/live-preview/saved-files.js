@@ -10,9 +10,9 @@ import { allEntries } from '$lib/services/contents';
 import { getEntryFields } from '$lib/services/contents/collection/entries/field-holder';
 import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
 import { getCollectionFilesByEntry } from '$lib/services/contents/collection/files';
-import { getPathInMovedFolder } from '$lib/services/contents/draft/save/asset-move';
 import { formatEntryData } from '$lib/services/contents/draft/save/entry-file';
 import { isSingleFileEntry } from '$lib/services/contents/draft/save/file-changes';
+import { getPathInMovedFolder } from '$lib/services/contents/draft/save/moved-folders';
 import { getAssociatedCollections } from '$lib/services/contents/entry/collections';
 import { resolveFileConfig } from '$lib/services/contents/file/config';
 import { getSavedFileConfig } from '$lib/services/contents/file/detected-formats';
@@ -413,7 +413,10 @@ export const readRepositoryAssets = async (paths, movedFolders = new Map(), entr
       }
 
       const oldPath = [...movedFolders]
-        .map(([oldFolder, newFolder]) => getPathInMovedFolder(cmsPath, newFolder, oldFolder))
+        .map(([oldFolder, newFolder]) =>
+          // A file renamed on the way is listed by itself, before the folders
+          newFolder === cmsPath ? oldFolder : getPathInMovedFolder(cmsPath, newFolder, oldFolder),
+        )
         .find(Boolean);
 
       const asset = assets.get(cmsPath) ?? (oldPath ? assets.get(oldPath) : undefined);

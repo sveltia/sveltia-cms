@@ -1079,6 +1079,59 @@ describe('Relation Field Config Parser', () => {
       expectMessage();
     });
 
+    it('should error when the collection doesn’t save the key with `slug_field`', async () => {
+      const { parseRelationFieldConfig } = await import('./relation.js');
+
+      /**
+       * Parse a relation to a collection with the `slug_field` option.
+       * @param {any} valueField The `value_field` option.
+       * @param {any} [options] Collection options to add.
+       */
+      const parse = (valueField, options = {}) => {
+        parseRelationFieldConfig({
+          config: /** @type {any} */ ({
+            name: 'author',
+            widget: 'relation',
+            collection: 'authors',
+            value_field: valueField,
+          }),
+          context: /** @type {any} */ ({
+            cmsConfig: {
+              i18n: { structure: 'multiple_files', locales: ['en', 'fr'] },
+              collections: [
+                {
+                  name: 'authors',
+                  folder: 'content/authors',
+                  i18n: true,
+                  slug: { template: '{{name}}', i18n: true },
+                  slug_field: true,
+                  fields: authorFields,
+                  ...options,
+                },
+              ],
+            },
+            collection: { name: 'posts' },
+            typedKeyPath: 'author',
+          }),
+          collectors: createCollectors(),
+        });
+      };
+
+      const matcher = expect.objectContaining({ strKey: 'relation_field_slug_field' });
+
+      parse(undefined);
+      parse('{{slug}}');
+      parse('name');
+      // Not in effect, or a field is what’s saved
+      parse('translationKey', { slug_field: false });
+      parse('translationKey', { fields: [...authorFields, { name: 'translationKey' }] });
+      expect(mockAddMessage).not.toHaveBeenCalledWith(matcher);
+
+      parse('translationKey');
+      parse('{{locale}}/{{fields.translationKey}}');
+      expect(mockAddMessage).toHaveBeenCalledWith(matcher);
+    });
+
     it('should error when i18n is not enabled at the site level', async () => {
       await checkCanonicalSlugKey({ valueField: 'translationKey', i18n: null });
       expectMessage('translationKey');

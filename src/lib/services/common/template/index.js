@@ -8,6 +8,7 @@ import { cmsConfig } from '$lib/services/config';
 import { getEntriesInCollectionFolder } from '$lib/services/contents/collection/entries';
 import { getIdentifierFieldName } from '$lib/services/contents/collection/identifier';
 import { getNameInFolder } from '$lib/services/contents/collection/nested';
+import { getSlugKey, getUrlSlug } from '$lib/services/contents/entry/slug-key';
 import { getOrCreate, memoizeOnSources } from '$lib/services/utils/cache';
 import { foldFileName, renameIfNeeded } from '$lib/services/utils/file';
 import { getPullRequestEntries, unpublishedEntries } from '$lib/services/workflow';
@@ -46,10 +47,14 @@ const existingSlugCache = new Map();
  * with the path editor of a collection with nested entries. The slug of an entry there is its sub
  * path, e.g. `docs/intro`, so only the entries directly in the folder are taken into account, by
  * their file names.
+ * @param {object} [options] Options.
+ * @param {string} [options.slugKey] Property name of the localized slug, with the `slug_field`
+ * option.
+ * @param {string} [options.defaultLocale] Default locale, which is only needed with `slugKey`.
  * @returns {{ names: string[], foldedNames: Set<string> }} List of existing slugs, and the same
  * folded with `foldFileName()` for a quick lookup.
  */
-const getExistingSlugs = (collectionName, locale, dirPath) => {
+const getExistingSlugs = (collectionName, locale, dirPath, { slugKey, defaultLocale } = {}) => {
   const getCache = getOrCreate(existingSlugCache, collectionName, () =>
     memoizeOnSources(
       () => [getEntriesInCollectionFolder(collectionName), unpublishedEntries.current],
@@ -59,10 +64,32 @@ const getExistingSlugs = (collectionName, locale, dirPath) => {
 
   const { folderEntries, slugs: cache } = getCache();
 
-  return getOrCreate(cache, JSON.stringify([locale ?? null, dirPath ?? null]), () => {
+  /**
+   * Get the slugs an entry takes in the locale. With the `slug_field` option, the default locale’s
+   * slug names the files of every locale, while another locale’s is only a slug in the URL.
+   * @param {Entry} entry Entry.
+   * @returns {(string | undefined)[]} Slugs.
+   */
+  const getEntrySlugs = ({ slug, locales }) => {
+    if (slugKey && locale === defaultLocale) {
+      return [slug, ...Object.values(locales).map((localizedEntry) => localizedEntry.slug)];
+    }
+
+    if (!locale) {
+      return [slug];
+    }
+
+    const { slug: fileSlug, content } = locales[locale] ?? {};
+
+    return [getUrlSlug({ content, slugKey, slug: fileSlug })];
+  };
+
+  const cacheKey = JSON.stringify([locale ?? null, dirPath ?? null, slugKey ?? null]);
+
+  return getOrCreate(cache, cacheKey, () => {
     const slugs = /** @type {string[]} */ (
       [...folderEntries, ...getPullRequestEntries(collectionName)]
-        .map((e) => (locale ? e.locales[locale]?.slug : e.slug))
+        .flatMap(getEntrySlugs)
         .filter(Boolean)
     );
 
@@ -162,7 +189,13 @@ export const fillTemplate = (template, options) => {
     slug = trimSlugEnd(slug);
   }
 
-  const { names: existingSlugs, foldedNames } = getExistingSlugs(collectionName, locale, dirPath);
+  const slugKey = getSlugKey({ collection, isIndexFile });
+
+  const { names: existingSlugs, foldedNames } = getExistingSlugs(collectionName, locale, dirPath, {
+    slugKey,
+    defaultLocale: slugKey ? collection._i18n.defaultLocale : undefined,
+  });
+
   /**
    * Make the given slug unique. A dot in a slug is part of the name rather than a file extension,
    * so a number goes at the end.

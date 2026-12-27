@@ -32,7 +32,8 @@ const collection = (name, options = {}) => ({
 /**
  * A blog whose collections each handle the URL aliases of a renamed entry in their own way: by
  * default, with a `preview_path` holding a field value as well as the slug, under a custom
- * `aliases_field` name, turned off, without a `preview_path`, and with a field of the same name.
+ * `aliases_field` name, turned off, without a `preview_path`, with a field of the same name, and
+ * with nested entries.
  */
 const CONFIG = {
   backend: { name: 'test-repo' },
@@ -52,6 +53,13 @@ const CONFIG = {
     collection('docs', {
       preview_path: 'docs/{{slug}}',
       fields: [...FIELDS, { name: 'aliases', label: 'Aliases', widget: 'list', required: false }],
+    }),
+    collection('tree', {
+      fields: [{ name: 'title', label: 'Title' }],
+      nested: { depth: 4 },
+      meta: { path: { widget: 'string', label: 'Path', index_file: 'index' } },
+      preview_path: '{{slug}}/',
+      permalink_field: 'url',
     }),
   ],
 };
@@ -236,20 +244,55 @@ test.describe('default `aliases` property', () => {
     );
   });
 
-  test('adds no alias when only a field value changes the path', async ({ cms, page }) => {
+  test('adds the previous path when only a field value changes the path', async ({ cms, page }) => {
     await cms.start({
       'content/news/flood.md': '---\ntitle: Flood\ncategory: local\n---\n\nRain.\n',
     });
 
     const editor = await openEntry(page, 'Flood', { collection: 'news', exact: true });
 
-    // The aliases follow a change of slug only
     await editor.getByRole('radio', { name: 'world' }).click();
     await saveEntry(editor);
     await expectFile(
       cms,
       'content/news/flood.md',
-      '---\ntitle: Flood\ncategory: world\n---\n\nRain.\n',
+      '---\naliases:\n  - /local/flood\ntitle: Flood\ncategory: world\n---\n\nRain.\n',
+    );
+  });
+});
+
+test.describe('nested entries', () => {
+  test('adds the previous paths of a moved entry and of the entries below it', async ({
+    cms,
+    page,
+  }) => {
+    await cms.start({
+      'content/tree/index.md': '---\ntitle: Home\n---\n',
+      'content/tree/about/index.md': '---\ntitle: About Us\n---\n',
+      'content/tree/about/team/index.md': '---\ntitle: Our Team\n---\n',
+      'content/tree/contact/index.md': '---\ntitle: Contact\n---\n',
+    });
+
+    const editor = await openEntry(page, 'About Us', { collection: 'tree', exact: true });
+
+    await page.getByRole('button', { name: 'Parent Folder' }).click();
+    await page
+      .locator('dialog.modal:not([inert])')
+      .getByRole('tree', { name: 'Parent Folder' })
+      .getByText('Contact', { exact: true })
+      .click();
+    await saveEntry(editor);
+    await expectFile(
+      cms,
+      'content/tree/contact/about/index.md',
+      '---\nurl: /contact/about/\naliases:\n  - /about/\ntitle: About Us\n---\n',
+      'content/tree/about/index.md',
+    );
+    await expectFile(
+      cms,
+      'content/tree/contact/about/team/index.md',
+      '---\nurl: /contact/about/team/\naliases:\n  - /about/team/\ntitle: Our Team\n---\n',
+      'content/tree/about/team/index.md',
     );
   });
 });

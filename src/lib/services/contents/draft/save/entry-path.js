@@ -23,6 +23,7 @@ import {
   getRandomValues,
   getSlugs,
 } from '$lib/services/contents/draft/slugs';
+import { getSlugKey, setUrlSlug } from '$lib/services/contents/entry/slug-key';
 import { resolveFileConfig } from '$lib/services/contents/file/config';
 import { getLocalePath } from '$lib/services/contents/i18n';
 import { buildPathByStructure } from '$lib/services/contents/i18n/structure-path';
@@ -32,6 +33,7 @@ import { createPath, getBaseName } from '$lib/services/utils/file';
  * @import {
  * Entry,
  * EntryDraft,
+ * FlattenedEntryContent,
  * InternalEntryCollection,
  * InternalLocaleCode,
  * } from '$lib/types/private';
@@ -339,4 +341,30 @@ export const getDraftEntryLocation = (draft, locale) => {
   const slug = localizedSlugs?.[locale] ?? defaultLocaleSlug;
 
   return { slug, path: createEntryPath({ draft, locale, slug }) };
+};
+
+/**
+ * Set the slug the entry being edited has now in the given locale, in the property of the
+ * `slug_field` option, so a page path filled from the content follows an edited slug.
+ * @param {object} args Arguments.
+ * @param {EntryDraft} args.draft Entry draft.
+ * @param {InternalLocaleCode} args.locale Locale code.
+ * @param {FlattenedEntryContent} args.content Content of the locale.
+ * @returns {FlattenedEntryContent} Copy of the content with the property updated, or the content as
+ * is for the default locale, or when the option isn’t in effect.
+ */
+export const applyDraftUrlSlug = ({ draft, locale, content }) => {
+  const { collection, isIndexFile, defaultLocale } = draft;
+  const slugKey = getSlugKey({ collection, isIndexFile });
+
+  if (!slugKey || locale === defaultLocale) {
+    return content;
+  }
+
+  const { defaultLocaleSlug, urlSlugs } = getSlugs({ draft });
+  const copy = { ...content };
+
+  setUrlSlug({ content: copy, slugKey, urlSlug: urlSlugs?.[locale], fileSlug: defaultLocaleSlug });
+
+  return copy;
 };

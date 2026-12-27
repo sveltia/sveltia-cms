@@ -9,8 +9,7 @@ import { getCollection } from '$lib/services/contents/collection';
 import { hasNestedEntries } from '$lib/services/contents/collection/nested';
 import { isArrayFileCollection } from '$lib/services/contents/collection/predicates';
 import { filterRealValues } from '$lib/services/contents/draft';
-import { getVisibleValues } from '$lib/services/contents/draft/conditions';
-import { addAlias } from '$lib/services/contents/draft/save/aliases';
+import { getVisibleValues, getVisibleValueSnapshot } from '$lib/services/contents/draft/conditions';
 import { rewriteEntryAssetReferences } from '$lib/services/contents/draft/save/asset-references';
 import { replaceBlobURL } from '$lib/services/contents/draft/save/assets';
 import { createEntryPath } from '$lib/services/contents/draft/save/entry-path';
@@ -22,10 +21,11 @@ import {
   updateImagesInSavingEntry,
   updateReplacedImages,
 } from '$lib/services/contents/draft/save/image-properties';
-import { setPermalink } from '$lib/services/contents/draft/save/permalink';
 import { getCanonicalSlug, getFillSlugOptions } from '$lib/services/contents/draft/slugs';
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
+import { recordSitePaths } from '$lib/services/contents/entry/path-records';
 import { refreshPermalinks } from '$lib/services/contents/entry/permalink';
+import { getSlugKey, setUrlSlug } from '$lib/services/contents/entry/slug-key';
 import { RICH_TEXT_FIELD_TYPES } from '$lib/services/contents/fields';
 import { resolveFileConfig } from '$lib/services/contents/file/config';
 import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
@@ -288,15 +288,15 @@ const normalizeFieldValue = async ({ keyPath, value, ...args }) => {
 };
 
 /**
- * Normalize an entry’s content in a locale for saving: add the canonical slug and an alias,
- * normalize each field value, then add the permalink.
+ * Normalize an entry’s content in a locale for saving: add the canonical slug, then normalize each
+ * field value.
  * @param {NormalizeContentArgs & {
- * locale: InternalLocaleCode, slug: string, path: string, content: FlattenedEntryContent,
+ * locale: InternalLocaleCode, slug: string, content: FlattenedEntryContent,
  * canonicalSlug: string | undefined, canonicalSlugKey: string }} args Arguments. `content` is
  * modified in place.
  */
-const normalizeLocaleContent = async ({ path, canonicalSlug, canonicalSlugKey, ...args }) => {
-  const { draft, locale, slug, content } = args;
+const normalizeLocaleContent = async ({ canonicalSlug, canonicalSlugKey, ...args }) => {
+  const { content } = args;
 
   // Add the canonical slug only when it’s defined; if it’s undefined (e.g. the slug template
   // has no `| localize` filter), skip the assignment to avoid wiping a user-defined field
@@ -305,19 +305,12 @@ const normalizeLocaleContent = async ({ path, canonicalSlug, canonicalSlugKey, .
     content[canonicalSlugKey] = canonicalSlug;
   }
 
-  // Keep links to the entry’s previous path working after the slug has been edited
-  addAlias({ draft, locale, content, slug, path });
-
   // Normalize data
   await Promise.all(
     Object.entries(content).map(([keyPath, value]) =>
       normalizeFieldValue({ ...args, keyPath, value }),
     ),
   );
-
-  // Store the entry’s path on the live site, if the collection asks for it. It comes last, as the
-  // path can contain a field value, which must no longer be a blob URL
-  setPermalink({ draft, locale, content, slug, path });
 };
 
 /**
@@ -348,6 +341,17 @@ export const createBaseSavingEntryData = async ({ draft, slugs, dryRun = false, 
   const { encode_file_path: encodingEnabled = false } = cmsConfig.current?.output ?? {};
   const getFieldArgs = getDraftFieldArgs(draft, { keyPath: '', valueMap: {} });
   const canonicalSlug = getNestedCanonicalSlug({ draft, slugs }) ?? slugs.canonicalSlug;
+  const slugKey = getSlugKey({ collection, isIndexFile: draft.isIndexFile });
+
+  // With the `slug_field` option, the localized files are linked by their shared name, so a
+  // canonical slug written before is removed. A field with the same name is the user’s
+  // Without a default locale file in the save, the key is all that links the files to it
+  const staleKey =
+    slugKey &&
+    currentLocales[draft.defaultLocale] &&
+    !draft.fields.some(({ name }) => name === canonicalSlugKey)
+      ? canonicalSlugKey
+      : undefined;
 
   /** @type {NormalizeContentArgs} */
   const normalizeArgs = {
@@ -383,11 +387,21 @@ export const createBaseSavingEntryData = async ({ draft, slugs, dryRun = false, 
           return [locale, { path }];
         }
 
+        if (staleKey) {
+          delete content[staleKey];
+        }
+
+        // The default locale’s property, if any, is left as it is
+        if (slugKey && locale !== draft.defaultLocale) {
+          const urlSlug = slugs.urlSlugs?.[locale];
+
+          setUrlSlug({ content, slugKey, urlSlug, fileSlug: defaultLocaleSlug });
+        }
+
         await normalizeLocaleContent({
           ...normalizeArgs,
           locale,
           slug,
-          path,
           content,
           canonicalSlug,
           canonicalSlugKey,
@@ -547,6 +561,30 @@ const callBeforeCommitHooks = async ({ directPublish, isIndexFile = false, ...ar
 };
 
 /**
+ * Record the paths of the entry being saved on the live site. See {@link recordSitePaths}.
+ * @param {object} args Arguments.
+ * @param {EntryDraft} args.draft Entry draft.
+ * @param {Entry} args.savingEntry Entry to be saved.
+ * @returns {Entry} Entry with the properties updated.
+ */
+const recordDraftSitePaths = ({ draft, savingEntry }) => {
+  const { collection, isIndexFile, isNew, originalEntry, currentLocales } = draft;
+  const { defaultLocale } = collection._i18n;
+
+  return recordSitePaths({
+    collection,
+    isIndexFile,
+    originalEntry: isNew ? undefined : originalEntry,
+    entry: savingEntry,
+    // With the default locale disabled, the values the other locales share with it are only in the
+    // draft
+    defaultContent: currentLocales[defaultLocale]
+      ? undefined
+      : getVisibleValueSnapshot(draft, defaultLocale),
+  });
+};
+
+/**
  * Create saving entry data.
  * @param {object} args Arguments.
  * @param {EntryDraft} args.draft Entry draft.
@@ -649,6 +687,7 @@ export const createSavingEntryData = async ({
     isIndexFile: draft.isIndexFile,
     originalEntry: draft.isNew || recreate ? undefined : draft.originalEntry,
     savingEntry,
+    changes,
   });
 
   savingEntry = await updateReplacedImages({
@@ -659,6 +698,10 @@ export const createSavingEntryData = async ({
     savingAssets,
     otherReplacements,
   });
+
+  // The entry’s path on the live site is only known now that it has its real slug and file path,
+  // and its blob URLs have been replaced, which a field in the path can hold
+  savingEntry = recordDraftSitePaths({ draft, savingEntry });
 
   if (runPreSave) {
     await callBeforeCommitHooks({

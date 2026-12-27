@@ -427,6 +427,7 @@ export const getCollectionSlots = (collection) => {
     slot(collection, 'identifier_field', 'identifier_field', { kind: 'path', scope: 'own' }),
     slot(collection, 'aliases_field', 'aliases_field', { kind: 'path', scope: 'own' }),
     slot(collection, 'permalink_field', 'permalink_field', { kind: 'path', scope: 'own' }),
+    slot(collection, 'slug_field', 'slug_field', { kind: 'path', scope: 'own' }),
     typeof slug === 'string'
       ? slot(collection, 'slug', 'slug', { ...slugArgs, templateSpecials: SLUG_SPECIALS })
       : slot(slugOptions, 'template', 'slug.template', {

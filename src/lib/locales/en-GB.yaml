@@ -3696,6 +3696,9 @@ config:
     relation_field_invalid_collection_file: The referenced `{$file}` file is invalid or not defined.
     # Don’t localize `file`
     relation_field_missing_file_name: The `file` option must be defined for a relation to a file collection.
+    # Don’t localize `slug_field`, `value_field` and `slug`
+    slug_field_conflict: The `slug_field` option can’t use the `{$key}` property, which the `{$option}` option already uses.
+    relation_field_slug_field: The `{$field}` property isn’t saved in the `{$collection}` collection, which uses the `slug_field` option. Use `\{\{slug\}\}` in the `value_field` option instead.
     relation_field_invalid_value_field: The referenced value field `{$field}` is invalid or not defined.
     # {$collection} is the referenced collection name; Don’t localize `file`, `value_field` and `slug`.
     # The curly brackets are escaped with backslashes for MessageFormat 2
@@ -3822,6 +3825,10 @@ config:
     slug_i18n_ineffective: The `i18n` option of `slug` has no effect, because the collection doesn’t use the `multiple_files`, `multiple_folders` or `multiple_root_folders` i18n structure, where each locale has a file of its own.
     # Don’t localize `slug`, `template` and `auto_increment`
     slug_template_ignored: The `template` option of `slug` is ignored, because the `auto_increment` option numbers the slugs instead.
+    # Don’t localize `slug_field`, `i18n` and `localize`
+    slug_field_not_localized: The `slug_field` option has no effect without localized slugs. Enable the `i18n` slug option or use the `localize` flag in the slug template, along with an i18n structure that has a file for each locale.
+    slug_field_nested: The `slug_field` option has no effect in a collection with nested entries.
+    slug_field_field: The `slug_field` option has no effect because a field named `{$key}` is defined.
     # {$file} is the file path; Don’t localize `file`, `locale`, `i18n`, `false`,
     # `omit_default_locale_from_file_path` and the example paths. The curly brackets in the examples
     # are escaped with backslashes for MessageFormat 2

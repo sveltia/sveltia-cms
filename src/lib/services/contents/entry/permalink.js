@@ -95,23 +95,31 @@ export const fillPermalink = ({
 };
 
 /**
- * Refresh the permalink of an entry changed without the entry editor, such as one moved along with
- * its folder or changed by a bulk edit, as the path can depend on the slug and on any field.
+ * Refresh the permalink of an entry about to be saved, as the path can depend on the slug and on
+ * any field.
  * @param {object} args Arguments.
  * @param {InternalCollection} args.collection Collection the entry belongs to.
  * @param {boolean} [args.isIndexFile] Whether the entry is the collection’s index file.
  * @param {Entry} args.entry Entry with the changes applied.
+ * @param {FlattenedEntryContent} [args.defaultContent] Content of the default locale to fill the
+ * values shared with the other locales from, if the entry has none, e.g. when the locale is
+ * disabled.
  * @returns {Entry} Entry with the permalink updated in every locale that has content. The given
  * entry is returned as is when the collection doesn’t store permalinks.
  */
-export const refreshPermalinks = ({ collection, isIndexFile = false, entry }) => {
+export const refreshPermalinks = ({
+  collection,
+  isIndexFile = false,
+  entry,
+  defaultContent: fallbackContent,
+}) => {
   const { fields } = /** @type {InternalEntryCollection} */ (collection);
 
   if (isIndexFile || !getPermalinkKey({ collection, fields })) {
     return entry;
   }
 
-  const defaultContent = entry.locales[collection._i18n.defaultLocale]?.content;
+  const defaultContent = entry.locales[collection._i18n.defaultLocale]?.content ?? fallbackContent;
 
   return mapEntryContent(entry, ({ locale, localizedEntry: { slug, path, content } }) => {
     const copiedContent = { .../** @type {FlattenedEntryContent} */ (content) };

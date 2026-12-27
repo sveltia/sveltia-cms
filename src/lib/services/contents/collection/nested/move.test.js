@@ -16,6 +16,7 @@ import { resolveCacheDB } from '$lib/services/contents/draft/save/file-changes';
 import { serializeContent } from '$lib/services/contents/draft/save/serialize';
 import { createSyntheticDraft } from '$lib/services/contents/entry/changes';
 import { refreshPermalinks } from '$lib/services/contents/entry/permalink';
+import { addRedirectAliases } from '$lib/services/contents/entry/redirects';
 import { formatEntryFile } from '$lib/services/contents/file/format';
 
 vi.mock('$lib/services/common/template', () => ({
@@ -46,6 +47,10 @@ vi.mock('$lib/services/contents/draft/save/serialize', () => ({
 
 vi.mock('$lib/services/contents/entry/permalink', () => ({
   refreshPermalinks: vi.fn(({ entry: _entry }) => _entry),
+}));
+
+vi.mock('$lib/services/contents/entry/redirects', () => ({
+  addRedirectAliases: vi.fn(({ entry: _entry }) => _entry),
 }));
 
 vi.mock('$lib/services/contents/entry/changes', () => ({
@@ -295,9 +300,29 @@ describe('buildNestedMoveChanges()', () => {
 
     expect(refreshPermalinks).toHaveBeenCalledExactlyOnceWith({
       collection,
+      isIndexFile: false,
       entry: expect.objectContaining({ subPath: 'guides/intro/_index' }),
     });
     expect(savingEntries[0].refreshed).toBe(true);
+  });
+
+  test('records the previous paths only when asked to', async () => {
+    vi.mocked(getEntriesByCollection).mockReturnValue([
+      entry('1', 'docs/_index'),
+      entry('2', 'docs/intro/_index'),
+    ]);
+
+    const args = {
+      collection,
+      originalEntry: entry('1', 'docs/_index'),
+      savingEntry: entry('1', 'guides/_index'),
+    };
+
+    await buildNestedMoveChanges({ ...args, recordRedirects: false });
+    expect(addRedirectAliases).not.toHaveBeenCalled();
+
+    await buildNestedMoveChanges(args);
+    expect(addRedirectAliases).toHaveBeenCalledOnce();
   });
 
   test('rewrites the references to the assets of every moved entry', async () => {

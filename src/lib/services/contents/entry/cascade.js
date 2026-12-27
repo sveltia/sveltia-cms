@@ -1,6 +1,7 @@
 import { _ } from '@sveltia/i18n';
 
 import { isConfigReadonly } from '$lib/services/config/readonly';
+import { allEntries } from '$lib/services/contents';
 import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
 import { resolveCacheDB } from '$lib/services/contents/draft/save/file-changes';
 import { validateAnyField } from '$lib/services/contents/draft/validate/fields';
@@ -10,7 +11,7 @@ import {
   createSyntheticDraft,
 } from '$lib/services/contents/entry/changes';
 import { getListItemKeys } from '$lib/services/contents/entry/key-paths';
-import { refreshPermalinks } from '$lib/services/contents/entry/permalink';
+import { recordSitePaths } from '$lib/services/contents/entry/path-records';
 import { isEntryReadonly } from '$lib/services/contents/entry/readonly';
 import { getEntrySummary } from '$lib/services/contents/entry/summary';
 import { getFieldLabel } from '$lib/services/contents/i18n/options';
@@ -169,10 +170,12 @@ export const dedupeBlockers = (blockers) => {
  * @param {object} args Arguments.
  * @param {CascadeTarget[]} args.targets Cascade targets.
  * @param {IndexedDB} [args.cacheDB] Pre-opened file-cache database to reuse.
+ * @param {boolean} [args.recordRedirects] Whether to record the previous paths of the entries on
+ * the live site in their `aliases`. `false` reproduces the files earlier versions of the CMS wrote.
  * @returns {Promise<{ changes: FileChange[], savingEntries: Entry[] }>} Collected changes and the
  * entries to be saved.
  */
-export const buildTargetChanges = async ({ targets, cacheDB }) => {
+export const buildTargetChanges = async ({ targets, cacheDB, recordRedirects = true }) => {
   if (!targets.length) {
     return { changes: [], savingEntries: [] };
   }
@@ -187,7 +190,13 @@ export const buildTargetChanges = async ({ targets, cacheDB }) => {
       collectionFile,
       isIndexFile,
       // A field referenced by the `preview_path` option may have changed
-      entry: refreshPermalinks({ collection, isIndexFile, entry }),
+      entry: recordSitePaths({
+        collection,
+        isIndexFile,
+        originalEntry: allEntries.current.find(({ id }) => id === entry.id),
+        entry,
+        recordRedirects,
+      }),
     };
   });
 

@@ -19,6 +19,7 @@ import { getAliasesKey, removeAliases } from '$lib/services/contents/entry/alias
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
 import { isArrayItemKeyPath } from '$lib/services/contents/entry/key-paths';
 import { getEntryDisplayLocale } from '$lib/services/contents/entry/paths';
+import { getSlugKey } from '$lib/services/contents/entry/slug-key';
 import { pickSubtree } from '$lib/services/contents/entry/subtree';
 import { findHiddenField } from '$lib/services/contents/fields/hidden/helpers';
 import { getInitialValue as getInitialUuidValue } from '$lib/services/contents/fields/uuid/helpers';
@@ -54,6 +55,8 @@ import { createState, getSnapshot } from '$lib/services/utils/state.svelte';
  * values from: the default locale, unless the entry doesn’t exist in it (see `duplicateDraft()`).
  * @param {FlattenedEntryContent} args.valueMap Detached copy of the locale’s values.
  * @param {string} args.canonicalSlugKey Property name of the canonical slug.
+ * @param {string} [args.slugKey] Property name of the localized slug, if the collection
+ * uses the `slug_field` option.
  * @param {string | undefined} args.aliasesKey Property name of the entry’s URL aliases.
  * @param {string | undefined} args.orderFieldKey Property name of the entry order field.
  * @param {FlattenedEntryContent} [args.providedValues] Values of the default value providers for
@@ -70,6 +73,7 @@ export const resetUniqueValues = ({
   sourceLocale = defaultLocale,
   valueMap,
   canonicalSlugKey,
+  slugKey,
   aliasesKey,
   orderFieldKey,
   providedValues = {},
@@ -81,6 +85,11 @@ export const resetUniqueValues = ({
 
   // Remove the canonical slug
   delete valueMap[canonicalSlugKey];
+
+  // The duplicate gets slugs of its own
+  if (slugKey) {
+    delete valueMap[slugKey];
+  }
 
   // Remove any redirects from the original entry’s previous paths, which must not be claimed by
   // more than one entry
@@ -329,6 +338,7 @@ export const duplicateDraft = async (
   const getFieldArgs = getDraftFieldArgs(draft);
   const orderFieldKey = getOrderFieldKey(collection);
   const aliasesKey = getAliasesKey({ collection, fields });
+  const slugKey = getSlugKey({ collection, isIndexFile: draft.isIndexFile });
 
   // Work on detached copies of the values: the duplicate gets value proxies of its own below, and
   // changing the original draft’s values here would needlessly run their revalidation
@@ -360,6 +370,7 @@ export const duplicateDraft = async (
       sourceLocale,
       valueMap,
       canonicalSlugKey,
+      slugKey,
       aliasesKey,
       orderFieldKey,
       providedValues: defaultValues?.[locale],

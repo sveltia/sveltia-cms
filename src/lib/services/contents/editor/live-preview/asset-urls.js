@@ -1,7 +1,7 @@
 import { getAssetByInternalPath } from '$lib/services/assets';
 import { createDisplayBlobURL, getAssetBlob } from '$lib/services/assets/info';
 import { fromRepoPath } from '$lib/services/backends/root-dir';
-import { getPathInMovedFolder } from '$lib/services/contents/draft/save/asset-move';
+import { getPathInMovedFolder } from '$lib/services/contents/draft/save/moved-folders';
 import { ASSET_URL_PREFIX } from '$lib/services/contents/editor/live-preview/constants';
 import { getEntryAssetVersion } from '$lib/services/workflow/assets';
 
@@ -141,7 +141,10 @@ export const createAssetURLResolver = () => {
 
     // A file still in the folder the entry is moving from
     const oldPath = [...movedFolders]
-      .map(([oldFolder, newFolder]) => getPathInMovedFolder(path, newFolder, oldFolder))
+      .map(([oldFolder, newFolder]) =>
+        // A file renamed on the way is listed by itself, before the folders
+        newFolder === path ? oldFolder : getPathInMovedFolder(path, newFolder, oldFolder),
+      )
       .find(Boolean);
 
     /**

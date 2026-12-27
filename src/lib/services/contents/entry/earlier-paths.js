@@ -1,7 +1,9 @@
 import { stripSlashes } from '@sveltia/utils/string';
 
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
+import { getSharedEntryFileName } from '$lib/services/contents/collection/nested';
 import { getAliasesKey, getAliasKeyPaths } from '$lib/services/contents/entry/aliases';
+import { getSlugKey, getUrlSlug } from '$lib/services/contents/entry/slug-key';
 import { isNonEmptyString } from '$lib/services/utils/string';
 
 /**
@@ -85,6 +87,12 @@ export const getEarlierEntryPaths = ({ collection, fields, entry }) => {
   }
 
   const { subPath, locales } = entry;
+  // A nested entry stored as the index file has its folder as its URL, without the file name
+  const indexFileName = getSharedEntryFileName(collection);
+
+  const indexSuffix =
+    indexFileName && subPath.endsWith(`/${indexFileName}`) ? `/${indexFileName}` : '';
+
   const folder = subPath.includes('/') ? subPath.slice(0, subPath.lastIndexOf('/') + 1) : '';
   /** @type {Set<string> | undefined} */
   let existingSubPaths;
@@ -103,8 +111,19 @@ export const getEarlierEntryPaths = ({ collection, fields, entry }) => {
 
   /** @type {Map<string, Set<string>>} */
   const earlier = new Map();
+  const slugKey = getSlugKey({ collection });
+  const defaultContent = slugKey ? locales[collection._i18n.defaultLocale]?.content : undefined;
 
-  Object.values(locales).forEach(({ slug, path, content }) => {
+  Object.values(locales).forEach(({ slug, path, content: localeContent }) => {
+    // With the `slug_field` option, the aliases of the other locales tell their earlier URLs rather
+    // than file names, which the default locale’s tell instead
+    const content = slugKey ? defaultContent : localeContent;
+
+    // A slug written by hand in the property tells nothing about the file name either
+    if (!content || getUrlSlug({ content, slugKey, slug }) !== slug) {
+      return;
+    }
+
     // The slug is the path without an extension, or its last segment, e.g. with folders. A slug
     // made up otherwise, e.g. translated, doesn’t tell an earlier path
     const slugIsPath = slug === subPath;
@@ -130,7 +149,7 @@ export const getEarlierEntryPaths = ({ collection, fields, entry }) => {
           : undefined;
 
         const earlierSubPath =
-          earlierSlug && (slugIsPath ? earlierSlug : `${folder}${earlierSlug}`);
+          earlierSlug && (slugIsPath ? `${earlierSlug}${indexSuffix}` : `${folder}${earlierSlug}`);
 
         if (!earlierSubPath || earlierSubPath === subPath || isTaken(earlierSubPath)) {
           return;

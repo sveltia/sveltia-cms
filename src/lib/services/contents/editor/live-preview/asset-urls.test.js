@@ -145,6 +145,27 @@ describe('createAssetURLResolver()', () => {
     expect(doc.querySelector('style')?.textContent).toBe('a { background: url(blob:1) }');
   });
 
+  test('finds a file renamed on the way, listed by itself', async () => {
+    const asset = /** @type {any} */ ({ path: 'posts/old/a.png', sha: '1' });
+
+    vi.mocked(getAssetByInternalPath).mockImplementation((path) =>
+      path === asset.path ? asset : undefined,
+    );
+
+    const doc = parse(`<img src="${PREFIX}posts/new/a-1.png">`);
+
+    await createAssetURLResolver().resolve({
+      doc,
+      assets: [],
+      movedFolders: new Map([
+        ['posts/old/a.png', 'posts/new/a-1.png'],
+        ['posts/old', 'posts/new'],
+      ]),
+    });
+
+    expect(doc.querySelector('img')?.getAttribute('src')).toBe('blob:1');
+  });
+
   test('finds a URL followed by other CSS', async () => {
     const assets = [{ path: 'a.png', file: new Blob(['a']) }];
 
