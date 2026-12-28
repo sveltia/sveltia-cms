@@ -52,6 +52,7 @@ Stay connected and get support through our community channels:
 
 Highlights from our latest [announcements](https://github.com/sveltia/sveltia-cms/discussions/categories/announcements):
 
+- [1,000 Netlify/Decap CMS issues solved, plus official Astro and Eleventy plugins!](https://github.com/sveltia/sveltia-cms/discussions/1286)
 - [What’s new in Sveltia CMS: November 2026](https://github.com/sveltia/sveltia-cms/discussions/1217)
 - [Sveltia CMS is now out of beta!](https://github.com/sveltia/sveltia-cms/discussions/1194)
 - [Introducing Sveltia CMS Additions](https://github.com/sveltia/sveltia-cms/discussions/1180)
