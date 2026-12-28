@@ -936,6 +936,9 @@
     width: 100%;
     color: var(--sui-color-text-secondary); /* Reset color within a link */
     background-color: var(--sui-color-background);
+    /* The same for the corners of the sticky toolbar of an editor in the component, which would
+      otherwise have the color of the dialog the component is in, if any */
+    --sui-text-editor-surface-color: var(--sui-color-background);
     white-space: normal;
     -webkit-user-select: none;
     user-select: none;

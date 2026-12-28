@@ -663,6 +663,9 @@
     border-color: var(--sui-color-border-secondary);
     border-radius: var(--sui-control-md-border-radius);
     background-color: var(--sui-color-background); /* for dragging opacity */
+    /* The same for the corners of the sticky toolbar of an editor in the item, which would
+      otherwise have the color of the dialog the item is in, if any */
+    --sui-text-editor-surface-color: var(--sui-color-background);
 
     /* Like the field menus, the buttons at the end of the header (Move Up/Down, options and
       remove) are shown on hover, and kept visible while a keyboard user is in the item, so the
