@@ -20,7 +20,8 @@ vi.mock('$lib/services/config', () => ({
   collectors: { relationFields: new Set() },
 }));
 
-vi.mock('$lib/services/contents/collection', () => ({
+vi.mock('$lib/services/contents/collection', async (importOriginal) => ({
+  .../** @type {Record<string, any>} */ (await importOriginal()),
   getCollection: vi.fn(),
 }));
 

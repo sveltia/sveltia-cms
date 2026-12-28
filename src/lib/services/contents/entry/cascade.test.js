@@ -253,6 +253,18 @@ describe('getFieldBlockers()', () => {
     expect(blocker.fieldLabel).toBe('tag');
   });
 
+  test('labels a singleton with the localized label rather than the internal name', () => {
+    validateAnyField.mockReturnValue({ valid: false });
+
+    const [blocker] = getFieldBlockers({
+      ...baseArgs,
+      collection: { name: '_singletons', _type: 'singleton' },
+    });
+
+    expect(blocker.collectionName).toBe('_singletons');
+    expect(blocker.collectionLabel).toBe('files');
+  });
+
   test('checks each field', () => {
     validateAnyField.mockReturnValueOnce({ valid: true }).mockReturnValueOnce({ valid: false });
 

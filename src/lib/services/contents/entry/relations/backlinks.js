@@ -1,6 +1,6 @@
 import { compare } from '@sveltia/utils/string';
 
-import { getCollection } from '$lib/services/contents/collection';
+import { getCollection, getCollectionLabel } from '$lib/services/contents/collection';
 import { parseCompanionCollectionName } from '$lib/services/contents/collection/companion-names';
 import { getMainEntry } from '$lib/services/contents/collection/companions';
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
@@ -90,7 +90,7 @@ export const getBacklinks = ({ collectionName, fileName, entry }) => {
 
           return /** @type {EntryBacklink} */ ({
             collectionName: listedCollection.name,
-            collectionLabel: listedCollection.label || listedCollection.name,
+            collectionLabel: getCollectionLabel(listedCollection),
             fileName: sourceFileName,
             fieldLabel: getFieldLabel({ config: fieldConfig }),
             entry: mainEntry,

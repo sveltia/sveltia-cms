@@ -2,6 +2,7 @@ import { _ } from '@sveltia/i18n';
 
 import { isConfigReadonly } from '$lib/services/config/readonly';
 import { allEntries } from '$lib/services/contents';
+import { getCollectionLabel } from '$lib/services/contents/collection';
 import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
 import { resolveCacheDB } from '$lib/services/contents/draft/save/file-changes';
 import { validateAnyField } from '$lib/services/contents/draft/validate/fields';
@@ -133,7 +134,7 @@ export const getFieldBlockers = ({
     return [
       /** @type {CascadeDeleteBlocker} */ ({
         collectionName,
-        collectionLabel: collection.label || collectionName,
+        collectionLabel: getCollectionLabel(collection),
         fieldLabel: companionLabel ? `${companionLabel} › ${fieldLabel}` : fieldLabel,
         entry,
         summary: getEntrySummary(collection, entry),

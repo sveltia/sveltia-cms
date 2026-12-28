@@ -57,6 +57,38 @@ describe('BacklinksPanel', () => {
             },
           ],
         },
+        // Shares its label with the singletons
+        {
+          name: 'downloads',
+          label: 'Files',
+          folder: 'content/downloads',
+          fields: [
+            { name: 'title', widget: 'string' },
+            {
+              name: 'tag',
+              widget: 'relation',
+              collection: 'tags',
+              value_field: '{{slug}}',
+              search_fields: ['name'],
+            },
+          ],
+        },
+      ],
+      singletons: [
+        {
+          name: 'home',
+          label: 'Home Page',
+          file: 'content/home.yml',
+          fields: [
+            {
+              name: 'featured_tag',
+              widget: 'relation',
+              collection: 'tags',
+              value_field: '{{slug}}',
+              search_fields: ['name'],
+            },
+          ],
+        },
       ],
     });
     setEntries([
@@ -70,6 +102,18 @@ describe('BacklinksPanel', () => {
         extension: 'yml',
         content: { _default: { featured_tag: 'svelte' } },
         entry: { subPath: 'content/general.yml' },
+      }),
+      createMockEntry({
+        slug: 'manual',
+        folder: 'content/downloads',
+        content: { _default: { title: 'Manual', tag: 'svelte' } },
+      }),
+      createMockEntry({
+        slug: 'home',
+        folder: 'content',
+        extension: 'yml',
+        content: { _default: { featured_tag: 'svelte' } },
+        entry: { subPath: 'content/home.yml' },
       }),
     ]);
   });
@@ -114,6 +158,25 @@ describe('BacklinksPanel', () => {
 
     await group.getByRole('button', { name: 'General Settings' }).click();
     await expect.poll(() => window.location.hash).toBe('#/collections/settings/entries/general');
+  });
+
+  test('lists a singleton under a localized label, apart from a collection with that label', async () => {
+    window.location.hash = '#/collections/tags/entries/svelte';
+
+    await renderWithDraft(BacklinksPanel, {
+      draft: createMockDraft({
+        collectionName: 'tags',
+        draft: { isNew: false, originalEntry: tagEntry },
+      }),
+    });
+
+    const groups = page.getByRole('group', { name: 'Files' });
+
+    await expect.element(groups).toHaveLength(2);
+    await expect.element(page.getByText('_singletons')).not.toBeInTheDocument();
+    await expect.element(groups.first().getByRole('button')).toHaveTextContent('Manual');
+    await groups.last().getByRole('button', { name: 'Home Page' }).click();
+    await expect.poll(() => window.location.hash).toBe('#/collections/_singletons/entries/home');
   });
 
   test('reports an entry without backlinks', async () => {

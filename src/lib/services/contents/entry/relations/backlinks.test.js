@@ -12,7 +12,8 @@ vi.mock('$lib/services/config', () => ({
   collectors: { relationFields: new Set() },
 }));
 
-vi.mock('$lib/services/contents/collection', () => ({
+vi.mock('$lib/services/contents/collection', async (importOriginal) => ({
+  .../** @type {Record<string, any>} */ (await importOriginal()),
   getCollection: vi.fn(),
 }));
 
@@ -276,6 +277,21 @@ describe('getBacklinks()', () => {
 
     expect(backlink.collectionLabel).toBe('posts');
     expect(backlink.fieldLabel).toBe('tag');
+  });
+
+  test('labels a singleton with the localized label rather than the internal name', () => {
+    getCollection.mockReturnValue({
+      name: '_singletons',
+      _type: 'singleton',
+      _i18n: { defaultLocale: '_default' },
+    });
+    registerTagRelation();
+    getEntriesByCollection.mockReturnValue([createPost('home', { tag: 'travel' })]);
+
+    const [backlink] = getBacklinks({ collectionName: 'tags', entry: targetEntry });
+
+    expect(backlink.collectionName).toBe('_singletons');
+    expect(backlink.collectionLabel).toBe('files');
   });
 
   test('collects backlinks from multiple Relation fields', () => {
