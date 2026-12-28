@@ -326,7 +326,7 @@ additions:
     title: 設定 Sveltia CMS Additions
     secret_description: 請輸入在 Sveltia CMS Additions 服務設定中設定的管理員金鑰。它只會在設定期間保留在此分頁中。
     admin_secret: 管理員金鑰
-    admin_secret_weak_warning: Sveltia CMS Additions 服務設定中的管理員金鑰看起來不是隨機產生的。它仍可使用，但請將它替換為 `openssl rand -base64 32` 的輸出，在此使用先前的金鑰解鎖已儲存的設定，然後輪替資料金鑰。
+    admin_secret_weak_warning: Sveltia CMS Additions 服務設定中的管理員金鑰看起來不是隨機產生的。它仍可使用，但請將它替換為 `openssl rand -base64 32` 的輸出，在此使用先前的管理員金鑰解鎖已儲存的設定，然後輪替資料金鑰。
     generate_secret: 產生金鑰
     generated_secret: 產生的金鑰
     copy_secret: 複製金鑰
@@ -402,7 +402,7 @@ additions:
     rekey: 重新開始
     rekey_confirmation: 重新開始會刪除 GitHub App 憑證和其他已儲存的金鑰、登出所有人，並取消所有人在 Git 主機上的帳號連結。管理員必須重新連結每位使用者。透過註冊規則進行的註冊將暫停，直到管理員重新開啟為止。密碼會保留。要繼續嗎？
     data_key_title: 資料金鑰
-    data_key_description: 資料金鑰用於加密服務所儲存的機密資料。變更管理員金鑰不會改變資料金鑰，因此若金鑰可能已外洩，請先變更它，再於此輪替資料金鑰。
+    data_key_description: 資料金鑰用於加密服務所儲存的機密資料。變更管理員金鑰不會改變資料金鑰，因此若管理員金鑰可能已外洩，請先變更管理員金鑰，再於此輪替資料金鑰。
     rotate_data_key: 輪替資料金鑰
     rotate_data_key_confirmation: 此操作會使用新的資料金鑰加密所有已儲存的機密資料，並登出所有人（包括您）。連線、供應商帳號和密碼會保留。要繼續嗎？
     data_key_rotated: 資料金鑰已輪替，所有人都已登出。先前可能已被讀取的內容仍然處於外洩狀態，因此也請更換您在 Git 主機和其他服務上儲存的金鑰和權杖。
@@ -577,7 +577,7 @@ additions:
       rule_members_hidden: 由於 Sveltia CMS Additions 無法查看 {$service} 上的成員名單，沒有人能透過此規則註冊。
       # Shown in the sign-up rules while they’re paused, e.g. after Start Over. {$service} is the
       # Git host, e.g. GitHub
-      rules_paused_notice: 透過這些規則的註冊已暫停。如果您使用過「重新開始」，它已取消所有人的 {$service} 帳號連結。請先重新連結現有使用者的帳號，再重新開啟註冊。否則他們會取得新帳號，即使舊帳號已被停用。
+      rules_paused_notice: 透過這些規則的註冊已暫停。如果您使用過「重新開始」，它已取消所有人的 {$service} 帳號連結。請先重新連結現有使用者的帳號，再重新開啟註冊。否則他們會取得新帳號，就算舊帳號已被停用也一樣。
       # Label of the switch that pauses or resumes sign-ups through the rules
       rules_enabled: 允許使用者依這些規則註冊
       resume_rules: 重新開啟註冊
@@ -1949,7 +1949,7 @@ enter_template_name: 請輸入範本名稱。
 # Note shown when a template with the entered name exists
 template_replace_note: 已有同名的範本，它將被取代。
 # Note shown when some files or related entries of the entry can’t be part of the template
-template_assets_note: 尚未儲存或僅屬於此項目的檔案，以及對尚未儲存項目的引用，都不會包含在內。
+template_assets_note: 尚未儲存或僅屬於此項目的檔案，以及對尚未儲存項目的參照，都不會包含在內。
 # Toast shown after an entry has been saved as a template
 template_saved: 範本已儲存。
 # Error shown when a template couldn’t be saved
@@ -3073,7 +3073,7 @@ assets_dialog:
   # Photo credit dialog (stock photos)
   photo_credit:
     title: 圖片來源
-    video_title: 影片出處
+    video_title: 影片來源
     description: 請盡可能使用以下出處標示：
     # {$field} is the label of the Markdown field the credit is added to
     insert_to_field: 插入到{$field}
@@ -3137,7 +3137,7 @@ image_properties:
   width: 寬度
   height: 高度
   # Length of a video in whole seconds
-  duration: 時長（秒）
+  duration: 長度（秒）
   # Focal point of an image: the part kept in view when the image is cropped
   focus: 焦點
   # When the photo was taken
@@ -3560,7 +3560,7 @@ config:
     condition_no_operator: '`{$field}` 的 `condition` 規則必須包含運算子，例如 `eq`、`in` 或 `empty`。'
     # {$name} is the field name from the configuration
     condition_unknown_field: '`condition` 選項引用了名為 `{$name}` 的欄位，但未定義該欄位。'
-    condition_wildcard: '`condition` 選項無法使用 `*`，例如 `{$name}`。'
+    condition_wildcard: '`condition` 選項無法使用 `*`（如 `{$name}`）。'
     condition_list_path: '`condition` 選項無法引用清單項目中的欄位，例如 `{$name}`。請改為引用同層欄位或整個清單。'
     # {$path} is the fields referring to each other, e.g. `columns → display → columns`
     circular_condition: 循環條件：{$path}。
@@ -4149,7 +4149,7 @@ change_set:
   discard_failed: 無法捨棄變更集。請再試一次。
   status_failed: 無法變更狀態。請再試一次。
   # Accessible name of the menu to move a change set to another stage
-  change_status: 變更變更集的狀態
+  change_status: 更改變更集的狀態
   empty: 尚無任何變更。編輯項目或媒體檔案並儲存，即可將其加入此變更集。
   other_files: 其他檔案
   deleted: （已刪除）
@@ -4704,7 +4704,7 @@ prefs:
       model_url: 端點 URL（選填）
       vision: 接受圖片
       thinking: 回答前先思考
-      max_output_tokens: 最大輸出權杖數
+      max_output_tokens: 輸出權杖數上限
       error:
         missing_name: 請輸入供應商名稱。
         duplicate_name: 已有同名的供應商。
