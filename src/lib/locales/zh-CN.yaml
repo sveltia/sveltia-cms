@@ -66,7 +66,7 @@ equation_display: 显示方式
 equation_inline: 行内
 equation_block: 块级
 # Error message below the TeX input; Don’t localize `$`
-equation_invalid: 无法写在美元符号之间。请检查其中是否包含 `$`，该符号必须写作 `\\$`。
+equation_invalid: 不能写在两个 `$` 之间。请检查其中是否含有 `$`，该符号必须写作 `\\$`。
 
 # ==============================================================================
 # Common UI Elements
@@ -193,7 +193,7 @@ sign_in_error:
   # OAuth and authenticator errors (shown with error codes) — keys are defined in the Sveltia CMS Authenticator library
   UNSUPPORTED_BACKEND: 认证器不支持您的 Git 后端。
   UNSUPPORTED_DOMAIN: 该域名无权使用此认证器。
-  MISCONFIGURED_CLIENT: OAuth 应用的客户端 ID 或 Secret 未配置。
+  MISCONFIGURED_CLIENT: OAuth 应用的客户端 ID 或客户端密钥未配置。
   AUTH_CODE_REQUEST_FAILED: 未能收到授权码。请稍后重试。
   CSRF_DETECTED: 检测到潜在的 CSRF 攻击。认证流程已中止。
   TOKEN_REQUEST_FAILED: 请求访问令牌失败。请稍后重试。
@@ -458,7 +458,7 @@ additions:
       editor: 编辑者
       viewer: 查看者
     statuses:
-      active: 活跃
+      active: 已启用
       temporary_password: 临时密码
       waiting_for_sign_in: 等待首次登录
       disabled: 已停用
@@ -508,7 +508,7 @@ additions:
     allowed_domains_saved: 允许的域名已保存。
     sign_in_tab: 登录
     # {$latest} is the newest version of Sveltia CMS Additions, {$current} the one in use
-    update_available: Sveltia CMS Additions {$latest} 已发布。您当前使用的是 {$current}。
+    update_available: Sveltia CMS Additions {$latest} 现已可用。您当前使用的是 {$current}。
     release_notes: 版本发布说明
     # {$service} is the Git host, e.g. GitHub
     account_username_optional: '{$service} 用户名（可选）'
@@ -615,7 +615,7 @@ additions:
       private_key_summary: 此服务使用应用的私钥访问 GitHub 上的仓库。如果私钥可能已泄露，请更换。
       private_key_replaced: 私钥已更换。
       commit_author: 提交作者
-      commit_author_description: 选择在 CMS 中保存的更改以谁作为作者显示。GitHub 只会为该应用作为作者的提交签名，因此如果规则集要求签名提交，请选择该应用。其他用户将在一小时内应用此更改。
+      commit_author_description: 选择在 CMS 中保存的更改以谁作为作者显示。GitHub 只会为该应用作为作者的提交签名，因此如果规则集要求签名提交，请选择该应用。其他用户将在一小时内收到此更改。
       commit_author_user: 进行更改的用户
       commit_author_bot: GitHub App，并将该用户作为共同作者
       commit_author_saved: 提交作者已保存。
@@ -812,7 +812,7 @@ additions:
     publish_at: 发布时间
     time_in_past: 请选择将来的时间。
     # {$field} is the label of the entry’s date field
-    set_date: 将{$field}设为发布时间
+    set_date: 将 {$field} 设为发布时间
     date_not_saved: 条目已设置定时，但其日期无法保存。请修正编辑器报告的问题，然后重新保存。
     # Asked before an entry scheduled to be published is moved back for more work
     move_dialog_title: 取消定时并移动
@@ -905,12 +905,12 @@ live_reload_warning: 您的开发服务器会在文件更改时重新加载此�
 
 # Toast notification shown while the translation for the selected language is being downloaded
 # {$locale} is the localized language name, e.g., “French”
-switching_language: 正在切换到{$locale}……
-locale_load_failed: 无法加载{$locale}翻译。请稍后重试。
+switching_language: 正在切换到 {$locale}……
+locale_load_failed: 无法加载 {$locale} 翻译。请稍后重试。
 
 # Toast notification shown when changes saved with the local backend couldn’t be committed to Git
 # {$reason} is one of the `local_git_skip_reasons` strings below
-local_git_not_committed: 您的更改已保存，但未提交到 Git。{$reason}如果只想保存文件，请在「设置」>「开发者」中关闭 Git 提交。
+local_git_not_committed: 您的更改已保存，但未提交到 Git。{$reason} 如果只想保存文件，请在「设置」>「开发者」中关闭 Git 提交。
 local_git_skip_reasons:
   unsupported_repository: 您的仓库使用了 CMS 不支持的 Git 功能，例如关联工作树、SHA-256 对象名、reftable 格式、稀疏索引，或 feature.manyFiles 选项和 git add -N 所使用的版本 3 或 4 的索引。
   missing_identity: 仓库的 Git 配置中未设置您的姓名和电子邮件地址，且 CMS 无法读取您的全局配置。请在仓库中使用 git config --local user.name "Your Name" 和 git config --local user.email "you@example.com" 进行设置。
@@ -1071,9 +1071,9 @@ asset_list: 资源列表
 # Collection and folder page titles
 # Used as aria-labels on page containers
 # {$collection} is the current collection label
-x_collection: '{$collection}集合'
+x_collection: '{$collection} 集合'
 # {$folder} is the current asset folder label
-x_asset_folder: '{$folder}资源文件夹'
+x_asset_folder: '{$folder} 资源文件夹'
 
 # Navigation announcements (ARIA live regions)
 # Announce page changes for screen reader users
@@ -1813,7 +1813,7 @@ bulk_edit_entry: 条目
 bulk_edit_table: 批量编辑器
 
 # Bulk edit table: label of a cell input; {$field} is the field label, {$entry} is the entry title
-bulk_edit_cell: '{$entry}的{$field}'
+bulk_edit_cell: '{$entry} 的 {$field}'
 
 # Bulk edit status: number of changed fields
 bulk_edit_count: |
@@ -2254,7 +2254,7 @@ content_preview: 内容预览
 live_preview:
   connecting: 正在连接实时预览……
   unavailable: 实时预览不可用，因此显示内置预览。
-  unavailable_same_origin: 实时预览不可用，因此显示内置预览。与 CMS 同源的页面没有存储空间，其脚本和字体必须通过 CORS 标头提供。请查看浏览器控制台。
+  unavailable_same_origin: 实时预览不可用，因此显示内置预览。与 CMS 同源的页面无法使用浏览器存储，其脚本和字体必须通过 CORS 标头提供。请查看浏览器控制台。
   unavailable_redirected: 预览页面被重定向到了 CMS 所在的源，因此显示内置预览。请检查 `site_url` 选项。
   out_of_date: 预览已过时。
   invalid_entry: 条目包含无效的值，因此无法渲染页面。
@@ -2394,11 +2394,11 @@ not_set: 未设置
 add_field: 添加字段
 confirm_reverting_changes: 您确定要撤销对此条目所做的所有更改吗？
 # {$locale} is a locale name, e.g. French
-confirm_reverting_changes_x_locale: 您确定要撤销对{$locale}内容所做的所有更改吗？
+confirm_reverting_changes_x_locale: 您确定要撤销对 {$locale} 内容所做的所有更改吗？
 confirm_restoring_defaults: 您确定要将此条目中所有字段恢复为默认值吗？您的更改将会丢失。
-confirm_restoring_defaults_x_locale: 您确定要将{$locale}内容中所有字段恢复为默认值吗？您的更改将会丢失。
+confirm_restoring_defaults_x_locale: 您确定要将 {$locale} 内容中所有字段恢复为默认值吗？您的更改将会丢失。
 confirm_clearing_fields: 您确定要清除此条目中的所有字段吗？您的更改将会丢失。
-confirm_clearing_fields_x_locale: 您确定要清除{$locale}内容中的所有字段吗？您的更改将会丢失。
+confirm_clearing_fields_x_locale: 您确定要清除 {$locale} 内容中的所有字段吗？您的更改将会丢失。
 
 # Slug editing
 edit_slug: 编辑别名
@@ -2602,7 +2602,7 @@ entry_sidebar:
     title: AI 助手
     # aria-label of the list of messages
     messages: 消息
-    empty: 向 AI 模型询问有关此条目的问题，或让它为您审阅和起草内容。
+    empty: 向 AI 模型询问有关此条目的问题，或让它为您审核和起草内容。
     # Suggested messages shown in an empty chat, sent as they are when clicked
     suggestions:
       summarize: 总结此条目。
@@ -2796,7 +2796,7 @@ image_analysis:
   title: 使用 AI 生成
   # Button next to the label of a property
   # {$property} is the label of the property, e.g. `Alternative Text`
-  generate: 使用 AI 生成{$property}
+  generate: 使用 AI 生成 {$property}
   # Button filling in every property that’s still empty
   generate_all: 使用 AI 全部生成
   failed: 无法分析图片。
@@ -2928,19 +2928,19 @@ unselected_option: (无)
 # Relation field: creating or editing a referenced entry without leaving the editor
 relation_field:
   # Note shown in the dialog. {$name} is the singular label of the referenced collection
-  save_together_hint: 新的{$name}将与您正在编辑的条目一起保存。
+  save_together_hint: 新的 {$name} 将与您正在编辑的条目一起保存。
   # Error shown when the entry couldn’t be prepared. {$name} is the singular label of the collection
-  add_failed: 无法添加{$name}。详情请查看浏览器控制台。
+  add_failed: 无法添加 {$name}。详情请查看浏览器控制台。
   # Title of the dialog to edit an entry selected in the field. {$name} is the singular label of the
   # referenced collection
-  edit_entry_title: 正在编辑{$name}
+  edit_entry_title: 正在编辑 {$name}
   # Note shown in the dialog. {$name} is the singular label of the referenced collection
-  edit_together_hint: 您对此{$name}所做的更改将与您正在编辑的条目一起保存。
+  edit_together_hint: 您对此 {$name} 所做的更改将与您正在编辑的条目一起保存。
   # Error shown when the changes couldn’t be prepared. {$name} is the singular label of the collection
-  edit_failed: 无法应用对{$name}所做的更改。详情请查看浏览器控制台。
+  edit_failed: 无法应用对 {$name} 所做的更改。详情请查看浏览器控制台。
   # Error shown when the changes would move the entry to another file path, e.g. through a path
   # template using a field. {$name} is the singular label of the collection
-  move_unsupported: 这些更改会将{$name}移动到其他位置，此操作只能通过单独编辑它来完成。
+  move_unsupported: 这些更改会将 {$name} 移动到其他位置，此操作只能通过单独编辑它来完成。
   # Error shown when saving, if someone else has changed an entry edited from the field since. {$name}
   # is the summary of that entry
   edit_conflict: 在您编辑「{$name}」之后，它已被他人更改。请从字段中重新打开它，将您的更改与最新版本进行对比。
@@ -2955,7 +2955,7 @@ relation_field:
   edited_with_entry: 此条目的更改正等待与「{$name}」一起发布。如果现在保存，两组更改将在该条目发布时合并；如果两者有重叠，合并可能会失败。
   # Warning shown in the dialog when an entry edited from the field has been changed by someone else
   # since. {$name} is the singular label of the collection
-  changed_since_edit: 在您编辑此{$name}之后，它已被他人更改。您的更改显示在最新版本之上。请在更新前进行检查。
+  changed_since_edit: 在您编辑此 {$name} 之后，它已被他人更改。您的更改显示在最新版本之上。请在更新前进行检查。
 
 # Select Assets dialog
 assets_dialog:
@@ -3013,7 +3013,7 @@ assets_dialog:
     invalid: 这不是 YouTube 视频链接或 ID。
     ready: 视频已选中。
     unverified: 无法检查该视频，可能是网络问题。您仍可插入它。
-    unavailable: 此视频不存在、为私享视频或无法嵌入。
+    unavailable: 此视频不存在、为私密视频或无法嵌入。
     # YouTube search, with the user’s own YouTube Data API key
     search_heading: 搜索 YouTube
     search_query: 搜索词
@@ -3077,7 +3077,7 @@ assets_dialog:
     video_title: 视频来源
     description: 请尽可能使用以下署名：
     # {$field} is the label of the Markdown field the credit is added to
-    insert_to_field: 插入到{$field}
+    insert_to_field: 插入到 {$field}
     copy_as_markdown: 复制为 Markdown
 
   # Unsaved asset badge
@@ -3234,7 +3234,7 @@ cloud_storage:
     activate:
       button_label: 激活 Cloudinary
       description: 登录后，再次点击「登录」按钮继续。
-    auth_key_label: API 密钥
+    auth_key_label: API 密钥（Secret）
     open_library: 打开 Cloudinary
 
   imagekit:
@@ -3242,7 +3242,7 @@ cloud_storage:
     open_library: 打开 ImageKit
 
   uploadcare:
-    auth_key_label: API 密钥
+    auth_key_label: API 密钥（Secret Key）
 
   azure_blob_storage:
     auth_key_label: SAS 令牌
@@ -3367,9 +3367,9 @@ config:
     # {$count} is the 1-based asset collection index in the configuration array. Don’t localize `name`
     missing_asset_collection_name: 资源集合 {$count} 必须将 `name` 选项定义为非空字符串。
     # {$name} is the invalid or duplicate asset collection name
-    invalid_asset_collection_name: 资源集合名称「{$name}」无效。不能包含特殊字符。
+    invalid_asset_collection_name: 资源集合名称 `{$name}` 无效。不能包含特殊字符。
     # {$name} is the duplicate asset collection name
-    duplicate_asset_collection_name: 资源集合名称必须唯一，但「{$name}」使用了多次。
+    duplicate_asset_collection_name: 资源集合名称必须唯一，但 `{$name}` 使用了多次。
     # Don’t localize `folder`, `file`, `files`, and `divider`
     invalid_collection_no_options: 集合必须定义 `folder`、`file`、`files` 或 `divider` 选项。
     # Don’t localize `folder`, `file`, `files`, and `divider`
@@ -3384,12 +3384,12 @@ config:
     # {$prop} is the option name; Don’t localize `file`
     unsupported_collection_data_file_option: 设置了 `file` 选项的集合不支持 `{$prop}` 选项。
     # Don’t localize `file`, `publish_mode` and `simple`
-    collection_data_file_workflow: 设置了 `file` 选项的集合不支持编辑工作流和预览工作流（包括开放创作）。请将该集合的 `publish_mode` 选项设置为 `simple`。
+    collection_data_file_workflow: 设置了 `file` 选项的集合不支持编辑工作流和预览工作流（包括 Open Authoring）。请将该集合的 `publish_mode` 选项设置为 `simple`。
     # {$prop} is the option name; Don’t localize `file` and `slug`. The curly brackets are escaped
     # with backslashes for MessageFormat 2
     collection_data_file_slug_tag: 在设置了 `file` 选项的集合中，`{$prop}` 选项不能包含 `\{\{slug\}\}` 标签，因为条目的别名就是其位置，会在条目重新排序或删除时发生变化。请改用具有唯一值的字段。
     # {$slug} is the invalid slug template from the configuration; Don’t localize `path` and `slug`
-    invalid_slug_slash: 别名模板「{$slug}」无效，因为它不能包含斜杠。要按子文件夹组织条目，请使用 `path` 选项而非 `slug`。
+    invalid_slug_slash: 别名模板 `{$slug}` 无效，因为它不能包含斜杠。要按子文件夹组织条目，请使用 `path` 选项而非 `slug`。
     # {$name} is the field name from the configuration; Don’t localize `identifier_field`
     invalid_identifier_field: '`identifier_field` 选项引用了 `{$name}`，但集合中未定义该字段。'
     # {$name} is the field name from the configuration; Don’t localize `filter`
@@ -3457,8 +3457,8 @@ config:
     # {$count} is the 1-based collection index in the configuration array; Don’t localize `name`
     missing_collection_name: 集合 {$count} 必须将 `name` 选项定义为非空字符串。
     # {$name} is the invalid or duplicate collection name
-    invalid_collection_name: 集合名称「{$name}」无效。不能包含特殊字符。
-    duplicate_collection_name: 集合名称必须唯一，但「{$name}」使用了多次。
+    invalid_collection_name: 集合名称 `{$name}` 无效。不能包含特殊字符。
+    duplicate_collection_name: 集合名称必须唯一，但 `{$name}` 使用了多次。
     # {$count} is the 1-based collection group index; Don’t localize `name`
     missing_collection_group_name: 集合分组 {$count} 必须将 `name` 选项定义为非空字符串。
     # {$name} is the invalid or duplicate collection group name
@@ -3467,8 +3467,8 @@ config:
     # {$count} is the 1-based file index inside a file collection; Don’t localize `name`
     missing_collection_file_name: 集合文件 {$count} 必须将 `name` 选项定义为非空字符串。
     # {$name} is the invalid or duplicate collection file name
-    invalid_collection_file_name: 集合文件名「{$name}」无效。不能包含特殊字符。
-    duplicate_collection_file_name: 集合文件名必须唯一，但「{$name}」使用了多次。
+    invalid_collection_file_name: 集合文件名 `{$name}` 无效。不能包含特殊字符。
+    duplicate_collection_file_name: 集合文件名必须唯一，但 `{$name}` 使用了多次。
     # Don’t localize `fields` and `field_groups`
     collection_no_fields: 集合必须定义 `fields` 或 `field_groups` 选项，且至少包含一个字段。
     # Don’t localize `fields` and `field_groups`
@@ -3520,13 +3520,13 @@ config:
     # {$count} is the 1-based field index in the current fields array; Don’t localize `name`
     missing_field_name: 字段 {$count} 必须将 `name` 选项定义为非空字符串。
     # {$name} is the invalid or duplicate field name
-    invalid_field_name: 字段名称「{$name}」无效。不能包含特殊字符。如果要嵌套字段，<a>请使用 Object 字段，而不是点号表示法</a>。
-    duplicate_field_name: 字段名称必须唯一，但「{$name}」使用了多次。
+    invalid_field_name: 字段名称 `{$name}` 无效。不能包含特殊字符。如果要嵌套字段，<a>请使用 Object 字段，而不是点号表示法</a>。
+    duplicate_field_name: 字段名称必须唯一，但 `{$name}` 使用了多次。
     # {$count} is the 1-based variable type index in the current types array
     missing_variable_type: 变量类型 {$count} 必须将 `name` 选项定义为非空字符串。
     # {$name} is the invalid or duplicate variable type name
-    invalid_variable_type: 变量类型名称「{$name}」无效。不能包含特殊字符。
-    duplicate_variable_type: 变量类型名称必须唯一，但「{$name}」使用了多次。
+    invalid_variable_type: 变量类型名称 `{$name}` 无效。不能包含特殊字符。
+    duplicate_variable_type: 变量类型名称必须唯一，但 `{$name}` 使用了多次。
     date_field_type: 'Sveltia CMS 不支持已弃用的 Date 字段类型。请改用带有 `type: date` 选项的 DateTime 字段类型。'
     # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
     hidden_field_locale_without_i18n: Hidden 字段的 `default` 选项使用了 `\{\{locale\}\}` 占位符，但该集合未启用国际化，因此内容没有可用于填充的语言。
@@ -3670,14 +3670,14 @@ config:
     # {$first} and {$second} are collection names, followed by a file name after a slash if any; Don’t localize `value_field` and `collection`
     relation_field_value_collision: '`{$first}` 和 `{$second}` 集合使用了相同的 `value_field` 模板，因此一个集合的条目可能被误认为另一个集合的条目。请向其中添加 `\{\{collection\}\}` 标签或不同的前缀。'
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
-    relation_field_invalid_collection: 引用的集合「{$collection}」无效或未定义。
-    relation_field_invalid_collection_file: 引用的文件「{$file}」无效或未定义。
+    relation_field_invalid_collection: 引用的集合 `{$collection}` 无效或未定义。
+    relation_field_invalid_collection_file: 引用的文件 `{$file}` 无效或未定义。
     # Don’t localize `file`
     relation_field_missing_file_name: 关联文件集合时必须定义 `file` 选项。
     # Don’t localize `slug_field`, `value_field` and `slug`
     slug_field_conflict: '`slug_field` 选项不能使用 `{$key}` 属性，因为 `{$option}` 选项已在使用它。'
     relation_field_slug_field: '`{$collection}` 集合使用了 `slug_field` 选项，因此其中不会保存 `{$field}` 属性。请改在 `value_field` 选项中使用 `\{\{slug\}\}`。'
-    relation_field_invalid_value_field: 引用的值字段「{$field}」无效或未定义。
+    relation_field_invalid_value_field: 引用的值字段 `{$field}` 无效或未定义。
     # {$collection} is the referenced collection name; Don’t localize `file`, `value_field` and `slug`.
     # The curly brackets are escaped with backslashes for MessageFormat 2
     relation_field_array_file_slug: 与 `{$collection}` 集合的关联不能存储 `\{\{slug\}\}` 值，因为在设置了 `file` 选项的集合中，条目的别名就是其位置，会在条目重新排序或删除时发生变化。请将 `value_field` 选项改为设置成具有唯一值的字段。
@@ -3695,7 +3695,7 @@ config:
     # schema. In all of these, {$option} is a configuration option path such as `backend.name` or
     # `view_filters[0].pattern`, relative to the collection, file or field named before it.
     # {$type} is a value type name from `schema_value_type` below
-    schema_invalid_type: '`{$option}` 选项必须是{$type}。'
+    schema_invalid_type: '`{$option}` 选项必须是 {$type}。'
     # {$values} is a list of the values the option accepts
     schema_invalid_enum: '`{$option}` 选项必须是以下值之一：{$values}。'
     # {$value} is the only value the option accepts
@@ -4208,7 +4208,7 @@ workflow:
     # Note on a review made before the entry was last changed
     outdated: 已过时
     # Note on a review that has been dismissed on the Git service
-    dismissed: 已撤销
+    dismissed: 已解除
     # Note on a review or comment by someone who can’t make changes to the repository
     outsider: 无写入权限
     refresh: 刷新
@@ -4238,7 +4238,7 @@ workflow:
     # Link to a discussion the CMS can’t reply to. {$service} is the Git service name
     reply_on: 在 {$service} 上回复
     # Accessible name of the button with a field label that jumps to the field. {$label} is the label
-    go_to_field: 转到{$label}
+    go_to_field: 转到 {$label}
     comment_failed: 无法发表评论。请重试。
     failed: 无法发送您的审核。请重试。
     submitted: 您的审核已提交。
@@ -4257,7 +4257,7 @@ workflow:
     unsaved: 审核前请先保存您的更改。
     # Accessible name of the Comment button of a changed field, file or entry. {$label} is the field
     # label, with the language name if there are several, or the name of the file or entry
-    comment_on_field: 评论{$label}
+    comment_on_field: 评论 {$label}
     comment_on_entry: 评论整个条目
     # Label of a comment on a whole entry, which is also written to the Git service
     whole_entry: 整个条目
@@ -4382,7 +4382,7 @@ workflow:
   # request instead of committing a deletion to the configured branch. Keep the wording free of
   # Git jargon, as editors are often non-technical.
   # Used when the entry has never been published, so nothing of it is left afterwards
-  confirm_deleting_unpublished_entry: 此条目尚未发布，删除后将被完全放弃。
+  confirm_deleting_unpublished_entry: 此条目尚未发布，删除后将被彻底删除。
   # Used when the entry updates one that is already live, which stays untouched. The dialog is
   # titled “Discard Changes”, so the wording is about discarding, not deleting
   confirm_discarding_entry_changes: 此条目有未发布的更改。放弃这些更改将恢复已发布的版本。条目本身不会被删除。
@@ -4642,7 +4642,7 @@ prefs:
       field_label: '{$service} API 密钥'
       # Description with embedded links
       # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
-      description: 注册 <a {$homeHref}>{$service} API</a> 并在<a {$apiKeyHref}>此处</a>输入您的 API 密钥，即可在图片字段中插入免费图库照片。
+      description: 注册 <a {$homeHref}>{$service} API</a> 并在此输入<a {$apiKeyHref}>您的 API 密钥</a>，即可在图片字段中插入免费图库照片。
       # Photo credit attribution
       # {$service} is the stock photo service name
       credit: 照片由 {$service} 提供
@@ -4704,7 +4704,7 @@ prefs:
       model_url: 端点 URL（可选）
       vision: 支持图片输入
       thinking: 回答前先思考
-      max_output_tokens: 最大输出令牌数
+      max_output_tokens: 最大输出 Token 数
       error:
         missing_name: 请输入提供商名称。
         duplicate_name: 已存在同名的提供商。
@@ -4763,7 +4763,7 @@ prefs:
         removed: Hook URL 已移除。
       # Authorization header input
       auth:
-        field_label: Authorization 标头（例如 Bearer &lt;token&gt;）（可选）
+        field_label: Authorization 标头（例如 Bearer <token>）（可选）
         saved: Authorization 标头已保存。
         removed: Authorization 标头已移除。
     resave:
