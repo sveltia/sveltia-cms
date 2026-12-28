@@ -1,3 +1,5 @@
+// cspell:words domutils
+
 /**
  * The npm build of the app, run by the `build-npm` Vite plugin once the CDN builds have been
  * written. Unlike those, it’s code-split into ES modules for the consumer’s bundler to process, and
@@ -28,7 +30,8 @@ const SHIKI_PACKAGES = ['@shikijs/langs', '@shikijs/themes'];
  * The jSquash and HEIC codecs are bundled instead, as `stripImportMetaAssignment()` has to fix them
  * for webpack, and so is React DOM, which has to share the bundled React with custom components.
  * So are the PDF.js worker and WebAssembly decoders, which are loaded with URLs a consumer’s
- * bundler only rewrites for files of the package itself, see `pdf-options.npm.js`.
+ * bundler only rewrites for files of the package itself, see `pdf-options.npm.js`. SVGO is bundled
+ * as well, so it gets the patched dependencies, see {@link bundleSvgoSource}.
  */
 const LIBRARY_PACKAGES = [
   '@sindresorhus/transliterate',
@@ -36,7 +39,6 @@ const LIBRARY_PACKAGES = [
   'immutable',
   'leaflet',
   'pdfjs-dist',
-  'svgo',
   'terra-draw',
   'turndown',
 ];
@@ -125,6 +127,23 @@ const stripImportMetaAssignment = () => ({
     // Removing one statement doesn’t move the rest of the code enough to need a new sourcemap
     return { code: result, map: null };
   },
+});
+
+/**
+ * In the npm build, bundle SVGO from its source modules rather than from the prebuilt file its
+ * `browser` entry point resolves to. SVGO depends on versions of `css-what` and `domutils` with
+ * known vulnerabilities, and the prebuilt file has them inlined. The `overrides` in
+ * `pnpm-workspace.yaml` replace them with patched versions, but only for the modules resolved in
+ * this repository: they don’t apply to the prebuilt file, or to a site that installs SVGO as a
+ * dependency of the CMS.
+ * @returns {import('vite').Plugin} Vite plugin.
+ */
+const bundleSvgoSource = () => ({
+  name: 'bundle-svgo-source',
+  enforce: 'pre',
+  // eslint-disable-next-line jsdoc/require-jsdoc
+  resolveId: (source) =>
+    source === 'svgo/browser' ? path.join(resolveModuleDir('svgo'), 'svgo.js') : null,
 });
 
 /**
@@ -305,6 +324,7 @@ export const buildNpm = ({ resolve, define, plugins, locales }) => ({
       plugins: [
         useNpmVariants(),
         stripImportMetaAssignment(),
+        bundleSvgoSource(),
         stripCdnFontFaces(),
         publishedLocales(locales),
         ...plugins(),
