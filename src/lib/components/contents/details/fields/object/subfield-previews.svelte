@@ -97,6 +97,9 @@
     display: flex;
     align-items: center;
     height: 24px;
+    /* Fit in the rounded 2px border of the box, overlapping it by 1px to leave no seam */
+    border-start-start-radius: calc(var(--sui-control-md-border-radius) - 3px);
+    border-start-end-radius: calc(var(--sui-control-md-border-radius) - 3px);
     padding-inline: 8px;
     color: var(--sui-color-text-secondary);
     background-color: var(--sui-color-border-secondary);

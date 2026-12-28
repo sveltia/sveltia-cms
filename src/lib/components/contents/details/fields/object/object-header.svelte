@@ -87,7 +87,17 @@
     align-items: center;
     gap: var(--column-gap);
     min-height: 28px;
+    /* The header fills the top of a box with a 2px border. Follow the inner edge of the border, so
+      the header doesn’t cover the rounded corners; the extra 1px overlaps it to leave no seam */
+    --corner-radius: calc(var(--sui-control-md-border-radius) - 3px);
+    border-start-start-radius: var(--corner-radius);
+    border-start-end-radius: var(--corner-radius);
     background-color: var(--sui-color-border-secondary);
+
+    /* The header fills the whole box when there is nothing below it */
+    &:not(:has(+ :global(*) > :global(*))) {
+      border-radius: var(--corner-radius);
+    }
 
     & > div {
       display: flex;

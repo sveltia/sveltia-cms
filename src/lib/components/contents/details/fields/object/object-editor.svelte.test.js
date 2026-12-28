@@ -124,6 +124,17 @@ describe('ObjectEditor', () => {
     expect(page.getByRole('textbox').elements()).toHaveLength(2);
   });
 
+  test('keeps the header within the rounded corners of the box', async () => {
+    const { container } = await renderEditor(authorField, { 'author.name': 'Melvin' });
+    const header = /** @type {HTMLElement} */ (container.querySelector('.wrapper > .header'));
+    const box = getComputedStyle(/** @type {HTMLElement} */ (header.parentElement));
+
+    expect(box.borderTopWidth).toBe('2px');
+    expect(getComputedStyle(header).borderTopLeftRadius).toBe(
+      `${parseFloat(box.borderTopLeftRadius) - 3}px`,
+    );
+  });
+
   test('leaves values hidden by a condition out of the summary', async () => {
     const { container } = await renderEditor(
       {
