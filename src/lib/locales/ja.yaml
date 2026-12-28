@@ -944,7 +944,7 @@ publishing_changes_failed: 変更を公開できませんでした。再度お�
 # Notifications: button aria-labels and section headings
 show_notifications: 通知を表示
 # Same, but used when there are some. {$count} is the number of notifications
-show_notifications_count: '通知を表示 ({$count :integer} 件)'
+show_notifications_count: 通知を表示 ({$count :integer} 件)
 notifications: 通知
 # Shown in the notifications menu when it’s empty
 no_notifications: 通知はありません。
@@ -2203,6 +2203,9 @@ field_groups: フィールドグループ
 # Short status indicator appended to field group names
 field_group_error_short: (エラー)
 
+# Accessible name of the tabs for the files an entry is made of, shown in the editor
+entry_files: エントリーファイル
+
 # Pane labels
 edit: 編集
 preview: プレビュー
@@ -2308,6 +2311,31 @@ deploy_preview:
   short:
     building: ビルド中…
     failed: ビルド失敗
+
+# Indicator in the global toolbar that tells editors whether the change they saved is live on the
+# site. The state comes from the CI/CD provider connected to the Git backend. Keep the wording free
+# of CI jargon, as editors are often non-technical.
+site_status:
+  # Name of the popup opened from the indicator, read by screen readers
+  label: サイトの状態
+  # Button label in the toolbar while the site is being updated with the saved change
+  building: ビルド中…
+  # Button label once the saved change is live, shown for a few seconds
+  updated: サイトを更新しました
+  # Button label when the site couldn’t be updated with the saved change
+  failed: ビルド失敗
+  # Explanation in the popup while the site is being updated. The changes may be someone else’s, as
+  # the indicator also appears when a build is already running at sign-in
+  building_description: 最新の変更をサイトに反映しています。数分かかることがあります。
+  # Explanation in the popup once the change is live
+  updated_description: 最新の変更がサイトに反映されました。
+  # Explanation in the popup when the site couldn’t be updated. The failure may lie in the site’s own
+  # code rather than the change, so the editor is told not to assume it’s theirs, and who to ask
+  failed_description: 最新の変更は保存されましたが、サイトを更新できなかったため、まだ反映されていません。原因はお客様の変更とは限りません。問題が解決しない場合は、サイト管理者にお問い合わせください。
+  # Button in the popup to ask the CI/CD provider again after a failure
+  check_again: 再確認
+  # Button in the popup to hide the indicator after a failure
+  dismiss: 閉じる
 
 # Content copying from other locales
 copy_from: 他の言語からコピー…
@@ -3390,6 +3418,30 @@ config:
     collection_no_fields: コレクションには、少なくとも 1 つのフィールドを持つ `fields` または `field_groups` オプションを定義する必要があります。
     # Don’t localize `fields` and `field_groups`
     collection_file_no_fields: コレクションファイルには、少なくとも 1 つのフィールドを持つ `fields` または `field_groups` オプションを定義する必要があります。
+    # {$count} is the 1-based companion file index; Don’t localize `name`
+    missing_companion_file_name: コンパニオンファイル {$count} には `name` オプションを空でない文字列として定義する必要があります。
+    # {$name} is the invalid or duplicate companion file name
+    invalid_companion_file_name: コンパニオンファイル名 `{$name}` は無効です。特殊文字を含めることはできません。
+    duplicate_companion_file_name: コンパニオンファイル名は一意でなければなりませんが、`{$name}` が複数回使用されています。
+    # Don’t localize `fields` and `field_groups`
+    companion_file_no_fields: コンパニオンファイルには、少なくとも 1 つのフィールドを持つ `fields` または `field_groups` オプションを定義する必要があります。
+    # Don’t localize `path`
+    companion_file_no_path: コンパニオンファイルには `path` オプションを定義する必要があります。
+    # {$path} is the option value; Don’t localize `path`
+    invalid_companion_file_path: コンパニオンファイルの `path` `{$path}` は無効です。コレクションフォルダーからの相対パスを、拡張子なしで指定してください。
+    # {$path} is the option value; Don’t localize `path` and `companion_files`. The curly brackets
+    # are escaped with backslashes for MessageFormat 2
+    invalid_companion_path_tag: '`path` オプション `{$path}` は無効です。`companion_files` オプションと併用できるテンプレートタグは `\{\{slug\}\}` のみです。'
+    # {$path} is the option value; Don’t localize `path` and `companion_files`
+    companion_path_slug_required: '`path` オプション `{$path}` は無効です。`companion_files` オプションを使用する場合は `\{\{slug\}\}` タグを含める必要があります。'
+    # {$path} is the option value
+    duplicate_companion_path: パス `{$path}` は、エントリーの別のファイルと同じです。
+    # Don’t localize `i18n`, `locale` and `folder`
+    companion_file_i18n_required: '`folder` パスで `locale` プレースホルダーを使用する場合は、コンパニオンファイルに `i18n` オプションを定義する必要があります。'
+    # Don’t localize `companion_files`
+    unsupported_companion_files: '`companion_files` オプションはエントリーコレクションでのみ使用できます。'
+    # {$prop} is the option name; Don’t localize `companion_files`
+    companion_files_unsupported_option: '`companion_files` オプションは `{$prop}` オプションと併用できません。'
     # Don’t localize `fields` and `field_groups`
     field_groups_with_fields: '`fields` オプションと `field_groups` オプションは同時に使用できません。`field_groups` オプションは無視されます。'
     # {$count} is the 1-based field group index; Don’t localize `name`
@@ -3462,11 +3514,11 @@ config:
     # Don’t localize `on_demand`
     on_demand_unsupported: '`on_demand` オプションは、未設定にできないこのフィールドではサポートされていません。'
     # Don’t localize `field`, `fields`, `field_groups` and `types`
-    invalid_list_field: List フィールドは `field`、`fields`、`types` オプションを同時に持つことはできません。
+    invalid_list_field: List フィールドは `field`、`fields` (または `field_groups`)、`types` オプションを同時に持つことはできません。
     # {$widget} is the configured widget value of the invalid variable type; Don’t localize `widget` and `object`
     invalid_list_variable_type: List フィールドの変数タイプが無効です。`widget` オプションは `{$widget}` に設定されていますが、`object` でなければなりません。
     # Don’t localize `fields`, `field_groups` and `types`
-    invalid_object_field: Object フィールドは `fields` と `types` オプションを同時に持つことはできません。
+    invalid_object_field: Object フィールドは `fields` (または `field_groups`) と `types` オプションを同時に持つことはできません。
     # {$min} and {$max} are option names such as `min` and `max` or `minlength` and `maxlength`
     invalid_range_options: '`{$min}` オプションは `{$max}` オプションより大きくすることはできません。'
     # {$step} is the configured value; Don’t localize `step`
@@ -3808,6 +3860,16 @@ config_editor:
   fields: フィールド
   files: ファイル
   add_file: ファイルを追加
+  # Companion files: other files of each entry of an entry collection, edited in tabs
+  companion_files: コンパニオンファイル
+  add_companion_file: コンパニオンファイルを追加
+  # {$name} is the companion file label or name
+  delete_companion_file_confirm: 「{$name}」を削除しますか？コンテンツファイルはリポジトリに残ります。
+  # Don’t localize `nested`, `meta.path` and `file`
+  companion_files_unsupported: コンパニオンファイルは `nested`、`meta.path`、`file` オプションと併用できません。
+  # Below the input for the path of a new companion file. The curly brackets are escaped; Don’t localize `slug`
+  companion_path_description: 'コレクションフォルダーからの相対パスです。拡張子は付けません。例: \{\{slug\}\}/details。'
+  companion_path_error: コレクションフォルダーからの相対パスを、\{\{slug\}\} を含めて入力してください。
   # Field tree
   add_field: フィールドを追加
   add_subfield: サブフィールドを追加
@@ -3887,6 +3949,7 @@ config_editor:
     file: ファイルコレクションを追加
     singleton: シングルトンを追加
     collection_file: ファイルを追加
+    companion_file: コンパニオンファイルを追加
   name: 名前
   label: ラベル
   folder: フォルダー
@@ -4140,6 +4203,9 @@ workflow:
     # Heading of the changes in the Review dialog
     changes: 変更内容
     new_entry: このエントリーはまだ公開されていないため、すべて新規の内容です。
+    # The same messages for one of the files of an entry made of several files
+    new_file: このファイルはまだ公開されていないため、内容はすべて新規です。
+    deleted_file: エントリーを公開すると、このファイルは削除されます。
     diff_failed: 変更内容を読み込めませんでした。
     head_changed: ダイアログを開いた後にこのエントリーが変更されました。送信する前に最新の変更内容を確認してください。
     show_latest: 最新の変更内容を表示

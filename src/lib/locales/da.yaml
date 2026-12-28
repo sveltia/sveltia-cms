@@ -23,9 +23,13 @@ reorder: Ændr rækkefølge
 # Dialog and form actions: confirmation and cancellation
 cancel: Annuller
 done: Færdig
+close: Luk
 save: Gem
 # Progress indicator shown on the save button while a save operation is in progress
 saving: Gemmer…
+# Editor toolbar button label used instead of `save` with Preview Workflow, where a save makes a
+# draft rather than publishing the entry
+save_draft: Gem kladde
 
 # Publishing actions: used when committing changes to the repository
 publish: Udgiv
@@ -52,6 +56,17 @@ collapse_all: Fold alle sammen
 insert: Indsæt
 restore: Gendan
 discard: Kassér
+
+# Rich text editor equation dialog
+insert_equation: Indsæt ligning
+edit_equation: Rediger ligning
+# Accessible names of the TeX input and the inline/block choice; Don’t localize TeX
+equation_tex: TeX
+equation_display: Visning
+equation_inline: Indlejret
+equation_block: Blok
+# Error message below the TeX input; Don’t localize `$`
+equation_invalid: Dette kan ikke skrives mellem dollartegn. Se efter et `$` i det, som skal skrives som `\\$`.
 
 # ==============================================================================
 # Common UI Elements
@@ -184,6 +199,9 @@ sign_in_error:
   TOKEN_REQUEST_FAILED: Der kunne ikke anmodes om et adgangstoken. Prøv igen senere.
   TOKEN_REFRESH_FAILED: Adgangstokenet kunne ikke fornys. Prøv igen senere.
   MALFORMED_RESPONSE: Serveren svarede med ugyldige data. Prøv igen senere.
+  # Errors the Git host reports when it sends the user back from its authorization page. {$reason} is the untranslated reason it gave, e.g. “The requested scope is invalid, unknown, or malformed.” or an error code like invalid_scope
+  AUTH_REQUEST_DENIED: 'Login blev annulleret, eller Git-tjenesten afviste det: {$reason}'
+  AUTH_REQUEST_FAILED: 'Git-tjenesten kunne ikke godkende login: {$reason}'
 
 # Backend and repository validation errors
 # Shown when the configured backend or repository is invalid or inaccessible
@@ -244,7 +262,7 @@ sign_in_with_mobile_instruction: Scan QR-koden herunder med din telefon eller ta
 # Confirmation dialog shown when the CMS is opened with a sign-in link from the mobile sign-in
 # QR code. {$account} is the account name, {$service} is the Git service name, e.g. GitHub
 sign_in_with_link: Log ind med link
-sign_in_with_link_confirmation: Dette link logger dig ind som {$account} på {$service} og kopierer indstillingerne fra den enhed det blev oprettet på. Fortsæt kun hvis du selv har oprettet linket.
+sign_in_with_link_confirmation: Dette link logger dig ind som {$account} på {$service} og kopierer indstillingerne fra den enhed det blev oprettet på. De API-nøgler og indstillinger der er gemt på denne enhed, bliver erstattet af dem i linket. Fortsæt kun hvis du selv har oprettet linket.
 
 # Sign-in with Sveltia CMS Additions, which manages its own user accounts instead of the Git
 # service’s. Don’t localize “Sveltia CMS Additions”
@@ -299,11 +317,21 @@ additions:
     password: Adgangskode
     # {$service} is the Git host, e.g. GitHub
     provider_only_no_password: Din konto logger kun ind med {$service}, så den har ingen adgangskode der kan ændres. En administrator kan give dig en ved at nulstille din adgangskode.
+  # Shown on the sign-in page to an admin while GitLab rejects the stored token
+  repair:
+    title: Nye GitLab-tokens påkrævet
+    description: GitLab accepterer ikke længere det token som dette websted bruger til at oprette forbindelse, så indholdet kan ikke indlæses. Indtast nye tokens for at fortsætte. Lad OAuth-felterne stå tomme for at beholde den nuværende applikation.
+    try_again: Prøv at logge ind igen
   setup:
     use_admin_secret: Brug administratorhemmelighed
     title: Sæt Sveltia CMS Additions op
     secret_description: Indtast den administratorhemmelighed der er angivet i indstillingerne for din Sveltia CMS Additions-tjeneste. Den gemmes kun i denne fane mens du sætter op.
     admin_secret: Administratorhemmelighed
+    admin_secret_weak_warning: Administratorhemmeligheden i indstillingerne for din Sveltia CMS Additions-tjeneste ser ikke tilfældig ud. Den virker stadig, men erstat den med outputtet af `openssl rand -base64 32`, lås de gemte indstillinger op her med den tidligere hemmelighed, og udskift derefter datanøglen.
+    generate_secret: Generér en hemmelighed
+    generated_secret: Genereret hemmelighed
+    copy_secret: Kopiér hemmeligheden
+    generate_secret_description: Kopiér den, angiv den som `ADMIN_SECRET` på din Sveltia CMS Additions-tjeneste, fx som en hemmelighed i Cloudflare-dashboardet, udrul igen hvis din platform kræver det, og indtast den derefter her. Den gemmes ikke nogen steder, så opbevar en kopi i en adgangskodeadministrator.
     continue: Fortsæt
     back: Tilbage til login
     admin_title: Administratorkonto
@@ -373,7 +401,13 @@ additions:
     previous_secret: Tidligere administratorhemmelighed
     unlock: Lås op
     rekey: Start forfra
-    rekey_confirmation: Hvis du starter forfra, slettes GitHub-appens adgangsoplysninger og de andre gemte hemmeligheder, og alle bliver logget ud. Adgangskoderne bevares. Vil du fortsætte?
+    rekey_confirmation: Hvis du starter forfra, slettes GitHub-appens adgangsoplysninger og de andre gemte hemmeligheder, alle bliver logget ud, og tilknytningen til alles konti hos Git-tjenesten fjernes. En administrator skal tilknytte hver bruger igen. Tilmeldinger via tilmeldingsreglerne sættes på pause indtil en administrator slår dem til igen. Adgangskoderne bevares. Vil du fortsætte?
+    data_key_title: Datanøgle
+    data_key_description: Datanøglen krypterer de hemmeligheder som tjenesten gemmer. Når administratorhemmeligheden ændres, bevares den samme datanøgle, så hvis hemmeligheden kan være blevet lækket, skal du ændre den og derefter udskifte datanøglen her.
+    rotate_data_key: Udskift datanøgle
+    rotate_data_key_confirmation: Dette krypterer alle gemte hemmeligheder med en ny datanøgle og logger alle ud, inklusive dig. Forbindelser, tjenestekonti og adgangskoder bevares. Vil du fortsætte?
+    data_key_rotated: Datanøglen er udskiftet, og alle er blevet logget ud. Alt det der allerede kan være blevet læst, er stadig eksponeret, så udskift også de gemte nøgler og tokens hos din Git-tjeneste og andre tjenester.
+    try_again: Prøv igen
     result:
       ok: GitHub er forbundet. Du kan nu logge ind.
       github_app_not_created: GitHub-appen blev ikke oprettet. Brug administratorhemmeligheden for at prøve igen.
@@ -544,6 +578,13 @@ additions:
       # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
       # Git host, e.g. GitLab
       rule_members_hidden: Ingen kan tilmelde sig med denne regel, fordi Sveltia CMS Additions ikke kan se hvem der hører til på {$service}.
+      # Shown in the sign-up rules while they’re paused, e.g. after Start Over. {$service} is the
+      # Git host, e.g. GitHub
+      rules_paused_notice: Tilmeldinger via disse regler er sat på pause. Hvis du har brugt Start forfra, er tilknytningen til alles {$service}-konto fjernet. Tilknyt først dine eksisterende brugeres konti igen, og slå derefter tilmeldinger til igen. Ellers får de nye konti, også selvom deres gamle var deaktiveret.
+      # Label of the switch that pauses or resumes sign-ups through the rules
+      rules_enabled: Tillad at man kan tilmelde sig med disse regler
+      resume_rules: Slå tilmeldinger til igen
+      rules_resumed: Tilmeldinger er slået til igen.
       save: Gem loginindstillinger
       saved: Loginindstillingerne er gemt.
     domains_tab: Domæner
@@ -592,6 +633,8 @@ additions:
       oauth_on: Sat op
       oauth_off: Ikke sat op
       repository_tokens: De tokens tjenesten udsteder, er begrænset til repositoriet.
+      # Shown for a Forgejo instance where the limit of tokens couldn’t be checked
+      repository_tokens_unverified: Sveltia CMS Additions kunne ikke bekræfte at de tokens tjenesten udsteder, er begrænset til dette repository. Udskift forbindelsen herunder for at kontrollere igen. Hvis denne besked stadig vises, skal du opgradere til Forgejo 15 eller nyere og indtil da kun give botkontiene adgang til dette repository.
       # {$service} is the Git host, e.g. Gitea
       all_repositories: '{$service} kan ikke begrænse et token til ét repository, så giv kun botkontiene adgang til dette repository.'
       statuses:
@@ -639,6 +682,7 @@ additions:
     wrong_admin_secret: Administratorhemmeligheden er forkert.
     admin_secret_missing: Administratorhemmeligheden er ikke angivet i indstillingerne for Sveltia CMS Additions-tjenesten.
     admin_secret_too_short: Administratorhemmeligheden i indstillingerne for Sveltia CMS Additions-tjenesten er for kort. Brug mindst 32 tilfældige tegn.
+    admin_secret_weak: Administratorhemmeligheden i indstillingerne for Sveltia CMS Additions-tjenesten ser ikke tilfældig ud. Erstat den med outputtet af `openssl rand -base64 32`.
     wrong_previous_secret: Den tidligere administratorhemmelighed er forkert.
     not_an_admin: Denne bruger er ikke administrator. Vælg et andet brugernavn.
     invalid_username: Et brugernavn består af 3 til 30 små bogstaver, tal, punktummer, bindestreger eller understregninger.
@@ -657,6 +701,8 @@ additions:
     invalid_credentials_input: 'Adgangsoplysningerne kunne ikke gemmes: {$detail}'
     user_disabled: Denne konto er deaktiveret. Bed din administrator om hjælp.
     too_many_attempts: For mange forsøg. Prøv igen senere.
+    too_many_comments: Dette dokument eller dette websted har for mange kommentarer, så der kan ikke tilføjes flere.
+    body_too_large: Anmodningen var for stor.
     wrong_password: Den nuværende adgangskode er forkert.
     same_password: Vælg en ny adgangskode der er forskellig fra den nuværende.
     invalid_github_login: Dette er ikke et gyldigt GitHub-brugernavn.
@@ -684,6 +730,7 @@ additions:
     rule_group_not_connected: Sveltia CMS Additions kan ikke se hvem der hører til gruppen i en tilmeldingsregel på {$provider}.
     provider_not_set_up: Sveltia CMS Additions er ikke forbundet til {$provider} endnu. Bed din administrator om at fuldføre opsætningen.
     provider_sign_in_unavailable: Login med {$provider} kræver en OAuth-applikation. Tilføj først en til forbindelsen i sektionen Git-tjeneste.
+    provider_access_required: Din {$provider}-konto har ikke skriveadgang til repositoriet, så du kan ikke planlægge udgivelser.
     invalid_url: Der er ingen Gitea- eller Forgejo-instans på denne URL. Sørg for at den begynder med `https://`.
     invalid_repository: Repositoriet skal angives på formen `owner/name`.
     invalid_bot_credentials: Git-tjenesten accepterer ikke brugernavnet og adgangskoden for en botkonto. En botkonto kan ikke bruge tofaktorgodkendelse.
@@ -702,6 +749,7 @@ additions:
     project_not_found: Et token kan ikke se projektet. Kontrollér projektets sti og tokenets rolle i det.
     same_token: Redaktøren og læseren skal have hver sit token, fra forskellige brugere.
     data_key_locked: Sveltia CMS Additions kan ikke bruges før en administrator er færdig med at ændre administratorhemmeligheden.
+    data_key_changed: Datanøglen eller de gemte hemmeligheder blev ændret under denne anmodning, så den blev ikke gennemført. Prøv igen.
     not_configured: Sveltia CMS Additions er ikke konfigureret korrekt. Bed din administrator om hjælp.
     origin_not_allowed: Dette websted har ikke tilladelse til at bruge Sveltia CMS Additions. Bed din administrator om at tilføje det til de tilladte domæner.
     provider_mismatch: Sveltia CMS Additions er forbundet til en anden Git-tjeneste end den dette websted bruger. Bed din administrator om at kontrollere konfigurationen.
@@ -724,6 +772,8 @@ additions:
     invalid_email_provider: Denne e-mailudbyder understøttes ikke.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: Din adgangskode er blevet nulstillet. Log ind med dit brugernavn og den midlertidige adgangskode du har fået af din administrator, og vælg derefter en ny.
+    # Shown to whoever can’t sign in as the Git host rejects the site’s stored token
+    git_token_rejected: GitLab accepterer ikke længere det token som dette websted bruger til at oprette forbindelse. Bed en administrator om at logge ind og indtaste nye tokens.
     # {$url} is the URL of the service
     incompatible: Denne version af Sveltia CMS virker ikke med Sveltia CMS Additions-tjenesten på {$url}.
     unreachable: Der kunne ikke oprettes forbindelse til Sveltia CMS Additions. Prøv igen senere.
@@ -826,10 +876,18 @@ install_as_app: Installer som app
 contents: Indhold
 assets: Medier
 editorial_workflow: Redaktionel arbejdsgang
+# Label and tooltip of the Editorial Workflow button in the page switcher when it has a badge with
+# the number of items in review. {$count} is that number
+editorial_workflow_in_review_count: Redaktionel arbejdsgang ({$count :integer} til gennemsyn)
+# Same, but used when the workflow has no In Review stage, so the items in the Ready stage are
+# counted instead. {$count} is that number
+editorial_workflow_ready_count: Redaktionel arbejdsgang ({$count :integer} klar)
 # Name of the Editorial Workflow page when all the content uses Preview Workflow, which has no
 # review stages, so the page only lists the drafts
 drafts: Kladder
 cms_config: CMS-konfiguration
+# Administration section listing the singletons with the `admin` option
+site_settings: Webstedsindstillinger
 # Mobile menu page title (shown only on small screens)
 menu: Menu
 # Mobile menu page section heading listing the custom pages registered by the site
@@ -897,7 +955,11 @@ publishing_changes_failed: Ændringerne kunne ikke udgives. Prøv igen.
 
 # Notifications: button aria-labels and section headings
 show_notifications: Vis notifikationer
+# Same, but used when there are some. {$count} is the number of notifications
+show_notifications_count: Vis notifikationer ({$count :integer})
 notifications: Notifikationer
+# Shown in the notifications menu when it’s empty
+no_notifications: Du har ingen notifikationer.
 
 # Account menu: button aria-labels and section headings
 show_account_menu: Vis kontomenu
@@ -908,10 +970,26 @@ account: Konto
 live_site: Webstedet
 git_repository: Git-repository
 settings: Indstillinger
+settings_load_failed: Indstillingerne kunne ikke indlæses. Prøv igen senere.
 
 # Page for the people who look after the CMS, apart from the personal settings: user management
 # and the CMS configuration
 administration: Administration
+
+# Branch menu: button label and tooltip, and the states of its list
+switch_branch: Skift branch
+# Branch menu: current branch fallback label and menu name
+branch_menu: Branch
+loading_branches: Indlæser branches…
+no_branches: Ingen branches fundet.
+# Toast notification shown when the branch requested with the `branch` URL parameter isn’t available
+# {$branch} is the branch name
+branch_not_available: Branchen ”{$branch}” er ikke tilgængelig, så standardbranchen bruges i stedet.
+# Button on the sign-in error page that opens the CMS on the default branch when the branch requested with the `branch` URL parameter can’t be loaded
+back_to_default_branch: Tilbage til standardbranchen
+# Infobar shown on a small screen while the CMS works on a branch other than the configured one
+# {$branch} is the branch name
+other_branch_notice: Du arbejder på branchen ”{$branch}”.
 
 # Help menu: button aria-labels and section headings
 show_help_menu: Vis hjælpemenu
@@ -981,6 +1059,7 @@ asset_location:
   repository: Dit websted
   external: Eksterne placeringer
   stock_photos: Stockfotos
+  stock_videos: Stockvideoer
   # Ways to create an image, such as a QR code
   new_image: Nyt billede
 
@@ -1042,6 +1121,47 @@ file_not_found: Filen blev ikke fundet.
 # {$selected} is the selected item count and {$total} is the total item count
 x_of_x_selected: '{$selected} af {$total} valgt'
 
+# Pagination of the entry list, shown below it
+# Accessible name of the pagination controls
+pagination: Sideinddeling
+previous_page: Forrige side
+next_page: Næste side
+# Accessible name of the menu to pick a page
+page: Side
+# {$page} is a page number, as listed in the menu
+page_x: Side {$page :integer}
+# Accessible name of the menu to pick the number of items on a page
+items_per_page: Elementer pr. side
+# {$count} is the number of items on a page, as listed in the menu
+x_per_page: '{$count :integer} pr. side'
+# Position of the items on the current page, e.g. “26–50 of 340”. {$first} and {$last} are the
+# positions of the first and last items, and {$total} is the total number of items
+page_range: '{$first :integer}–{$last :integer} af {$total :integer}'
+# Announced to screen readers when the page changes. {$page} is the page number and {$count} is the
+# number of pages
+page_x_of_y: Side {$page :integer} af {$count :integer}
+# Banner shown above the entry list when every entry on the current page is selected, like Gmail’s.
+# {$count} is the number of entries on the page
+all_x_entries_on_page_selected: |
+  .input {$count :integer}
+  .match $count
+    one {{ {$count} dokument på denne side er valgt. }}
+    *   {{ Alle {$count} dokumenter på denne side er valgt. }}
+# Button in the banner that selects the entries on the other pages too. {$count} is the total number
+# of entries
+select_all_x_entries: |
+  .input {$count :integer}
+  .match $count
+    one {{ Vælg {$count} dokument }}
+    *   {{ Vælg alle {$count} dokumenter }}
+# Banner shown once every entry on every page is selected. {$count} is the total number of entries
+all_x_entries_selected: |
+  .input {$count :integer}
+  .match $count
+    one {{ {$count} dokument er valgt. }}
+    *   {{ Alle {$count} dokumenter er valgt. }}
+clear_selection: Ryd markering
+
 # View switcher: toggle between list and grid views
 switch_view: Skift visning
 table_view: Tabelvisning
@@ -1099,6 +1219,18 @@ descending_number: '{$label}, størst til mindst'
 # Filter menu: button labels and options
 filter: Filtrér
 filtering_options: Filtreringsmuligheder
+# Value filter in the Filter menu: its label followed by the number of picked values, e.g.
+# “Category (2)”. {$label} is the filter label and {$count} is the number of picked values
+filter_label_with_count: '{$label} ({$count :integer})'
+# Filter menu item opening a dialog to pick from a long list of values: the filter label, followed
+# by the number of picked values if any. {$label} is the filter label and {$count} is the number of
+# picked values
+filter_label_dialog: '{$label}…'
+filter_label_with_count_dialog: '{$label} ({$count :integer})…'
+# Accessible name of the search box in the dialog listing the values of a filter
+search_values: Søg efter værdier
+# Filter menu item that turns every filter off
+clear_filters: Ryd filtre
 
 # Group menu: button labels and options
 group: Gruppér
@@ -1199,6 +1331,20 @@ back_to_parent_folder: Tilbage til overordnet mappe
 
 # Search page: headings and aria-labels
 search_results: Søgeresultater
+# Accessible name of the dropdown that limits a search to a collection or an asset folder
+search_in: Søg i
+# Dropdown option to search every collection
+all_contents: Alt indhold
+# Heading of the search results outside the collection the search has started from
+other_collections: Andre samlinger
+# Heading of the search results outside the asset folder the search has started from
+other_folders: Andre mapper
+# Buttons shown when nothing matches in the collection or folder being searched
+search_all_contents: Søg i alt indhold
+search_all_assets: Søg i alle medier
+# Added to the screen reader announcement when a search is limited
+# {$target} is the name of a collection or an asset folder
+searching_in_x: Søger i {$target}.
 # {$terms} is the current search query text
 search_results_for_x: Søgeresultater for ”{$terms}”
 
@@ -1387,6 +1533,15 @@ copy_options: Kopieringsindstillinger
 edit_asset: Rediger mediefil
 # {$name} is the selected asset name
 edit_x: Rediger {$name}
+# {$name} is the description of a stock video, which can be played in the Select Video dialog
+play_x: Afspil {$name}
+stop_x: Stop {$name}
+
+# Shown when the Asset Library’s dialogs, e.g. to select or upload assets, can’t be loaded
+asset_tools_load_failed: Medieværktøjerne kunne ikke indlæses. Prøv igen.
+
+# Shown when the image editor or a panel to create an image can’t be loaded
+image_tools_load_failed: Billedværktøjerne kunne ikke indlæses. Prøv igen.
 
 # Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
 # the Select Image dialog. The dialog title is the “edit_x” string above
@@ -1499,8 +1654,10 @@ replace_x: Erstat {$name}
 # File/Image field: labels of the Replace and Remove buttons
 replace_file: Erstat fil
 replace_image: Erstat billede
+replace_video: Erstat video
 remove_file: Fjern fil
 remove_image: Fjern billede
+remove_video: Fjern video
 
 # File selection prompts: drop zones and file pickers
 # Browse prompt shown when drag-and-drop is unavailable on desktop and pointer devices
@@ -1828,6 +1985,47 @@ no_entries_created: Denne samling har endnu ingen dokumenter.
 create_new_entry: Opret nyt dokument
 # “Entry” option label in the create button menu
 entry: Dokument
+# Option in the create button menu to start an entry without a template
+blank_entry: Tomt dokument
+
+# Entry templates: menu item in the editor’s overflow menu to save the open entry as a template
+save_as_template: Gem som skabelon…
+# Title of the dialog saving an entry as a template
+save_entry_as_template: Gem som skabelon
+# Accessible name of the text field for the name of a template
+template_name: Skabelonnavn
+# Description above the text field for the name of a template
+enter_template_name: Indtast et navn til skabelonen.
+# Note shown when a template with the entered name exists
+template_replace_note: Der findes allerede en skabelon med dette navn. Den bliver erstattet.
+# Note shown when some files or related entries of the entry can’t be part of the template
+template_assets_note: Filer der ikke er gemt, eller som kun hører til dette dokument, og henvisninger til dokumenter der ikke er gemt, tages ikke med.
+# Toast shown after an entry has been saved as a template
+template_saved: Skabelonen er gemt.
+# Error shown when a template couldn’t be saved
+saving_template_failed: Skabelonen kunne ikke gemmes. Prøv igen.
+# Option in the create button menu to rename or delete templates
+manage_templates: Administrer skabeloner…
+# Title of the dialog listing templates, and the accessible name of the list
+manage_templates_title: Administrer skabeloner
+# Text shown in the dialog listing templates when there are none
+no_templates: Der er ingen skabeloner.
+# Validation errors for the name of a template
+template_name_error:
+  empty: Indtast et navn.
+  duplicate: En anden skabelon har allerede dette navn.
+# Error shown when a template couldn’t be renamed
+renaming_template_failed: Skabelonen kunne ikke omdøbes. Prøv igen.
+# Title of the dialog confirming the deletion of a template
+delete_template: Slet skabelon
+# Accessible name of the button deleting a template; {$name} is the template name
+delete_template_x: Slet {$name}
+# {$name} is the template name
+confirm_deleting_template: Er du sikker på at du vil slette skabelonen ”{$name}”?
+# Added to `confirm_deleting_template` for the collection’s default template
+confirm_deleting_default_template: Det er standardskabelonen, så nye dokumenter vil starte tomme.
+# Error shown when a template couldn’t be deleted
+deleting_template_failed: Skabelonen kunne ikke slettes. Prøv igen.
 
 # Special entry types
 # Fallback label for collection index files when no custom label is configured
@@ -1886,6 +2084,47 @@ assets_saved_and_published: |
   .match $count
     one {{ Mediefilen er gemt og udgivet. }}
     *   {{ {$count} mediefiler er gemt og udgivet. }}
+assets_submitted_for_review: |
+  .input {$count :integer}
+  .match $count
+    one {{ Mediefilen er sendt til gennemsyn. }}
+    *   {{ {$count} mediefiler er sendt til gennemsyn. }}
+assets_replacement_needs_direct_changes: Denne erstatning ændrer også dokumenter, som endnu ikke kan gennemses fra mediebiblioteket. Angiv `direct_asset_changes` for at erstatte mediefilen.
+assets_replacement_spans_reviews: Filerne kan ikke erstattes samlet, fordi de afventer gennemsyn i forskellige pull requests. Udgiv eller kassér dem først.
+asset_awaiting_review: Afventer gennemsyn
+asset_awaiting_review_note: Denne fil er gemt til gennemsyn og er ikke på dit websted før den er udgivet.
+assets_publish_failed: Filen kunne ikke udgives. Prøv igen.
+assets_discard_failed: Filen kunne ikke kasseres. Prøv igen.
+assets_publish_refused_changed: Filerne er blevet ændret siden du åbnede dem. Genindlæs siden for at gennemse den nyeste version før du udgiver.
+assets_publish_refused_other: Disse filer kan ikke udgives her, fordi de indeholder andre ændringer som CMS’et ikke kan vise dig. Bed en udvikler om at gennemse dem.
+asset_request_title: |
+  .input {$count :integer}
+  .match $count
+    one {{ Ændret fil }}
+    *   {{ {$count} ændrede filer }}
+asset_discard_confirm_title: Kassér ændringer
+asset_discard_confirm_uploads: De uploadede filer bliver slettet. Det kan ikke fortrydes.
+asset_discard_confirm_other: De afventende ændringer bliver kasseret. Filerne forbliver som de er.
+asset_publish_confirm_title: Udgiv ændringer
+asset_publish_confirm_upload: De uploadede filer bliver udgivet på dit websted.
+asset_publish_confirm_delete: De slettede filer bliver fjernet fra dit websted.
+asset_publish_confirm_metadata: Ændringerne i metadata bliver udgivet.
+assets_pending_change: Filen har ændringer der afventer gennemsyn. Udgiv eller kassér dem først.
+asset_request_not_allowed: Dette kan ikke gøres ved pull requesten nu. Dens trin eller dine tilladelser kan have ændret sig.
+asset_request_move_next: Flyt til {$stage}
+asset_request_working: Opdaterer filerne…
+asset_request_published: Filerne er udgivet.
+asset_request_discarded: Filerne er kasseret.
+asset_awaiting_stage_note: Flyt den til {$stage} på siden Redaktionel arbejdsgang før du udgiver.
+asset_awaiting_review_delete_note: Sletningen af denne fil er gemt til gennemsyn. Filen bliver på dit websted indtil sletningen udgives.
+asset_awaiting_review_metadata_note: Ændringerne i denne fils metadata er gemt til gennemsyn og er ikke på dit websted før de er udgivet.
+asset_request_file_deleted: '{$path} (slettet)'
+asset_request_file_metadata: Metadata for {$path}
+asset_request_metadata_unavailable: Indholdet er ikke tilgængeligt. Gennemse pull requesten på Git-tjenesten.
+# Warning in the dialog confirming that files are published, listing the ones that may be unsafe
+publish_active_files: 'Disse filer er ikke almindelige medier eller dokumenter og kan køre scripts på dit websted eller ændre hvordan det bygges. Udgiv dem kun hvis du har tillid til dem:'
+assets_deletion_needs_direct_changes: Sletning af denne mediefil ændrer også dokumenter, som endnu ikke kan gennemses fra mediebiblioteket. Angiv `direct_asset_changes` for at slette mediefilen.
+assets_deletion_now_used: Dokumenter bruger nu de filer der skal slettes, så sletningen kan ikke udgives. Opdater dokumenterne, eller kassér sletningen.
 asset_urls_copied: |
   .input {$count :integer}
   .match $count
@@ -2010,6 +2249,34 @@ editor_options: Editorindstillinger
 # Preview controls
 show_second_pane: Vis andet panel
 show_preview: Vis forhåndsvisning
+preview_file: Forhåndsvis {$name}
+# Responsive design mode of the preview pane, which shows the preview at the size of a device.
+# Label of the button that turns the mode on and off
+responsive_design_mode: Responsiv designtilstand
+# Accessible label of the bar of controls above the preview
+preview_size_controls: Indstillinger for visningsstørrelse
+# Accessible label of the menu of viewport sizes
+preview_size: Visningsstørrelse
+# Names of the built-in viewport sizes
+preview_size_mobile: Mobil
+preview_size_tablet: Tablet
+preview_size_desktop: Computer
+# Choice shown in the size menu when the size isn’t one of those listed
+preview_size_custom: Brugerdefineret
+# Accessible labels of the number inputs for the viewport size in pixels
+preview_width: Visningsbredde
+preview_height: Visningshøjde
+# Placeholder of the height input when the preview fills the pane’s height
+preview_height_auto: Auto
+# Button that swaps the width and height of the viewport
+rotate_preview: Roter
+# Accessible label of the zoom menu
+preview_zoom: Zoom
+# Zoom option that scales the preview down to fit the pane
+preview_zoom_fit: Tilpas
+# Accessible labels of the handles dragged to resize the preview
+resize_preview_width: Juster forhåndsvisningens bredde
+resize_preview_height: Juster forhåndsvisningens højde
 
 # Editor settings
 sync_scrolling: Synkroniser rulning
@@ -2024,6 +2291,9 @@ locale_content_error_short: (fejl)
 field_groups: Feltgrupper
 # Short status indicator appended to field group names
 field_group_error_short: (fejl)
+
+# Accessible name of the tabs for the files an entry is made of, shown in the editor
+entry_files: Dokumentets filer
 
 # Pane labels
 edit: Rediger
@@ -2042,6 +2312,18 @@ preview_content: Forhåndsvis indhold
 
 # Preview iframe labels
 content_preview: Forhåndsvisning af indhold
+
+# Live preview in the preview pane
+live_preview:
+  connecting: Opretter forbindelse til liveforhåndsvisningen…
+  unavailable: Liveforhåndsvisning er ikke tilgængelig, så den indbyggede forhåndsvisning vises.
+  unavailable_same_origin: Liveforhåndsvisning er ikke tilgængelig, så den indbyggede forhåndsvisning vises. En side på samme oprindelse som CMS’et har intet lager, og dens scripts og skrifttyper skal serveres med CORS-headere. Se browserkonsollen.
+  unavailable_redirected: Forhåndsvisningssiden blev omdirigeret til CMS’ets oprindelse, så den indbyggede forhåndsvisning vises. Kontrollér indstillingen `site_url`.
+  out_of_date: Forhåndsvisningen er forældet.
+  invalid_entry: Dokumentet har ugyldige værdier, så siden kan ikke gengives.
+  not_found: Webstedet har ingen side til dette dokument.
+  render_failed: Siden kunne ikke gengives.
+  no_url: Sidens adresse kan ikke beregnes endnu. Udfyld de felter den bruger.
 
 # Locale content options
 # {$locale} is the localized language name for the content options menu, e.g., English
@@ -2106,12 +2388,43 @@ deploy_preview:
   # control is disabled meanwhile, because the live site holds the published version, or nothing at
   # all when the entry is new
   awaiting: Søger efter forhåndsvisning
+  # Button label while the provider is building a preview of the changes in a change set. The
+  # button is disabled meanwhile
+  building_label: Bygger forhåndsvisning…
+  # Shown below the button to check again, when the provider reports no preview of the changes in a
+  # change set
+  not_found: Der er endnu ikke fundet nogen forhåndsvisning af disse ændringer.
   # Short forms of the states above, used on the compact badge shown on an Editorial Workflow card,
   # where the full sentences don’t fit. A lookup in flight gets no badge, because it’s over in
   # moments
   short:
     building: Bygger…
     failed: Kunne ikke bygges
+
+# Indicator in the global toolbar that tells editors whether the change they saved is live on the
+# site. The state comes from the CI/CD provider connected to the Git backend. Keep the wording free
+# of CI jargon, as editors are often non-technical.
+site_status:
+  # Name of the popup opened from the indicator, read by screen readers
+  label: Webstedets status
+  # Button label in the toolbar while the site is being updated with the saved change
+  building: Bygger…
+  # Button label once the saved change is live, shown for a few seconds
+  updated: Webstedet er opdateret
+  # Button label when the site couldn’t be updated with the saved change
+  failed: Bygning mislykkedes
+  # Explanation in the popup while the site is being updated. The changes may be someone else’s, as
+  # the indicator also appears when a build is already running at sign-in
+  building_description: Webstedet opdateres med de seneste ændringer. Det kan tage et par minutter.
+  # Explanation in the popup once the change is live
+  updated_description: De seneste ændringer er nu live på webstedet.
+  # Explanation in the popup when the site couldn’t be updated. The failure may lie in the site’s own
+  # code rather than the change, so the editor is told not to assume it’s theirs, and who to ask
+  failed_description: De seneste ændringer er gemt, men de er ikke live endnu, fordi webstedet ikke kunne opdateres. Det skyldes ikke nødvendigvis dine ændringer. Kontakt din webstedsadministrator hvis problemet fortsætter.
+  # Button in the popup to ask the CI/CD provider again after a failure
+  check_again: Kontrollér igen
+  # Button in the popup to hide the indicator after a failure
+  dismiss: Skjul
 
 # Content copying from other locales
 copy_from: Kopiér fra…
@@ -2138,6 +2451,11 @@ revert_changes: Fortryd ændringer
 revert_all_changes: Fortryd alle ændringer
 restore_default: Gendan standard
 clear_all: Ryd alle
+unset: Fjern værdi
+set_value: Angiv værdi
+not_set: Ikke angivet
+# Button showing a menu of the optional fields that can be added to an entry, object or list item
+add_field: Tilføj felt
 confirm_reverting_changes: Er du sikker på at du vil fortryde alle ændringer i dette dokument?
 # {$locale} is a locale name, e.g. French
 confirm_reverting_changes_x_locale: Er du sikker på at du vil fortryde alle ændringer i indholdet på {$locale}?
@@ -2301,6 +2619,10 @@ entry_sidebar:
     generated_on_save: Slugget genereres ud fra dokumentets indhold når det gemmes. Eventuel dato og tid i det vil være tidspunktet for lagringen.
     unavailable: Dette dokument har ikke noget slug.
 
+  # Review panel: shows the reviews and comments on an unpublished entry
+  review:
+    title: Gennemsyn
+
   # History panel: shows entry commit history
   history:
     title: Historik
@@ -2322,6 +2644,10 @@ entry_sidebar:
     # Summary of the unsaved changes, shown as the newest revision
     unsaved: Ikke-gemte ændringer
     unsaved_description: Dine redigeringer som endnu ikke er gemt
+    # Summary of the saved draft of an entry that hasn’t been published, shown as the newest revision
+    unpublished_changes: Ikke-udgivne ændringer
+    # Label of a revision saved to a draft that hasn’t been published yet
+    unpublished: Ikke udgivet
     restore: Gendan denne revision
     restore_from: Gendan ”Fra”-revisionen
     show_unchanged: Vis uændrede felter
@@ -2532,6 +2858,9 @@ dimensions: Mål
 duration: Varighed
 # Short heading for a list of entries using the selected asset
 used_in: Bruges i
+# An entry template using the selected asset, shown in the “Used in” list. {$collection} is the
+# collection name and {$template} is the template name
+used_in_entry_template: '{$collection} › {$template} (skabelon)'
 created_date: Oprettelsesdato
 location: Placering
 
@@ -2714,11 +3043,13 @@ assets_dialog:
   title:
     file: Vælg fil
     image: Vælg billede
+    video: Vælg video
     folder: Vælg mappe
 
   # Search input labels
   search_for_file: Søg efter filer
   search_for_image: Søg efter billeder
+  search_for_video: Søg efter videoer
 
   # Locations panel aria-label
   locations: Placeringer
@@ -2751,15 +3082,52 @@ assets_dialog:
     invalid_key: Din API-nøgle er ugyldig eller udløbet. Kontrollér den, og prøv igen.
     search_fetch_failed: Der opstod en fejl under søgningen efter mediefiler. Prøv igen senere.
     image_fetch_failed: Der opstod en fejl under download af den valgte mediefil. Prøv igen senere.
+    video_fetch_failed: Der opstod en fejl under download af den valgte video. Prøv igen senere.
+    video_too_large: Ingen version af denne video holder sig inden for filstørrelsesgrænsen på {$size}.
+    video_play_failed: Videoen kunne ikke afspilles. Du kan stadig vælge den.
+
+  # YouTube panel of a Video field. Don’t localize “YouTube”
+  youtube:
+    enter_link: 'Indsæt et YouTube-link eller video-id:'
+    # Status of the pasted value
+    checking: Kontrollerer videoen…
+    invalid: Dette er ikke et link til eller id på en YouTube-video.
+    ready: Videoen er valgt.
+    unverified: Videoen kunne ikke kontrolleres, sandsynligvis på grund af et netværksproblem. Du kan stadig indsætte den.
+    unavailable: Denne video findes ikke, er privat eller kan ikke indlejres.
+    # YouTube search, with the user’s own YouTube Data API key
+    search_heading: Søg på YouTube
+    search_query: Søgeord
+    search: Søg
+    no_api_key: Indtast din API-nøgle til YouTube Data API for at søge efter videoer.
+    get_api_key: Få en API-nøgle
+    results: Resultater fra YouTube
+    no_results: Ingen videoer fundet.
+    load_more: Indlæs flere
+    terms: YouTubes servicevilkår
+    privacy: Googles privatlivspolitik
+    error_invalid_key: YouTube afviste API-nøglen. Kontrollér at den er korrekt, og at dens begrænsninger tillader dette websted.
+    error_quota: API-nøglens daglige søgekvote er brugt op. Prøv igen i morgen, eller indsæt et link i stedet.
+    error_not_enabled: YouTube Data API er ikke slået til for API-nøglens projekt.
+    error_network: Der kunne ikke oprettes forbindelse til YouTube. Kontrollér din forbindelse, og prøv igen.
+    error_failed: Søgningen mislykkedes. Prøv igen senere.
 
   # Stock photo panels
   available_images: Tilgængelige billeder
+  available_videos: Tilgængelige videoer
   available_files: Tilgængelige filer
+
+  # Stock videos
+  downloading_video: Downloader videoen…
+  video: Video
+  # {$duration} is the length of a video, like 0:24
+  video_duration: Video, {$duration}
 
   # URL entry option
   enter_url: Indtast URL
   enter_file_url: 'Indtast URL til filen:'
   enter_image_url: 'Indtast URL til billedet:'
+  enter_video_url: 'Indtast URL til videoen:'
   # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
   retrieve_url: Hent hvis muligt
   retrieving_url: Henter…
@@ -2767,6 +3135,7 @@ assets_dialog:
     network: Filen kunne ikke hentes, sandsynligvis fordi dens server ikke tillader det. Du kan stadig indsætte URL’en som den er, eller downloade filen og uploade den.
     http: Serveren returnerede en fejl. Kontrollér URL’en, og prøv igen, eller indsæt URL’en som den er.
     image_type: URL’en peger ikke på et billede.
+    video_type: URL’en peger ikke på en video.
     file_type: URL’en peger på en webside, ikke en fil.
     size: Filen overskrider størrelsesgrænsen.
     timeout: Serveren var for længe om at svare. Prøv igen senere, eller indsæt URL’en som den er.
@@ -2786,6 +3155,7 @@ assets_dialog:
   # Photo credit dialog (stock photos)
   photo_credit:
     title: Fotokreditering
+    video_title: Videokreditering
     description: 'Brug om muligt følgende kreditering:'
     # {$field} is the label of the Markdown field the credit is added to
     insert_to_field: Indsæt i {$field}
@@ -2833,6 +3203,13 @@ editor_components:
   title: Titel
   link: Link
   caption: Billedtekst
+  # Divider marking where the excerpt of an entry ends, written as `<!--more-->`
+  more: Læs mere-tag
+
+# DateTime field: labels of the properties saved with the `fields` option
+date_time_properties:
+  datetime: Dato og klokkeslæt
+  timezone: Tidszone
 
 # Image field: labels of the properties saved along with the image
 image_properties:
@@ -2844,6 +3221,8 @@ image_properties:
   credit: Kreditering
   width: Bredde
   height: Højde
+  # Length of a video in whole seconds
+  duration: Varighed (sekunder)
   # Focal point of an image: the part kept in view when the image is cropped
   focus: Fokuspunkt
   # When the photo was taken
@@ -2977,9 +3356,10 @@ config:
 
   # Error location prefixes
   error_locator:
-    # {$collection}, {$file}, {$component}, and {$field} are the offending config item names
+    # {$collection}, {$file}, {$folder}, {$component}, and {$field} are the offending config item names
     collection: samlingen {$collection}
     file: filen {$file}
+    folder: mappen {$folder}
     component: komponenten {$component}
     # Don’t localize `{$field}`
     field: feltet `{$field}`
@@ -3047,6 +3427,8 @@ config:
     invalid_sanitize_replacement: Indstillingen `sanitize_replacement` er sat til `{$replacement}`, men den indeholder et tegn der ikke kan bruges i et slug, så den kan ikke erstatte et.
     # {$option} is the option name (`site_url` or `display_url`) and {$url} is the configured value
     invalid_url_option: Indstillingen `{$option}` er sat til `{$url}`, men den skal være en absolut URL der begynder med `https://` eller `http://`.
+    # Don’t localize `per_page` and `pagination`
+    invalid_pagination_per_page: Indstillingen `per_page` i `pagination` skal være et positivt heltal, fx `50`.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: Indstillingen `stages` i `publish_mode` skal begynde med `draft` og angive trinnene i rækkefølgen `draft`, `pending_review`, `pending_publish` uden gentagelser.
     # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
@@ -3107,8 +3489,14 @@ config:
     option_field_not_found: Indstillingen `{$option}` henviser til `{$name}`, men der er ikke defineret noget sådant felt.
     # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
     fieldset_not_found: Feltsættet ”{$name}” er inkluderet, men det er ikke defineret i indstillingen `fieldsets`.
-    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
-    circular_fieldset: 'Et feltsæt kan ikke inkludere sig selv, hverken direkte eller via et andet: {$path}.'
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`; Don’t localize `max_depth`
+    circular_fieldset: 'Et feltsæt inkluderer sig selv: {$path}. For at gentage det op til en bestemt dybde skal du tilføje indstillingen `max_depth` til den inkludering der lukker løkken.'
+    # {$name} is the fieldset name and {$path} is the names of the fieldsets including each other, e.g. `card → card`
+    fieldset_in_own_list: 'Feltsættet ”{$name}” inkluderer sig selv i den samme liste af felter: {$path}. Det kan kun gentages inden i et List- eller Object-felt.'
+    # {$name} is the fieldset name, and {$min} and {$max} are numbers; Don’t localize `max_depth`
+    invalid_fieldset_max_depth: Indstillingen `max_depth` for inkluderingen af ”{$name}” skal være et heltal mellem {$min} og {$max}.
+    # {$name} is the fieldset name and {$max} is a formatted number; Don’t localize `max_depth`
+    fieldset_too_large: Konfigurationen har mere end {$max} felter, når feltsættet ”{$name}” gentages. Sænk indstillingen `max_depth`, eller inkluder feltsættet færre steder.
     # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
     fieldset_invalid_type: Feltsættet ”{$fieldset}” kan ikke inkluderes i indstillingen `types`, fordi dets `{$name}`-felt ikke er et Object-felt med indstillingen `fields`.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
@@ -3119,6 +3507,8 @@ config:
     invalid_regex: Indstillingen `{$option}` indeholder et ugyldigt regulært udtryk `{$pattern}`, som bliver ignoreret.
     # {$name} is the group name from the configuration; Don’t localize `reorder`, `group` and `view_groups`
     invalid_reorder_group: Indstillingen `reorder` henviser til en visningsgruppe med navnet `{$name}`, men der er ikke defineret nogen sådan gruppe i indstillingen `view_groups`.
+    # {$path} is the folder path from the configuration; Don’t localize `nested.folders`
+    duplicate_nested_folder_path: Indstillingen `nested.folders` angiver mappen `{$path}` mere end én gang.
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit` and `fields`
     invalid_bulk_edit_field: Listen `fields` i indstillingen `bulk_edit` henviser til et felt med navnet `{$name}`, men der er ikke defineret noget sådant felt på øverste niveau i samlingen.
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit`, `fields` and `multiple`
@@ -3133,6 +3523,8 @@ config:
     invalid_view_group_field: Indstillingen `view_groups` henviser til et felt med navnet `{$name}`, men der er ikke defineret noget sådant felt i samlingen.
     # {$name} is the field name from the configuration; Don’t localize `view_filters`
     invalid_view_filter_field: Indstillingen `view_filters` henviser til et felt med navnet `{$name}`, men der er ikke defineret noget sådant felt i samlingen.
+    # {$name} is the field name from the configuration; Don’t localize `view_filters`, `pattern`, `Boolean`, `Relation`, `Select`, `String` and `List`
+    unsupported_view_filter_field: Indstillingen `view_filters` kan ikke tilbyde værdierne for `{$name}` til filtrering. Uden en `pattern`- eller sammenligningsindstilling understøttes kun et Boolean-, Relation-, Select-, String- eller List-felt uden underfelter.
     # {$count} is the 1-based view group index in the configuration array; Don’t localize `name`
     missing_view_group_name: Visningsgruppe {$count} skal have indstillingen `name` defineret som en ikke-tom streng.
     # {$name} is the invalid or duplicate view group name
@@ -3140,6 +3532,8 @@ config:
     duplicate_view_group_name: Navne på visningsgrupper skal være unikke, men `{$name}` bruges mere end én gang.
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: Visningsfilter {$count} skal have indstillingen `name` defineret som en ikke-tom streng.
+    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `label` and `pattern`
+    missing_view_filter_label: Visningsfilter {$count} skal have indstillingen `label`, når det har indstillingen `pattern` eller en sammenligningsindstilling.
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: Visningsfilternavnet `{$name}` er ugyldigt. Det må ikke indeholde specialtegn.
     duplicate_view_filter_name: Navne på visningsfiltre skal være unikke, men `{$name}` bruges mere end én gang.
@@ -3147,11 +3541,18 @@ config:
     invalid_view_group_default: Indstillingen `default` i `view_groups` er sat til `{$name}`, men ingen visningsgruppe har det navn.
     # {$name} is the default view filter name from the configuration; Don’t localize `default` and `view_filters`
     invalid_view_filter_default: Indstillingen `default` i `view_filters` er sat til `{$name}`, men intet visningsfilter har det navn.
+    # {$name} is the default view filter name from the configuration; Don’t localize `default`, `view_filters` and `pattern`
+    unsupported_view_filter_default: Indstillingen `default` i `view_filters` er sat til `{$name}`, men et visningsfilter uden en `pattern`- eller sammenligningsindstilling har ingen værdi at anvende som standard.
     # {$count} is the 1-based collection index in the configuration array; Don’t localize `name`
     missing_collection_name: Samling {$count} skal have indstillingen `name` defineret som en ikke-tom streng.
     # {$name} is the invalid or duplicate collection name
     invalid_collection_name: Samlingsnavnet `{$name}` er ugyldigt. Det må ikke indeholde specialtegn.
     duplicate_collection_name: Samlingsnavne skal være unikke, men `{$name}` bruges mere end én gang.
+    # {$count} is the 1-based collection group index; Don’t localize `name`
+    missing_collection_group_name: Samlingsgruppe {$count} skal have indstillingen `name` defineret som en ikke-tom streng.
+    # {$name} is the invalid or duplicate collection group name
+    invalid_collection_group_name: Samlingsgruppenavnet `{$name}` er ugyldigt. Det må ikke indeholde specialtegn.
+    duplicate_collection_group_name: Navne på samlingsgrupper skal være unikke, men `{$name}` bruges mere end én gang.
     # {$count} is the 1-based file index inside a file collection; Don’t localize `name`
     missing_collection_file_name: Samlingsfil {$count} skal have indstillingen `name` defineret som en ikke-tom streng.
     # {$name} is the invalid or duplicate collection file name
@@ -3161,6 +3562,30 @@ config:
     collection_no_fields: Samlingen skal have indstillingen `fields` eller `field_groups` defineret med mindst ét felt.
     # Don’t localize `fields` and `field_groups`
     collection_file_no_fields: Samlingsfilen skal have indstillingen `fields` eller `field_groups` defineret med mindst ét felt.
+    # {$count} is the 1-based companion file index; Don’t localize `name`
+    missing_companion_file_name: Ledsagefil {$count} skal have indstillingen `name` defineret som en ikke-tom streng.
+    # {$name} is the invalid or duplicate companion file name
+    invalid_companion_file_name: Ledsagefilnavnet `{$name}` er ugyldigt. Det må ikke indeholde specialtegn.
+    duplicate_companion_file_name: Navne på ledsagefiler skal være unikke, men `{$name}` bruges mere end én gang.
+    # Don’t localize `fields` and `field_groups`
+    companion_file_no_fields: Ledsagefilen skal have indstillingen `fields` eller `field_groups` defineret med mindst ét felt.
+    # Don’t localize `path`
+    companion_file_no_path: Ledsagefilen skal have indstillingen `path` defineret.
+    # {$path} is the option value; Don’t localize `path`
+    invalid_companion_file_path: Ledsagefilens `path` `{$path}` er ugyldig. Den skal være en sti i forhold til samlingens mappe, uden filendelse.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`. The curly brackets
+    # are escaped with backslashes for MessageFormat 2
+    invalid_companion_path_tag: Indstillingen `path` `{$path}` er ugyldig. Tagget `\{\{slug\}\}` er det eneste skabelontag der understøttes med indstillingen `companion_files`.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`
+    companion_path_slug_required: Indstillingen `path` `{$path}` er ugyldig. Den skal indeholde tagget `\{\{slug\}\}` sammen med indstillingen `companion_files`.
+    # {$path} is the option value
+    duplicate_companion_path: Stien `{$path}` er den samme som stien til en anden af dokumentets filer.
+    # Don’t localize `i18n`, `locale` and `folder`
+    companion_file_i18n_required: Ledsagefilen skal have indstillingen `i18n` defineret hvis pladsholderen `locale` bruges i stien i `folder`.
+    # Don’t localize `companion_files`
+    unsupported_companion_files: Indstillingen `companion_files` understøttes kun i en dokumentsamling.
+    # {$prop} is the option name; Don’t localize `companion_files`
+    companion_files_unsupported_option: Indstillingen `companion_files` kan ikke bruges sammen med indstillingen `{$prop}`.
     # Don’t localize `fields` and `field_groups`
     field_groups_with_fields: Indstillingerne `fields` og `field_groups` kan ikke bruges sammen. Indstillingen `field_groups` ignoreres.
     # {$count} is the 1-based field group index; Don’t localize `name`
@@ -3194,6 +3619,8 @@ config:
     date_field_type: 'Den forældede felttype Date understøttes ikke i Sveltia CMS. Brug felttypen DateTime med indstillingen `type: date` i stedet.'
     # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
     hidden_field_locale_without_i18n: Indstillingen `default` i et Hidden-felt bruger pladsholderen `\{\{locale\}\}`, men i18n er ikke slået til for samlingen, så indholdet har intet sprog at udfylde den med.
+    # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
+    compute_field_locale_without_i18n: Indstillingen `value` i et Compute-felt bruger pladsholderen `\{\{locale\}\}`, men i18n er ikke slået til for samlingen, så indholdet har intet sprog at udfylde den med.
     # {$timeZone} is the invalid IANA timezone identifier from the configuration
     invalid_timezone: 'Ugyldig tidszone: {$timeZone}. Den skal være et gyldigt IANA-tidszone-id som `America/New_York` eller `Asia/Tokyo`.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
@@ -3208,12 +3635,34 @@ config:
     removed_yaml_quote: 'Samlingsindstillingen `yaml_quote` blev fjernet i Sveltia CMS 5.0. Brug indstillingen `quote` i de globale `output.yaml`-indstillinger i stedet. `yaml_quote: true` svarer til `quote: double`.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: Indstillingen `allow_multiple` understøttes ikke i Sveltia CMS. Brug indstillingen `multiple` i stedet; den er som standard `false`.
-    # Don’t localize `field`, `fields`, and `types`
-    invalid_list_field: Listefeltet kan ikke have indstillingerne `field`, `fields` og `types` på samme tid.
+    # Don’t localize `condition`, `all` and `any`
+    condition_list: Indstillingen `condition` kan ikke være en liste. Brug `all` eller `any` til at kombinere regler.
+    condition_all_and_any: Indstillingen `condition` kan ikke have både `all` og `any`.
+    condition_mixed: Indstillingen `condition` kan ikke have `all` eller `any` sammen med en regel.
+    condition_nested: Reglerne i `all` eller `any` i indstillingen `condition` kan ikke indlejres.
+    condition_empty_list: Listen `all` eller `any` i indstillingen `condition` skal have mindst én regel.
+    # Don’t localize `condition` and `field`
+    condition_no_field: Hver regel i indstillingen `condition` skal have indstillingen `field`.
+    # {$field} is the field name from the configuration; Don’t localize `eq`, `in` and `empty`
+    condition_no_operator: Reglen i `condition` for `{$field}` skal have en operator, fx `eq`, `in` eller `empty`.
+    # {$name} is the field name from the configuration
+    condition_unknown_field: Indstillingen `condition` henviser til et felt med navnet `{$name}`, men der er ikke defineret noget sådant felt.
+    condition_wildcard: Indstillingen `condition` kan ikke bruge `*`, som i `{$name}`.
+    condition_list_path: Indstillingen `condition` kan ikke henvise til et felt i listeelementer, som `{$name}`. Henvis til et sidestillet felt eller hele listen.
+    # {$path} is the fields referring to each other, e.g. `columns → display → columns`
+    circular_condition: 'Cirkulær betingelse: {$path}.'
+    # Don’t localize `on_demand`, `output`, `unset_optional_fields` and `true`
+    on_demand_without_unset: Indstillingen `on_demand` kræver at indstillingen `unset_optional_fields` i de globale `output`-indstillinger er `true`.
+    # Don’t localize `on_demand`, `required` and `false`
+    on_demand_required: Indstillingen `on_demand` kan ikke bruges på et obligatorisk felt. Sæt indstillingen `required` til `false`.
+    # Don’t localize `on_demand`
+    on_demand_unsupported: Indstillingen `on_demand` understøttes ikke for dette felt, da det ikke kan efterlades uden værdi.
+    # Don’t localize `field`, `fields`, `field_groups` and `types`
+    invalid_list_field: Listefeltet kan ikke have indstillingerne `field`, `fields` (eller `field_groups`) og `types` på samme tid.
     # {$widget} is the configured widget value of the invalid variable type; Don’t localize `widget` and `object`
     invalid_list_variable_type: Listefeltets variabeltype er ugyldig. Indstillingen `widget` er sat til `{$widget}`, men den skal være `object`.
-    # Don’t localize `fields`, and `types`
-    invalid_object_field: Objektfeltet kan ikke have indstillingerne `fields` og `types` på samme tid.
+    # Don’t localize `fields`, `field_groups` and `types`
+    invalid_object_field: Objektfeltet kan ikke have indstillingerne `fields` (eller `field_groups`) og `types` på samme tid.
     # {$min} and {$max} are option names such as `min` and `max` or `minlength` and `maxlength`
     invalid_range_options: Indstillingen `{$min}` må ikke være større end indstillingen `{$max}`.
     # {$step} is the configured value; Don’t localize `step`
@@ -3250,6 +3699,8 @@ config:
     list_field_map_key_option_not_string: Listefeltets indstilling `map_key_field` henviser til `{$name}`, men underfeltets muligheder skal have strengværdier, da hver nøgle gemmes som en streng.
     # {$name} is the subfield name; Don’t localize `map_key_field` and `required`
     list_field_map_key_not_required: Listefeltets indstilling `map_key_field` henviser til `{$name}`, men underfeltet kan ikke være valgfrit, da hvert element skal have en nøgle. Fjern dets indstilling `required`.
+    # {$name} is the subfield name; Don’t localize `map_key_field` and `condition`
+    list_field_map_key_conditional: Listefeltets indstilling `map_key_field` henviser til `{$name}`, men underfeltet kan ikke være skjult, da hvert element skal have en nøgle. Fjern dets indstilling `condition`.
     # {$name} is the subfield name; Don’t localize `map_key_field`, `i18n: false` and `i18n: duplicate`
     list_field_map_key_not_localized: 'Listefeltets indstilling `map_key_field` henviser til `{$name}`, men underfeltet kan ikke have `i18n: false`, da elementerne skal have en nøgle på alle sprog. Brug `i18n: duplicate`, eller fjern indstillingen.'
     # Don’t localize `i18n`, `duplicate_if_empty`, `multiple` and `true`
@@ -3278,10 +3729,20 @@ config:
     object_field_no_subfields: Objektfeltets indstilling `fields` eller `types` skal have mindst ét element.
     # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
     image_unknown_property: Indstillingen `{$option}` har et element med navnet `{$name}`, som ikke er en billedegenskab. Tilføj indstillingen `property` til elementet for at angive hvilken egenskab det indeholder.
+    # {$option} is `fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    video_unknown_property: Indstillingen `{$option}` har et element med navnet `{$name}`, som ikke er en videoegenskab. Tilføj indstillingen `property` til elementet for at angive hvilken egenskab det indeholder.
     # {$option} is `fields` or `image_fields`; {$name} is the property name
     image_duplicate_property: Indstillingen `{$option}` må ikke have egenskaben `{$name}` mere end én gang.
     # {$option} is `fields` or `image_fields`; Don’t localize `src`
     image_missing_src: Indstillingen `{$option}` skal indeholde egenskaben `src`.
+    # {$name} is the item’s name from the configuration; Don’t localize `fields` and `property`
+    date_time_unknown_property: Indstillingen `fields` har et element med navnet `{$name}`, som ikke er en DateTime-egenskab. Tilføj indstillingen `property` til elementet for at angive hvilken egenskab det indeholder.
+    # {$name} is the property name; Don’t localize `fields`
+    date_time_duplicate_property: Indstillingen `fields` må ikke have egenskaben `{$name}` mere end én gang.
+    # Don’t localize `fields` and `datetime`
+    date_time_missing_datetime: Indstillingen `fields` skal indeholde egenskaben `datetime`.
+    # Don’t localize `auto_now` and `fields`
+    date_time_auto_now_unsupported: Indstillingen `auto_now` kan ikke bruges sammen med indstillingen `fields`.
     # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
     seo_unknown_property: Indstillingen `fields` har et element med navnet `{$name}`, som ikke er en SEO-egenskab. Tilføj indstillingen `property` til elementet for at angive hvilken egenskab det indeholder, eller indstillingen `widget` for at gøre det til et almindeligt felt.
     # {$name} is the property name; Don’t localize `fields`
@@ -3290,11 +3751,21 @@ config:
     seo_invalid_length: Indstillingen `length` for egenskaben `{$name}` skal være en liste med det mindste og det største antal tegn, fx `[50, 60]`.
     # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
     seo_ai_unsupported_property: Indstillingen `use_ai` er ikke tilgængelig for egenskaben `{$name}`. Brug den med `title` eller `description`.
+    relation_field_no_collection: Enten indstillingen `collection` eller `collections` skal være defineret for en relation.
+    # Don’t localize `collection` and `collections`
+    relation_field_collection_and_collections: Indstillingerne `collection` og `collections` kan ikke bruges sammen.
+    # Don’t localize `file` and `collections`
+    relation_field_file_with_collections: Indstillingen `file` kan ikke bruges sammen med indstillingen `collections`. Definér den i stedet i et element i `collections`.
+    # {$first} and {$second} are collection names, followed by a file name after a slash if any; Don’t localize `value_field` and `collection`
+    relation_field_value_collision: Samlingerne `{$first}` og `{$second}` har samme `value_field`-skabelon, så et dokument i den ene kan forveksles med et dokument i den anden. Tilføj tagget `\{\{collection\}\}` eller et særskilt præfiks til den.
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: Feltet henviser til en ugyldig eller udefineret samling `{$collection}`.
     relation_field_invalid_collection_file: Feltet henviser til en ugyldig eller udefineret fil `{$file}`.
     # Don’t localize `file`
     relation_field_missing_file_name: Indstillingen `file` skal være defineret for en relation til en filsamling.
+    # Don’t localize `slug_field`, `value_field` and `slug`
+    slug_field_conflict: Indstillingen `slug_field` kan ikke bruge egenskaben `{$key}`, som indstillingen `{$option}` allerede bruger.
+    relation_field_slug_field: Egenskaben `{$field}` gemmes ikke i samlingen `{$collection}`, som bruger indstillingen `slug_field`. Brug i stedet `\{\{slug\}\}` i indstillingen `value_field`.
     relation_field_invalid_value_field: Feltet henviser til et ugyldigt eller udefineret værdifelt `{$field}`.
     # {$collection} is the referenced collection name; Don’t localize `file`, `value_field` and `slug`.
     # The curly brackets are escaped with backslashes for MessageFormat 2
@@ -3347,10 +3818,20 @@ config:
     invalid_library_folder: Indstillingen `folders` for standardmediebiblioteket indeholder en ukendt mappe `{$key}`. Den skal være `field`, `entry`, `file`, `collection`, `global` eller `assets:` efterfulgt af navnet på en mediesamling.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: Indstillingen `{$prop}` understøttes ikke i Sveltia CMS. Den bliver ignoreret.
+    # {$name} is the name of a stock photo service, such as “Unsplash”. {$option} is an option path from
+    # the configuration, such as `media_libraries.stock_assets.providers[0]`
+    retired_stock_provider: Stockfototjenesten {$name} understøttes ikke længere. Den bliver ignoreret. Fjern den fra `{$option}`.
     # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
     invalid_theme_option: Indstillingen `{$option}` er sat til `{$value}`, som ikke kan bruges, så standardværdien bruges i stedet.
+    invalid_preview_size: Visningsstørrelsen `{$name}` ignoreres. `width` og `height` skal være heltal fra {$min} til {$max}.
+    # Don’t localize `editor.live_preview` and `preview_path`
+    live_preview_without_preview_path: Indstillingen `editor.live_preview` er slået til, men `preview_path` er ikke angivet, så den indbyggede forhåndsvisning vises.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: Indstillingen `stages` i `publish_mode` gælder kun for udgivelsestilstanden `editorial_workflow`, så den ignoreres med `{$type}`.
+    # Don’t localize `external_review`, `publish_mode`, `editorial_workflow` and `draft`
+    publish_mode_external_review_ignored: Indstillingen `external_review` i `publish_mode` gælder kun for udgivelsestilstanden `editorial_workflow` med et gennemsynstrin efter `draft`, så den ignoreres.
+    # Don’t localize `direct_publish`, `publish_mode` and `external_review`
+    publish_mode_direct_publish_ignored: Indstillingen `direct_publish` i `publish_mode` ignoreres, fordi `external_review` er slået til.
     # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
     ai_provider_api_key_exposed: Indstillingen `apiKey` for udbyderen ”{$provider}” i indstillingen `ai_providers` indeholder en nøgle, som alle der kan læse konfigurationen, kan se. Den ignoreres. Skriv den som en inputvariabel som `$\{input:apiKey\}`, og indtast i stedet nøglen i AI-indstillingerne.
     # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
@@ -3361,6 +3842,14 @@ config:
     inline_component_multiline_pattern: Denne inline-komponents `pattern` har flaget `m` eller `s` eller matcher linjeskift, men en inline-komponent matches kun inden for et afsnit.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'Elementet `{$name}` i indstillingen `{$option}` bliver ignoreret, da et felt med `multiline: false` kun kan indeholde inline-indhold.'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_unsupported: Elementet `{$name}` i indstillingen `toolbar_menus` ignoreres, da det ikke kan placeres i en menu på værktøjslinjen.
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_duplicate: Elementet `{$name}` står mere end én gang i indstillingen `toolbar_menus`, så kun det første bruges.
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`, `buttons` and `editor_components`
+    toolbar_menu_item_disabled: Elementet `{$name}` i indstillingen `toolbar_menus` vises ikke, da det ikke er slået til med indstillingen `buttons` eller `editor_components`.
+    # Don’t localize `math` and `toolbar_menus`
+    toolbar_menu_math_disabled: Elementet `math` i indstillingen `toolbar_menus` vises ikke, da indstillingen `math` ikke er slået til.
     # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
     image_ai_unsupported_property: Indstillingen `use_ai` er ikke tilgængelig for egenskaben `{$name}`. Brug den med `alt`, `description` eller `focus`.
     # RichText field: `image_fields` option given along with the options it replaces
@@ -3375,6 +3864,12 @@ config:
     compute_field_self_reference: Compute-feltets indstilling `value` henviser til selve feltet som `{$name}`, så dets værdi ændres hver gang den beregnes, og falder aldrig til ro.
     # {$name} is a template tag like `fields.total`; Don’t localize `value`
     compute_field_reference_cycle: Compute-feltets indstilling `value` henviser til `{$name}`, et andet Compute-felt der henviser tilbage til dette felt, direkte eller via andre felter, så deres værdier falder aldrig til ro.
+    # {$widget} is a field type name, {$option} is an option name and {$tag} is a template tag
+    unsupported_template_tag: Indstillingen `{$option}` i et {$widget}-felt bruger `{$tag}`, som ikke understøttes, så den bliver til en tom værdi.
+    # {$suggestion} is a template tag to use instead; see above for the others
+    unsupported_template_tag_suggestion: Indstillingen `{$option}` i et {$widget}-felt bruger `{$tag}`, som ikke understøttes, så den bliver til en tom værdi. Brug `{$suggestion}` i stedet.
+    # {$option} is an option name and {$tag} is a template tag; Don’t localize `fields.*`
+    hidden_field_unsupported_field_tag: Indstillingen `{$option}` i et Hidden-felt bruger `{$tag}`, som ikke understøttes, så den bliver til en tom værdi. Brug et Compute-felt til at henvise til et andet felt.
     # Don’t localize `localize_format`, `true` and `de`
     localize_format_without_i18n: Indstillingen `localize_format` er `true`, men i18n er ikke slået til for samlingen, så værdien skrives på engelsk. Sæt i stedet indstillingen til en sprogkode som `de`.
     # {$locale} is the locale code from the configuration; Don’t localize `localize_format`
@@ -3385,16 +3880,28 @@ config:
     preview_path_date_field_not_found: Indstillingen `preview_path_date_field` henviser til et felt med navnet `{$name}`, men der er ikke defineret noget DateTime-felt med det navn, så linket til forhåndsvisningen bliver ikke vist.
     # {$name} is the template tag from the configuration; Don’t localize `preview_path`
     preview_path_field_not_found: Indstillingen `preview_path` henviser til `{$name}`, men der er ikke defineret noget felt med det navn i samlingen, så linket til forhåndsvisningen bliver ikke vist.
+    # Don’t localize `link_path`
+    link_path_no_date_field: Indstillingen `link_path` bruger dato- og tidstags, men samlingen har ikke noget DateTime-felt at læse dem fra, så dokumentet bliver ikke foreslået som link.
+    # {$name} is the field name from the configuration; Don’t localize `preview_path_date_field`
+    link_path_date_field_not_found: Indstillingen `preview_path_date_field` henviser til et felt med navnet `{$name}`, men der er ikke defineret noget DateTime-felt med det navn, så dokumentet bliver ikke foreslået som link.
+    # {$name} is the template tag from the configuration; Don’t localize `link_path`
+    link_path_field_not_found: Indstillingen `link_path` henviser til `{$name}`, men der er ikke defineret noget sådant felt i samlingen, så dokumentet bliver ikke foreslået som link.
     # {$name} is the default identifier field name; Don’t localize `identifier_field` and `slug`
     missing_identifier_field: Samlingen har intet `{$name}`-felt at navngive nye dokumenter med, så hvert nyt dokument får et tilfældigt slug. Tilføj et `{$name}`-felt, eller angiv indstillingen `identifier_field` eller `slug`.
     # Don’t localize `slug`, `i18n`, `multiple_files`, `multiple_folders` and `multiple_root_folders`
     slug_i18n_ineffective: Indstillingen `i18n` i `slug` har ingen effekt, fordi samlingen ikke bruger i18n-strukturen `multiple_files`, `multiple_folders` eller `multiple_root_folders`, hvor hvert sprog har sin egen fil.
     # Don’t localize `slug`, `template` and `auto_increment`
     slug_template_ignored: Indstillingen `template` i `slug` bliver ignoreret, fordi indstillingen `auto_increment` nummererer sluggene i stedet.
+    # Don’t localize `slug_field`, `i18n` and `localize`
+    slug_field_not_localized: Indstillingen `slug_field` har ingen effekt uden lokaliserede slugs. Slå slug-indstillingen `i18n` til, eller brug flaget `localize` i slug-skabelonen sammen med en i18n-struktur med en fil for hvert sprog.
+    slug_field_nested: Indstillingen `slug_field` har ingen effekt i en samling med indlejrede dokumenter.
+    slug_field_field: Indstillingen `slug_field` har ingen effekt, fordi der er defineret et felt med navnet `{$key}`.
     # {$file} is the file path; Don’t localize `file`, `locale`, `i18n`, `false`,
     # `omit_default_locale_from_file_path` and the example paths. The curly brackets in the examples
     # are escaped with backslashes for MessageFormat 2
     locale_not_omitted_from_file_path: Pladsholderen `locale` kan ikke fjernes fra stien `{$file}` i `file`, så standardsproget bevares i den trods i18n-indstillingen `omit_default_locale_from_file_path`. For at udelade sproget skal du bruge pladsholderen som et helt mappenavn, fx `\{\{locale\}\}/about.md`, eller mellem filnavnet og filendelsen, fx `about.\{\{locale\}\}.md`. For at bevare det skal du sætte indstillingen til `false` i filens indstilling `i18n`.
+    # Don’t localize `admin`
+    collection_file_admin_ignored: Indstillingen `admin` understøttes kun for singletoner. Den bliver ignoreret.
     # Don’t localize `i18n`
     i18n_not_configured: Indstillingen `i18n` er slået til, men i18n er ikke konfigureret på øverste niveau i konfigurationen eller i samlingen, så indstillingen har ingen effekt.
     # Don’t localize `public_folder` and `media_folder`
@@ -3428,6 +3935,7 @@ config_editor:
     private_config: Konfigurationen kan ikke redigeres her, fordi en del af den ligger i en privat konfigurationsfil.
     no_file_access: Konfigurationen kan ikke redigeres med denne backend.
     read_only: Du kan ikke redigere konfigurationen, fordi du ikke kan foretage ændringer i repositoriet.
+    other_branch: Konfigurationen kan ikke redigeres her, fordi du arbejder på en anden branch end den konfigurerede, mens webstedet serverer sin egen konfiguration.
   # Finding the configuration file in the repository
   locating: Søger efter konfigurationsfilen i repositoriet…
   # {$url} is the URL the configuration file is served at
@@ -3457,6 +3965,16 @@ config_editor:
   file_collection: Filsamling
   singleton: Singleton
   divider: Skillelinje
+  # Group of collections and singletons, shown under a heading in the collection list
+  collection_group: Samlingsgruppe
+  add_collection_group: Tilføj samlingsgruppe
+  # Item of the collection list standing for the settings of a collection group
+  group_settings: Gruppeindstillinger
+  # Choice of the Collection Group list for an item that isn’t in a group
+  no_collection_group: Ingen
+  # Action to move the items of a collection group out of it and remove the group
+  ungroup_collections: Opløs gruppe
+  ungroup_collections_confirm: Vil du flytte elementerne i denne gruppe ud af den? Gruppen og dens indstillinger fjernes.
   # Label of a collection list item without a name
   unnamed: Uden navn
   add_item: Tilføj
@@ -3469,6 +3987,16 @@ config_editor:
   text: Tekst
   # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
   list: Liste
+  # Choice of a value that is a number
+  number: Tal
+  # Actions on a list of values, e.g. of a Relation field filter
+  add_value: Tilføj værdi
+  delete_value: Slet værdi
+  # Asked before a change of an option that would lose some of its settings; {$name} is the option name
+  discard_settings: Kassér indstillinger
+  discard_settings_confirm: Nogle indstillinger for ”{$name}” kan ikke bevares med dette valg. Vil du kassere dem?
+  # Shown in the Index File tab while the index file has no fields of its own
+  index_file_no_fields: Indeksfilen bruger samlingens felter. Tilføj et felt for at give den sine egne felter.
   no_options: Der er intet at redigere her.
   no_schema: Indstillingerne kan ikke redigeres, fordi denne udgave af CMS’et ikke indeholder konfigurationsskemaet.
   # Tabs of a collection or singleton
@@ -3476,6 +4004,16 @@ config_editor:
   fields: Felter
   files: Filer
   add_file: Tilføj fil
+  # Companion files: other files of each entry of an entry collection, edited in tabs
+  companion_files: Ledsagefiler
+  add_companion_file: Tilføj ledsagefil
+  # {$name} is the companion file label or name
+  delete_companion_file_confirm: Vil du slette ”{$name}”? Dens indholdsfiler bevares i repositoriet.
+  # Don’t localize `nested`, `meta.path` and `file`
+  companion_files_unsupported: Ledsagefiler kan ikke bruges sammen med indstillingen `nested`, `meta.path` eller `file`.
+  # Below the input for the path of a new companion file. The curly brackets are escaped; Don’t localize `slug`
+  companion_path_description: Stien i forhold til samlingens mappe, uden filendelse, fx \{\{slug\}\}/details.
+  companion_path_error: Indtast en sti i forhold til samlingens mappe, der indeholder \{\{slug\}\}.
   # Field tree
   add_field: Tilføj felt
   add_subfield: Tilføj underfelt
@@ -3488,21 +4026,36 @@ config_editor:
   # Field groups, shown as tabs in the entry editor
   field_group: Feltgruppe
   add_field_group: Tilføj feltgruppe
-  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  # Action to put the fields of a collection, file or Object/List field in a field group, so more groups can be added
   group_fields: Gruppér felter
   # Button submitting the dialog of the action above
   group: Gruppér
   ungroup_fields: Opløs feltgrupper
   ungroup_fields_confirm: Vil du tage felterne ud af deres grupper? Grupperne og deres indstillinger fjernes.
   # {$name} is the field group label or name
-  delete_field_group_confirm: Vil du slette ”{$name}” og dens felter? Værdier indtastet i dem bevares i indholdsfilerne.
+  delete_field_group_confirm: Vil du slette ”{$name}” og dens felter? Værdier indtastet i dem bevares i indholdsfilerne, medmindre du vælger at fjerne dem når du gemmer.
   # Kind of an item standing for the fields defined together in the `fieldsets` option
   fieldset: Feltsæt
   fieldset_description: Felterne i dette feltsæt defineres på fanen Feltsæt. Ændringer i dem gælder overalt hvor feltsættet er inkluderet.
   fieldset_missing: Dette feltsæt er ikke defineret.
   edit_fieldset: Rediger feltsæt
+  # Shown below the input for the `max_depth` option of an include of a fieldset; Don’t localize `required` and `false`
+  fieldset_max_depth_description: 'Det antal gange feltsættet kan indlejres, medregnet det yderste. Et List-felt der gentager det, bør have `required: false`, ellers kan den inderste tomme liste ikke gemmes.'
   # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
   edit_in_field_list: Vælg elementet på listen over felter for at redigere det.
+  # The `condition` option of a field, which shows it only when other fields have certain values.
+  # {$number} is the position of the rule
+  condition_rule: Regel {$number}
+  condition_combinator: Kombinér regler med
+  condition_field: Felt
+  condition_operator: Operator
+  condition_value: Værdi
+  choose_field: Vælg et felt
+  choose_value: Vælg en værdi
+  add_rule: Tilføj regel
+  delete_rule: Slet regel
+  condition_unsupported: Denne betingelse kan ikke redigeres her. Rediger den i konfigurationsfilen.
+  delete_condition: Slet betingelse
   # Fieldsets tab
   fieldsets: Feltsæt
   fieldsets_description: Et feltsæt er en samling felter der kan inkluderes i en hvilken som helst samling eller fil, eller i et List-, Object- eller SEO-felt.
@@ -3512,6 +4065,8 @@ config_editor:
   # {$name} is the fieldset name
   delete_fieldset_confirm: Vil du slette ”{$name}”?
   delete_used_fieldset_confirm: Vil du slette ”{$name}”? Dets felter kopieres til de steder hvor det er inkluderet.
+  # {$name} is the fieldset name
+  recursive_fieldset_not_deletable: ”{$name}” kan ikke slettes mens det er inkluderet andre steder, fordi det inkluderer sig selv. Fjern først disse inkluderinger.
   # Choice between a new field or variable type, and including a fieldset
   add_kind: Hvad skal tilføjes
   new_field: Nyt felt
@@ -3524,16 +4079,21 @@ config_editor:
   # {$name} is the collection or singleton name
   delete_confirm: Vil du slette ”{$name}”? Indholdsfilerne bevares i repositoriet.
   delete_divider_confirm: Vil du slette denne skillelinje?
+  # {$name} is the collection group label or name
+  delete_collection_group_confirm: Vil du slette ”{$name}” og alt indeni? Indholdsfilerne bevares i repositoriet.
   # {$name} is the field or variable type label or name
-  delete_field_confirm: Vil du slette ”{$name}”? Værdier indtastet i det bevares i indholdsfilerne.
+  delete_field_confirm: Vil du slette ”{$name}”? Værdier indtastet i det bevares i indholdsfilerne, medmindre du vælger at fjerne dem når du gemmer.
   # {$name} is the file label or name
   delete_file_confirm: Vil du slette ”{$name}”? Indholdsfilen bevares i repositoriet.
+  # {$name} is the name of an item in a list, e.g. a preview size
+  delete_item_confirm: Vil du slette ”{$name}”?
   # Dialog to add a collection, a file of a file collection, or a singleton
   add_dialog_title:
     entry: Tilføj dokumentsamling
     file: Tilføj filsamling
     singleton: Tilføj singleton
     collection_file: Tilføj fil
+    companion_file: Tilføj ledsagefil
   name: Navn
   label: Etiket
   folder: Mappe
@@ -3551,6 +4111,59 @@ config_editor:
   conflict: Konfigurationsfilen er ændret i repositoriet siden du åbnede den. Genindlæs CMS’et for at redigere den nyeste version.
   save_failed: Konfigurationen kunne ikke gemmes.
   discard_confirm: Vil du kassere ændringerne i konfigurationen?
+  # Dialog shown on saving when fields have been renamed, removed or added, to update the content
+  # files along with the configuration
+  content_update:
+    title: Opdater indhold
+    # Title and button of the dialog when only options in the configuration are updated
+    save: Gem
+    intro: Nogle felter er ændret. Vælg hvad der skal opdateres i dine indholdsfiler. Det committes sammen med konfigurationen.
+    # Headings of the groups of changes
+    type:
+      rename: Omdøbte felter
+      rename_type: Omdøbte variabeltyper
+      remove: Slet værdier i fjernede felter
+      fill: Tilføj standardværdier for nye felter
+    # {$name} is the collection or file name
+    index_file: '{$name} (indeksfil)'
+    references: Indstillinger opdateret i konfigurationen
+    checking: Kontrollerer indholdsfilerne…
+    none_selected: Intet er valgt, så indholdsfilerne forbliver som de er.
+    nothing: Ingen indholdsfiler skal ændres.
+    summary: |
+      .input {$count :integer}
+      .match $count
+        one {{ {$count} indholdsfil bliver opdateret. }}
+        *   {{ {$count} indholdsfiler bliver opdateret. }}
+    check_failed: Indholdsfilerne kunne ikke kontrolleres. Prøv igen.
+    config_file: Konfigurationsfilen er også en indholdsfil, så den opdateres ikke sammen med indholdet.
+    skipped: |
+      .input {$count :integer}
+      .match $count
+        one {{ {$count} fil forbliver som den er. }}
+        *   {{ {$count} filer forbliver som de er. }}
+    # Why a file is left as it is
+    skip_reason:
+      conflict: Der findes allerede en værdi under det nye navn.
+      shared: En anden samling der bruger samme fil, har stadig feltet.
+      body_field: Ændringen involverer filens brødtekst.
+      read_only: Filen kan ikke ændres.
+      data_loss: Hvis filen gemmes igen, går nogle af dens data tabt.
+      failed: Filen kunne ikke kontrolleres. Se browserkonsollen for detaljer.
+    # Shown after a shortened list of files; {$count} is the number of files not listed
+    more: |
+      .input {$count :integer}
+      .match $count
+        one {{ …og {$count} fil mere }}
+        *   {{ …og {$count} filer mere }}
+    removal_warning: Slettede værdier kan ikke gendannes i CMS’et. Du kan få dem tilbage ved at reverte committet i dit repository.
+    note: Dit websteds skabeloner, brugerdefinerede forhåndsvisningsskabeloner og event hooks bruger måske stadig de gamle navne. De opdateres ikke, og det gør ikke-gemte kladder heller ikke.
+    unpublished_note: Ikke-udgivne dokumenter opdateres heller ikke og kan komme i konflikt med denne ændring.
+    # Buttons
+    ok_button: Gem og opdater indhold
+    config_only: Gem kun konfigurationen
+    content_changed: Indholdet er ændret i mellemtiden. Kontrollér hvad der bliver opdateret, og gem så igen.
+    save_failed: Konfigurationen og indholdet kunne ikke gemmes.
   # Shown when the user comes back to the editor with changes not saved yet
   restored: De ændringer du foretog tidligere og endnu ikke har gemt, er gendannet.
   # Infobars shown after saving to a Git repository
@@ -3590,6 +4203,55 @@ viewing_editorial_workflow_without_review: 'Du ser nu tavlen for den redaktionel
 # page only lists the drafts
 viewing_preview_workflow: 'Du ser nu siden Kladder. Kladder: {$draft}. Afventer sletning: {$deletion}.'
 
+change_set:
+  # Button on the Workflow page to start a group of changes reviewed together, and the title of the
+  # dialog asking for its name
+  new: Nyt ændringssæt
+  # Label of the name field in that dialog
+  name: Navn på ændringssæt
+  create: Opret
+  creating: Opretter ændringssættet…
+  created: Ændringssættet er klar.
+  create_failed: Ændringssættet kunne ikke oprettes. Prøv igen.
+  # Heading of the list of change sets on the Workflow page
+  change_sets: Ændringssæt
+  open: Åbn
+  # Accessible name of the Open button on a change set card
+  open_named: Åbn {$name}
+  files: |
+    .input {$count :integer}
+    .match $count
+      one {{ {$count} fil }}
+      *   {{ {$count} filer }}
+  working_notice: Du arbejder på ændringssættet ”{$name}”. Dine ændringer gennemses og udgives samlet.
+  review: Gennemse
+  leave: Forlad
+  preview: Åbn forhåndsvisning
+  publish: Udgiv
+  publish_title: Udgiv ændringssæt
+  publish_message: Alle ændringerne i dette ændringssæt bliver udgivet samlet.
+  publish_failed: Ændringssættet kunne ikke udgives. Prøv igen.
+  # Warning in the dialog confirming the publishing, when the user has edits not saved yet
+  unsaved_drafts: Dine ikke-gemte kladder i dette ændringssæt bliver ikke udgivet.
+  # Error notification when the changes are saved but no review can be started for them
+  open_request_failed: Der kunne ikke åbnes en gennemsynsanmodning for dette ændringssæt. Dine ændringer er gemt. Genindlæs siden for at prøve igen.
+  discard_title: Kassér ændringssæt
+  discard_message: Alle ændringerne i dette ændringssæt går tabt. Det kan ikke fortrydes.
+  discard_failed: Ændringssættet kunne ikke kasseres. Prøv igen.
+  status_failed: Status kunne ikke ændres. Prøv igen.
+  # Accessible name of the menu to move a change set to another stage
+  change_status: Skift status for ændringssæt
+  empty: Ingen ændringer endnu. Rediger et dokument eller en mediefil, og gem for at føje det til dette ændringssæt.
+  other_files: Andre filer
+  deleted: (slettet)
+  # Error notifications when publishing is refused: the set has been committed to since it was
+  # opened, or holds changes the CMS can’t show
+  publish_refused_changed: Ændringssættet er blevet ændret siden du åbnede det. Genindlæs siden for at gennemse den nyeste version før du udgiver det.
+  publish_refused_other: Dette ændringssæt kan ikke udgives her, fordi det indeholder ændringer som CMS’et ikke kan vise dig. Bed en udvikler om at gennemse det.
+  # Warning on the change set screen when someone else has added changes, and the button to load them
+  changed_elsewhere: Dette ændringssæt er blevet ændret et andet sted. Genindlæs for at gennemse den nyeste version før du fortsætter.
+  reload: Genindlæs
+
 # Workflow status names. `drafts` is the plural form used as a column heading,
 # while `draft` is the singular form used in the editor’s status button.
 status:
@@ -3606,6 +4268,137 @@ status:
   deploying: Udrulles
 
 workflow:
+  # Reviews of unpublished entries
+  review:
+    # Warning notification when an entry has been moved to the Ready stage but the pull request
+    # couldn’t be approved on the Git service
+    approval_failed: Status er ændret, men godkendelsen kunne ikke registreres på Git-tjenesten.
+    # Error when the review has been sent but the status couldn’t be changed afterwards
+    submitted_but_not_moved: Din bedømmelse er sendt, men status kunne ikke ændres. Send ikke bedømmelsen igen; skift status manuelt.
+    # Error when the same review or comment is already being sent
+    already_submitting: Dette er allerede ved at blive sendt.
+    # Error when the user isn’t permitted to do something with a review
+    not_allowed: Du kan ikke gøre det med denne bedømmelse.
+    # Button that opens the Review dialog, in the editor toolbar and the Review panel, and the title of
+    # that dialog
+    review: Gennemse
+    # Button in the notice saying changes have been requested, which opens the Review panel
+    show: Vis bedømmelse
+    # Buttons in the Review dialog that submit the review, and the button on a changed field that
+    # opens a text box to comment on it
+    comment: Kommentér
+    request_changes: Anmod om ændringer
+    approve: Godkend
+    # Outcome of a review in the Review panel
+    verdict_approved: Godkendt
+    verdict_changes_requested: Anmodet om ændringer
+    verdict_commented: Kommenteret
+    # A review posted through a shared account on behalf of someone. {$name} is who reviewed, {$login}
+    # is the shared account
+    author_via: '{$name} via {$login}'
+    # Stands for someone whose account no longer exists
+    unknown_author: Ukendt bruger
+    # Note on a review made before the entry was last changed
+    outdated: Forældet
+    # Note on a review that has been dismissed on the Git service
+    dismissed: Afvist
+    # Note on a review or comment by someone who can’t make changes to the repository
+    outsider: Ingen skriveadgang
+    refresh: Opdater
+    # Notes in the Review panel and dialog, for a public and a private repository, and for one that
+    # may be either. {$service} is the Git service name
+    visibility_public: Kommentarer slås op på {$service}, hvor alle kan læse dem.
+    visibility_private: Kommentarer slås op på {$service}, hvor alle med adgang til repositoriet kan læse dem.
+    visibility_unknown: Kommentarer slås op på {$service}. Hvis repositoriet er offentligt, kan alle læse dem.
+    # Added to the notes above for a user whose reviews are posted through a shared account
+    visibility_signature: Dine bedømmelser indeholder dit navn og brugernavn.
+    load_failed: Bedømmelserne kunne ikke indlæses.
+    empty: Ingen bedømmelser eller kommentarer endnu.
+    # Label of the text box and button for a general comment in the Review panel
+    add_comment_label: Tilføj en kommentar
+    add_comment: Tilføj kommentar
+    reply: Svar
+    # Accessible name of the text box of a reply
+    reply_label: Dit svar
+    resolve: Markér som løst
+    reopen: Genåbn
+    # Heading of a collapsed resolved comment. {$label} is the field label
+    resolved_label: 'Løst: {$label}'
+    # Heading of a resolved discussion started on the Git service
+    resolved_thread: Løst tråd
+    # Where a discussion started on the Git service is. {$path} is a file path, {$line} a line number
+    thread_line: '{$path}, linje {$line}'
+    # Link to a discussion the CMS can’t reply to. {$service} is the Git service name
+    reply_on: Svar på {$service}
+    # Accessible name of the button with a field label that jumps to the field. {$label} is the label
+    go_to_field: Gå til {$label}
+    comment_failed: Kommentaren kunne ikke slås op. Prøv igen.
+    failed: Din bedømmelse kunne ikke sendes. Prøv igen.
+    submitted: Din bedømmelse er sendt.
+    # Section of the Review panel listing who is asked to review
+    requested_reviewers: Anmodede bedømmere
+    no_requested_reviewers: Ingen er blevet bedt om at gennemse.
+    request_review: Anmod om gennemsyn
+    # Accessible name of the button to withdraw a review request. {$name} is the person
+    remove_reviewer: Fjern {$name}
+    no_candidates: Der er ikke andre at spørge.
+    candidates_failed: Listen over personer kunne ikke indlæses.
+    reviewer_failed: Bedømmerne kunne ikke opdateres. Prøv igen.
+    # Shown in the Review panel when the entry has no unpublished changes
+    nothing_to_review: Der er intet at gennemse.
+    # Explains why the Review button is disabled
+    unsaved: Gem dine ændringer før du gennemser.
+    # Accessible name of the Comment button of a changed field, file or entry. {$label} is the field
+    # label, with the language name if there are several, or the name of the file or entry
+    comment_on_field: Kommentér {$label}
+    comment_on_entry: Kommentér hele dokumentet
+    # Label of a comment on a whole entry, which is also written to the Git service
+    whole_entry: Hele dokumentet
+    # Note on a comment not submitted yet
+    pending: Afventer
+    summary_label: Resumé
+    # Heading of the changes in the Review dialog
+    changes: Ændringer
+    new_entry: Dette dokument er endnu ikke udgivet, så alt i det er nyt.
+    # The same messages for one of the files of an entry made of several files
+    new_file: Denne fil er endnu ikke udgivet, så alt i den er nyt.
+    deleted_file: Denne fil bliver slettet når dokumentet udgives.
+    diff_failed: Ændringerne kunne ikke indlæses.
+    head_changed: Dette dokument er blevet ændret siden du åbnede dialogen. Se de seneste ændringer før du sender.
+    show_latest: Vis seneste ændringer
+    # Warning on the change set page and in the Review dialog of asset files, when there are new
+    # changes
+    files_changed: Filerne er blevet ændret siden du åbnede dem. Se de seneste ændringer før du sender.
+    # Kind of change of a file in the Review dialog of the files changed in the Asset Library
+    file_uploaded: Uploadet
+    file_deleted: Slettet
+    file_metadata: Metadata ændret
+    # Confirmation shown when the Review dialog is closed with text that hasn’t been sent
+    discard_title: Kassér bedømmelse?
+    discard_message: Det du har skrevet, er ikke sendt og går tabt.
+    discard: Kassér
+    # Notice at the top of the entry editor. {$names} lists who asked for changes
+    changes_requested_by: '{$names} har anmodet om ændringer.'
+    changes_requested_by_updated: '{$names} har anmodet om ændringer. Dokumentet er blevet opdateret siden.'
+  # Notifications in the global toolbar, shown above the title of the entry or change set, or the
+  # number of files
+  review_notifications:
+    # The signed-in user is asked to review the change
+    review_requested: Du er blevet bedt om at gennemse
+    # Reviewers have asked the signed-in user to revise their change. {$names} lists the reviewers
+    changes_requested: '{$names} har anmodet om ændringer'
+  # Summary of the reviews of an unpublished entry, shown on the cards of the Editorial Workflow page
+  review_badge:
+    changes_requested: Anmodet om ændringer
+    approved: Godkendt
+    # The signed-in user has been asked to review and hasn’t done so yet
+    review_requested: Gennemsyn anmodet
+    # Shown next to “Changes requested” or “Approved”. {$names} is the list of reviewers
+    by: af {$names}
+    # Shown next to “Changes requested” when changes have been made since they were asked for
+    updated_since: opdateret siden
+    # Stands for a reviewer whose account no longer exists
+    unknown_reviewer: ukendt bruger
   # Buttons on a pending deletion card, and their confirmation dialogs. The two actions are the
   # reverse of a normal card’s: one calls the removal off, the other carries it out. The card’s own
   # buttons are labelled “Cancel” and “Delete”; the dialog needs the longer form, because it already
@@ -3702,6 +4495,27 @@ workflow:
       *   {{ {$count} af dem er endnu ikke udgivet, så dine ikke-udgivne ændringer bliver kasseret. Eventuelle udgivne versioner forbliver udgivet. }}
   # Confirmation dialog shown before merging the pull request. Keep the wording free of Git jargon.
   confirm_publishing_entry_after_build: Er du sikker på at du vil udgive dette dokument? Dine ændringer bliver offentlige når dit websted er bygget igen.
+  # Publish dialogs of entries, change sets and asset requests: warning shown when reviewers have
+  # requested changes, which doesn’t prevent publishing. {$names} is the list of those reviewers
+  publish_changes_requested: '{$names} har anmodet om ændringer.'
+  # Same as above, when changes have been made since they were requested
+  publish_changes_requested_updated: '{$names} har anmodet om ændringer. Der er foretaget flere ændringer siden.'
+  # Same place, when changes have been made since every approval. {$names} is the list of those who
+  # approved
+  publish_approval_outdated: '{$names} har godkendt en tidligere version. Der er foretaget flere ændringer siden.'
+  # Publish and schedule dialogs: heading of the list of the files in the media folder that are
+  # published along with the entry, followed by the note on each file, next to its path
+  files_published_along: 'Disse filer bliver udgivet sammen med dokumentet:'
+  file_new: Ny
+  file_replaced: Erstatter den udgivne fil
+  # Notice shown in the entry editor when the entry has unpublished changes that someone else saved
+  # as a draft, which the user’s own changes are added to. {$name} is the name of that person and
+  # {$time} when the draft was last saved
+  existing_draft: '{$name} har ikke-udgivne ændringer i dette dokument, senest gemt {$time}. Det du gemmer, føjes til dem.'
+  compare_with_published: Sammenlign med udgivet version
+  # Publish dialogs: warning shown when the entry has unpublished changes that someone else saved.
+  # {$name} is the name of that person
+  publishes_others_changes: Dette udgiver også de ændringer som {$name} har gemt i dette dokument.
   # Workflow page: toast notifications shown while an entry is being published from a card, and
   # once publishing has completed
   publishing_entry: Udgiver dokument…
@@ -3720,12 +4534,24 @@ workflow:
   # Error notification when an entry can’t be published because its branch has been committed to
   # since the entry was opened, so what would be published isn’t what was reviewed
   publish_refused_entry_changed: Dokumentet er blevet ændret siden du åbnede det. Genindlæs siden for at gennemse den nyeste version før du udgiver det.
+  # Error notification when an entry can’t be published from the CMS, because it uses an SVG image
+  # in a field that doesn’t allow SVG images, as they can contain a script that would run on the
+  # site. Keep the wording free of Git jargon
+  publish_refused_svg_images: Dette dokument kan ikke udgives her, fordi det bruger et SVG-billede, som kan indeholde et script. Brug et andet billedformat, eller bed en udvikler om at kontrollere billedet og tillade SVG-billeder i feltet.
   review_on_x: Gennemse på {$service}
   from_fork: Fra en fork
   fork_entry_editable: Dette dokument kommer fra en bidragyders pull request, der er oprettet fra ”{$fork}”. Dine ændringer gemmes i bidragyderens branch. Gennemse og merge pull requesten på Git-tjenesten.
   fork_entry_locked: Dette dokument kommer fra en bidragyders pull request, der er oprettet fra ”{$fork}”. Bidragyderen tillader ikke at de ansvarlige redigerer den, så den kan kun ses her.
   fork_not_editable: Bidragyderen tillader ikke at de ansvarlige redigerer denne pull request.
   fork_entry_gone: Bidragyderens pull request er ikke længere åben, så ændringerne kan ikke gemmes i den.
+  # Error shown in the save error dialog when Save and Publish would also change entries or files of
+  # collections whose changes have to be reviewed on the Git service. `{$collections}` is one
+  # collection name or a list of them
+  publish_changes_reviewed_externally: |
+    .input {$count :integer}
+    .match $count
+      one {{ Denne ændring opdaterer også dokumenter eller filer i samlingen ”{$collections}”, som skal gennemses på {$service}, så den kan ikke udgives med det samme. Gem i stedet dokumentet til gennemsyn. }}
+      *   {{ Denne ændring opdaterer også dokumenter eller filer i disse samlinger: {$collections}. De skal gennemses på {$service}, så den kan ikke udgives med det samme. Gem i stedet dokumentet til gennemsyn. }}
   # Error shown in the save error dialog when an entry can’t be saved for review, because a request
   # the CMS doesn’t show is already open from the branch the entry would be saved to. `{$number}` is
   # the request number, e.g. `#12` on GitHub or `!12` on GitLab. Keep the wording free of Git jargon
@@ -3821,6 +4647,8 @@ prefs:
     api_key_saved: API-nøglen er gemt.
     api_key_removed: API-nøglen er fjernet.
     api_key_invalid: Den angivne API-nøgle er ugyldig. Kontrollér den, og prøv igen.
+    model_saved: Modellen er gemt.
+    model_deleted: Modellen er slettet.
 
   # Preferences operation errors
   error:
@@ -3913,6 +4741,8 @@ prefs:
       # Photo credit attribution
       # {$service} is the stock photo service name
       credit: Fotos leveret af {$service}
+      # {$service} is the stock video service name
+      video_credit: Videoer leveret af {$service}
       no_services: Der er ikke konfigureret nogen <a>stockfototjenester</a>.
     cloud_storage:
       api_keys:
@@ -3922,6 +4752,13 @@ prefs:
       # {$service} is the cloud storage service name
       field_label: '{$service}-API-nøgle'
       no_services: Der er ikke konfigureret nogen <a>cloudlagringstjenester</a>.
+    # YouTube search. Don’t localize “YouTube”
+    youtube:
+      api_keys:
+        title: API-nøgle til YouTube
+        description: Administrer API-nøglen til <a>YouTube-søgning</a>.
+      # API key input label. {$service} is “YouTube”
+      field_label: '{$service}-API-nøgle'
 
   # AI panel
   ai:
@@ -3932,6 +4769,44 @@ prefs:
     # API key input label, e.g., “OpenAI GPT API Key”
     # {$service} is the AI service name
     field_label: '{$service}-API-nøgle'
+
+    # Section to add models of the user’s own, such as one served by Ollama on their computer
+    custom_models:
+      title: Dine egne modeller
+      description: Tilføj dine egne modeller, fx en der serveres af Ollama på din computer. De gemmes kun i denne browser.
+      add: Tilføj model
+      edit: Rediger model
+      delete: Slet model
+      # {$model} is the model name
+      confirm_delete: Er du sikker på at du vil slette modellen ”{$model}”? Dens udbyder fjernes også, hvis det er den sidste.
+      # Provider step of the dialog
+      provider: Udbyder
+      provider_description: Vælg en udbyder, eller tilføj et brugerdefineret endpoint, fx Ollama eller en LLM-gateway.
+      new_provider: Nyt brugerdefineret endpoint
+      next: Næste
+      provider_name: Udbyderens navn
+      api_type: API-type
+      api_type_default: Standard
+      api_type_chat_completions: Chat Completions API
+      api_type_responses: Responses API
+      api_type_messages: Messages API
+      url: Endpoint-URL
+      url_placeholder: http://localhost:11434
+      api_key: API-nøgle (valgfri)
+      # Model step of the dialog
+      model_id: Model-id
+      model_name: Vist navn
+      model_url: Endpoint-URL (valgfri)
+      vision: Accepterer billeder
+      thinking: Tænker før den svarer
+      max_output_tokens: Maksimalt antal outputtokens
+      error:
+        missing_name: Indtast et navn til udbyderen.
+        duplicate_name: Der findes allerede en udbyder med dette navn.
+        invalid_url: Indtast en gyldig URL der begynder med http:// eller https://.
+        missing_id: Indtast model-id’et.
+        duplicate_id: Denne udbyder har allerede en model med dette id.
+        missing_url: Indtast endpoint-URL’en for modellen eller udbyderen.
 
   # Accessibility panel
   accessibility:
@@ -3986,6 +4861,25 @@ prefs:
         field_label: Authorization-header (fx Bearer <token>) (valgfri)
         saved: Authorization-headeren er gemt.
         removed: Authorization-headeren er fjernet.
+    resave:
+      title: Gem indhold igen
+      description: Når du har ændret konfigurationen, fx rækkefølgen af felterne, kan du gemme alle dine dokumenter igen, så de skrives i det nye format i ét enkelt commit. Selve indholdet ændres ikke, og Markdown-tekst bevares som den er, bortset fra at editorkomponenter skrives med deres nuværende output. Kommentarer i filerne fjernes, undtagen dem øverst og dem der er sat med feltindstillingen ”comment”.
+      button_label: Gem alt indhold igen
+      checking: Kontrollerer filerne…
+      nothing: Alle filer er allerede i det nuværende format.
+      summary: |
+        .input {$count :integer}
+        .match $count
+          one {{ {$count} fil bliver opdateret. }}
+          *   {{ {$count} filer bliver opdateret. }}
+      failed: |
+        .input {$count :integer}
+        .match $count
+          one {{ {$count} fil kan ikke gemmes igen og forbliver som den er. Se browserkonsollen for detaljer. }}
+          *   {{ {$count} filer kan ikke gemmes igen og forbliver som de er. Se browserkonsollen for detaljer. }}
+      check_failed: Filerne kunne ikke kontrolleres. Prøv igen.
+      save_failed: Indholdet kunne ikke gemmes igen. Prøv igen.
+      confirm_button: Gem igen
 
 # ==============================================================================
 # Keyboard Shortcuts
@@ -3996,6 +4890,8 @@ keyboard_shortcuts_:
   view_content_library: Vis indholdsbiblioteket
   view_asset_library: Vis mediebiblioteket
   search: Søg efter dokumenter og medier
+  next_page: Gå til næste side i en liste med sideinddeling
+  previous_page: Gå til forrige side i en liste med sideinddeling
   create_entry: Opret et nyt dokument
   save_entry: Gem et dokument
   cancel_editing: Annuller redigering af et dokument

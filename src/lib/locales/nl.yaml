@@ -23,9 +23,13 @@ reorder: Volgorde wijzigen
 # Dialog and form actions: confirmation and cancellation
 cancel: Annuleren
 done: Klaar
+close: Sluiten
 save: Opslaan
 # Progress indicator shown on the save button while a save operation is in progress
 saving: Bezig met opslaan…
+# Editor toolbar button label used instead of `save` with Preview Workflow, where a save makes a
+# draft rather than publishing the entry
+save_draft: Concept opslaan
 
 # Publishing actions: used when committing changes to the repository
 publish: Publiceren
@@ -52,6 +56,17 @@ collapse_all: Alles samenvouwen
 insert: Invoegen
 restore: Herstellen
 discard: Verwerpen
+
+# Rich text editor equation dialog
+insert_equation: Vergelijking invoegen
+edit_equation: Vergelijking bewerken
+# Accessible names of the TeX input and the inline/block choice; Don’t localize TeX
+equation_tex: TeX
+equation_display: Weergave
+equation_inline: Inline
+equation_block: Blok
+# Error message below the TeX input; Don’t localize `$`
+equation_invalid: Dit kan niet tussen dollartekens worden geschreven. Controleer of er een `$` in staat, die als `\\$` moet worden geschreven.
 
 # ==============================================================================
 # Common UI Elements
@@ -184,6 +199,9 @@ sign_in_error:
   TOKEN_REQUEST_FAILED: Het aanvragen van een toegangstoken is mislukt. Probeer het later opnieuw.
   TOKEN_REFRESH_FAILED: Het vernieuwen van het toegangstoken is mislukt. Probeer het later opnieuw.
   MALFORMED_RESPONSE: De server heeft ongeldige gegevens teruggestuurd. Probeer het later opnieuw.
+  # Errors the Git host reports when it sends the user back from its authorization page. {$reason} is the untranslated reason it gave, e.g. “The requested scope is invalid, unknown, or malformed.” or an error code like invalid_scope
+  AUTH_REQUEST_DENIED: 'Het inloggen is geannuleerd, of de Git-host heeft het geweigerd: {$reason}'
+  AUTH_REQUEST_FAILED: 'De Git-host kon het inloggen niet autoriseren: {$reason}'
 
 # Backend and repository validation errors
 # Shown when the configured backend or repository is invalid or inaccessible
@@ -244,7 +262,7 @@ sign_in_with_mobile_instruction: Scan de onderstaande QR-code met je telefoon of
 # Confirmation dialog shown when the CMS is opened with a sign-in link from the mobile sign-in
 # QR code. {$account} is the account name, {$service} is the Git service name, e.g. GitHub
 sign_in_with_link: Inloggen met link
-sign_in_with_link_confirmation: Met deze link log je in als {$account} op {$service} en worden de instellingen gekopieerd van het apparaat waarop de link is aangemaakt. Ga alleen verder als je de link zelf hebt aangemaakt.
+sign_in_with_link_confirmation: Met deze link log je in als {$account} op {$service} en worden de instellingen gekopieerd van het apparaat waarop de link is aangemaakt. De API keys en instellingen die op dit apparaat zijn opgeslagen, worden vervangen door die in de link. Ga alleen verder als je de link zelf hebt aangemaakt.
 
 # Sign-in with Sveltia CMS Additions, which manages its own user accounts instead of the Git
 # service’s. Don’t localize “Sveltia CMS Additions”
@@ -299,11 +317,21 @@ additions:
     password: Wachtwoord
     # {$service} is the Git host, e.g. GitHub
     provider_only_no_password: Je account logt alleen in met {$service}, dus er is geen wachtwoord om te wijzigen. Een beheerder kan je er een geven door je wachtwoord opnieuw in te stellen.
+  # Shown on the sign-in page to an admin while GitLab rejects the stored token
+  repair:
+    title: Nieuwe GitLab-tokens nodig
+    description: GitLab accepteert het token waarmee deze site verbinding maakt niet meer, dus de inhoud kan niet worden geladen. Voer nieuwe tokens in om verder te gaan. Laat de OAuth-velden leeg om de huidige applicatie te behouden.
+    try_again: Opnieuw proberen in te loggen
   setup:
     use_admin_secret: Beheerdersgeheim gebruiken
     title: Sveltia CMS Additions instellen
     secret_description: Voer het beheerdersgeheim in dat is ingesteld in de instellingen van je Sveltia CMS Additions-service. Het wordt alleen in dit tabblad bewaard zolang je de installatie uitvoert.
     admin_secret: Beheerdersgeheim
+    admin_secret_weak_warning: Het beheerdersgeheim dat is ingesteld in de instellingen van je Sveltia CMS Additions-service ziet er niet willekeurig uit. Het werkt nog wel, maar vervang het door de uitvoer van `openssl rand -base64 32`, ontgrendel hier de opgeslagen instellingen met het vorige geheim en roteer daarna de datasleutel.
+    generate_secret: Geheim genereren
+    generated_secret: Gegenereerd geheim
+    copy_secret: Geheim kopiëren
+    generate_secret_description: Kopieer het, stel het in als `ADMIN_SECRET` op je Sveltia CMS Additions-service, bijvoorbeeld als secret in het Cloudflare-dashboard, deploy opnieuw als je platform dat vereist en voer het dan hier in. Het wordt nergens opgeslagen, dus bewaar een kopie in een wachtwoordbeheerder.
     continue: Doorgaan
     back: Terug naar inloggen
     admin_title: Beheerdersaccount
@@ -373,7 +401,13 @@ additions:
     previous_secret: Vorig beheerdersgeheim
     unlock: Ontgrendelen
     rekey: Opnieuw beginnen
-    rekey_confirmation: Als je opnieuw begint, worden de gegevens van de GitHub App en de andere opgeslagen geheimen verwijderd en wordt iedereen uitgelogd. Wachtwoorden blijven behouden. Doorgaan?
+    rekey_confirmation: Als je opnieuw begint, worden de gegevens van de GitHub App en de andere opgeslagen geheimen verwijderd, wordt iedereen uitgelogd en wordt ieders account op de Git-host ontkoppeld. Een beheerder moet elke gebruiker opnieuw koppelen. Aanmeldingen via de aanmeldregels zijn onderbroken totdat een beheerder ze weer inschakelt. Wachtwoorden blijven behouden. Doorgaan?
+    data_key_title: Datasleutel
+    data_key_description: De datasleutel versleutelt de geheimen die de service opslaat. Bij het wijzigen van het beheerdersgeheim blijft de datasleutel hetzelfde. Als het geheim mogelijk is uitgelekt, wijzig je het dus en roteer je hier daarna de datasleutel.
+    rotate_data_key: Datasleutel roteren
+    rotate_data_key_confirmation: Hiermee worden alle opgeslagen geheimen versleuteld met een nieuwe datasleutel en wordt iedereen uitgelogd, ook jij. Verbindingen, provideraccounts en wachtwoorden blijven behouden. Doorgaan?
+    data_key_rotated: De datasleutel is geroteerd en iedereen is uitgelogd. Alles wat mogelijk al is gelezen, blijft blootgesteld, dus vervang ook de opgeslagen keys en tokens bij je Git-host en andere diensten.
+    try_again: Opnieuw proberen
     result:
       ok: GitHub is verbonden. Je kunt nu inloggen.
       github_app_not_created: De GitHub App is niet aangemaakt. Gebruik het beheerdersgeheim om het opnieuw te proberen.
@@ -544,6 +578,13 @@ additions:
       # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
       # Git host, e.g. GitLab
       rule_members_hidden: Niemand kan zich met deze regel aanmelden, omdat Sveltia CMS Additions niet kan zien wie er op {$service} lid van is.
+      # Shown in the sign-up rules while they’re paused, e.g. after Start Over. {$service} is the
+      # Git host, e.g. GitHub
+      rules_paused_notice: Aanmeldingen via deze regels zijn onderbroken. Als je Opnieuw beginnen hebt gebruikt, is ieders {$service}-account ontkoppeld. Koppel eerst de accounts van je bestaande gebruikers opnieuw en schakel daarna de aanmeldingen weer in. Anders krijgen ze nieuwe accounts, ook als hun oude accounts waren uitgeschakeld.
+      # Label of the switch that pauses or resumes sign-ups through the rules
+      rules_enabled: Mensen toestaan zich via deze regels aan te melden
+      resume_rules: Aanmeldingen weer inschakelen
+      rules_resumed: Aanmeldingen zijn weer ingeschakeld.
       save: Inloginstellingen opslaan
       saved: De inloginstellingen zijn opgeslagen.
     domains_tab: Domeinen
@@ -592,6 +633,8 @@ additions:
       oauth_on: Ingesteld
       oauth_off: Niet ingesteld
       repository_tokens: De tokens die de service uitgeeft, zijn beperkt tot de repository.
+      # Shown for a Forgejo instance where the limit of tokens couldn’t be checked
+      repository_tokens_unverified: Sveltia CMS Additions kon niet bevestigen dat de tokens die het uitgeeft, beperkt zijn tot deze repository. Vervang de verbinding hieronder om het opnieuw te controleren. Als deze melding nog steeds verschijnt, upgrade dan naar Forgejo 15 of hoger en geef de botaccounts tot die tijd alleen toegang tot deze repository.
       # {$service} is the Git host, e.g. Gitea
       all_repositories: '{$service} kan een token niet beperken tot één repository, dus geef de botaccounts alleen toegang tot deze repository.'
       statuses:
@@ -639,6 +682,7 @@ additions:
     wrong_admin_secret: Het beheerdersgeheim is onjuist.
     admin_secret_missing: Het beheerdersgeheim is niet ingesteld in de instellingen van de Sveltia CMS Additions-service.
     admin_secret_too_short: Het beheerdersgeheim dat is ingesteld in de instellingen van de Sveltia CMS Additions-service is te kort. Gebruik minstens 32 willekeurige tekens.
+    admin_secret_weak: Het beheerdersgeheim dat is ingesteld in de instellingen van de Sveltia CMS Additions-service ziet er niet willekeurig uit. Vervang het door de uitvoer van `openssl rand -base64 32`.
     wrong_previous_secret: Het vorige beheerdersgeheim is onjuist.
     not_an_admin: Deze gebruiker is geen beheerder. Kies een andere gebruikersnaam.
     invalid_username: Een gebruikersnaam bestaat uit 3 tot 30 kleine letters, cijfers, punten, koppeltekens of underscores.
@@ -657,6 +701,8 @@ additions:
     invalid_credentials_input: 'De toegangsgegevens konden niet worden opgeslagen: {$detail}'
     user_disabled: Dit account is uitgeschakeld. Vraag je beheerder om hulp.
     too_many_attempts: Te veel pogingen. Probeer het later opnieuw.
+    too_many_comments: Dit item of deze site heeft te veel opmerkingen, dus er kunnen er geen meer worden toegevoegd.
+    body_too_large: Het verzoek was te groot.
     wrong_password: Het huidige wachtwoord is onjuist.
     same_password: Kies een nieuw wachtwoord dat verschilt van het huidige.
     invalid_github_login: Dit is geen geldige GitHub-gebruikersnaam.
@@ -684,6 +730,7 @@ additions:
     rule_group_not_connected: Sveltia CMS Additions kan niet zien wie er op {$provider} tot de groep van een aanmeldregel behoort.
     provider_not_set_up: Sveltia CMS Additions is nog niet verbonden met {$provider}. Vraag je beheerder om de installatie te voltooien.
     provider_sign_in_unavailable: Voor inloggen met {$provider} is een OAuth-applicatie nodig. Voeg er eerst een toe aan de verbinding in de sectie Git-host.
+    provider_access_required: Je {$provider}-account heeft geen schrijftoegang tot de repository, dus je kunt geen publicatie inplannen.
     invalid_url: Er is geen Gitea- of Forgejo-instantie op deze URL. Zorg dat deze begint met `https://`.
     invalid_repository: De repository moet de indeling `owner/name` hebben.
     invalid_bot_credentials: De Git-host accepteert de gebruikersnaam en het wachtwoord van een botaccount niet. Een botaccount kan geen tweefactorauthenticatie gebruiken.
@@ -702,6 +749,7 @@ additions:
     project_not_found: Een token kan het project niet zien. Controleer het pad ervan en de rol van het token in het project.
     same_token: De redacteur en de lezer hebben elk een eigen token nodig, van verschillende gebruikers.
     data_key_locked: Sveltia CMS Additions kan niet worden gebruikt totdat een beheerder klaar is met het wijzigen van het beheerdersgeheim.
+    data_key_changed: De datasleutel of de opgeslagen geheimen zijn tijdens dit verzoek gewijzigd, dus het is niet voltooid. Probeer het opnieuw.
     not_configured: Sveltia CMS Additions is niet correct geconfigureerd. Vraag je beheerder om hulp.
     origin_not_allowed: Deze site mag Sveltia CMS Additions niet gebruiken. Vraag je beheerder om de site toe te voegen aan de toegestane domeinen.
     provider_mismatch: Sveltia CMS Additions is verbonden met een andere Git-host dan deze site gebruikt. Vraag je beheerder om de configuratie te controleren.
@@ -724,6 +772,8 @@ additions:
     invalid_email_provider: Deze e-mailprovider wordt niet ondersteund.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: Je wachtwoord is opnieuw ingesteld. Log in met je gebruikersnaam en het tijdelijke wachtwoord dat je beheerder je heeft gegeven en kies daarna een nieuw wachtwoord.
+    # Shown to whoever can’t sign in as the Git host rejects the site’s stored token
+    git_token_rejected: GitLab accepteert het token waarmee deze site verbinding maakt niet meer. Vraag een beheerder om in te loggen en nieuwe tokens in te voeren.
     # {$url} is the URL of the service
     incompatible: Deze versie van Sveltia CMS werkt niet met de Sveltia CMS Additions-service op {$url}.
     unreachable: Sveltia CMS Additions kon niet worden bereikt. Probeer het later opnieuw.
@@ -826,10 +876,18 @@ install_as_app: Installeren als app
 contents: Inhoud
 assets: Media
 editorial_workflow: Redactionele workflow
+# Label and tooltip of the Editorial Workflow button in the page switcher when it has a badge with
+# the number of items in review. {$count} is that number
+editorial_workflow_in_review_count: Redactionele workflow ({$count :integer} in review)
+# Same, but used when the workflow has no In Review stage, so the items in the Ready stage are
+# counted instead. {$count} is that number
+editorial_workflow_ready_count: Redactionele workflow ({$count :integer} klaar)
 # Name of the Editorial Workflow page when all the content uses Preview Workflow, which has no
 # review stages, so the page only lists the drafts
 drafts: Concepten
 cms_config: CMS-configuratie
+# Administration section listing the singletons with the `admin` option
+site_settings: Site-instellingen
 # Mobile menu page title (shown only on small screens)
 menu: Menu
 # Mobile menu page section heading listing the custom pages registered by the site
@@ -897,7 +955,11 @@ publishing_changes_failed: De wijzigingen konden niet worden gepubliceerd. Probe
 
 # Notifications: button aria-labels and section headings
 show_notifications: Meldingen tonen
+# Same, but used when there are some. {$count} is the number of notifications
+show_notifications_count: Meldingen tonen ({$count :integer})
 notifications: Meldingen
+# Shown in the notifications menu when it’s empty
+no_notifications: Je hebt geen meldingen.
 
 # Account menu: button aria-labels and section headings
 show_account_menu: Accountmenu tonen
@@ -908,10 +970,26 @@ account: Account
 live_site: Live site
 git_repository: Git-repository
 settings: Instellingen
+settings_load_failed: De instellingen konden niet worden geladen. Probeer het later opnieuw.
 
 # Page for the people who look after the CMS, apart from the personal settings: user management
 # and the CMS configuration
 administration: Beheer
+
+# Branch menu: button label and tooltip, and the states of its list
+switch_branch: Branch wisselen
+# Branch menu: current branch fallback label and menu name
+branch_menu: Branch
+loading_branches: Bezig met laden van branches…
+no_branches: Geen branches gevonden.
+# Toast notification shown when the branch requested with the `branch` URL parameter isn’t available
+# {$branch} is the branch name
+branch_not_available: De branch “{$branch}” is niet beschikbaar, dus wordt in plaats daarvan de standaardbranch gebruikt.
+# Button on the sign-in error page that opens the CMS on the default branch when the branch requested with the `branch` URL parameter can’t be loaded
+back_to_default_branch: Terug naar de standaardbranch
+# Infobar shown on a small screen while the CMS works on a branch other than the configured one
+# {$branch} is the branch name
+other_branch_notice: Je werkt op de branch “{$branch}”.
 
 # Help menu: button aria-labels and section headings
 show_help_menu: Helpmenu tonen
@@ -981,6 +1059,7 @@ asset_location:
   repository: Jouw site
   external: Externe locaties
   stock_photos: Stockfoto’s
+  stock_videos: Stockvideo’s
   # Ways to create an image, such as a QR code
   new_image: Nieuwe afbeelding
 
@@ -1042,6 +1121,47 @@ file_not_found: Bestand niet gevonden.
 # {$selected} is the selected item count and {$total} is the total item count
 x_of_x_selected: '{$selected} van {$total} geselecteerd'
 
+# Pagination of the entry list, shown below it
+# Accessible name of the pagination controls
+pagination: Paginering
+previous_page: Vorige pagina
+next_page: Volgende pagina
+# Accessible name of the menu to pick a page
+page: Pagina
+# {$page} is a page number, as listed in the menu
+page_x: Pagina {$page :integer}
+# Accessible name of the menu to pick the number of items on a page
+items_per_page: Items per pagina
+# {$count} is the number of items on a page, as listed in the menu
+x_per_page: '{$count :integer} per pagina'
+# Position of the items on the current page, e.g. “26–50 of 340”. {$first} and {$last} are the
+# positions of the first and last items, and {$total} is the total number of items
+page_range: '{$first :integer}–{$last :integer} van {$total :integer}'
+# Announced to screen readers when the page changes. {$page} is the page number and {$count} is the
+# number of pages
+page_x_of_y: Pagina {$page :integer} van {$count :integer}
+# Banner shown above the entry list when every entry on the current page is selected, like Gmail’s.
+# {$count} is the number of entries on the page
+all_x_entries_on_page_selected: |
+  .input {$count :integer}
+  .match $count
+    one {{ {$count} item op deze pagina is geselecteerd. }}
+    *   {{ Alle {$count} items op deze pagina zijn geselecteerd. }}
+# Button in the banner that selects the entries on the other pages too. {$count} is the total number
+# of entries
+select_all_x_entries: |
+  .input {$count :integer}
+  .match $count
+    one {{ Alle {$count} item selecteren }}
+    *   {{ Alle {$count} items selecteren }}
+# Banner shown once every entry on every page is selected. {$count} is the total number of entries
+all_x_entries_selected: |
+  .input {$count :integer}
+  .match $count
+    one {{ {$count} item is geselecteerd. }}
+    *   {{ Alle {$count} items zijn geselecteerd. }}
+clear_selection: Selectie wissen
+
 # View switcher: toggle between list and grid views
 switch_view: Weergave wisselen
 table_view: Tabelweergave
@@ -1099,6 +1219,18 @@ descending_number: '{$label}, groot naar klein'
 # Filter menu: button labels and options
 filter: Filteren
 filtering_options: Filteropties
+# Value filter in the Filter menu: its label followed by the number of picked values, e.g.
+# “Category (2)”. {$label} is the filter label and {$count} is the number of picked values
+filter_label_with_count: '{$label} ({$count :integer})'
+# Filter menu item opening a dialog to pick from a long list of values: the filter label, followed
+# by the number of picked values if any. {$label} is the filter label and {$count} is the number of
+# picked values
+filter_label_dialog: '{$label}…'
+filter_label_with_count_dialog: '{$label} ({$count :integer})…'
+# Accessible name of the search box in the dialog listing the values of a filter
+search_values: Waarden zoeken
+# Filter menu item that turns every filter off
+clear_filters: Filters wissen
 
 # Group menu: button labels and options
 group: Groeperen
@@ -1199,6 +1331,20 @@ back_to_parent_folder: Terug naar de bovenliggende map
 
 # Search page: headings and aria-labels
 search_results: Zoekresultaten
+# Accessible name of the dropdown that limits a search to a collection or an asset folder
+search_in: Zoeken in
+# Dropdown option to search every collection
+all_contents: Alle inhoud
+# Heading of the search results outside the collection the search has started from
+other_collections: Andere collecties
+# Heading of the search results outside the asset folder the search has started from
+other_folders: Andere mappen
+# Buttons shown when nothing matches in the collection or folder being searched
+search_all_contents: Alle inhoud doorzoeken
+search_all_assets: Alle media doorzoeken
+# Added to the screen reader announcement when a search is limited
+# {$target} is the name of a collection or an asset folder
+searching_in_x: Bezig met zoeken in {$target}.
 # {$terms} is the current search query text
 search_results_for_x: Zoekresultaten voor “{$terms}”
 
@@ -1387,6 +1533,15 @@ copy_options: Kopieeropties
 edit_asset: Mediabestand bewerken
 # {$name} is the selected asset name
 edit_x: '{$name} bewerken'
+# {$name} is the description of a stock video, which can be played in the Select Video dialog
+play_x: '{$name} afspelen'
+stop_x: '{$name} stoppen'
+
+# Shown when the Asset Library’s dialogs, e.g. to select or upload assets, can’t be loaded
+asset_tools_load_failed: De mediatools konden niet worden geladen. Probeer het opnieuw.
+
+# Shown when the image editor or a panel to create an image can’t be loaded
+image_tools_load_failed: De afbeeldingstools konden niet worden geladen. Probeer het opnieuw.
 
 # Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
 # the Select Image dialog. The dialog title is the “edit_x” string above
@@ -1499,8 +1654,10 @@ replace_x: '{$name} vervangen'
 # File/Image field: labels of the Replace and Remove buttons
 replace_file: Bestand vervangen
 replace_image: Afbeelding vervangen
+replace_video: Video vervangen
 remove_file: Bestand verwijderen
 remove_image: Afbeelding verwijderen
+remove_video: Video verwijderen
 
 # File selection prompts: drop zones and file pickers
 # Browse prompt shown when drag-and-drop is unavailable on desktop and pointer devices
@@ -1828,6 +1985,47 @@ no_entries_created: Deze collectie bevat nog geen items.
 create_new_entry: Nieuw item aanmaken
 # “Entry” option label in the create button menu
 entry: Item
+# Option in the create button menu to start an entry without a template
+blank_entry: Leeg item
+
+# Entry templates: menu item in the editor’s overflow menu to save the open entry as a template
+save_as_template: Opslaan als sjabloon…
+# Title of the dialog saving an entry as a template
+save_entry_as_template: Opslaan als sjabloon
+# Accessible name of the text field for the name of a template
+template_name: Sjabloonnaam
+# Description above the text field for the name of a template
+enter_template_name: Voer een naam voor de sjabloon in.
+# Note shown when a template with the entered name exists
+template_replace_note: Er bestaat al een sjabloon met deze naam. Deze wordt vervangen.
+# Note shown when some files or related entries of the entry can’t be part of the template
+template_assets_note: Bestanden die niet zijn opgeslagen of die alleen bij dit item horen, en verwijzingen naar items die niet zijn opgeslagen, worden niet meegenomen.
+# Toast shown after an entry has been saved as a template
+template_saved: Sjabloon opgeslagen.
+# Error shown when a template couldn’t be saved
+saving_template_failed: De sjabloon kon niet worden opgeslagen. Probeer het opnieuw.
+# Option in the create button menu to rename or delete templates
+manage_templates: Sjablonen beheren…
+# Title of the dialog listing templates, and the accessible name of the list
+manage_templates_title: Sjablonen beheren
+# Text shown in the dialog listing templates when there are none
+no_templates: Er zijn geen sjablonen.
+# Validation errors for the name of a template
+template_name_error:
+  empty: Voer een naam in.
+  duplicate: Een andere sjabloon heeft deze naam al.
+# Error shown when a template couldn’t be renamed
+renaming_template_failed: De sjabloon kon niet worden hernoemd. Probeer het opnieuw.
+# Title of the dialog confirming the deletion of a template
+delete_template: Sjabloon verwijderen
+# Accessible name of the button deleting a template; {$name} is the template name
+delete_template_x: '{$name} verwijderen'
+# {$name} is the template name
+confirm_deleting_template: Weet je zeker dat je de sjabloon “{$name}” wilt verwijderen?
+# Added to `confirm_deleting_template` for the collection’s default template
+confirm_deleting_default_template: Dit is de standaardsjabloon, dus nieuwe items beginnen leeg.
+# Error shown when a template couldn’t be deleted
+deleting_template_failed: De sjabloon kon niet worden verwijderd. Probeer het opnieuw.
 
 # Special entry types
 # Fallback label for collection index files when no custom label is configured
@@ -1886,6 +2084,47 @@ assets_saved_and_published: |
   .match $count
     one {{ Mediabestand opgeslagen en gepubliceerd. }}
     *   {{ {$count} mediabestanden opgeslagen en gepubliceerd. }}
+assets_submitted_for_review: |
+  .input {$count :integer}
+  .match $count
+    one {{ Mediabestand ingediend ter review. }}
+    *   {{ {$count} mediabestanden ingediend ter review. }}
+assets_replacement_needs_direct_changes: Deze vervanging wijzigt ook items, die nog niet vanuit de mediabibliotheek kunnen worden gereviewd. Stel `direct_asset_changes` in om het mediabestand te vervangen.
+assets_replacement_spans_reviews: De bestanden kunnen niet samen worden vervangen, omdat ze in verschillende pull requests op review wachten. Publiceer of verwerp ze eerst.
+asset_awaiting_review: Wacht op review
+asset_awaiting_review_note: Dit bestand is opgeslagen ter review en staat pas op je site zodra het is gepubliceerd.
+assets_publish_failed: Het bestand kon niet worden gepubliceerd. Probeer het opnieuw.
+assets_discard_failed: Het bestand kon niet worden verworpen. Probeer het opnieuw.
+assets_publish_refused_changed: De bestanden zijn gewijzigd sinds je ze hebt geopend. Laad de pagina opnieuw om de nieuwste versie te controleren voordat je publiceert.
+assets_publish_refused_other: Deze bestanden kunnen hier niet worden gepubliceerd, omdat ze gepaard gaan met andere wijzigingen die het CMS je niet kan tonen. Vraag een ontwikkelaar om ze te controleren.
+asset_request_title: |
+  .input {$count :integer}
+  .match $count
+    one {{ Gewijzigd bestand }}
+    *   {{ {$count} gewijzigde bestanden }}
+asset_discard_confirm_title: Wijzigingen verwerpen
+asset_discard_confirm_uploads: De geüploade bestanden worden verwijderd. Dit kan niet ongedaan worden gemaakt.
+asset_discard_confirm_other: De openstaande wijzigingen worden verworpen. De bestanden blijven zoals ze zijn.
+asset_publish_confirm_title: Wijzigingen publiceren
+asset_publish_confirm_upload: De geüploade bestanden worden op je site gepubliceerd.
+asset_publish_confirm_delete: De verwijderde bestanden worden van je site verwijderd.
+asset_publish_confirm_metadata: De wijzigingen in de metadata worden gepubliceerd.
+assets_pending_change: Het bestand heeft wijzigingen die op review wachten. Publiceer of verwerp ze eerst.
+asset_request_not_allowed: Dit kan nu niet met de pull request worden gedaan. De fase ervan of je rechten zijn mogelijk gewijzigd.
+asset_request_move_next: Verplaatsen naar {$stage}
+asset_request_working: Bezig met bijwerken van de bestanden…
+asset_request_published: De bestanden zijn gepubliceerd.
+asset_request_discarded: De bestanden zijn verworpen.
+asset_awaiting_stage_note: Verplaats het op de pagina Redactionele workflow naar {$stage} voordat je publiceert.
+asset_awaiting_review_delete_note: De verwijdering van dit bestand is opgeslagen ter review. Het bestand blijft op je site staan totdat de verwijdering is gepubliceerd.
+asset_awaiting_review_metadata_note: De wijzigingen in de metadata van dit bestand zijn opgeslagen ter review en staan pas op je site zodra ze zijn gepubliceerd.
+asset_request_file_deleted: '{$path} (verwijderd)'
+asset_request_file_metadata: Metadata van {$path}
+asset_request_metadata_unavailable: De inhoud is niet beschikbaar. Review de pull request op de Git-service.
+# Warning in the dialog confirming that files are published, listing the ones that may be unsafe
+publish_active_files: 'Deze bestanden zijn geen gewone media of documenten en kunnen scripts op je site uitvoeren of de manier waarop de site wordt gebouwd wijzigen. Publiceer alleen als je ze vertrouwt:'
+assets_deletion_needs_direct_changes: Het verwijderen van dit mediabestand wijzigt ook items, die nog niet vanuit de mediabibliotheek kunnen worden gereviewd. Stel `direct_asset_changes` in om het mediabestand te verwijderen.
+assets_deletion_now_used: Items gebruiken nu de te verwijderen bestanden, dus de verwijdering kan niet worden gepubliceerd. Werk de items bij of verwerp de verwijdering.
 asset_urls_copied: |
   .input {$count :integer}
   .match $count
@@ -2010,6 +2249,34 @@ editor_options: Editoropties
 # Preview controls
 show_second_pane: Tweede deelvenster tonen
 show_preview: Voorbeeld tonen
+preview_file: Voorbeeld van {$name}
+# Responsive design mode of the preview pane, which shows the preview at the size of a device.
+# Label of the button that turns the mode on and off
+responsive_design_mode: Responsieve ontwerpmodus
+# Accessible label of the bar of controls above the preview
+preview_size_controls: Instellingen voor voorbeeldgrootte
+# Accessible label of the menu of viewport sizes
+preview_size: Voorbeeldgrootte
+# Names of the built-in viewport sizes
+preview_size_mobile: Mobiel
+preview_size_tablet: Tablet
+preview_size_desktop: Desktop
+# Choice shown in the size menu when the size isn’t one of those listed
+preview_size_custom: Aangepast
+# Accessible labels of the number inputs for the viewport size in pixels
+preview_width: Viewportbreedte
+preview_height: Viewporthoogte
+# Placeholder of the height input when the preview fills the pane’s height
+preview_height_auto: Auto
+# Button that swaps the width and height of the viewport
+rotate_preview: Draaien
+# Accessible label of the zoom menu
+preview_zoom: Zoomen
+# Zoom option that scales the preview down to fit the pane
+preview_zoom_fit: Passend
+# Accessible labels of the handles dragged to resize the preview
+resize_preview_width: Voorbeeldbreedte aanpassen
+resize_preview_height: Voorbeeldhoogte aanpassen
 
 # Editor settings
 sync_scrolling: Scrollen synchroniseren
@@ -2024,6 +2291,9 @@ locale_content_error_short: (fout)
 field_groups: Veldgroepen
 # Short status indicator appended to field group names
 field_group_error_short: (fout)
+
+# Accessible name of the tabs for the files an entry is made of, shown in the editor
+entry_files: Itembestanden
 
 # Pane labels
 edit: Bewerken
@@ -2042,6 +2312,18 @@ preview_content: Voorbeeld van de inhoud
 
 # Preview iframe labels
 content_preview: Voorbeeld van de inhoud
+
+# Live preview in the preview pane
+live_preview:
+  connecting: Bezig met verbinden met het live voorbeeld…
+  unavailable: Het live voorbeeld is niet beschikbaar, dus wordt het ingebouwde voorbeeld getoond.
+  unavailable_same_origin: Het live voorbeeld is niet beschikbaar, dus wordt het ingebouwde voorbeeld getoond. Een pagina op dezelfde origin als het CMS heeft geen opslag, en de scripts en lettertypen ervan moeten met CORS-headers worden aangeboden. Bekijk de browserconsole.
+  unavailable_redirected: De voorbeeldpagina is doorgestuurd naar de origin van het CMS, dus wordt het ingebouwde voorbeeld getoond. Controleer de optie `site_url`.
+  out_of_date: Het voorbeeld is verouderd.
+  invalid_entry: Het item bevat ongeldige waarden, dus de pagina kan niet worden weergegeven.
+  not_found: De site heeft geen pagina voor dit item.
+  render_failed: De pagina kon niet worden weergegeven.
+  no_url: Het paginaadres kan nog niet worden bepaald. Vul de velden in die het gebruikt.
 
 # Locale content options
 # {$locale} is the localized language name for the content options menu, e.g., English
@@ -2106,12 +2388,43 @@ deploy_preview:
   # control is disabled meanwhile, because the live site holds the published version, or nothing at
   # all when the entry is new
   awaiting: Controleren op voorbeeld
+  # Button label while the provider is building a preview of the changes in a change set. The
+  # button is disabled meanwhile
+  building_label: Voorbeeld wordt gebouwd…
+  # Shown below the button to check again, when the provider reports no preview of the changes in a
+  # change set
+  not_found: Er is nog geen voorbeeld van deze wijzigingen gevonden.
   # Short forms of the states above, used on the compact badge shown on an Editorial Workflow card,
   # where the full sentences don’t fit. A lookup in flight gets no badge, because it’s over in
   # moments
   short:
     building: Bezig met bouwen…
     failed: Build mislukt
+
+# Indicator in the global toolbar that tells editors whether the change they saved is live on the
+# site. The state comes from the CI/CD provider connected to the Git backend. Keep the wording free
+# of CI jargon, as editors are often non-technical.
+site_status:
+  # Name of the popup opened from the indicator, read by screen readers
+  label: Sitestatus
+  # Button label in the toolbar while the site is being updated with the saved change
+  building: Bezig met bouwen…
+  # Button label once the saved change is live, shown for a few seconds
+  updated: Site bijgewerkt
+  # Button label when the site couldn’t be updated with the saved change
+  failed: Build mislukt
+  # Explanation in the popup while the site is being updated. The changes may be someone else’s, as
+  # the indicator also appears when a build is already running at sign-in
+  building_description: De site wordt bijgewerkt met de nieuwste wijzigingen. Dit kan enkele minuten duren.
+  # Explanation in the popup once the change is live
+  updated_description: De nieuwste wijzigingen staan nu live op de site.
+  # Explanation in the popup when the site couldn’t be updated. The failure may lie in the site’s own
+  # code rather than the change, so the editor is told not to assume it’s theirs, and who to ask
+  failed_description: De nieuwste wijzigingen zijn opgeslagen, maar staan nog niet live omdat de site niet kon worden bijgewerkt. Dit wordt niet per se door jouw wijzigingen veroorzaakt. Neem contact op met de beheerder van je site als het probleem aanhoudt.
+  # Button in the popup to ask the CI/CD provider again after a failure
+  check_again: Opnieuw controleren
+  # Button in the popup to hide the indicator after a failure
+  dismiss: Sluiten
 
 # Content copying from other locales
 copy_from: Kopiëren uit…
@@ -2138,6 +2451,11 @@ revert_changes: Wijzigingen terugdraaien
 revert_all_changes: Alle wijzigingen terugdraaien
 restore_default: Standaardwaarde herstellen
 clear_all: Alles wissen
+unset: Wissen
+set_value: Waarde instellen
+not_set: Niet ingesteld
+# Button showing a menu of the optional fields that can be added to an entry, object or list item
+add_field: Veld toevoegen
 confirm_reverting_changes: Weet je zeker dat je alle wijzigingen aan dit item wilt terugdraaien?
 # {$locale} is a locale name, e.g. French
 confirm_reverting_changes_x_locale: Weet je zeker dat je alle wijzigingen aan de inhoud in het {$locale} wilt terugdraaien?
@@ -2301,6 +2619,10 @@ entry_sidebar:
     generated_on_save: De slug wordt bij het opslaan gegenereerd uit de inhoud van het item. Eventuele datums en tijden erin zijn die van het moment van opslaan.
     unavailable: Dit item heeft geen slug.
 
+  # Review panel: shows the reviews and comments on an unpublished entry
+  review:
+    title: Review
+
   # History panel: shows entry commit history
   history:
     title: Geschiedenis
@@ -2322,6 +2644,10 @@ entry_sidebar:
     # Summary of the unsaved changes, shown as the newest revision
     unsaved: Niet-opgeslagen wijzigingen
     unsaved_description: Je bewerkingen die nog niet zijn opgeslagen
+    # Summary of the saved draft of an entry that hasn’t been published, shown as the newest revision
+    unpublished_changes: Niet-gepubliceerde wijzigingen
+    # Label of a revision saved to a draft that hasn’t been published yet
+    unpublished: Niet gepubliceerd
     restore: Deze revisie herstellen
     restore_from: Revisie “Van” herstellen
     show_unchanged: Ongewijzigde velden tonen
@@ -2532,6 +2858,9 @@ dimensions: Afmetingen
 duration: Duur
 # Short heading for a list of entries using the selected asset
 used_in: Gebruikt in
+# An entry template using the selected asset, shown in the “Used in” list. {$collection} is the
+# collection name and {$template} is the template name
+used_in_entry_template: '{$collection} › {$template} (sjabloon)'
 created_date: Aanmaakdatum
 location: Locatie
 
@@ -2714,11 +3043,13 @@ assets_dialog:
   title:
     file: Bestand selecteren
     image: Afbeelding selecteren
+    video: Video selecteren
     folder: Map selecteren
 
   # Search input labels
   search_for_file: Zoeken naar bestanden
   search_for_image: Zoeken naar afbeeldingen
+  search_for_video: Zoeken naar video’s
 
   # Locations panel aria-label
   locations: Locaties
@@ -2751,15 +3082,52 @@ assets_dialog:
     invalid_key: Je API key is ongeldig of verlopen. Controleer deze en probeer het opnieuw.
     search_fetch_failed: Er is een fout opgetreden bij het zoeken naar mediabestanden. Probeer het later opnieuw.
     image_fetch_failed: Er is een fout opgetreden bij het downloaden van het geselecteerde mediabestand. Probeer het later opnieuw.
+    video_fetch_failed: Er is een fout opgetreden bij het downloaden van de geselecteerde video. Probeer het later opnieuw.
+    video_too_large: Geen enkele versie van deze video past binnen de maximale bestandsgrootte van {$size}.
+    video_play_failed: De video kon niet worden afgespeeld. Je kunt deze nog steeds selecteren.
+
+  # YouTube panel of a Video field. Don’t localize “YouTube”
+  youtube:
+    enter_link: 'Plak een YouTube-link of video-ID:'
+    # Status of the pasted value
+    checking: Bezig met controleren van de video…
+    invalid: Dit is geen link of ID van een YouTube-video.
+    ready: De video is geselecteerd.
+    unverified: De video kon niet worden gecontroleerd, waarschijnlijk door een netwerkprobleem. Je kunt deze nog steeds invoegen.
+    unavailable: Deze video bestaat niet, is privé of kan niet worden ingesloten.
+    # YouTube search, with the user’s own YouTube Data API key
+    search_heading: Zoeken op YouTube
+    search_query: Zoektermen
+    search: Zoeken
+    no_api_key: Voer je API key voor de YouTube Data API in om naar video’s te zoeken.
+    get_api_key: Een API key aanvragen
+    results: Resultaten van YouTube
+    no_results: Geen video’s gevonden.
+    load_more: Meer laden
+    terms: Servicevoorwaarden van YouTube
+    privacy: Privacybeleid van Google
+    error_invalid_key: YouTube heeft de API key geweigerd. Controleer of deze juist is en of de beperkingen ervan deze site toestaan.
+    error_quota: Het dagelijkse zoekquotum van de API key is opgebruikt. Probeer het morgen opnieuw of plak in plaats daarvan een link.
+    error_not_enabled: De YouTube Data API is niet ingeschakeld voor het project van de API key.
+    error_network: YouTube kon niet worden bereikt. Controleer je verbinding en probeer het opnieuw.
+    error_failed: Het zoeken is mislukt. Probeer het later opnieuw.
 
   # Stock photo panels
   available_images: Beschikbare afbeeldingen
+  available_videos: Beschikbare video’s
   available_files: Beschikbare bestanden
+
+  # Stock videos
+  downloading_video: Bezig met downloaden van de video…
+  video: Video
+  # {$duration} is the length of a video, like 0:24
+  video_duration: Video, {$duration}
 
   # URL entry option
   enter_url: URL invoeren
   enter_file_url: 'Voer de URL van het bestand in:'
   enter_image_url: 'Voer de URL van de afbeelding in:'
+  enter_video_url: 'Voer de URL van de video in:'
   # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
   retrieve_url: Indien mogelijk ophalen
   retrieving_url: Bezig met ophalen…
@@ -2767,6 +3135,7 @@ assets_dialog:
     network: Het bestand kon niet worden opgehaald, waarschijnlijk omdat de server ervan dat niet toestaat. Je kunt de URL nog steeds ongewijzigd invoegen, of het bestand downloaden en uploaden.
     http: De server heeft een fout teruggegeven. Controleer de URL en probeer het opnieuw, of voeg de URL ongewijzigd in.
     image_type: De URL verwijst niet naar een afbeelding.
+    video_type: De URL verwijst niet naar een video.
     file_type: De URL verwijst naar een webpagina, niet naar een bestand.
     size: Het bestand overschrijdt de maximale grootte.
     timeout: De server deed er te lang over om te reageren. Probeer het later opnieuw of voeg de URL ongewijzigd in.
@@ -2786,6 +3155,7 @@ assets_dialog:
   # Photo credit dialog (stock photos)
   photo_credit:
     title: Fotocredits
+    video_title: Videocredits
     description: 'Gebruik indien mogelijk de volgende creditvermelding:'
     # {$field} is the label of the Markdown field the credit is added to
     insert_to_field: Invoegen in {$field}
@@ -2833,6 +3203,13 @@ editor_components:
   title: Titel
   link: Link
   caption: Bijschrift
+  # Divider marking where the excerpt of an entry ends, written as `<!--more-->`
+  more: Lees-meer-tag
+
+# DateTime field: labels of the properties saved with the `fields` option
+date_time_properties:
+  datetime: Datum en tijd
+  timezone: Tijdzone
 
 # Image field: labels of the properties saved along with the image
 image_properties:
@@ -2844,6 +3221,8 @@ image_properties:
   credit: Creditvermelding
   width: Breedte
   height: Hoogte
+  # Length of a video in whole seconds
+  duration: Duur (seconden)
   # Focal point of an image: the part kept in view when the image is cropped
   focus: Focuspunt
   # When the photo was taken
@@ -2977,9 +3356,10 @@ config:
 
   # Error location prefixes
   error_locator:
-    # {$collection}, {$file}, {$component}, and {$field} are the offending config item names
+    # {$collection}, {$file}, {$folder}, {$component}, and {$field} are the offending config item names
     collection: collectie {$collection}
     file: bestand {$file}
+    folder: map {$folder}
     component: component {$component}
     # Don’t localize `{$field}`
     field: veld `{$field}`
@@ -3047,6 +3427,8 @@ config:
     invalid_sanitize_replacement: De optie `sanitize_replacement` is ingesteld op `{$replacement}`, maar bevat een teken dat niet in een slug kan worden gebruikt, dus het kan geen ander teken vervangen.
     # {$option} is the option name (`site_url` or `display_url`) and {$url} is the configured value
     invalid_url_option: De optie `{$option}` is ingesteld op `{$url}`, maar moet een absolute URL zijn die begint met `https://` of `http://`.
+    # Don’t localize `per_page` and `pagination`
+    invalid_pagination_per_page: De optie `per_page` van `pagination` moet een positief geheel getal zijn, zoals `50`.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: De optie `stages` van `publish_mode` moet beginnen met `draft` en de fasen vermelden in de volgorde `draft`, `pending_review`, `pending_publish`, zonder herhalingen.
     # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
@@ -3107,8 +3489,14 @@ config:
     option_field_not_found: De optie `{$option}` verwijst naar `{$name}`, maar er is geen veld met die naam gedefinieerd.
     # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
     fieldset_not_found: De veldenset “{$name}” is opgenomen, maar niet gedefinieerd in de optie `fieldsets`.
-    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
-    circular_fieldset: 'Een veldenset kan zichzelf niet opnemen, direct of via een andere: {$path}.'
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`; Don’t localize `max_depth`
+    circular_fieldset: 'Een veldenset neemt zichzelf op: {$path}. Om deze tot een bepaalde diepte te herhalen, voeg je de optie `max_depth` toe aan de opname die de lus sluit.'
+    # {$name} is the fieldset name and {$path} is the names of the fieldsets including each other, e.g. `card → card`
+    fieldset_in_own_list: 'De veldenset “{$name}” neemt zichzelf op in dezelfde lijst met velden: {$path}. De veldenset kan alleen binnen een List- of Object-veld worden herhaald.'
+    # {$name} is the fieldset name, and {$min} and {$max} are numbers; Don’t localize `max_depth`
+    invalid_fieldset_max_depth: De optie `max_depth` van de opname van “{$name}” moet een geheel getal tussen {$min} en {$max} zijn.
+    # {$name} is the fieldset name and {$max} is a formatted number; Don’t localize `max_depth`
+    fieldset_too_large: De configuratie heeft meer dan {$max} velden zodra de veldenset “{$name}” wordt herhaald. Verlaag de optie `max_depth` of neem de veldenset op minder plekken op.
     # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
     fieldset_invalid_type: De veldenset “{$fieldset}” kan niet worden opgenomen in de optie `types`, omdat het veld `{$name}` ervan geen Object-veld met de optie `fields` is.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
@@ -3119,6 +3507,8 @@ config:
     invalid_regex: De optie `{$option}` bevat een ongeldige reguliere expressie `{$pattern}`, die wordt genegeerd.
     # {$name} is the group name from the configuration; Don’t localize `reorder`, `group` and `view_groups`
     invalid_reorder_group: De optie `reorder` verwijst naar een weergavegroep met de naam `{$name}`, maar er is geen groep met die naam gedefinieerd in de optie `view_groups`.
+    # {$path} is the folder path from the configuration; Don’t localize `nested.folders`
+    duplicate_nested_folder_path: De optie `nested.folders` vermeldt de map `{$path}` meer dan één keer.
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit` and `fields`
     invalid_bulk_edit_field: De lijst `fields` van de optie `bulk_edit` verwijst naar een veld met de naam `{$name}`, maar er is geen veld op het hoogste niveau met die naam gedefinieerd in de collectie.
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit`, `fields` and `multiple`
@@ -3133,6 +3523,8 @@ config:
     invalid_view_group_field: De optie `view_groups` verwijst naar een veld met de naam `{$name}`, maar er is geen veld met die naam gedefinieerd in de collectie.
     # {$name} is the field name from the configuration; Don’t localize `view_filters`
     invalid_view_filter_field: De optie `view_filters` verwijst naar een veld met de naam `{$name}`, maar er is geen veld met die naam gedefinieerd in de collectie.
+    # {$name} is the field name from the configuration; Don’t localize `view_filters`, `pattern`, `Boolean`, `Relation`, `Select`, `String` and `List`
+    unsupported_view_filter_field: De optie `view_filters` kan de waarden van `{$name}` niet aanbieden om op te filteren. Zonder `pattern` of vergelijkingsoptie wordt alleen een Boolean-, Relation-, Select-, String- of List-veld zonder subvelden ondersteund.
     # {$count} is the 1-based view group index in the configuration array; Don’t localize `name`
     missing_view_group_name: Voor weergavegroep {$count} moet de optie `name` als niet-lege string zijn gedefinieerd.
     # {$name} is the invalid or duplicate view group name
@@ -3140,6 +3532,8 @@ config:
     duplicate_view_group_name: Weergavegroepnamen moeten uniek zijn, maar `{$name}` wordt meer dan één keer gebruikt.
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: Voor weergavefilter {$count} moet de optie `name` als niet-lege string zijn gedefinieerd.
+    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `label` and `pattern`
+    missing_view_filter_label: Weergavefilter {$count} moet de optie `label` hebben wanneer het een optie `pattern` of een vergelijkingsoptie heeft.
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: De weergavefilternaam `{$name}` is ongeldig. Deze mag geen speciale tekens bevatten.
     duplicate_view_filter_name: Weergavefilternamen moeten uniek zijn, maar `{$name}` wordt meer dan één keer gebruikt.
@@ -3147,11 +3541,18 @@ config:
     invalid_view_group_default: De optie `default` van `view_groups` is ingesteld op `{$name}`, maar er is geen weergavegroep met die naam.
     # {$name} is the default view filter name from the configuration; Don’t localize `default` and `view_filters`
     invalid_view_filter_default: De optie `default` van `view_filters` is ingesteld op `{$name}`, maar er is geen weergavefilter met die naam.
+    # {$name} is the default view filter name from the configuration; Don’t localize `default`, `view_filters` and `pattern`
+    unsupported_view_filter_default: De optie `default` van `view_filters` is ingesteld op `{$name}`, maar een weergavefilter zonder `pattern` of vergelijkingsoptie heeft geen waarde om standaard toe te passen.
     # {$count} is the 1-based collection index in the configuration array; Don’t localize `name`
     missing_collection_name: Voor collectie {$count} moet de optie `name` als niet-lege string zijn gedefinieerd.
     # {$name} is the invalid or duplicate collection name
     invalid_collection_name: De collectienaam `{$name}` is ongeldig. Deze mag geen speciale tekens bevatten.
     duplicate_collection_name: Collectienamen moeten uniek zijn, maar `{$name}` wordt meer dan eens gebruikt.
+    # {$count} is the 1-based collection group index; Don’t localize `name`
+    missing_collection_group_name: Voor collectiegroep {$count} moet de optie `name` als niet-lege string zijn gedefinieerd.
+    # {$name} is the invalid or duplicate collection group name
+    invalid_collection_group_name: De collectiegroepnaam `{$name}` is ongeldig. Deze mag geen speciale tekens bevatten.
+    duplicate_collection_group_name: Collectiegroepnamen moeten uniek zijn, maar `{$name}` wordt meer dan eens gebruikt.
     # {$count} is the 1-based file index inside a file collection; Don’t localize `name`
     missing_collection_file_name: Voor collectiebestand {$count} moet de optie `name` als niet-lege string zijn gedefinieerd.
     # {$name} is the invalid or duplicate collection file name
@@ -3161,6 +3562,30 @@ config:
     collection_no_fields: Voor de collectie moet de optie `fields` of `field_groups` met minstens één veld zijn gedefinieerd.
     # Don’t localize `fields` and `field_groups`
     collection_file_no_fields: Voor het collectiebestand moet de optie `fields` of `field_groups` met minstens één veld zijn gedefinieerd.
+    # {$count} is the 1-based companion file index; Don’t localize `name`
+    missing_companion_file_name: Voor begeleidend bestand {$count} moet de optie `name` als niet-lege string zijn gedefinieerd.
+    # {$name} is the invalid or duplicate companion file name
+    invalid_companion_file_name: De naam `{$name}` van het begeleidende bestand is ongeldig. Deze mag geen speciale tekens bevatten.
+    duplicate_companion_file_name: Namen van begeleidende bestanden moeten uniek zijn, maar `{$name}` wordt meer dan eens gebruikt.
+    # Don’t localize `fields` and `field_groups`
+    companion_file_no_fields: Voor het begeleidende bestand moet de optie `fields` of `field_groups` met minstens één veld zijn gedefinieerd.
+    # Don’t localize `path`
+    companion_file_no_path: Voor het begeleidende bestand moet de optie `path` zijn gedefinieerd.
+    # {$path} is the option value; Don’t localize `path`
+    invalid_companion_file_path: Het `path` `{$path}` van het begeleidende bestand is ongeldig. Het moet een pad zijn dat relatief is ten opzichte van de collectiemap, zonder bestandsextensie.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`. The curly brackets
+    # are escaped with backslashes for MessageFormat 2
+    invalid_companion_path_tag: De optie `path` `{$path}` is ongeldig. De tag `\{\{slug\}\}` is de enige sjabloontag die met de optie `companion_files` wordt ondersteund.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`
+    companion_path_slug_required: De optie `path` `{$path}` is ongeldig. Met de optie `companion_files` moet deze de tag `\{\{slug\}\}` bevatten.
+    # {$path} is the option value
+    duplicate_companion_path: Het pad `{$path}` is hetzelfde als dat van een ander bestand van het item.
+    # Don’t localize `i18n`, `locale` and `folder`
+    companion_file_i18n_required: Voor het begeleidende bestand moet de optie `i18n` zijn gedefinieerd als de placeholder `locale` in het pad `folder` wordt gebruikt.
+    # Don’t localize `companion_files`
+    unsupported_companion_files: De optie `companion_files` wordt alleen ondersteund in een itemcollectie.
+    # {$prop} is the option name; Don’t localize `companion_files`
+    companion_files_unsupported_option: De optie `companion_files` kan niet samen met de optie `{$prop}` worden gebruikt.
     # Don’t localize `fields` and `field_groups`
     field_groups_with_fields: De opties `fields` en `field_groups` kunnen niet samen worden gebruikt. De optie `field_groups` wordt genegeerd.
     # {$count} is the 1-based field group index; Don’t localize `name`
@@ -3194,6 +3619,8 @@ config:
     date_field_type: 'Het verouderde veldtype Date wordt niet ondersteund in Sveltia CMS. Gebruik in plaats daarvan het veldtype DateTime met de optie `type: date`.'
     # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
     hidden_field_locale_without_i18n: De optie `default` van een Hidden-veld gebruikt de placeholder `\{\{locale\}\}`, maar i18n is niet ingeschakeld voor de collectie, dus de inhoud heeft geen taal om deze mee in te vullen.
+    # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
+    compute_field_locale_without_i18n: De optie `value` van een Compute-veld gebruikt de placeholder `\{\{locale\}\}`, maar i18n is niet ingeschakeld voor de collectie, dus de inhoud heeft geen taal om deze mee in te vullen.
     # {$timeZone} is the invalid IANA timezone identifier from the configuration
     invalid_timezone: 'Ongeldige tijdzone: {$timeZone}. Dit moet een geldige IANA-tijdzone-identifier zijn, zoals `Europe/Amsterdam` of `Asia/Tokyo`.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
@@ -3208,12 +3635,34 @@ config:
     removed_yaml_quote: 'De collectieoptie `yaml_quote` is verwijderd in Sveltia CMS 5.0. Gebruik in plaats daarvan de optie `quote` in de globale `output.yaml`-opties. `yaml_quote: true` komt overeen met `quote: double`.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: De optie `allow_multiple` wordt niet ondersteund in Sveltia CMS. Gebruik in plaats daarvan de optie `multiple`, die standaard `false` is.
-    # Don’t localize `field`, `fields`, and `types`
-    invalid_list_field: Het List-veld kan de opties `field`, `fields` en `types` niet samen hebben.
+    # Don’t localize `condition`, `all` and `any`
+    condition_list: De optie `condition` mag geen lijst zijn. Gebruik `all` of `any` om regels te combineren.
+    condition_all_and_any: De optie `condition` kan niet zowel `all` als `any` hebben.
+    condition_mixed: De optie `condition` kan `all` of `any` niet samen met een regel hebben.
+    condition_nested: De regels in `all` of `any` van de optie `condition` mogen niet worden genest.
+    condition_empty_list: De lijst `all` of `any` van de optie `condition` moet minstens één regel bevatten.
+    # Don’t localize `condition` and `field`
+    condition_no_field: Elke regel van de optie `condition` moet de optie `field` hebben.
+    # {$field} is the field name from the configuration; Don’t localize `eq`, `in` and `empty`
+    condition_no_operator: De `condition`-regel voor `{$field}` moet een operator hebben, zoals `eq`, `in` of `empty`.
+    # {$name} is the field name from the configuration
+    condition_unknown_field: De optie `condition` verwijst naar een veld met de naam `{$name}`, maar er is geen veld met die naam gedefinieerd.
+    condition_wildcard: De optie `condition` kan `*` niet gebruiken, zoals in `{$name}`.
+    condition_list_path: De optie `condition` kan niet verwijzen naar een veld in lijstitems, zoals `{$name}`. Verwijs naar een veld op hetzelfde niveau of naar de hele lijst.
+    # {$path} is the fields referring to each other, e.g. `columns → display → columns`
+    circular_condition: 'Circulaire voorwaarde: {$path}.'
+    # Don’t localize `on_demand`, `output`, `unset_optional_fields` and `true`
+    on_demand_without_unset: De optie `on_demand` vereist dat de optie `unset_optional_fields` in de globale `output`-opties `true` is.
+    # Don’t localize `on_demand`, `required` and `false`
+    on_demand_required: De optie `on_demand` kan niet op een verplicht veld worden gebruikt. Stel de optie `required` in op `false`.
+    # Don’t localize `on_demand`
+    on_demand_unsupported: De optie `on_demand` wordt niet ondersteund voor dit veld, omdat het niet leeg kan worden gelaten.
+    # Don’t localize `field`, `fields`, `field_groups` and `types`
+    invalid_list_field: Het List-veld kan de opties `field`, `fields` (of `field_groups`) en `types` niet samen hebben.
     # {$widget} is the configured widget value of the invalid variable type; Don’t localize `widget` and `object`
     invalid_list_variable_type: Het variabele type van het List-veld is ongeldig. De optie `widget` is ingesteld op `{$widget}`, maar moet `object` zijn.
-    # Don’t localize `fields`, and `types`
-    invalid_object_field: Het Object-veld kan de opties `fields` en `types` niet samen hebben.
+    # Don’t localize `fields`, `field_groups` and `types`
+    invalid_object_field: Het Object-veld kan de opties `fields` (of `field_groups`) en `types` niet samen hebben.
     # {$min} and {$max} are option names such as `min` and `max` or `minlength` and `maxlength`
     invalid_range_options: De optie `{$min}` mag niet groter zijn dan de optie `{$max}`.
     # {$step} is the configured value; Don’t localize `step`
@@ -3250,6 +3699,8 @@ config:
     list_field_map_key_option_not_string: De optie `map_key_field` van het List-veld verwijst naar `{$name}`, maar de opties van het subveld moeten stringwaarden hebben, omdat elke sleutel als string wordt opgeslagen.
     # {$name} is the subfield name; Don’t localize `map_key_field` and `required`
     list_field_map_key_not_required: De optie `map_key_field` van het List-veld verwijst naar `{$name}`, maar het subveld mag niet optioneel zijn, omdat elk item een sleutel nodig heeft. Verwijder de optie `required` ervan.
+    # {$name} is the subfield name; Don’t localize `map_key_field` and `condition`
+    list_field_map_key_conditional: De optie `map_key_field` van het List-veld verwijst naar `{$name}`, maar het subveld mag niet worden verborgen, omdat elk item een sleutel nodig heeft. Verwijder de optie `condition` ervan.
     # {$name} is the subfield name; Don’t localize `map_key_field`, `i18n: false` and `i18n: duplicate`
     list_field_map_key_not_localized: 'De optie `map_key_field` van het List-veld verwijst naar `{$name}`, maar het subveld mag geen `i18n: false` hebben, omdat de items in elke taal een sleutel nodig hebben. Gebruik `i18n: duplicate` of verwijder de optie.'
     # Don’t localize `i18n`, `duplicate_if_empty`, `multiple` and `true`
@@ -3278,10 +3729,20 @@ config:
     object_field_no_subfields: De optie `fields` of `types` van het Object-veld moet minstens één item hebben.
     # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
     image_unknown_property: De optie `{$option}` bevat een item met de naam `{$name}`, wat geen afbeeldingseigenschap is. Voeg de optie `property` toe aan het item om aan te geven welke eigenschap het bevat.
+    # {$option} is `fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    video_unknown_property: De optie `{$option}` bevat een item met de naam `{$name}`, wat geen video-eigenschap is. Voeg de optie `property` toe aan het item om aan te geven welke eigenschap het bevat.
     # {$option} is `fields` or `image_fields`; {$name} is the property name
     image_duplicate_property: De optie `{$option}` mag de eigenschap `{$name}` niet meer dan één keer bevatten.
     # {$option} is `fields` or `image_fields`; Don’t localize `src`
     image_missing_src: De optie `{$option}` moet de eigenschap `src` bevatten.
+    # {$name} is the item’s name from the configuration; Don’t localize `fields` and `property`
+    date_time_unknown_property: De optie `fields` bevat een item met de naam `{$name}`, wat geen DateTime-eigenschap is. Voeg de optie `property` toe aan het item om aan te geven welke eigenschap het bevat.
+    # {$name} is the property name; Don’t localize `fields`
+    date_time_duplicate_property: De optie `fields` mag de eigenschap `{$name}` niet meer dan één keer bevatten.
+    # Don’t localize `fields` and `datetime`
+    date_time_missing_datetime: De optie `fields` moet de eigenschap `datetime` bevatten.
+    # Don’t localize `auto_now` and `fields`
+    date_time_auto_now_unsupported: De optie `auto_now` kan niet samen met de optie `fields` worden gebruikt.
     # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
     seo_unknown_property: De optie `fields` bevat een item met de naam `{$name}`, wat geen SEO-eigenschap is. Voeg de optie `property` toe aan het item om aan te geven welke eigenschap het bevat, of de optie `widget` om er een gewoon veld van te maken.
     # {$name} is the property name; Don’t localize `fields`
@@ -3290,11 +3751,21 @@ config:
     seo_invalid_length: De optie `length` van de eigenschap `{$name}` moet een lijst zijn met het minimale en maximale aantal tekens, zoals `[50, 60]`.
     # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
     seo_ai_unsupported_property: De optie `use_ai` is niet beschikbaar voor de eigenschap `{$name}`. Gebruik deze met `title` of `description`.
+    relation_field_no_collection: Voor een relatie moet de optie `collection` of `collections` zijn gedefinieerd.
+    # Don’t localize `collection` and `collections`
+    relation_field_collection_and_collections: De opties `collection` en `collections` kunnen niet samen worden gebruikt.
+    # Don’t localize `file` and `collections`
+    relation_field_file_with_collections: De optie `file` kan niet met de optie `collections` worden gebruikt. Definieer deze in plaats daarvan in een item van `collections`.
+    # {$first} and {$second} are collection names, followed by a file name after a slash if any; Don’t localize `value_field` and `collection`
+    relation_field_value_collision: De collecties `{$first}` en `{$second}` delen dezelfde `value_field`-sjabloon, dus een item van de ene kan worden aangezien voor een item van de andere. Voeg de tag `\{\{collection\}\}` of een onderscheidend voorvoegsel eraan toe.
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: De collectie `{$collection}` waarnaar wordt verwezen is ongeldig of niet gedefinieerd.
     relation_field_invalid_collection_file: Het bestand `{$file}` waarnaar wordt verwezen is ongeldig of niet gedefinieerd.
     # Don’t localize `file`
     relation_field_missing_file_name: De optie `file` moet zijn gedefinieerd voor een relatie naar een bestandscollectie.
+    # Don’t localize `slug_field`, `value_field` and `slug`
+    slug_field_conflict: De optie `slug_field` kan de eigenschap `{$key}` niet gebruiken, die al door de optie `{$option}` wordt gebruikt.
+    relation_field_slug_field: De eigenschap `{$field}` wordt niet opgeslagen in de collectie `{$collection}`, die de optie `slug_field` gebruikt. Gebruik in plaats daarvan `\{\{slug\}\}` in de optie `value_field`.
     relation_field_invalid_value_field: Het waardeveld `{$field}` waarnaar wordt verwezen is ongeldig of niet gedefinieerd.
     # {$collection} is the referenced collection name; Don’t localize `file`, `value_field` and `slug`.
     # The curly brackets are escaped with backslashes for MessageFormat 2
@@ -3347,10 +3818,20 @@ config:
     invalid_library_folder: De optie `folders` van de standaardmediabibliotheek bevat een onbekende map `{$key}`. Dit moet `field`, `entry`, `file`, `collection`, `global` of `assets:` gevolgd door de naam van een mediacollectie zijn.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: De optie `{$prop}` wordt niet ondersteund in Sveltia CMS. Deze wordt genegeerd.
+    # {$name} is the name of a stock photo service, such as “Unsplash”. {$option} is an option path from
+    # the configuration, such as `media_libraries.stock_assets.providers[0]`
+    retired_stock_provider: De stockfotoprovider {$name} wordt niet meer ondersteund. Deze wordt genegeerd. Verwijder deze uit `{$option}`.
     # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
     invalid_theme_option: De optie `{$option}` is ingesteld op `{$value}`, wat niet kan worden gebruikt, dus wordt in plaats daarvan de standaardwaarde gebruikt.
+    invalid_preview_size: De voorbeeldgrootte `{$name}` wordt genegeerd. `width` en `height` moeten gehele getallen van {$min} tot en met {$max} zijn.
+    # Don’t localize `editor.live_preview` and `preview_path`
+    live_preview_without_preview_path: De optie `editor.live_preview` is ingeschakeld, maar `preview_path` is niet ingesteld, dus wordt het ingebouwde voorbeeld getoond.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: De optie `stages` van `publish_mode` geldt alleen voor de publicatiemodus `editorial_workflow` en wordt daarom genegeerd bij `{$type}`.
+    # Don’t localize `external_review`, `publish_mode`, `editorial_workflow` and `draft`
+    publish_mode_external_review_ignored: De optie `external_review` van `publish_mode` geldt alleen voor de publicatiemodus `editorial_workflow` met een reviewfase na `draft` en wordt daarom genegeerd.
+    # Don’t localize `direct_publish`, `publish_mode` and `external_review`
+    publish_mode_direct_publish_ignored: De optie `direct_publish` van `publish_mode` wordt genegeerd, omdat `external_review` is ingeschakeld.
     # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
     ai_provider_api_key_exposed: De optie `apiKey` van de provider “{$provider}” in de optie `ai_providers` bevat een key, die iedereen die de configuratie kan lezen kan zien. Deze wordt genegeerd. Schrijf hem als een invoervariabele zoals `$\{input:apiKey\}` en voer de key in plaats daarvan in de AI-instellingen in.
     # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
@@ -3361,6 +3842,14 @@ config:
     inline_component_multiline_pattern: Het `pattern` van deze inline component heeft de vlag `m` of `s` of komt overeen met regeleinden, maar een inline component wordt alleen binnen een alinea herkend.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'Het item `{$name}` van de optie `{$option}` wordt genegeerd, omdat een veld met `multiline: false` alleen inline inhoud kan bevatten.'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_unsupported: Het item `{$name}` van de optie `toolbar_menus` wordt genegeerd, omdat het niet in een werkbalkmenu kan worden geplaatst.
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_duplicate: Het item `{$name}` komt meer dan één keer voor in de optie `toolbar_menus`, dus alleen het eerste wordt gebruikt.
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`, `buttons` and `editor_components`
+    toolbar_menu_item_disabled: Het item `{$name}` van de optie `toolbar_menus` wordt niet getoond, omdat het niet is ingeschakeld met de optie `buttons` of `editor_components`.
+    # Don’t localize `math` and `toolbar_menus`
+    toolbar_menu_math_disabled: Het item `math` van de optie `toolbar_menus` wordt niet getoond, omdat de optie `math` niet is ingeschakeld.
     # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
     image_ai_unsupported_property: De optie `use_ai` is niet beschikbaar voor de eigenschap `{$name}`. Gebruik deze met `alt`, `description` of `focus`.
     # RichText field: `image_fields` option given along with the options it replaces
@@ -3375,6 +3864,12 @@ config:
     compute_field_self_reference: De optie `value` van het Compute-veld verwijst naar het veld zelf als `{$name}`, dus de waarde verandert telkens wanneer deze wordt berekend en wordt nooit stabiel.
     # {$name} is a template tag like `fields.total`; Don’t localize `value`
     compute_field_reference_cycle: De optie `value` van het Compute-veld verwijst naar `{$name}`, een ander Compute-veld dat direct of via andere velden terugverwijst naar dit veld, dus hun waarden worden nooit stabiel.
+    # {$widget} is a field type name, {$option} is an option name and {$tag} is a template tag
+    unsupported_template_tag: De optie `{$option}` van een {$widget}-veld gebruikt `{$tag}`, wat niet wordt ondersteund, dus de tag levert niets op.
+    # {$suggestion} is a template tag to use instead; see above for the others
+    unsupported_template_tag_suggestion: De optie `{$option}` van een {$widget}-veld gebruikt `{$tag}`, wat niet wordt ondersteund, dus de tag levert niets op. Gebruik in plaats daarvan `{$suggestion}`.
+    # {$option} is an option name and {$tag} is a template tag; Don’t localize `fields.*`
+    hidden_field_unsupported_field_tag: De optie `{$option}` van een Hidden-veld gebruikt `{$tag}`, wat niet wordt ondersteund, dus de tag levert niets op. Gebruik een Compute-veld om naar een ander veld te verwijzen.
     # Don’t localize `localize_format`, `true` and `de`
     localize_format_without_i18n: De optie `localize_format` is `true`, maar i18n is niet ingeschakeld voor de collectie, dus de waarde wordt in het Engels geschreven. Stel de optie in plaats daarvan in op een taalcode zoals `de`.
     # {$locale} is the locale code from the configuration; Don’t localize `localize_format`
@@ -3385,16 +3880,28 @@ config:
     preview_path_date_field_not_found: De optie `preview_path_date_field` verwijst naar een veld met de naam `{$name}`, maar er is geen DateTime-veld met die naam gedefinieerd, dus de voorbeeldlink wordt niet getoond.
     # {$name} is the template tag from the configuration; Don’t localize `preview_path`
     preview_path_field_not_found: De optie `preview_path` verwijst naar `{$name}`, maar er is geen veld met die naam gedefinieerd in de collectie, dus de voorbeeldlink wordt niet getoond.
+    # Don’t localize `link_path`
+    link_path_no_date_field: De optie `link_path` gebruikt datum- en tijdtags, maar de collectie heeft geen DateTime-veld om ze uit te lezen, dus het item wordt niet als link voorgesteld.
+    # {$name} is the field name from the configuration; Don’t localize `preview_path_date_field`
+    link_path_date_field_not_found: De optie `preview_path_date_field` verwijst naar een veld met de naam `{$name}`, maar er is geen DateTime-veld met die naam gedefinieerd, dus het item wordt niet als link voorgesteld.
+    # {$name} is the template tag from the configuration; Don’t localize `link_path`
+    link_path_field_not_found: De optie `link_path` verwijst naar `{$name}`, maar er is geen veld met die naam gedefinieerd in de collectie, dus het item wordt niet als link voorgesteld.
     # {$name} is the default identifier field name; Don’t localize `identifier_field` and `slug`
     missing_identifier_field: De collectie heeft geen veld `{$name}` om nieuwe items een naam te geven, dus elk nieuw item krijgt een willekeurige slug. Voeg een veld `{$name}` toe of stel de optie `identifier_field` of `slug` in.
     # Don’t localize `slug`, `i18n`, `multiple_files`, `multiple_folders` and `multiple_root_folders`
     slug_i18n_ineffective: De optie `i18n` van `slug` heeft geen effect, omdat de collectie niet de i18n-structuur `multiple_files`, `multiple_folders` of `multiple_root_folders` gebruikt, waarin elke taal een eigen bestand heeft.
     # Don’t localize `slug`, `template` and `auto_increment`
     slug_template_ignored: De optie `template` van `slug` wordt genegeerd, omdat de optie `auto_increment` de slugs in plaats daarvan nummert.
+    # Don’t localize `slug_field`, `i18n` and `localize`
+    slug_field_not_localized: De optie `slug_field` heeft geen effect zonder gelokaliseerde slugs. Schakel de slugoptie `i18n` in of gebruik de vlag `localize` in de slugsjabloon, samen met een i18n-structuur met een bestand per taal.
+    slug_field_nested: De optie `slug_field` heeft geen effect in een collectie met geneste items.
+    slug_field_field: De optie `slug_field` heeft geen effect, omdat er een veld met de naam `{$key}` is gedefinieerd.
     # {$file} is the file path; Don’t localize `file`, `locale`, `i18n`, `false`,
     # `omit_default_locale_from_file_path` and the example paths. The curly brackets in the examples
     # are escaped with backslashes for MessageFormat 2
     locale_not_omitted_from_file_path: De placeholder `locale` kan niet uit het pad `file` `{$file}` worden verwijderd, dus de standaardtaal blijft erin staan ondanks de i18n-optie `omit_default_locale_from_file_path`. Om de taal weg te laten, gebruik je de placeholder als volledige mapnaam, zoals `\{\{locale\}\}/about.md`, of tussen de bestandsnaam en de extensie, zoals `about.\{\{locale\}\}.md`. Om de taal te behouden, stel je de optie in op `false` in de optie `i18n` van het bestand.
+    # Don’t localize `admin`
+    collection_file_admin_ignored: De optie `admin` wordt alleen ondersteund voor singletons. Deze wordt genegeerd.
     # Don’t localize `i18n`
     i18n_not_configured: De optie `i18n` is ingeschakeld, maar i18n is niet geconfigureerd op het hoogste niveau van de configuratie of in de collectie, dus de optie heeft geen effect.
     # Don’t localize `public_folder` and `media_folder`
@@ -3428,6 +3935,7 @@ config_editor:
     private_config: De configuratie kan hier niet worden bewerkt, omdat een deel ervan in een privéconfiguratiebestand staat.
     no_file_access: De configuratie kan niet worden bewerkt met deze backend.
     read_only: Je kunt de configuratie niet bewerken, omdat je geen wijzigingen in de repository kunt aanbrengen.
+    other_branch: De configuratie kan hier niet worden bewerkt, omdat je op een andere branch dan de geconfigureerde werkt, terwijl de site een eigen configuratie aanbiedt.
   # Finding the configuration file in the repository
   locating: Bezig met zoeken naar het configuratiebestand in de repository…
   # {$url} is the URL the configuration file is served at
@@ -3457,6 +3965,16 @@ config_editor:
   file_collection: Bestandscollectie
   singleton: Singleton
   divider: Scheidingslijn
+  # Group of collections and singletons, shown under a heading in the collection list
+  collection_group: Collectiegroep
+  add_collection_group: Collectiegroep toevoegen
+  # Item of the collection list standing for the settings of a collection group
+  group_settings: Groepsinstellingen
+  # Choice of the Collection Group list for an item that isn’t in a group
+  no_collection_group: Geen
+  # Action to move the items of a collection group out of it and remove the group
+  ungroup_collections: Groepering opheffen
+  ungroup_collections_confirm: De items van deze groep eruit halen? De groep en de opties ervan worden verwijderd.
   # Label of a collection list item without a name
   unnamed: Naamloos
   add_item: Toevoegen
@@ -3469,6 +3987,16 @@ config_editor:
   text: Tekst
   # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
   list: Lijst
+  # Choice of a value that is a number
+  number: Getal
+  # Actions on a list of values, e.g. of a Relation field filter
+  add_value: Waarde toevoegen
+  delete_value: Waarde verwijderen
+  # Asked before a change of an option that would lose some of its settings; {$name} is the option name
+  discard_settings: Instellingen verwerpen
+  discard_settings_confirm: Sommige instellingen van “{$name}” kunnen niet worden behouden met deze keuze. Verwerpen?
+  # Shown in the Index File tab while the index file has no fields of its own
+  index_file_no_fields: Het indexbestand gebruikt de velden van de collectie. Voeg een veld toe om het eigen velden te geven.
   no_options: Hier valt niets te bewerken.
   no_schema: De opties kunnen niet worden bewerkt, omdat deze build van het CMS het configuratieschema niet bevat.
   # Tabs of a collection or singleton
@@ -3476,6 +4004,16 @@ config_editor:
   fields: Velden
   files: Bestanden
   add_file: Bestand toevoegen
+  # Companion files: other files of each entry of an entry collection, edited in tabs
+  companion_files: Begeleidende bestanden
+  add_companion_file: Begeleidend bestand toevoegen
+  # {$name} is the companion file label or name
+  delete_companion_file_confirm: “{$name}” verwijderen? De inhoudsbestanden ervan blijven in de repository bewaard.
+  # Don’t localize `nested`, `meta.path` and `file`
+  companion_files_unsupported: Begeleidende bestanden kunnen niet worden gebruikt met de optie `nested`, `meta.path` of `file`.
+  # Below the input for the path of a new companion file. The curly brackets are escaped; Don’t localize `slug`
+  companion_path_description: Het pad relatief ten opzichte van de collectiemap, zonder bestandsextensie, bijvoorbeeld \{\{slug\}\}/details.
+  companion_path_error: Voer een pad in dat relatief is ten opzichte van de collectiemap en \{\{slug\}\} bevat.
   # Field tree
   add_field: Veld toevoegen
   add_subfield: Subveld toevoegen
@@ -3488,21 +4026,36 @@ config_editor:
   # Field groups, shown as tabs in the entry editor
   field_group: Veldgroep
   add_field_group: Veldgroep toevoegen
-  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  # Action to put the fields of a collection, file or Object/List field in a field group, so more groups can be added
   group_fields: Velden groeperen
   # Button submitting the dialog of the action above
   group: Groeperen
   ungroup_fields: Groepering van velden opheffen
   ungroup_fields_confirm: De velden uit hun groepen halen? De groepen en hun opties worden verwijderd.
   # {$name} is the field group label or name
-  delete_field_group_confirm: “{$name}” en de velden ervan verwijderen? De ingevoerde waarden blijven in de inhoudsbestanden bewaard.
+  delete_field_group_confirm: “{$name}” en de velden ervan verwijderen? De ingevoerde waarden blijven in de inhoudsbestanden bewaard, tenzij je er bij het opslaan voor kiest ze te verwijderen.
   # Kind of an item standing for the fields defined together in the `fieldsets` option
   fieldset: Veldenset
   fieldset_description: De velden van deze veldenset zijn gedefinieerd op het tabblad Veldensets. Wijzigingen eraan gelden overal waar de veldenset is opgenomen.
   fieldset_missing: Deze veldenset is niet gedefinieerd.
   edit_fieldset: Veldenset bewerken
+  # Shown below the input for the `max_depth` option of an include of a fieldset; Don’t localize `required` and `false`
+  fieldset_max_depth_description: 'Het aantal keren dat de veldenset kan worden genest, de buitenste meegeteld. Een List-veld dat de veldenset herhaalt, moet `required: false` hebben, anders kan de binnenste lege lijst niet worden opgeslagen.'
   # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
   edit_in_field_list: Selecteer dit item in de lijst met velden om het te bewerken.
+  # The `condition` option of a field, which shows it only when other fields have certain values.
+  # {$number} is the position of the rule
+  condition_rule: Regel {$number}
+  condition_combinator: Regels combineren met
+  condition_field: Veld
+  condition_operator: Operator
+  condition_value: Waarde
+  choose_field: Kies een veld
+  choose_value: Kies een waarde
+  add_rule: Regel toevoegen
+  delete_rule: Regel verwijderen
+  condition_unsupported: Deze voorwaarde kan hier niet worden bewerkt. Bewerk deze in het configuratiebestand.
+  delete_condition: Voorwaarde verwijderen
   # Fieldsets tab
   fieldsets: Veldensets
   fieldsets_description: Een veldenset is een reeks velden die in elke collectie of elk bestand, of in een List-, Object- of SEO-veld, kan worden opgenomen.
@@ -3512,6 +4065,8 @@ config_editor:
   # {$name} is the fieldset name
   delete_fieldset_confirm: “{$name}” verwijderen?
   delete_used_fieldset_confirm: “{$name}” verwijderen? De velden ervan worden gekopieerd naar de plekken waar de veldenset is opgenomen.
+  # {$name} is the fieldset name
+  recursive_fieldset_not_deletable: “{$name}” kan niet worden verwijderd zolang de veldenset elders is opgenomen, omdat deze zichzelf opneemt. Verwijder eerst die opnamen.
   # Choice between a new field or variable type, and including a fieldset
   add_kind: Wat toevoegen
   new_field: Nieuw veld
@@ -3524,16 +4079,21 @@ config_editor:
   # {$name} is the collection or singleton name
   delete_confirm: “{$name}” verwijderen? De inhoudsbestanden ervan blijven in de repository bewaard.
   delete_divider_confirm: Deze scheidingslijn verwijderen?
+  # {$name} is the collection group label or name
+  delete_collection_group_confirm: “{$name}” en alles erin verwijderen? Inhoudsbestanden blijven in de repository bewaard.
   # {$name} is the field or variable type label or name
-  delete_field_confirm: “{$name}” verwijderen? De ingevoerde waarden blijven in de inhoudsbestanden bewaard.
+  delete_field_confirm: “{$name}” verwijderen? De ingevoerde waarden blijven in de inhoudsbestanden bewaard, tenzij je er bij het opslaan voor kiest ze te verwijderen.
   # {$name} is the file label or name
   delete_file_confirm: “{$name}” verwijderen? Het inhoudsbestand ervan blijft in de repository bewaard.
+  # {$name} is the name of an item in a list, e.g. a preview size
+  delete_item_confirm: “{$name}” verwijderen?
   # Dialog to add a collection, a file of a file collection, or a singleton
   add_dialog_title:
     entry: Itemcollectie toevoegen
     file: Bestandscollectie toevoegen
     singleton: Singleton toevoegen
     collection_file: Bestand toevoegen
+    companion_file: Begeleidend bestand toevoegen
   name: Naam
   label: Label
   folder: Map
@@ -3551,6 +4111,59 @@ config_editor:
   conflict: Het configuratiebestand is in de repository gewijzigd sinds je het hebt geopend. Laad het CMS opnieuw om de nieuwste versie te bewerken.
   save_failed: De configuratie kon niet worden opgeslagen.
   discard_confirm: De wijzigingen aan de configuratie verwerpen?
+  # Dialog shown on saving when fields have been renamed, removed or added, to update the content
+  # files along with the configuration
+  content_update:
+    title: Inhoud bijwerken
+    # Title and button of the dialog when only options in the configuration are updated
+    save: Opslaan
+    intro: Sommige velden zijn gewijzigd. Kies wat je in je inhoudsbestanden wilt bijwerken; dit wordt samen met de configuratie gecommit.
+    # Headings of the groups of changes
+    type:
+      rename: Hernoemde velden
+      rename_type: Hernoemde variabele typen
+      remove: Waarden van verwijderde velden wissen
+      fill: Standaardwaarden van nieuwe velden toevoegen
+    # {$name} is the collection or file name
+    index_file: '{$name} (indexbestand)'
+    references: Bijgewerkte opties in de configuratie
+    checking: Bezig met controleren van de inhoudsbestanden…
+    none_selected: Er is niets geselecteerd, dus de inhoudsbestanden blijven zoals ze zijn.
+    nothing: Er hoeven geen inhoudsbestanden te worden gewijzigd.
+    summary: |
+      .input {$count :integer}
+      .match $count
+        one {{ {$count} inhoudsbestand wordt bijgewerkt. }}
+        *   {{ {$count} inhoudsbestanden worden bijgewerkt. }}
+    check_failed: De inhoudsbestanden konden niet worden gecontroleerd. Probeer het opnieuw.
+    config_file: Het configuratiebestand is ook een inhoudsbestand, dus het wordt niet samen met de inhoud bijgewerkt.
+    skipped: |
+      .input {$count :integer}
+      .match $count
+        one {{ {$count} bestand blijft ongewijzigd. }}
+        *   {{ {$count} bestanden blijven ongewijzigd. }}
+    # Why a file is left as it is
+    skip_reason:
+      conflict: Er bestaat al een waarde onder de nieuwe naam.
+      shared: Een andere collectie die hetzelfde bestand gebruikt, heeft het veld nog.
+      body_field: De wijziging betreft de body van het bestand.
+      read_only: Het bestand kan niet worden gewijzigd.
+      data_loss: Als het bestand opnieuw wordt opgeslagen, gaat een deel van de gegevens verloren.
+      failed: Het bestand kon niet worden gecontroleerd. Bekijk de browserconsole voor details.
+    # Shown after a shortened list of files; {$count} is the number of files not listed
+    more: |
+      .input {$count :integer}
+      .match $count
+        one {{ …en nog {$count} bestand }}
+        *   {{ …en nog {$count} bestanden }}
+    removal_warning: Verwijderde waarden kunnen niet in het CMS worden hersteld. Om ze terug te krijgen, draai je de commit in je repository terug.
+    note: De sjablonen van je site, aangepaste voorbeeldsjablonen en event hooks gebruiken mogelijk nog de oude namen. Ze worden niet bijgewerkt, net als niet-opgeslagen concepten.
+    unpublished_note: Niet-gepubliceerde items worden ook niet bijgewerkt en kunnen met deze wijziging conflicteren.
+    # Buttons
+    ok_button: Opslaan en inhoud bijwerken
+    config_only: Alleen configuratie opslaan
+    content_changed: De inhoud is intussen gewijzigd. Controleer wat er wordt bijgewerkt en sla dan opnieuw op.
+    save_failed: De configuratie en inhoud konden niet worden opgeslagen.
   # Shown when the user comes back to the editor with changes not saved yet
   restored: De wijzigingen die je eerder hebt aangebracht en nog niet hebt opgeslagen, zijn hersteld.
   # Infobars shown after saving to a Git repository
@@ -3590,6 +4203,55 @@ viewing_editorial_workflow_without_review: 'Je bekijkt nu het bord van de redact
 # page only lists the drafts
 viewing_preview_workflow: 'Je bekijkt nu de pagina Concepten. Concepten: {$draft}. Verwijdering in behandeling: {$deletion}.'
 
+change_set:
+  # Button on the Workflow page to start a group of changes reviewed together, and the title of the
+  # dialog asking for its name
+  new: Nieuwe wijzigingenset
+  # Label of the name field in that dialog
+  name: Naam van wijzigingenset
+  create: Aanmaken
+  creating: Bezig met aanmaken van de wijzigingenset…
+  created: De wijzigingenset is klaar.
+  create_failed: De wijzigingenset kon niet worden aangemaakt. Probeer het opnieuw.
+  # Heading of the list of change sets on the Workflow page
+  change_sets: Wijzigingensets
+  open: Openen
+  # Accessible name of the Open button on a change set card
+  open_named: '{$name} openen'
+  files: |
+    .input {$count :integer}
+    .match $count
+      one {{ {$count} bestand }}
+      *   {{ {$count} bestanden }}
+  working_notice: Je werkt aan de wijzigingenset “{$name}”. Je wijzigingen worden samen gereviewd en gepubliceerd.
+  review: Reviewen
+  leave: Verlaten
+  preview: Voorbeeld openen
+  publish: Publiceren
+  publish_title: Wijzigingenset publiceren
+  publish_message: Alle wijzigingen in deze wijzigingenset worden samen gepubliceerd.
+  publish_failed: De wijzigingenset kon niet worden gepubliceerd. Probeer het opnieuw.
+  # Warning in the dialog confirming the publishing, when the user has edits not saved yet
+  unsaved_drafts: Je niet-opgeslagen concepten in deze wijzigingenset worden niet gepubliceerd.
+  # Error notification when the changes are saved but no review can be started for them
+  open_request_failed: Er kon geen reviewverzoek voor deze wijzigingenset worden geopend. Je wijzigingen zijn opgeslagen. Laad de pagina opnieuw om het nogmaals te proberen.
+  discard_title: Wijzigingenset verwerpen
+  discard_message: Alle wijzigingen in deze wijzigingenset gaan verloren. Dit kan niet ongedaan worden gemaakt.
+  discard_failed: De wijzigingenset kon niet worden verworpen. Probeer het opnieuw.
+  status_failed: De status kon niet worden gewijzigd. Probeer het opnieuw.
+  # Accessible name of the menu to move a change set to another stage
+  change_status: Status van wijzigingenset wijzigen
+  empty: Nog geen wijzigingen. Bewerk een item of mediabestand en sla het op om het aan deze wijzigingenset toe te voegen.
+  other_files: Overige bestanden
+  deleted: (verwijderd)
+  # Error notifications when publishing is refused: the set has been committed to since it was
+  # opened, or holds changes the CMS can’t show
+  publish_refused_changed: Deze wijzigingenset is gewijzigd sinds je deze hebt geopend. Laad de pagina opnieuw om de nieuwste versie te controleren voordat je deze publiceert.
+  publish_refused_other: Deze wijzigingenset kan hier niet worden gepubliceerd, omdat deze wijzigingen bevat die het CMS je niet kan tonen. Vraag een ontwikkelaar om deze te controleren.
+  # Warning on the change set screen when someone else has added changes, and the button to load them
+  changed_elsewhere: Deze wijzigingenset is elders gewijzigd. Laad opnieuw om de nieuwste versie te controleren voordat je verdergaat.
+  reload: Opnieuw laden
+
 # Workflow status names. `drafts` is the plural form used as a column heading,
 # while `draft` is the singular form used in the editor’s status button.
 status:
@@ -3606,6 +4268,137 @@ status:
   deploying: Wordt gedeployed
 
 workflow:
+  # Reviews of unpublished entries
+  review:
+    # Warning notification when an entry has been moved to the Ready stage but the pull request
+    # couldn’t be approved on the Git service
+    approval_failed: De status is gewijzigd, maar de goedkeuring kon niet op de Git-service worden vastgelegd.
+    # Error when the review has been sent but the status couldn’t be changed afterwards
+    submitted_but_not_moved: Je review is ingediend, maar de status kon niet worden gewijzigd. Dien de review niet opnieuw in; wijzig de status handmatig.
+    # Error when the same review or comment is already being sent
+    already_submitting: Dit wordt al ingediend.
+    # Error when the user isn’t permitted to do something with a review
+    not_allowed: Je kunt dat niet doen met deze review.
+    # Button that opens the Review dialog, in the editor toolbar and the Review panel, and the title of
+    # that dialog
+    review: Reviewen
+    # Button in the notice saying changes have been requested, which opens the Review panel
+    show: Review bekijken
+    # Buttons in the Review dialog that submit the review, and the button on a changed field that
+    # opens a text box to comment on it
+    comment: Opmerking plaatsen
+    request_changes: Wijzigingen aanvragen
+    approve: Goedkeuren
+    # Outcome of a review in the Review panel
+    verdict_approved: Goedgekeurd
+    verdict_changes_requested: Wijzigingen aangevraagd
+    verdict_commented: Opmerking geplaatst
+    # A review posted through a shared account on behalf of someone. {$name} is who reviewed, {$login}
+    # is the shared account
+    author_via: '{$name} via {$login}'
+    # Stands for someone whose account no longer exists
+    unknown_author: Onbekende gebruiker
+    # Note on a review made before the entry was last changed
+    outdated: Verouderd
+    # Note on a review that has been dismissed on the Git service
+    dismissed: Verworpen
+    # Note on a review or comment by someone who can’t make changes to the repository
+    outsider: Geen schrijftoegang
+    refresh: Vernieuwen
+    # Notes in the Review panel and dialog, for a public and a private repository, and for one that
+    # may be either. {$service} is the Git service name
+    visibility_public: Opmerkingen worden geplaatst op {$service}, waar iedereen ze kan lezen.
+    visibility_private: Opmerkingen worden geplaatst op {$service}, waar iedereen met toegang tot de repository ze kan lezen.
+    visibility_unknown: Opmerkingen worden geplaatst op {$service}. Als de repository openbaar is, kan iedereen ze lezen.
+    # Added to the notes above for a user whose reviews are posted through a shared account
+    visibility_signature: Je reviews bevatten je naam en gebruikersnaam.
+    load_failed: De reviews konden niet worden geladen.
+    empty: Nog geen reviews of opmerkingen.
+    # Label of the text box and button for a general comment in the Review panel
+    add_comment_label: Een opmerking toevoegen
+    add_comment: Opmerking toevoegen
+    reply: Beantwoorden
+    # Accessible name of the text box of a reply
+    reply_label: Je antwoord
+    resolve: Oplossen
+    reopen: Opnieuw openen
+    # Heading of a collapsed resolved comment. {$label} is the field label
+    resolved_label: 'Opgelost: {$label}'
+    # Heading of a resolved discussion started on the Git service
+    resolved_thread: Opgeloste discussie
+    # Where a discussion started on the Git service is. {$path} is a file path, {$line} a line number
+    thread_line: '{$path}, regel {$line}'
+    # Link to a discussion the CMS can’t reply to. {$service} is the Git service name
+    reply_on: Antwoorden op {$service}
+    # Accessible name of the button with a field label that jumps to the field. {$label} is the label
+    go_to_field: Ga naar {$label}
+    comment_failed: De opmerking kon niet worden geplaatst. Probeer het opnieuw.
+    failed: Je review kon niet worden verzonden. Probeer het opnieuw.
+    submitted: Je review is ingediend.
+    # Section of the Review panel listing who is asked to review
+    requested_reviewers: Gevraagde reviewers
+    no_requested_reviewers: Niemand is om een review gevraagd.
+    request_review: Review aanvragen
+    # Accessible name of the button to withdraw a review request. {$name} is the person
+    remove_reviewer: '{$name} verwijderen'
+    no_candidates: Er is niemand anders om te vragen.
+    candidates_failed: De lijst met personen kon niet worden geladen.
+    reviewer_failed: De reviewers konden niet worden bijgewerkt. Probeer het opnieuw.
+    # Shown in the Review panel when the entry has no unpublished changes
+    nothing_to_review: Er valt niets te reviewen.
+    # Explains why the Review button is disabled
+    unsaved: Sla je wijzigingen op voordat je gaat reviewen.
+    # Accessible name of the Comment button of a changed field, file or entry. {$label} is the field
+    # label, with the language name if there are several, or the name of the file or entry
+    comment_on_field: Opmerking plaatsen bij {$label}
+    comment_on_entry: Opmerking plaatsen bij het hele item
+    # Label of a comment on a whole entry, which is also written to the Git service
+    whole_entry: Hele item
+    # Note on a comment not submitted yet
+    pending: In afwachting
+    summary_label: Samenvatting
+    # Heading of the changes in the Review dialog
+    changes: Wijzigingen
+    new_entry: Dit item is nog niet gepubliceerd, dus alles erin is nieuw.
+    # The same messages for one of the files of an entry made of several files
+    new_file: Dit bestand is nog niet gepubliceerd, dus alles erin is nieuw.
+    deleted_file: Dit bestand wordt verwijderd wanneer het item wordt gepubliceerd.
+    diff_failed: De wijzigingen konden niet worden geladen.
+    head_changed: Dit item is gewijzigd sinds je het dialoogvenster hebt geopend. Bekijk de nieuwste wijzigingen voordat je indient.
+    show_latest: Nieuwste wijzigingen tonen
+    # Warning on the change set page and in the Review dialog of asset files, when there are new
+    # changes
+    files_changed: De bestanden zijn gewijzigd sinds je ze hebt geopend. Bekijk de nieuwste wijzigingen voordat je indient.
+    # Kind of change of a file in the Review dialog of the files changed in the Asset Library
+    file_uploaded: Geüpload
+    file_deleted: Verwijderd
+    file_metadata: Metadata gewijzigd
+    # Confirmation shown when the Review dialog is closed with text that hasn’t been sent
+    discard_title: Review verwerpen?
+    discard_message: Wat je hebt geschreven, is niet verzonden en gaat verloren.
+    discard: Verwerpen
+    # Notice at the top of the entry editor. {$names} lists who asked for changes
+    changes_requested_by: 'Wijzigingen aangevraagd door: {$names}.'
+    changes_requested_by_updated: 'Wijzigingen aangevraagd door: {$names}. Het item is sindsdien bijgewerkt.'
+  # Notifications in the global toolbar, shown above the title of the entry or change set, or the
+  # number of files
+  review_notifications:
+    # The signed-in user is asked to review the change
+    review_requested: Je review is gevraagd
+    # Reviewers have asked the signed-in user to revise their change. {$names} lists the reviewers
+    changes_requested: Wijzigingen aangevraagd door {$names}
+  # Summary of the reviews of an unpublished entry, shown on the cards of the Editorial Workflow page
+  review_badge:
+    changes_requested: Wijzigingen aangevraagd
+    approved: Goedgekeurd
+    # The signed-in user has been asked to review and hasn’t done so yet
+    review_requested: Review gevraagd
+    # Shown next to “Changes requested” or “Approved”. {$names} is the list of reviewers
+    by: door {$names}
+    # Shown next to “Changes requested” when changes have been made since they were asked for
+    updated_since: sindsdien bijgewerkt
+    # Stands for a reviewer whose account no longer exists
+    unknown_reviewer: onbekende gebruiker
   # Buttons on a pending deletion card, and their confirmation dialogs. The two actions are the
   # reverse of a normal card’s: one calls the removal off, the other carries it out. The card’s own
   # buttons are labelled “Cancel” and “Delete”; the dialog needs the longer form, because it already
@@ -3702,6 +4495,27 @@ workflow:
       *   {{ {$count} ervan zijn nog niet gepubliceerd, dus je niet-gepubliceerde wijzigingen worden verworpen. Eventueel gepubliceerde versies blijven gepubliceerd. }}
   # Confirmation dialog shown before merging the pull request. Keep the wording free of Git jargon.
   confirm_publishing_entry_after_build: Weet je zeker dat je dit item wilt publiceren? Je wijzigingen gaan live zodra je site opnieuw is gebouwd.
+  # Publish dialogs of entries, change sets and asset requests: warning shown when reviewers have
+  # requested changes, which doesn’t prevent publishing. {$names} is the list of those reviewers
+  publish_changes_requested: 'Wijzigingen aangevraagd door: {$names}.'
+  # Same as above, when changes have been made since they were requested
+  publish_changes_requested_updated: 'Wijzigingen aangevraagd door: {$names}. Er zijn sindsdien meer wijzigingen aangebracht.'
+  # Same place, when changes have been made since every approval. {$names} is the list of those who
+  # approved
+  publish_approval_outdated: 'Een eerdere versie is goedgekeurd door: {$names}. Er zijn sindsdien meer wijzigingen aangebracht.'
+  # Publish and schedule dialogs: heading of the list of the files in the media folder that are
+  # published along with the entry, followed by the note on each file, next to its path
+  files_published_along: 'Deze bestanden worden samen met het item gepubliceerd:'
+  file_new: Nieuw
+  file_replaced: Vervangt het gepubliceerde bestand
+  # Notice shown in the entry editor when the entry has unpublished changes that someone else saved
+  # as a draft, which the user’s own changes are added to. {$name} is the name of that person and
+  # {$time} when the draft was last saved
+  existing_draft: '{$name} heeft niet-gepubliceerde wijzigingen aan dit item, laatst opgeslagen: {$time}. Alles wat je opslaat, wordt daaraan toegevoegd.'
+  compare_with_published: Vergelijken met gepubliceerde versie
+  # Publish dialogs: warning shown when the entry has unpublished changes that someone else saved.
+  # {$name} is the name of that person
+  publishes_others_changes: Hiermee worden ook de wijzigingen gepubliceerd die {$name} aan dit item heeft opgeslagen.
   # Workflow page: toast notifications shown while an entry is being published from a card, and
   # once publishing has completed
   publishing_entry: Item wordt gepubliceerd…
@@ -3720,12 +4534,24 @@ workflow:
   # Error notification when an entry can’t be published because its branch has been committed to
   # since the entry was opened, so what would be published isn’t what was reviewed
   publish_refused_entry_changed: Het item is gewijzigd sinds je het hebt geopend. Laad de pagina opnieuw om de nieuwste versie te controleren voordat je het publiceert.
+  # Error notification when an entry can’t be published from the CMS, because it uses an SVG image
+  # in a field that doesn’t allow SVG images, as they can contain a script that would run on the
+  # site. Keep the wording free of Git jargon
+  publish_refused_svg_images: Dit item kan hier niet worden gepubliceerd, omdat het een SVG-afbeelding gebruikt, die een script kan bevatten. Gebruik een ander afbeeldingsformaat of vraag een ontwikkelaar om de afbeelding te controleren en SVG-afbeeldingen in het veld toe te staan.
   review_on_x: Reviewen op {$service}
   from_fork: Vanuit een fork
   fork_entry_editable: Dit item komt uit een pull request van een bijdrager, geopend vanuit “{$fork}”. Je wijzigingen worden opgeslagen in diens branch. Review en merge de pull request op de Git-service.
   fork_entry_locked: Dit item komt uit een pull request van een bijdrager, geopend vanuit “{$fork}”. De bijdrager staat beheerders niet toe deze te bewerken, dus het item kan hier alleen worden bekeken.
   fork_not_editable: De bijdrager staat beheerders niet toe deze pull request te bewerken.
   fork_entry_gone: De pull request van de bijdrager is niet meer open, dus de wijzigingen kunnen er niet in worden opgeslagen.
+  # Error shown in the save error dialog when Save and Publish would also change entries or files of
+  # collections whose changes have to be reviewed on the Git service. `{$collections}` is one
+  # collection name or a list of them
+  publish_changes_reviewed_externally: |
+    .input {$count :integer}
+    .match $count
+      one {{ Deze wijziging werkt ook items of bestanden in de collectie “{$collections}” bij, die op {$service} moeten worden gereviewd, dus deze kan niet direct worden gepubliceerd. Sla het item in plaats daarvan op ter review. }}
+      *   {{ Deze wijziging werkt ook items of bestanden in deze collecties bij: {$collections}. Ze moeten op {$service} worden gereviewd, dus deze kan niet direct worden gepubliceerd. Sla het item in plaats daarvan op ter review. }}
   # Error shown in the save error dialog when an entry can’t be saved for review, because a request
   # the CMS doesn’t show is already open from the branch the entry would be saved to. `{$number}` is
   # the request number, e.g. `#12` on GitHub or `!12` on GitLab. Keep the wording free of Git jargon
@@ -3821,6 +4647,8 @@ prefs:
     api_key_saved: API key opgeslagen.
     api_key_removed: API key verwijderd.
     api_key_invalid: De opgegeven API key is ongeldig. Controleer deze en probeer het opnieuw.
+    model_saved: Model opgeslagen.
+    model_deleted: Model verwijderd.
 
   # Preferences operation errors
   error:
@@ -3913,6 +4741,8 @@ prefs:
       # Photo credit attribution
       # {$service} is the stock photo service name
       credit: Foto’s geleverd door {$service}
+      # {$service} is the stock video service name
+      video_credit: Video’s geleverd door {$service}
       no_services: Er zijn geen <a>stockfotodiensten</a> geconfigureerd.
     cloud_storage:
       api_keys:
@@ -3922,6 +4752,13 @@ prefs:
       # {$service} is the cloud storage service name
       field_label: '{$service} API key'
       no_services: Er zijn geen <a>cloudopslagdiensten</a> geconfigureerd.
+    # YouTube search. Don’t localize “YouTube”
+    youtube:
+      api_keys:
+        title: YouTube API key
+        description: Beheer de API key voor <a>zoeken op YouTube</a>.
+      # API key input label. {$service} is “YouTube”
+      field_label: '{$service} API key'
 
   # AI panel
   ai:
@@ -3932,6 +4769,44 @@ prefs:
     # API key input label, e.g., “OpenAI GPT API Key”
     # {$service} is the AI service name
     field_label: '{$service} API key'
+
+    # Section to add models of the user’s own, such as one served by Ollama on their computer
+    custom_models:
+      title: Je eigen modellen
+      description: Voeg eigen modellen toe, zoals een model dat door Ollama op je computer wordt aangeboden. Ze worden alleen in deze browser opgeslagen.
+      add: Model toevoegen
+      edit: Model bewerken
+      delete: Model verwijderen
+      # {$model} is the model name
+      confirm_delete: Weet je zeker dat je het model “{$model}” wilt verwijderen? De provider ervan wordt ook verwijderd als dit het laatste model is.
+      # Provider step of the dialog
+      provider: Provider
+      provider_description: Selecteer een provider of voeg een aangepast endpoint toe, zoals Ollama of een LLM-gateway.
+      new_provider: Nieuw aangepast endpoint
+      next: Volgende
+      provider_name: Naam van provider
+      api_type: API-type
+      api_type_default: Standaard
+      api_type_chat_completions: Chat Completions API
+      api_type_responses: Responses API
+      api_type_messages: Messages API
+      url: Endpoint-URL
+      url_placeholder: http://localhost:11434
+      api_key: API key (optioneel)
+      # Model step of the dialog
+      model_id: Model-ID
+      model_name: Weergavenaam
+      model_url: Endpoint-URL (optioneel)
+      vision: Accepteert afbeeldingen
+      thinking: Denkt na voordat het antwoordt
+      max_output_tokens: Maximaal aantal uitvoertokens
+      error:
+        missing_name: Voer een naam voor de provider in.
+        duplicate_name: Er bestaat al een provider met deze naam.
+        invalid_url: Voer een geldige URL in die begint met http:// of https://.
+        missing_id: Voer de model-ID in.
+        duplicate_id: Deze provider heeft al een model met deze ID.
+        missing_url: Voer de endpoint-URL van het model of de provider in.
 
   # Accessibility panel
   accessibility:
@@ -3986,6 +4861,25 @@ prefs:
         field_label: Authorization-header (bijv. Bearer <token>) (optioneel)
         saved: Authorization-header opgeslagen.
         removed: Authorization-header verwijderd.
+    resave:
+      title: Inhoud opnieuw opslaan
+      description: Sla na het wijzigen van de configuratie, zoals de volgorde van velden, al je items opnieuw op, zodat ze in de nieuwe indeling worden geschreven, in één commit. De inhoud zelf wordt niet gewijzigd en Markdown-tekst blijft zoals deze is, behalve dat editorcomponenten met hun huidige uitvoer worden geschreven. Opmerkingen in de bestanden worden verwijderd, behalve die bovenaan en die welke met de veldoptie “comment” zijn ingesteld.
+      button_label: Alle inhoud opnieuw opslaan
+      checking: Bezig met controleren van de bestanden…
+      nothing: Alle bestanden hebben al de huidige indeling.
+      summary: |
+        .input {$count :integer}
+        .match $count
+          one {{ {$count} bestand wordt bijgewerkt. }}
+          *   {{ {$count} bestanden worden bijgewerkt. }}
+      failed: |
+        .input {$count :integer}
+        .match $count
+          one {{ {$count} bestand kan niet opnieuw worden opgeslagen en blijft ongewijzigd. Bekijk de browserconsole voor details. }}
+          *   {{ {$count} bestanden kunnen niet opnieuw worden opgeslagen en blijven ongewijzigd. Bekijk de browserconsole voor details. }}
+      check_failed: De bestanden konden niet worden gecontroleerd. Probeer het opnieuw.
+      save_failed: De inhoud kon niet opnieuw worden opgeslagen. Probeer het opnieuw.
+      confirm_button: Opnieuw opslaan
 
 # ==============================================================================
 # Keyboard Shortcuts
@@ -3996,6 +4890,8 @@ keyboard_shortcuts_:
   view_content_library: De inhoudsbibliotheek bekijken
   view_asset_library: De mediabibliotheek bekijken
   search: Zoeken naar items en media
+  next_page: Naar de volgende pagina van een gepagineerde lijst gaan
+  previous_page: Naar de vorige pagina van een gepagineerde lijst gaan
   create_entry: Een nieuw item aanmaken
   save_entry: Een item opslaan
   cancel_editing: Het bewerken van een item annuleren

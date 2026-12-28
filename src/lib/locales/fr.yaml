@@ -23,9 +23,13 @@ reorder: Réorganiser
 # Dialog and form actions: confirmation and cancellation
 cancel: Annuler
 done: Terminé
+close: Fermer
 save: Enregistrer
 # Progress indicator shown on the save button while a save operation is in progress
 saving: Enregistrement…
+# Editor toolbar button label used instead of `save` with Preview Workflow, where a save makes a
+# draft rather than publishing the entry
+save_draft: Enregistrer le brouillon
 
 # Publishing actions: used when committing changes to the repository
 publish: Publier
@@ -52,6 +56,17 @@ collapse_all: Tout réduire
 insert: Insérer
 restore: Restaurer
 discard: Abandonner
+
+# Rich text editor equation dialog
+insert_equation: Insérer une équation
+edit_equation: Modifier l’équation
+# Accessible names of the TeX input and the inline/block choice; Don’t localize TeX
+equation_tex: TeX
+equation_display: Affichage
+equation_inline: En ligne
+equation_block: Bloc
+# Error message below the TeX input; Don’t localize `$`
+equation_invalid: Ce contenu ne peut pas être écrit entre des signes dollar. Vérifiez s’il contient un `$`, qui doit être écrit `\\$`.
 
 # ==============================================================================
 # Common UI Elements
@@ -184,6 +199,9 @@ sign_in_error:
   TOKEN_REQUEST_FAILED: Impossible de demander un jeton d’accès. Veuillez réessayer plus tard.
   TOKEN_REFRESH_FAILED: Impossible d’actualiser le jeton d’accès. Veuillez réessayer plus tard.
   MALFORMED_RESPONSE: Le serveur a répondu avec des données incorrectes. Veuillez réessayer plus tard.
+  # Errors the Git host reports when it sends the user back from its authorization page. {$reason} is the untranslated reason it gave, e.g. “The requested scope is invalid, unknown, or malformed.” or an error code like invalid_scope
+  AUTH_REQUEST_DENIED: 'La connexion a été annulée, ou l’hébergeur Git l’a refusée : {$reason}'
+  AUTH_REQUEST_FAILED: 'L’hébergeur Git n’a pas pu autoriser la connexion : {$reason}'
 
 # Backend and repository validation errors
 # Shown when the configured backend or repository is invalid or inaccessible
@@ -244,7 +262,7 @@ sign_in_with_mobile_instruction: Scannez le code QR ci-dessous avec votre télé
 # Confirmation dialog shown when the CMS is opened with a sign-in link from the mobile sign-in
 # QR code. {$account} is the account name, {$service} is the Git service name, e.g. GitHub
 sign_in_with_link: Se connecter avec un lien
-sign_in_with_link_confirmation: Ce lien vous connecte en tant que {$account} sur {$service} et copie les paramètres de l’appareil sur lequel il a été créé. Ne continuez que si vous avez créé ce lien vous-même.
+sign_in_with_link_confirmation: Ce lien vous connecte en tant que {$account} sur {$service} et copie les paramètres de l’appareil sur lequel il a été créé. Les clés API et les paramètres enregistrés sur cet appareil seront remplacés par ceux du lien. Ne continuez que si vous avez créé ce lien vous-même.
 
 # Sign-in with Sveltia CMS Additions, which manages its own user accounts instead of the Git
 # service’s. Don’t localize “Sveltia CMS Additions”
@@ -299,11 +317,21 @@ additions:
     password: Mot de passe
     # {$service} is the Git host, e.g. GitHub
     provider_only_no_password: Votre compte se connecte uniquement avec {$service}, il n’a donc pas de mot de passe à changer. Un administrateur peut vous en attribuer un en réinitialisant votre mot de passe.
+  # Shown on the sign-in page to an admin while GitLab rejects the stored token
+  repair:
+    title: Nouveaux jetons GitLab requis
+    description: GitLab n’accepte plus le jeton que ce site utilise pour s’y connecter, le contenu ne peut donc pas être chargé. Saisissez de nouveaux jetons pour continuer. Laissez les champs OAuth vides pour conserver l’application actuelle.
+    try_again: Réessayer de se connecter
   setup:
     use_admin_secret: Utiliser le secret d’administration
     title: Configurer Sveltia CMS Additions
     secret_description: Saisissez le secret d’administration défini dans les paramètres de votre service Sveltia CMS Additions. Il n’est conservé dans cet onglet que pendant la configuration.
     admin_secret: Secret d’administration
+    admin_secret_weak_warning: Le secret d’administration défini dans les paramètres de votre service Sveltia CMS Additions ne semble pas aléatoire. Il fonctionne toujours, mais remplacez-le par le résultat de la commande `openssl rand -base64 32`, déverrouillez ici les paramètres enregistrés avec l’ancien secret, puis renouvelez la clé de données.
+    generate_secret: Générer un secret
+    generated_secret: Secret généré
+    copy_secret: Copier le secret
+    generate_secret_description: Copiez-le, définissez-le comme `ADMIN_SECRET` sur votre service Sveltia CMS Additions, par exemple en tant que secret dans le tableau de bord Cloudflare, redéployez si votre plateforme l’exige, puis saisissez-le ici. Il n’est enregistré nulle part, conservez-en donc une copie dans un gestionnaire de mots de passe.
     continue: Continuer
     back: Retour à la connexion
     admin_title: Compte administrateur
@@ -373,7 +401,13 @@ additions:
     previous_secret: Ancien secret d’administration
     unlock: Déverrouiller
     rekey: Recommencer à zéro
-    rekey_confirmation: Recommencer à zéro supprime les identifiants de la GitHub App et les autres secrets enregistrés, et déconnecte tout le monde. Les mots de passe sont conservés. Continuer ?
+    rekey_confirmation: Recommencer à zéro supprime les identifiants de la GitHub App et les autres secrets enregistrés, déconnecte tout le monde et dissocie le compte de chaque personne sur l’hébergeur Git. Un administrateur devra associer de nouveau chaque utilisateur. Les inscriptions via les règles d’inscription sont suspendues jusqu’à ce qu’un administrateur les réactive. Les mots de passe sont conservés. Continuer ?
+    data_key_title: Clé de données
+    data_key_description: La clé de données chiffre les secrets que le service enregistre. Changer le secret d’administration conserve la même clé de données. Si le secret a pu fuiter, changez-le, puis renouvelez ici la clé de données.
+    rotate_data_key: Renouveler la clé de données
+    rotate_data_key_confirmation: Cette action chiffre chaque secret enregistré avec une nouvelle clé de données et déconnecte tout le monde, vous y compris. Les connexions, les comptes de fournisseurs et les mots de passe sont conservés. Continuer ?
+    data_key_rotated: 'La clé de données a été renouvelée et tout le monde a été déconnecté. Tout ce qui a déjà pu être lu reste exposé : remplacez donc également les clés et les jetons enregistrés auprès de votre hébergeur Git et d’autres services.'
+    try_again: Réessayer
     result:
       ok: GitHub est connecté. Vous pouvez maintenant vous connecter.
       github_app_not_created: La GitHub App n’a pas été créée. Utilisez le secret d’administration pour réessayer.
@@ -544,6 +578,13 @@ additions:
       # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
       # Git host, e.g. GitLab
       rule_members_hidden: Personne ne peut s’inscrire avec cette règle, car Sveltia CMS Additions ne peut pas voir qui en fait partie sur {$service}.
+      # Shown in the sign-up rules while they’re paused, e.g. after Start Over. {$service} is the
+      # Git host, e.g. GitHub
+      rules_paused_notice: Les inscriptions via ces règles sont suspendues. Si vous avez utilisé « Recommencer à zéro », le compte {$service} de chaque personne a été dissocié. Associez d’abord de nouveau les comptes de vos utilisateurs existants, puis réactivez les inscriptions. Sinon, ces personnes obtiendraient de nouveaux comptes, même si leurs anciens comptes étaient désactivés.
+      # Label of the switch that pauses or resumes sign-ups through the rules
+      rules_enabled: Autoriser les inscriptions avec ces règles
+      resume_rules: Réactiver les inscriptions
+      rules_resumed: Les inscriptions ont été réactivées.
       save: Enregistrer les paramètres de connexion
       saved: Les paramètres de connexion ont été enregistrés.
     domains_tab: Domaines
@@ -592,6 +633,8 @@ additions:
       oauth_on: Configurée
       oauth_off: Non configurée
       repository_tokens: Les jetons distribués par le service sont limités au dépôt.
+      # Shown for a Forgejo instance where the limit of tokens couldn’t be checked
+      repository_tokens_unverified: Sveltia CMS Additions n’a pas pu confirmer que les jetons qu’il distribue sont limités à ce dépôt. Remplacez la connexion ci-dessous pour vérifier à nouveau. Si ce message apparaît toujours, passez à Forgejo 15 ou une version ultérieure et, d’ici là, donnez aux comptes bot un accès à ce seul dépôt.
       # {$service} is the Git host, e.g. Gitea
       all_repositories: '{$service} ne permet pas de limiter un jeton à un seul dépôt, ne donnez donc aux comptes bot accès qu’à ce dépôt.'
       statuses:
@@ -639,6 +682,7 @@ additions:
     wrong_admin_secret: Le secret d’administration est incorrect.
     admin_secret_missing: Le secret d’administration n’est pas défini dans les paramètres du service Sveltia CMS Additions.
     admin_secret_too_short: Le secret d’administration défini dans les paramètres du service Sveltia CMS Additions est trop court. Utilisez au moins 32 caractères aléatoires.
+    admin_secret_weak: Le secret d’administration défini dans les paramètres du service Sveltia CMS Additions ne semble pas aléatoire. Remplacez-le par le résultat de la commande `openssl rand -base64 32`.
     wrong_previous_secret: L’ancien secret d’administration est incorrect.
     not_an_admin: Cet utilisateur n’est pas administrateur. Choisissez un autre nom d’utilisateur.
     invalid_username: Un nom d’utilisateur comporte de 3 à 30 lettres minuscules, chiffres, points, traits d’union ou traits de soulignement.
@@ -657,6 +701,8 @@ additions:
     invalid_credentials_input: 'Impossible d’enregistrer les identifiants : {$detail}'
     user_disabled: Ce compte est désactivé. Demandez de l’aide à votre administrateur.
     too_many_attempts: Trop de tentatives. Veuillez réessayer plus tard.
+    too_many_comments: Cette entrée ou ce site compte trop de commentaires, il n’est donc pas possible d’en ajouter.
+    body_too_large: La requête était trop volumineuse.
     wrong_password: Le mot de passe actuel est incorrect.
     same_password: Choisissez un nouveau mot de passe différent du mot de passe actuel.
     invalid_github_login: Ce nom d’utilisateur GitHub n’est pas valide.
@@ -684,6 +730,7 @@ additions:
     rule_group_not_connected: Sveltia CMS Additions ne peut pas voir qui fait partie du groupe d’une règle d’inscription sur {$provider}.
     provider_not_set_up: Sveltia CMS Additions n’est pas encore connecté à {$provider}. Demandez à votre administrateur de terminer la configuration.
     provider_sign_in_unavailable: La connexion avec {$provider} nécessite une application OAuth. Ajoutez-en d’abord une à la connexion dans la section Service Git.
+    provider_access_required: Votre compte {$provider} n’a pas d’accès en écriture au dépôt, vous ne pouvez donc pas programmer de publication.
     invalid_url: Il n’y a aucune instance Gitea ou Forgejo à cette URL. Assurez-vous qu’elle commence par `https://`.
     invalid_repository: Le dépôt doit être au format `owner/name`.
     invalid_bot_credentials: Le service Git n’accepte pas le nom d’utilisateur et le mot de passe d’un compte bot. Un compte bot ne peut pas utiliser l’authentification à deux facteurs.
@@ -702,6 +749,7 @@ additions:
     project_not_found: Un jeton ne peut pas voir le projet. Vérifiez le chemin du projet et le rôle du jeton dans celui-ci.
     same_token: L’éditeur et le lecteur ont chacun besoin d’un jeton, appartenant à des utilisateurs différents.
     data_key_locked: Sveltia CMS Additions ne peut pas être utilisé tant qu’un administrateur n’a pas fini de modifier son secret d’administration.
+    data_key_changed: La clé de données ou les secrets enregistrés ont changé pendant cette requête, elle n’a donc pas été menée à terme. Veuillez réessayer.
     not_configured: Sveltia CMS Additions n’est pas configuré correctement. Demandez de l’aide à votre administrateur.
     origin_not_allowed: Ce site n’est pas autorisé à utiliser Sveltia CMS Additions. Demandez à votre administrateur de l’ajouter aux domaines autorisés.
     provider_mismatch: Sveltia CMS Additions est connecté à un service Git différent de celui qu’utilise ce site. Demandez à votre administrateur de vérifier la configuration.
@@ -724,6 +772,8 @@ additions:
     invalid_email_provider: Ce fournisseur de messagerie n’est pas pris en charge.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: Votre mot de passe a été réinitialisé. Connectez-vous avec votre nom d’utilisateur et le mot de passe temporaire fourni par votre administrateur, puis choisissez-en un nouveau.
+    # Shown to whoever can’t sign in as the Git host rejects the site’s stored token
+    git_token_rejected: GitLab n’accepte plus le jeton que ce site utilise pour s’y connecter. Demandez à un administrateur de se connecter et de saisir de nouveaux jetons.
     # {$url} is the URL of the service
     incompatible: Cette version de Sveltia CMS ne fonctionne pas avec le service Sveltia CMS Additions à l’adresse {$url}.
     unreachable: Impossible de joindre Sveltia CMS Additions. Veuillez réessayer plus tard.
@@ -826,10 +876,18 @@ install_as_app: Installer en tant qu’application
 contents: Contenus
 assets: Ressources
 editorial_workflow: Flux éditorial
+# Label and tooltip of the Editorial Workflow button in the page switcher when it has a badge with
+# the number of items in review. {$count} is that number
+editorial_workflow_in_review_count: 'Flux éditorial (en révision : {$count :integer})'
+# Same, but used when the workflow has no In Review stage, so the items in the Ready stage are
+# counted instead. {$count} is that number
+editorial_workflow_ready_count: 'Flux éditorial (prêts : {$count :integer})'
 # Name of the Editorial Workflow page when all the content uses Preview Workflow, which has no
 # review stages, so the page only lists the drafts
 drafts: Brouillons
 cms_config: Configuration du CMS
+# Administration section listing the singletons with the `admin` option
+site_settings: Paramètres du site
 # Mobile menu page title (shown only on small screens)
 menu: Menu
 # Mobile menu page section heading listing the custom pages registered by the site
@@ -897,7 +955,11 @@ publishing_changes_failed: Impossible de publier les modifications. Veuillez ré
 
 # Notifications: button aria-labels and section headings
 show_notifications: Afficher les notifications
+# Same, but used when there are some. {$count} is the number of notifications
+show_notifications_count: Afficher les notifications ({$count :integer})
 notifications: Notifications
+# Shown in the notifications menu when it’s empty
+no_notifications: Vous n’avez aucune notification.
 
 # Account menu: button aria-labels and section headings
 show_account_menu: Afficher le menu du compte
@@ -908,10 +970,26 @@ account: Compte
 live_site: Site en ligne
 git_repository: Dépôt Git
 settings: Paramètres
+settings_load_failed: Impossible de charger les paramètres. Veuillez réessayer plus tard.
 
 # Page for the people who look after the CMS, apart from the personal settings: user management
 # and the CMS configuration
 administration: Administration
+
+# Branch menu: button label and tooltip, and the states of its list
+switch_branch: Changer de branche
+# Branch menu: current branch fallback label and menu name
+branch_menu: Branche
+loading_branches: Chargement des branches…
+no_branches: Aucune branche trouvée.
+# Toast notification shown when the branch requested with the `branch` URL parameter isn’t available
+# {$branch} is the branch name
+branch_not_available: La branche « {$branch} » n’est pas disponible, la branche par défaut est donc utilisée à la place.
+# Button on the sign-in error page that opens the CMS on the default branch when the branch requested with the `branch` URL parameter can’t be loaded
+back_to_default_branch: Retour à la branche par défaut
+# Infobar shown on a small screen while the CMS works on a branch other than the configured one
+# {$branch} is the branch name
+other_branch_notice: Vous travaillez sur la branche « {$branch} ».
 
 # Help menu: button aria-labels and section headings
 show_help_menu: Afficher le menu d’aide
@@ -981,6 +1059,7 @@ asset_location:
   repository: Votre site
   external: Emplacements externes
   stock_photos: Banques d’images
+  stock_videos: Banques de vidéos
   # Ways to create an image, such as a QR code
   new_image: Nouvelle image
 
@@ -1042,6 +1121,47 @@ file_not_found: Fichier introuvable.
 # {$selected} is the selected item count and {$total} is the total item count
 x_of_x_selected: '{$selected} sur {$total} sélectionné(s)'
 
+# Pagination of the entry list, shown below it
+# Accessible name of the pagination controls
+pagination: Pagination
+previous_page: Page précédente
+next_page: Page suivante
+# Accessible name of the menu to pick a page
+page: Page
+# {$page} is a page number, as listed in the menu
+page_x: Page {$page :integer}
+# Accessible name of the menu to pick the number of items on a page
+items_per_page: Éléments par page
+# {$count} is the number of items on a page, as listed in the menu
+x_per_page: '{$count :integer} par page'
+# Position of the items on the current page, e.g. “26–50 of 340”. {$first} and {$last} are the
+# positions of the first and last items, and {$total} is the total number of items
+page_range: '{$first :integer}–{$last :integer} sur {$total :integer}'
+# Announced to screen readers when the page changes. {$page} is the page number and {$count} is the
+# number of pages
+page_x_of_y: Page {$page :integer} sur {$count :integer}
+# Banner shown above the entry list when every entry on the current page is selected, like Gmail’s.
+# {$count} is the number of entries on the page
+all_x_entries_on_page_selected: |
+  .input {$count :integer}
+  .match $count
+    one {{ {$count} entrée de cette page est sélectionnée. }}
+    *   {{ Les {$count} entrées de cette page sont toutes sélectionnées. }}
+# Button in the banner that selects the entries on the other pages too. {$count} is the total number
+# of entries
+select_all_x_entries: |
+  .input {$count :integer}
+  .match $count
+    one {{ Sélectionner {$count} entrée }}
+    *   {{ Sélectionner les {$count} entrées }}
+# Banner shown once every entry on every page is selected. {$count} is the total number of entries
+all_x_entries_selected: |
+  .input {$count :integer}
+  .match $count
+    one {{ {$count} entrée est sélectionnée. }}
+    *   {{ Les {$count} entrées sont toutes sélectionnées. }}
+clear_selection: Effacer la sélection
+
 # View switcher: toggle between list and grid views
 switch_view: Changer de vue
 table_view: Vue tableau
@@ -1099,6 +1219,18 @@ descending_number: '{$label}, du plus grand au plus petit'
 # Filter menu: button labels and options
 filter: Filtrer
 filtering_options: Options de filtrage
+# Value filter in the Filter menu: its label followed by the number of picked values, e.g.
+# “Category (2)”. {$label} is the filter label and {$count} is the number of picked values
+filter_label_with_count: '{$label} ({$count :integer})'
+# Filter menu item opening a dialog to pick from a long list of values: the filter label, followed
+# by the number of picked values if any. {$label} is the filter label and {$count} is the number of
+# picked values
+filter_label_dialog: '{$label}…'
+filter_label_with_count_dialog: '{$label} ({$count :integer})…'
+# Accessible name of the search box in the dialog listing the values of a filter
+search_values: Rechercher des valeurs
+# Filter menu item that turns every filter off
+clear_filters: Effacer les filtres
 
 # Group menu: button labels and options
 group: Grouper
@@ -1199,6 +1331,20 @@ back_to_parent_folder: Retour au dossier parent
 
 # Search page: headings and aria-labels
 search_results: Résultats de recherche
+# Accessible name of the dropdown that limits a search to a collection or an asset folder
+search_in: Rechercher dans
+# Dropdown option to search every collection
+all_contents: Tous les contenus
+# Heading of the search results outside the collection the search has started from
+other_collections: Autres collections
+# Heading of the search results outside the asset folder the search has started from
+other_folders: Autres dossiers
+# Buttons shown when nothing matches in the collection or folder being searched
+search_all_contents: Rechercher dans tous les contenus
+search_all_assets: Rechercher dans toutes les ressources
+# Added to the screen reader announcement when a search is limited
+# {$target} is the name of a collection or an asset folder
+searching_in_x: Recherche dans {$target}.
 # {$terms} is the current search query text
 search_results_for_x: Résultats de recherche pour « {$terms} »
 
@@ -1387,6 +1533,15 @@ copy_options: Options de copie
 edit_asset: Modifier la ressource
 # {$name} is the selected asset name
 edit_x: Modifier {$name}
+# {$name} is the description of a stock video, which can be played in the Select Video dialog
+play_x: Lire {$name}
+stop_x: Arrêter {$name}
+
+# Shown when the Asset Library’s dialogs, e.g. to select or upload assets, can’t be loaded
+asset_tools_load_failed: Impossible de charger les outils de ressources. Veuillez réessayer.
+
+# Shown when the image editor or a panel to create an image can’t be loaded
+image_tools_load_failed: Impossible de charger les outils d’image. Veuillez réessayer.
 
 # Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
 # the Select Image dialog. The dialog title is the “edit_x” string above
@@ -1499,8 +1654,10 @@ replace_x: Remplacer {$name}
 # File/Image field: labels of the Replace and Remove buttons
 replace_file: Remplacer le fichier
 replace_image: Remplacer l’image
+replace_video: Remplacer la vidéo
 remove_file: Retirer le fichier
 remove_image: Retirer l’image
+remove_video: Supprimer la vidéo
 
 # File selection prompts: drop zones and file pickers
 # Browse prompt shown when drag-and-drop is unavailable on desktop and pointer devices
@@ -1828,6 +1985,47 @@ no_entries_created: Cette collection ne contient encore aucune entrée.
 create_new_entry: Créer une entrée
 # “Entry” option label in the create button menu
 entry: Entrée
+# Option in the create button menu to start an entry without a template
+blank_entry: Entrée vierge
+
+# Entry templates: menu item in the editor’s overflow menu to save the open entry as a template
+save_as_template: Enregistrer comme modèle…
+# Title of the dialog saving an entry as a template
+save_entry_as_template: Enregistrer comme modèle
+# Accessible name of the text field for the name of a template
+template_name: Nom du modèle
+# Description above the text field for the name of a template
+enter_template_name: Saisissez un nom pour le modèle.
+# Note shown when a template with the entered name exists
+template_replace_note: Un modèle portant ce nom existe déjà. Il sera remplacé.
+# Note shown when some files or related entries of the entry can’t be part of the template
+template_assets_note: Les fichiers non enregistrés ou appartenant uniquement à cette entrée, ainsi que les références à des entrées non enregistrées, ne seront pas inclus.
+# Toast shown after an entry has been saved as a template
+template_saved: Modèle enregistré.
+# Error shown when a template couldn’t be saved
+saving_template_failed: Impossible d’enregistrer le modèle. Veuillez réessayer.
+# Option in the create button menu to rename or delete templates
+manage_templates: Gérer les modèles…
+# Title of the dialog listing templates, and the accessible name of the list
+manage_templates_title: Gérer les modèles
+# Text shown in the dialog listing templates when there are none
+no_templates: Il n’y a aucun modèle.
+# Validation errors for the name of a template
+template_name_error:
+  empty: Saisissez un nom.
+  duplicate: Un autre modèle porte déjà ce nom.
+# Error shown when a template couldn’t be renamed
+renaming_template_failed: Impossible de renommer le modèle. Veuillez réessayer.
+# Title of the dialog confirming the deletion of a template
+delete_template: Supprimer le modèle
+# Accessible name of the button deleting a template; {$name} is the template name
+delete_template_x: Supprimer {$name}
+# {$name} is the template name
+confirm_deleting_template: Voulez-vous vraiment supprimer le modèle « {$name} » ?
+# Added to `confirm_deleting_template` for the collection’s default template
+confirm_deleting_default_template: Il s’agit du modèle par défaut, les nouvelles entrées seront donc vierges au départ.
+# Error shown when a template couldn’t be deleted
+deleting_template_failed: Impossible de supprimer le modèle. Veuillez réessayer.
 
 # Special entry types
 # Fallback label for collection index files when no custom label is configured
@@ -1886,6 +2084,47 @@ assets_saved_and_published: |
   .match $count
     one {{ Ressource enregistrée et publiée. }}
     *   {{ {$count} ressources enregistrées et publiées. }}
+assets_submitted_for_review: |
+  .input {$count :integer}
+  .match $count
+    one {{ Ressource envoyée en révision. }}
+    *   {{ {$count} ressources envoyées en révision. }}
+assets_replacement_needs_direct_changes: Ce remplacement modifie aussi des entrées, ce qui ne peut pas encore être révisé depuis la bibliothèque de ressources. Définissez `direct_asset_changes` pour remplacer la ressource.
+assets_replacement_spans_reviews: Les fichiers ne peuvent pas être remplacés ensemble, car ils sont en attente de révision dans des pull requests différentes. Publiez-les ou abandonnez-les d’abord.
+asset_awaiting_review: En attente de révision
+asset_awaiting_review_note: Ce fichier est enregistré pour révision et n’apparaît pas sur votre site tant qu’il n’est pas publié.
+assets_publish_failed: Impossible de publier le fichier. Veuillez réessayer.
+assets_discard_failed: Impossible d’abandonner le fichier. Veuillez réessayer.
+assets_publish_refused_changed: Les fichiers ont été modifiés depuis que vous les avez ouverts. Rechargez la page pour vérifier la dernière version avant de publier.
+assets_publish_refused_other: Ces fichiers ne peuvent pas être publiés ici, car ils sont accompagnés d’autres modifications que le CMS ne peut pas vous montrer. Demandez à une personne chargée du développement de les vérifier.
+asset_request_title: |
+  .input {$count :integer}
+  .match $count
+    one {{ Fichier modifié }}
+    *   {{ {$count} fichiers modifiés }}
+asset_discard_confirm_title: Abandonner les modifications
+asset_discard_confirm_uploads: Les fichiers importés seront supprimés. Cette action est irréversible.
+asset_discard_confirm_other: Les modifications en attente seront abandonnées. Les fichiers restent tels quels.
+asset_publish_confirm_title: Publier les modifications
+asset_publish_confirm_upload: Les fichiers importés seront publiés sur votre site.
+asset_publish_confirm_delete: Les fichiers supprimés seront retirés de votre site.
+asset_publish_confirm_metadata: Les modifications des métadonnées seront publiées.
+assets_pending_change: Des modifications de ce fichier sont en attente de révision. Publiez-les ou abandonnez-les d’abord.
+asset_request_not_allowed: Cette action ne peut pas être effectuée sur la pull request actuellement. Son étape ou vos autorisations ont peut-être changé.
+asset_request_move_next: Passer à « {$stage} »
+asset_request_working: Mise à jour des fichiers…
+asset_request_published: Les fichiers ont été publiés.
+asset_request_discarded: Les fichiers ont été abandonnés.
+asset_awaiting_stage_note: Passez-le à « {$stage} » sur la page Flux éditorial avant de publier.
+asset_awaiting_review_delete_note: La suppression de ce fichier est enregistrée pour révision. Le fichier reste sur votre site jusqu’à la publication de la suppression.
+asset_awaiting_review_metadata_note: Les modifications des métadonnées de ce fichier sont enregistrées pour révision et n’apparaissent pas sur votre site tant qu’elles ne sont pas publiées.
+asset_request_file_deleted: '{$path} (supprimé)'
+asset_request_file_metadata: Métadonnées de {$path}
+asset_request_metadata_unavailable: Le contenu n’est pas disponible. Vérifiez la pull request sur le service Git.
+# Warning in the dialog confirming that files are published, listing the ones that may be unsafe
+publish_active_files: 'Ces fichiers ne sont pas des médias ou des documents ordinaires et peuvent exécuter des scripts sur votre site ou modifier la façon dont il est construit. Ne les publiez que si vous leur faites confiance :'
+assets_deletion_needs_direct_changes: La suppression de cette ressource modifie aussi des entrées, ce qui ne peut pas encore être révisé depuis la bibliothèque de ressources. Définissez `direct_asset_changes` pour supprimer la ressource.
+assets_deletion_now_used: Des entrées utilisent désormais les fichiers à supprimer, la suppression ne peut donc pas être publiée. Mettez à jour les entrées ou abandonnez la suppression.
 asset_urls_copied: |
   .input {$count :integer}
   .match $count
@@ -2010,6 +2249,34 @@ editor_options: Options de l’éditeur
 # Preview controls
 show_second_pane: Afficher le second volet
 show_preview: Afficher l’aperçu
+preview_file: Prévisualiser {$name}
+# Responsive design mode of the preview pane, which shows the preview at the size of a device.
+# Label of the button that turns the mode on and off
+responsive_design_mode: Mode de conception adaptative
+# Accessible label of the bar of controls above the preview
+preview_size_controls: Commandes de taille de l’aperçu
+# Accessible label of the menu of viewport sizes
+preview_size: Taille de l’aperçu
+# Names of the built-in viewport sizes
+preview_size_mobile: Mobile
+preview_size_tablet: Tablette
+preview_size_desktop: Ordinateur
+# Choice shown in the size menu when the size isn’t one of those listed
+preview_size_custom: Personnalisée
+# Accessible labels of the number inputs for the viewport size in pixels
+preview_width: Largeur de la fenêtre d’affichage
+preview_height: Hauteur de la fenêtre d’affichage
+# Placeholder of the height input when the preview fills the pane’s height
+preview_height_auto: Auto
+# Button that swaps the width and height of the viewport
+rotate_preview: Pivoter
+# Accessible label of the zoom menu
+preview_zoom: Zoom
+# Zoom option that scales the preview down to fit the pane
+preview_zoom_fit: Ajuster
+# Accessible labels of the handles dragged to resize the preview
+resize_preview_width: Redimensionner la largeur de l’aperçu
+resize_preview_height: Redimensionner la hauteur de l’aperçu
 
 # Editor settings
 sync_scrolling: Synchroniser le défilement
@@ -2024,6 +2291,9 @@ locale_content_error_short: (erreur)
 field_groups: Groupes de champs
 # Short status indicator appended to field group names
 field_group_error_short: (erreur)
+
+# Accessible name of the tabs for the files an entry is made of, shown in the editor
+entry_files: Fichiers de l’entrée
 
 # Pane labels
 edit: Modifier
@@ -2042,6 +2312,18 @@ preview_content: Aperçu du contenu
 
 # Preview iframe labels
 content_preview: Aperçu du contenu
+
+# Live preview in the preview pane
+live_preview:
+  connecting: Connexion à l’aperçu en direct…
+  unavailable: L’aperçu en direct n’est pas disponible, l’aperçu intégré est donc affiché.
+  unavailable_same_origin: L’aperçu en direct n’est pas disponible, l’aperçu intégré est donc affiché. Une page ayant la même origine que le CMS n’a pas d’espace de stockage, et ses scripts et polices doivent être servis avec des en-têtes CORS. Consultez la console du navigateur.
+  unavailable_redirected: La page d’aperçu a été redirigée vers l’origine du CMS, l’aperçu intégré est donc affiché. Vérifiez l’option `site_url`.
+  out_of_date: L’aperçu n’est plus à jour.
+  invalid_entry: L’entrée contient des valeurs non valides, la page ne peut donc pas être générée.
+  not_found: Le site n’a pas de page pour cette entrée.
+  render_failed: La page n’a pas pu être générée.
+  no_url: L’adresse de la page ne peut pas encore être déterminée. Remplissez les champs qu’elle utilise.
 
 # Locale content options
 # {$locale} is the localized language name for the content options menu, e.g., English
@@ -2106,12 +2388,43 @@ deploy_preview:
   # control is disabled meanwhile, because the live site holds the published version, or nothing at
   # all when the entry is new
   awaiting: Recherche d’un aperçu
+  # Button label while the provider is building a preview of the changes in a change set. The
+  # button is disabled meanwhile
+  building_label: Construction de l’aperçu…
+  # Shown below the button to check again, when the provider reports no preview of the changes in a
+  # change set
+  not_found: Aucun aperçu n’a encore été trouvé pour ces modifications.
   # Short forms of the states above, used on the compact badge shown on an Editorial Workflow card,
   # where the full sentences don’t fit. A lookup in flight gets no badge, because it’s over in
   # moments
   short:
     building: Construction…
     failed: Échec de la construction
+
+# Indicator in the global toolbar that tells editors whether the change they saved is live on the
+# site. The state comes from the CI/CD provider connected to the Git backend. Keep the wording free
+# of CI jargon, as editors are often non-technical.
+site_status:
+  # Name of the popup opened from the indicator, read by screen readers
+  label: Statut du site
+  # Button label in the toolbar while the site is being updated with the saved change
+  building: Mise à jour en cours…
+  # Button label once the saved change is live, shown for a few seconds
+  updated: Site mis à jour
+  # Button label when the site couldn’t be updated with the saved change
+  failed: Échec de la mise à jour
+  # Explanation in the popup while the site is being updated. The changes may be someone else’s, as
+  # the indicator also appears when a build is already running at sign-in
+  building_description: Le site est en cours de mise à jour avec les dernières modifications. Cela peut prendre quelques minutes.
+  # Explanation in the popup once the change is live
+  updated_description: Les dernières modifications sont maintenant en ligne sur le site.
+  # Explanation in the popup when the site couldn’t be updated. The failure may lie in the site’s own
+  # code rather than the change, so the editor is told not to assume it’s theirs, and who to ask
+  failed_description: Les dernières modifications sont enregistrées, mais elles ne sont pas encore en ligne, car le site n’a pas pu être mis à jour. Ce n’est pas forcément dû à vos modifications. Si le problème persiste, contactez l’administrateur de votre site.
+  # Button in the popup to ask the CI/CD provider again after a failure
+  check_again: Vérifier à nouveau
+  # Button in the popup to hide the indicator after a failure
+  dismiss: Ignorer
 
 # Content copying from other locales
 copy_from: Copier depuis…
@@ -2138,6 +2451,11 @@ revert_changes: Annuler les modifications
 revert_all_changes: Annuler toutes les modifications
 restore_default: Restaurer les valeurs par défaut
 clear_all: Tout effacer
+unset: Ne pas définir
+set_value: Définir une valeur
+not_set: Non défini
+# Button showing a menu of the optional fields that can be added to an entry, object or list item
+add_field: Ajouter un champ
 confirm_reverting_changes: Voulez-vous vraiment annuler toutes les modifications apportées à cette entrée ?
 # {$locale} is a locale name, e.g. French
 confirm_reverting_changes_x_locale: Voulez-vous vraiment annuler toutes les modifications apportées au contenu en {$locale} ?
@@ -2301,6 +2619,10 @@ entry_sidebar:
     generated_on_save: Le slug est généré à partir du contenu de l’entrée lors de son enregistrement. Les éventuelles date et heure qu’il contient seront celles de l’enregistrement.
     unavailable: Cette entrée n’a pas de slug.
 
+  # Review panel: shows the reviews and comments on an unpublished entry
+  review:
+    title: Révision
+
   # History panel: shows entry commit history
   history:
     title: Historique
@@ -2322,6 +2644,10 @@ entry_sidebar:
     # Summary of the unsaved changes, shown as the newest revision
     unsaved: Modifications non enregistrées
     unsaved_description: Vos modifications qui n’ont pas encore été enregistrées
+    # Summary of the saved draft of an entry that hasn’t been published, shown as the newest revision
+    unpublished_changes: Modifications non publiées
+    # Label of a revision saved to a draft that hasn’t been published yet
+    unpublished: Non publiée
     restore: Restaurer cette révision
     restore_from: Restaurer la révision « De »
     show_unchanged: Afficher les champs inchangés
@@ -2532,6 +2858,9 @@ dimensions: Dimensions
 duration: Durée
 # Short heading for a list of entries using the selected asset
 used_in: Utilisée dans
+# An entry template using the selected asset, shown in the “Used in” list. {$collection} is the
+# collection name and {$template} is the template name
+used_in_entry_template: '{$collection} › {$template} (modèle)'
 created_date: Date de création
 location: Localisation
 
@@ -2714,11 +3043,13 @@ assets_dialog:
   title:
     file: Sélectionner un fichier
     image: Sélectionner une image
+    video: Sélectionner une vidéo
     folder: Sélectionner un dossier
 
   # Search input labels
   search_for_file: Rechercher des fichiers
   search_for_image: Rechercher des images
+  search_for_video: Rechercher des vidéos
 
   # Locations panel aria-label
   locations: Emplacements
@@ -2751,15 +3082,52 @@ assets_dialog:
     invalid_key: Votre clé API n’est pas valide ou a expiré. Veuillez la vérifier et réessayer.
     search_fetch_failed: Une erreur s’est produite lors de la recherche de ressources. Veuillez réessayer plus tard.
     image_fetch_failed: Une erreur s’est produite lors du téléchargement de la ressource sélectionnée. Veuillez réessayer plus tard.
+    video_fetch_failed: Une erreur s’est produite lors du téléchargement de la vidéo sélectionnée. Veuillez réessayer plus tard.
+    video_too_large: Aucune version de cette vidéo ne respecte la limite de taille de fichier de {$size}.
+    video_play_failed: La vidéo n’a pas pu être lue. Vous pouvez tout de même la sélectionner.
+
+  # YouTube panel of a Video field. Don’t localize “YouTube”
+  youtube:
+    enter_link: 'Collez un lien YouTube ou un identifiant de vidéo :'
+    # Status of the pasted value
+    checking: Vérification de la vidéo…
+    invalid: Ceci n’est pas un lien ou un identifiant de vidéo YouTube.
+    ready: La vidéo est sélectionnée.
+    unverified: La vidéo n’a pas pu être vérifiée, probablement à cause d’un problème de réseau. Vous pouvez tout de même l’insérer.
+    unavailable: Cette vidéo n’existe pas, est privée ou ne peut pas être intégrée.
+    # YouTube search, with the user’s own YouTube Data API key
+    search_heading: Rechercher sur YouTube
+    search_query: Termes de recherche
+    search: Rechercher
+    no_api_key: Saisissez votre clé API YouTube Data pour rechercher des vidéos.
+    get_api_key: Obtenir une clé API
+    results: Résultats de YouTube
+    no_results: Aucune vidéo trouvée.
+    load_more: Charger plus
+    terms: Conditions d’utilisation de YouTube
+    privacy: Règles de confidentialité de Google
+    error_invalid_key: YouTube a rejeté la clé API. Vérifiez qu’elle est correcte et que ses restrictions autorisent ce site.
+    error_quota: Le quota de recherche quotidien de la clé API est épuisé. Réessayez demain ou collez plutôt un lien.
+    error_not_enabled: L’API YouTube Data n’est pas activée pour le projet de la clé API.
+    error_network: Impossible de joindre YouTube. Vérifiez votre connexion et réessayez.
+    error_failed: La recherche a échoué. Réessayez plus tard.
 
   # Stock photo panels
   available_images: Images disponibles
+  available_videos: Vidéos disponibles
   available_files: Fichiers disponibles
+
+  # Stock videos
+  downloading_video: Téléchargement de la vidéo…
+  video: Vidéo
+  # {$duration} is the length of a video, like 0:24
+  video_duration: Vidéo, {$duration}
 
   # URL entry option
   enter_url: Saisir une URL
   enter_file_url: 'Saisissez l’URL du fichier :'
   enter_image_url: 'Saisissez l’URL de l’image :'
+  enter_video_url: 'Saisissez l’URL de la vidéo :'
   # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
   retrieve_url: Récupérer si possible
   retrieving_url: Récupération…
@@ -2767,6 +3135,7 @@ assets_dialog:
     network: Impossible de récupérer le fichier, probablement parce que son serveur ne le permet pas. Vous pouvez tout de même insérer l’URL telle quelle, ou télécharger le fichier puis l’importer.
     http: Le serveur a renvoyé une erreur. Vérifiez l’URL et réessayez, ou insérez l’URL telle quelle.
     image_type: L’URL ne pointe pas vers une image.
+    video_type: L’URL ne pointe pas vers une vidéo.
     file_type: L’URL pointe vers une page web, et non vers un fichier.
     size: Le fichier dépasse la taille maximale.
     timeout: Le serveur a mis trop de temps à répondre. Veuillez réessayer plus tard ou insérer l’URL telle quelle.
@@ -2786,6 +3155,7 @@ assets_dialog:
   # Photo credit dialog (stock photos)
   photo_credit:
     title: Crédit photo
+    video_title: Crédit vidéo
     description: 'Utilisez le crédit suivant si possible :'
     # {$field} is the label of the Markdown field the credit is added to
     insert_to_field: Insérer dans {$field}
@@ -2833,6 +3203,13 @@ editor_components:
   title: Titre
   link: Lien
   caption: Légende
+  # Divider marking where the excerpt of an entry ends, written as `<!--more-->`
+  more: Balise « Lire la suite »
+
+# DateTime field: labels of the properties saved with the `fields` option
+date_time_properties:
+  datetime: Date et heure
+  timezone: Fuseau horaire
 
 # Image field: labels of the properties saved along with the image
 image_properties:
@@ -2844,6 +3221,8 @@ image_properties:
   credit: Crédit
   width: Largeur
   height: Hauteur
+  # Length of a video in whole seconds
+  duration: Durée (secondes)
   # Focal point of an image: the part kept in view when the image is cropped
   focus: Point focal
   # When the photo was taken
@@ -2977,9 +3356,10 @@ config:
 
   # Error location prefixes
   error_locator:
-    # {$collection}, {$file}, {$component}, and {$field} are the offending config item names
+    # {$collection}, {$file}, {$folder}, {$component}, and {$field} are the offending config item names
     collection: collection {$collection}
     file: fichier {$file}
+    folder: Dossier {$folder}
     component: composant {$component}
     # Don’t localize `{$field}`
     field: champ `{$field}`
@@ -3047,6 +3427,8 @@ config:
     invalid_sanitize_replacement: L’option `sanitize_replacement` est définie sur `{$replacement}`, mais elle contient un caractère qui ne peut pas être utilisé dans un slug ; elle ne peut donc pas servir de remplacement.
     # {$option} is the option name (`site_url` or `display_url`) and {$url} is the configured value
     invalid_url_option: L’option `{$option}` est définie sur `{$url}`, mais elle doit être une URL absolue commençant par `https://` ou `http://`.
+    # Don’t localize `per_page` and `pagination`
+    invalid_pagination_per_page: L’option `per_page` de `pagination` doit être un entier positif, comme `50`.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: L’option `stages` de `publish_mode` doit commencer par `draft` et lister les étapes dans l’ordre `draft`, `pending_review`, `pending_publish`, sans répétition.
     # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
@@ -3107,8 +3489,14 @@ config:
     option_field_not_found: L’option `{$option}` fait référence à `{$name}`, mais aucun champ de ce nom n’est défini.
     # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
     fieldset_not_found: Le jeu de champs « {$name} » est inclus, mais il n’est pas défini dans l’option `fieldsets`.
-    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
-    circular_fieldset: 'Un jeu de champs ne peut pas s’inclure lui-même, directement ou par l’intermédiaire d’un autre : {$path}.'
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`; Don’t localize `max_depth`
+    circular_fieldset: 'Un jeu de champs s’inclut lui-même : {$path}. Pour le répéter jusqu’à une certaine profondeur, ajoutez l’option `max_depth` à l’inclusion qui ferme la boucle.'
+    # {$name} is the fieldset name and {$path} is the names of the fieldsets including each other, e.g. `card → card`
+    fieldset_in_own_list: 'Le jeu de champs « {$name} » s’inclut lui-même dans la même liste de champs : {$path}. Il ne peut être répété que dans un champ List ou Object.'
+    # {$name} is the fieldset name, and {$min} and {$max} are numbers; Don’t localize `max_depth`
+    invalid_fieldset_max_depth: L’option `max_depth` de l’inclusion « {$name} » doit être un entier compris entre {$min} et {$max}.
+    # {$name} is the fieldset name and {$max} is a formatted number; Don’t localize `max_depth`
+    fieldset_too_large: La configuration comporte plus de {$max} champs une fois le jeu de champs « {$name} » répété. Réduisez la valeur de l’option `max_depth` ou incluez le jeu de champs à moins d’endroits.
     # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
     fieldset_invalid_type: Le jeu de champs « {$fieldset} » ne peut pas être inclus dans l’option `types`, car son champ `{$name}` n’est pas un champ Object avec l’option `fields`.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
@@ -3119,6 +3507,8 @@ config:
     invalid_regex: L’option `{$option}` contient une expression régulière non valide `{$pattern}`, qui est ignorée.
     # {$name} is the group name from the configuration; Don’t localize `reorder`, `group` and `view_groups`
     invalid_reorder_group: L’option `reorder` fait référence à un groupe de vue nommé `{$name}`, mais aucun groupe de ce nom n’est défini dans l’option `view_groups`.
+    # {$path} is the folder path from the configuration; Don’t localize `nested.folders`
+    duplicate_nested_folder_path: L’option `nested.folders` liste le dossier `{$path}` plusieurs fois.
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit` and `fields`
     invalid_bulk_edit_field: La liste `fields` de l’option `bulk_edit` fait référence à un champ nommé `{$name}`, mais aucun champ de premier niveau de ce nom n’est défini dans la collection.
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit`, `fields` and `multiple`
@@ -3133,6 +3523,8 @@ config:
     invalid_view_group_field: L’option `view_groups` fait référence à un champ nommé `{$name}`, mais aucun champ de ce nom n’est défini dans la collection.
     # {$name} is the field name from the configuration; Don’t localize `view_filters`
     invalid_view_filter_field: L’option `view_filters` fait référence à un champ nommé `{$name}`, mais aucun champ de ce nom n’est défini dans la collection.
+    # {$name} is the field name from the configuration; Don’t localize `view_filters`, `pattern`, `Boolean`, `Relation`, `Select`, `String` and `List`
+    unsupported_view_filter_field: L’option `view_filters` ne peut pas proposer les valeurs de `{$name}` pour filtrer. Sans option `pattern` ou de comparaison, seul un champ Boolean, Relation, Select, String ou List sans sous-champs est pris en charge.
     # {$count} is the 1-based view group index in the configuration array; Don’t localize `name`
     missing_view_group_name: Le groupe de vue {$count} doit avoir l’option `name` définie comme une chaîne non vide.
     # {$name} is the invalid or duplicate view group name
@@ -3140,6 +3532,8 @@ config:
     duplicate_view_group_name: Les noms de groupes de vue doivent être uniques, or `{$name}` est utilisé plusieurs fois.
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: Le filtre de vue {$count} doit avoir l’option `name` définie comme une chaîne non vide.
+    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `label` and `pattern`
+    missing_view_filter_label: Le filtre de vue {$count} doit avoir l’option `label` lorsqu’il a une option `pattern` ou une option de comparaison.
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: Le nom de filtre de vue `{$name}` n’est pas valide. Il ne doit pas contenir de caractères spéciaux.
     duplicate_view_filter_name: Les noms de filtres de vue doivent être uniques, or `{$name}` est utilisé plusieurs fois.
@@ -3147,11 +3541,18 @@ config:
     invalid_view_group_default: L’option `default` de `view_groups` est définie sur `{$name}`, mais aucun groupe de vue ne porte ce nom.
     # {$name} is the default view filter name from the configuration; Don’t localize `default` and `view_filters`
     invalid_view_filter_default: L’option `default` de `view_filters` est définie sur `{$name}`, mais aucun filtre de vue ne porte ce nom.
+    # {$name} is the default view filter name from the configuration; Don’t localize `default`, `view_filters` and `pattern`
+    unsupported_view_filter_default: L’option `default` de `view_filters` est définie sur `{$name}`, mais un filtre de vue sans option `pattern` ou de comparaison n’a aucune valeur à appliquer par défaut.
     # {$count} is the 1-based collection index in the configuration array; Don’t localize `name`
     missing_collection_name: La collection {$count} doit avoir l’option `name` définie comme une chaîne non vide.
     # {$name} is the invalid or duplicate collection name
     invalid_collection_name: Le nom de collection `{$name}` n’est pas valide. Il ne doit pas contenir de caractères spéciaux.
     duplicate_collection_name: Les noms de collections doivent être uniques, or `{$name}` est utilisé plusieurs fois.
+    # {$count} is the 1-based collection group index; Don’t localize `name`
+    missing_collection_group_name: Le groupe de collections {$count} doit avoir l’option `name` définie comme une chaîne non vide.
+    # {$name} is the invalid or duplicate collection group name
+    invalid_collection_group_name: Le nom de groupe de collections `{$name}` n’est pas valide. Il ne doit pas contenir de caractères spéciaux.
+    duplicate_collection_group_name: Les noms de groupes de collections doivent être uniques, or `{$name}` est utilisé plusieurs fois.
     # {$count} is the 1-based file index inside a file collection; Don’t localize `name`
     missing_collection_file_name: Le fichier de collection {$count} doit avoir l’option `name` définie comme une chaîne non vide.
     # {$name} is the invalid or duplicate collection file name
@@ -3161,6 +3562,30 @@ config:
     collection_no_fields: La collection doit avoir l’option `fields` ou `field_groups` définie avec au moins un champ.
     # Don’t localize `fields` and `field_groups`
     collection_file_no_fields: Le fichier de collection doit avoir l’option `fields` ou `field_groups` définie avec au moins un champ.
+    # {$count} is the 1-based companion file index; Don’t localize `name`
+    missing_companion_file_name: Le fichier associé {$count} doit avoir l’option `name` définie comme une chaîne non vide.
+    # {$name} is the invalid or duplicate companion file name
+    invalid_companion_file_name: Le nom de fichier associé `{$name}` n’est pas valide. Il ne doit pas contenir de caractères spéciaux.
+    duplicate_companion_file_name: Les noms de fichiers associés doivent être uniques, or `{$name}` est utilisé plusieurs fois.
+    # Don’t localize `fields` and `field_groups`
+    companion_file_no_fields: Le fichier associé doit avoir l’option `fields` ou `field_groups` définie avec au moins un champ.
+    # Don’t localize `path`
+    companion_file_no_path: Le fichier associé doit avoir l’option `path` définie.
+    # {$path} is the option value; Don’t localize `path`
+    invalid_companion_file_path: Le `path` `{$path}` du fichier associé n’est pas valide. Il doit s’agir d’un chemin relatif au dossier de la collection, sans extension de fichier.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`. The curly brackets
+    # are escaped with backslashes for MessageFormat 2
+    invalid_companion_path_tag: L’option `path` `{$path}` n’est pas valide. La balise `\{\{slug\}\}` est la seule balise de modèle prise en charge avec l’option `companion_files`.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`
+    companion_path_slug_required: L’option `path` `{$path}` n’est pas valide. Elle doit contenir la balise `\{\{slug\}\}` avec l’option `companion_files`.
+    # {$path} is the option value
+    duplicate_companion_path: Le chemin `{$path}` est identique à celui d’un autre fichier de l’entrée.
+    # Don’t localize `i18n`, `locale` and `folder`
+    companion_file_i18n_required: Le fichier associé doit avoir l’option `i18n` définie si l’espace réservé `locale` est utilisé dans le chemin `folder`.
+    # Don’t localize `companion_files`
+    unsupported_companion_files: L’option `companion_files` n’est prise en charge que dans une collection d’entrées.
+    # {$prop} is the option name; Don’t localize `companion_files`
+    companion_files_unsupported_option: L’option `companion_files` ne peut pas être utilisée avec l’option `{$prop}`.
     # Don’t localize `fields` and `field_groups`
     field_groups_with_fields: Les options `fields` et `field_groups` ne peuvent pas être utilisées ensemble. L’option `field_groups` est ignorée.
     # {$count} is the 1-based field group index; Don’t localize `name`
@@ -3194,6 +3619,8 @@ config:
     date_field_type: 'Le type de champ Date, obsolète, n’est pas pris en charge dans Sveltia CMS. Utilisez plutôt le type de champ DateTime avec l’option `type: date`.'
     # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
     hidden_field_locale_without_i18n: L’option `default` d’un champ Hidden utilise l’espace réservé `\{\{locale\}\}`, mais l’i18n n’est pas activée pour la collection ; le contenu n’a donc aucune langue pour le remplir.
+    # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
+    compute_field_locale_without_i18n: L’option `value` d’un champ Compute utilise l’espace réservé `\{\{locale\}\}`, mais l’i18n n’est pas activée pour la collection ; le contenu n’a donc aucune locale pour le remplir.
     # {$timeZone} is the invalid IANA timezone identifier from the configuration
     invalid_timezone: 'Fuseau horaire non valide : {$timeZone}. Il doit s’agir d’un identifiant de fuseau horaire IANA valide, comme `America/New_York` ou `Asia/Tokyo`.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
@@ -3208,12 +3635,34 @@ config:
     removed_yaml_quote: 'L’option de collection `yaml_quote` a été supprimée dans Sveltia CMS 5.0. Utilisez plutôt l’option `quote` dans les options globales `output.yaml`. `yaml_quote: true` équivaut à `quote: double`.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: L’option `allow_multiple` n’est pas prise en charge dans Sveltia CMS. Utilisez plutôt l’option `multiple`, dont la valeur par défaut est `false`.
-    # Don’t localize `field`, `fields`, and `types`
-    invalid_list_field: Le champ List ne peut pas avoir les options `field`, `fields` et `types` en même temps.
+    # Don’t localize `condition`, `all` and `any`
+    condition_list: L’option `condition` ne peut pas être une liste. Utilisez `all` ou `any` pour combiner des règles.
+    condition_all_and_any: L’option `condition` ne peut pas avoir à la fois `all` et `any`.
+    condition_mixed: L’option `condition` ne peut pas avoir `all` ou `any` en même temps qu’une règle.
+    condition_nested: Les règles contenues dans `all` ou `any` de l’option `condition` ne peuvent pas être imbriquées.
+    condition_empty_list: La liste `all` ou `any` de l’option `condition` doit comporter au moins une règle.
+    # Don’t localize `condition` and `field`
+    condition_no_field: Chaque règle de l’option `condition` doit avoir l’option `field`.
+    # {$field} is the field name from the configuration; Don’t localize `eq`, `in` and `empty`
+    condition_no_operator: La règle `condition` pour `{$field}` doit avoir un opérateur, comme `eq`, `in` ou `empty`.
+    # {$name} is the field name from the configuration
+    condition_unknown_field: L’option `condition` fait référence à un champ nommé `{$name}`, mais aucun champ de ce nom n’est défini.
+    condition_wildcard: L’option `condition` ne peut pas utiliser `*`, comme dans `{$name}`.
+    condition_list_path: L’option `condition` ne peut pas faire référence à un champ d’éléments de liste, comme `{$name}`. Faites référence à un champ frère ou à la liste entière.
+    # {$path} is the fields referring to each other, e.g. `columns → display → columns`
+    circular_condition: 'Condition circulaire : {$path}.'
+    # Don’t localize `on_demand`, `output`, `unset_optional_fields` and `true`
+    on_demand_without_unset: L’option `on_demand` nécessite que l’option `unset_optional_fields` des options globales `output` vaille `true`.
+    # Don’t localize `on_demand`, `required` and `false`
+    on_demand_required: L’option `on_demand` ne peut pas être utilisée sur un champ obligatoire. Définissez l’option `required` sur `false`.
+    # Don’t localize `on_demand`
+    on_demand_unsupported: L’option `on_demand` n’est pas prise en charge pour ce champ, car il ne peut pas rester non défini.
+    # Don’t localize `field`, `fields`, `field_groups` and `types`
+    invalid_list_field: Le champ List ne peut pas avoir les options `field`, `fields` (ou `field_groups`) et `types` en même temps.
     # {$widget} is the configured widget value of the invalid variable type; Don’t localize `widget` and `object`
     invalid_list_variable_type: Le type variable du champ List n’est pas valide. L’option `widget` est définie sur `{$widget}` alors qu’elle doit être `object`.
-    # Don’t localize `fields`, and `types`
-    invalid_object_field: Le champ Object ne peut pas avoir les options `fields` et `types` en même temps.
+    # Don’t localize `fields`, `field_groups` and `types`
+    invalid_object_field: Le champ Object ne peut pas avoir les options `fields` (ou `field_groups`) et `types` en même temps.
     # {$min} and {$max} are option names such as `min` and `max` or `minlength` and `maxlength`
     invalid_range_options: L’option `{$min}` ne doit pas être supérieure à l’option `{$max}`.
     # {$step} is the configured value; Don’t localize `step`
@@ -3250,6 +3699,8 @@ config:
     list_field_map_key_option_not_string: L’option `map_key_field` du champ List fait référence à `{$name}`, mais les options de ce sous-champ doivent avoir des valeurs de type chaîne, car chaque clé est stockée sous forme de chaîne.
     # {$name} is the subfield name; Don’t localize `map_key_field` and `required`
     list_field_map_key_not_required: L’option `map_key_field` du champ List fait référence à `{$name}`, mais ce sous-champ ne peut pas être facultatif, car chaque élément nécessite une clé. Supprimez son option `required`.
+    # {$name} is the subfield name; Don’t localize `map_key_field` and `condition`
+    list_field_map_key_conditional: L’option `map_key_field` du champ List fait référence à `{$name}`, mais ce sous-champ ne peut pas être masqué, car chaque élément a besoin d’une clé. Supprimez son option `condition`.
     # {$name} is the subfield name; Don’t localize `map_key_field`, `i18n: false` and `i18n: duplicate`
     list_field_map_key_not_localized: 'L’option `map_key_field` du champ List fait référence à `{$name}`, mais ce sous-champ ne peut pas avoir `i18n: false`, car les éléments nécessitent une clé dans chaque langue. Utilisez `i18n: duplicate` ou supprimez l’option.'
     # Don’t localize `i18n`, `duplicate_if_empty`, `multiple` and `true`
@@ -3278,10 +3729,20 @@ config:
     object_field_no_subfields: L’option `fields` ou `types` du champ Object doit avoir au moins un élément.
     # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
     image_unknown_property: L’option `{$option}` comporte un élément nommé `{$name}`, qui n’est pas une propriété d’image. Ajoutez l’option `property` à l’élément pour indiquer quelle propriété il contient.
+    # {$option} is `fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    video_unknown_property: L’option `{$option}` comporte un élément nommé `{$name}`, qui n’est pas une propriété de vidéo. Ajoutez l’option `property` à l’élément pour indiquer quelle propriété il contient.
     # {$option} is `fields` or `image_fields`; {$name} is the property name
     image_duplicate_property: L’option `{$option}` ne doit pas contenir la propriété `{$name}` plus d’une fois.
     # {$option} is `fields` or `image_fields`; Don’t localize `src`
     image_missing_src: L’option `{$option}` doit inclure la propriété `src`.
+    # {$name} is the item’s name from the configuration; Don’t localize `fields` and `property`
+    date_time_unknown_property: L’option `fields` comporte un élément nommé `{$name}`, qui n’est pas une propriété DateTime. Ajoutez l’option `property` à l’élément pour indiquer quelle propriété il contient.
+    # {$name} is the property name; Don’t localize `fields`
+    date_time_duplicate_property: L’option `fields` ne doit pas contenir la propriété `{$name}` plusieurs fois.
+    # Don’t localize `fields` and `datetime`
+    date_time_missing_datetime: L’option `fields` doit inclure la propriété `datetime`.
+    # Don’t localize `auto_now` and `fields`
+    date_time_auto_now_unsupported: L’option `auto_now` ne peut pas être utilisée avec l’option `fields`.
     # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
     seo_unknown_property: L’option `fields` comporte un élément nommé `{$name}`, qui n’est pas une propriété SEO. Ajoutez l’option `property` à l’élément pour indiquer quelle propriété il contient, ou l’option `widget` pour en faire un champ ordinaire.
     # {$name} is the property name; Don’t localize `fields`
@@ -3290,11 +3751,21 @@ config:
     seo_invalid_length: L’option `length` de la propriété `{$name}` doit être une liste indiquant les nombres minimal et maximal de caractères, comme `[50, 60]`.
     # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
     seo_ai_unsupported_property: L’option `use_ai` n’est pas disponible pour la propriété `{$name}`. Utilisez-la avec `title` ou `description`.
+    relation_field_no_collection: L’option `collection` ou `collections` doit être définie pour une relation.
+    # Don’t localize `collection` and `collections`
+    relation_field_collection_and_collections: Les options `collection` et `collections` ne peuvent pas être utilisées ensemble.
+    # Don’t localize `file` and `collections`
+    relation_field_file_with_collections: L’option `file` ne peut pas être utilisée avec l’option `collections`. Définissez-la plutôt dans un élément de `collections`.
+    # {$first} and {$second} are collection names, followed by a file name after a slash if any; Don’t localize `value_field` and `collection`
+    relation_field_value_collision: Les collections `{$first}` et `{$second}` partagent le même modèle `value_field`, une entrée de l’une peut donc être confondue avec une entrée de l’autre. Ajoutez-y la balise `\{\{collection\}\}` ou un préfixe distinct.
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: La collection `{$collection}` référencée n’est pas valide ou n’est pas définie.
     relation_field_invalid_collection_file: Le fichier `{$file}` référencé n’est pas valide ou n’est pas défini.
     # Don’t localize `file`
     relation_field_missing_file_name: L’option `file` doit être définie pour une relation vers une collection de fichiers.
+    # Don’t localize `slug_field`, `value_field` and `slug`
+    slug_field_conflict: L’option `slug_field` ne peut pas utiliser la propriété `{$key}`, que l’option `{$option}` utilise déjà.
+    relation_field_slug_field: La propriété `{$field}` n’est pas enregistrée dans la collection `{$collection}`, qui utilise l’option `slug_field`. Utilisez plutôt `\{\{slug\}\}` dans l’option `value_field`.
     relation_field_invalid_value_field: Le champ de valeur référencé `{$field}` n’est pas valide ou n’est pas défini.
     # {$collection} is the referenced collection name; Don’t localize `file`, `value_field` and `slug`.
     # The curly brackets are escaped with backslashes for MessageFormat 2
@@ -3347,10 +3818,20 @@ config:
     invalid_library_folder: L’option `folders` de la médiathèque par défaut contient un dossier `{$key}` inconnu. Il doit s’agir de `field`, `entry`, `file`, `collection`, `global` ou `assets:` suivi du nom d’une collection de ressources.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: L’option `{$prop}` n’est pas prise en charge dans Sveltia CMS. Elle sera ignorée.
+    # {$name} is the name of a stock photo service, such as “Unsplash”. {$option} is an option path from
+    # the configuration, such as `media_libraries.stock_assets.providers[0]`
+    retired_stock_provider: Le fournisseur de banque d’images {$name} n’est plus pris en charge. Il sera ignoré. Retirez-le de `{$option}`.
     # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
     invalid_theme_option: L’option `{$option}` est définie sur `{$value}`, qui ne peut pas être utilisé ; la valeur par défaut est donc utilisée à la place.
+    invalid_preview_size: La taille d’aperçu `{$name}` est ignorée. Les options `width` et `height` doivent être des entiers compris entre {$min} et {$max}.
+    # Don’t localize `editor.live_preview` and `preview_path`
+    live_preview_without_preview_path: L’option `editor.live_preview` est activée, mais `preview_path` n’est pas défini, l’aperçu intégré est donc affiché.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: L’option `stages` de `publish_mode` ne s’applique qu’au mode de publication `editorial_workflow` ; elle est donc ignorée avec `{$type}`.
+    # Don’t localize `external_review`, `publish_mode`, `editorial_workflow` and `draft`
+    publish_mode_external_review_ignored: L’option `external_review` de `publish_mode` ne s’applique qu’au mode de publication `editorial_workflow` avec une étape de révision après `draft`, elle est donc ignorée.
+    # Don’t localize `direct_publish`, `publish_mode` and `external_review`
+    publish_mode_direct_publish_ignored: L’option `direct_publish` de `publish_mode` est ignorée, car `external_review` est activé.
     # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
     ai_provider_api_key_exposed: L’option `apiKey` du fournisseur « {$provider} » dans l’option `ai_providers` contient une clé, visible par toute personne pouvant lire la configuration. Elle est ignorée. Écrivez-la plutôt sous forme de variable d’entrée comme `$\{input:apiKey\}` et saisissez la clé dans les paramètres d’IA.
     # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
@@ -3361,6 +3842,14 @@ config:
     inline_component_multiline_pattern: Le `pattern` de ce composant en ligne a l’indicateur `m` ou `s` ou correspond à des sauts de ligne, mais un composant en ligne n’est recherché qu’à l’intérieur d’un paragraphe.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'L’élément `{$name}` de l’option `{$option}` est ignoré, car un champ avec `multiline: false` ne peut contenir que du contenu en ligne.'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_unsupported: L’élément `{$name}` de l’option `toolbar_menus` est ignoré, car il ne peut pas être placé dans un menu de barre d’outils.
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_duplicate: L’élément `{$name}` est listé plusieurs fois dans l’option `toolbar_menus`, seul le premier est donc utilisé.
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`, `buttons` and `editor_components`
+    toolbar_menu_item_disabled: L’élément `{$name}` de l’option `toolbar_menus` n’est pas affiché, car il n’est pas activé avec l’option `buttons` ou `editor_components`.
+    # Don’t localize `math` and `toolbar_menus`
+    toolbar_menu_math_disabled: L’élément `math` de l’option `toolbar_menus` n’est pas affiché, car l’option `math` n’est pas activée.
     # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
     image_ai_unsupported_property: L’option `use_ai` n’est pas disponible pour la propriété `{$name}`. Utilisez-la avec `alt`, `description` ou `focus`.
     # RichText field: `image_fields` option given along with the options it replaces
@@ -3375,6 +3864,12 @@ config:
     compute_field_self_reference: L’option `value` du champ Compute fait référence au champ lui-même sous la forme `{$name}` ; sa valeur change donc à chaque calcul et ne se stabilise jamais.
     # {$name} is a template tag like `fields.total`; Don’t localize `value`
     compute_field_reference_cycle: L’option `value` du champ Compute fait référence à `{$name}`, un autre champ Compute qui fait référence à ce champ, directement ou par l’intermédiaire d’autres champs ; leurs valeurs ne se stabilisent donc jamais.
+    # {$widget} is a field type name, {$option} is an option name and {$tag} is a template tag
+    unsupported_template_tag: L’option `{$option}` d’un champ {$widget} utilise `{$tag}`, qui n’est pas pris en charge ; il est donc remplacé par une valeur vide.
+    # {$suggestion} is a template tag to use instead; see above for the others
+    unsupported_template_tag_suggestion: L’option `{$option}` d’un champ {$widget} utilise `{$tag}`, qui n’est pas pris en charge ; il est donc remplacé par une valeur vide. Utilisez plutôt `{$suggestion}`.
+    # {$option} is an option name and {$tag} is a template tag; Don’t localize `fields.*`
+    hidden_field_unsupported_field_tag: L’option `{$option}` d’un champ Hidden utilise `{$tag}`, qui n’est pas pris en charge ; il est donc remplacé par une valeur vide. Utilisez un champ Compute pour faire référence à un autre champ.
     # Don’t localize `localize_format`, `true` and `de`
     localize_format_without_i18n: L’option `localize_format` vaut `true`, mais l’i18n n’est pas activée pour la collection ; la valeur est donc écrite en anglais. Définissez plutôt l’option sur un code de langue comme `de`.
     # {$locale} is the locale code from the configuration; Don’t localize `localize_format`
@@ -3385,16 +3880,28 @@ config:
     preview_path_date_field_not_found: L’option `preview_path_date_field` fait référence à un champ nommé `{$name}`, mais aucun champ DateTime portant ce nom n’est défini. Le lien d’aperçu ne sera donc pas affiché.
     # {$name} is the template tag from the configuration; Don’t localize `preview_path`
     preview_path_field_not_found: L’option `preview_path` fait référence à `{$name}`, mais aucun champ de ce nom n’est défini dans la collection. Le lien d’aperçu ne sera donc pas affiché.
+    # Don’t localize `link_path`
+    link_path_no_date_field: L’option `link_path` utilise des balises de date et d’heure, mais la collection n’a aucun champ DateTime pour les lire. L’entrée ne sera donc pas suggérée comme lien.
+    # {$name} is the field name from the configuration; Don’t localize `preview_path_date_field`
+    link_path_date_field_not_found: L’option `preview_path_date_field` fait référence à un champ nommé `{$name}`, mais aucun champ DateTime portant ce nom n’est défini. L’entrée ne sera donc pas suggérée comme lien.
+    # {$name} is the template tag from the configuration; Don’t localize `link_path`
+    link_path_field_not_found: L’option `link_path` fait référence à `{$name}`, mais aucun champ de ce nom n’est défini dans la collection. L’entrée ne sera donc pas suggérée comme lien.
     # {$name} is the default identifier field name; Don’t localize `identifier_field` and `slug`
     missing_identifier_field: La collection n’a pas de champ `{$name}` pour nommer les nouvelles entrées ; chaque nouvelle entrée reçoit donc un slug aléatoire. Ajoutez un champ `{$name}`, ou définissez l’option `identifier_field` ou `slug`.
     # Don’t localize `slug`, `i18n`, `multiple_files`, `multiple_folders` and `multiple_root_folders`
     slug_i18n_ineffective: L’option `i18n` de `slug` n’a aucun effet, car la collection n’utilise pas la structure i18n `multiple_files`, `multiple_folders` ou `multiple_root_folders`, dans laquelle chaque langue a son propre fichier.
     # Don’t localize `slug`, `template` and `auto_increment`
     slug_template_ignored: L’option `template` de `slug` est ignorée, car l’option `auto_increment` numérote les slugs à la place.
+    # Don’t localize `slug_field`, `i18n` and `localize`
+    slug_field_not_localized: L’option `slug_field` n’a aucun effet sans slugs localisés. Activez l’option de slug `i18n` ou utilisez l’indicateur `localize` dans le modèle de slug, avec une structure i18n comportant un fichier par locale.
+    slug_field_nested: L’option `slug_field` n’a aucun effet dans une collection avec des entrées imbriquées.
+    slug_field_field: L’option `slug_field` n’a aucun effet, car un champ nommé `{$key}` est défini.
     # {$file} is the file path; Don’t localize `file`, `locale`, `i18n`, `false`,
     # `omit_default_locale_from_file_path` and the example paths. The curly brackets in the examples
     # are escaped with backslashes for MessageFormat 2
     locale_not_omitted_from_file_path: L’espace réservé `locale` ne peut pas être retiré du chemin `file` `{$file}` ; la langue par défaut y est donc conservée malgré l’option i18n `omit_default_locale_from_file_path`. Pour omettre la langue, utilisez l’espace réservé comme nom de dossier complet, par exemple `\{\{locale\}\}/about.md`, ou entre le nom du fichier et l’extension, par exemple `about.\{\{locale\}\}.md`. Pour la conserver, définissez l’option sur `false` dans l’option `i18n` du fichier.
+    # Don’t localize `admin`
+    collection_file_admin_ignored: L’option `admin` n’est prise en charge que pour les singletons. Elle sera ignorée.
     # Don’t localize `i18n`
     i18n_not_configured: L’option `i18n` est activée, mais l’i18n n’est pas configurée au niveau supérieur de la configuration ni dans la collection ; l’option n’a donc aucun effet.
     # Don’t localize `public_folder` and `media_folder`
@@ -3428,6 +3935,7 @@ config_editor:
     private_config: La configuration ne peut pas être modifiée ici, car une partie se trouve dans un fichier de configuration privé.
     no_file_access: La configuration ne peut pas être modifiée avec ce backend.
     read_only: Vous ne pouvez pas modifier la configuration, car vous ne pouvez pas apporter de modifications au dépôt.
+    other_branch: La configuration ne peut pas être modifiée ici, car vous travaillez sur une autre branche que celle configurée, alors que le site sert sa propre configuration.
   # Finding the configuration file in the repository
   locating: Recherche du fichier de configuration dans le dépôt…
   # {$url} is the URL the configuration file is served at
@@ -3457,6 +3965,16 @@ config_editor:
   file_collection: Collection de fichiers
   singleton: Singleton
   divider: Séparateur
+  # Group of collections and singletons, shown under a heading in the collection list
+  collection_group: Groupe de collections
+  add_collection_group: Ajouter un groupe de collections
+  # Item of the collection list standing for the settings of a collection group
+  group_settings: Paramètres du groupe
+  # Choice of the Collection Group list for an item that isn’t in a group
+  no_collection_group: Aucun
+  # Action to move the items of a collection group out of it and remove the group
+  ungroup_collections: Dégrouper
+  ungroup_collections_confirm: Retirer les éléments de ce groupe ? Le groupe et ses options seront supprimés.
   # Label of a collection list item without a name
   unnamed: Sans nom
   add_item: Ajouter
@@ -3469,6 +3987,16 @@ config_editor:
   text: Texte
   # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
   list: Liste
+  # Choice of a value that is a number
+  number: Nombre
+  # Actions on a list of values, e.g. of a Relation field filter
+  add_value: Ajouter une valeur
+  delete_value: Supprimer la valeur
+  # Asked before a change of an option that would lose some of its settings; {$name} is the option name
+  discard_settings: Abandonner les paramètres
+  discard_settings_confirm: Certains paramètres de « {$name} » ne peuvent pas être conservés avec ce choix. Les abandonner ?
+  # Shown in the Index File tab while the index file has no fields of its own
+  index_file_no_fields: Le fichier d’index utilise les champs de la collection. Ajoutez un champ pour lui donner ses propres champs.
   no_options: Il n’y a rien à modifier ici.
   no_schema: Les options ne peuvent pas être modifiées, car cette version du CMS n’inclut pas le schéma de configuration.
   # Tabs of a collection or singleton
@@ -3476,6 +4004,16 @@ config_editor:
   fields: Champs
   files: Fichiers
   add_file: Ajouter un fichier
+  # Companion files: other files of each entry of an entry collection, edited in tabs
+  companion_files: Fichiers associés
+  add_companion_file: Ajouter un fichier associé
+  # {$name} is the companion file label or name
+  delete_companion_file_confirm: Supprimer « {$name} » ? Ses fichiers de contenu sont conservés dans le dépôt.
+  # Don’t localize `nested`, `meta.path` and `file`
+  companion_files_unsupported: Les fichiers associés ne peuvent pas être utilisés avec l’option `nested`, `meta.path` ou `file`.
+  # Below the input for the path of a new companion file. The curly brackets are escaped; Don’t localize `slug`
+  companion_path_description: Le chemin relatif au dossier de la collection, sans extension de fichier, par exemple \{\{slug\}\}/details.
+  companion_path_error: Saisissez un chemin relatif au dossier de la collection qui contient \{\{slug\}\}.
   # Field tree
   add_field: Ajouter un champ
   add_subfield: Ajouter un sous-champ
@@ -3488,21 +4026,36 @@ config_editor:
   # Field groups, shown as tabs in the entry editor
   field_group: Groupe de champs
   add_field_group: Ajouter un groupe de champs
-  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  # Action to put the fields of a collection, file or Object/List field in a field group, so more groups can be added
   group_fields: Grouper les champs
   # Button submitting the dialog of the action above
   group: Grouper
   ungroup_fields: Dégrouper les champs
   ungroup_fields_confirm: Retirer les champs de leurs groupes ? Les groupes et leurs options seront supprimés.
   # {$name} is the field group label or name
-  delete_field_group_confirm: Supprimer « {$name} » et ses champs ? Les valeurs qui y sont saisies sont conservées dans les fichiers de contenu.
+  delete_field_group_confirm: Supprimer « {$name} » et ses champs ? Les valeurs qui y sont saisies sont conservées dans les fichiers de contenu, sauf si vous choisissez de les supprimer lors de l’enregistrement.
   # Kind of an item standing for the fields defined together in the `fieldsets` option
   fieldset: Jeu de champs
   fieldset_description: Les champs de ce jeu de champs sont définis dans l’onglet Jeux de champs. Leur modification s’applique partout où le jeu de champs est inclus.
   fieldset_missing: Ce jeu de champs n’est pas défini.
   edit_fieldset: Modifier le jeu de champs
+  # Shown below the input for the `max_depth` option of an include of a fieldset; Don’t localize `required` and `false`
+  fieldset_max_depth_description: 'Le nombre de fois que le jeu de champs peut être imbriqué, en comptant le plus externe. Un champ List qui le répète doit avoir `required: false`, sinon la liste vide la plus interne ne peut pas être enregistrée.'
   # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
   edit_in_field_list: Pour modifier cet élément, sélectionnez-le dans la liste des champs.
+  # The `condition` option of a field, which shows it only when other fields have certain values.
+  # {$number} is the position of the rule
+  condition_rule: Règle {$number}
+  condition_combinator: Combiner les règles avec
+  condition_field: Champ
+  condition_operator: Opérateur
+  condition_value: Valeur
+  choose_field: Choisissez un champ
+  choose_value: Choisissez une valeur
+  add_rule: Ajouter une règle
+  delete_rule: Supprimer la règle
+  condition_unsupported: Cette condition ne peut pas être modifiée ici. Modifiez-la dans le fichier de configuration.
+  delete_condition: Supprimer la condition
   # Fieldsets tab
   fieldsets: Jeux de champs
   fieldsets_description: Un jeu de champs est un ensemble de champs qui peut être inclus dans n’importe quelle collection ou n’importe quel fichier, ou dans un champ List, Object ou SEO.
@@ -3512,6 +4065,8 @@ config_editor:
   # {$name} is the fieldset name
   delete_fieldset_confirm: Supprimer « {$name} » ?
   delete_used_fieldset_confirm: Supprimer « {$name} » ? Ses champs seront copiés aux endroits où il est inclus.
+  # {$name} is the fieldset name
+  recursive_fieldset_not_deletable: « {$name} » ne peut pas être supprimé tant qu’il est inclus ailleurs, car il s’inclut lui-même. Supprimez d’abord ces inclusions.
   # Choice between a new field or variable type, and including a fieldset
   add_kind: Élément à ajouter
   new_field: Nouveau champ
@@ -3524,16 +4079,21 @@ config_editor:
   # {$name} is the collection or singleton name
   delete_confirm: Supprimer « {$name} » ? Ses fichiers de contenu sont conservés dans le dépôt.
   delete_divider_confirm: Supprimer ce séparateur ?
+  # {$name} is the collection group label or name
+  delete_collection_group_confirm: Supprimer « {$name} » et tout ce qu’il contient ? Les fichiers de contenu sont conservés dans le dépôt.
   # {$name} is the field or variable type label or name
-  delete_field_confirm: Supprimer « {$name} » ? Les valeurs qui y sont saisies sont conservées dans les fichiers de contenu.
+  delete_field_confirm: Supprimer « {$name} » ? Les valeurs qui y sont saisies sont conservées dans les fichiers de contenu, sauf si vous choisissez de les supprimer lors de l’enregistrement.
   # {$name} is the file label or name
   delete_file_confirm: Supprimer « {$name} » ? Son fichier de contenu est conservé dans le dépôt.
+  # {$name} is the name of an item in a list, e.g. a preview size
+  delete_item_confirm: Supprimer « {$name} » ?
   # Dialog to add a collection, a file of a file collection, or a singleton
   add_dialog_title:
     entry: Ajouter une collection d’entrées
     file: Ajouter une collection de fichiers
     singleton: Ajouter un singleton
     collection_file: Ajouter un fichier
+    companion_file: Ajouter un fichier associé
   name: Nom
   label: Libellé
   folder: Dossier
@@ -3551,6 +4111,59 @@ config_editor:
   conflict: Le fichier de configuration a changé dans le dépôt depuis que vous l’avez ouvert. Rechargez le CMS pour modifier la dernière version.
   save_failed: Impossible d’enregistrer la configuration.
   discard_confirm: Abandonner les modifications apportées à la configuration ?
+  # Dialog shown on saving when fields have been renamed, removed or added, to update the content
+  # files along with the configuration
+  content_update:
+    title: Mettre à jour le contenu
+    # Title and button of the dialog when only options in the configuration are updated
+    save: Enregistrer
+    intro: Certains champs ont changé. Choisissez ce qu’il faut mettre à jour dans vos fichiers de contenu, qui sont commités avec la configuration.
+    # Headings of the groups of changes
+    type:
+      rename: Champs renommés
+      rename_type: Types variables renommés
+      remove: Supprimer les valeurs des champs retirés
+      fill: Ajouter les valeurs par défaut des nouveaux champs
+    # {$name} is the collection or file name
+    index_file: '{$name} (fichier d’index)'
+    references: Options mises à jour dans la configuration
+    checking: Vérification des fichiers de contenu…
+    none_selected: Rien n’est sélectionné, les fichiers de contenu restent donc tels quels.
+    nothing: Aucun fichier de contenu n’a besoin d’être modifié.
+    summary: |
+      .input {$count :integer}
+      .match $count
+        one {{ {$count} fichier de contenu sera mis à jour. }}
+        *   {{ {$count} fichiers de contenu seront mis à jour. }}
+    check_failed: Impossible de vérifier les fichiers de contenu. Veuillez réessayer.
+    config_file: Le fichier de configuration est aussi un fichier de contenu, il n’est donc pas mis à jour avec le contenu.
+    skipped: |
+      .input {$count :integer}
+      .match $count
+        one {{ {$count} fichier sera laissé tel quel. }}
+        *   {{ {$count} fichiers seront laissés tels quels. }}
+    # Why a file is left as it is
+    skip_reason:
+      conflict: Une valeur existe déjà sous le nouveau nom.
+      shared: Une autre collection utilisant le même fichier contient toujours le champ.
+      body_field: La modification concerne le corps du fichier.
+      read_only: Le fichier ne peut pas être modifié.
+      data_loss: Enregistrer de nouveau le fichier ferait perdre une partie de ses données.
+      failed: Le fichier n’a pas pu être vérifié. Consultez la console du navigateur pour plus de détails.
+    # Shown after a shortened list of files; {$count} is the number of files not listed
+    more: |
+      .input {$count :integer}
+      .match $count
+        one {{ …et {$count} autre fichier }}
+        *   {{ …et {$count} autres fichiers }}
+    removal_warning: Les valeurs supprimées ne peuvent pas être restaurées dans le CMS. Pour les récupérer, annulez le commit dans votre dépôt.
+    note: Les modèles de votre site, les modèles d’aperçu personnalisés et les hooks d’événement peuvent encore utiliser les anciens noms. Ils ne sont pas mis à jour, pas plus que les brouillons non enregistrés.
+    unpublished_note: Les entrées non publiées ne sont pas non plus mises à jour et pourraient entrer en conflit avec cette modification.
+    # Buttons
+    ok_button: Enregistrer et mettre à jour le contenu
+    config_only: Enregistrer la configuration uniquement
+    content_changed: Le contenu a changé entre-temps. Vérifiez ce qui sera mis à jour, puis enregistrez de nouveau.
+    save_failed: Impossible d’enregistrer la configuration et le contenu.
   # Shown when the user comes back to the editor with changes not saved yet
   restored: Les modifications que vous aviez faites sans les enregistrer ont été restaurées.
   # Infobars shown after saving to a Git repository
@@ -3590,6 +4203,55 @@ viewing_editorial_workflow_without_review: 'Vous consultez maintenant le tableau
 # page only lists the drafts
 viewing_preview_workflow: 'Vous consultez maintenant la page Brouillons. Brouillons : {$draft}. Suppression en attente : {$deletion}.'
 
+change_set:
+  # Button on the Workflow page to start a group of changes reviewed together, and the title of the
+  # dialog asking for its name
+  new: Nouvel ensemble de modifications
+  # Label of the name field in that dialog
+  name: Nom de l’ensemble de modifications
+  create: Créer
+  creating: Création de l’ensemble de modifications…
+  created: L’ensemble de modifications est prêt.
+  create_failed: Impossible de créer l’ensemble de modifications. Veuillez réessayer.
+  # Heading of the list of change sets on the Workflow page
+  change_sets: Ensembles de modifications
+  open: Ouvrir
+  # Accessible name of the Open button on a change set card
+  open_named: Ouvrir {$name}
+  files: |
+    .input {$count :integer}
+    .match $count
+      one {{ {$count} fichier }}
+      *   {{ {$count} fichiers }}
+  working_notice: Vous travaillez sur l’ensemble de modifications « {$name} ». Vos modifications sont révisées et publiées ensemble.
+  review: Réviser
+  leave: Quitter
+  preview: Ouvrir l’aperçu
+  publish: Publier
+  publish_title: Publier l’ensemble de modifications
+  publish_message: Toutes les modifications de cet ensemble seront publiées ensemble.
+  publish_failed: Impossible de publier l’ensemble de modifications. Veuillez réessayer.
+  # Warning in the dialog confirming the publishing, when the user has edits not saved yet
+  unsaved_drafts: Vos brouillons non enregistrés dans cet ensemble de modifications ne seront pas publiés.
+  # Error notification when the changes are saved but no review can be started for them
+  open_request_failed: Impossible d’ouvrir une demande de révision pour cet ensemble de modifications. Vos modifications sont enregistrées. Rechargez la page pour réessayer.
+  discard_title: Abandonner l’ensemble de modifications
+  discard_message: Toutes les modifications de cet ensemble seront perdues. Cette action est irréversible.
+  discard_failed: Impossible d’abandonner l’ensemble de modifications. Veuillez réessayer.
+  status_failed: Impossible de changer le statut. Veuillez réessayer.
+  # Accessible name of the menu to move a change set to another stage
+  change_status: Changer le statut de l’ensemble de modifications
+  empty: Aucune modification pour le moment. Modifiez une entrée ou une ressource et enregistrez-la pour l’ajouter à cet ensemble de modifications.
+  other_files: Autres fichiers
+  deleted: (supprimé)
+  # Error notifications when publishing is refused: the set has been committed to since it was
+  # opened, or holds changes the CMS can’t show
+  publish_refused_changed: Cet ensemble de modifications a été modifié depuis que vous l’avez ouvert. Rechargez la page pour vérifier la dernière version avant de le publier.
+  publish_refused_other: Cet ensemble de modifications ne peut pas être publié ici, car il est accompagné de modifications que le CMS ne peut pas vous montrer. Demandez à une personne chargée du développement de le vérifier.
+  # Warning on the change set screen when someone else has added changes, and the button to load them
+  changed_elsewhere: Cet ensemble de modifications a été modifié ailleurs. Rechargez pour vérifier la dernière version avant de continuer.
+  reload: Recharger
+
 # Workflow status names. `drafts` is the plural form used as a column heading,
 # while `draft` is the singular form used in the editor’s status button.
 status:
@@ -3606,6 +4268,137 @@ status:
   deploying: Déploiement en cours
 
 workflow:
+  # Reviews of unpublished entries
+  review:
+    # Warning notification when an entry has been moved to the Ready stage but the pull request
+    # couldn’t be approved on the Git service
+    approval_failed: Le statut a changé, mais l’approbation n’a pas pu être enregistrée sur le service Git.
+    # Error when the review has been sent but the status couldn’t be changed afterwards
+    submitted_but_not_moved: Votre révision a été envoyée, mais le statut n’a pas pu être changé. Ne renvoyez pas la révision ; changez le statut manuellement.
+    # Error when the same review or comment is already being sent
+    already_submitting: L’envoi est déjà en cours.
+    # Error when the user isn’t permitted to do something with a review
+    not_allowed: Vous ne pouvez pas faire cela avec cette révision.
+    # Button that opens the Review dialog, in the editor toolbar and the Review panel, and the title of
+    # that dialog
+    review: Réviser
+    # Button in the notice saying changes have been requested, which opens the Review panel
+    show: Voir la révision
+    # Buttons in the Review dialog that submit the review, and the button on a changed field that
+    # opens a text box to comment on it
+    comment: Commenter
+    request_changes: Demander des modifications
+    approve: Approuver
+    # Outcome of a review in the Review panel
+    verdict_approved: Approbation
+    verdict_changes_requested: Modifications demandées
+    verdict_commented: Commentaire
+    # A review posted through a shared account on behalf of someone. {$name} is who reviewed, {$login}
+    # is the shared account
+    author_via: '{$name} via {$login}'
+    # Stands for someone whose account no longer exists
+    unknown_author: Personne inconnue
+    # Note on a review made before the entry was last changed
+    outdated: Obsolète
+    # Note on a review that has been dismissed on the Git service
+    dismissed: Rejetée
+    # Note on a review or comment by someone who can’t make changes to the repository
+    outsider: Aucun accès en écriture
+    refresh: Actualiser
+    # Notes in the Review panel and dialog, for a public and a private repository, and for one that
+    # may be either. {$service} is the Git service name
+    visibility_public: Les commentaires sont publiés sur {$service}, où tout le monde peut les lire.
+    visibility_private: Les commentaires sont publiés sur {$service}, où toute personne ayant accès au dépôt peut les lire.
+    visibility_unknown: Les commentaires sont publiés sur {$service}. Si le dépôt est public, tout le monde peut les lire.
+    # Added to the notes above for a user whose reviews are posted through a shared account
+    visibility_signature: Vos révisions indiquent votre nom et votre nom d’utilisateur.
+    load_failed: Impossible de charger les révisions.
+    empty: Aucune révision ni aucun commentaire pour le moment.
+    # Label of the text box and button for a general comment in the Review panel
+    add_comment_label: Ajouter un commentaire
+    add_comment: Ajouter le commentaire
+    reply: Répondre
+    # Accessible name of the text box of a reply
+    reply_label: Votre réponse
+    resolve: Résoudre
+    reopen: Rouvrir
+    # Heading of a collapsed resolved comment. {$label} is the field label
+    resolved_label: 'Résolu : {$label}'
+    # Heading of a resolved discussion started on the Git service
+    resolved_thread: Fil résolu
+    # Where a discussion started on the Git service is. {$path} is a file path, {$line} a line number
+    thread_line: '{$path}, ligne {$line}'
+    # Link to a discussion the CMS can’t reply to. {$service} is the Git service name
+    reply_on: Répondre sur {$service}
+    # Accessible name of the button with a field label that jumps to the field. {$label} is the label
+    go_to_field: Aller à {$label}
+    comment_failed: Impossible de publier le commentaire. Veuillez réessayer.
+    failed: Impossible d’envoyer votre révision. Veuillez réessayer.
+    submitted: Votre révision a été envoyée.
+    # Section of the Review panel listing who is asked to review
+    requested_reviewers: Révision demandée à
+    no_requested_reviewers: La révision n’a été demandée à personne.
+    request_review: Demander une révision
+    # Accessible name of the button to withdraw a review request. {$name} is the person
+    remove_reviewer: Retirer {$name}
+    no_candidates: Il n’y a personne d’autre à solliciter.
+    candidates_failed: Impossible de charger la liste des personnes.
+    reviewer_failed: Impossible de mettre à jour la liste des personnes chargées de la révision. Veuillez réessayer.
+    # Shown in the Review panel when the entry has no unpublished changes
+    nothing_to_review: Il n’y a rien à réviser.
+    # Explains why the Review button is disabled
+    unsaved: Enregistrez vos modifications avant de réviser.
+    # Accessible name of the Comment button of a changed field, file or entry. {$label} is the field
+    # label, with the language name if there are several, or the name of the file or entry
+    comment_on_field: Commenter {$label}
+    comment_on_entry: Commenter l’entrée entière
+    # Label of a comment on a whole entry, which is also written to the Git service
+    whole_entry: Entrée entière
+    # Note on a comment not submitted yet
+    pending: En attente
+    summary_label: Résumé
+    # Heading of the changes in the Review dialog
+    changes: Modifications
+    new_entry: Cette entrée n’a pas encore été publiée, tout son contenu est donc nouveau.
+    # The same messages for one of the files of an entry made of several files
+    new_file: Ce fichier n’a pas encore été publié, tout son contenu est donc nouveau.
+    deleted_file: Ce fichier sera supprimé lorsque l’entrée sera publiée.
+    diff_failed: Impossible de charger les modifications.
+    head_changed: Cette entrée a été modifiée depuis que vous avez ouvert la boîte de dialogue. Consultez les dernières modifications avant d’envoyer.
+    show_latest: Afficher les dernières modifications
+    # Warning on the change set page and in the Review dialog of asset files, when there are new
+    # changes
+    files_changed: Les fichiers ont été modifiés depuis que vous les avez ouverts. Consultez les dernières modifications avant d’envoyer.
+    # Kind of change of a file in the Review dialog of the files changed in the Asset Library
+    file_uploaded: Importé
+    file_deleted: Supprimé
+    file_metadata: Métadonnées modifiées
+    # Confirmation shown when the Review dialog is closed with text that hasn’t been sent
+    discard_title: Abandonner la révision ?
+    discard_message: Ce que vous avez écrit n’a pas été envoyé et sera perdu.
+    discard: Abandonner
+    # Notice at the top of the entry editor. {$names} lists who asked for changes
+    changes_requested_by: Modifications demandées par {$names}.
+    changes_requested_by_updated: Modifications demandées par {$names}. L’entrée a été mise à jour depuis.
+  # Notifications in the global toolbar, shown above the title of the entry or change set, or the
+  # number of files
+  review_notifications:
+    # The signed-in user is asked to review the change
+    review_requested: Votre révision est demandée
+    # Reviewers have asked the signed-in user to revise their change. {$names} lists the reviewers
+    changes_requested: Modifications demandées par {$names}
+  # Summary of the reviews of an unpublished entry, shown on the cards of the Editorial Workflow page
+  review_badge:
+    changes_requested: Modifications demandées
+    approved: Approbation
+    # The signed-in user has been asked to review and hasn’t done so yet
+    review_requested: Révision demandée
+    # Shown next to “Changes requested” or “Approved”. {$names} is the list of reviewers
+    by: par {$names}
+    # Shown next to “Changes requested” when changes have been made since they were asked for
+    updated_since: mise à jour depuis
+    # Stands for a reviewer whose account no longer exists
+    unknown_reviewer: personne inconnue
   # Buttons on a pending deletion card, and their confirmation dialogs. The two actions are the
   # reverse of a normal card’s: one calls the removal off, the other carries it out. The card’s own
   # buttons are labelled “Cancel” and “Delete”; the dialog needs the longer form, because it already
@@ -3702,6 +4495,27 @@ workflow:
       *   {{ {$count} d’entre elles n’ont pas encore été publiées, vos modifications non publiées seront donc abandonnées. Toute version déjà publiée restera publiée. }}
   # Confirmation dialog shown before merging the pull request. Keep the wording free of Git jargon.
   confirm_publishing_entry_after_build: Voulez-vous vraiment publier cette entrée ? Vos modifications seront mises en ligne une fois votre site reconstruit.
+  # Publish dialogs of entries, change sets and asset requests: warning shown when reviewers have
+  # requested changes, which doesn’t prevent publishing. {$names} is the list of those reviewers
+  publish_changes_requested: Modifications demandées par {$names}.
+  # Same as above, when changes have been made since they were requested
+  publish_changes_requested_updated: Modifications demandées par {$names}. D’autres modifications ont été apportées depuis.
+  # Same place, when changes have been made since every approval. {$names} is the list of those who
+  # approved
+  publish_approval_outdated: Une version antérieure a été approuvée par {$names}. D’autres modifications ont été apportées depuis.
+  # Publish and schedule dialogs: heading of the list of the files in the media folder that are
+  # published along with the entry, followed by the note on each file, next to its path
+  files_published_along: 'Ces fichiers seront publiés avec l’entrée :'
+  file_new: Nouveau
+  file_replaced: Remplace le fichier publié
+  # Notice shown in the entry editor when the entry has unpublished changes that someone else saved
+  # as a draft, which the user’s own changes are added to. {$name} is the name of that person and
+  # {$time} when the draft was last saved
+  existing_draft: '{$name} a des modifications non publiées sur cette entrée, enregistrées pour la dernière fois {$time}. Tout ce que vous enregistrez s’y ajoute.'
+  compare_with_published: Comparer avec la version publiée
+  # Publish dialogs: warning shown when the entry has unpublished changes that someone else saved.
+  # {$name} is the name of that person
+  publishes_others_changes: Cette action publiera aussi les modifications que {$name} a enregistrées dans cette entrée.
   # Workflow page: toast notifications shown while an entry is being published from a card, and
   # once publishing has completed
   publishing_entry: Publication de l’entrée…
@@ -3720,12 +4534,24 @@ workflow:
   # Error notification when an entry can’t be published because its branch has been committed to
   # since the entry was opened, so what would be published isn’t what was reviewed
   publish_refused_entry_changed: L’entrée a été modifiée depuis que vous l’avez ouverte. Rechargez la page pour vérifier la dernière version avant de la publier.
+  # Error notification when an entry can’t be published from the CMS, because it uses an SVG image
+  # in a field that doesn’t allow SVG images, as they can contain a script that would run on the
+  # site. Keep the wording free of Git jargon
+  publish_refused_svg_images: Cette entrée ne peut pas être publiée ici, car elle utilise une image SVG, qui peut contenir un script. Utilisez un autre format d’image, ou demandez à une personne chargée du développement de vérifier l’image et d’autoriser les images SVG dans le champ.
   review_on_x: Réviser sur {$service}
   from_fork: Depuis un fork
   fork_entry_editable: Cette entrée provient de la pull request d’un contributeur, ouverte depuis « {$fork} ». Vos modifications sont enregistrées dans sa branche. Révisez et fusionnez la pull request sur le service Git.
   fork_entry_locked: Cette entrée provient de la pull request d’un contributeur, ouverte depuis « {$fork} ». Le contributeur n’autorise pas les mainteneurs à la modifier ; elle ne peut donc qu’être consultée ici.
   fork_not_editable: Le contributeur n’autorise pas les mainteneurs à modifier cette pull request.
   fork_entry_gone: La pull request du contributeur n’est plus ouverte ; les modifications ne peuvent donc pas y être enregistrées.
+  # Error shown in the save error dialog when Save and Publish would also change entries or files of
+  # collections whose changes have to be reviewed on the Git service. `{$collections}` is one
+  # collection name or a list of them
+  publish_changes_reviewed_externally: |
+    .input {$count :integer}
+    .match $count
+      one {{ Cette modification met aussi à jour des entrées ou des fichiers de la collection « {$collections} », qui doivent être révisés sur {$service} ; elle ne peut donc pas être publiée immédiatement. Enregistrez plutôt l’entrée pour révision. }}
+      *   {{ Cette modification met aussi à jour des entrées ou des fichiers de ces collections : {$collections}. Ils doivent être révisés sur {$service} ; elle ne peut donc pas être publiée immédiatement. Enregistrez plutôt l’entrée pour révision. }}
   # Error shown in the save error dialog when an entry can’t be saved for review, because a request
   # the CMS doesn’t show is already open from the branch the entry would be saved to. `{$number}` is
   # the request number, e.g. `#12` on GitHub or `!12` on GitLab. Keep the wording free of Git jargon
@@ -3821,6 +4647,8 @@ prefs:
     api_key_saved: Clé API enregistrée.
     api_key_removed: Clé API supprimée.
     api_key_invalid: La clé API fournie n’est pas valide. Veuillez la vérifier et réessayer.
+    model_saved: Modèle enregistré.
+    model_deleted: Modèle supprimé.
 
   # Preferences operation errors
   error:
@@ -3913,6 +4741,8 @@ prefs:
       # Photo credit attribution
       # {$service} is the stock photo service name
       credit: Photos fournies par {$service}
+      # {$service} is the stock video service name
+      video_credit: Vidéos fournies par {$service}
       no_services: Aucun <a>service de banques d’images</a> n’est configuré.
     cloud_storage:
       api_keys:
@@ -3922,6 +4752,13 @@ prefs:
       # {$service} is the cloud storage service name
       field_label: Clé API {$service}
       no_services: Aucun <a>service de stockage cloud</a> n’est configuré.
+    # YouTube search. Don’t localize “YouTube”
+    youtube:
+      api_keys:
+        title: Clé API YouTube
+        description: Gérez la clé API pour la <a>recherche YouTube</a>.
+      # API key input label. {$service} is “YouTube”
+      field_label: Clé API {$service}
 
   # AI panel
   ai:
@@ -3932,6 +4769,44 @@ prefs:
     # API key input label, e.g., “OpenAI GPT API Key”
     # {$service} is the AI service name
     field_label: Clé API {$service}
+
+    # Section to add models of the user’s own, such as one served by Ollama on their computer
+    custom_models:
+      title: Vos propres modèles
+      description: Ajoutez vos propres modèles, par exemple un modèle servi par Ollama sur votre ordinateur. Ils sont enregistrés uniquement dans ce navigateur.
+      add: Ajouter un modèle
+      edit: Modifier le modèle
+      delete: Supprimer le modèle
+      # {$model} is the model name
+      confirm_delete: Voulez-vous vraiment supprimer le modèle « {$model} » ? Son fournisseur sera également supprimé s’il s’agit du dernier.
+      # Provider step of the dialog
+      provider: Fournisseur
+      provider_description: Sélectionnez un fournisseur ou ajoutez un point de terminaison personnalisé, comme Ollama ou une passerelle LLM.
+      new_provider: Nouveau point de terminaison personnalisé
+      next: Suivant
+      provider_name: Nom du fournisseur
+      api_type: Type d’API
+      api_type_default: Par défaut
+      api_type_chat_completions: API Chat Completions
+      api_type_responses: API Responses
+      api_type_messages: API Messages
+      url: URL du point de terminaison
+      url_placeholder: http://localhost:11434
+      api_key: Clé API (facultative)
+      # Model step of the dialog
+      model_id: Identifiant du modèle
+      model_name: Nom d’affichage
+      model_url: URL du point de terminaison (facultative)
+      vision: Accepte les images
+      thinking: Réfléchit avant de répondre
+      max_output_tokens: Nombre maximal de jetons en sortie
+      error:
+        missing_name: Saisissez un nom pour le fournisseur.
+        duplicate_name: Un fournisseur portant ce nom existe déjà.
+        invalid_url: Saisissez une URL valide commençant par http:// ou https://.
+        missing_id: Saisissez l’identifiant du modèle.
+        duplicate_id: Ce fournisseur a déjà un modèle avec cet identifiant.
+        missing_url: Saisissez l’URL du point de terminaison du modèle ou du fournisseur.
 
   # Accessibility panel
   accessibility:
@@ -3986,6 +4861,25 @@ prefs:
         field_label: En-tête d’autorisation (par exemple, Bearer <token>) (facultatif)
         saved: En-tête d’autorisation enregistré.
         removed: En-tête d’autorisation supprimé.
+    resave:
+      title: Réenregistrer le contenu
+      description: Après avoir modifié la configuration, par exemple l’ordre des champs, enregistrez de nouveau toutes vos entrées afin qu’elles soient écrites dans le nouveau format, en un seul commit. Le contenu lui-même n’est pas modifié et le texte Markdown reste tel quel, sauf que les composants d’éditeur sont écrits avec leur sortie actuelle. Les commentaires des fichiers sont supprimés, à l’exception de ceux en tête de fichier et de ceux définis avec l’option de champ « comment ».
+      button_label: Réenregistrer tout le contenu
+      checking: Vérification des fichiers…
+      nothing: Tous les fichiers sont déjà au format actuel.
+      summary: |
+        .input {$count :integer}
+        .match $count
+          one {{ {$count} fichier sera mis à jour. }}
+          *   {{ {$count} fichiers seront mis à jour. }}
+      failed: |
+        .input {$count :integer}
+        .match $count
+          one {{ {$count} fichier ne peut pas être réenregistré et sera laissé tel quel. Consultez la console du navigateur pour plus de détails. }}
+          *   {{ {$count} fichiers ne peuvent pas être réenregistrés et seront laissés tels quels. Consultez la console du navigateur pour plus de détails. }}
+      check_failed: Impossible de vérifier les fichiers. Veuillez réessayer.
+      save_failed: Impossible de réenregistrer le contenu. Veuillez réessayer.
+      confirm_button: Réenregistrer
 
 # ==============================================================================
 # Keyboard Shortcuts
@@ -3996,6 +4890,8 @@ keyboard_shortcuts_:
   view_content_library: Afficher la bibliothèque de contenu
   view_asset_library: Afficher la bibliothèque de ressources
   search: Rechercher des entrées et des ressources
+  next_page: Aller à la page suivante d’une liste paginée
+  previous_page: Aller à la page précédente d’une liste paginée
   create_entry: Créer une entrée
   save_entry: Enregistrer une entrée
   cancel_editing: Annuler la modification de l’entrée

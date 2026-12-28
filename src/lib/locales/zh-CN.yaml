@@ -23,9 +23,13 @@ reorder: 排序
 # Dialog and form actions: confirmation and cancellation
 cancel: 取消
 done: 完成
+close: 关闭
 save: 保存
 # Progress indicator shown on the save button while a save operation is in progress
 saving: 保存中……
+# Editor toolbar button label used instead of `save` with Preview Workflow, where a save makes a
+# draft rather than publishing the entry
+save_draft: 保存草稿
 
 # Publishing actions: used when committing changes to the repository
 publish: 发布
@@ -52,6 +56,17 @@ collapse_all: 全部折叠
 insert: 插入
 restore: 恢复
 discard: 放弃
+
+# Rich text editor equation dialog
+insert_equation: 插入公式
+edit_equation: 编辑公式
+# Accessible names of the TeX input and the inline/block choice; Don’t localize TeX
+equation_tex: TeX
+equation_display: 显示方式
+equation_inline: 行内
+equation_block: 块级
+# Error message below the TeX input; Don’t localize `$`
+equation_invalid: 无法写在美元符号之间。请检查其中是否包含 `$`，该符号必须写作 `\\$`。
 
 # ==============================================================================
 # Common UI Elements
@@ -184,6 +199,9 @@ sign_in_error:
   TOKEN_REQUEST_FAILED: 请求访问令牌失败。请稍后重试。
   TOKEN_REFRESH_FAILED: 刷新访问令牌失败。请稍后重试。
   MALFORMED_RESPONSE: 服务器返回了格式异常的数据。请稍后重试。
+  # Errors the Git host reports when it sends the user back from its authorization page. {$reason} is the untranslated reason it gave, e.g. “The requested scope is invalid, unknown, or malformed.” or an error code like invalid_scope
+  AUTH_REQUEST_DENIED: 登录已取消，或被 Git 托管服务拒绝：{$reason}
+  AUTH_REQUEST_FAILED: Git 托管服务无法授权此次登录：{$reason}
 
 # Backend and repository validation errors
 # Shown when the configured backend or repository is invalid or inaccessible
@@ -243,7 +261,7 @@ sign_in_with_mobile_instruction: 使用手机或平板扫描下方二维码即�
 # Confirmation dialog shown when the CMS is opened with a sign-in link from the mobile sign-in
 # QR code. {$account} is the account name, {$service} is the Git service name, e.g. GitHub
 sign_in_with_link: 通过链接登录
-sign_in_with_link_confirmation: 此链接将以 {$account} 身份登录 {$service}，并复制创建该链接的设备上的设置。请仅在链接由您本人创建时继续。
+sign_in_with_link_confirmation: 此链接将以 {$account} 身份登录 {$service}，并复制创建该链接的设备上的设置。此设备上保存的 API 密钥和设置将被链接中的内容替换。请仅在链接由您本人创建时继续。
 
 # Sign-in with Sveltia CMS Additions, which manages its own user accounts instead of the Git
 # service’s. Don’t localize “Sveltia CMS Additions”
@@ -298,11 +316,21 @@ additions:
     password: 密码
     # {$service} is the Git host, e.g. GitHub
     provider_only_no_password: 您的账户只能使用 {$service} 登录，因此没有可更改的密码。管理员可以通过重置密码为您设置一个。
+  # Shown on the sign-in page to an admin while GitLab rejects the stored token
+  repair:
+    title: 需要新的 GitLab 令牌
+    description: GitLab 不再接受此站点用于连接它的令牌，因此无法加载内容。请输入新令牌以继续。将 OAuth 字段留空即可保留当前应用。
+    try_again: 重新尝试登录
   setup:
     use_admin_secret: 使用管理员密钥
     title: 设置 Sveltia CMS Additions
     secret_description: 请输入在 Sveltia CMS Additions 服务设置中配置的管理员密钥。它仅在设置期间保存在此标签页中。
     admin_secret: 管理员密钥
+    admin_secret_weak_warning: Sveltia CMS Additions 服务设置中配置的管理员密钥看起来不是随机生成的。它仍然有效，但请将其替换为 `openssl rand -base64 32` 的输出，在此处使用之前的密钥解锁已存储的设置，然后轮换数据密钥。
+    generate_secret: 生成密钥
+    generated_secret: 生成的密钥
+    copy_secret: 复制密钥
+    generate_secret_description: 请复制该密钥，在您的 Sveltia CMS Additions 服务上将其设置为 `ADMIN_SECRET`（例如在 Cloudflare 控制台中设为机密），如果您的平台需要，请重新部署，然后在此处输入。它不会保存在任何地方，因此请在密码管理器中保留一份副本。
     continue: 继续
     back: 返回登录
     admin_title: 管理员账户
@@ -372,7 +400,13 @@ additions:
     previous_secret: 之前的管理员密钥
     unlock: 解锁
     rekey: 重新开始
-    rekey_confirmation: 重新开始将删除 GitHub App 凭据和其他已存储的密钥，并让所有人退出登录。密码会保留。是否继续？
+    rekey_confirmation: 重新开始将删除 GitHub App 凭据和其他已存储的密钥，让所有人退出登录，并解除所有人在 Git 托管服务上的账户关联。管理员必须重新关联每位用户。通过注册规则注册将暂停，直到管理员重新开启。密码会保留。是否继续？
+    data_key_title: 数据密钥
+    data_key_description: 数据密钥用于加密服务存储的机密信息。更改管理员密钥不会改变数据密钥，因此如果管理员密钥可能已泄露，请先更改它，然后在此处轮换数据密钥。
+    rotate_data_key: 轮换数据密钥
+    rotate_data_key_confirmation: 这将使用新的数据密钥加密所有已存储的机密信息，并让包括您在内的所有人退出登录。连接、服务商账户和密码会保留。是否继续？
+    data_key_rotated: 数据密钥已轮换，所有人已退出登录。可能已被读取的内容仍处于暴露状态，因此请同时更换 Git 托管服务和其他服务上存储的密钥和令牌。
+    try_again: 重试
     result:
       ok: GitHub 已连接。现在可以登录了。
       github_app_not_created: GitHub App 未创建。请使用管理员密钥重试。
@@ -541,6 +575,13 @@ additions:
       # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
       # Git host, e.g. GitLab
       rule_members_hidden: 无人能通过此规则注册，因为 Sveltia CMS Additions 无法在 {$service} 上查看其成员。
+      # Shown in the sign-up rules while they’re paused, e.g. after Start Over. {$service} is the
+      # Git host, e.g. GitHub
+      rules_paused_notice: 通过这些规则注册的功能已暂停。如果您使用过「重新开始」，所有人的 {$service} 账户关联都已解除。请先重新关联现有用户的账户，然后再开启注册。否则他们会获得新账户，即使旧账户已被停用。
+      # Label of the switch that pauses or resumes sign-ups through the rules
+      rules_enabled: 允许用户通过这些规则注册
+      resume_rules: 重新开启注册
+      rules_resumed: 注册已重新开启。
       save: 保存登录设置
       saved: 登录设置已保存。
     domains_tab: 域名
@@ -589,6 +630,8 @@ additions:
       oauth_on: 已设置
       oauth_off: 未设置
       repository_tokens: 此服务发放的令牌仅限访问该仓库。
+      # Shown for a Forgejo instance where the limit of tokens couldn’t be checked
+      repository_tokens_unverified: Sveltia CMS Additions 无法确认其发放的令牌是否仅限访问此仓库。请替换下方的连接以再次检查。如果此消息仍然出现，请升级到 Forgejo 15 或更高版本，在此之前请仅授予机器人账户访问此仓库的权限。
       # {$service} is the Git host, e.g. Gitea
       all_repositories: '{$service} 无法将令牌限定于单个仓库，因此请仅授予机器人账户访问此仓库的权限。'
       statuses:
@@ -636,6 +679,7 @@ additions:
     wrong_admin_secret: 管理员密钥不正确。
     admin_secret_missing: Sveltia CMS Additions 服务的设置中未配置管理员密钥。
     admin_secret_too_short: Sveltia CMS Additions 服务设置中配置的管理员密钥太短。请至少使用 32 个随机字符。
+    admin_secret_weak: Sveltia CMS Additions 服务设置中配置的管理员密钥看起来不是随机生成的。请将其替换为 `openssl rand -base64 32` 的输出。
     wrong_previous_secret: 之前的管理员密钥不正确。
     not_an_admin: 此用户不是管理员。请选择其他用户名。
     invalid_username: 用户名须为 3 到 30 个小写字母、数字、点、连字符或下划线。
@@ -654,6 +698,8 @@ additions:
     invalid_credentials_input: 无法保存凭据：{$detail}
     user_disabled: 此账户已停用。请联系管理员寻求帮助。
     too_many_attempts: 尝试次数过多。请稍后重试。
+    too_many_comments: 此条目或此站点的评论过多，无法继续添加。
+    body_too_large: 请求内容过大。
     wrong_password: 当前密码不正确。
     same_password: 请设置与当前密码不同的新密码。
     invalid_github_login: 这不是有效的 GitHub 用户名。
@@ -681,6 +727,7 @@ additions:
     rule_group_not_connected: Sveltia CMS Additions 无法查看 {$provider} 上某条注册规则所指定群组的成员。
     provider_not_set_up: Sveltia CMS Additions 尚未连接到 {$provider}。请联系管理员完成设置。
     provider_sign_in_unavailable: 使用 {$provider} 登录需要 OAuth 应用。请先在「Git 托管服务」部分为连接添加一个。
+    provider_access_required: 您的 {$provider} 账户没有该仓库的写入权限，因此无法设置定时发布。
     invalid_url: 此 URL 上没有 Gitea 或 Forgejo 实例。请确保它以 `https://` 开头。
     invalid_repository: 仓库的格式必须为 `owner/name`。
     invalid_bot_credentials: Git 托管服务不接受某个机器人账户的用户名和密码。机器人账户不能启用双重身份验证。
@@ -699,6 +746,7 @@ additions:
     project_not_found: 某个令牌看不到该项目。请检查项目路径以及令牌在其中的角色。
     same_token: 编辑者和查看者需要各自使用一个令牌，且属于不同的用户。
     data_key_locked: 在管理员完成更改管理员密钥之前，无法使用 Sveltia CMS Additions。
+    data_key_changed: 此请求期间数据密钥或已存储的机密信息发生了变化，因此请求未完成。请重试。
     not_configured: Sveltia CMS Additions 配置不正确。请联系管理员寻求帮助。
     origin_not_allowed: 此站点无权使用 Sveltia CMS Additions。请联系管理员将其添加到允许的域名中。
     provider_mismatch: Sveltia CMS Additions 连接的 Git 托管服务与此站点所用的不同。请联系管理员检查配置。
@@ -721,6 +769,8 @@ additions:
     invalid_email_provider: 不支持此邮件服务商。
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: 您的密码已重置。请使用您的用户名和管理员提供的临时密码登录，然后设置新密码。
+    # Shown to whoever can’t sign in as the Git host rejects the site’s stored token
+    git_token_rejected: GitLab 不再接受此站点用于连接它的令牌。请联系管理员登录并输入新令牌。
     # {$url} is the URL of the service
     incompatible: 此版本的 Sveltia CMS 无法与位于 {$url} 的 Sveltia CMS Additions 服务配合使用。
     unreachable: 无法连接 Sveltia CMS Additions。请稍后重试。
@@ -823,10 +873,18 @@ install_as_app: 安装为应用
 contents: 内容
 assets: 资源
 editorial_workflow: 编辑工作流
+# Label and tooltip of the Editorial Workflow button in the page switcher when it has a badge with
+# the number of items in review. {$count} is that number
+editorial_workflow_in_review_count: 编辑工作流（{$count :integer} 项审核中）
+# Same, but used when the workflow has no In Review stage, so the items in the Ready stage are
+# counted instead. {$count} is that number
+editorial_workflow_ready_count: 编辑工作流（{$count :integer} 项就绪）
 # Name of the Editorial Workflow page when all the content uses Preview Workflow, which has no
 # review stages, so the page only lists the drafts
 drafts: 草稿
 cms_config: CMS 配置
+# Administration section listing the singletons with the `admin` option
+site_settings: 站点设置
 # Mobile menu page title (shown only on small screens)
 menu: 菜单
 # Mobile menu page section heading listing the custom pages registered by the site
@@ -894,7 +952,11 @@ publishing_changes_failed: 无法发布更改。请重试。
 
 # Notifications: button aria-labels and section headings
 show_notifications: 显示通知
+# Same, but used when there are some. {$count} is the number of notifications
+show_notifications_count: 显示通知（{$count :integer}）
 notifications: 通知
+# Shown in the notifications menu when it’s empty
+no_notifications: 您没有任何通知。
 
 # Account menu: button aria-labels and section headings
 show_account_menu: 显示账户菜单
@@ -905,10 +967,26 @@ account: 账户
 live_site: 在线站点
 git_repository: Git 仓库
 settings: 设置
+settings_load_failed: 无法加载设置。请稍后重试。
 
 # Page for the people who look after the CMS, apart from the personal settings: user management
 # and the CMS configuration
 administration: 管理
+
+# Branch menu: button label and tooltip, and the states of its list
+switch_branch: 切换分支
+# Branch menu: current branch fallback label and menu name
+branch_menu: 分支
+loading_branches: 正在加载分支……
+no_branches: 未找到分支。
+# Toast notification shown when the branch requested with the `branch` URL parameter isn’t available
+# {$branch} is the branch name
+branch_not_available: 「{$branch}」分支不可用，因此改用默认分支。
+# Button on the sign-in error page that opens the CMS on the default branch when the branch requested with the `branch` URL parameter can’t be loaded
+back_to_default_branch: 返回默认分支
+# Infobar shown on a small screen while the CMS works on a branch other than the configured one
+# {$branch} is the branch name
+other_branch_notice: 您正在「{$branch}」分支上工作。
 
 # Help menu: button aria-labels and section headings
 show_help_menu: 显示帮助菜单
@@ -978,6 +1056,7 @@ asset_location:
   repository: 您的站点
   external: 外部位置
   stock_photos: 图库照片
+  stock_videos: 图库视频
   # Ways to create an image, such as a QR code
   new_image: 新建图片
 
@@ -1037,6 +1116,44 @@ file_not_found: 未找到文件。
 # {$selected} is the selected item count and {$total} is the total item count
 x_of_x_selected: 已选 {$selected} / {$total} 个
 
+# Pagination of the entry list, shown below it
+# Accessible name of the pagination controls
+pagination: 分页
+previous_page: 上一页
+next_page: 下一页
+# Accessible name of the menu to pick a page
+page: 页码
+# {$page} is a page number, as listed in the menu
+page_x: 第 {$page :integer} 页
+# Accessible name of the menu to pick the number of items on a page
+items_per_page: 每页条数
+# {$count} is the number of items on a page, as listed in the menu
+x_per_page: 每页 {$count :integer} 条
+# Position of the items on the current page, e.g. “26–50 of 340”. {$first} and {$last} are the
+# positions of the first and last items, and {$total} is the total number of items
+page_range: 第 {$first :integer}–{$last :integer} 条，共 {$total :integer} 条
+# Announced to screen readers when the page changes. {$page} is the page number and {$count} is the
+# number of pages
+page_x_of_y: 第 {$page :integer} 页，共 {$count :integer} 页
+# Banner shown above the entry list when every entry on the current page is selected, like Gmail’s.
+# {$count} is the number of entries on the page
+all_x_entries_on_page_selected: |
+  .input {$count :integer}
+  .match $count
+    * {{ 已选中本页全部 {$count} 个条目。 }}
+# Button in the banner that selects the entries on the other pages too. {$count} is the total number
+# of entries
+select_all_x_entries: |
+  .input {$count :integer}
+  .match $count
+    * {{ 选择全部 {$count} 个条目 }}
+# Banner shown once every entry on every page is selected. {$count} is the total number of entries
+all_x_entries_selected: |
+  .input {$count :integer}
+  .match $count
+    * {{ 已选中全部 {$count} 个条目。 }}
+clear_selection: 取消选择
+
 # View switcher: toggle between list and grid views
 switch_view: 切换视图
 table_view: 表格视图
@@ -1094,6 +1211,18 @@ descending_number: '{$label}（从大到小）'
 # Filter menu: button labels and options
 filter: 筛选
 filtering_options: 筛选选项
+# Value filter in the Filter menu: its label followed by the number of picked values, e.g.
+# “Category (2)”. {$label} is the filter label and {$count} is the number of picked values
+filter_label_with_count: '{$label}（{$count :integer}）'
+# Filter menu item opening a dialog to pick from a long list of values: the filter label, followed
+# by the number of picked values if any. {$label} is the filter label and {$count} is the number of
+# picked values
+filter_label_dialog: '{$label}……'
+filter_label_with_count_dialog: '{$label}（{$count :integer}）……'
+# Accessible name of the search box in the dialog listing the values of a filter
+search_values: 搜索值
+# Filter menu item that turns every filter off
+clear_filters: 清除筛选
 
 # Group menu: button labels and options
 group: 分组
@@ -1189,6 +1318,20 @@ back_to_parent_folder: 返回上级文件夹
 
 # Search page: headings and aria-labels
 search_results: 搜索结果
+# Accessible name of the dropdown that limits a search to a collection or an asset folder
+search_in: 搜索范围
+# Dropdown option to search every collection
+all_contents: 所有内容
+# Heading of the search results outside the collection the search has started from
+other_collections: 其他集合
+# Heading of the search results outside the asset folder the search has started from
+other_folders: 其他文件夹
+# Buttons shown when nothing matches in the collection or folder being searched
+search_all_contents: 搜索所有内容
+search_all_assets: 搜索所有资源
+# Added to the screen reader announcement when a search is limited
+# {$target} is the name of a collection or an asset folder
+searching_in_x: 正在「{$target}」中搜索。
 # {$terms} is the current search query text
 search_results_for_x: 「{$terms}」的搜索结果
 
@@ -1371,6 +1514,15 @@ copy_options: 复制选项
 edit_asset: 编辑资源
 # {$name} is the selected asset name
 edit_x: 编辑 {$name}
+# {$name} is the description of a stock video, which can be played in the Select Video dialog
+play_x: 播放 {$name}
+stop_x: 停止 {$name}
+
+# Shown when the Asset Library’s dialogs, e.g. to select or upload assets, can’t be loaded
+asset_tools_load_failed: 无法加载资源工具。请重试。
+
+# Shown when the image editor or a panel to create an image can’t be loaded
+image_tools_load_failed: 无法加载图片工具。请重试。
 
 # Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
 # the Select Image dialog. The dialog title is the “edit_x” string above
@@ -1479,8 +1631,10 @@ replace_x: 替换 {$name}
 # File/Image field: labels of the Replace and Remove buttons
 replace_file: 替换文件
 replace_image: 替换图片
+replace_video: 替换视频
 remove_file: 移除文件
 remove_image: 移除图片
+remove_video: 移除视频
 
 # File selection prompts: drop zones and file pickers
 # Browse prompt shown when drag-and-drop is unavailable on desktop and pointer devices
@@ -1784,6 +1938,47 @@ no_entries_created: 此集合目前没有条目。
 create_new_entry: 创建新条目
 # “Entry” option label in the create button menu
 entry: 条目
+# Option in the create button menu to start an entry without a template
+blank_entry: 空白条目
+
+# Entry templates: menu item in the editor’s overflow menu to save the open entry as a template
+save_as_template: 另存为模板……
+# Title of the dialog saving an entry as a template
+save_entry_as_template: 另存为模板
+# Accessible name of the text field for the name of a template
+template_name: 模板名称
+# Description above the text field for the name of a template
+enter_template_name: 请输入模板的名称。
+# Note shown when a template with the entered name exists
+template_replace_note: 已存在同名模板，它将被替换。
+# Note shown when some files or related entries of the entry can’t be part of the template
+template_assets_note: 尚未保存或仅属于此条目的文件，以及对尚未保存条目的引用，将不会包含在内。
+# Toast shown after an entry has been saved as a template
+template_saved: 模板已保存。
+# Error shown when a template couldn’t be saved
+saving_template_failed: 无法保存模板。请重试。
+# Option in the create button menu to rename or delete templates
+manage_templates: 管理模板……
+# Title of the dialog listing templates, and the accessible name of the list
+manage_templates_title: 管理模板
+# Text shown in the dialog listing templates when there are none
+no_templates: 没有模板。
+# Validation errors for the name of a template
+template_name_error:
+  empty: 请输入名称。
+  duplicate: 其他模板已使用此名称。
+# Error shown when a template couldn’t be renamed
+renaming_template_failed: 无法重命名模板。请重试。
+# Title of the dialog confirming the deletion of a template
+delete_template: 删除模板
+# Accessible name of the button deleting a template; {$name} is the template name
+delete_template_x: 删除 {$name}
+# {$name} is the template name
+confirm_deleting_template: 您确定要删除模板「{$name}」吗？
+# Added to `confirm_deleting_template` for the collection’s default template
+confirm_deleting_default_template: 它是默认模板，因此删除后新条目将从空白开始。
+# Error shown when a template couldn’t be deleted
+deleting_template_failed: 无法删除模板。请重试。
 
 # Special entry types
 # Fallback label for collection index files when no custom label is configured
@@ -1836,6 +2031,45 @@ assets_saved_and_published: |
   .input {$count :integer}
   .match $count
     * {{ 资源已保存并发布。 }}
+assets_submitted_for_review: |
+  .input {$count :integer}
+  .match $count
+    * {{ {$count} 个资源已提交审核。 }}
+assets_replacement_needs_direct_changes: 此次替换还会更改条目，而目前无法从资源库审核这些更改。请设置 `direct_asset_changes` 以替换该资源。
+assets_replacement_spans_reviews: 这些文件无法一起替换，因为它们正在不同的拉取请求中等待审核。请先发布或放弃它们。
+asset_awaiting_review: 待审核
+asset_awaiting_review_note: 此文件已保存待审核，在发布之前不会出现在您的站点上。
+assets_publish_failed: 无法发布文件。请重试。
+assets_discard_failed: 无法放弃文件。请重试。
+assets_publish_refused_changed: 自您打开这些文件后，它们已被更改。请重新加载页面，查看最新版本后再发布。
+assets_publish_refused_other: 无法在此处发布这些文件，因为它们附带了 CMS 无法向您显示的其他更改。请联系开发人员进行审核。
+asset_request_title: |
+  .input {$count :integer}
+  .match $count
+    * {{ {$count} 个已更改的文件 }}
+asset_discard_confirm_title: 放弃更改
+asset_discard_confirm_uploads: 上传的文件将被删除。此操作无法撤销。
+asset_discard_confirm_other: 待处理的更改将被丢弃。文件保持原样。
+asset_publish_confirm_title: 发布更改
+asset_publish_confirm_upload: 上传的文件将发布到您的站点。
+asset_publish_confirm_delete: 删除的文件将从您的站点移除。
+asset_publish_confirm_metadata: 对元数据的更改将被发布。
+assets_pending_change: 该文件有待审核的更改。请先发布或放弃这些更改。
+asset_request_not_allowed: 现在无法对该拉取请求执行此操作。其阶段或您的权限可能已发生变化。
+asset_request_move_next: 移至「{$stage}」
+asset_request_working: 正在更新文件……
+asset_request_published: 文件已发布。
+asset_request_discarded: 文件已放弃。
+asset_awaiting_stage_note: 发布前请先在编辑工作流页面将其移至「{$stage}」。
+asset_awaiting_review_delete_note: 此文件的删除操作已保存待审核。在删除操作发布之前，文件仍保留在您的站点上。
+asset_awaiting_review_metadata_note: 此文件的元数据更改已保存待审核，在发布之前不会出现在您的站点上。
+asset_request_file_deleted: '{$path}（已删除）'
+asset_request_file_metadata: '{$path} 的元数据'
+asset_request_metadata_unavailable: 无法获取内容。请在 Git 服务上审核该拉取请求。
+# Warning in the dialog confirming that files are published, listing the ones that may be unsafe
+publish_active_files: 这些文件不是普通的媒体或文档，可能会在您的站点上运行脚本或改变站点的构建方式。请仅在信任它们时发布：
+assets_deletion_needs_direct_changes: 删除此资源还会更改条目，而目前无法从资源库审核这些更改。请设置 `direct_asset_changes` 以删除该资源。
+assets_deletion_now_used: 现在有条目正在使用待删除的文件，因此无法发布该删除操作。请更新这些条目，或放弃删除。
 asset_urls_copied: |
   .input {$count :integer}
   .match $count
@@ -1952,6 +2186,34 @@ editor_options: 编辑器选项
 # Preview controls
 show_second_pane: 显示第二窗格
 show_preview: 显示预览
+preview_file: 预览 {$name}
+# Responsive design mode of the preview pane, which shows the preview at the size of a device.
+# Label of the button that turns the mode on and off
+responsive_design_mode: 响应式设计模式
+# Accessible label of the bar of controls above the preview
+preview_size_controls: 预览尺寸控件
+# Accessible label of the menu of viewport sizes
+preview_size: 预览尺寸
+# Names of the built-in viewport sizes
+preview_size_mobile: 手机
+preview_size_tablet: 平板
+preview_size_desktop: 桌面
+# Choice shown in the size menu when the size isn’t one of those listed
+preview_size_custom: 自定义
+# Accessible labels of the number inputs for the viewport size in pixels
+preview_width: 视口宽度
+preview_height: 视口高度
+# Placeholder of the height input when the preview fills the pane’s height
+preview_height_auto: 自动
+# Button that swaps the width and height of the viewport
+rotate_preview: 旋转
+# Accessible label of the zoom menu
+preview_zoom: 缩放
+# Zoom option that scales the preview down to fit the pane
+preview_zoom_fit: 适应
+# Accessible labels of the handles dragged to resize the preview
+resize_preview_width: 调整预览宽度
+resize_preview_height: 调整预览高度
 
 # Editor settings
 sync_scrolling: 同步滚动
@@ -1966,6 +2228,9 @@ locale_content_error_short: (错误)
 field_groups: 字段组
 # Short status indicator appended to field group names
 field_group_error_short: (错误)
+
+# Accessible name of the tabs for the files an entry is made of, shown in the editor
+entry_files: 条目文件
 
 # Pane labels
 edit: 编辑
@@ -1984,6 +2249,18 @@ preview_content: 预览内容
 
 # Preview iframe labels
 content_preview: 内容预览
+
+# Live preview in the preview pane
+live_preview:
+  connecting: 正在连接实时预览……
+  unavailable: 实时预览不可用，因此显示内置预览。
+  unavailable_same_origin: 实时预览不可用，因此显示内置预览。与 CMS 同源的页面没有存储空间，其脚本和字体必须通过 CORS 标头提供。请查看浏览器控制台。
+  unavailable_redirected: 预览页面被重定向到了 CMS 所在的源，因此显示内置预览。请检查 `site_url` 选项。
+  out_of_date: 预览已过时。
+  invalid_entry: 条目包含无效的值，因此无法渲染页面。
+  not_found: 站点上没有此条目对应的页面。
+  render_failed: 无法渲染页面。
+  no_url: 暂时无法确定页面地址。请填写它所使用的字段。
 
 # Locale content options
 # {$locale} is the localized language name for the content options menu, e.g., English
@@ -2048,12 +2325,43 @@ deploy_preview:
   # control is disabled meanwhile, because the live site holds the published version, or nothing at
   # all when the entry is new
   awaiting: 正在检查预览
+  # Button label while the provider is building a preview of the changes in a change set. The
+  # button is disabled meanwhile
+  building_label: 正在构建预览……
+  # Shown below the button to check again, when the provider reports no preview of the changes in a
+  # change set
+  not_found: 尚未找到这些更改的预览。
   # Short forms of the states above, used on the compact badge shown on an Editorial Workflow card,
   # where the full sentences don’t fit. A lookup in flight gets no badge, because it’s over in
   # moments
   short:
     building: 构建中……
     failed: 构建失败
+
+# Indicator in the global toolbar that tells editors whether the change they saved is live on the
+# site. The state comes from the CI/CD provider connected to the Git backend. Keep the wording free
+# of CI jargon, as editors are often non-technical.
+site_status:
+  # Name of the popup opened from the indicator, read by screen readers
+  label: 站点状态
+  # Button label in the toolbar while the site is being updated with the saved change
+  building: 构建中……
+  # Button label once the saved change is live, shown for a few seconds
+  updated: 站点已更新
+  # Button label when the site couldn’t be updated with the saved change
+  failed: 构建失败
+  # Explanation in the popup while the site is being updated. The changes may be someone else’s, as
+  # the indicator also appears when a build is already running at sign-in
+  building_description: 正在用最新更改更新站点。这可能需要几分钟。
+  # Explanation in the popup once the change is live
+  updated_description: 最新更改现已在站点上生效。
+  # Explanation in the popup when the site couldn’t be updated. The failure may lie in the site’s own
+  # code rather than the change, so the editor is told not to assume it’s theirs, and who to ask
+  failed_description: 最新更改已保存，但由于站点无法更新，尚未上线。这不一定是由您的更改导致的。如果问题仍然存在，请联系站点管理员。
+  # Button in the popup to ask the CI/CD provider again after a failure
+  check_again: 再次检查
+  # Button in the popup to hide the indicator after a failure
+  dismiss: 忽略
 
 # Content copying from other locales
 copy_from: 从其他语言复制……
@@ -2079,6 +2387,11 @@ revert_changes: 撤销更改
 revert_all_changes: 撤销所有更改
 restore_default: 恢复默认值
 clear_all: 全部清除
+unset: 取消设置
+set_value: 设置值
+not_set: 未设置
+# Button showing a menu of the optional fields that can be added to an entry, object or list item
+add_field: 添加字段
 confirm_reverting_changes: 您确定要撤销对此条目所做的所有更改吗？
 # {$locale} is a locale name, e.g. French
 confirm_reverting_changes_x_locale: 您确定要撤销对{$locale}内容所做的所有更改吗？
@@ -2232,6 +2545,10 @@ entry_sidebar:
     generated_on_save: 别名将在保存时根据条目内容生成。其中的日期和时间将为保存时的日期和时间。
     unavailable: 此条目没有别名。
 
+  # Review panel: shows the reviews and comments on an unpublished entry
+  review:
+    title: 审核
+
   # History panel: shows entry commit history
   history:
     title: 历史
@@ -2253,6 +2570,10 @@ entry_sidebar:
     # Summary of the unsaved changes, shown as the newest revision
     unsaved: 未保存的更改
     unsaved_description: 您尚未保存的编辑内容
+    # Summary of the saved draft of an entry that hasn’t been published, shown as the newest revision
+    unpublished_changes: 未发布的更改
+    # Label of a revision saved to a draft that hasn’t been published yet
+    unpublished: 未发布
     restore: 恢复此版本
     restore_from: 恢复「起始」版本
     show_unchanged: 显示未更改的字段
@@ -2459,6 +2780,9 @@ dimensions: 尺寸
 duration: 时长
 # Short heading for a list of entries using the selected asset
 used_in: 使用于
+# An entry template using the selected asset, shown in the “Used in” list. {$collection} is the
+# collection name and {$template} is the template name
+used_in_entry_template: '{$collection} › {$template}（模板）'
 created_date: 创建日期
 location: 位置
 
@@ -2639,11 +2963,13 @@ assets_dialog:
   title:
     file: 选择文件
     image: 选择图片
+    video: 选择视频
     folder: 选择文件夹
 
   # Search input labels
   search_for_file: 搜索文件
   search_for_image: 搜索图片
+  search_for_video: 搜索视频
 
   # Locations panel aria-label
   locations: 位置
@@ -2675,15 +3001,52 @@ assets_dialog:
     invalid_key: 您的 API 密钥无效或已过期。请检查后重试。
     search_fetch_failed: 搜索资源时出错。请稍后重试。
     image_fetch_failed: 下载所选资源时出错。请稍后重试。
+    video_fetch_failed: 下载所选视频时出错。请稍后重试。
+    video_too_large: 此视频没有任何版本符合 {$size} 的文件大小限制。
+    video_play_failed: 无法播放该视频。您仍可选择它。
+
+  # YouTube panel of a Video field. Don’t localize “YouTube”
+  youtube:
+    enter_link: 粘贴 YouTube 链接或视频 ID：
+    # Status of the pasted value
+    checking: 正在检查视频……
+    invalid: 这不是 YouTube 视频链接或 ID。
+    ready: 视频已选中。
+    unverified: 无法检查该视频，可能是网络问题。您仍可插入它。
+    unavailable: 此视频不存在、为私享视频或无法嵌入。
+    # YouTube search, with the user’s own YouTube Data API key
+    search_heading: 搜索 YouTube
+    search_query: 搜索词
+    search: 搜索
+    no_api_key: 请输入您的 YouTube Data API 密钥以搜索视频。
+    get_api_key: 获取 API 密钥
+    results: 来自 YouTube 的结果
+    no_results: 未找到视频。
+    load_more: 加载更多
+    terms: YouTube 服务条款
+    privacy: Google 隐私权政策
+    error_invalid_key: YouTube 拒绝了该 API 密钥。请确认密钥正确，且其限制允许此站点使用。
+    error_quota: 此 API 密钥的每日搜索配额已用完。请明天再试，或改为粘贴链接。
+    error_not_enabled: 该 API 密钥所属项目未启用 YouTube Data API。
+    error_network: 无法连接 YouTube。请检查网络连接后重试。
+    error_failed: 搜索失败。请稍后重试。
 
   # Stock photo panels
   available_images: 可用的图片
+  available_videos: 可用的视频
   available_files: 可用的文件
+
+  # Stock videos
+  downloading_video: 正在下载视频……
+  video: 视频
+  # {$duration} is the length of a video, like 0:24
+  video_duration: 视频，{$duration}
 
   # URL entry option
   enter_url: 输入 URL
   enter_file_url: 输入文件的 URL：
   enter_image_url: 输入图片的 URL：
+  enter_video_url: 输入视频的 URL：
   # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
   retrieve_url: 尝试获取文件
   retrieving_url: 正在获取……
@@ -2691,6 +3054,7 @@ assets_dialog:
     network: 无法获取文件，可能是因为其服务器不允许。您仍可直接插入该 URL，或下载文件后上传。
     http: 服务器返回了错误。请检查 URL 后重试，或直接插入该 URL。
     image_type: 该 URL 指向的不是图片。
+    video_type: 该 URL 指向的不是视频。
     file_type: 该 URL 指向的是网页，而不是文件。
     size: 文件超过大小限制。
     timeout: 服务器响应时间过长。请稍后重试，或直接插入该 URL。
@@ -2710,6 +3074,7 @@ assets_dialog:
   # Photo credit dialog (stock photos)
   photo_credit:
     title: 图片来源
+    video_title: 视频来源
     description: 请尽可能使用以下署名：
     # {$field} is the label of the Markdown field the credit is added to
     insert_to_field: 插入到{$field}
@@ -2751,6 +3116,13 @@ editor_components:
   title: 标题
   link: 链接
   caption: 说明文字
+  # Divider marking where the excerpt of an entry ends, written as `<!--more-->`
+  more: 摘要分隔标记
+
+# DateTime field: labels of the properties saved with the `fields` option
+date_time_properties:
+  datetime: 日期和时间
+  timezone: 时区
 
 # Image field: labels of the properties saved along with the image
 image_properties:
@@ -2762,6 +3134,8 @@ image_properties:
   credit: 署名
   width: 宽度
   height: 高度
+  # Length of a video in whole seconds
+  duration: 时长（秒）
   # Focal point of an image: the part kept in view when the image is cropped
   focus: 焦点
   # When the photo was taken
@@ -2894,9 +3268,10 @@ config:
 
   # Error location prefixes
   error_locator:
-    # {$collection}, {$file}, {$component}, and {$field} are the offending config item names
+    # {$collection}, {$file}, {$folder}, {$component}, and {$field} are the offending config item names
     collection: '{$collection} 集合'
     file: '{$file} 文件'
+    folder: '{$folder} 文件夹'
     component: '{$component} 组件'
     # Don’t localize `{$field}`
     field: '`{$field}` 字段'
@@ -2963,6 +3338,8 @@ config:
     invalid_sanitize_replacement: '`sanitize_replacement` 选项设置为 `{$replacement}`，但其中包含不能用于别名的字符，因此无法用作替换字符。'
     # {$option} is the option name (`site_url` or `display_url`) and {$url} is the configured value
     invalid_url_option: '`{$option}` 选项设置为 `{$url}`，但它必须是以 `https://` 或 `http://` 开头的绝对 URL。'
+    # Don’t localize `per_page` and `pagination`
+    invalid_pagination_per_page: '`pagination` 的 `per_page` 选项必须是正整数，例如 `50`。'
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: '`publish_mode` 的 `stages` 选项必须以 `draft` 开头，并按 `draft`、`pending_review`、`pending_publish` 的顺序列出各阶段，且不能重复。'
     # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
@@ -3023,8 +3400,14 @@ config:
     option_field_not_found: '`{$option}` 选项引用了 `{$name}`，但未定义该字段。'
     # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
     fieldset_not_found: 引用了字段集「{$name}」，但 `fieldsets` 选项中未定义它。
-    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
-    circular_fieldset: 字段集不能直接或通过其他字段集包含自身：{$path}。
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`; Don’t localize `max_depth`
+    circular_fieldset: 字段集包含了自身：{$path}。要在一定深度内重复它，请在形成循环的那处包含上添加 `max_depth` 选项。
+    # {$name} is the fieldset name and {$path} is the names of the fieldsets including each other, e.g. `card → card`
+    fieldset_in_own_list: 「{$name}」字段集在同一字段列表中包含了自身：{$path}。它只能在 List 或 Object 字段内重复。
+    # {$name} is the fieldset name, and {$min} and {$max} are numbers; Don’t localize `max_depth`
+    invalid_fieldset_max_depth: 「{$name}」包含项的 `max_depth` 选项必须是 {$min} 到 {$max} 之间的整数。
+    # {$name} is the fieldset name and {$max} is a formatted number; Don’t localize `max_depth`
+    fieldset_too_large: 重复「{$name}」字段集后，配置中的字段超过了 {$max} 个。请调低 `max_depth` 选项，或减少包含该字段集的位置。
     # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
     fieldset_invalid_type: 无法在 `types` 选项中包含字段集「{$fieldset}」，因为其 `{$name}` 字段不是带有 `fields` 选项的 Object 字段。
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
@@ -3035,6 +3418,8 @@ config:
     invalid_regex: '`{$option}` 选项包含无效的正则表达式 `{$pattern}`，该表达式将被忽略。'
     # {$name} is the group name from the configuration; Don’t localize `reorder`, `group` and `view_groups`
     invalid_reorder_group: '`reorder` 选项引用了名为 `{$name}` 的视图分组，但 `view_groups` 选项中未定义该分组。'
+    # {$path} is the folder path from the configuration; Don’t localize `nested.folders`
+    duplicate_nested_folder_path: '`nested.folders` 选项多次列出了 `{$path}` 文件夹。'
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit` and `fields`
     invalid_bulk_edit_field: '`bulk_edit` 选项的 `fields` 列表引用了名为 `{$name}` 的字段，但集合中未定义该顶层字段。'
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit`, `fields` and `multiple`
@@ -3049,6 +3434,8 @@ config:
     invalid_view_group_field: '`view_groups` 选项引用了名为 `{$name}` 的字段，但集合中未定义该字段。'
     # {$name} is the field name from the configuration; Don’t localize `view_filters`
     invalid_view_filter_field: '`view_filters` 选项引用了名为 `{$name}` 的字段，但集合中未定义该字段。'
+    # {$name} is the field name from the configuration; Don’t localize `view_filters`, `pattern`, `Boolean`, `Relation`, `Select`, `String` and `List`
+    unsupported_view_filter_field: '`view_filters` 选项无法提供 `{$name}` 的值用于筛选。在没有 `pattern` 或比较选项时，仅支持 Boolean、Relation、Select、String 字段或没有子字段的 List 字段。'
     # {$count} is the 1-based view group index in the configuration array; Don’t localize `name`
     missing_view_group_name: 视图分组 {$count} 必须将 `name` 选项定义为非空字符串。
     # {$name} is the invalid or duplicate view group name
@@ -3056,6 +3443,8 @@ config:
     duplicate_view_group_name: 视图分组名称必须唯一，但 `{$name}` 被多次使用。
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: 视图筛选器 {$count} 必须将 `name` 选项定义为非空字符串。
+    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `label` and `pattern`
+    missing_view_filter_label: 当视图筛选器 {$count} 设有 `pattern` 选项或比较选项时，必须设置 `label` 选项。
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: 视图筛选器名称 `{$name}` 无效。名称不能包含特殊字符。
     duplicate_view_filter_name: 视图筛选器名称必须唯一，但 `{$name}` 被多次使用。
@@ -3063,11 +3452,18 @@ config:
     invalid_view_group_default: '`view_groups` 的 `default` 选项设置为 `{$name}`，但没有该名称的视图分组。'
     # {$name} is the default view filter name from the configuration; Don’t localize `default` and `view_filters`
     invalid_view_filter_default: '`view_filters` 的 `default` 选项设置为 `{$name}`，但没有该名称的视图筛选器。'
+    # {$name} is the default view filter name from the configuration; Don’t localize `default`, `view_filters` and `pattern`
+    unsupported_view_filter_default: '`view_filters` 的 `default` 选项设置为 `{$name}`，但没有 `pattern` 或比较选项的视图筛选器没有可默认应用的值。'
     # {$count} is the 1-based collection index in the configuration array; Don’t localize `name`
     missing_collection_name: 集合 {$count} 必须将 `name` 选项定义为非空字符串。
     # {$name} is the invalid or duplicate collection name
     invalid_collection_name: 集合名称「{$name}」无效。不能包含特殊字符。
     duplicate_collection_name: 集合名称必须唯一，但「{$name}」使用了多次。
+    # {$count} is the 1-based collection group index; Don’t localize `name`
+    missing_collection_group_name: 集合分组 {$count} 必须将 `name` 选项定义为非空字符串。
+    # {$name} is the invalid or duplicate collection group name
+    invalid_collection_group_name: 集合分组名称 `{$name}` 无效。名称不能包含特殊字符。
+    duplicate_collection_group_name: 集合分组名称必须唯一，但 `{$name}` 被多次使用。
     # {$count} is the 1-based file index inside a file collection; Don’t localize `name`
     missing_collection_file_name: 集合文件 {$count} 必须将 `name` 选项定义为非空字符串。
     # {$name} is the invalid or duplicate collection file name
@@ -3077,6 +3473,30 @@ config:
     collection_no_fields: 集合必须定义 `fields` 或 `field_groups` 选项，且至少包含一个字段。
     # Don’t localize `fields` and `field_groups`
     collection_file_no_fields: 集合文件必须定义 `fields` 或 `field_groups` 选项，且至少包含一个字段。
+    # {$count} is the 1-based companion file index; Don’t localize `name`
+    missing_companion_file_name: 附属文件 {$count} 必须将 `name` 选项定义为非空字符串。
+    # {$name} is the invalid or duplicate companion file name
+    invalid_companion_file_name: 附属文件名称 `{$name}` 无效。名称不能包含特殊字符。
+    duplicate_companion_file_name: 附属文件名称必须唯一，但 `{$name}` 被多次使用。
+    # Don’t localize `fields` and `field_groups`
+    companion_file_no_fields: 附属文件必须定义 `fields` 或 `field_groups` 选项，且至少包含一个字段。
+    # Don’t localize `path`
+    companion_file_no_path: 附属文件必须定义 `path` 选项。
+    # {$path} is the option value; Don’t localize `path`
+    invalid_companion_file_path: 附属文件的 `path` `{$path}` 无效。它必须是相对于集合文件夹的路径，且不带文件扩展名。
+    # {$path} is the option value; Don’t localize `path` and `companion_files`. The curly brackets
+    # are escaped with backslashes for MessageFormat 2
+    invalid_companion_path_tag: '`path` 选项 `{$path}` 无效。与 `companion_files` 选项一起使用时，仅支持 `\{\{slug\}\}` 模板标签。'
+    # {$path} is the option value; Don’t localize `path` and `companion_files`
+    companion_path_slug_required: '`path` 选项 `{$path}` 无效。与 `companion_files` 选项一起使用时，它必须包含 `\{\{slug\}\}` 标签。'
+    # {$path} is the option value
+    duplicate_companion_path: 路径 `{$path}` 与条目的另一个文件的路径相同。
+    # Don’t localize `i18n`, `locale` and `folder`
+    companion_file_i18n_required: 如果在 `folder` 路径中使用了 `locale` 占位符，则附属文件必须定义 `i18n` 选项。
+    # Don’t localize `companion_files`
+    unsupported_companion_files: '`companion_files` 选项仅在条目集合中受支持。'
+    # {$prop} is the option name; Don’t localize `companion_files`
+    companion_files_unsupported_option: '`companion_files` 选项不能与 `{$prop}` 选项同时使用。'
     # Don’t localize `fields` and `field_groups`
     field_groups_with_fields: '`fields` 和 `field_groups` 选项不能同时使用。`field_groups` 选项将被忽略。'
     # {$count} is the 1-based field group index; Don’t localize `name`
@@ -3110,6 +3530,8 @@ config:
     date_field_type: 'Sveltia CMS 不支持已弃用的 Date 字段类型。请改用带有 `type: date` 选项的 DateTime 字段类型。'
     # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
     hidden_field_locale_without_i18n: Hidden 字段的 `default` 选项使用了 `\{\{locale\}\}` 占位符，但该集合未启用国际化，因此内容没有可用于填充的语言。
+    # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
+    compute_field_locale_without_i18n: Compute 字段的 `value` 选项使用了 `\{\{locale\}\}` 占位符，但该集合未启用国际化，因此内容没有可用于填充的语言。
     # {$timeZone} is the invalid IANA timezone identifier from the configuration
     invalid_timezone: 无效的时区：{$timeZone}。必须是有效的 IANA 时区标识符，如 `America/New_York` 或 `Asia/Tokyo`。
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
@@ -3124,12 +3546,34 @@ config:
     removed_yaml_quote: '集合选项 `yaml_quote` 已在 Sveltia CMS 5.0 中移除。请改用全局 `output.yaml` 选项中的 `quote` 选项。`yaml_quote: true` 等同于 `quote: double`。'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: Sveltia CMS 不支持 `allow_multiple` 选项。请改用 `multiple` 选项，其默认值为 `false`。
-    # Don’t localize `field`, `fields`, and `types`
-    invalid_list_field: List 字段不能同时设置 `field`、`fields` 和 `types` 选项。
+    # Don’t localize `condition`, `all` and `any`
+    condition_list: '`condition` 选项不能是列表。请使用 `all` 或 `any` 组合规则。'
+    condition_all_and_any: '`condition` 选项不能同时包含 `all` 和 `any`。'
+    condition_mixed: '`condition` 选项不能在设置 `all` 或 `any` 的同时再设置一条规则。'
+    condition_nested: '`condition` 选项的 `all` 或 `any` 中的规则不能嵌套。'
+    condition_empty_list: '`condition` 选项的 `all` 或 `any` 列表必须至少包含一条规则。'
+    # Don’t localize `condition` and `field`
+    condition_no_field: '`condition` 选项的每条规则都必须设置 `field` 选项。'
+    # {$field} is the field name from the configuration; Don’t localize `eq`, `in` and `empty`
+    condition_no_operator: 针对 `{$field}` 的 `condition` 规则必须包含运算符，例如 `eq`、`in` 或 `empty`。
+    # {$name} is the field name from the configuration
+    condition_unknown_field: '`condition` 选项引用了名为 `{$name}` 的字段，但未定义该字段。'
+    condition_wildcard: '`condition` 选项不能使用 `*`，例如 `{$name}`。'
+    condition_list_path: '`condition` 选项不能引用列表项中的字段，例如 `{$name}`。请引用同级字段或整个列表。'
+    # {$path} is the fields referring to each other, e.g. `columns → display → columns`
+    circular_condition: 循环条件：{$path}。
+    # Don’t localize `on_demand`, `output`, `unset_optional_fields` and `true`
+    on_demand_without_unset: '`on_demand` 选项要求全局 `output` 选项中的 `unset_optional_fields` 选项为 `true`。'
+    # Don’t localize `on_demand`, `required` and `false`
+    on_demand_required: '`on_demand` 选项不能用于必填字段。请将 `required` 选项设置为 `false`。'
+    # Don’t localize `on_demand`
+    on_demand_unsupported: 此字段无法保持未设置状态，因此不支持 `on_demand` 选项。
+    # Don’t localize `field`, `fields`, `field_groups` and `types`
+    invalid_list_field: List 字段不能同时设置 `field`、`fields`（或 `field_groups`）和 `types` 选项。
     # {$widget} is the configured widget value of the invalid variable type; Don’t localize `widget` and `object`
     invalid_list_variable_type: List 字段的变量类型无效。`widget` 选项设置为 `{$widget}`，但必须是 `object`。
-    # Don’t localize `fields`, and `types`
-    invalid_object_field: Object 字段不能同时设置 `fields` 和 `types` 选项。
+    # Don’t localize `fields`, `field_groups` and `types`
+    invalid_object_field: Object 字段不能同时设置 `fields`（或 `field_groups`）和 `types` 选项。
     # {$min} and {$max} are option names such as `min` and `max` or `minlength` and `maxlength`
     invalid_range_options: '`{$min}` 选项不能大于 `{$max}` 选项。'
     # {$step} is the configured value; Don’t localize `step`
@@ -3166,6 +3610,8 @@ config:
     list_field_map_key_option_not_string: List 字段的 `map_key_field` 选项引用了 `{$name}`，但该子字段的选项必须为字符串值，因为每个键都以字符串形式存储。
     # {$name} is the subfield name; Don’t localize `map_key_field` and `required`
     list_field_map_key_not_required: List 字段的 `map_key_field` 选项引用了 `{$name}`，但该子字段不能是可选的，因为每个项目都需要一个键。请移除其 `required` 选项。
+    # {$name} is the subfield name; Don’t localize `map_key_field` and `condition`
+    list_field_map_key_conditional: List 字段的 `map_key_field` 选项引用了 `{$name}`，但该子字段不能被隐藏，因为每个项目都需要一个键。请移除其 `condition` 选项。
     # {$name} is the subfield name; Don’t localize `map_key_field`, `i18n: false` and `i18n: duplicate`
     list_field_map_key_not_localized: 'List 字段的 `map_key_field` 选项引用了 `{$name}`，但该子字段不能设置 `i18n: false`，因为项目在每种语言中都需要一个键。请使用 `i18n: duplicate` 或移除该选项。'
     # Don’t localize `i18n`, `duplicate_if_empty`, `multiple` and `true`
@@ -3194,10 +3640,20 @@ config:
     object_field_no_subfields: Object 字段的 `fields` 或 `types` 选项必须至少包含一个项目。
     # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
     image_unknown_property: '`{$option}` 选项中名为 `{$name}` 的项目不是图片属性。请为该项目添加 `property` 选项以指明它存放哪个属性。'
+    # {$option} is `fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    video_unknown_property: '`{$option}` 选项中名为 `{$name}` 的项目不是视频属性。请为该项目添加 `property` 选项以指明它存放哪个属性。'
     # {$option} is `fields` or `image_fields`; {$name} is the property name
     image_duplicate_property: '`{$option}` 选项中 `{$name}` 属性不能出现多次。'
     # {$option} is `fields` or `image_fields`; Don’t localize `src`
     image_missing_src: '`{$option}` 选项必须包含 `src` 属性。'
+    # {$name} is the item’s name from the configuration; Don’t localize `fields` and `property`
+    date_time_unknown_property: '`fields` 选项中名为 `{$name}` 的项目不是 DateTime 属性。请为该项目添加 `property` 选项以指明它存放哪个属性。'
+    # {$name} is the property name; Don’t localize `fields`
+    date_time_duplicate_property: '`fields` 选项中 `{$name}` 属性不能出现多次。'
+    # Don’t localize `fields` and `datetime`
+    date_time_missing_datetime: '`fields` 选项必须包含 `datetime` 属性。'
+    # Don’t localize `auto_now` and `fields`
+    date_time_auto_now_unsupported: '`auto_now` 选项不能与 `fields` 选项同时使用。'
     # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
     seo_unknown_property: '`fields` 选项中名为 `{$name}` 的项目不是 SEO 属性。请为该项目添加 `property` 选项以指明它存放哪个属性，或添加 `widget` 选项使其成为普通字段。'
     # {$name} is the property name; Don’t localize `fields`
@@ -3206,11 +3662,21 @@ config:
     seo_invalid_length: '`{$name}` 属性的 `length` 选项必须是由最小和最大字符数组成的列表，例如 `[50, 60]`。'
     # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
     seo_ai_unsupported_property: '`{$name}` 属性不支持 `use_ai` 选项。请将其用于 `title` 或 `description`。'
+    relation_field_no_collection: 关联必须定义 `collection` 或 `collections` 选项。
+    # Don’t localize `collection` and `collections`
+    relation_field_collection_and_collections: '`collection` 和 `collections` 选项不能同时使用。'
+    # Don’t localize `file` and `collections`
+    relation_field_file_with_collections: '`file` 选项不能与 `collections` 选项同时使用。请改为在 `collections` 的某个项目中定义它。'
+    # {$first} and {$second} are collection names, followed by a file name after a slash if any; Don’t localize `value_field` and `collection`
+    relation_field_value_collision: '`{$first}` 和 `{$second}` 集合使用了相同的 `value_field` 模板，因此一个集合的条目可能被误认为另一个集合的条目。请向其中添加 `\{\{collection\}\}` 标签或不同的前缀。'
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: 引用的集合「{$collection}」无效或未定义。
     relation_field_invalid_collection_file: 引用的文件「{$file}」无效或未定义。
     # Don’t localize `file`
     relation_field_missing_file_name: 关联文件集合时必须定义 `file` 选项。
+    # Don’t localize `slug_field`, `value_field` and `slug`
+    slug_field_conflict: '`slug_field` 选项不能使用 `{$key}` 属性，因为 `{$option}` 选项已在使用它。'
+    relation_field_slug_field: '`{$collection}` 集合使用了 `slug_field` 选项，因此其中不会保存 `{$field}` 属性。请改在 `value_field` 选项中使用 `\{\{slug\}\}`。'
     relation_field_invalid_value_field: 引用的值字段「{$field}」无效或未定义。
     # {$collection} is the referenced collection name; Don’t localize `file`, `value_field` and `slug`.
     # The curly brackets are escaped with backslashes for MessageFormat 2
@@ -3263,10 +3729,20 @@ config:
     invalid_library_folder: 默认媒体库的 `folders` 选项包含未知的 `{$key}` 文件夹。它必须是 `field`、`entry`、`file`、`collection`、`global`，或 `assets:` 后接资源集合名称。
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: Sveltia CMS 不支持 `{$prop}` 选项。该选项将会被忽略。
+    # {$name} is the name of a stock photo service, such as “Unsplash”. {$option} is an option path from
+    # the configuration, such as `media_libraries.stock_assets.providers[0]`
+    retired_stock_provider: '{$name} 图库照片服务商已不再受支持，将被忽略。请将其从 `{$option}` 中移除。'
     # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
     invalid_theme_option: '`{$option}` 选项设置为 `{$value}`，该值无法使用，因此改用默认值。'
+    invalid_preview_size: 预览尺寸 `{$name}` 将被忽略。`width` 和 `height` 必须是 {$min} 到 {$max} 之间的整数。
+    # Don’t localize `editor.live_preview` and `preview_path`
+    live_preview_without_preview_path: '`editor.live_preview` 选项已开启，但未设置 `preview_path`，因此显示内置预览。'
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: '`publish_mode` 的 `stages` 选项仅适用于 `editorial_workflow` 发布模式，因此在 `{$type}` 下会被忽略。'
+    # Don’t localize `external_review`, `publish_mode`, `editorial_workflow` and `draft`
+    publish_mode_external_review_ignored: '`publish_mode` 的 `external_review` 选项仅适用于在 `draft` 之后设有审核阶段的 `editorial_workflow` 发布模式，因此会被忽略。'
+    # Don’t localize `direct_publish`, `publish_mode` and `external_review`
+    publish_mode_direct_publish_ignored: 由于已启用 `external_review`，`publish_mode` 的 `direct_publish` 选项将被忽略。
     # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
     ai_provider_api_key_exposed: '`ai_providers` 选项中「{$provider}」提供商的 `apiKey` 选项包含密钥，任何能读取配置的人都能看到它。该密钥将被忽略。请将其写成 `$\{input:apiKey\}` 这样的输入变量，并改在 AI 设置中输入密钥。'
     # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
@@ -3277,6 +3753,14 @@ config:
     inline_component_multiline_pattern: 此行内组件的 `pattern` 带有 `m` 或 `s` 标志或会匹配换行符，但行内组件只会在段落内进行匹配。
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: '`{$option}` 选项中的 `{$name}` 项目将被忽略，因为设置了 `multiline: false` 的字段只能包含行内内容。'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_unsupported: '`toolbar_menus` 选项中的 `{$name}` 项目将被忽略，因为它无法放入工具栏菜单。'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_duplicate: '`toolbar_menus` 选项中多次列出了 `{$name}` 项目，因此只使用第一个。'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`, `buttons` and `editor_components`
+    toolbar_menu_item_disabled: '`toolbar_menus` 选项中的 `{$name}` 项目不会显示，因为它未通过 `buttons` 或 `editor_components` 选项启用。'
+    # Don’t localize `math` and `toolbar_menus`
+    toolbar_menu_math_disabled: '`toolbar_menus` 选项中的 `math` 项目不会显示，因为 `math` 选项未开启。'
     # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
     image_ai_unsupported_property: '`{$name}` 属性不支持 `use_ai` 选项。请将其用于 `alt`、`description` 或 `focus`。'
     # RichText field: `image_fields` option given along with the options it replaces
@@ -3291,6 +3775,12 @@ config:
     compute_field_self_reference: Compute 字段的 `value` 选项以 `{$name}` 引用了字段自身，因此其值每次计算都会变化，永远无法稳定。
     # {$name} is a template tag like `fields.total`; Don’t localize `value`
     compute_field_reference_cycle: Compute 字段的 `value` 选项引用了 `{$name}`，而这是另一个直接或通过其他字段反向引用此字段的 Compute 字段，因此它们的值永远无法稳定。
+    # {$widget} is a field type name, {$option} is an option name and {$tag} is a template tag
+    unsupported_template_tag: '{$widget} 字段的 `{$option}` 选项使用了不受支持的 `{$tag}`，因此解析结果为空。'
+    # {$suggestion} is a template tag to use instead; see above for the others
+    unsupported_template_tag_suggestion: '{$widget} 字段的 `{$option}` 选项使用了不受支持的 `{$tag}`，因此解析结果为空。请改用 `{$suggestion}`。'
+    # {$option} is an option name and {$tag} is a template tag; Don’t localize `fields.*`
+    hidden_field_unsupported_field_tag: Hidden 字段的 `{$option}` 选项使用了不受支持的 `{$tag}`，因此解析结果为空。请使用 Compute 字段引用其他字段。
     # Don’t localize `localize_format`, `true` and `de`
     localize_format_without_i18n: '`localize_format` 选项为 `true`，但该集合未启用国际化，因此值将以英语写入。请改为将该选项设置为语言代码，例如 `de`。'
     # {$locale} is the locale code from the configuration; Don’t localize `localize_format`
@@ -3301,16 +3791,28 @@ config:
     preview_path_date_field_not_found: '`preview_path_date_field` 选项引用了名为 `{$name}` 的字段，但未定义该名称的 DateTime 字段，因此不会显示预览链接。'
     # {$name} is the template tag from the configuration; Don’t localize `preview_path`
     preview_path_field_not_found: '`preview_path` 选项引用了 `{$name}`，但集合中未定义该字段，因此不会显示预览链接。'
+    # Don’t localize `link_path`
+    link_path_no_date_field: '`link_path` 选项使用了日期和时间标签，但集合中没有可供读取的 DateTime 字段，因此该条目不会作为链接建议。'
+    # {$name} is the field name from the configuration; Don’t localize `preview_path_date_field`
+    link_path_date_field_not_found: '`preview_path_date_field` 选项引用了名为 `{$name}` 的字段，但未定义该名称的 DateTime 字段，因此该条目不会作为链接建议。'
+    # {$name} is the template tag from the configuration; Don’t localize `link_path`
+    link_path_field_not_found: '`link_path` 选项引用了 `{$name}`，但集合中未定义该字段，因此该条目不会作为链接建议。'
     # {$name} is the default identifier field name; Don’t localize `identifier_field` and `slug`
     missing_identifier_field: 该集合没有用于命名新条目的 `{$name}` 字段，因此每个新条目都会获得随机别名。请添加 `{$name}` 字段，或设置 `identifier_field` 或 `slug` 选项。
     # Don’t localize `slug`, `i18n`, `multiple_files`, `multiple_folders` and `multiple_root_folders`
     slug_i18n_ineffective: '`slug` 的 `i18n` 选项无效，因为该集合未使用每种语言各有独立文件的 `multiple_files`、`multiple_folders` 或 `multiple_root_folders` 国际化结构。'
     # Don’t localize `slug`, `template` and `auto_increment`
     slug_template_ignored: '`slug` 的 `template` 选项将被忽略，因为 `auto_increment` 选项会改为对别名进行编号。'
+    # Don’t localize `slug_field`, `i18n` and `localize`
+    slug_field_not_localized: 没有本地化别名时，`slug_field` 选项不起作用。请启用 `i18n` 别名选项或在别名模板中使用 `localize` 标志，并采用每种语言各有独立文件的国际化结构。
+    slug_field_nested: 在包含嵌套条目的集合中，`slug_field` 选项不起作用。
+    slug_field_field: 由于定义了名为 `{$key}` 的字段，`slug_field` 选项不起作用。
     # {$file} is the file path; Don’t localize `file`, `locale`, `i18n`, `false`,
     # `omit_default_locale_from_file_path` and the example paths. The curly brackets in the examples
     # are escaped with backslashes for MessageFormat 2
     locale_not_omitted_from_file_path: 无法从 `file` 路径 `{$file}` 中移除 `locale` 占位符，因此尽管设置了 `omit_default_locale_from_file_path` 国际化选项，路径中仍会保留默认语言。要省略语言，请将占位符用作完整的文件夹名称（例如 `\{\{locale\}\}/about.md`），或放在文件名与扩展名之间（例如 `about.\{\{locale\}\}.md`）。要保留语言，请在该文件的 `i18n` 选项中将此选项设置为 `false`。
+    # Don’t localize `admin`
+    collection_file_admin_ignored: '`admin` 选项仅支持独立条目，将被忽略。'
     # Don’t localize `i18n`
     i18n_not_configured: 已启用 `i18n` 选项，但未在配置顶层或集合中配置国际化，因此该选项无效。
     # Don’t localize `public_folder` and `media_folder`
@@ -3344,6 +3846,7 @@ config_editor:
     private_config: 无法在此处编辑配置，因为部分配置位于私有配置文件中。
     no_file_access: 使用此后端无法编辑配置。
     read_only: 您无法编辑配置，因为您无法对仓库进行更改。
+    other_branch: 无法在此处编辑配置，因为您正在与所配置分支不同的分支上工作，而站点提供的是其自身的配置。
   # Finding the configuration file in the repository
   locating: 正在仓库中查找配置文件……
   # {$url} is the URL the configuration file is served at
@@ -3373,6 +3876,16 @@ config_editor:
   file_collection: 文件集合
   singleton: 独立条目
   divider: 分隔线
+  # Group of collections and singletons, shown under a heading in the collection list
+  collection_group: 集合分组
+  add_collection_group: 添加集合分组
+  # Item of the collection list standing for the settings of a collection group
+  group_settings: 分组设置
+  # Choice of the Collection Group list for an item that isn’t in a group
+  no_collection_group: 无
+  # Action to move the items of a collection group out of it and remove the group
+  ungroup_collections: 取消分组
+  ungroup_collections_confirm: 要将此分组的项目移出分组吗？分组及其选项将被移除。
   # Label of a collection list item without a name
   unnamed: 未命名
   add_item: 添加
@@ -3385,6 +3898,16 @@ config_editor:
   text: 文本
   # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
   list: 列表
+  # Choice of a value that is a number
+  number: 数字
+  # Actions on a list of values, e.g. of a Relation field filter
+  add_value: 添加值
+  delete_value: 删除值
+  # Asked before a change of an option that would lose some of its settings; {$name} is the option name
+  discard_settings: 放弃设置
+  discard_settings_confirm: 选择此项后，「{$name}」的部分设置无法保留。要放弃这些设置吗？
+  # Shown in the Index File tab while the index file has no fields of its own
+  index_file_no_fields: 索引文件使用集合的字段。添加字段即可让它拥有自己的字段。
   no_options: 此处没有可编辑的内容。
   no_schema: 无法编辑选项，因为此 CMS 构建版本不包含配置架构。
   # Tabs of a collection or singleton
@@ -3392,6 +3915,16 @@ config_editor:
   fields: 字段
   files: 文件
   add_file: 添加文件
+  # Companion files: other files of each entry of an entry collection, edited in tabs
+  companion_files: 附属文件
+  add_companion_file: 添加附属文件
+  # {$name} is the companion file label or name
+  delete_companion_file_confirm: 要删除「{$name}」吗？其内容文件会保留在仓库中。
+  # Don’t localize `nested`, `meta.path` and `file`
+  companion_files_unsupported: 附属文件不能与 `nested`、`meta.path` 或 `file` 选项同时使用。
+  # Below the input for the path of a new companion file. The curly brackets are escaped; Don’t localize `slug`
+  companion_path_description: 相对于集合文件夹的路径，不带文件扩展名，例如 \{\{slug\}\}/details。
+  companion_path_error: 请输入相对于集合文件夹且包含 \{\{slug\}\} 的路径。
   # Field tree
   add_field: 添加字段
   add_subfield: 添加子字段
@@ -3404,21 +3937,36 @@ config_editor:
   # Field groups, shown as tabs in the entry editor
   field_group: 字段组
   add_field_group: 添加字段组
-  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  # Action to put the fields of a collection, file or Object/List field in a field group, so more groups can be added
   group_fields: 将字段分组
   # Button submitting the dialog of the action above
   group: 分组
   ungroup_fields: 取消字段分组
   ungroup_fields_confirm: 要将字段移出分组吗？分组及其选项将被移除。
   # {$name} is the field group label or name
-  delete_field_group_confirm: 要删除「{$name}」及其字段吗？在这些字段中输入的值会保留在内容文件中。
+  delete_field_group_confirm: 要删除「{$name}」及其字段吗？除非您在保存时选择移除，否则在这些字段中输入的值会保留在内容文件中。
   # Kind of an item standing for the fields defined together in the `fieldsets` option
   fieldset: 字段集
   fieldset_description: 此字段集的字段在「字段集」标签页中定义。对它们的更改会应用到所有包含该字段集的位置。
   fieldset_missing: 此字段集未定义。
   edit_fieldset: 编辑字段集
+  # Shown below the input for the `max_depth` option of an include of a fieldset; Don’t localize `required` and `false`
+  fieldset_max_depth_description: '字段集可嵌套的次数（包括最外层）。重复它的 List 字段应设置 `required: false`，否则无法保存最内层的空列表。'
   # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
   edit_in_field_list: 要编辑此项目，请在字段列表中选择它。
+  # The `condition` option of a field, which shows it only when other fields have certain values.
+  # {$number} is the position of the rule
+  condition_rule: 规则 {$number}
+  condition_combinator: 规则组合方式
+  condition_field: 字段
+  condition_operator: 运算符
+  condition_value: 值
+  choose_field: 选择字段
+  choose_value: 选择值
+  add_rule: 添加规则
+  delete_rule: 删除规则
+  condition_unsupported: 无法在此处编辑此条件。请在配置文件中编辑。
+  delete_condition: 删除条件
   # Fieldsets tab
   fieldsets: 字段集
   fieldsets_description: 字段集是一组字段，可包含在任意集合或文件中，也可包含在 List、Object 或 SEO 字段中。
@@ -3428,6 +3976,8 @@ config_editor:
   # {$name} is the fieldset name
   delete_fieldset_confirm: 要删除「{$name}」吗？
   delete_used_fieldset_confirm: 要删除「{$name}」吗？其字段将复制到包含它的位置。
+  # {$name} is the fieldset name
+  recursive_fieldset_not_deletable: 「{$name}」包含自身，因此在其他位置包含它时无法删除。请先移除这些包含。
   # Choice between a new field or variable type, and including a fieldset
   add_kind: 要添加的内容
   new_field: 新字段
@@ -3440,16 +3990,21 @@ config_editor:
   # {$name} is the collection or singleton name
   delete_confirm: 要删除「{$name}」吗？其内容文件会保留在仓库中。
   delete_divider_confirm: 要删除此分隔线吗？
+  # {$name} is the collection group label or name
+  delete_collection_group_confirm: 要删除「{$name}」及其中的所有内容吗？内容文件会保留在仓库中。
   # {$name} is the field or variable type label or name
-  delete_field_confirm: 要删除「{$name}」吗？在其中输入的值会保留在内容文件中。
+  delete_field_confirm: 要删除「{$name}」吗？除非您在保存时选择移除，否则在其中输入的值会保留在内容文件中。
   # {$name} is the file label or name
   delete_file_confirm: 要删除「{$name}」吗？其内容文件会保留在仓库中。
+  # {$name} is the name of an item in a list, e.g. a preview size
+  delete_item_confirm: 要删除「{$name}」吗？
   # Dialog to add a collection, a file of a file collection, or a singleton
   add_dialog_title:
     entry: 添加条目集合
     file: 添加文件集合
     singleton: 添加独立条目
     collection_file: 添加文件
+    companion_file: 添加附属文件
   name: 名称
   label: 显示名称
   folder: 文件夹
@@ -3467,6 +4022,56 @@ config_editor:
   conflict: 自您打开配置文件以来，它在仓库中已被更改。请重新加载 CMS 以编辑最新版本。
   save_failed: 无法保存配置。
   discard_confirm: 要放弃对配置所做的更改吗？
+  # Dialog shown on saving when fields have been renamed, removed or added, to update the content
+  # files along with the configuration
+  content_update:
+    title: 更新内容
+    # Title and button of the dialog when only options in the configuration are updated
+    save: 保存
+    intro: 部分字段已更改。请选择要在内容文件中更新的内容，更新将与配置一起提交。
+    # Headings of the groups of changes
+    type:
+      rename: 重命名的字段
+      rename_type: 重命名的变量类型
+      remove: 删除已移除字段的值
+      fill: 添加新字段的默认值
+    # {$name} is the collection or file name
+    index_file: '{$name}（索引文件）'
+    references: 配置中更新的选项
+    checking: 正在检查内容文件……
+    none_selected: 未选择任何项目，因此内容文件保持不变。
+    nothing: 无需更改任何内容文件。
+    summary: |
+      .input {$count :integer}
+      .match $count
+        * {{ 将更新 {$count} 个内容文件。 }}
+    check_failed: 无法检查内容文件。请重试。
+    config_file: 配置文件同时也是内容文件，因此不会随内容一起更新。
+    skipped: |
+      .input {$count :integer}
+      .match $count
+        * {{ {$count} 个文件将保持原样。 }}
+    # Why a file is left as it is
+    skip_reason:
+      conflict: 新名称下已存在值。
+      shared: 使用同一文件的另一个集合仍包含该字段。
+      body_field: 此更改涉及文件正文。
+      read_only: 无法更改该文件。
+      data_loss: 重新保存该文件会丢失部分数据。
+      failed: 无法检查该文件。详情请查看浏览器控制台。
+    # Shown after a shortened list of files; {$count} is the number of files not listed
+    more: |
+      .input {$count :integer}
+      .match $count
+        * {{ ……以及另外 {$count} 个文件 }}
+    removal_warning: 删除的值无法在 CMS 中恢复。要找回它们，请在仓库中还原该提交。
+    note: 您站点的模板、自定义预览模板和事件钩子可能仍在使用旧名称。它们不会被更新，未保存的草稿也不会。
+    unpublished_note: 未发布的条目也不会更新，并可能与此更改冲突。
+    # Buttons
+    ok_button: 保存并更新内容
+    config_only: 仅保存配置
+    content_changed: 在此期间内容已发生变化。请确认将要更新的内容，然后重新保存。
+    save_failed: 无法保存配置和内容。
   # Shown when the user comes back to the editor with changes not saved yet
   restored: 您之前所做但尚未保存的更改已恢复。
   # Infobars shown after saving to a Git repository
@@ -3506,6 +4111,54 @@ viewing_editorial_workflow_without_review: 您正在浏览编辑工作流看板�
 # page only lists the drafts
 viewing_preview_workflow: 您正在浏览草稿页面。草稿：{$draft}。待删除：{$deletion}。
 
+change_set:
+  # Button on the Workflow page to start a group of changes reviewed together, and the title of the
+  # dialog asking for its name
+  new: 新建变更集
+  # Label of the name field in that dialog
+  name: 变更集名称
+  create: 创建
+  creating: 正在创建变更集……
+  created: 变更集已就绪。
+  create_failed: 无法创建变更集。请重试。
+  # Heading of the list of change sets on the Workflow page
+  change_sets: 变更集
+  open: 打开
+  # Accessible name of the Open button on a change set card
+  open_named: 打开 {$name}
+  files: |
+    .input {$count :integer}
+    .match $count
+      * {{ {$count} 个文件 }}
+  working_notice: 您正在处理「{$name}」变更集。您的更改将一起审核和发布。
+  review: 审核
+  leave: 退出
+  preview: 打开预览
+  publish: 发布
+  publish_title: 发布变更集
+  publish_message: 此变更集中的所有更改将一起发布。
+  publish_failed: 无法发布变更集。请重试。
+  # Warning in the dialog confirming the publishing, when the user has edits not saved yet
+  unsaved_drafts: 您在此变更集中未保存的草稿不会被发布。
+  # Error notification when the changes are saved but no review can be started for them
+  open_request_failed: 无法为此变更集打开审核请求。您的更改已保存。请重新加载页面后重试。
+  discard_title: 放弃变更集
+  discard_message: 此变更集中的所有更改都将丢失。此操作无法撤销。
+  discard_failed: 无法放弃变更集。请重试。
+  status_failed: 无法更改状态。请重试。
+  # Accessible name of the menu to move a change set to another stage
+  change_status: 更改变更集状态
+  empty: 尚无更改。编辑并保存条目或资源即可将其添加到此变更集。
+  other_files: 其他文件
+  deleted: （已删除）
+  # Error notifications when publishing is refused: the set has been committed to since it was
+  # opened, or holds changes the CMS can’t show
+  publish_refused_changed: 自您打开此变更集后，它已被更改。请重新加载页面，查看最新版本后再发布。
+  publish_refused_other: 无法在此处发布此变更集，因为它附带了 CMS 无法向您显示的更改。请联系开发人员进行审核。
+  # Warning on the change set screen when someone else has added changes, and the button to load them
+  changed_elsewhere: 此变更集已在别处被更改。请重新加载并查看最新版本后再继续。
+  reload: 重新加载
+
 # Workflow status names. `drafts` is the plural form used as a column heading,
 # while `draft` is the singular form used in the editor’s status button.
 status:
@@ -3522,6 +4175,137 @@ status:
   deploying: 部署中
 
 workflow:
+  # Reviews of unpublished entries
+  review:
+    # Warning notification when an entry has been moved to the Ready stage but the pull request
+    # couldn’t be approved on the Git service
+    approval_failed: 状态已更改，但无法在 Git 服务上记录批准。
+    # Error when the review has been sent but the status couldn’t be changed afterwards
+    submitted_but_not_moved: 您的审核已提交，但无法更改状态。请勿再次提交审核，请手动更改状态。
+    # Error when the same review or comment is already being sent
+    already_submitting: 正在提交中。
+    # Error when the user isn’t permitted to do something with a review
+    not_allowed: 您无法对此审核执行该操作。
+    # Button that opens the Review dialog, in the editor toolbar and the Review panel, and the title of
+    # that dialog
+    review: 审核
+    # Button in the notice saying changes have been requested, which opens the Review panel
+    show: 查看审核
+    # Buttons in the Review dialog that submit the review, and the button on a changed field that
+    # opens a text box to comment on it
+    comment: 评论
+    request_changes: 要求修改
+    approve: 批准
+    # Outcome of a review in the Review panel
+    verdict_approved: 已批准
+    verdict_changes_requested: 已要求修改
+    verdict_commented: 已评论
+    # A review posted through a shared account on behalf of someone. {$name} is who reviewed, {$login}
+    # is the shared account
+    author_via: '{$name}（通过 {$login}）'
+    # Stands for someone whose account no longer exists
+    unknown_author: 未知用户
+    # Note on a review made before the entry was last changed
+    outdated: 已过时
+    # Note on a review that has been dismissed on the Git service
+    dismissed: 已撤销
+    # Note on a review or comment by someone who can’t make changes to the repository
+    outsider: 无写入权限
+    refresh: 刷新
+    # Notes in the Review panel and dialog, for a public and a private repository, and for one that
+    # may be either. {$service} is the Git service name
+    visibility_public: 评论发布在 {$service} 上，任何人都可以阅读。
+    visibility_private: 评论发布在 {$service} 上，有仓库访问权限的人都可以阅读。
+    visibility_unknown: 评论发布在 {$service} 上。如果仓库是公开的，任何人都可以阅读。
+    # Added to the notes above for a user whose reviews are posted through a shared account
+    visibility_signature: 您的审核会包含您的姓名和用户名。
+    load_failed: 无法加载审核。
+    empty: 暂无审核或评论。
+    # Label of the text box and button for a general comment in the Review panel
+    add_comment_label: 发表评论
+    add_comment: 添加评论
+    reply: 回复
+    # Accessible name of the text box of a reply
+    reply_label: 您的回复
+    resolve: 解决
+    reopen: 重新打开
+    # Heading of a collapsed resolved comment. {$label} is the field label
+    resolved_label: 已解决：{$label}
+    # Heading of a resolved discussion started on the Git service
+    resolved_thread: 已解决的讨论串
+    # Where a discussion started on the Git service is. {$path} is a file path, {$line} a line number
+    thread_line: '{$path}，第 {$line} 行'
+    # Link to a discussion the CMS can’t reply to. {$service} is the Git service name
+    reply_on: 在 {$service} 上回复
+    # Accessible name of the button with a field label that jumps to the field. {$label} is the label
+    go_to_field: 转到{$label}
+    comment_failed: 无法发表评论。请重试。
+    failed: 无法发送您的审核。请重试。
+    submitted: 您的审核已提交。
+    # Section of the Review panel listing who is asked to review
+    requested_reviewers: 已请求的审核人
+    no_requested_reviewers: 尚未请求任何人审核。
+    request_review: 请求审核
+    # Accessible name of the button to withdraw a review request. {$name} is the person
+    remove_reviewer: 移除 {$name}
+    no_candidates: 没有其他可邀请审核的人。
+    candidates_failed: 无法加载人员列表。
+    reviewer_failed: 无法更新审核人。请重试。
+    # Shown in the Review panel when the entry has no unpublished changes
+    nothing_to_review: 没有需要审核的内容。
+    # Explains why the Review button is disabled
+    unsaved: 审核前请先保存您的更改。
+    # Accessible name of the Comment button of a changed field, file or entry. {$label} is the field
+    # label, with the language name if there are several, or the name of the file or entry
+    comment_on_field: 评论{$label}
+    comment_on_entry: 评论整个条目
+    # Label of a comment on a whole entry, which is also written to the Git service
+    whole_entry: 整个条目
+    # Note on a comment not submitted yet
+    pending: 待提交
+    summary_label: 摘要
+    # Heading of the changes in the Review dialog
+    changes: 更改
+    new_entry: 此条目尚未发布，因此其中的所有内容都是新的。
+    # The same messages for one of the files of an entry made of several files
+    new_file: 此文件尚未发布，因此其中的所有内容都是新的。
+    deleted_file: 发布条目时，此文件将被删除。
+    diff_failed: 无法加载更改。
+    head_changed: 自您打开对话框后，此条目已被更改。请查看最新更改后再提交。
+    show_latest: 显示最新更改
+    # Warning on the change set page and in the Review dialog of asset files, when there are new
+    # changes
+    files_changed: 自您打开这些文件后，它们已被更改。请查看最新更改后再提交。
+    # Kind of change of a file in the Review dialog of the files changed in the Asset Library
+    file_uploaded: 已上传
+    file_deleted: 已删除
+    file_metadata: 元数据已更改
+    # Confirmation shown when the Review dialog is closed with text that hasn’t been sent
+    discard_title: 要放弃审核吗？
+    discard_message: 您撰写的内容尚未发送，将会丢失。
+    discard: 放弃
+    # Notice at the top of the entry editor. {$names} lists who asked for changes
+    changes_requested_by: '{$names} 要求修改。'
+    changes_requested_by_updated: '{$names} 要求修改。此后条目已更新。'
+  # Notifications in the global toolbar, shown above the title of the entry or change set, or the
+  # number of files
+  review_notifications:
+    # The signed-in user is asked to review the change
+    review_requested: 请您审核
+    # Reviewers have asked the signed-in user to revise their change. {$names} lists the reviewers
+    changes_requested: '{$names} 要求修改'
+  # Summary of the reviews of an unpublished entry, shown on the cards of the Editorial Workflow page
+  review_badge:
+    changes_requested: 要求修改
+    approved: 已批准
+    # The signed-in user has been asked to review and hasn’t done so yet
+    review_requested: 请求审核
+    # Shown next to “Changes requested” or “Approved”. {$names} is the list of reviewers
+    by: 审核人：{$names}
+    # Shown next to “Changes requested” when changes have been made since they were asked for
+    updated_since: 此后已更新
+    # Stands for a reviewer whose account no longer exists
+    unknown_reviewer: 未知用户
   # Buttons on a pending deletion card, and their confirmation dialogs. The two actions are the
   # reverse of a normal card’s: one calls the removal off, the other carries it out. The card’s own
   # buttons are labelled “Cancel” and “Delete”; the dialog needs the longer form, because it already
@@ -3616,6 +4400,27 @@ workflow:
       * {{ 其中 {$count} 个条目尚未发布，因此您未发布的更改将被放弃。已发布的版本将保持发布状态。 }}
   # Confirmation dialog shown before merging the pull request. Keep the wording free of Git jargon.
   confirm_publishing_entry_after_build: 您确定要发布此条目吗？您的更改将在站点重新构建后上线。
+  # Publish dialogs of entries, change sets and asset requests: warning shown when reviewers have
+  # requested changes, which doesn’t prevent publishing. {$names} is the list of those reviewers
+  publish_changes_requested: '{$names} 要求修改。'
+  # Same as above, when changes have been made since they were requested
+  publish_changes_requested_updated: '{$names} 要求修改。此后又有新的更改。'
+  # Same place, when changes have been made since every approval. {$names} is the list of those who
+  # approved
+  publish_approval_outdated: '{$names} 批准的是较早的版本。此后又有新的更改。'
+  # Publish and schedule dialogs: heading of the list of the files in the media folder that are
+  # published along with the entry, followed by the note on each file, next to its path
+  files_published_along: 以下文件将与该条目一起发布：
+  file_new: 新文件
+  file_replaced: 替换已发布的文件
+  # Notice shown in the entry editor when the entry has unpublished changes that someone else saved
+  # as a draft, which the user’s own changes are added to. {$name} is the name of that person and
+  # {$time} when the draft was last saved
+  existing_draft: '{$name} 对此条目有未发布的更改，上次保存时间为 {$time}。您保存的内容将添加到这些更改中。'
+  compare_with_published: 与已发布版本比较
+  # Publish dialogs: warning shown when the entry has unpublished changes that someone else saved.
+  # {$name} is the name of that person
+  publishes_others_changes: 这还会发布 {$name} 对此条目保存的更改。
   # Workflow page: toast notifications shown while an entry is being published from a card, and
   # once publishing has completed
   publishing_entry: 正在发布条目……
@@ -3634,12 +4439,24 @@ workflow:
   # Error notification when an entry can’t be published because its branch has been committed to
   # since the entry was opened, so what would be published isn’t what was reviewed
   publish_refused_entry_changed: 自您打开此条目后，它已被更改。请重新加载页面，查看最新版本后再发布。
+  # Error notification when an entry can’t be published from the CMS, because it uses an SVG image
+  # in a field that doesn’t allow SVG images, as they can contain a script that would run on the
+  # site. Keep the wording free of Git jargon
+  publish_refused_svg_images: 无法在此处发布此条目，因为它使用了 SVG 图片，而 SVG 图片可能包含脚本。请使用其他图片格式，或联系开发人员检查该图片并在该字段中允许使用 SVG 图片。
   review_on_x: 在 {$service} 上审核
   from_fork: 来自复刻
   fork_entry_editable: 此条目来自贡献者从「{$fork}」提交的拉取请求。您的更改将保存到对方的分支。请在 Git 服务上审核并合并该拉取请求。
   fork_entry_locked: 此条目来自贡献者从「{$fork}」提交的拉取请求。该贡献者不允许维护者编辑，因此在此处只能查看。
   fork_not_editable: 该贡献者不允许维护者编辑此拉取请求。
   fork_entry_gone: 该贡献者的拉取请求已不再打开，因此无法将更改保存到其中。
+  # Error shown in the save error dialog when Save and Publish would also change entries or files of
+  # collections whose changes have to be reviewed on the Git service. `{$collections}` is one
+  # collection name or a list of them
+  publish_changes_reviewed_externally: |
+    .input {$count :integer}
+    .match $count
+      1 {{ 此更改还会更新「{$collections}」集合中的条目或文件，这些更改必须在 {$service} 上审核，因此无法立即发布。请改为保存条目以供审核。 }}
+      * {{ 此更改还会更新以下集合中的条目或文件：{$collections}。这些更改必须在 {$service} 上审核，因此无法立即发布。请改为保存条目以供审核。 }}
   # Error shown in the save error dialog when an entry can’t be saved for review, because a request
   # the CMS doesn’t show is already open from the branch the entry would be saved to. `{$number}` is
   # the request number, e.g. `#12` on GitHub or `!12` on GitLab. Keep the wording free of Git jargon
@@ -3735,6 +4552,8 @@ prefs:
     api_key_saved: API 密钥已保存。
     api_key_removed: API 密钥已移除。
     api_key_invalid: 提供的 API 密钥无效。请检查后重试。
+    model_saved: 模型已保存。
+    model_deleted: 模型已删除。
 
   # Preferences operation errors
   error:
@@ -3827,6 +4646,8 @@ prefs:
       # Photo credit attribution
       # {$service} is the stock photo service name
       credit: 照片由 {$service} 提供
+      # {$service} is the stock video service name
+      video_credit: 视频由 {$service} 提供
       no_services: 未配置<a>图库照片服务</a>。
     cloud_storage:
       api_keys:
@@ -3836,6 +4657,13 @@ prefs:
       # {$service} is the cloud storage service name
       field_label: '{$service} API 密钥'
       no_services: 未配置<a>云存储服务</a>。
+    # YouTube search. Don’t localize “YouTube”
+    youtube:
+      api_keys:
+        title: YouTube API 密钥
+        description: 管理<a>YouTube 搜索</a>的 API 密钥。
+      # API key input label. {$service} is “YouTube”
+      field_label: '{$service} API 密钥'
 
   # AI panel
   ai:
@@ -3846,6 +4674,44 @@ prefs:
     # API key input label, e.g., “OpenAI GPT API Key”
     # {$service} is the AI service name
     field_label: '{$service} API 密钥'
+
+    # Section to add models of the user’s own, such as one served by Ollama on their computer
+    custom_models:
+      title: 您自己的模型
+      description: 添加您自己的模型，例如由您计算机上的 Ollama 提供的模型。它们仅保存在此浏览器中。
+      add: 添加模型
+      edit: 编辑模型
+      delete: 删除模型
+      # {$model} is the model name
+      confirm_delete: 您确定要删除「{$model}」模型吗？如果它是最后一个模型，其提供商也会一并移除。
+      # Provider step of the dialog
+      provider: 提供商
+      provider_description: 选择一个提供商，或添加自定义端点，例如 Ollama 或 LLM 网关。
+      new_provider: 新建自定义端点
+      next: 下一步
+      provider_name: 提供商名称
+      api_type: API 类型
+      api_type_default: 默认
+      api_type_chat_completions: Chat Completions API
+      api_type_responses: Responses API
+      api_type_messages: Messages API
+      url: 端点 URL
+      url_placeholder: http://localhost:11434
+      api_key: API 密钥（可选）
+      # Model step of the dialog
+      model_id: 模型 ID
+      model_name: 显示名称
+      model_url: 端点 URL（可选）
+      vision: 支持图片输入
+      thinking: 回答前先思考
+      max_output_tokens: 最大输出令牌数
+      error:
+        missing_name: 请输入提供商名称。
+        duplicate_name: 已存在同名的提供商。
+        invalid_url: 请输入以 http:// 或 https:// 开头的有效 URL。
+        missing_id: 请输入模型 ID。
+        duplicate_id: 此提供商已有使用该 ID 的模型。
+        missing_url: 请输入模型或提供商的端点 URL。
 
   # Accessibility panel
   accessibility:
@@ -3900,6 +4766,23 @@ prefs:
         field_label: Authorization 标头（例如 Bearer &lt;token&gt;）（可选）
         saved: Authorization 标头已保存。
         removed: Authorization 标头已移除。
+    resave:
+      title: 重新保存内容
+      description: 更改配置（例如字段顺序）后，可在单次提交中重新保存所有条目，使它们以新格式写入。内容本身不会更改，Markdown 文本保持原样，但编辑器组件会按其当前输出写入。文件中的注释将被移除，顶部的注释以及通过「comment」字段选项设置的注释除外。
+      button_label: 重新保存所有内容
+      checking: 正在检查文件……
+      nothing: 所有文件均已是当前格式。
+      summary: |
+        .input {$count :integer}
+        .match $count
+          * {{ 将更新 {$count} 个文件。 }}
+      failed: |
+        .input {$count :integer}
+        .match $count
+          * {{ {$count} 个文件无法重新保存，将保持原样。详情请查看浏览器控制台。 }}
+      check_failed: 无法检查文件。请重试。
+      save_failed: 无法重新保存内容。请重试。
+      confirm_button: 重新保存
 
 # ==============================================================================
 # Keyboard Shortcuts
@@ -3910,6 +4793,8 @@ keyboard_shortcuts_:
   view_content_library: 查看内容库
   view_asset_library: 查看资源库
   search: 搜索条目和资源
+  next_page: 转到分页列表的下一页
+  previous_page: 转到分页列表的上一页
   create_entry: 创建新条目
   save_entry: 保存条目
   cancel_editing: 取消编辑条目

@@ -956,7 +956,7 @@ publishing_changes_failed: Couldn’t publish changes. Please try again.
 # Notifications: button aria-labels and section headings
 show_notifications: Show Notifications
 # Same, but used when there are some. {$count} is the number of notifications
-show_notifications_count: 'Show Notifications ({$count :integer})'
+show_notifications_count: Show Notifications ({$count :integer})
 notifications: Notifications
 # Shown in the notifications menu when it’s empty
 no_notifications: You have no notifications.
@@ -2292,6 +2292,9 @@ field_groups: Field Groups
 # Short status indicator appended to field group names
 field_group_error_short: (error)
 
+# Accessible name of the tabs for the files an entry is made of, shown in the editor
+entry_files: Entry Files
+
 # Pane labels
 edit: Edit
 preview: Preview
@@ -2397,6 +2400,31 @@ deploy_preview:
   short:
     building: Building…
     failed: Build Failed
+
+# Indicator in the global toolbar that tells editors whether the change they saved is live on the
+# site. The state comes from the CI/CD provider connected to the Git backend. Keep the wording free
+# of CI jargon, as editors are often non-technical.
+site_status:
+  # Name of the popup opened from the indicator, read by screen readers
+  label: Site Status
+  # Button label in the toolbar while the site is being updated with the saved change
+  building: Building…
+  # Button label once the saved change is live, shown for a few seconds
+  updated: Site Updated
+  # Button label when the site couldn’t be updated with the saved change
+  failed: Build Failed
+  # Explanation in the popup while the site is being updated. The changes may be someone else’s, as
+  # the indicator also appears when a build is already running at sign-in
+  building_description: The site is being updated with the latest changes. This may take a few minutes.
+  # Explanation in the popup once the change is live
+  updated_description: The latest changes are now live on the site.
+  # Explanation in the popup when the site couldn’t be updated. The failure may lie in the site’s own
+  # code rather than the change, so the editor is told not to assume it’s theirs, and who to ask
+  failed_description: The latest changes are saved, but they’re not live yet because the site couldn’t be updated. This isn’t necessarily caused by your changes. If the problem persists, contact your site administrator.
+  # Button in the popup to ask the CI/CD provider again after a failure
+  check_again: Check Again
+  # Button in the popup to hide the indicator after a failure
+  dismiss: Dismiss
 
 # Content copying from other locales
 copy_from: Copy from…
@@ -2616,6 +2644,8 @@ entry_sidebar:
     # Summary of the unsaved changes, shown as the newest revision
     unsaved: Unsaved changes
     unsaved_description: Your edits that haven’t been saved yet
+    # Summary of the saved draft of an entry that hasn’t been published, shown as the newest revision
+    unpublished_changes: Unpublished changes
     # Label of a revision saved to a draft that hasn’t been published yet
     unpublished: Unpublished
     restore: Restore This Revision
@@ -3532,6 +3562,30 @@ config:
     collection_no_fields: The collection must have the `fields` or `field_groups` option defined with at least one field.
     # Don’t localize `fields` and `field_groups`
     collection_file_no_fields: The collection file must have the `fields` or `field_groups` option defined with at least one field.
+    # {$count} is the 1-based companion file index; Don’t localize `name`
+    missing_companion_file_name: The companion file {$count} must have the `name` option defined as a non-empty string.
+    # {$name} is the invalid or duplicate companion file name
+    invalid_companion_file_name: The companion file name `{$name}` is invalid. It must not contain special characters.
+    duplicate_companion_file_name: Companion file names must be unique, but `{$name}` is used more than once.
+    # Don’t localize `fields` and `field_groups`
+    companion_file_no_fields: The companion file must have the `fields` or `field_groups` option defined with at least one field.
+    # Don’t localize `path`
+    companion_file_no_path: The companion file must have the `path` option defined.
+    # {$path} is the option value; Don’t localize `path`
+    invalid_companion_file_path: The companion file `path` `{$path}` is invalid. It must be a path relative to the collection folder, without a file extension.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`. The curly brackets
+    # are escaped with backslashes for MessageFormat 2
+    invalid_companion_path_tag: The `path` option `{$path}` is invalid. The `\{\{slug\}\}` tag is the only template tag supported with the `companion_files` option.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`
+    companion_path_slug_required: The `path` option `{$path}` is invalid. It must contain the `\{\{slug\}\}` tag with the `companion_files` option.
+    # {$path} is the option value
+    duplicate_companion_path: The path `{$path}` is the same as that of another file of the entry.
+    # Don’t localize `i18n`, `locale` and `folder`
+    companion_file_i18n_required: The companion file must have the `i18n` option defined if the `locale` placeholder is used in the `folder` path.
+    # Don’t localize `companion_files`
+    unsupported_companion_files: The `companion_files` option is only supported in an entry collection.
+    # {$prop} is the option name; Don’t localize `companion_files`
+    companion_files_unsupported_option: The `companion_files` option can’t be used with the `{$prop}` option.
     # Don’t localize `fields` and `field_groups`
     field_groups_with_fields: The `fields` and `field_groups` options can’t be used together. The `field_groups` option is ignored.
     # {$count} is the 1-based field group index; Don’t localize `name`
@@ -3604,11 +3658,11 @@ config:
     # Don’t localize `on_demand`
     on_demand_unsupported: The `on_demand` option is not supported for this field, as it can’t be left unset.
     # Don’t localize `field`, `fields`, `field_groups` and `types`
-    invalid_list_field: The List field cannot have the `field`, `fields` and `types` options together.
+    invalid_list_field: The List field cannot have the `field`, `fields` (or `field_groups`) and `types` options together.
     # {$widget} is the configured widget value of the invalid variable type; Don’t localize `widget` and `object`
     invalid_list_variable_type: The List field’s variable type is invalid. The `widget` option is set to `{$widget}` but it must be `object`.
     # Don’t localize `fields`, `field_groups` and `types`
-    invalid_object_field: The Object field cannot have the `fields` and `types` options together.
+    invalid_object_field: The Object field cannot have the `fields` (or `field_groups`) and `types` options together.
     # {$min} and {$max} are option names such as `min` and `max` or `minlength` and `maxlength`
     invalid_range_options: The `{$min}` option must not be greater than the `{$max}` option.
     # {$step} is the configured value; Don’t localize `step`
@@ -3950,6 +4004,16 @@ config_editor:
   fields: Fields
   files: Files
   add_file: Add File
+  # Companion files: other files of each entry of an entry collection, edited in tabs
+  companion_files: Companion Files
+  add_companion_file: Add Companion File
+  # {$name} is the companion file label or name
+  delete_companion_file_confirm: Delete “{$name}”? Its content files are kept in the repository.
+  # Don’t localize `nested`, `meta.path` and `file`
+  companion_files_unsupported: Companion files can’t be used with the `nested`, `meta.path` or `file` option.
+  # Below the input for the path of a new companion file. The curly brackets are escaped; Don’t localize `slug`
+  companion_path_description: The path relative to the collection folder, without a file extension, e.g. \{\{slug\}\}/details.
+  companion_path_error: Enter a path relative to the collection folder that contains \{\{slug\}\}.
   # Field tree
   add_field: Add Field
   add_subfield: Add Subfield
@@ -4029,6 +4093,7 @@ config_editor:
     file: Add File Collection
     singleton: Add Singleton
     collection_file: Add File
+    companion_file: Add Companion File
   name: Name
   label: Label
   folder: Folder
@@ -4295,6 +4360,9 @@ workflow:
     # Heading of the changes in the Review dialog
     changes: Changes
     new_entry: This entry hasn’t been published yet, so everything in it is new.
+    # The same messages for one of the files of an entry made of several files
+    new_file: This file hasn’t been published yet, so everything in it is new.
+    deleted_file: This file will be deleted when the entry is published.
     diff_failed: Couldn’t load the changes.
     head_changed: This entry has been changed since you opened the dialog. Look at the latest changes before you submit.
     show_latest: Show Latest Changes
@@ -4435,6 +4503,19 @@ workflow:
   # Same place, when changes have been made since every approval. {$names} is the list of those who
   # approved
   publish_approval_outdated: '{$names} approved an earlier version. More changes have been made since.'
+  # Publish and schedule dialogs: heading of the list of the files in the media folder that are
+  # published along with the entry, followed by the note on each file, next to its path
+  files_published_along: 'These files will be published along with the entry:'
+  file_new: New
+  file_replaced: Replaces the published file
+  # Notice shown in the entry editor when the entry has unpublished changes that someone else saved
+  # as a draft, which the user’s own changes are added to. {$name} is the name of that person and
+  # {$time} when the draft was last saved
+  existing_draft: '{$name} has unpublished changes to this entry, last saved {$time}. Whatever you save is added to them.'
+  compare_with_published: Compare with Published
+  # Publish dialogs: warning shown when the entry has unpublished changes that someone else saved.
+  # {$name} is the name of that person
+  publishes_others_changes: This will also publish the changes {$name} saved to this entry.
   # Workflow page: toast notifications shown while an entry is being published from a card, and
   # once publishing has completed
   publishing_entry: Publishing Entry…

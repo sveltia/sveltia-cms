@@ -23,9 +23,13 @@ reorder: Järjestä uudelleen
 # Dialog and form actions: confirmation and cancellation
 cancel: Peruuta
 done: Valmis
+close: Sulje
 save: Tallenna
 # Progress indicator shown on the save button while a save operation is in progress
 saving: Tallennetaan…
+# Editor toolbar button label used instead of `save` with Preview Workflow, where a save makes a
+# draft rather than publishing the entry
+save_draft: Tallenna luonnos
 
 # Publishing actions: used when committing changes to the repository
 publish: Julkaise
@@ -52,6 +56,17 @@ collapse_all: Piilota kaikki
 insert: Lisää
 restore: Palauta
 discard: Hylkää
+
+# Rich text editor equation dialog
+insert_equation: Lisää kaava
+edit_equation: Muokkaa kaavaa
+# Accessible names of the TeX input and the inline/block choice; Don’t localize TeX
+equation_tex: TeX
+equation_display: Näyttötapa
+equation_inline: Rivinsisäinen
+equation_block: Lohko
+# Error message below the TeX input; Don’t localize `$`
+equation_invalid: Tätä ei voi kirjoittaa dollarimerkkien väliin. Tarkista, onko siinä `$`-merkki, joka täytyy kirjoittaa muodossa `\\$`.
 
 # ==============================================================================
 # Common UI Elements
@@ -184,6 +199,9 @@ sign_in_error:
   TOKEN_REQUEST_FAILED: Access tokenin pyytäminen epäonnistui. Yritä myöhemmin uudelleen.
   TOKEN_REFRESH_FAILED: Access tokenin päivittäminen epäonnistui. Yritä myöhemmin uudelleen.
   MALFORMED_RESPONSE: Palvelin vastasi virheellisillä tiedoilla. Yritä myöhemmin uudelleen.
+  # Errors the Git host reports when it sends the user back from its authorization page. {$reason} is the untranslated reason it gave, e.g. “The requested scope is invalid, unknown, or malformed.” or an error code like invalid_scope
+  AUTH_REQUEST_DENIED: 'Kirjautuminen peruutettiin, tai Git-palvelu hylkäsi sen: {$reason}'
+  AUTH_REQUEST_FAILED: 'Git-palvelu ei voinut valtuuttaa kirjautumista: {$reason}'
 
 # Backend and repository validation errors
 # Shown when the configured backend or repository is invalid or inaccessible
@@ -244,7 +262,7 @@ sign_in_with_mobile_instruction: Skannaa alla oleva QR-koodi puhelimellasi tai t
 # Confirmation dialog shown when the CMS is opened with a sign-in link from the mobile sign-in
 # QR code. {$account} is the account name, {$service} is the Git service name, e.g. GitHub
 sign_in_with_link: Kirjaudu sisään linkillä
-sign_in_with_link_confirmation: Tämä linkki kirjaa sinut sisään käyttäjänä {$account} palveluun {$service} ja kopioi asetukset laitteesta, jolla linkki luotiin. Jatka vain, jos loit linkin itse.
+sign_in_with_link_confirmation: Tämä linkki kirjaa sinut sisään käyttäjänä {$account} palveluun {$service} ja kopioi asetukset laitteesta, jolla linkki luotiin. Tällä laitteella tallennetut API-avaimet ja asetukset korvataan linkissä olevilla. Jatka vain, jos loit linkin itse.
 
 # Sign-in with Sveltia CMS Additions, which manages its own user accounts instead of the Git
 # service’s. Don’t localize “Sveltia CMS Additions”
@@ -299,11 +317,21 @@ additions:
     password: Salasana
     # {$service} is the Git host, e.g. GitHub
     provider_only_no_password: Tilillesi kirjaudutaan vain palvelulla {$service}, joten sillä ei ole vaihdettavaa salasanaa. Ylläpitäjä voi antaa sellaisen nollaamalla salasanasi.
+  # Shown on the sign-in page to an admin while GitLab rejects the stored token
+  repair:
+    title: Uudet GitLab-tokenit tarvitaan
+    description: GitLab ei enää hyväksy tokenia, jolla tämä sivusto yhdistää siihen, joten sisältöä ei voi ladata. Anna uudet tokenit jatkaaksesi. Jätä OAuth-kentät tyhjiksi säilyttääksesi nykyisen sovelluksen.
+    try_again: Yritä kirjautua uudelleen
   setup:
     use_admin_secret: Käytä ylläpitäjän salaista avainta
     title: Ota Sveltia CMS Additions käyttöön
     secret_description: Anna ylläpitäjän salainen avain, joka on asetettu Sveltia CMS Additions -palvelusi asetuksissa. Se säilytetään vain tässä välilehdessä käyttöönoton ajan.
     admin_secret: Ylläpitäjän salainen avain
+    admin_secret_weak_warning: Sveltia CMS Additions -palvelun asetuksissa asetettu ylläpitäjän salainen avain ei vaikuta satunnaiselta. Se toimii edelleen, mutta korvaa se komennon `openssl rand -base64 32` tulosteella, avaa tallennettujen asetusten lukitus täällä aiemmalla salaisella avaimella ja vaihda sitten data-avain.
+    generate_secret: Luo salainen avain
+    generated_secret: Luotu salainen avain
+    copy_secret: Kopioi salainen avain
+    generate_secret_description: Kopioi se, aseta se Sveltia CMS Additions -palvelusi muuttujaan `ADMIN_SECRET`, esimerkiksi salaisuutena Cloudflaren hallintapaneelissa, ota palvelu tarvittaessa uudelleen käyttöön alustallasi ja anna avain sitten tässä. Sitä ei tallenneta minnekään, joten säilytä siitä kopio salasanojen hallintaohjelmassa.
     continue: Jatka
     back: Takaisin kirjautumiseen
     admin_title: Ylläpitäjän tili
@@ -373,7 +401,13 @@ additions:
     previous_secret: Aiempi ylläpitäjän salainen avain
     unlock: Avaa lukitus
     rekey: Aloita alusta
-    rekey_confirmation: Alusta aloittaminen poistaa GitHub Appin tunnistetiedot ja muut tallennetut salaisuudet sekä kirjaa kaikki ulos. Salasanat säilytetään. Jatketaanko?
+    rekey_confirmation: Alusta aloittaminen poistaa GitHub Appin tunnistetiedot ja muut tallennetut salaisuudet, kirjaa kaikki ulos ja poistaa kaikkien Git-palvelun tilien linkitykset. Ylläpitäjän on linkitettävä jokainen käyttäjä uudelleen. Rekisteröitymissääntöjen kautta rekisteröityminen on keskeytetty, kunnes ylläpitäjä ottaa sen taas käyttöön. Salasanat säilytetään. Jatketaanko?
+    data_key_title: Data-avain
+    data_key_description: Data-avaimella salataan palvelun tallentamat salaisuudet. Ylläpitäjän salaisen avaimen vaihtaminen säilyttää saman data-avaimen, joten jos salainen avain on saattanut vuotaa, vaihda se ja vaihda sitten data-avain täällä.
+    rotate_data_key: Vaihda data-avain
+    rotate_data_key_confirmation: Tämä salaa kaikki tallennetut salaisuudet uudella data-avaimella ja kirjaa kaikki ulos, myös sinut. Yhteydet, palveluntarjoajien tilit ja salasanat säilytetään. Jatketaanko?
+    data_key_rotated: Data-avain on vaihdettu, ja kaikki on kirjattu ulos. Se, mitä on jo ehditty lukea, on edelleen paljastunut, joten korvaa myös tallennetut avaimet ja tokenit Git-palvelussasi ja muissa palveluissa.
+    try_again: Yritä uudelleen
     result:
       ok: GitHub on yhdistetty. Voit nyt kirjautua sisään.
       github_app_not_created: GitHub Appia ei luotu. Yritä uudelleen ylläpitäjän salaisella avaimella.
@@ -544,6 +578,13 @@ additions:
       # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
       # Git host, e.g. GitLab
       rule_members_hidden: Kukaan ei voi rekisteröityä tällä säännöllä, koska Sveltia CMS Additions ei näe, keitä siihen kuuluu palvelussa {$service}.
+      # Shown in the sign-up rules while they’re paused, e.g. after Start Over. {$service} is the
+      # Git host, e.g. GitHub
+      rules_paused_notice: Näiden sääntöjen kautta rekisteröityminen on keskeytetty. Jos käytit Aloita alusta -toimintoa, se poisti kaikkien {$service}-tilien linkitykset. Linkitä ensin nykyisten käyttäjien tilit uudelleen ja ota rekisteröityminen sitten taas käyttöön. Muuten he saisivat uudet tilit, vaikka vanhat olisivat poissa käytöstä.
+      # Label of the switch that pauses or resumes sign-ups through the rules
+      rules_enabled: Salli rekisteröityminen näillä säännöillä
+      resume_rules: Ota rekisteröityminen taas käyttöön
+      rules_resumed: Rekisteröityminen on otettu taas käyttöön.
       save: Tallenna kirjautumisasetukset
       saved: Kirjautumisasetukset on tallennettu.
     domains_tab: Verkkotunnukset
@@ -592,6 +633,8 @@ additions:
       oauth_on: Määritetty
       oauth_off: Ei määritetty
       repository_tokens: Palvelun jakamat tokenit on rajattu tähän repositorioon.
+      # Shown for a Forgejo instance where the limit of tokens couldn’t be checked
+      repository_tokens_unverified: Sveltia CMS Additions ei voinut varmistaa, että sen jakamat tokenit on rajattu tähän repositorioon. Tarkista uudelleen korvaamalla yhteys alla. Jos tämä viesti näkyy edelleen, päivitä Forgejo versioon 15 tai uudempaan ja anna siihen asti bottitileille pääsy vain tähän repositorioon.
       # {$service} is the Git host, e.g. Gitea
       all_repositories: '{$service} ei voi rajata tokenia yhteen repositorioon, joten anna bottitileille pääsy vain tähän repositorioon.'
       statuses:
@@ -639,6 +682,7 @@ additions:
     wrong_admin_secret: Ylläpitäjän salainen avain on väärä.
     admin_secret_missing: Ylläpitäjän salaista avainta ei ole asetettu Sveltia CMS Additions -palvelun asetuksissa.
     admin_secret_too_short: Sveltia CMS Additions -palvelun asetuksissa asetettu ylläpitäjän salainen avain on liian lyhyt. Käytä vähintään 32 satunnaista merkkiä.
+    admin_secret_weak: Sveltia CMS Additions -palvelun asetuksissa asetettu ylläpitäjän salainen avain ei vaikuta satunnaiselta. Korvaa se komennon `openssl rand -base64 32` tulosteella.
     wrong_previous_secret: Aiempi ylläpitäjän salainen avain on väärä.
     not_an_admin: Tämä käyttäjä ei ole ylläpitäjä. Valitse toinen käyttäjätunnus.
     invalid_username: Käyttäjätunnuksessa on 3–30 pientä kirjainta, numeroa, pistettä, yhdysmerkkiä tai alaviivaa.
@@ -657,6 +701,8 @@ additions:
     invalid_credentials_input: 'Tunnistetietoja ei voitu tallentaa: {$detail}'
     user_disabled: Tämä tili on poistettu käytöstä. Pyydä apua ylläpitäjältäsi.
     too_many_attempts: Liian monta yritystä. Yritä myöhemmin uudelleen.
+    too_many_comments: Tässä merkinnässä tai tällä sivustolla on liian monta kommenttia, joten niitä ei voi lisätä enempää.
+    body_too_large: Pyyntö oli liian suuri.
     wrong_password: Nykyinen salasana on väärä.
     same_password: Valitse uusi salasana, joka eroaa nykyisestä.
     invalid_github_login: Tämä ei ole kelvollinen GitHub-käyttäjätunnus.
@@ -684,6 +730,7 @@ additions:
     rule_group_not_connected: Sveltia CMS Additions ei näe, keitä rekisteröitymissäännön ryhmään kuuluu palvelussa {$provider}.
     provider_not_set_up: Sveltia CMS Additionsia ei ole vielä yhdistetty palveluun {$provider}. Pyydä ylläpitäjääsi viimeistelemään käyttöönotto.
     provider_sign_in_unavailable: Kirjautuminen palvelulla {$provider} edellyttää OAuth-sovellusta. Lisää sellainen ensin yhteyteen Git-palvelu-osiossa.
+    provider_access_required: '{$provider}-tililläsi ei ole kirjoitusoikeutta repositorioon, joten et voi ajastaa julkaisuja.'
     invalid_url: Tässä URL-osoitteessa ei ole Gitea- tai Forgejo-instanssia. Varmista, että se alkaa `https://`.
     invalid_repository: Repositorion on oltava muodossa `owner/name`.
     invalid_bot_credentials: Git-palvelu ei hyväksy bottitilin käyttäjätunnusta ja salasanaa. Bottitili ei voi käyttää kaksivaiheista tunnistautumista.
@@ -702,6 +749,7 @@ additions:
     project_not_found: Token ei näe projektia. Tarkista projektin polku ja tokenin rooli siinä.
     same_token: Muokkaajalla ja katselijalla on oltava kummallakin oma, eri käyttäjälle kuuluva tokeninsa.
     data_key_locked: Sveltia CMS Additionsia ei voi käyttää, ennen kuin ylläpitäjä on saanut sen salaisen ylläpitäjäavaimen vaihdon valmiiksi.
+    data_key_changed: Data-avain tai tallennetut salaisuudet muuttuivat tämän pyynnön aikana, joten sitä ei suoritettu loppuun. Yritä uudelleen.
     not_configured: Sveltia CMS Additionsia ei ole määritetty oikein. Pyydä apua ylläpitäjältäsi.
     origin_not_allowed: Tämä sivusto ei saa käyttää Sveltia CMS Additionsia. Pyydä ylläpitäjääsi lisäämään se sallittuihin verkkotunnuksiin.
     provider_mismatch: Sveltia CMS Additions on yhdistetty eri Git-palveluun kuin mitä tämä sivusto käyttää. Pyydä ylläpitäjääsi tarkistamaan asetukset.
@@ -724,6 +772,8 @@ additions:
     invalid_email_provider: Tätä sähköpostipalvelua ei tueta.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: Salasanasi on nollattu. Kirjaudu sisään käyttäjätunnuksellasi ja ylläpitäjältäsi saamallasi väliaikaisella salasanalla ja valitse sitten uusi salasana.
+    # Shown to whoever can’t sign in as the Git host rejects the site’s stored token
+    git_token_rejected: GitLab ei enää hyväksy tokenia, jolla tämä sivusto yhdistää siihen. Pyydä ylläpitäjää kirjautumaan sisään ja antamaan uudet tokenit.
     # {$url} is the URL of the service
     incompatible: Tämä Sveltia CMS -versio ei toimi osoitteessa {$url} olevan Sveltia CMS Additions -palvelun kanssa.
     unreachable: Sveltia CMS Additionsiin ei saatu yhteyttä. Yritä myöhemmin uudelleen.
@@ -826,10 +876,18 @@ install_as_app: Asenna sovelluksena
 contents: Sisältö
 assets: Assetit
 editorial_workflow: Editoinnin työnkulku
+# Label and tooltip of the Editorial Workflow button in the page switcher when it has a badge with
+# the number of items in review. {$count} is that number
+editorial_workflow_in_review_count: 'Editoinnin työnkulku (tarkistuksessa: {$count :integer})'
+# Same, but used when the workflow has no In Review stage, so the items in the Ready stage are
+# counted instead. {$count} is that number
+editorial_workflow_ready_count: 'Editoinnin työnkulku (valmiina: {$count :integer})'
 # Name of the Editorial Workflow page when all the content uses Preview Workflow, which has no
 # review stages, so the page only lists the drafts
 drafts: Luonnokset
 cms_config: CMS-asetukset
+# Administration section listing the singletons with the `admin` option
+site_settings: Sivuston asetukset
 # Mobile menu page title (shown only on small screens)
 menu: Valikko
 # Mobile menu page section heading listing the custom pages registered by the site
@@ -897,7 +955,11 @@ publishing_changes_failed: Muutosten julkaiseminen epäonnistui. Yritä uudellee
 
 # Notifications: button aria-labels and section headings
 show_notifications: Näytä ilmoitukset
+# Same, but used when there are some. {$count} is the number of notifications
+show_notifications_count: Näytä ilmoitukset ({$count :integer})
 notifications: Ilmoitukset
+# Shown in the notifications menu when it’s empty
+no_notifications: Sinulla ei ole ilmoituksia.
 
 # Account menu: button aria-labels and section headings
 show_account_menu: Näytä tilivalikko
@@ -908,10 +970,26 @@ account: Tili
 live_site: Julkaistu sivusto
 git_repository: Git-repositorio
 settings: Asetukset
+settings_load_failed: Asetuksia ei voitu ladata. Yritä myöhemmin uudelleen.
 
 # Page for the people who look after the CMS, apart from the personal settings: user management
 # and the CMS configuration
 administration: Hallinta
+
+# Branch menu: button label and tooltip, and the states of its list
+switch_branch: Vaihda haaraa
+# Branch menu: current branch fallback label and menu name
+branch_menu: Haara
+loading_branches: Ladataan haaroja…
+no_branches: Haaroja ei löytynyt.
+# Toast notification shown when the branch requested with the `branch` URL parameter isn’t available
+# {$branch} is the branch name
+branch_not_available: Haara ”{$branch}” ei ole käytettävissä, joten sen sijaan käytetään oletushaaraa.
+# Button on the sign-in error page that opens the CMS on the default branch when the branch requested with the `branch` URL parameter can’t be loaded
+back_to_default_branch: Takaisin oletushaaraan
+# Infobar shown on a small screen while the CMS works on a branch other than the configured one
+# {$branch} is the branch name
+other_branch_notice: Työskentelet haarassa ”{$branch}”.
 
 # Help menu: button aria-labels and section headings
 show_help_menu: Näytä ohjevalikko
@@ -981,6 +1059,7 @@ asset_location:
   repository: Sivustosi
   external: Ulkoiset sijainnit
   stock_photos: Kuvapankit
+  stock_videos: Videopankit
   # Ways to create an image, such as a QR code
   new_image: Uusi kuva
 
@@ -1042,6 +1121,47 @@ file_not_found: Tiedostoa ei löytynyt.
 # {$selected} is the selected item count and {$total} is the total item count
 x_of_x_selected: '{$selected}/{$total} valittu'
 
+# Pagination of the entry list, shown below it
+# Accessible name of the pagination controls
+pagination: Sivutus
+previous_page: Edellinen sivu
+next_page: Seuraava sivu
+# Accessible name of the menu to pick a page
+page: Sivu
+# {$page} is a page number, as listed in the menu
+page_x: Sivu {$page :integer}
+# Accessible name of the menu to pick the number of items on a page
+items_per_page: Kohteita sivulla
+# {$count} is the number of items on a page, as listed in the menu
+x_per_page: '{$count :integer} kohdetta sivulla'
+# Position of the items on the current page, e.g. “26–50 of 340”. {$first} and {$last} are the
+# positions of the first and last items, and {$total} is the total number of items
+page_range: '{$first :integer}–{$last :integer} / {$total :integer}'
+# Announced to screen readers when the page changes. {$page} is the page number and {$count} is the
+# number of pages
+page_x_of_y: Sivu {$page :integer}/{$count :integer}
+# Banner shown above the entry list when every entry on the current page is selected, like Gmail’s.
+# {$count} is the number of entries on the page
+all_x_entries_on_page_selected: |
+  .input {$count :integer}
+  .match $count
+    one {{ Tällä sivulla on valittu {$count} merkintä. }}
+    *   {{ Kaikki tämän sivun {$count} merkintää on valittu. }}
+# Button in the banner that selects the entries on the other pages too. {$count} is the total number
+# of entries
+select_all_x_entries: |
+  .input {$count :integer}
+  .match $count
+    one {{ Valitse kaikki ({$count} merkintä) }}
+    *   {{ Valitse kaikki {$count} merkintää }}
+# Banner shown once every entry on every page is selected. {$count} is the total number of entries
+all_x_entries_selected: |
+  .input {$count :integer}
+  .match $count
+    one {{ {$count} merkintä on valittu. }}
+    *   {{ Kaikki {$count} merkintää on valittu. }}
+clear_selection: Tyhjennä valinta
+
 # View switcher: toggle between list and grid views
 switch_view: Vaihda näkymää
 table_view: Taulukkonäkymä
@@ -1099,6 +1219,18 @@ descending_number: '{$label}, suurimmasta pienimpään'
 # Filter menu: button labels and options
 filter: Suodata
 filtering_options: Suodatusasetukset
+# Value filter in the Filter menu: its label followed by the number of picked values, e.g.
+# “Category (2)”. {$label} is the filter label and {$count} is the number of picked values
+filter_label_with_count: '{$label} ({$count :integer})'
+# Filter menu item opening a dialog to pick from a long list of values: the filter label, followed
+# by the number of picked values if any. {$label} is the filter label and {$count} is the number of
+# picked values
+filter_label_dialog: '{$label}…'
+filter_label_with_count_dialog: '{$label} ({$count :integer})…'
+# Accessible name of the search box in the dialog listing the values of a filter
+search_values: Hae arvoja
+# Filter menu item that turns every filter off
+clear_filters: Tyhjennä suodattimet
 
 # Group menu: button labels and options
 group: Ryhmittele
@@ -1199,6 +1331,20 @@ back_to_parent_folder: Takaisin yläkansioon
 
 # Search page: headings and aria-labels
 search_results: Hakutulokset
+# Accessible name of the dropdown that limits a search to a collection or an asset folder
+search_in: Haun kohde
+# Dropdown option to search every collection
+all_contents: Kaikki sisältö
+# Heading of the search results outside the collection the search has started from
+other_collections: Muut kokoelmat
+# Heading of the search results outside the asset folder the search has started from
+other_folders: Muut kansiot
+# Buttons shown when nothing matches in the collection or folder being searched
+search_all_contents: Hae kaikesta sisällöstä
+search_all_assets: Hae kaikista asseteista
+# Added to the screen reader announcement when a search is limited
+# {$target} is the name of a collection or an asset folder
+searching_in_x: Haetaan kohteesta ”{$target}”.
 # {$terms} is the current search query text
 search_results_for_x: Hakutulokset haulle ”{$terms}”
 
@@ -1387,6 +1533,15 @@ copy_options: Kopiointiasetukset
 edit_asset: Muokkaa assettia
 # {$name} is the selected asset name
 edit_x: 'Muokkaa: {$name}'
+# {$name} is the description of a stock video, which can be played in the Select Video dialog
+play_x: Toista {$name}
+stop_x: Pysäytä {$name}
+
+# Shown when the Asset Library’s dialogs, e.g. to select or upload assets, can’t be loaded
+asset_tools_load_failed: Assettityökaluja ei voitu ladata. Yritä uudelleen.
+
+# Shown when the image editor or a panel to create an image can’t be loaded
+image_tools_load_failed: Kuvatyökaluja ei voitu ladata. Yritä uudelleen.
 
 # Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
 # the Select Image dialog. The dialog title is the “edit_x” string above
@@ -1499,8 +1654,10 @@ replace_x: 'Korvaa: {$name}'
 # File/Image field: labels of the Replace and Remove buttons
 replace_file: Korvaa tiedosto
 replace_image: Korvaa kuva
+replace_video: Korvaa video
 remove_file: Poista tiedosto
 remove_image: Poista kuva
+remove_video: Poista video
 
 # File selection prompts: drop zones and file pickers
 # Browse prompt shown when drag-and-drop is unavailable on desktop and pointer devices
@@ -1828,6 +1985,47 @@ no_entries_created: Tässä kokoelmassa ei ole vielä merkintöjä.
 create_new_entry: Luo uusi merkintä
 # “Entry” option label in the create button menu
 entry: Merkintä
+# Option in the create button menu to start an entry without a template
+blank_entry: Tyhjä merkintä
+
+# Entry templates: menu item in the editor’s overflow menu to save the open entry as a template
+save_as_template: Tallenna pohjaksi…
+# Title of the dialog saving an entry as a template
+save_entry_as_template: Tallenna pohjaksi
+# Accessible name of the text field for the name of a template
+template_name: Pohjan nimi
+# Description above the text field for the name of a template
+enter_template_name: Anna pohjalle nimi.
+# Note shown when a template with the entered name exists
+template_replace_note: Tämänniminen pohja on jo olemassa. Se korvataan.
+# Note shown when some files or related entries of the entry can’t be part of the template
+template_assets_note: Tallentamattomia tai vain tähän merkintään kuuluvia tiedostoja sekä viittauksia tallentamattomiin merkintöihin ei oteta mukaan.
+# Toast shown after an entry has been saved as a template
+template_saved: Pohja tallennettu.
+# Error shown when a template couldn’t be saved
+saving_template_failed: Pohjaa ei voitu tallentaa. Yritä uudelleen.
+# Option in the create button menu to rename or delete templates
+manage_templates: Hallitse pohjia…
+# Title of the dialog listing templates, and the accessible name of the list
+manage_templates_title: Hallitse pohjia
+# Text shown in the dialog listing templates when there are none
+no_templates: Pohjia ei ole.
+# Validation errors for the name of a template
+template_name_error:
+  empty: Anna nimi.
+  duplicate: Toisella pohjalla on jo tämä nimi.
+# Error shown when a template couldn’t be renamed
+renaming_template_failed: Pohjan nimeä ei voitu vaihtaa. Yritä uudelleen.
+# Title of the dialog confirming the deletion of a template
+delete_template: Poista pohja
+# Accessible name of the button deleting a template; {$name} is the template name
+delete_template_x: Poista {$name}
+# {$name} is the template name
+confirm_deleting_template: Haluatko varmasti poistaa pohjan ”{$name}”?
+# Added to `confirm_deleting_template` for the collection’s default template
+confirm_deleting_default_template: Se on oletuspohja, joten uudet merkinnät aloitetaan tyhjinä.
+# Error shown when a template couldn’t be deleted
+deleting_template_failed: Pohjaa ei voitu poistaa. Yritä uudelleen.
 
 # Special entry types
 # Fallback label for collection index files when no custom label is configured
@@ -1886,6 +2084,47 @@ assets_saved_and_published: |
   .match $count
     one {{ Assetti tallennettu ja julkaistu. }}
     *   {{ {$count} assettia tallennettu ja julkaistu. }}
+assets_submitted_for_review: |
+  .input {$count :integer}
+  .match $count
+    one {{ Assetti lähetetty tarkistettavaksi. }}
+    *   {{ {$count} assettia lähetetty tarkistettavaksi. }}
+assets_replacement_needs_direct_changes: Tämä korvaaminen muuttaa myös merkintöjä, joita ei voi vielä tarkistaa assettikirjastosta. Määritä asetus `direct_asset_changes` korvataksesi assetin.
+assets_replacement_spans_reviews: Tiedostoja ei voi korvata yhdessä, koska ne odottavat tarkistusta eri pull requesteissa. Julkaise tai hylkää ne ensin.
+asset_awaiting_review: Odottaa tarkistusta
+asset_awaiting_review_note: Tämä tiedosto on tallennettu tarkistettavaksi, eikä se ole sivustollasi ennen julkaisemista.
+assets_publish_failed: Tiedostoa ei voitu julkaista. Yritä uudelleen.
+assets_discard_failed: Tiedostoa ei voitu hylätä. Yritä uudelleen.
+assets_publish_refused_changed: Tiedostoja on muutettu sen jälkeen, kun avasit ne. Lataa sivu uudelleen tarkistaaksesi uusimman version ennen julkaisemista.
+assets_publish_refused_other: Näitä tiedostoja ei voi julkaista täällä, koska niiden mukana on muita muutoksia, joita CMS ei voi näyttää sinulle. Pyydä kehittäjää tarkistamaan ne.
+asset_request_title: |
+  .input {$count :integer}
+  .match $count
+    one {{ Muutettu tiedosto }}
+    *   {{ {$count} muutettua tiedostoa }}
+asset_discard_confirm_title: Hylkää muutokset
+asset_discard_confirm_uploads: Lähetetyt tiedostot poistetaan. Tätä ei voi kumota.
+asset_discard_confirm_other: Odottavat muutokset hylätään. Tiedostot pysyvät ennallaan.
+asset_publish_confirm_title: Julkaise muutokset
+asset_publish_confirm_upload: Lähetetyt tiedostot julkaistaan sivustollesi.
+asset_publish_confirm_delete: Poistetut tiedostot poistetaan sivustoltasi.
+asset_publish_confirm_metadata: Metatietojen muutokset julkaistaan.
+assets_pending_change: Tiedostolla on tarkistusta odottavia muutoksia. Julkaise tai hylkää ne ensin.
+asset_request_not_allowed: Tätä toimintoa ei voi nyt tehdä pull requestille. Sen vaihe tai käyttöoikeutesi ovat ehkä muuttuneet.
+asset_request_move_next: Siirrä vaiheeseen {$stage}
+asset_request_working: Päivitetään tiedostoja…
+asset_request_published: Tiedostot on julkaistu.
+asset_request_discarded: Tiedostot on hylätty.
+asset_awaiting_stage_note: Siirrä se vaiheeseen {$stage} Editoinnin työnkulku -sivulla ennen julkaisemista.
+asset_awaiting_review_delete_note: Tämän tiedoston poisto on tallennettu tarkistettavaksi. Tiedosto pysyy sivustollasi, kunnes poisto julkaistaan.
+asset_awaiting_review_metadata_note: Tämän tiedoston metatietojen muutokset on tallennettu tarkistettavaksi, eivätkä ne ole sivustollasi ennen julkaisemista.
+asset_request_file_deleted: '{$path} (poistettu)'
+asset_request_file_metadata: Tiedoston {$path} metatiedot
+asset_request_metadata_unavailable: Sisältö ei ole saatavilla. Tarkista pull request Git-palvelussa.
+# Warning in the dialog confirming that files are published, listing the ones that may be unsafe
+publish_active_files: 'Nämä tiedostot eivät ole tavallisia mediatiedostoja tai asiakirjoja, ja ne saattavat suorittaa komentosarjoja sivustollasi tai muuttaa sen rakentamistapaa. Julkaise vain, jos luotat niihin:'
+assets_deletion_needs_direct_changes: Tämän assetin poistaminen muuttaa myös merkintöjä, joita ei voi vielä tarkistaa assettikirjastosta. Määritä asetus `direct_asset_changes` poistaaksesi assetin.
+assets_deletion_now_used: Merkinnät käyttävät nyt poistettavia tiedostoja, joten poistoa ei voi julkaista. Päivitä merkinnät tai hylkää poisto.
 asset_urls_copied: |
   .input {$count :integer}
   .match $count
@@ -2010,6 +2249,34 @@ editor_options: Muokkainasetukset
 # Preview controls
 show_second_pane: Näytä toinen paneeli
 show_preview: Näytä esikatselu
+preview_file: Esikatsele {$name}
+# Responsive design mode of the preview pane, which shows the preview at the size of a device.
+# Label of the button that turns the mode on and off
+responsive_design_mode: Responsiivinen suunnittelutila
+# Accessible label of the bar of controls above the preview
+preview_size_controls: Esikatselun koon säätimet
+# Accessible label of the menu of viewport sizes
+preview_size: Esikatselun koko
+# Names of the built-in viewport sizes
+preview_size_mobile: Mobiili
+preview_size_tablet: Tabletti
+preview_size_desktop: Tietokone
+# Choice shown in the size menu when the size isn’t one of those listed
+preview_size_custom: Mukautettu
+# Accessible labels of the number inputs for the viewport size in pixels
+preview_width: Näkymäalueen leveys
+preview_height: Näkymäalueen korkeus
+# Placeholder of the height input when the preview fills the pane’s height
+preview_height_auto: Automaattinen
+# Button that swaps the width and height of the viewport
+rotate_preview: Kierrä
+# Accessible label of the zoom menu
+preview_zoom: Zoomaus
+# Zoom option that scales the preview down to fit the pane
+preview_zoom_fit: Sovita
+# Accessible labels of the handles dragged to resize the preview
+resize_preview_width: Muuta esikatselun leveyttä
+resize_preview_height: Muuta esikatselun korkeutta
 
 # Editor settings
 sync_scrolling: Synkronoi vierittäminen
@@ -2024,6 +2291,9 @@ locale_content_error_short: (virhe)
 field_groups: Kenttäryhmät
 # Short status indicator appended to field group names
 field_group_error_short: (virhe)
+
+# Accessible name of the tabs for the files an entry is made of, shown in the editor
+entry_files: Merkinnän tiedostot
 
 # Pane labels
 edit: Muokkaa
@@ -2042,6 +2312,18 @@ preview_content: Esikatsele sisältöä
 
 # Preview iframe labels
 content_preview: Sisällön esikatselu
+
+# Live preview in the preview pane
+live_preview:
+  connecting: Yhdistetään live-esikatseluun…
+  unavailable: Live-esikatselu ei ole käytettävissä, joten näytetään sisäänrakennettu esikatselu.
+  unavailable_same_origin: Live-esikatselu ei ole käytettävissä, joten näytetään sisäänrakennettu esikatselu. CMS:n kanssa samassa alkuperässä (origin) olevalla sivulla ei ole tallennustilaa, ja sen komentosarjat ja fontit on tarjottava CORS-otsikoilla. Katso selaimen konsoli.
+  unavailable_redirected: Esikatselusivu ohjattiin uudelleen CMS:n alkuperään (origin), joten näytetään sisäänrakennettu esikatselu. Tarkista asetus `site_url`.
+  out_of_date: Esikatselu ei ole ajan tasalla.
+  invalid_entry: Merkinnässä on virheellisiä arvoja, joten sivua ei voi renderöidä.
+  not_found: Sivustolla ei ole sivua tälle merkinnälle.
+  render_failed: Sivua ei voitu renderöidä.
+  no_url: Sivun osoitetta ei voi vielä päätellä. Täytä kentät, joita se käyttää.
 
 # Locale content options
 # {$locale} is the localized language name for the content options menu, e.g., English
@@ -2106,12 +2388,43 @@ deploy_preview:
   # control is disabled meanwhile, because the live site holds the published version, or nothing at
   # all when the entry is new
   awaiting: Tarkistetaan esikatselua
+  # Button label while the provider is building a preview of the changes in a change set. The
+  # button is disabled meanwhile
+  building_label: Rakennetaan esikatselua…
+  # Shown below the button to check again, when the provider reports no preview of the changes in a
+  # change set
+  not_found: Näille muutoksille ei ole vielä löytynyt esikatselua.
   # Short forms of the states above, used on the compact badge shown on an Editorial Workflow card,
   # where the full sentences don’t fit. A lookup in flight gets no badge, because it’s over in
   # moments
   short:
     building: Rakennetaan…
     failed: Rakennus epäonnistui
+
+# Indicator in the global toolbar that tells editors whether the change they saved is live on the
+# site. The state comes from the CI/CD provider connected to the Git backend. Keep the wording free
+# of CI jargon, as editors are often non-technical.
+site_status:
+  # Name of the popup opened from the indicator, read by screen readers
+  label: Sivuston tila
+  # Button label in the toolbar while the site is being updated with the saved change
+  building: Rakennetaan…
+  # Button label once the saved change is live, shown for a few seconds
+  updated: Sivusto päivitetty
+  # Button label when the site couldn’t be updated with the saved change
+  failed: Rakennus epäonnistui
+  # Explanation in the popup while the site is being updated. The changes may be someone else’s, as
+  # the indicator also appears when a build is already running at sign-in
+  building_description: Sivustoa päivitetään uusimmilla muutoksilla. Tämä voi kestää muutaman minuutin.
+  # Explanation in the popup once the change is live
+  updated_description: Uusimmat muutokset ovat nyt julkaistuina sivustolla.
+  # Explanation in the popup when the site couldn’t be updated. The failure may lie in the site’s own
+  # code rather than the change, so the editor is told not to assume it’s theirs, and who to ask
+  failed_description: Uusimmat muutokset on tallennettu, mutta ne eivät ole vielä julkaistuina, koska sivustoa ei voitu päivittää. Syy ei välttämättä ole muutoksissasi. Jos ongelma jatkuu, ota yhteyttä sivustosi ylläpitäjään.
+  # Button in the popup to ask the CI/CD provider again after a failure
+  check_again: Tarkista uudelleen
+  # Button in the popup to hide the indicator after a failure
+  dismiss: Ohita
 
 # Content copying from other locales
 copy_from: Kopioi kielestä…
@@ -2138,6 +2451,11 @@ revert_changes: Kumoa muutokset
 revert_all_changes: Kumoa kaikki muutokset
 restore_default: Palauta oletus
 clear_all: Tyhjennä kaikki
+unset: Poista arvo
+set_value: Aseta arvo
+not_set: Ei asetettu
+# Button showing a menu of the optional fields that can be added to an entry, object or list item
+add_field: Lisää kenttä
 confirm_reverting_changes: Haluatko varmasti kumota kaikki tähän merkintään tehdyt muutokset?
 # {$locale} is a locale name, e.g. French
 confirm_reverting_changes_x_locale: Haluatko varmasti kumota kaikki kielen {$locale} sisältöön tehdyt muutokset?
@@ -2301,6 +2619,10 @@ entry_sidebar:
     generated_on_save: Slug luodaan merkinnän sisällöstä, kun se tallennetaan. Siinä olevat päivämäärä ja kellonaika ovat tallennushetken mukaiset.
     unavailable: Tällä merkinnällä ei ole slugia.
 
+  # Review panel: shows the reviews and comments on an unpublished entry
+  review:
+    title: Tarkistus
+
   # History panel: shows entry commit history
   history:
     title: Historia
@@ -2322,6 +2644,10 @@ entry_sidebar:
     # Summary of the unsaved changes, shown as the newest revision
     unsaved: Tallentamattomat muutokset
     unsaved_description: Muokkauksesi, joita ei ole vielä tallennettu
+    # Summary of the saved draft of an entry that hasn’t been published, shown as the newest revision
+    unpublished_changes: Julkaisemattomat muutokset
+    # Label of a revision saved to a draft that hasn’t been published yet
+    unpublished: Julkaisematon
     restore: Palauta tämä versio
     restore_from: Palauta ”Mistä”-versio
     show_unchanged: Näytä muuttumattomat kentät
@@ -2532,6 +2858,9 @@ dimensions: Mitat
 duration: Kesto
 # Short heading for a list of entries using the selected asset
 used_in: Käytössä
+# An entry template using the selected asset, shown in the “Used in” list. {$collection} is the
+# collection name and {$template} is the template name
+used_in_entry_template: '{$collection} › {$template} (pohja)'
 created_date: Luontipäivä
 location: Sijainti
 
@@ -2714,11 +3043,13 @@ assets_dialog:
   title:
     file: Valitse tiedosto
     image: Valitse kuva
+    video: Valitse video
     folder: Valitse kansio
 
   # Search input labels
   search_for_file: Hae tiedostoja
   search_for_image: Hae kuvia
+  search_for_video: Hae videoita
 
   # Locations panel aria-label
   locations: Sijainnit
@@ -2751,15 +3082,52 @@ assets_dialog:
     invalid_key: API-avaimesi on virheellinen tai vanhentunut. Tarkista se ja yritä uudelleen.
     search_fetch_failed: Assettien haussa tapahtui virhe. Yritä myöhemmin uudelleen.
     image_fetch_failed: Valitun assetin lataamisessa tapahtui virhe. Yritä myöhemmin uudelleen.
+    video_fetch_failed: Valitun videon lataamisessa tapahtui virhe. Yritä myöhemmin uudelleen.
+    video_too_large: Yksikään tämän videon versio ei mahdu tiedoston enimmäiskokoon {$size}.
+    video_play_failed: Videota ei voitu toistaa. Voit silti valita sen.
+
+  # YouTube panel of a Video field. Don’t localize “YouTube”
+  youtube:
+    enter_link: 'Liitä YouTube-linkki tai videon tunniste:'
+    # Status of the pasted value
+    checking: Tarkistetaan videota…
+    invalid: Tämä ei ole YouTube-videon linkki tai tunniste.
+    ready: Video on valittu.
+    unverified: Videota ei voitu tarkistaa, luultavasti verkko-ongelman vuoksi. Voit silti lisätä sen.
+    unavailable: Tätä videota ei ole olemassa, se on yksityinen tai sitä ei voi upottaa.
+    # YouTube search, with the user’s own YouTube Data API key
+    search_heading: Hae YouTubesta
+    search_query: Hakusanat
+    search: Hae
+    no_api_key: Anna YouTube Data API -avaimesi hakeaksesi videoita.
+    get_api_key: Hanki API-avain
+    results: Tulokset YouTubesta
+    no_results: Videoita ei löytynyt.
+    load_more: Lataa lisää
+    terms: YouTuben käyttöehdot
+    privacy: Googlen tietosuojakäytäntö
+    error_invalid_key: YouTube hylkäsi API-avaimen. Tarkista, että se on oikea ja että sen rajoitukset sallivat tämän sivuston.
+    error_quota: API-avaimen päivittäinen hakukiintiö on käytetty. Yritä huomenna uudelleen tai liitä linkki.
+    error_not_enabled: YouTube Data API ei ole käytössä API-avaimen projektissa.
+    error_network: YouTubeen ei saatu yhteyttä. Tarkista yhteytesi ja yritä uudelleen.
+    error_failed: Haku epäonnistui. Yritä myöhemmin uudelleen.
 
   # Stock photo panels
   available_images: Saatavilla olevat kuvat
+  available_videos: Saatavilla olevat videot
   available_files: Saatavilla olevat tiedostot
+
+  # Stock videos
+  downloading_video: Ladataan videota…
+  video: Video
+  # {$duration} is the length of a video, like 0:24
+  video_duration: Video, {$duration}
 
   # URL entry option
   enter_url: Anna URL-osoite
   enter_file_url: 'Anna tiedoston URL-osoite:'
   enter_image_url: 'Anna kuvan URL-osoite:'
+  enter_video_url: 'Anna videon URL-osoite:'
   # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
   retrieve_url: Nouda, jos mahdollista
   retrieving_url: Noudetaan…
@@ -2767,6 +3135,7 @@ assets_dialog:
     network: Tiedostoa ei voitu noutaa, luultavasti koska sen palvelin ei salli sitä. Voit silti lisätä URL-osoitteen sellaisenaan tai ladata tiedoston ja lähettää sen.
     http: Palvelin palautti virheen. Tarkista URL-osoite ja yritä uudelleen tai lisää URL-osoite sellaisenaan.
     image_type: URL-osoite ei osoita kuvaan.
+    video_type: URL-osoite ei osoita videoon.
     file_type: URL-osoite osoittaa verkkosivuun, ei tiedostoon.
     size: Tiedosto ylittää enimmäiskoon.
     timeout: Palvelimen vastaus kesti liian kauan. Yritä myöhemmin uudelleen tai lisää URL-osoite sellaisenaan.
@@ -2786,6 +3155,7 @@ assets_dialog:
   # Photo credit dialog (stock photos)
   photo_credit:
     title: Kuvan lähde
+    video_title: Videon lähde
     description: 'Käytä seuraavaa lähdettä mahdollisuuksien mukaan:'
     # {$field} is the label of the Markdown field the credit is added to
     insert_to_field: Lisää kenttään {$field}
@@ -2833,6 +3203,13 @@ editor_components:
   title: Otsikko
   link: Linkki
   caption: Kuvateksti
+  # Divider marking where the excerpt of an entry ends, written as `<!--more-->`
+  more: More-tagi
+
+# DateTime field: labels of the properties saved with the `fields` option
+date_time_properties:
+  datetime: Päivämäärä ja kellonaika
+  timezone: Aikavyöhyke
 
 # Image field: labels of the properties saved along with the image
 image_properties:
@@ -2844,6 +3221,8 @@ image_properties:
   credit: Tekijätiedot
   width: Leveys
   height: Korkeus
+  # Length of a video in whole seconds
+  duration: Kesto (sekunteina)
   # Focal point of an image: the part kept in view when the image is cropped
   focus: Kohdistuspiste
   # When the photo was taken
@@ -2977,9 +3356,10 @@ config:
 
   # Error location prefixes
   error_locator:
-    # {$collection}, {$file}, {$component}, and {$field} are the offending config item names
+    # {$collection}, {$file}, {$folder}, {$component}, and {$field} are the offending config item names
     collection: '{$collection}-kokoelma'
     file: '{$file}-tiedosto'
+    folder: '{$folder}-kansio'
     component: '{$component}-komponentti'
     # Don’t localize `{$field}`
     field: '`{$field}`-kenttä'
@@ -3047,6 +3427,8 @@ config:
     invalid_sanitize_replacement: Asetuksen `sanitize_replacement` arvo on `{$replacement}`, mutta se sisältää merkin, jota ei voi käyttää slugissa, joten se ei voi korvata sellaista.
     # {$option} is the option name (`site_url` or `display_url`) and {$url} is the configured value
     invalid_url_option: Asetuksen `{$option}` arvo on `{$url}`, mutta sen on oltava absoluuttinen URL-osoite, joka alkaa `https://` tai `http://`.
+    # Don’t localize `per_page` and `pagination`
+    invalid_pagination_per_page: Asetuksen `pagination` asetuksen `per_page` on oltava positiivinen kokonaisluku, kuten `50`.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: Asetuksen `publish_mode` asetuksen `stages` on alettava vaiheella `draft` ja lueteltava vaiheet järjestyksessä `draft`, `pending_review`, `pending_publish` toistamatta yhtään.
     # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
@@ -3107,8 +3489,14 @@ config:
     option_field_not_found: Asetus `{$option}` viittaa kohteeseen `{$name}`, mutta sellaista kenttää ei ole määritetty.
     # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
     fieldset_not_found: Kenttäjoukko ”{$name}” on sisällytetty, mutta sitä ei ole määritetty asetuksessa `fieldsets`.
-    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
-    circular_fieldset: 'Kenttäjoukko ei voi sisältää itseään suoraan eikä toisen kenttäjoukon kautta: {$path}.'
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`; Don’t localize `max_depth`
+    circular_fieldset: 'Kenttäjoukko sisältää itsensä: {$path}. Jos haluat toistaa sen tiettyyn syvyyteen asti, lisää asetus `max_depth` sisällytykseen, joka sulkee silmukan.'
+    # {$name} is the fieldset name and {$path} is the names of the fieldsets including each other, e.g. `card → card`
+    fieldset_in_own_list: 'Kenttäjoukko ”{$name}” sisältää itsensä samassa kenttäluettelossa: {$path}. Sen voi toistaa vain List- tai Object-kentän sisällä.'
+    # {$name} is the fieldset name, and {$min} and {$max} are numbers; Don’t localize `max_depth`
+    invalid_fieldset_max_depth: Sisällytyksen ”{$name}” asetuksen `max_depth` on oltava kokonaisluku väliltä {$min}–{$max}.
+    # {$name} is the fieldset name and {$max} is a formatted number; Don’t localize `max_depth`
+    fieldset_too_large: Asetuksissa on yli {$max} kenttää, kun kenttäjoukko ”{$name}” toistetaan. Pienennä asetusta `max_depth` tai sisällytä kenttäjoukko harvempaan paikkaan.
     # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
     fieldset_invalid_type: Kenttäjoukkoa ”{$fieldset}” ei voi sisällyttää asetukseen `types`, koska sen kenttä `{$name}` ei ole Object-kenttä, jolla on asetus `fields`.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
@@ -3119,6 +3507,8 @@ config:
     invalid_regex: Asetus `{$option}` sisältää virheellisen säännöllisen lausekkeen `{$pattern}`, joka jätetään huomiotta.
     # {$name} is the group name from the configuration; Don’t localize `reorder`, `group` and `view_groups`
     invalid_reorder_group: Asetus `reorder` viittaa näkymäryhmään `{$name}`, mutta sellaista ryhmää ei ole määritetty asetuksessa `view_groups`.
+    # {$path} is the folder path from the configuration; Don’t localize `nested.folders`
+    duplicate_nested_folder_path: Asetuksessa `nested.folders` kansio `{$path}` on lueteltu useammin kuin kerran.
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit` and `fields`
     invalid_bulk_edit_field: Asetuksen `bulk_edit` luettelo `fields` viittaa kenttään `{$name}`, mutta sellaista ylimmän tason kenttää ei ole määritetty kokoelmassa.
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit`, `fields` and `multiple`
@@ -3133,6 +3523,8 @@ config:
     invalid_view_group_field: Asetus `view_groups` viittaa kenttään `{$name}`, mutta sellaista kenttää ei ole määritetty kokoelmassa.
     # {$name} is the field name from the configuration; Don’t localize `view_filters`
     invalid_view_filter_field: Asetus `view_filters` viittaa kenttään `{$name}`, mutta sellaista kenttää ei ole määritetty kokoelmassa.
+    # {$name} is the field name from the configuration; Don’t localize `view_filters`, `pattern`, `Boolean`, `Relation`, `Select`, `String` and `List`
+    unsupported_view_filter_field: Asetus `view_filters` ei voi tarjota kentän `{$name}` arvoja suodatusta varten. Ilman asetusta `pattern` tai vertailuasetusta tuetaan vain Boolean-, Relation-, Select-, String- tai List-kenttää, jolla ei ole alikenttiä.
     # {$count} is the 1-based view group index in the configuration array; Don’t localize `name`
     missing_view_group_name: Näkymäryhmällä {$count} on oltava asetus `name` ei-tyhjänä merkkijonona.
     # {$name} is the invalid or duplicate view group name
@@ -3140,6 +3532,8 @@ config:
     duplicate_view_group_name: Näkymäryhmien nimien on oltava yksilöllisiä, mutta nimi `{$name}` on käytössä useammin kuin kerran.
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: Näkymäsuodattimella {$count} on oltava asetus `name` ei-tyhjänä merkkijonona.
+    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `label` and `pattern`
+    missing_view_filter_label: Näkymäsuodattimella {$count} on oltava asetus `label`, kun sillä on asetus `pattern` tai vertailuasetus.
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: Näkymäsuodattimen nimi `{$name}` on virheellinen. Se ei voi sisältää erikoismerkkejä.
     duplicate_view_filter_name: Näkymäsuodattimien nimien on oltava yksilöllisiä, mutta nimi `{$name}` on käytössä useammin kuin kerran.
@@ -3147,11 +3541,18 @@ config:
     invalid_view_group_default: Asetuksen `view_groups` asetuksen `default` arvo on `{$name}`, mutta millään näkymäryhmällä ei ole sitä nimeä.
     # {$name} is the default view filter name from the configuration; Don’t localize `default` and `view_filters`
     invalid_view_filter_default: Asetuksen `view_filters` asetuksen `default` arvo on `{$name}`, mutta millään näkymäsuodattimella ei ole sitä nimeä.
+    # {$name} is the default view filter name from the configuration; Don’t localize `default`, `view_filters` and `pattern`
+    unsupported_view_filter_default: Asetuksen `view_filters` asetuksen `default` arvo on `{$name}`, mutta näkymäsuodattimella, jolla ei ole asetusta `pattern` tai vertailuasetusta, ei ole oletuksena käytettävää arvoa.
     # {$count} is the 1-based collection index in the configuration array; Don’t localize `name`
     missing_collection_name: Kokoelmalla {$count} on oltava asetus `name` ei-tyhjänä merkkijonona.
     # {$name} is the invalid or duplicate collection name
     invalid_collection_name: Kokoelman nimi `{$name}` on virheellinen. Se ei saa sisältää erikoismerkkejä.
     duplicate_collection_name: Kokoelmien nimien on oltava yksilöllisiä, mutta `{$name}` on käytössä useammin kuin kerran.
+    # {$count} is the 1-based collection group index; Don’t localize `name`
+    missing_collection_group_name: Kokoelmaryhmällä {$count} on oltava asetus `name` määritettynä ei-tyhjänä merkkijonona.
+    # {$name} is the invalid or duplicate collection group name
+    invalid_collection_group_name: Kokoelmaryhmän nimi `{$name}` on virheellinen. Se ei saa sisältää erikoismerkkejä.
+    duplicate_collection_group_name: Kokoelmaryhmien nimien on oltava yksilöllisiä, mutta `{$name}` on käytössä useammin kuin kerran.
     # {$count} is the 1-based file index inside a file collection; Don’t localize `name`
     missing_collection_file_name: Kokoelmatiedostolla {$count} on oltava asetus `name` määritettynä ei-tyhjänä merkkijonona.
     # {$name} is the invalid or duplicate collection file name
@@ -3161,6 +3562,30 @@ config:
     collection_no_fields: Kokoelmalla on oltava asetus `fields` tai `field_groups` määritettynä vähintään yhdellä kentällä.
     # Don’t localize `fields` and `field_groups`
     collection_file_no_fields: Kokoelmatiedostolla on oltava asetus `fields` tai `field_groups` määritettynä vähintään yhdellä kentällä.
+    # {$count} is the 1-based companion file index; Don’t localize `name`
+    missing_companion_file_name: Oheistiedostolla {$count} on oltava asetus `name` määritettynä ei-tyhjänä merkkijonona.
+    # {$name} is the invalid or duplicate companion file name
+    invalid_companion_file_name: Oheistiedoston nimi `{$name}` on virheellinen. Se ei saa sisältää erikoismerkkejä.
+    duplicate_companion_file_name: Oheistiedostojen nimien on oltava yksilöllisiä, mutta `{$name}` on käytössä useammin kuin kerran.
+    # Don’t localize `fields` and `field_groups`
+    companion_file_no_fields: Oheistiedostolla on oltava asetus `fields` tai `field_groups` määritettynä vähintään yhdellä kentällä.
+    # Don’t localize `path`
+    companion_file_no_path: Oheistiedostolla on oltava asetus `path` määritettynä.
+    # {$path} is the option value; Don’t localize `path`
+    invalid_companion_file_path: Oheistiedoston `path` `{$path}` on virheellinen. Sen on oltava kokoelman kansioon nähden suhteellinen polku ilman tiedostopäätettä.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`. The curly brackets
+    # are escaped with backslashes for MessageFormat 2
+    invalid_companion_path_tag: Asetus `path` `{$path}` on virheellinen. Tagi `\{\{slug\}\}` on ainoa templaattitagi, jota tuetaan asetuksen `companion_files` kanssa.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`
+    companion_path_slug_required: Asetus `path` `{$path}` on virheellinen. Sen on sisällettävä tagi `\{\{slug\}\}`, kun asetus `companion_files` on käytössä.
+    # {$path} is the option value
+    duplicate_companion_path: Polku `{$path}` on sama kuin merkinnän toisella tiedostolla.
+    # Don’t localize `i18n`, `locale` and `folder`
+    companion_file_i18n_required: Oheistiedostolla on oltava asetus `i18n` määritettynä, jos `folder`-polussa käytetään `locale`-paikkamerkkiä.
+    # Don’t localize `companion_files`
+    unsupported_companion_files: Asetusta `companion_files` tuetaan vain merkintäkokoelmassa.
+    # {$prop} is the option name; Don’t localize `companion_files`
+    companion_files_unsupported_option: Asetusta `companion_files` ei voi käyttää asetuksen `{$prop}` kanssa.
     # Don’t localize `fields` and `field_groups`
     field_groups_with_fields: Asetuksia `fields` ja `field_groups` ei voi käyttää yhdessä. Asetus `field_groups` jätetään huomiotta.
     # {$count} is the 1-based field group index; Don’t localize `name`
@@ -3194,6 +3619,8 @@ config:
     date_field_type: 'Vanhentunutta Date-kenttätyyppiä ei tueta Sveltia CMS:ssä. Käytä DateTime-kenttätyyppiä asetuksella `type: date`.'
     # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
     hidden_field_locale_without_i18n: Hidden-kentän asetus `default` käyttää paikkamerkkiä `\{\{locale\}\}`, mutta i18n ei ole käytössä kokoelmassa, joten sisällöllä ei ole kieltä, jolla se täytettäisiin.
+    # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
+    compute_field_locale_without_i18n: Compute-kentän asetus `value` käyttää paikkamerkkiä `\{\{locale\}\}`, mutta i18n ei ole käytössä kokoelmassa, joten sisällöllä ei ole kieltä, jolla se täytettäisiin.
     # {$timeZone} is the invalid IANA timezone identifier from the configuration
     invalid_timezone: 'Virheellinen aikavyöhyke: {$timeZone}. Sen on oltava kelvollinen IANA-aikavyöhyketunniste, kuten `America/New_York` tai `Asia/Tokyo`.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
@@ -3208,12 +3635,34 @@ config:
     removed_yaml_quote: 'Kokoelman asetus `yaml_quote` poistettiin Sveltia CMS 5.0:ssa. Käytä sen sijaan yleisten `output.yaml`-asetusten asetusta `quote`. `yaml_quote: true` vastaa asetusta `quote: double`.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: Asetusta `allow_multiple` ei tueta Sveltia CMS:ssä. Käytä sen sijaan asetusta `multiple`, jonka oletusarvo on `false`.
-    # Don’t localize `field`, `fields`, and `types`
-    invalid_list_field: List-kentällä ei voi olla asetuksia `field`, `fields` ja `types` samanaikaisesti.
+    # Don’t localize `condition`, `all` and `any`
+    condition_list: Asetus `condition` ei voi olla luettelo. Yhdistä säännöt asetuksella `all` tai `any`.
+    condition_all_and_any: Asetuksella `condition` ei voi olla sekä `all`- että `any`-asetusta.
+    condition_mixed: Asetuksella `condition` ei voi olla `all`- tai `any`-asetusta yhdessä säännön kanssa.
+    condition_nested: Asetuksen `condition` `all`- tai `any`-asetuksen säännöt eivät voi olla sisäkkäisiä.
+    condition_empty_list: Asetuksen `condition` luettelossa `all` tai `any` on oltava vähintään yksi sääntö.
+    # Don’t localize `condition` and `field`
+    condition_no_field: Jokaisella asetuksen `condition` säännöllä on oltava asetus `field`.
+    # {$field} is the field name from the configuration; Don’t localize `eq`, `in` and `empty`
+    condition_no_operator: Kentän `{$field}` `condition`-säännöllä on oltava operaattori, kuten `eq`, `in` tai `empty`.
+    # {$name} is the field name from the configuration
+    condition_unknown_field: Asetus `condition` viittaa kenttään `{$name}`, mutta sellaista kenttää ei ole määritetty.
+    condition_wildcard: Asetus `condition` ei voi käyttää merkkiä `*`, kuten kohdassa `{$name}`.
+    condition_list_path: Asetus `condition` ei voi viitata luettelon kohteiden kenttään, kuten `{$name}`. Viittaa rinnakkaiskenttään tai koko luetteloon.
+    # {$path} is the fields referring to each other, e.g. `columns → display → columns`
+    circular_condition: 'Kehäehto: {$path}.'
+    # Don’t localize `on_demand`, `output`, `unset_optional_fields` and `true`
+    on_demand_without_unset: Asetus `on_demand` edellyttää, että yleisten `output`-asetusten asetus `unset_optional_fields` on `true`.
+    # Don’t localize `on_demand`, `required` and `false`
+    on_demand_required: Asetusta `on_demand` ei voi käyttää pakollisessa kentässä. Aseta asetuksen `required` arvoksi `false`.
+    # Don’t localize `on_demand`
+    on_demand_unsupported: Asetusta `on_demand` ei tueta tässä kentässä, koska sitä ei voi jättää asettamatta.
+    # Don’t localize `field`, `fields`, `field_groups` and `types`
+    invalid_list_field: List-kentällä ei voi olla asetuksia `field`, `fields` (tai `field_groups`) ja `types` samanaikaisesti.
     # {$widget} is the configured widget value of the invalid variable type; Don’t localize `widget` and `object`
     invalid_list_variable_type: List-kentän muuttujatyyppi on virheellinen. Asetus `widget` on `{$widget}`, mutta sen on oltava `object`.
-    # Don’t localize `fields`, and `types`
-    invalid_object_field: Object-kentällä ei voi olla asetuksia `fields` ja `types` samanaikaisesti.
+    # Don’t localize `fields`, `field_groups` and `types`
+    invalid_object_field: Object-kentällä ei voi olla asetuksia `fields` (tai `field_groups`) ja `types` samanaikaisesti.
     # {$min} and {$max} are option names such as `min` and `max` or `minlength` and `maxlength`
     invalid_range_options: Asetus `{$min}` ei saa olla suurempi kuin asetus `{$max}`.
     # {$step} is the configured value; Don’t localize `step`
@@ -3250,6 +3699,8 @@ config:
     list_field_map_key_option_not_string: List-kentän asetus `map_key_field` viittaa kenttään `{$name}`, mutta alikentän vaihtoehtojen arvojen on oltava merkkijonoja, koska jokainen avain tallennetaan merkkijonona.
     # {$name} is the subfield name; Don’t localize `map_key_field` and `required`
     list_field_map_key_not_required: List-kentän asetus `map_key_field` viittaa kenttään `{$name}`, mutta alikenttä ei voi olla valinnainen, koska jokainen kohde tarvitsee avaimen. Poista sen asetus `required`.
+    # {$name} is the subfield name; Don’t localize `map_key_field` and `condition`
+    list_field_map_key_conditional: List-kentän asetus `map_key_field` viittaa kenttään `{$name}`, mutta alikenttää ei voi piilottaa, koska jokainen kohde tarvitsee avaimen. Poista sen asetus `condition`.
     # {$name} is the subfield name; Don’t localize `map_key_field`, `i18n: false` and `i18n: duplicate`
     list_field_map_key_not_localized: 'List-kentän asetus `map_key_field` viittaa kenttään `{$name}`, mutta alikentällä ei voi olla asetusta `i18n: false`, koska kohteet tarvitsevat avaimen jokaisella kielellä. Käytä asetusta `i18n: duplicate` tai poista asetus.'
     # Don’t localize `i18n`, `duplicate_if_empty`, `multiple` and `true`
@@ -3278,10 +3729,20 @@ config:
     object_field_no_subfields: Object-kentän asetuksessa `fields` tai `types` on oltava vähintään yksi kohde.
     # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
     image_unknown_property: Asetuksessa `{$option}` on kohde nimeltä `{$name}`, joka ei ole kuvan ominaisuus. Lisää kohteeseen asetus `property`, joka kertoo, mitä ominaisuutta se sisältää.
+    # {$option} is `fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    video_unknown_property: Asetuksessa `{$option}` on kohde nimeltä `{$name}`, joka ei ole videon ominaisuus. Lisää kohteeseen asetus `property`, joka kertoo, mitä ominaisuutta se sisältää.
     # {$option} is `fields` or `image_fields`; {$name} is the property name
     image_duplicate_property: Asetuksessa `{$option}` ei saa olla ominaisuutta `{$name}` useammin kuin kerran.
     # {$option} is `fields` or `image_fields`; Don’t localize `src`
     image_missing_src: Asetuksen `{$option}` on sisällettävä ominaisuus `src`.
+    # {$name} is the item’s name from the configuration; Don’t localize `fields` and `property`
+    date_time_unknown_property: Asetuksessa `fields` on kohde nimeltä `{$name}`, joka ei ole DateTime-ominaisuus. Lisää kohteeseen asetus `property`, joka kertoo, mitä ominaisuutta se sisältää.
+    # {$name} is the property name; Don’t localize `fields`
+    date_time_duplicate_property: Asetuksessa `fields` ei saa olla ominaisuutta `{$name}` useammin kuin kerran.
+    # Don’t localize `fields` and `datetime`
+    date_time_missing_datetime: Asetuksen `fields` on sisällettävä ominaisuus `datetime`.
+    # Don’t localize `auto_now` and `fields`
+    date_time_auto_now_unsupported: Asetusta `auto_now` ei voi käyttää asetuksen `fields` kanssa.
     # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
     seo_unknown_property: Asetuksessa `fields` on kohde nimeltä `{$name}`, joka ei ole SEO-ominaisuus. Lisää kohteeseen asetus `property`, joka kertoo, mitä ominaisuutta se sisältää, tai asetus `widget`, jolloin siitä tulee tavallinen kenttä.
     # {$name} is the property name; Don’t localize `fields`
@@ -3290,11 +3751,21 @@ config:
     seo_invalid_length: Ominaisuuden `{$name}` asetuksen `length` on oltava luettelo, jossa on merkkien vähimmäis- ja enimmäismäärä, kuten `[50, 60]`.
     # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
     seo_ai_unsupported_property: Asetus `use_ai` ei ole käytettävissä ominaisuudelle `{$name}`. Käytä sitä ominaisuuden `title` tai `description` kanssa.
+    relation_field_no_collection: Viittaukselle on määritettävä joko asetus `collection` tai `collections`.
+    # Don’t localize `collection` and `collections`
+    relation_field_collection_and_collections: Asetuksia `collection` ja `collections` ei voi käyttää yhdessä.
+    # Don’t localize `file` and `collections`
+    relation_field_file_with_collections: Asetusta `file` ei voi käyttää asetuksen `collections` kanssa. Määritä se sen sijaan asetuksen `collections` kohteessa.
+    # {$first} and {$second} are collection names, followed by a file name after a slash if any; Don’t localize `value_field` and `collection`
+    relation_field_value_collision: Kokoelmilla `{$first}` ja `{$second}` on sama `value_field`-templaatti, joten yhden merkintä voidaan sekoittaa toisen merkintään. Lisää siihen tagi `\{\{collection\}\}` tai erottuva etuliite.
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: Viitattu kokoelma `{$collection}` on virheellinen tai sitä ei ole määritetty.
     relation_field_invalid_collection_file: Viitattu tiedosto `{$file}` on virheellinen tai sitä ei ole määritetty.
     # Don’t localize `file`
     relation_field_missing_file_name: Asetus `file` on määritettävä, kun viitataan tiedostokokoelmaan.
+    # Don’t localize `slug_field`, `value_field` and `slug`
+    slug_field_conflict: Asetus `slug_field` ei voi käyttää ominaisuutta `{$key}`, jota asetus `{$option}` jo käyttää.
+    relation_field_slug_field: Ominaisuutta `{$field}` ei tallenneta kokoelmaan `{$collection}`, joka käyttää asetusta `slug_field`. Käytä sen sijaan asetuksessa `value_field` tagia `\{\{slug\}\}`.
     relation_field_invalid_value_field: Viitattu arvokenttä `{$field}` on virheellinen tai sitä ei ole määritetty.
     # {$collection} is the referenced collection name; Don’t localize `file`, `value_field` and `slug`.
     # The curly brackets are escaped with backslashes for MessageFormat 2
@@ -3347,10 +3818,20 @@ config:
     invalid_library_folder: Oletusmediakirjaston asetus `folders` sisältää tuntemattoman kansion `{$key}`. Sen on oltava `field`, `entry`, `file`, `collection`, `global` tai `assets:`, jota seuraa assettikokoelman nimi.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: Asetusta `{$prop}` ei tueta Sveltia CMS:ssä. Se jätetään huomiotta.
+    # {$name} is the name of a stock photo service, such as “Unsplash”. {$option} is an option path from
+    # the configuration, such as `media_libraries.stock_assets.providers[0]`
+    retired_stock_provider: Kuvapankkipalvelua {$name} ei enää tueta. Se jätetään huomiotta. Poista se asetuksesta `{$option}`.
     # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
     invalid_theme_option: Asetuksen `{$option}` arvo on `{$value}`, jota ei voi käyttää, joten sen sijaan käytetään oletusarvoa.
+    invalid_preview_size: Esikatselun koko `{$name}` jätetään huomiotta. Asetusten `width` ja `height` on oltava kokonaislukuja väliltä {$min}–{$max}.
+    # Don’t localize `editor.live_preview` and `preview_path`
+    live_preview_without_preview_path: Asetus `editor.live_preview` on käytössä, mutta asetusta `preview_path` ei ole määritetty, joten näytetään sisäänrakennettu esikatselu.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: Asetuksen `publish_mode` asetus `stages` koskee vain julkaisutilaa `editorial_workflow`, joten se jätetään huomiotta tilassa `{$type}`.
+    # Don’t localize `external_review`, `publish_mode`, `editorial_workflow` and `draft`
+    publish_mode_external_review_ignored: Asetuksen `publish_mode` asetus `external_review` koskee vain julkaisutilaa `editorial_workflow`, jossa on tarkistusvaihe vaiheen `draft` jälkeen, joten se jätetään huomiotta.
+    # Don’t localize `direct_publish`, `publish_mode` and `external_review`
+    publish_mode_direct_publish_ignored: Asetuksen `publish_mode` asetus `direct_publish` jätetään huomiotta, koska `external_review` on käytössä.
     # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
     ai_provider_api_key_exposed: Asetuksen `ai_providers` palveluntarjoajan ”{$provider}” asetus `apiKey` sisältää avaimen, jonka kuka tahansa asetuksia lukemaan pystyvä näkee. Se jätetään huomiotta. Kirjoita se syötemuuttujana, kuten `$\{input:apiKey\}`, ja anna avain sen sijaan tekoälyasetuksissa.
     # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
@@ -3361,6 +3842,14 @@ config:
     inline_component_multiline_pattern: Tämän rivinsisäisen komponentin asetuksella `pattern` on lippu `m` tai `s` tai se vastaa rivinvaihtoja, mutta rivinsisäistä komponenttia etsitään vain kappaleen sisältä.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'Asetuksen `{$option}` kohde `{$name}` jätetään huomiotta, koska kenttä, jolla on `multiline: false`, voi sisältää vain rivinsisäistä sisältöä.'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_unsupported: Asetuksen `toolbar_menus` kohde `{$name}` jätetään huomiotta, koska sitä ei voi sijoittaa työkalupalkin valikkoon.
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_duplicate: Kohde `{$name}` on lueteltu asetuksessa `toolbar_menus` useammin kuin kerran, joten vain ensimmäistä käytetään.
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`, `buttons` and `editor_components`
+    toolbar_menu_item_disabled: Asetuksen `toolbar_menus` kohdetta `{$name}` ei näytetä, koska sitä ei ole otettu käyttöön asetuksella `buttons` tai `editor_components`.
+    # Don’t localize `math` and `toolbar_menus`
+    toolbar_menu_math_disabled: Asetuksen `toolbar_menus` kohdetta `math` ei näytetä, koska asetus `math` ei ole käytössä.
     # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
     image_ai_unsupported_property: Asetus `use_ai` ei ole käytettävissä ominaisuudelle `{$name}`. Käytä sitä ominaisuuden `alt`, `description` tai `focus` kanssa.
     # RichText field: `image_fields` option given along with the options it replaces
@@ -3375,6 +3864,12 @@ config:
     compute_field_self_reference: Compute-kentän asetus `value` viittaa kenttään itseensä muodossa `{$name}`, joten sen arvo muuttuu joka laskentakerralla eikä koskaan vakiinnu.
     # {$name} is a template tag like `fields.total`; Don’t localize `value`
     compute_field_reference_cycle: Compute-kentän asetus `value` viittaa kohteeseen `{$name}`, toiseen Compute-kenttään, joka viittaa takaisin tähän kenttään suoraan tai muiden kenttien kautta, joten niiden arvot eivät koskaan vakiinnu.
+    # {$widget} is a field type name, {$option} is an option name and {$tag} is a template tag
+    unsupported_template_tag: '{$widget}-kentän asetus `{$option}` käyttää tagia `{$tag}`, jota ei tueta, joten se ei tuota mitään.'
+    # {$suggestion} is a template tag to use instead; see above for the others
+    unsupported_template_tag_suggestion: '{$widget}-kentän asetus `{$option}` käyttää tagia `{$tag}`, jota ei tueta, joten se ei tuota mitään. Käytä sen sijaan tagia `{$suggestion}`.'
+    # {$option} is an option name and {$tag} is a template tag; Don’t localize `fields.*`
+    hidden_field_unsupported_field_tag: Hidden-kentän asetus `{$option}` käyttää tagia `{$tag}`, jota ei tueta, joten se ei tuota mitään. Viittaa toiseen kenttään Compute-kentällä.
     # Don’t localize `localize_format`, `true` and `de`
     localize_format_without_i18n: Asetus `localize_format` on `true`, mutta i18n ei ole käytössä kokoelmassa, joten arvo kirjoitetaan englanniksi. Aseta asetukseksi sen sijaan kielikoodi, kuten `de`.
     # {$locale} is the locale code from the configuration; Don’t localize `localize_format`
@@ -3385,16 +3880,28 @@ config:
     preview_path_date_field_not_found: Asetus `preview_path_date_field` viittaa kenttään `{$name}`, mutta sennimistä DateTime-kenttää ei ole määritetty, joten esikatselulinkkiä ei näytetä.
     # {$name} is the template tag from the configuration; Don’t localize `preview_path`
     preview_path_field_not_found: Asetus `preview_path` viittaa kenttään `{$name}`, mutta sellaista kenttää ei ole määritetty kokoelmassa, joten esikatselulinkkiä ei näytetä.
+    # Don’t localize `link_path`
+    link_path_no_date_field: Asetus `link_path` käyttää päivämäärä- ja aikatageja, mutta kokoelmassa ei ole DateTime-kenttää, josta ne voitaisiin lukea, joten merkintää ei ehdoteta linkiksi.
+    # {$name} is the field name from the configuration; Don’t localize `preview_path_date_field`
+    link_path_date_field_not_found: Asetus `preview_path_date_field` viittaa kenttään `{$name}`, mutta sennimistä DateTime-kenttää ei ole määritetty, joten merkintää ei ehdoteta linkiksi.
+    # {$name} is the template tag from the configuration; Don’t localize `link_path`
+    link_path_field_not_found: Asetus `link_path` viittaa kenttään `{$name}`, mutta sellaista kenttää ei ole määritetty kokoelmassa, joten merkintää ei ehdoteta linkiksi.
     # {$name} is the default identifier field name; Don’t localize `identifier_field` and `slug`
     missing_identifier_field: Kokoelmassa ei ole kenttää `{$name}`, jolla uudet merkinnät nimettäisiin, joten jokainen uusi merkintä saa satunnaisen slugin. Lisää kenttä `{$name}` tai aseta asetus `identifier_field` tai `slug`.
     # Don’t localize `slug`, `i18n`, `multiple_files`, `multiple_folders` and `multiple_root_folders`
     slug_i18n_ineffective: Asetuksen `slug` asetuksella `i18n` ei ole vaikutusta, koska kokoelma ei käytä i18n-rakennetta `multiple_files`, `multiple_folders` tai `multiple_root_folders`, jossa jokaisella kielellä on oma tiedostonsa.
     # Don’t localize `slug`, `template` and `auto_increment`
     slug_template_ignored: Asetuksen `slug` asetus `template` jätetään huomiotta, koska asetus `auto_increment` numeroi slugit sen sijaan.
+    # Don’t localize `slug_field`, `i18n` and `localize`
+    slug_field_not_localized: Asetuksella `slug_field` ei ole vaikutusta ilman lokalisoituja slugeja. Ota käyttöön slugin `i18n`-asetus tai käytä slug-templaatissa lippua `localize` sekä i18n-rakennetta, jossa jokaisella kielellä on oma tiedostonsa.
+    slug_field_nested: Asetuksella `slug_field` ei ole vaikutusta kokoelmassa, jossa on sisäkkäisiä merkintöjä.
+    slug_field_field: Asetuksella `slug_field` ei ole vaikutusta, koska kenttä nimeltä `{$key}` on määritetty.
     # {$file} is the file path; Don’t localize `file`, `locale`, `i18n`, `false`,
     # `omit_default_locale_from_file_path` and the example paths. The curly brackets in the examples
     # are escaped with backslashes for MessageFormat 2
     locale_not_omitted_from_file_path: '`locale`-paikkamerkkiä ei voi poistaa `file`-polusta `{$file}`, joten oletuskieli säilytetään siinä i18n-asetuksesta `omit_default_locale_from_file_path` huolimatta. Jättääksesi kielen pois käytä paikkamerkkiä kokonaisena kansion nimenä, kuten `\{\{locale\}\}/about.md`, tai tiedostonimen ja päätteen välissä, kuten `about.\{\{locale\}\}.md`. Säilyttääksesi sen aseta asetukseksi `false` tiedoston asetuksessa `i18n`.'
+    # Don’t localize `admin`
+    collection_file_admin_ignored: Asetusta `admin` tuetaan vain singletoneissa. Se jätetään huomiotta.
     # Don’t localize `i18n`
     i18n_not_configured: Asetus `i18n` on käytössä, mutta i18n:ää ei ole määritetty asetusten ylimmällä tasolla tai kokoelmassa, joten asetuksella ei ole vaikutusta.
     # Don’t localize `public_folder` and `media_folder`
@@ -3428,6 +3935,7 @@ config_editor:
     private_config: Asetuksia ei voi muokata täällä, koska osa niistä on yksityisessä asetustiedostossa.
     no_file_access: Asetuksia ei voi muokata tällä taustajärjestelmällä.
     read_only: Et voi muokata asetuksia, koska et voi tehdä muutoksia repositorioon.
+    other_branch: Asetuksia ei voi muokata täällä, koska työskentelet muussa kuin määritetyssä haarassa, kun taas sivusto tarjoaa omat asetuksensa.
   # Finding the configuration file in the repository
   locating: Etsitään asetustiedostoa repositoriosta…
   # {$url} is the URL the configuration file is served at
@@ -3457,6 +3965,16 @@ config_editor:
   file_collection: Tiedostokokoelma
   singleton: Singleton
   divider: Erotin
+  # Group of collections and singletons, shown under a heading in the collection list
+  collection_group: Kokoelmaryhmä
+  add_collection_group: Lisää kokoelmaryhmä
+  # Item of the collection list standing for the settings of a collection group
+  group_settings: Ryhmän asetukset
+  # Choice of the Collection Group list for an item that isn’t in a group
+  no_collection_group: Ei mitään
+  # Action to move the items of a collection group out of it and remove the group
+  ungroup_collections: Pura ryhmä
+  ungroup_collections_confirm: Siirretäänkö tämän ryhmän kohteet pois ryhmästä? Ryhmä ja sen asetukset poistetaan.
   # Label of a collection list item without a name
   unnamed: Nimetön
   add_item: Lisää
@@ -3469,6 +3987,16 @@ config_editor:
   text: Teksti
   # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
   list: Luettelo
+  # Choice of a value that is a number
+  number: Luku
+  # Actions on a list of values, e.g. of a Relation field filter
+  add_value: Lisää arvo
+  delete_value: Poista arvo
+  # Asked before a change of an option that would lose some of its settings; {$name} is the option name
+  discard_settings: Hylkää asetukset
+  discard_settings_confirm: Joitakin asetuksen ”{$name}” asetuksia ei voi säilyttää tällä valinnalla. Hylätäänkö ne?
+  # Shown in the Index File tab while the index file has no fields of its own
+  index_file_no_fields: Indeksitiedosto käyttää kokoelman kenttiä. Lisää kenttä, jos haluat sille omat kentät.
   no_options: Täällä ei ole muokattavaa.
   no_schema: Asetuksia ei voi muokata, koska tämä CMS:n koontiversio ei sisällä asetusskeemaa.
   # Tabs of a collection or singleton
@@ -3476,6 +4004,16 @@ config_editor:
   fields: Kentät
   files: Tiedostot
   add_file: Lisää tiedosto
+  # Companion files: other files of each entry of an entry collection, edited in tabs
+  companion_files: Oheistiedostot
+  add_companion_file: Lisää oheistiedosto
+  # {$name} is the companion file label or name
+  delete_companion_file_confirm: Poistetaanko ”{$name}”? Sen sisältötiedostot säilytetään repositoriossa.
+  # Don’t localize `nested`, `meta.path` and `file`
+  companion_files_unsupported: Oheistiedostoja ei voi käyttää asetuksen `nested`, `meta.path` tai `file` kanssa.
+  # Below the input for the path of a new companion file. The curly brackets are escaped; Don’t localize `slug`
+  companion_path_description: Polku kokoelman kansioon nähden ilman tiedostopäätettä, esim. \{\{slug\}\}/details.
+  companion_path_error: Anna kokoelman kansioon nähden suhteellinen polku, joka sisältää merkinnän \{\{slug\}\}.
   # Field tree
   add_field: Lisää kenttä
   add_subfield: Lisää alikenttä
@@ -3488,21 +4026,36 @@ config_editor:
   # Field groups, shown as tabs in the entry editor
   field_group: Kenttäryhmä
   add_field_group: Lisää kenttäryhmä
-  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  # Action to put the fields of a collection, file or Object/List field in a field group, so more groups can be added
   group_fields: Ryhmittele kentät
   # Button submitting the dialog of the action above
   group: Ryhmittele
   ungroup_fields: Pura kenttien ryhmittely
   ungroup_fields_confirm: Otetaanko kentät pois ryhmistään? Ryhmät ja niiden asetukset poistetaan.
   # {$name} is the field group label or name
-  delete_field_group_confirm: Poistetaanko ”{$name}” ja sen kentät? Niihin syötetyt arvot säilytetään sisältötiedostoissa.
+  delete_field_group_confirm: Poistetaanko ”{$name}” ja sen kentät? Niihin syötetyt arvot säilytetään sisältötiedostoissa, ellet valitse niiden poistamista tallentaessasi.
   # Kind of an item standing for the fields defined together in the `fieldsets` option
   fieldset: Kenttäjoukko
   fieldset_description: Tämän kenttäjoukon kentät määritetään Kenttäjoukot-välilehdellä. Niiden muuttaminen vaikuttaa kaikkialla, mihin kenttäjoukko on sisällytetty.
   fieldset_missing: Tätä kenttäjoukkoa ei ole määritetty.
   edit_fieldset: Muokkaa kenttäjoukkoa
+  # Shown below the input for the `max_depth` option of an include of a fieldset; Don’t localize `required` and `false`
+  fieldset_max_depth_description: 'Kuinka monta kertaa kenttäjoukko voi olla sisäkkäin, uloin mukaan lukien. Sitä toistavalla List-kentällä tulisi olla `required: false`, tai sisintä tyhjää luetteloa ei voi tallentaa.'
   # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
   edit_in_field_list: Muokkaa tätä kohdetta valitsemalla se kenttäluettelosta.
+  # The `condition` option of a field, which shows it only when other fields have certain values.
+  # {$number} is the position of the rule
+  condition_rule: Sääntö {$number}
+  condition_combinator: Sääntöjen yhdistämistapa
+  condition_field: Kenttä
+  condition_operator: Operaattori
+  condition_value: Arvo
+  choose_field: Valitse kenttä
+  choose_value: Valitse arvo
+  add_rule: Lisää sääntö
+  delete_rule: Poista sääntö
+  condition_unsupported: Tätä ehtoa ei voi muokata täällä. Muokkaa sitä asetustiedostossa.
+  delete_condition: Poista ehto
   # Fieldsets tab
   fieldsets: Kenttäjoukot
   fieldsets_description: Kenttäjoukko on joukko kenttiä, jonka voi sisällyttää mihin tahansa kokoelmaan tai tiedostoon tai List-, Object- tai SEO-kenttään.
@@ -3512,6 +4065,8 @@ config_editor:
   # {$name} is the fieldset name
   delete_fieldset_confirm: Poistetaanko ”{$name}”?
   delete_used_fieldset_confirm: Poistetaanko ”{$name}”? Sen kentät kopioidaan paikkoihin, joihin se on sisällytetty.
+  # {$name} is the fieldset name
+  recursive_fieldset_not_deletable: ”{$name}” sisältää itsensä, joten sitä ei voi poistaa niin kauan kuin se on sisällytetty muualle. Poista nämä sisällytykset ensin.
   # Choice between a new field or variable type, and including a fieldset
   add_kind: Lisättävä kohde
   new_field: Uusi kenttä
@@ -3524,16 +4079,21 @@ config_editor:
   # {$name} is the collection or singleton name
   delete_confirm: Poistetaanko ”{$name}”? Sen sisältötiedostot säilytetään repositoriossa.
   delete_divider_confirm: Poistetaanko tämä erotin?
+  # {$name} is the collection group label or name
+  delete_collection_group_confirm: Poistetaanko ”{$name}” ja kaikki sen sisältö? Sisältötiedostot säilytetään repositoriossa.
   # {$name} is the field or variable type label or name
-  delete_field_confirm: Poistetaanko ”{$name}”? Siihen syötetyt arvot säilytetään sisältötiedostoissa.
+  delete_field_confirm: Poistetaanko ”{$name}”? Siihen syötetyt arvot säilytetään sisältötiedostoissa, ellet valitse niiden poistamista tallentaessasi.
   # {$name} is the file label or name
   delete_file_confirm: Poistetaanko ”{$name}”? Sen sisältötiedosto säilytetään repositoriossa.
+  # {$name} is the name of an item in a list, e.g. a preview size
+  delete_item_confirm: Poistetaanko ”{$name}”?
   # Dialog to add a collection, a file of a file collection, or a singleton
   add_dialog_title:
     entry: Lisää merkintäkokoelma
     file: Lisää tiedostokokoelma
     singleton: Lisää singleton
     collection_file: Lisää tiedosto
+    companion_file: Lisää oheistiedosto
   name: Nimi
   label: Näyttönimi
   folder: Kansio
@@ -3551,6 +4111,59 @@ config_editor:
   conflict: Asetustiedosto on muuttunut repositoriossa sen jälkeen, kun avasit sen. Lataa CMS uudelleen muokataksesi uusinta versiota.
   save_failed: Asetuksia ei voitu tallentaa.
   discard_confirm: Hylätäänkö asetuksiin tehdyt muutokset?
+  # Dialog shown on saving when fields have been renamed, removed or added, to update the content
+  # files along with the configuration
+  content_update:
+    title: Päivitä sisältö
+    # Title and button of the dialog when only options in the configuration are updated
+    save: Tallenna
+    intro: Joitakin kenttiä on muutettu. Valitse, mitä sisältötiedostoissa päivitetään. Muutokset commitoidaan yhdessä asetusten kanssa.
+    # Headings of the groups of changes
+    type:
+      rename: Uudelleen nimetyt kentät
+      rename_type: Uudelleen nimetyt muuttujatyypit
+      remove: Poista poistettujen kenttien arvot
+      fill: Lisää uusien kenttien oletusarvot
+    # {$name} is the collection or file name
+    index_file: '{$name} (indeksitiedosto)'
+    references: Asetuksissa päivitetyt asetukset
+    checking: Tarkistetaan sisältötiedostoja…
+    none_selected: Mitään ei ole valittu, joten sisältötiedostot pysyvät ennallaan.
+    nothing: Yhtään sisältötiedostoa ei tarvitse muuttaa.
+    summary: |
+      .input {$count :integer}
+      .match $count
+        one {{ {$count} sisältötiedosto päivitetään. }}
+        *   {{ {$count} sisältötiedostoa päivitetään. }}
+    check_failed: Sisältötiedostoja ei voitu tarkistaa. Yritä uudelleen.
+    config_file: Asetustiedosto on myös sisältötiedosto, joten sitä ei päivitetä sisällön mukana.
+    skipped: |
+      .input {$count :integer}
+      .match $count
+        one {{ {$count} tiedosto jätetään ennalleen. }}
+        *   {{ {$count} tiedostoa jätetään ennalleen. }}
+    # Why a file is left as it is
+    skip_reason:
+      conflict: Uudella nimellä on jo arvo.
+      shared: Toisella samaa tiedostoa käyttävällä kokoelmalla on yhä tämä kenttä.
+      body_field: Muutos koskee tiedoston runkoa.
+      read_only: Tiedostoa ei voi muuttaa.
+      data_loss: Tiedoston tallentaminen uudelleen hävittäisi osan sen tiedoista.
+      failed: Tiedostoa ei voitu tarkistaa. Katso lisätietoja selaimen konsolista.
+    # Shown after a shortened list of files; {$count} is the number of files not listed
+    more: |
+      .input {$count :integer}
+      .match $count
+        one {{ …ja {$count} muu tiedosto }}
+        *   {{ …ja {$count} muuta tiedostoa }}
+    removal_warning: Poistettuja arvoja ei voi palauttaa CMS:ssä. Saat ne takaisin kumoamalla commitin (revert) repositoriossasi.
+    note: Sivustosi templaatit, mukautetut esikatselupohjat ja tapahtumakoukut saattavat yhä käyttää vanhoja nimiä. Niitä ei päivitetä, eikä myöskään tallentamattomia luonnoksia.
+    unpublished_note: Julkaisemattomia merkintöjä ei myöskään päivitetä, ja ne voivat olla ristiriidassa tämän muutoksen kanssa.
+    # Buttons
+    ok_button: Tallenna ja päivitä sisältö
+    config_only: Tallenna vain asetukset
+    content_changed: Sisältö on sillä välin muuttunut. Tarkista, mitä päivitetään, ja tallenna sitten uudelleen.
+    save_failed: Asetuksia ja sisältöä ei voitu tallentaa.
   # Shown when the user comes back to the editor with changes not saved yet
   restored: Aiemmin tekemäsi tallentamattomat muutokset on palautettu.
   # Infobars shown after saving to a Git repository
@@ -3590,6 +4203,55 @@ viewing_editorial_workflow_without_review: 'Katselet nyt editoinnin työnkulun t
 # page only lists the drafts
 viewing_preview_workflow: 'Katselet nyt Luonnokset-sivua. Luonnokset: {$draft}. Odottaa poistoa: {$deletion}.'
 
+change_set:
+  # Button on the Workflow page to start a group of changes reviewed together, and the title of the
+  # dialog asking for its name
+  new: Uusi muutosjoukko
+  # Label of the name field in that dialog
+  name: Muutosjoukon nimi
+  create: Luo
+  creating: Luodaan muutosjoukkoa…
+  created: Muutosjoukko on valmis.
+  create_failed: Muutosjoukkoa ei voitu luoda. Yritä uudelleen.
+  # Heading of the list of change sets on the Workflow page
+  change_sets: Muutosjoukot
+  open: Avaa
+  # Accessible name of the Open button on a change set card
+  open_named: Avaa {$name}
+  files: |
+    .input {$count :integer}
+    .match $count
+      one {{ {$count} tiedosto }}
+      *   {{ {$count} tiedostoa }}
+  working_notice: Työskentelet muutosjoukossa ”{$name}”. Muutoksesi tarkistetaan ja julkaistaan yhdessä.
+  review: Tarkista
+  leave: Poistu
+  preview: Avaa esikatselu
+  publish: Julkaise
+  publish_title: Julkaise muutosjoukko
+  publish_message: Kaikki tämän muutosjoukon muutokset julkaistaan yhdessä.
+  publish_failed: Muutosjoukkoa ei voitu julkaista. Yritä uudelleen.
+  # Warning in the dialog confirming the publishing, when the user has edits not saved yet
+  unsaved_drafts: Tämän muutosjoukon tallentamattomia luonnoksiasi ei julkaista.
+  # Error notification when the changes are saved but no review can be started for them
+  open_request_failed: Tälle muutosjoukolle ei voitu avata tarkistuspyyntöä. Muutoksesi on tallennettu. Yritä uudelleen lataamalla sivu uudelleen.
+  discard_title: Hylkää muutosjoukko
+  discard_message: Kaikki tämän muutosjoukon muutokset menetetään. Tätä ei voi kumota.
+  discard_failed: Muutosjoukkoa ei voitu hylätä. Yritä uudelleen.
+  status_failed: Tilaa ei voitu vaihtaa. Yritä uudelleen.
+  # Accessible name of the menu to move a change set to another stage
+  change_status: Vaihda muutosjoukon tilaa
+  empty: Ei vielä muutoksia. Muokkaa merkintää tai assettia ja tallenna se lisätäksesi sen tähän muutosjoukkoon.
+  other_files: Muut tiedostot
+  deleted: (poistettu)
+  # Error notifications when publishing is refused: the set has been committed to since it was
+  # opened, or holds changes the CMS can’t show
+  publish_refused_changed: Tätä muutosjoukkoa on muutettu sen jälkeen, kun avasit sen. Lataa sivu uudelleen tarkistaaksesi uusimman version ennen sen julkaisemista.
+  publish_refused_other: Tätä muutosjoukkoa ei voi julkaista täällä, koska sen mukana on muutoksia, joita CMS ei voi näyttää sinulle. Pyydä kehittäjää tarkistamaan se.
+  # Warning on the change set screen when someone else has added changes, and the button to load them
+  changed_elsewhere: Tätä muutosjoukkoa on muutettu muualla. Lataa uudelleen tarkistaaksesi uusimman version ennen jatkamista.
+  reload: Lataa uudelleen
+
 # Workflow status names. `drafts` is the plural form used as a column heading,
 # while `draft` is the singular form used in the editor’s status button.
 status:
@@ -3606,6 +4268,137 @@ status:
   deploying: Julkaistaan
 
 workflow:
+  # Reviews of unpublished entries
+  review:
+    # Warning notification when an entry has been moved to the Ready stage but the pull request
+    # couldn’t be approved on the Git service
+    approval_failed: Tila on vaihdettu, mutta hyväksyntää ei voitu kirjata Git-palveluun.
+    # Error when the review has been sent but the status couldn’t be changed afterwards
+    submitted_but_not_moved: Tarkistuksesi on lähetetty, mutta tilaa ei voitu vaihtaa. Älä lähetä tarkistusta uudelleen, vaan vaihda tila manuaalisesti.
+    # Error when the same review or comment is already being sent
+    already_submitting: Tätä lähetetään jo.
+    # Error when the user isn’t permitted to do something with a review
+    not_allowed: Et voi tehdä tätä tälle tarkistukselle.
+    # Button that opens the Review dialog, in the editor toolbar and the Review panel, and the title of
+    # that dialog
+    review: Tarkista
+    # Button in the notice saying changes have been requested, which opens the Review panel
+    show: Näytä tarkistus
+    # Buttons in the Review dialog that submit the review, and the button on a changed field that
+    # opens a text box to comment on it
+    comment: Kommentoi
+    request_changes: Pyydä muutoksia
+    approve: Hyväksy
+    # Outcome of a review in the Review panel
+    verdict_approved: Hyväksytty
+    verdict_changes_requested: Muutoksia pyydetty
+    verdict_commented: Kommentoitu
+    # A review posted through a shared account on behalf of someone. {$name} is who reviewed, {$login}
+    # is the shared account
+    author_via: '{$name} tilin {$login} kautta'
+    # Stands for someone whose account no longer exists
+    unknown_author: Tuntematon käyttäjä
+    # Note on a review made before the entry was last changed
+    outdated: Vanhentunut
+    # Note on a review that has been dismissed on the Git service
+    dismissed: Ohitettu
+    # Note on a review or comment by someone who can’t make changes to the repository
+    outsider: Ei kirjoitusoikeutta
+    refresh: Päivitä
+    # Notes in the Review panel and dialog, for a public and a private repository, and for one that
+    # may be either. {$service} is the Git service name
+    visibility_public: Kommentit julkaistaan palveluun {$service}, jossa kuka tahansa voi lukea ne.
+    visibility_private: Kommentit julkaistaan palveluun {$service}, jossa kuka tahansa, jolla on pääsy repositorioon, voi lukea ne.
+    visibility_unknown: Kommentit julkaistaan palveluun {$service}. Jos repositorio on julkinen, kuka tahansa voi lukea ne.
+    # Added to the notes above for a user whose reviews are posted through a shared account
+    visibility_signature: Tarkistuksissasi näkyvät nimesi ja käyttäjätunnuksesi.
+    load_failed: Tarkistuksia ei voitu ladata.
+    empty: Ei vielä tarkistuksia tai kommentteja.
+    # Label of the text box and button for a general comment in the Review panel
+    add_comment_label: Lisää kommentti
+    add_comment: Lisää kommentti
+    reply: Vastaa
+    # Accessible name of the text box of a reply
+    reply_label: Vastauksesi
+    resolve: Merkitse ratkaistuksi
+    reopen: Avaa uudelleen
+    # Heading of a collapsed resolved comment. {$label} is the field label
+    resolved_label: 'Ratkaistu: {$label}'
+    # Heading of a resolved discussion started on the Git service
+    resolved_thread: Ratkaistu keskusteluketju
+    # Where a discussion started on the Git service is. {$path} is a file path, {$line} a line number
+    thread_line: '{$path}, rivi {$line}'
+    # Link to a discussion the CMS can’t reply to. {$service} is the Git service name
+    reply_on: Vastaa palvelussa {$service}
+    # Accessible name of the button with a field label that jumps to the field. {$label} is the label
+    go_to_field: Siirry kohtaan {$label}
+    comment_failed: Kommenttia ei voitu julkaista. Yritä uudelleen.
+    failed: Tarkistustasi ei voitu lähettää. Yritä uudelleen.
+    submitted: Tarkistuksesi on lähetetty.
+    # Section of the Review panel listing who is asked to review
+    requested_reviewers: Pyydetyt tarkistajat
+    no_requested_reviewers: Ketään ei ole pyydetty tarkistamaan.
+    request_review: Pyydä tarkistusta
+    # Accessible name of the button to withdraw a review request. {$name} is the person
+    remove_reviewer: Poista {$name}
+    no_candidates: Muita pyydettäviä ei ole.
+    candidates_failed: Henkilöluetteloa ei voitu ladata.
+    reviewer_failed: Tarkistajia ei voitu päivittää. Yritä uudelleen.
+    # Shown in the Review panel when the entry has no unpublished changes
+    nothing_to_review: Tarkistettavaa ei ole.
+    # Explains why the Review button is disabled
+    unsaved: Tallenna muutoksesi ennen tarkistamista.
+    # Accessible name of the Comment button of a changed field, file or entry. {$label} is the field
+    # label, with the language name if there are several, or the name of the file or entry
+    comment_on_field: Kommentoi kohdetta {$label}
+    comment_on_entry: Kommentoi koko merkintää
+    # Label of a comment on a whole entry, which is also written to the Git service
+    whole_entry: Koko merkintä
+    # Note on a comment not submitted yet
+    pending: Odottaa lähettämistä
+    summary_label: Yhteenveto
+    # Heading of the changes in the Review dialog
+    changes: Muutokset
+    new_entry: Tätä merkintää ei ole vielä julkaistu, joten kaikki siinä on uutta.
+    # The same messages for one of the files of an entry made of several files
+    new_file: Tätä tiedostoa ei ole vielä julkaistu, joten kaikki siinä on uutta.
+    deleted_file: Tämä tiedosto poistetaan, kun merkintä julkaistaan.
+    diff_failed: Muutoksia ei voitu ladata.
+    head_changed: Tätä merkintää on muutettu sen jälkeen, kun avasit valintaikkunan. Katso uusimmat muutokset ennen lähettämistä.
+    show_latest: Näytä uusimmat muutokset
+    # Warning on the change set page and in the Review dialog of asset files, when there are new
+    # changes
+    files_changed: Tiedostoja on muutettu sen jälkeen, kun avasit ne. Katso uusimmat muutokset ennen lähettämistä.
+    # Kind of change of a file in the Review dialog of the files changed in the Asset Library
+    file_uploaded: Lähetetty
+    file_deleted: Poistettu
+    file_metadata: Metatiedot muutettu
+    # Confirmation shown when the Review dialog is closed with text that hasn’t been sent
+    discard_title: Hylätäänkö tarkistus?
+    discard_message: Kirjoittamaasi tekstiä ei ole lähetetty, ja se menetetään.
+    discard: Hylkää
+    # Notice at the top of the entry editor. {$names} lists who asked for changes
+    changes_requested_by: 'Muutoksia pyydetty: {$names}.'
+    changes_requested_by_updated: 'Muutoksia pyydetty: {$names}. Merkintää on sen jälkeen päivitetty.'
+  # Notifications in the global toolbar, shown above the title of the entry or change set, or the
+  # number of files
+  review_notifications:
+    # The signed-in user is asked to review the change
+    review_requested: Tarkistustasi pyydetään
+    # Reviewers have asked the signed-in user to revise their change. {$names} lists the reviewers
+    changes_requested: 'Muutoksia pyydetty: {$names}'
+  # Summary of the reviews of an unpublished entry, shown on the cards of the Editorial Workflow page
+  review_badge:
+    changes_requested: Muutoksia pyydetty
+    approved: Hyväksytty
+    # The signed-in user has been asked to review and hasn’t done so yet
+    review_requested: Tarkistusta pyydetty
+    # Shown next to “Changes requested” or “Approved”. {$names} is the list of reviewers
+    by: – {$names}
+    # Shown next to “Changes requested” when changes have been made since they were asked for
+    updated_since: päivitetty sen jälkeen
+    # Stands for a reviewer whose account no longer exists
+    unknown_reviewer: tuntematon käyttäjä
   # Buttons on a pending deletion card, and their confirmation dialogs. The two actions are the
   # reverse of a normal card’s: one calls the removal off, the other carries it out. The card’s own
   # buttons are labelled “Cancel” and “Delete”; the dialog needs the longer form, because it already
@@ -3702,6 +4495,27 @@ workflow:
       *   {{ {$count} niistä ei ole vielä julkaistu, joten julkaisemattomat muutoksesi hylätään. Mahdolliset julkaistut versiot pysyvät julkaistuina. }}
   # Confirmation dialog shown before merging the pull request. Keep the wording free of Git jargon.
   confirm_publishing_entry_after_build: Haluatko varmasti julkaista tämän merkinnän? Muutoksesi tulevat näkyviin, kun sivustosi on rakennettu uudelleen.
+  # Publish dialogs of entries, change sets and asset requests: warning shown when reviewers have
+  # requested changes, which doesn’t prevent publishing. {$names} is the list of those reviewers
+  publish_changes_requested: 'Muutoksia pyydetty: {$names}.'
+  # Same as above, when changes have been made since they were requested
+  publish_changes_requested_updated: 'Muutoksia pyydetty: {$names}. Sen jälkeen on tehty lisää muutoksia.'
+  # Same place, when changes have been made since every approval. {$names} is the list of those who
+  # approved
+  publish_approval_outdated: 'Aiempi versio on hyväksytty: {$names}. Sen jälkeen on tehty lisää muutoksia.'
+  # Publish and schedule dialogs: heading of the list of the files in the media folder that are
+  # published along with the entry, followed by the note on each file, next to its path
+  files_published_along: 'Nämä tiedostot julkaistaan merkinnän mukana:'
+  file_new: Uusi
+  file_replaced: Korvaa julkaistun tiedoston
+  # Notice shown in the entry editor when the entry has unpublished changes that someone else saved
+  # as a draft, which the user’s own changes are added to. {$name} is the name of that person and
+  # {$time} when the draft was last saved
+  existing_draft: Käyttäjällä {$name} on julkaisemattomia muutoksia tähän merkintään, viimeksi tallennettu {$time}. Kaikki, mitä tallennat, lisätään niihin.
+  compare_with_published: Vertaa julkaistuun
+  # Publish dialogs: warning shown when the entry has unpublished changes that someone else saved.
+  # {$name} is the name of that person
+  publishes_others_changes: Tämä julkaisee myös muutokset, jotka {$name} on tallentanut tähän merkintään.
   # Workflow page: toast notifications shown while an entry is being published from a card, and
   # once publishing has completed
   publishing_entry: Julkaistaan merkintää…
@@ -3720,12 +4534,24 @@ workflow:
   # Error notification when an entry can’t be published because its branch has been committed to
   # since the entry was opened, so what would be published isn’t what was reviewed
   publish_refused_entry_changed: Merkintää on muutettu sen jälkeen, kun avasit sen. Lataa sivu uudelleen tarkistaaksesi uusimman version ennen sen julkaisemista.
+  # Error notification when an entry can’t be published from the CMS, because it uses an SVG image
+  # in a field that doesn’t allow SVG images, as they can contain a script that would run on the
+  # site. Keep the wording free of Git jargon
+  publish_refused_svg_images: Tätä merkintää ei voi julkaista täällä, koska siinä käytetään SVG-kuvaa, joka voi sisältää komentosarjan. Käytä toista kuvamuotoa tai pyydä kehittäjää tarkistamaan kuva ja sallimaan SVG-kuvat kentässä.
   review_on_x: Tarkista palvelussa {$service}
   from_fork: Forkista
   fork_entry_editable: Tämä merkintä on peräisin osallistujan pull requestista, joka on avattu forkista ”{$fork}”. Muutoksesi tallennetaan hänen haaraansa. Tarkista ja yhdistä pull request Git-palvelussa.
   fork_entry_locked: Tämä merkintä on peräisin osallistujan pull requestista, joka on avattu forkista ”{$fork}”. Osallistuja ei salli ylläpitäjien muokata sitä, joten sitä voi vain katsella täällä.
   fork_not_editable: Osallistuja ei salli ylläpitäjien muokata tätä pull requestia.
   fork_entry_gone: Osallistujan pull request ei ole enää avoinna, joten muutoksia ei voi tallentaa siihen.
+  # Error shown in the save error dialog when Save and Publish would also change entries or files of
+  # collections whose changes have to be reviewed on the Git service. `{$collections}` is one
+  # collection name or a list of them
+  publish_changes_reviewed_externally: |
+    .input {$count :integer}
+    .match $count
+    one {{ Tämä muutos päivittää myös merkintöjä tai tiedostoja kokoelmassa ”{$collections}”, jotka on tarkistettava palvelussa {$service}, joten sitä ei voi julkaista heti. Tallenna merkintä sen sijaan tarkistettavaksi. }}
+    *   {{ Tämä muutos päivittää myös merkintöjä tai tiedostoja näissä kokoelmissa: {$collections}. Ne on tarkistettava palvelussa {$service}, joten sitä ei voi julkaista heti. Tallenna merkintä sen sijaan tarkistettavaksi. }}
   # Error shown in the save error dialog when an entry can’t be saved for review, because a request
   # the CMS doesn’t show is already open from the branch the entry would be saved to. `{$number}` is
   # the request number, e.g. `#12` on GitHub or `!12` on GitLab. Keep the wording free of Git jargon
@@ -3821,6 +4647,8 @@ prefs:
     api_key_saved: API-avain tallennettu.
     api_key_removed: API-avain poistettu.
     api_key_invalid: Annettu API-avain on virheellinen. Tarkista se ja yritä uudelleen.
+    model_saved: Malli tallennettu.
+    model_deleted: Malli poistettu.
 
   # Preferences operation errors
   error:
@@ -3913,6 +4741,8 @@ prefs:
       # Photo credit attribution
       # {$service} is the stock photo service name
       credit: 'Kuvien tarjoaja: {$service}'
+      # {$service} is the stock video service name
+      video_credit: 'Videoiden tarjoaja: {$service}'
       no_services: Yhtään <a>kuvapankkipalvelua</a> ei ole määritetty.
     cloud_storage:
       api_keys:
@@ -3922,6 +4752,13 @@ prefs:
       # {$service} is the cloud storage service name
       field_label: '{$service}-API-avain'
       no_services: Yhtään <a>pilvitallennuspalvelua</a> ei ole määritetty.
+    # YouTube search. Don’t localize “YouTube”
+    youtube:
+      api_keys:
+        title: YouTube API -avain
+        description: Hallitse <a>YouTube-haun</a> API-avainta.
+      # API key input label. {$service} is “YouTube”
+      field_label: '{$service} API -avain'
 
   # AI panel
   ai:
@@ -3932,6 +4769,44 @@ prefs:
     # API key input label, e.g., “OpenAI GPT API Key”
     # {$service} is the AI service name
     field_label: '{$service}-API-avain'
+
+    # Section to add models of the user’s own, such as one served by Ollama on their computer
+    custom_models:
+      title: Omat mallit
+      description: Lisää omia malleja, kuten tietokoneellasi Ollaman tarjoama malli. Ne tallennetaan vain tähän selaimeen.
+      add: Lisää malli
+      edit: Muokkaa mallia
+      delete: Poista malli
+      # {$model} is the model name
+      confirm_delete: Haluatko varmasti poistaa mallin ”{$model}”? Myös sen palveluntarjoaja poistetaan, jos se on viimeinen.
+      # Provider step of the dialog
+      provider: Palveluntarjoaja
+      provider_description: Valitse palveluntarjoaja tai lisää mukautettu päätepiste, kuten Ollama tai LLM-yhdyskäytävä.
+      new_provider: Uusi mukautettu päätepiste
+      next: Seuraava
+      provider_name: Palveluntarjoajan nimi
+      api_type: API-tyyppi
+      api_type_default: Oletus
+      api_type_chat_completions: Chat Completions API
+      api_type_responses: Responses API
+      api_type_messages: Messages API
+      url: Päätepisteen URL-osoite
+      url_placeholder: http://localhost:11434
+      api_key: API-avain (valinnainen)
+      # Model step of the dialog
+      model_id: Mallin tunniste
+      model_name: Näyttönimi
+      model_url: Päätepisteen URL-osoite (valinnainen)
+      vision: Hyväksyy kuvia
+      thinking: Miettii ennen vastaamista
+      max_output_tokens: Tulostetokenien enimmäismäärä
+      error:
+        missing_name: Anna palveluntarjoajan nimi.
+        duplicate_name: Tämänniminen palveluntarjoaja on jo olemassa.
+        invalid_url: Anna kelvollinen URL-osoite, joka alkaa http:// tai https://.
+        missing_id: Anna mallin tunniste.
+        duplicate_id: Tällä palveluntarjoajalla on jo malli tällä tunnisteella.
+        missing_url: Anna mallin tai palveluntarjoajan päätepisteen URL-osoite.
 
   # Accessibility panel
   accessibility:
@@ -3986,6 +4861,25 @@ prefs:
         field_label: Authorization-otsikko (esim. Bearer <token>) (valinnainen)
         saved: Authorization-otsikko tallennettu.
         removed: Authorization-otsikko poistettu.
+    resave:
+      title: Tallenna sisältö uudelleen
+      description: Kun olet muuttanut asetuksia, kuten kenttien järjestystä, tallenna kaikki merkintäsi uudelleen yhdessä commitissa, jotta ne kirjoitetaan uudessa muodossa. Itse sisältö ei muutu, ja Markdown-teksti jätetään ennalleen, paitsi että editorin komponentit kirjoitetaan niiden nykyisen tulosteen mukaisina. Tiedostojen kommentit poistetaan, paitsi alussa olevat ja kentän asetuksella ”comment” määritetyt.
+      button_label: Tallenna kaikki sisältö uudelleen
+      checking: Tarkistetaan tiedostoja…
+      nothing: Kaikki tiedostot ovat jo nykyisessä muodossa.
+      summary: |
+        .input {$count :integer}
+        .match $count
+          one {{ {$count} tiedosto päivitetään. }}
+          *   {{ {$count} tiedostoa päivitetään. }}
+      failed: |
+        .input {$count :integer}
+        .match $count
+          one {{ {$count} tiedostoa ei voi tallentaa uudelleen, ja se jätetään ennalleen. Katso lisätietoja selaimen konsolista. }}
+          *   {{ {$count} tiedostoa ei voi tallentaa uudelleen, ja ne jätetään ennalleen. Katso lisätietoja selaimen konsolista. }}
+      check_failed: Tiedostoja ei voitu tarkistaa. Yritä uudelleen.
+      save_failed: Sisältöä ei voitu tallentaa uudelleen. Yritä uudelleen.
+      confirm_button: Tallenna uudelleen
 
 # ==============================================================================
 # Keyboard Shortcuts
@@ -3996,6 +4890,8 @@ keyboard_shortcuts_:
   view_content_library: Näytä sisältökirjasto
   view_asset_library: Näytä assettikirjasto
   search: Hae merkintöjä ja assetteja
+  next_page: Siirry sivutetun luettelon seuraavalle sivulle
+  previous_page: Siirry sivutetun luettelon edelliselle sivulle
   create_entry: Luo uusi merkintä
   save_entry: Tallenna merkintä
   cancel_editing: Peruuta merkinnän muokkaus

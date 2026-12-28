@@ -23,9 +23,13 @@ reorder: Αναδιάταξη
 # Dialog and form actions: confirmation and cancellation
 cancel: Άκυρο
 done: Τέλος
+close: Κλείσιμο
 save: Αποθήκευση
 # Progress indicator shown on the save button while a save operation is in progress
 saving: Αποθήκευση…
+# Editor toolbar button label used instead of `save` with Preview Workflow, where a save makes a
+# draft rather than publishing the entry
+save_draft: Αποθήκευση προσχεδίου
 
 # Publishing actions: used when committing changes to the repository
 publish: Δημοσίευση
@@ -52,6 +56,17 @@ collapse_all: Σύμπτυξη όλων
 insert: Εισαγωγή
 restore: Επαναφορά
 discard: Απόρριψη
+
+# Rich text editor equation dialog
+insert_equation: Εισαγωγή εξίσωσης
+edit_equation: Επεξεργασία εξίσωσης
+# Accessible names of the TeX input and the inline/block choice; Don’t localize TeX
+equation_tex: TeX
+equation_display: Εμφάνιση
+equation_inline: Εντός γραμμής
+equation_block: Σε ξεχωριστή γραμμή
+# Error message below the TeX input; Don’t localize `$`
+equation_invalid: Αυτό δεν μπορεί να γραφτεί ανάμεσα σε σύμβολα δολαρίου. Ελέγξτε αν περιέχει `$`, το οποίο πρέπει να γραφτεί ως `\\$`.
 
 # ==============================================================================
 # Common UI Elements
@@ -184,6 +199,9 @@ sign_in_error:
   TOKEN_REQUEST_FAILED: Αποτυχία αιτήματος token πρόσβασης. Παρακαλούμε δοκιμάστε αργότερα.
   TOKEN_REFRESH_FAILED: Αποτυχία ανανέωσης του token πρόσβασης. Παρακαλούμε δοκιμάστε αργότερα.
   MALFORMED_RESPONSE: Ο διακομιστής αποκρίθηκε με κακοσχηματισμένα δεδομένα. Παρακαλούμε δοκιμάστε αργότερα.
+  # Errors the Git host reports when it sends the user back from its authorization page. {$reason} is the untranslated reason it gave, e.g. “The requested scope is invalid, unknown, or malformed.” or an error code like invalid_scope
+  AUTH_REQUEST_DENIED: 'Η σύνδεση ακυρώθηκε ή ο πάροχος Git την απέρριψε: {$reason}'
+  AUTH_REQUEST_FAILED: 'Ο πάροχος Git δεν μπόρεσε να εξουσιοδοτήσει τη σύνδεση: {$reason}'
 
 # Backend and repository validation errors
 # Shown when the configured backend or repository is invalid or inaccessible
@@ -244,7 +262,7 @@ sign_in_with_mobile_instruction: Σαρώστε τον παρακάτω QR κω�
 # Confirmation dialog shown when the CMS is opened with a sign-in link from the mobile sign-in
 # QR code. {$account} is the account name, {$service} is the Git service name, e.g. GitHub
 sign_in_with_link: Σύνδεση με σύνδεσμο
-sign_in_with_link_confirmation: Αυτός ο σύνδεσμος σας συνδέει ως {$account} στο {$service} και αντιγράφει τις ρυθμίσεις από τη συσκευή στην οποία δημιουργήθηκε. Συνεχίστε μόνο αν δημιουργήσατε εσείς τον σύνδεσμο.
+sign_in_with_link_confirmation: Αυτός ο σύνδεσμος σας συνδέει ως {$account} στο {$service} και αντιγράφει τις ρυθμίσεις από τη συσκευή στην οποία δημιουργήθηκε. Τα κλειδιά API και οι ρυθμίσεις που είναι αποθηκευμένα σε αυτή τη συσκευή θα αντικατασταθούν από εκείνα του συνδέσμου. Συνεχίστε μόνο αν δημιουργήσατε εσείς τον σύνδεσμο.
 
 # Sign-in with Sveltia CMS Additions, which manages its own user accounts instead of the Git
 # service’s. Don’t localize “Sveltia CMS Additions”
@@ -299,11 +317,21 @@ additions:
     password: Κωδικός πρόσβασης
     # {$service} is the Git host, e.g. GitHub
     provider_only_no_password: Ο λογαριασμός σας συνδέεται μόνο με το {$service}, επομένως δεν έχει κωδικό πρόσβασης προς αλλαγή. Ένας διαχειριστής μπορεί να σας δώσει έναν με επαναφορά του κωδικού πρόσβασής σας.
+  # Shown on the sign-in page to an admin while GitLab rejects the stored token
+  repair:
+    title: Απαιτούνται νέα tokens του GitLab
+    description: Το GitLab δεν αποδέχεται πλέον το token που χρησιμοποιεί αυτός ο ιστότοπος για να συνδεθεί σε αυτό, επομένως το περιεχόμενο δεν μπορεί να φορτωθεί. Εισαγάγετε νέα tokens για να συνεχίσετε. Αφήστε κενά τα πεδία OAuth για να διατηρήσετε την τρέχουσα εφαρμογή.
+    try_again: Δοκιμή σύνδεσης ξανά
   setup:
     use_admin_secret: Χρήση μυστικού διαχειριστή
     title: Ρύθμιση του Sveltia CMS Additions
     secret_description: Εισαγάγετε το μυστικό διαχειριστή που έχει οριστεί στις ρυθμίσεις της υπηρεσίας Sveltia CMS Additions. Διατηρείται μόνο σε αυτή την καρτέλα όσο διαρκεί η ρύθμιση.
     admin_secret: Μυστικό διαχειριστή
+    admin_secret_weak_warning: Το μυστικό διαχειριστή που έχει οριστεί στις ρυθμίσεις της υπηρεσίας Sveltia CMS Additions δεν φαίνεται τυχαίο. Εξακολουθεί να λειτουργεί, αλλά αντικαταστήστε το με την έξοδο της εντολής `openssl rand -base64 32`, ξεκλειδώστε εδώ τις αποθηκευμένες ρυθμίσεις με το προηγούμενο μυστικό και, στη συνέχεια, ανανεώστε το κλειδί δεδομένων.
+    generate_secret: Δημιουργία μυστικού
+    generated_secret: Δημιουργημένο μυστικό
+    copy_secret: Αντιγραφή μυστικού
+    generate_secret_description: Αντιγράψτε το, ορίστε το ως `ADMIN_SECRET` στην υπηρεσία Sveltia CMS Additions, π.χ. ως secret στον πίνακα ελέγχου του Cloudflare, κάντε ξανά ανάπτυξη αν το απαιτεί η πλατφόρμα σας και, στη συνέχεια, εισαγάγετέ το εδώ. Δεν αποθηκεύεται πουθενά, γι’ αυτό κρατήστε ένα αντίγραφο σε έναν διαχειριστή κωδικών πρόσβασης.
     continue: Συνέχεια
     back: Επιστροφή στη σύνδεση
     admin_title: Λογαριασμός διαχειριστή
@@ -373,7 +401,13 @@ additions:
     previous_secret: Προηγούμενο μυστικό διαχειριστή
     unlock: Ξεκλείδωμα
     rekey: Έναρξη από την αρχή
-    rekey_confirmation: Η έναρξη από την αρχή διαγράφει τα διαπιστευτήρια της GitHub App και τα άλλα αποθηκευμένα μυστικά και αποσυνδέει όλους τους χρήστες. Οι κωδικοί πρόσβασης διατηρούνται. Συνέχεια;
+    rekey_confirmation: Η έναρξη από την αρχή διαγράφει τα διαπιστευτήρια της GitHub App και τα άλλα αποθηκευμένα μυστικά, αποσυνδέει όλους τους χρήστες και αποσυνδέει τον λογαριασμό όλων από τον πάροχο Git. Ένας διαχειριστής πρέπει να συνδέσει ξανά κάθε χρήστη. Οι εγγραφές μέσω των κανόνων εγγραφής διακόπτονται μέχρι ένας διαχειριστής να τις ενεργοποιήσει ξανά. Οι κωδικοί πρόσβασης διατηρούνται. Συνέχεια;
+    data_key_title: Κλειδί δεδομένων
+    data_key_description: Το κλειδί δεδομένων κρυπτογραφεί τα μυστικά που αποθηκεύει η υπηρεσία. Η αλλαγή του μυστικού διαχειριστή διατηρεί το ίδιο κλειδί δεδομένων, επομένως, αν το μυστικό ενδέχεται να έχει διαρρεύσει, αλλάξτε το και, στη συνέχεια, ανανεώστε εδώ το κλειδί δεδομένων.
+    rotate_data_key: Ανανέωση κλειδιού δεδομένων
+    rotate_data_key_confirmation: Αυτό κρυπτογραφεί κάθε αποθηκευμένο μυστικό με νέο κλειδί δεδομένων και αποσυνδέει όλους, συμπεριλαμβανομένου εσάς. Οι συνδέσεις, οι λογαριασμοί παρόχων και οι κωδικοί πρόσβασης διατηρούνται. Συνέχεια;
+    data_key_rotated: Το κλειδί δεδομένων ανανεώθηκε και όλοι οι χρήστες αποσυνδέθηκαν. Οτιδήποτε μπορεί να έχει ήδη διαβαστεί παραμένει εκτεθειμένο, γι’ αυτό αντικαταστήστε επίσης τα αποθηκευμένα κλειδιά και tokens στον πάροχο Git και σε άλλες υπηρεσίες.
+    try_again: Δοκιμή ξανά
     result:
       ok: Το GitHub συνδέθηκε. Μπορείτε τώρα να συνδεθείτε.
       github_app_not_created: Η GitHub App δεν δημιουργήθηκε. Χρησιμοποιήστε το μυστικό διαχειριστή για να δοκιμάσετε ξανά.
@@ -544,6 +578,13 @@ additions:
       # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
       # Git host, e.g. GitLab
       rule_members_hidden: Κανείς δεν μπορεί να εγγραφεί με αυτόν τον κανόνα, επειδή το Sveltia CMS Additions δεν μπορεί να δει ποιοι ανήκουν σε αυτή την ομάδα στο {$service}.
+      # Shown in the sign-up rules while they’re paused, e.g. after Start Over. {$service} is the
+      # Git host, e.g. GitHub
+      rules_paused_notice: Οι εγγραφές μέσω αυτών των κανόνων έχουν διακοπεί. Αν χρησιμοποιήσατε την Έναρξη από την αρχή, αποσυνδέθηκε ο λογαριασμός {$service} όλων. Συνδέστε πρώτα ξανά τους λογαριασμούς των υπαρχόντων χρηστών και μετά ενεργοποιήστε πάλι τις εγγραφές. Διαφορετικά θα λάβουν νέους λογαριασμούς, ακόμη κι αν οι παλιοί ήταν απενεργοποιημένοι.
+      # Label of the switch that pauses or resumes sign-ups through the rules
+      rules_enabled: Να επιτρέπεται η εγγραφή με αυτούς τους κανόνες
+      resume_rules: Επανενεργοποίηση εγγραφών
+      rules_resumed: Οι εγγραφές ενεργοποιήθηκαν ξανά.
       save: Αποθήκευση ρυθμίσεων σύνδεσης
       saved: Οι ρυθμίσεις σύνδεσης αποθηκεύτηκαν.
     domains_tab: Domains
@@ -592,6 +633,8 @@ additions:
       oauth_on: Έχει ρυθμιστεί
       oauth_off: Δεν έχει ρυθμιστεί
       repository_tokens: Τα tokens που εκδίδει η υπηρεσία περιορίζονται σε αυτό το repository.
+      # Shown for a Forgejo instance where the limit of tokens couldn’t be checked
+      repository_tokens_unverified: Το Sveltia CMS Additions δεν μπόρεσε να επιβεβαιώσει ότι τα tokens που εκδίδει περιορίζονται σε αυτό το repository. Αντικαταστήστε τη σύνδεση παρακάτω για να ελέγξετε ξανά. Αν αυτό το μήνυμα εξακολουθεί να εμφανίζεται, αναβαθμίστε στο Forgejo 15 ή νεότερο και, μέχρι τότε, δώστε στους λογαριασμούς bot πρόσβαση μόνο σε αυτό το repository.
       # {$service} is the Git host, e.g. Gitea
       all_repositories: Το {$service} δεν μπορεί να περιορίσει ένα token σε ένα repository, επομένως δώστε στους λογαριασμούς bot πρόσβαση μόνο σε αυτό το repository.
       statuses:
@@ -639,6 +682,7 @@ additions:
     wrong_admin_secret: Το μυστικό διαχειριστή είναι λάθος.
     admin_secret_missing: Το μυστικό διαχειριστή δεν έχει οριστεί στις ρυθμίσεις της υπηρεσίας Sveltia CMS Additions.
     admin_secret_too_short: Το μυστικό διαχειριστή που έχει οριστεί στις ρυθμίσεις της υπηρεσίας Sveltia CMS Additions είναι πολύ σύντομο. Χρησιμοποιήστε τουλάχιστον 32 τυχαίους χαρακτήρες.
+    admin_secret_weak: Το μυστικό διαχειριστή που έχει οριστεί στις ρυθμίσεις της υπηρεσίας Sveltia CMS Additions δεν φαίνεται τυχαίο. Αντικαταστήστε το με την έξοδο της εντολής `openssl rand -base64 32`.
     wrong_previous_secret: Το προηγούμενο μυστικό διαχειριστή είναι λάθος.
     not_an_admin: Αυτός ο χρήστης δεν είναι διαχειριστής. Επιλέξτε άλλο όνομα χρήστη.
     invalid_username: Ένα όνομα χρήστη αποτελείται από 3 έως 30 πεζά γράμματα, ψηφία, τελείες, παύλες ή κάτω παύλες.
@@ -657,6 +701,8 @@ additions:
     invalid_credentials_input: 'Δεν ήταν δυνατή η αποθήκευση των διαπιστευτηρίων: {$detail}'
     user_disabled: Αυτός ο λογαριασμός είναι απενεργοποιημένος. Ζητήστε βοήθεια από τον διαχειριστή σας.
     too_many_attempts: Πάρα πολλές προσπάθειες. Παρακαλούμε δοκιμάστε ξανά αργότερα.
+    too_many_comments: Αυτή η καταχώριση ή αυτός ο ιστότοπος έχει πάρα πολλά σχόλια, επομένως δεν μπορούν να προστεθούν άλλα.
+    body_too_large: Το αίτημα ήταν πολύ μεγάλο.
     wrong_password: Ο τρέχων κωδικός πρόσβασης είναι λάθος.
     same_password: Επιλέξτε έναν νέο κωδικό πρόσβασης διαφορετικό από τον τρέχοντα.
     invalid_github_login: Αυτό δεν είναι έγκυρο όνομα χρήστη GitHub.
@@ -684,6 +730,7 @@ additions:
     rule_group_not_connected: Το Sveltia CMS Additions δεν μπορεί να δει ποιοι ανήκουν στην ομάδα ενός κανόνα εγγραφής στο {$provider}.
     provider_not_set_up: Το Sveltia CMS Additions δεν έχει συνδεθεί ακόμη με το {$provider}. Ζητήστε από τον διαχειριστή σας να ολοκληρώσει τη ρύθμιση.
     provider_sign_in_unavailable: Η σύνδεση με το {$provider} χρειάζεται μια εφαρμογή OAuth. Προσθέστε πρώτα μία στη σύνδεση, στην ενότητα Υπηρεσία Git.
+    provider_access_required: Ο λογαριασμός σας {$provider} δεν έχει πρόσβαση εγγραφής στο repository, επομένως δεν μπορείτε να προγραμματίσετε δημοσίευση.
     invalid_url: Δεν υπάρχει εγκατάσταση Gitea ή Forgejo σε αυτό το URL. Βεβαιωθείτε ότι ξεκινά με `https://`.
     invalid_repository: Το repository πρέπει να έχει τη μορφή `owner/name`.
     invalid_bot_credentials: Η υπηρεσία Git δεν αποδέχεται το όνομα χρήστη και τον κωδικό πρόσβασης ενός λογαριασμού bot. Ένας λογαριασμός bot δεν μπορεί να χρησιμοποιεί έλεγχο ταυτότητας δύο παραγόντων.
@@ -702,6 +749,7 @@ additions:
     project_not_found: Ένα token δεν μπορεί να δει το έργο. Ελέγξτε τη διαδρομή του και τον ρόλο του token σε αυτό.
     same_token: Ο συντάκτης και ο αναγνώστης χρειάζονται ένα token ο καθένας, από διαφορετικούς χρήστες.
     data_key_locked: Το Sveltia CMS Additions δεν μπορεί να χρησιμοποιηθεί μέχρι ένας διαχειριστής να ολοκληρώσει την αλλαγή του μυστικού διαχειριστή του.
+    data_key_changed: Το κλειδί δεδομένων ή τα αποθηκευμένα μυστικά άλλαξαν κατά τη διάρκεια αυτού του αιτήματος, επομένως δεν ολοκληρώθηκε. Παρακαλούμε δοκιμάστε ξανά.
     not_configured: Το Sveltia CMS Additions δεν έχει ρυθμιστεί σωστά. Ζητήστε βοήθεια από τον διαχειριστή σας.
     origin_not_allowed: Αυτός ο ιστότοπος δεν επιτρέπεται να χρησιμοποιεί το Sveltia CMS Additions. Ζητήστε από τον διαχειριστή σας να τον προσθέσει στα επιτρεπόμενα domains.
     provider_mismatch: Το Sveltia CMS Additions είναι συνδεδεμένο με διαφορετική υπηρεσία Git από αυτήν που χρησιμοποιεί αυτός ο ιστότοπος. Ζητήστε από τον διαχειριστή σας να ελέγξει τη διαμόρφωση.
@@ -724,6 +772,8 @@ additions:
     invalid_email_provider: Αυτός ο πάροχος email δεν υποστηρίζεται.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: Έγινε επαναφορά του κωδικού πρόσβασής σας. Συνδεθείτε με το όνομα χρήστη σας και τον προσωρινό κωδικό πρόσβασης που σας έδωσε ο διαχειριστής σας και, στη συνέχεια, επιλέξτε έναν νέο.
+    # Shown to whoever can’t sign in as the Git host rejects the site’s stored token
+    git_token_rejected: Το GitLab δεν αποδέχεται πλέον το token που χρησιμοποιεί αυτός ο ιστότοπος για να συνδεθεί σε αυτό. Ζητήστε από έναν διαχειριστή να συνδεθεί και να εισαγάγει νέα tokens.
     # {$url} is the URL of the service
     incompatible: Αυτή η έκδοση του Sveltia CMS δεν λειτουργεί με την υπηρεσία Sveltia CMS Additions στο {$url}.
     unreachable: Δεν ήταν δυνατή η σύνδεση με το Sveltia CMS Additions. Παρακαλούμε δοκιμάστε ξανά αργότερα.
@@ -826,10 +876,18 @@ install_as_app: Εγκατάσταση ως εφαρμογή
 contents: Περιεχόμενα
 assets: Πόροι
 editorial_workflow: Ροή εργασίας σύνταξης
+# Label and tooltip of the Editorial Workflow button in the page switcher when it has a badge with
+# the number of items in review. {$count} is that number
+editorial_workflow_in_review_count: Ροή εργασίας σύνταξης ({$count :integer} σε αξιολόγηση)
+# Same, but used when the workflow has no In Review stage, so the items in the Ready stage are
+# counted instead. {$count} is that number
+editorial_workflow_ready_count: 'Ροή εργασίας σύνταξης (έτοιμα: {$count :integer})'
 # Name of the Editorial Workflow page when all the content uses Preview Workflow, which has no
 # review stages, so the page only lists the drafts
 drafts: Προσχέδια
 cms_config: Ρυθμίσεις CMS
+# Administration section listing the singletons with the `admin` option
+site_settings: Ρυθμίσεις ιστοτόπου
 # Mobile menu page title (shown only on small screens)
 menu: Μενού
 # Mobile menu page section heading listing the custom pages registered by the site
@@ -897,7 +955,11 @@ publishing_changes_failed: Δεν ήταν δυνατή η δημοσίευση 
 
 # Notifications: button aria-labels and section headings
 show_notifications: Εμφάνιση ειδοποιήσεων
+# Same, but used when there are some. {$count} is the number of notifications
+show_notifications_count: Εμφάνιση ειδοποιήσεων ({$count :integer})
 notifications: Ειδοποιήσεις
+# Shown in the notifications menu when it’s empty
+no_notifications: Δεν έχετε ειδοποιήσεις.
 
 # Account menu: button aria-labels and section headings
 show_account_menu: Εμφάνιση μενού λογαριασμού
@@ -908,10 +970,26 @@ account: Λογαριασμός
 live_site: Ενεργός ιστότοπος
 git_repository: Git Repository
 settings: Ρυθμίσεις
+settings_load_failed: Δεν ήταν δυνατή η φόρτωση των ρυθμίσεων. Παρακαλούμε δοκιμάστε ξανά αργότερα.
 
 # Page for the people who look after the CMS, apart from the personal settings: user management
 # and the CMS configuration
 administration: Διαχείριση
+
+# Branch menu: button label and tooltip, and the states of its list
+switch_branch: Αλλαγή κλάδου
+# Branch menu: current branch fallback label and menu name
+branch_menu: Κλάδος
+loading_branches: Φόρτωση κλάδων…
+no_branches: Δεν βρέθηκαν κλάδοι.
+# Toast notification shown when the branch requested with the `branch` URL parameter isn’t available
+# {$branch} is the branch name
+branch_not_available: Ο κλάδος “{$branch}” δεν είναι διαθέσιμος, επομένως χρησιμοποιείται ο προεπιλεγμένος κλάδος.
+# Button on the sign-in error page that opens the CMS on the default branch when the branch requested with the `branch` URL parameter can’t be loaded
+back_to_default_branch: Επιστροφή στον προεπιλεγμένο κλάδο
+# Infobar shown on a small screen while the CMS works on a branch other than the configured one
+# {$branch} is the branch name
+other_branch_notice: Εργάζεστε στον κλάδο “{$branch}”.
 
 # Help menu: button aria-labels and section headings
 show_help_menu: Εμφάνιση μενού βοήθειας
@@ -981,6 +1059,7 @@ asset_location:
   repository: Ο ιστότοπος σας
   external: Εξωτερικές τοποθεσίες
   stock_photos: Φωτογραφίες αρχείου (Stock)
+  stock_videos: Βίντεο αρχείου (Stock)
   # Ways to create an image, such as a QR code
   new_image: Νέα εικόνα
 
@@ -1042,6 +1121,47 @@ file_not_found: Το αρχείο δεν βρέθηκε.
 # {$selected} is the selected item count and {$total} is the total item count
 x_of_x_selected: '{$selected} από {$total} επιλεγμένα'
 
+# Pagination of the entry list, shown below it
+# Accessible name of the pagination controls
+pagination: Σελιδοποίηση
+previous_page: Προηγούμενη σελίδα
+next_page: Επόμενη σελίδα
+# Accessible name of the menu to pick a page
+page: Σελίδα
+# {$page} is a page number, as listed in the menu
+page_x: Σελίδα {$page :integer}
+# Accessible name of the menu to pick the number of items on a page
+items_per_page: Στοιχεία ανά σελίδα
+# {$count} is the number of items on a page, as listed in the menu
+x_per_page: '{$count :integer} ανά σελίδα'
+# Position of the items on the current page, e.g. “26–50 of 340”. {$first} and {$last} are the
+# positions of the first and last items, and {$total} is the total number of items
+page_range: '{$first :integer}–{$last :integer} από {$total :integer}'
+# Announced to screen readers when the page changes. {$page} is the page number and {$count} is the
+# number of pages
+page_x_of_y: Σελίδα {$page :integer} από {$count :integer}
+# Banner shown above the entry list when every entry on the current page is selected, like Gmail’s.
+# {$count} is the number of entries on the page
+all_x_entries_on_page_selected: |
+  .input {$count :integer}
+  .match $count
+    one {{ Επιλέχθηκε {$count} καταχώριση σε αυτή τη σελίδα. }}
+    *   {{ Επιλέχθηκαν και οι {$count} καταχωρίσεις σε αυτή τη σελίδα. }}
+# Button in the banner that selects the entries on the other pages too. {$count} is the total number
+# of entries
+select_all_x_entries: |
+  .input {$count :integer}
+  .match $count
+    one {{ Επιλογή {$count} καταχώρισης }}
+    *   {{ Επιλογή και των {$count} καταχωρίσεων }}
+# Banner shown once every entry on every page is selected. {$count} is the total number of entries
+all_x_entries_selected: |
+  .input {$count :integer}
+  .match $count
+    one {{ Επιλέχθηκε {$count} καταχώριση. }}
+    *   {{ Επιλέχθηκαν και οι {$count} καταχωρίσεις. }}
+clear_selection: Εκκαθάριση επιλογής
+
 # View switcher: toggle between list and grid views
 switch_view: Αλλαγή προβολής
 table_view: Προβολή πίνακα
@@ -1099,6 +1219,18 @@ descending_number: '{$label}, από μεγάλύτερο σε μικρότερ�
 # Filter menu: button labels and options
 filter: Φίλτρο
 filtering_options: Επιλογές φιλτραρίσματος
+# Value filter in the Filter menu: its label followed by the number of picked values, e.g.
+# “Category (2)”. {$label} is the filter label and {$count} is the number of picked values
+filter_label_with_count: '{$label} ({$count :integer})'
+# Filter menu item opening a dialog to pick from a long list of values: the filter label, followed
+# by the number of picked values if any. {$label} is the filter label and {$count} is the number of
+# picked values
+filter_label_dialog: '{$label}…'
+filter_label_with_count_dialog: '{$label} ({$count :integer})…'
+# Accessible name of the search box in the dialog listing the values of a filter
+search_values: Αναζήτηση τιμών
+# Filter menu item that turns every filter off
+clear_filters: Εκκαθάριση φίλτρων
 
 # Group menu: button labels and options
 group: Ομαδοποίηση
@@ -1199,6 +1331,20 @@ back_to_parent_folder: Επιστροφή στον γονικό φάκελο
 
 # Search page: headings and aria-labels
 search_results: Αποτελέσματα αναζήτησης
+# Accessible name of the dropdown that limits a search to a collection or an asset folder
+search_in: Αναζήτηση σε
+# Dropdown option to search every collection
+all_contents: Όλο το περιεχόμενο
+# Heading of the search results outside the collection the search has started from
+other_collections: Άλλες συλλογές
+# Heading of the search results outside the asset folder the search has started from
+other_folders: Άλλοι φάκελοι
+# Buttons shown when nothing matches in the collection or folder being searched
+search_all_contents: Αναζήτηση σε όλο το περιεχόμενο
+search_all_assets: Αναζήτηση σε όλους τους πόρους
+# Added to the screen reader announcement when a search is limited
+# {$target} is the name of a collection or an asset folder
+searching_in_x: 'Αναζήτηση σε: {$target}.'
 # {$terms} is the current search query text
 search_results_for_x: Αποτελέσματα αναζήτησης για “{$terms}”
 
@@ -1387,6 +1533,15 @@ copy_options: Επιλογές αντιγραφής
 edit_asset: Επεξεργασία πόρου
 # {$name} is the selected asset name
 edit_x: Επεξεργασία {$name}
+# {$name} is the description of a stock video, which can be played in the Select Video dialog
+play_x: 'Αναπαραγωγή: {$name}'
+stop_x: 'Διακοπή: {$name}'
+
+# Shown when the Asset Library’s dialogs, e.g. to select or upload assets, can’t be loaded
+asset_tools_load_failed: Δεν ήταν δυνατή η φόρτωση των εργαλείων πόρων. Παρακαλούμε δοκιμάστε ξανά.
+
+# Shown when the image editor or a panel to create an image can’t be loaded
+image_tools_load_failed: Δεν ήταν δυνατή η φόρτωση των εργαλείων εικόνας. Παρακαλούμε δοκιμάστε ξανά.
 
 # Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
 # the Select Image dialog. The dialog title is the “edit_x” string above
@@ -1499,8 +1654,10 @@ replace_x: Αντικατάσταση {$name}
 # File/Image field: labels of the Replace and Remove buttons
 replace_file: Αντικατάσταση αρχείου
 replace_image: Αντικατάσταση εικόνας
+replace_video: Αντικατάσταση βίντεο
 remove_file: Κατάργηση αρχείου
 remove_image: Κατάργηση εικόνας
+remove_video: Κατάργηση βίντεο
 
 # File selection prompts: drop zones and file pickers
 # Browse prompt shown when drag-and-drop is unavailable on desktop and pointer devices
@@ -1828,6 +1985,47 @@ no_entries_created: Αυτή η συλλογή δεν έχει ακόμα κατ
 create_new_entry: Δημιουργία νέας καταχώρισης
 # “Entry” option label in the create button menu
 entry: Καταχώριση
+# Option in the create button menu to start an entry without a template
+blank_entry: Κενή καταχώριση
+
+# Entry templates: menu item in the editor’s overflow menu to save the open entry as a template
+save_as_template: Αποθήκευση ως πρότυπο…
+# Title of the dialog saving an entry as a template
+save_entry_as_template: Αποθήκευση ως πρότυπο
+# Accessible name of the text field for the name of a template
+template_name: Όνομα προτύπου
+# Description above the text field for the name of a template
+enter_template_name: Εισαγάγετε ένα όνομα για το πρότυπο.
+# Note shown when a template with the entered name exists
+template_replace_note: Υπάρχει ήδη πρότυπο με αυτό το όνομα. Θα αντικατασταθεί.
+# Note shown when some files or related entries of the entry can’t be part of the template
+template_assets_note: Δεν θα συμπεριληφθούν αρχεία που δεν έχουν αποθηκευτεί ή ανήκουν μόνο σε αυτή την καταχώριση, ούτε αναφορές σε καταχωρίσεις που δεν έχουν αποθηκευτεί.
+# Toast shown after an entry has been saved as a template
+template_saved: Το πρότυπο αποθηκεύτηκε.
+# Error shown when a template couldn’t be saved
+saving_template_failed: Δεν ήταν δυνατή η αποθήκευση του προτύπου. Παρακαλούμε δοκιμάστε ξανά.
+# Option in the create button menu to rename or delete templates
+manage_templates: Διαχείριση προτύπων…
+# Title of the dialog listing templates, and the accessible name of the list
+manage_templates_title: Διαχείριση προτύπων
+# Text shown in the dialog listing templates when there are none
+no_templates: Δεν υπάρχουν πρότυπα.
+# Validation errors for the name of a template
+template_name_error:
+  empty: Εισαγάγετε ένα όνομα.
+  duplicate: Άλλο πρότυπο έχει ήδη αυτό το όνομα.
+# Error shown when a template couldn’t be renamed
+renaming_template_failed: Δεν ήταν δυνατή η μετονομασία του προτύπου. Παρακαλούμε δοκιμάστε ξανά.
+# Title of the dialog confirming the deletion of a template
+delete_template: Διαγραφή προτύπου
+# Accessible name of the button deleting a template; {$name} is the template name
+delete_template_x: Διαγραφή {$name}
+# {$name} is the template name
+confirm_deleting_template: Είστε βέβαιοι ότι θέλετε να διαγράψετε το πρότυπο “{$name}”;
+# Added to `confirm_deleting_template` for the collection’s default template
+confirm_deleting_default_template: Είναι το προεπιλεγμένο πρότυπο, επομένως οι νέες καταχωρίσεις θα ξεκινούν κενές.
+# Error shown when a template couldn’t be deleted
+deleting_template_failed: Δεν ήταν δυνατή η διαγραφή του προτύπου. Παρακαλούμε δοκιμάστε ξανά.
 
 # Special entry types
 # Fallback label for collection index files when no custom label is configured
@@ -1886,6 +2084,47 @@ assets_saved_and_published: |
   .match $count
     one {{ Ο πόρος αποθηκεύτηκε και δημοσιεύτηκε. }}
     *   {{ {$count} πόροι αποθηκεύτηκαν και δημοσιεύτηκαν. }}
+assets_submitted_for_review: |
+  .input {$count :integer}
+  .match $count
+    one {{ Ο πόρος υποβλήθηκε για αξιολόγηση. }}
+    *   {{ {$count} πόροι υποβλήθηκαν για αξιολόγηση. }}
+assets_replacement_needs_direct_changes: Αυτή η αντικατάσταση αλλάζει και καταχωρίσεις, οι οποίες δεν μπορούν ακόμη να αξιολογηθούν από τη βιβλιοθήκη πόρων. Ορίστε το `direct_asset_changes` για να αντικαταστήσετε τον πόρο.
+assets_replacement_spans_reviews: Τα αρχεία δεν μπορούν να αντικατασταθούν μαζί, επειδή αναμένουν αξιολόγηση σε διαφορετικά pull requests. Δημοσιεύστε τα ή απορρίψτε τα πρώτα.
+asset_awaiting_review: Αναμονή αξιολόγησης
+asset_awaiting_review_note: Αυτό το αρχείο έχει αποθηκευτεί προς αξιολόγηση και δεν βρίσκεται στον ιστότοπό σας μέχρι να δημοσιευτεί.
+assets_publish_failed: Δεν ήταν δυνατή η δημοσίευση του αρχείου. Παρακαλούμε δοκιμάστε ξανά.
+assets_discard_failed: Δεν ήταν δυνατή η απόρριψη του αρχείου. Παρακαλούμε δοκιμάστε ξανά.
+assets_publish_refused_changed: Τα αρχεία άλλαξαν αφού τα ανοίξατε. Επαναφορτώστε τη σελίδα για να ελέγξετε την πιο πρόσφατη έκδοση πριν από τη δημοσίευση.
+assets_publish_refused_other: Αυτά τα αρχεία δεν μπορούν να δημοσιευτούν εδώ, επειδή συνοδεύονται από άλλες αλλαγές που το CMS δεν μπορεί να σας εμφανίσει. Ζητήστε από έναν προγραμματιστή να τα ελέγξει.
+asset_request_title: |
+  .input {$count :integer}
+  .match $count
+    one {{ Τροποποιημένο αρχείο }}
+    *   {{ {$count} τροποποιημένα αρχεία }}
+asset_discard_confirm_title: Απόρριψη αλλαγών
+asset_discard_confirm_uploads: Τα μεταφορτωμένα αρχεία θα διαγραφούν. Αυτή η ενέργεια δεν μπορεί να αναιρεθεί.
+asset_discard_confirm_other: Οι εκκρεμείς αλλαγές θα απορριφθούν. Τα αρχεία παραμένουν ως έχουν.
+asset_publish_confirm_title: Δημοσίευση αλλαγών
+asset_publish_confirm_upload: Τα μεταφορτωμένα αρχεία θα δημοσιευτούν στον ιστότοπό σας.
+asset_publish_confirm_delete: Τα διαγραμμένα αρχεία θα αφαιρεθούν από τον ιστότοπό σας.
+asset_publish_confirm_metadata: Οι αλλαγές στα μεταδεδομένα θα δημοσιευτούν.
+assets_pending_change: Το αρχείο έχει αλλαγές που αναμένουν αξιολόγηση. Δημοσιεύστε τις ή απορρίψτε τις πρώτα.
+asset_request_not_allowed: Αυτή η ενέργεια δεν μπορεί να γίνει τώρα στο pull request. Ενδέχεται να έχει αλλάξει το στάδιό του ή τα δικαιώματά σας.
+asset_request_move_next: Μετακίνηση στο στάδιο “{$stage}”
+asset_request_working: Ενημέρωση αρχείων…
+asset_request_published: Τα αρχεία δημοσιεύτηκαν.
+asset_request_discarded: Τα αρχεία απορρίφθηκαν.
+asset_awaiting_stage_note: Μετακινήστε το στο στάδιο “{$stage}” στη σελίδα Ροή εργασίας σύνταξης πριν από τη δημοσίευση.
+asset_awaiting_review_delete_note: Η διαγραφή αυτού του αρχείου έχει αποθηκευτεί προς αξιολόγηση. Το αρχείο παραμένει στον ιστότοπό σας μέχρι να δημοσιευτεί η διαγραφή.
+asset_awaiting_review_metadata_note: Οι αλλαγές στα μεταδεδομένα αυτού του αρχείου έχουν αποθηκευτεί προς αξιολόγηση και δεν βρίσκονται στον ιστότοπό σας μέχρι να δημοσιευτούν.
+asset_request_file_deleted: '{$path} (διαγράφηκε)'
+asset_request_file_metadata: Μεταδεδομένα του {$path}
+asset_request_metadata_unavailable: Τα περιεχόμενα δεν είναι διαθέσιμα. Ελέγξτε το pull request στην υπηρεσία Git.
+# Warning in the dialog confirming that files are published, listing the ones that may be unsafe
+publish_active_files: 'Αυτά τα αρχεία δεν είναι συνηθισμένα πολυμέσα ή έγγραφα και ενδέχεται να εκτελούν σενάρια στον ιστότοπό σας ή να αλλάζουν τον τρόπο δημιουργίας του. Δημοσιεύστε τα μόνο αν τα εμπιστεύεστε:'
+assets_deletion_needs_direct_changes: Η διαγραφή αυτού του πόρου αλλάζει και καταχωρίσεις, οι οποίες δεν μπορούν ακόμη να αξιολογηθούν από τη βιβλιοθήκη πόρων. Ορίστε το `direct_asset_changes` για να διαγράψετε τον πόρο.
+assets_deletion_now_used: Καταχωρίσεις χρησιμοποιούν πλέον τα αρχεία προς διαγραφή, επομένως η διαγραφή δεν μπορεί να δημοσιευτεί. Ενημερώστε τις καταχωρίσεις ή απορρίψτε τη διαγραφή.
 asset_urls_copied: |
   .input {$count :integer}
   .match $count
@@ -2010,6 +2249,34 @@ editor_options: Επιλογές επεξεργαστή
 # Preview controls
 show_second_pane: Εμφάνιση δεύτερου παραθύρου
 show_preview: Εμφάνιση προεπισκόπησης
+preview_file: Προεπισκόπηση του {$name}
+# Responsive design mode of the preview pane, which shows the preview at the size of a device.
+# Label of the button that turns the mode on and off
+responsive_design_mode: Λειτουργία προσαρμοστικού σχεδιασμού
+# Accessible label of the bar of controls above the preview
+preview_size_controls: Στοιχεία ελέγχου μεγέθους προεπισκόπησης
+# Accessible label of the menu of viewport sizes
+preview_size: Μέγεθος προεπισκόπησης
+# Names of the built-in viewport sizes
+preview_size_mobile: Κινητό
+preview_size_tablet: Tablet
+preview_size_desktop: Υπολογιστής
+# Choice shown in the size menu when the size isn’t one of those listed
+preview_size_custom: Προσαρμοσμένο
+# Accessible labels of the number inputs for the viewport size in pixels
+preview_width: Πλάτος παραθύρου προβολής
+preview_height: Ύψος παραθύρου προβολής
+# Placeholder of the height input when the preview fills the pane’s height
+preview_height_auto: Αυτόματο
+# Button that swaps the width and height of the viewport
+rotate_preview: Περιστροφή
+# Accessible label of the zoom menu
+preview_zoom: Ζουμ
+# Zoom option that scales the preview down to fit the pane
+preview_zoom_fit: Προσαρμογή
+# Accessible labels of the handles dragged to resize the preview
+resize_preview_width: Αλλαγή πλάτους προεπισκόπησης
+resize_preview_height: Αλλαγή ύψους προεπισκόπησης
 
 # Editor settings
 sync_scrolling: Συγχρονισμένη κύλιση
@@ -2024,6 +2291,9 @@ locale_content_error_short: (σφάλμα)
 field_groups: Ομάδες πεδίων
 # Short status indicator appended to field group names
 field_group_error_short: (σφάλμα)
+
+# Accessible name of the tabs for the files an entry is made of, shown in the editor
+entry_files: Αρχεία καταχώρισης
 
 # Pane labels
 edit: Επεξεργασία
@@ -2042,6 +2312,18 @@ preview_content: Προεπισκόπηση περιεχομένου
 
 # Preview iframe labels
 content_preview: Προεπισκόπηση περιεχομένου
+
+# Live preview in the preview pane
+live_preview:
+  connecting: Σύνδεση με τη ζωντανή προεπισκόπηση…
+  unavailable: Η ζωντανή προεπισκόπηση δεν είναι διαθέσιμη, επομένως εμφανίζεται η ενσωματωμένη προεπισκόπηση.
+  unavailable_same_origin: Η ζωντανή προεπισκόπηση δεν είναι διαθέσιμη, επομένως εμφανίζεται η ενσωματωμένη προεπισκόπηση. Μια σελίδα στην ίδια προέλευση με το CMS δεν έχει χώρο αποθήκευσης και τα σενάρια και οι γραμματοσειρές της πρέπει να εξυπηρετούνται με κεφαλίδες CORS. Δείτε την κονσόλα του φυλλομετρητή.
+  unavailable_redirected: Η σελίδα προεπισκόπησης ανακατευθύνθηκε στην προέλευση του CMS, επομένως εμφανίζεται η ενσωματωμένη προεπισκόπηση. Ελέγξτε την επιλογή `site_url`.
+  out_of_date: Η προεπισκόπηση δεν είναι ενημερωμένη.
+  invalid_entry: Η καταχώριση έχει μη έγκυρες τιμές, επομένως η σελίδα δεν μπορεί να αποδοθεί.
+  not_found: Ο ιστότοπος δεν έχει σελίδα για αυτή την καταχώριση.
+  render_failed: Δεν ήταν δυνατή η απόδοση της σελίδας.
+  no_url: Η διεύθυνση της σελίδας δεν μπορεί να υπολογιστεί ακόμη. Συμπληρώστε τα πεδία που χρησιμοποιεί.
 
 # Locale content options
 # {$locale} is the localized language name for the content options menu, e.g., English
@@ -2106,12 +2388,43 @@ deploy_preview:
   # control is disabled meanwhile, because the live site holds the published version, or nothing at
   # all when the entry is new
   awaiting: Έλεγχος για προεπισκόπηση
+  # Button label while the provider is building a preview of the changes in a change set. The
+  # button is disabled meanwhile
+  building_label: Δημιουργία προεπισκόπησης…
+  # Shown below the button to check again, when the provider reports no preview of the changes in a
+  # change set
+  not_found: Δεν βρέθηκε ακόμη προεπισκόπηση για αυτές τις αλλαγές.
   # Short forms of the states above, used on the compact badge shown on an Editorial Workflow card,
   # where the full sentences don’t fit. A lookup in flight gets no badge, because it’s over in
   # moments
   short:
     building: Δημιουργία…
     failed: Η δημιουργία απέτυχε
+
+# Indicator in the global toolbar that tells editors whether the change they saved is live on the
+# site. The state comes from the CI/CD provider connected to the Git backend. Keep the wording free
+# of CI jargon, as editors are often non-technical.
+site_status:
+  # Name of the popup opened from the indicator, read by screen readers
+  label: Κατάσταση ιστοτόπου
+  # Button label in the toolbar while the site is being updated with the saved change
+  building: Δημιουργία…
+  # Button label once the saved change is live, shown for a few seconds
+  updated: Ο ιστότοπος ενημερώθηκε
+  # Button label when the site couldn’t be updated with the saved change
+  failed: Η δημιουργία απέτυχε
+  # Explanation in the popup while the site is being updated. The changes may be someone else’s, as
+  # the indicator also appears when a build is already running at sign-in
+  building_description: Ο ιστότοπος ενημερώνεται με τις τελευταίες αλλαγές. Αυτό μπορεί να διαρκέσει μερικά λεπτά.
+  # Explanation in the popup once the change is live
+  updated_description: Οι τελευταίες αλλαγές είναι πλέον διαθέσιμες στον ιστότοπο.
+  # Explanation in the popup when the site couldn’t be updated. The failure may lie in the site’s own
+  # code rather than the change, so the editor is told not to assume it’s theirs, and who to ask
+  failed_description: Οι τελευταίες αλλαγές αποθηκεύτηκαν, αλλά δεν είναι ακόμη διαθέσιμες, επειδή δεν ήταν δυνατή η ενημέρωση του ιστοτόπου. Αυτό δεν οφείλεται απαραίτητα στις αλλαγές σας. Αν το πρόβλημα παραμένει, επικοινωνήστε με τον διαχειριστή του ιστοτόπου σας.
+  # Button in the popup to ask the CI/CD provider again after a failure
+  check_again: Επανέλεγχος
+  # Button in the popup to hide the indicator after a failure
+  dismiss: Απόκρυψη
 
 # Content copying from other locales
 copy_from: Αντιγραφή από…
@@ -2138,6 +2451,11 @@ revert_changes: Αναίρεση αλλαγών
 revert_all_changes: Αναίρεση όλων των αλλαγών
 restore_default: Επαναφορά προεπιλογών
 clear_all: Εκκαθάριση όλων
+unset: Αφαίρεση τιμής
+set_value: Ορισμός τιμής
+not_set: Δεν έχει οριστεί
+# Button showing a menu of the optional fields that can be added to an entry, object or list item
+add_field: Προσθήκη πεδίου
 confirm_reverting_changes: Είστε βέβαιοι ότι θέλετε να αναιρέσετε όλες τις αλλαγές που έγιναν σε αυτή την καταχώριση;
 # {$locale} is a locale name, e.g. French
 confirm_reverting_changes_x_locale: Είστε βέβαιοι ότι θέλετε να αναιρέσετε όλες τις αλλαγές που έγιναν στο περιεχόμενο στα {$locale};
@@ -2301,6 +2619,10 @@ entry_sidebar:
     generated_on_save: Το slug δημιουργείται από το περιεχόμενο της καταχώρισης κατά την αποθήκευσή της. Τυχόν ημερομηνία και ώρα σε αυτό θα είναι εκείνες της αποθήκευσης.
     unavailable: Αυτή η καταχώριση δεν έχει slug.
 
+  # Review panel: shows the reviews and comments on an unpublished entry
+  review:
+    title: Αξιολόγηση
+
   # History panel: shows entry commit history
   history:
     title: Ιστορικό
@@ -2322,6 +2644,10 @@ entry_sidebar:
     # Summary of the unsaved changes, shown as the newest revision
     unsaved: Μη αποθηκευμένες αλλαγές
     unsaved_description: Οι τροποποιήσεις σας που δεν έχουν αποθηκευτεί ακόμη
+    # Summary of the saved draft of an entry that hasn’t been published, shown as the newest revision
+    unpublished_changes: Μη δημοσιευμένες αλλαγές
+    # Label of a revision saved to a draft that hasn’t been published yet
+    unpublished: Μη δημοσιευμένη
     restore: Επαναφορά αυτής της αναθεώρησης
     restore_from: Επαναφορά της αναθεώρησης “Από”
     show_unchanged: Εμφάνιση αμετάβλητων πεδίων
@@ -2532,6 +2858,9 @@ dimensions: Διαστάσεις
 duration: Διάρκεια
 # Short heading for a list of entries using the selected asset
 used_in: Χρησιμοποιείται σε
+# An entry template using the selected asset, shown in the “Used in” list. {$collection} is the
+# collection name and {$template} is the template name
+used_in_entry_template: '{$collection} › {$template} (πρότυπο)'
 created_date: Ημερομηνία δημιουργίας
 location: Τοποθεσία
 
@@ -2714,11 +3043,13 @@ assets_dialog:
   title:
     file: Επιλογή αρχείου
     image: Επιλογή εικόνας
+    video: Επιλογή βίντεο
     folder: Επιλογή φακέλου
 
   # Search input labels
   search_for_file: Αναζήτηση αρχείων
   search_for_image: Αναζήτηση εικόνων
+  search_for_video: Αναζήτηση βίντεο
 
   # Locations panel aria-label
   locations: Τοποθεσίες
@@ -2751,15 +3082,52 @@ assets_dialog:
     invalid_key: Το κλειδί API σας δεν είναι έγκυρο ή έχει λήξει. Παρακαλούμε ελέγξτε το και δοκιμάστε ξανά.
     search_fetch_failed: Παρουσιάστηκε σφάλμα κατά την αναζήτηση πόρων. Παρακαλούμε δοκιμάστε αργότερα.
     image_fetch_failed: Παρουσιάστηκε σφάλμα κατά τη λήψη του επιλεγμένου πόρου. Παρακαλούμε δοκιμάστε αργότερα.
+    video_fetch_failed: Παρουσιάστηκε σφάλμα κατά τη λήψη του επιλεγμένου βίντεο. Παρακαλούμε δοκιμάστε ξανά αργότερα.
+    video_too_large: Καμία έκδοση αυτού του βίντεο δεν χωρά στο όριο μεγέθους αρχείου των {$size}.
+    video_play_failed: Δεν ήταν δυνατή η αναπαραγωγή του βίντεο. Μπορείτε ακόμη να το επιλέξετε.
+
+  # YouTube panel of a Video field. Don’t localize “YouTube”
+  youtube:
+    enter_link: 'Επικολλήστε έναν σύνδεσμο YouTube ή ένα ID βίντεο:'
+    # Status of the pasted value
+    checking: Έλεγχος βίντεο…
+    invalid: Αυτό δεν είναι σύνδεσμος ή ID βίντεο του YouTube.
+    ready: Το βίντεο επιλέχθηκε.
+    unverified: Δεν ήταν δυνατός ο έλεγχος του βίντεο, πιθανώς λόγω προβλήματος δικτύου. Μπορείτε ακόμη να το εισαγάγετε.
+    unavailable: Αυτό το βίντεο δεν υπάρχει, είναι ιδιωτικό ή δεν μπορεί να ενσωματωθεί.
+    # YouTube search, with the user’s own YouTube Data API key
+    search_heading: Αναζήτηση στο YouTube
+    search_query: Όροι αναζήτησης
+    search: Αναζήτηση
+    no_api_key: Εισαγάγετε το κλειδί YouTube Data API σας για να αναζητήσετε βίντεο.
+    get_api_key: Λήψη κλειδιού API
+    results: Αποτελέσματα από το YouTube
+    no_results: Δεν βρέθηκαν βίντεο.
+    load_more: Φόρτωση περισσότερων
+    terms: Όροι Παροχής Υπηρεσιών του YouTube
+    privacy: Πολιτική Απορρήτου της Google
+    error_invalid_key: Το YouTube απέρριψε το κλειδί API. Ελέγξτε ότι είναι σωστό και ότι οι περιορισμοί του επιτρέπουν αυτόν τον ιστότοπο.
+    error_quota: Η ημερήσια ποσόστωση αναζητήσεων του κλειδιού API έχει εξαντληθεί. Δοκιμάστε ξανά αύριο ή επικολλήστε αντ’ αυτού έναν σύνδεσμο.
+    error_not_enabled: Το YouTube Data API δεν είναι ενεργοποιημένο για το έργο του κλειδιού API.
+    error_network: Δεν ήταν δυνατή η σύνδεση με το YouTube. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά.
+    error_failed: Η αναζήτηση απέτυχε. Δοκιμάστε ξανά αργότερα.
 
   # Stock photo panels
   available_images: Διαθέσιμες εικόνες
+  available_videos: Διαθέσιμα βίντεο
   available_files: Διαθέσιμα αρχεία
+
+  # Stock videos
+  downloading_video: Λήψη του βίντεο…
+  video: Βίντεο
+  # {$duration} is the length of a video, like 0:24
+  video_duration: Βίντεο, {$duration}
 
   # URL entry option
   enter_url: Εισαγωγή URL
   enter_file_url: 'Εισαγάγετε το URL του αρχείου:'
   enter_image_url: 'Εισαγάγετε το URL της εικόνας:'
+  enter_video_url: 'Εισαγάγετε το URL του βίντεο:'
   # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
   retrieve_url: Ανάκτηση αν είναι δυνατόν
   retrieving_url: Ανάκτηση…
@@ -2767,6 +3135,7 @@ assets_dialog:
     network: Δεν ήταν δυνατή η ανάκτηση του αρχείου, πιθανότατα επειδή ο διακομιστής του δεν το επιτρέπει. Μπορείτε ακόμη να εισαγάγετε το URL ως έχει ή να κατεβάσετε το αρχείο και να το μεταφορτώσετε.
     http: Ο διακομιστής επέστρεψε σφάλμα. Ελέγξτε το URL και δοκιμάστε ξανά ή εισαγάγετε το URL ως έχει.
     image_type: Το URL δεν οδηγεί σε εικόνα.
+    video_type: Το URL δεν οδηγεί σε βίντεο.
     file_type: Το URL οδηγεί σε ιστοσελίδα, όχι σε αρχείο.
     size: Το αρχείο υπερβαίνει το όριο μεγέθους.
     timeout: Ο διακομιστής άργησε πολύ να αποκριθεί. Παρακαλούμε δοκιμάστε ξανά αργότερα ή εισαγάγετε το URL ως έχει.
@@ -2786,6 +3155,7 @@ assets_dialog:
   # Photo credit dialog (stock photos)
   photo_credit:
     title: Αναφορά Δημιουργού
+    video_title: Αναφορά δημιουργού βίντεο
     description: 'Χρησιμοποιήστε την ακόλουθη αναφορά αν είναι δυνατόν:'
     # {$field} is the label of the Markdown field the credit is added to
     insert_to_field: Εισαγωγή στο {$field}
@@ -2833,6 +3203,13 @@ editor_components:
   title: Τίτλος
   link: Σύνδεσμος
   caption: Λεζάντα
+  # Divider marking where the excerpt of an entry ends, written as `<!--more-->`
+  more: Ετικέτα «Περισσότερα»
+
+# DateTime field: labels of the properties saved with the `fields` option
+date_time_properties:
+  datetime: Ημερομηνία και ώρα
+  timezone: Ζώνη ώρας
 
 # Image field: labels of the properties saved along with the image
 image_properties:
@@ -2844,6 +3221,8 @@ image_properties:
   credit: Αναφορά δημιουργού
   width: Πλάτος
   height: Ύψος
+  # Length of a video in whole seconds
+  duration: Διάρκεια (δευτερόλεπτα)
   # Focal point of an image: the part kept in view when the image is cropped
   focus: Σημείο εστίασης
   # When the photo was taken
@@ -2977,9 +3356,10 @@ config:
 
   # Error location prefixes
   error_locator:
-    # {$collection}, {$file}, {$component}, and {$field} are the offending config item names
+    # {$collection}, {$file}, {$folder}, {$component}, and {$field} are the offending config item names
     collection: Συλλογή {$collection}
     file: Αρχείο {$file}
+    folder: Φάκελος {$folder}
     component: '{$component} component'
     # Don’t localize `{$field}`
     field: Πεδίο `{$field}`
@@ -3047,6 +3427,8 @@ config:
     invalid_sanitize_replacement: Η επιλογή `sanitize_replacement` έχει οριστεί σε `{$replacement}`, αλλά περιέχει χαρακτήρα που δεν μπορεί να χρησιμοποιηθεί σε slug, επομένως δεν μπορεί να αντικαταστήσει έναν τέτοιο χαρακτήρα.
     # {$option} is the option name (`site_url` or `display_url`) and {$url} is the configured value
     invalid_url_option: Η επιλογή `{$option}` έχει οριστεί σε `{$url}`, αλλά πρέπει να είναι απόλυτο URL που ξεκινά με `https://` ή `http://`.
+    # Don’t localize `per_page` and `pagination`
+    invalid_pagination_per_page: Η επιλογή `per_page` του `pagination` πρέπει να είναι θετικός ακέραιος, όπως `50`.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: Η επιλογή `stages` του `publish_mode` πρέπει να ξεκινά με `draft` και να παραθέτει τα στάδια με τη σειρά `draft`, `pending_review`, `pending_publish`, χωρίς επαναλήψεις.
     # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
@@ -3107,8 +3489,14 @@ config:
     option_field_not_found: Η επιλογή `{$option}` αναφέρεται στο `{$name}`, αλλά δεν έχει οριστεί τέτοιο πεδίο.
     # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
     fieldset_not_found: Το σύνολο πεδίων “{$name}” συμπεριλαμβάνεται, αλλά δεν έχει οριστεί στην επιλογή `fieldsets`.
-    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
-    circular_fieldset: 'Ένα σύνολο πεδίων δεν μπορεί να συμπεριλαμβάνει τον εαυτό του, άμεσα ή μέσω άλλου: {$path}.'
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`; Don’t localize `max_depth`
+    circular_fieldset: 'Ένα σύνολο πεδίων συμπεριλαμβάνει τον εαυτό του: {$path}. Για να το επαναλάβετε μέχρι ένα ορισμένο βάθος, προσθέστε την επιλογή `max_depth` στη συμπερίληψη που κλείνει τον κύκλο.'
+    # {$name} is the fieldset name and {$path} is the names of the fieldsets including each other, e.g. `card → card`
+    fieldset_in_own_list: 'Το σύνολο πεδίων “{$name}” συμπεριλαμβάνει τον εαυτό του στην ίδια λίστα πεδίων: {$path}. Μπορεί να επαναληφθεί μόνο μέσα σε πεδίο List ή Object.'
+    # {$name} is the fieldset name, and {$min} and {$max} are numbers; Don’t localize `max_depth`
+    invalid_fieldset_max_depth: Η επιλογή `max_depth` της συμπερίληψης “{$name}” πρέπει να είναι ακέραιος από {$min} έως {$max}.
+    # {$name} is the fieldset name and {$max} is a formatted number; Don’t localize `max_depth`
+    fieldset_too_large: Η διαμόρφωση έχει περισσότερα από {$max} πεδία μόλις επαναληφθεί το σύνολο πεδίων “{$name}”. Μειώστε την επιλογή `max_depth` ή συμπεριλάβετε το σύνολο πεδίων σε λιγότερα σημεία.
     # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
     fieldset_invalid_type: Το σύνολο πεδίων “{$fieldset}” δεν μπορεί να συμπεριληφθεί στην επιλογή `types`, επειδή το πεδίο του `{$name}` δεν είναι πεδίο Object με την επιλογή `fields`.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
@@ -3119,6 +3507,8 @@ config:
     invalid_regex: Η επιλογή `{$option}` περιέχει μη έγκυρη κανονική έκφραση `{$pattern}`, η οποία αγνοείται.
     # {$name} is the group name from the configuration; Don’t localize `reorder`, `group` and `view_groups`
     invalid_reorder_group: Η επιλογή `reorder` αναφέρεται σε μια ομάδα προβολής με όνομα `{$name}`, αλλά δεν έχει οριστεί τέτοια ομάδα στην επιλογή `view_groups`.
+    # {$path} is the folder path from the configuration; Don’t localize `nested.folders`
+    duplicate_nested_folder_path: Η επιλογή `nested.folders` αναφέρει τον φάκελο `{$path}` περισσότερες από μία φορές.
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit` and `fields`
     invalid_bulk_edit_field: Η λίστα `fields` της επιλογής `bulk_edit` αναφέρεται σε πεδίο με όνομα `{$name}`, αλλά δεν έχει οριστεί τέτοιο πεδίο ανώτερου επιπέδου στη συλλογή.
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit`, `fields` and `multiple`
@@ -3133,6 +3523,8 @@ config:
     invalid_view_group_field: Η επιλογή `view_groups` αναφέρεται σε ένα πεδίο με όνομα `{$name}`, αλλά δεν έχει οριστεί τέτοιο πεδίο στη συλλογή.
     # {$name} is the field name from the configuration; Don’t localize `view_filters`
     invalid_view_filter_field: Η επιλογή `view_filters` αναφέρεται σε ένα πεδίο με όνομα `{$name}`, αλλά δεν έχει οριστεί τέτοιο πεδίο στη συλλογή.
+    # {$name} is the field name from the configuration; Don’t localize `view_filters`, `pattern`, `Boolean`, `Relation`, `Select`, `String` and `List`
+    unsupported_view_filter_field: Η επιλογή `view_filters` δεν μπορεί να προσφέρει τις τιμές του `{$name}` για φιλτράρισμα. Χωρίς `pattern` ή επιλογή σύγκρισης, υποστηρίζονται μόνο πεδία Boolean, Relation, Select, String ή List χωρίς υποπεδία.
     # {$count} is the 1-based view group index in the configuration array; Don’t localize `name`
     missing_view_group_name: Η ομάδα προβολής {$count} πρέπει να έχει την επιλογή `name` ορισμένη ως μη κενό string.
     # {$name} is the invalid or duplicate view group name
@@ -3140,6 +3532,8 @@ config:
     duplicate_view_group_name: Τα ονόματα των ομάδων προβολής πρέπει να είναι μοναδικά, αλλά το `{$name}` χρησιμοποιείται περισσότερες από μία φορές.
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: Το φίλτρο προβολής {$count} πρέπει να έχει την επιλογή `name` ορισμένη ως μη κενό string.
+    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `label` and `pattern`
+    missing_view_filter_label: Το φίλτρο προβολής {$count} πρέπει να έχει την επιλογή `label` όταν έχει `pattern` ή επιλογή σύγκρισης.
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: Το όνομα φίλτρου προβολής `{$name}` δεν είναι έγκυρο. Δεν πρέπει να περιέχει ειδικούς χαρακτήρες.
     duplicate_view_filter_name: Τα ονόματα των φίλτρων προβολής πρέπει να είναι μοναδικά, αλλά το `{$name}` χρησιμοποιείται περισσότερες από μία φορές.
@@ -3147,11 +3541,18 @@ config:
     invalid_view_group_default: Η επιλογή `default` του `view_groups` έχει οριστεί σε `{$name}`, αλλά καμία ομάδα προβολής δεν έχει αυτό το όνομα.
     # {$name} is the default view filter name from the configuration; Don’t localize `default` and `view_filters`
     invalid_view_filter_default: Η επιλογή `default` του `view_filters` έχει οριστεί σε `{$name}`, αλλά κανένα φίλτρο προβολής δεν έχει αυτό το όνομα.
+    # {$name} is the default view filter name from the configuration; Don’t localize `default`, `view_filters` and `pattern`
+    unsupported_view_filter_default: Η επιλογή `default` του `view_filters` έχει οριστεί σε `{$name}`, αλλά ένα φίλτρο προβολής χωρίς `pattern` ή επιλογή σύγκρισης δεν έχει τιμή να εφαρμόσει από προεπιλογή.
     # {$count} is the 1-based collection index in the configuration array; Don’t localize `name`
     missing_collection_name: Η συλλογή {$count} πρέπει να έχει την επιλογή `name` ορισμένη ως μη κενό string.
     # {$name} is the invalid or duplicate collection name
     invalid_collection_name: Το όνομα της συλλογής `{$name}` είναι άκυρο. Δεν πρέπει να περιέχει ειδικούς χαρακτήρες.
     duplicate_collection_name: Τα ονόματα των συλλογών πρέπει να είναι μοναδικά, αλλά το `{$name}` χρησιμοποιείται περισσότερες από μία φορές.
+    # {$count} is the 1-based collection group index; Don’t localize `name`
+    missing_collection_group_name: Η ομάδα συλλογών {$count} πρέπει να έχει την επιλογή `name` ορισμένη ως μη κενή συμβολοσειρά.
+    # {$name} is the invalid or duplicate collection group name
+    invalid_collection_group_name: Το όνομα ομάδας συλλογών `{$name}` δεν είναι έγκυρο. Δεν πρέπει να περιέχει ειδικούς χαρακτήρες.
+    duplicate_collection_group_name: Τα ονόματα των ομάδων συλλογών πρέπει να είναι μοναδικά, αλλά το `{$name}` χρησιμοποιείται περισσότερες από μία φορές.
     # {$count} is the 1-based file index inside a file collection; Don’t localize `name`
     missing_collection_file_name: Το αρχείο συλλογής {$count} πρέπει να έχει την επιλογή `name` ορισμένη ως μη κενό string.
     # {$name} is the invalid or duplicate collection file name
@@ -3161,6 +3562,30 @@ config:
     collection_no_fields: Η συλλογή πρέπει να έχει την επιλογή `fields` ή `field_groups` ορισμένη με τουλάχιστον ένα πεδίο.
     # Don’t localize `fields` and `field_groups`
     collection_file_no_fields: Το αρχείο συλλογής πρέπει να έχει την επιλογή `fields` ή `field_groups` ορισμένη με τουλάχιστον ένα πεδίο.
+    # {$count} is the 1-based companion file index; Don’t localize `name`
+    missing_companion_file_name: Το συνοδευτικό αρχείο {$count} πρέπει να έχει την επιλογή `name` ορισμένη ως μη κενή συμβολοσειρά.
+    # {$name} is the invalid or duplicate companion file name
+    invalid_companion_file_name: Το όνομα συνοδευτικού αρχείου `{$name}` δεν είναι έγκυρο. Δεν πρέπει να περιέχει ειδικούς χαρακτήρες.
+    duplicate_companion_file_name: Τα ονόματα των συνοδευτικών αρχείων πρέπει να είναι μοναδικά, αλλά το `{$name}` χρησιμοποιείται περισσότερες από μία φορές.
+    # Don’t localize `fields` and `field_groups`
+    companion_file_no_fields: Το συνοδευτικό αρχείο πρέπει να έχει την επιλογή `fields` ή `field_groups` ορισμένη με τουλάχιστον ένα πεδίο.
+    # Don’t localize `path`
+    companion_file_no_path: Το συνοδευτικό αρχείο πρέπει να έχει ορισμένη την επιλογή `path`.
+    # {$path} is the option value; Don’t localize `path`
+    invalid_companion_file_path: Η τιμή `{$path}` της επιλογής `path` του συνοδευτικού αρχείου δεν είναι έγκυρη. Πρέπει να είναι διαδρομή σχετική με τον φάκελο της συλλογής, χωρίς επέκταση αρχείου.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`. The curly brackets
+    # are escaped with backslashes for MessageFormat 2
+    invalid_companion_path_tag: Η επιλογή `path` `{$path}` δεν είναι έγκυρη. Η ετικέτα `\{\{slug\}\}` είναι η μόνη ετικέτα προτύπου που υποστηρίζεται με την επιλογή `companion_files`.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`
+    companion_path_slug_required: Η επιλογή `path` `{$path}` δεν είναι έγκυρη. Με την επιλογή `companion_files` πρέπει να περιέχει την ετικέτα `\{\{slug\}\}`.
+    # {$path} is the option value
+    duplicate_companion_path: Η διαδρομή `{$path}` είναι ίδια με τη διαδρομή άλλου αρχείου της καταχώρισης.
+    # Don’t localize `i18n`, `locale` and `folder`
+    companion_file_i18n_required: Το συνοδευτικό αρχείο πρέπει να έχει ορισμένη την επιλογή `i18n` εάν χρησιμοποιείται το placeholder `locale` στη διαδρομή `folder`.
+    # Don’t localize `companion_files`
+    unsupported_companion_files: Η επιλογή `companion_files` υποστηρίζεται μόνο σε συλλογή καταχωρίσεων.
+    # {$prop} is the option name; Don’t localize `companion_files`
+    companion_files_unsupported_option: Η επιλογή `companion_files` δεν μπορεί να χρησιμοποιηθεί μαζί με την επιλογή `{$prop}`.
     # Don’t localize `fields` and `field_groups`
     field_groups_with_fields: Οι επιλογές `fields` και `field_groups` δεν μπορούν να χρησιμοποιηθούν μαζί. Η επιλογή `field_groups` αγνοείται.
     # {$count} is the 1-based field group index; Don’t localize `name`
@@ -3194,6 +3619,8 @@ config:
     date_field_type: 'Ο παρωχημένος τύπος πεδίου Date δεν υποστηρίζεται στο Sveltia CMS. Χρησιμοποιήστε τον τύπο DateTime με την επιλογή `type: date`.'
     # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
     hidden_field_locale_without_i18n: Η επιλογή `default` ενός πεδίου Hidden χρησιμοποιεί το placeholder `\{\{locale\}\}`, αλλά η διεθνοποίηση δεν είναι ενεργοποιημένη για τη συλλογή, επομένως το περιεχόμενο δεν έχει γλώσσα για να το συμπληρώσει.
+    # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
+    compute_field_locale_without_i18n: Η επιλογή `value` ενός πεδίου Compute χρησιμοποιεί το placeholder `\{\{locale\}\}`, αλλά η διεθνοποίηση δεν είναι ενεργοποιημένη για τη συλλογή, επομένως το περιεχόμενο δεν έχει γλώσσα για να το συμπληρώσει.
     # {$timeZone} is the invalid IANA timezone identifier from the configuration
     invalid_timezone: 'Άκυρη ζώνη ώρας: {$timeZone}. Πρέπει να είναι ένας έγκυρος αναγνωριστικός κωδικός IANA, όπως `Europe/Athens`.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
@@ -3208,12 +3635,34 @@ config:
     removed_yaml_quote: 'Η επιλογή συλλογής `yaml_quote` καταργήθηκε στο Sveltia CMS 5.0. Χρησιμοποιήστε αντ’ αυτής την επιλογή `quote` στις καθολικές επιλογές `output.yaml`. Το `yaml_quote: true` ισοδυναμεί με `quote: double`.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: Η επιλογή `allow_multiple` δεν υποστηρίζεται στο Sveltia CMS. Χρησιμοποιήστε την επιλογή `multiple`, η οποία έχει ως προεπιλογή το `false`.
-    # Don’t localize `field`, `fields`, and `types`
-    invalid_list_field: Το πεδίο List δεν μπορεί να έχει ταυτόχρονα τις επιλογές `field`, `fields` και `types`.
+    # Don’t localize `condition`, `all` and `any`
+    condition_list: Η επιλογή `condition` δεν μπορεί να είναι λίστα. Χρησιμοποιήστε `all` ή `any` για να συνδυάσετε κανόνες.
+    condition_all_and_any: Η επιλογή `condition` δεν μπορεί να έχει ταυτόχρονα `all` και `any`.
+    condition_mixed: Η επιλογή `condition` δεν μπορεί να έχει `all` ή `any` μαζί με έναν κανόνα.
+    condition_nested: Οι κανόνες στα `all` ή `any` της επιλογής `condition` δεν μπορούν να είναι ένθετοι.
+    condition_empty_list: Η λίστα `all` ή `any` της επιλογής `condition` πρέπει να έχει τουλάχιστον έναν κανόνα.
+    # Don’t localize `condition` and `field`
+    condition_no_field: Κάθε κανόνας της επιλογής `condition` πρέπει να έχει την επιλογή `field`.
+    # {$field} is the field name from the configuration; Don’t localize `eq`, `in` and `empty`
+    condition_no_operator: Ο κανόνας `condition` για το `{$field}` πρέπει να έχει έναν τελεστή, όπως `eq`, `in` ή `empty`.
+    # {$name} is the field name from the configuration
+    condition_unknown_field: Η επιλογή `condition` αναφέρεται σε πεδίο με όνομα `{$name}`, αλλά δεν έχει οριστεί τέτοιο πεδίο.
+    condition_wildcard: Η επιλογή `condition` δεν μπορεί να χρησιμοποιεί `*`, όπως στο `{$name}`.
+    condition_list_path: Η επιλογή `condition` δεν μπορεί να αναφέρεται σε πεδίο μέσα σε στοιχεία λίστας, όπως `{$name}`. Αναφερθείτε σε ένα αδελφικό πεδίο ή σε ολόκληρη τη λίστα.
+    # {$path} is the fields referring to each other, e.g. `columns → display → columns`
+    circular_condition: 'Κυκλική συνθήκη: {$path}.'
+    # Don’t localize `on_demand`, `output`, `unset_optional_fields` and `true`
+    on_demand_without_unset: Η επιλογή `on_demand` απαιτεί η επιλογή `unset_optional_fields` στις καθολικές επιλογές `output` να είναι `true`.
+    # Don’t localize `on_demand`, `required` and `false`
+    on_demand_required: Η επιλογή `on_demand` δεν μπορεί να χρησιμοποιηθεί σε υποχρεωτικό πεδίο. Ορίστε την επιλογή `required` σε `false`.
+    # Don’t localize `on_demand`
+    on_demand_unsupported: Η επιλογή `on_demand` δεν υποστηρίζεται για αυτό το πεδίο, καθώς δεν μπορεί να μείνει χωρίς τιμή.
+    # Don’t localize `field`, `fields`, `field_groups` and `types`
+    invalid_list_field: Το πεδίο List δεν μπορεί να έχει ταυτόχρονα τις επιλογές `field`, `fields` (ή `field_groups`) και `types`.
     # {$widget} is the configured widget value of the invalid variable type; Don’t localize `widget` and `object`
     invalid_list_variable_type: Ο τύπος μεταβλητής του πεδίου List είναι άκυρος. Η επιλογή `widget` είναι ορισμένη σε `{$widget}` αλλά πρέπει να είναι `object`.
-    # Don’t localize `fields`, and `types`
-    invalid_object_field: Το πεδίο Object δεν μπορεί να έχει ταυτόχρονα τις επιλογές `fields` και `types`.
+    # Don’t localize `fields`, `field_groups` and `types`
+    invalid_object_field: Το πεδίο Object δεν μπορεί να έχει ταυτόχρονα τις επιλογές `fields` (ή `field_groups`) και `types`.
     # {$min} and {$max} are option names such as `min` and `max` or `minlength` and `maxlength`
     invalid_range_options: Η επιλογή `{$min}` δεν πρέπει να είναι μεγαλύτερη από την επιλογή `{$max}`.
     # {$step} is the configured value; Don’t localize `step`
@@ -3250,6 +3699,8 @@ config:
     list_field_map_key_option_not_string: Η επιλογή `map_key_field` του πεδίου List αναφέρεται στο `{$name}`, αλλά οι επιλογές του υποπεδίου πρέπει να έχουν τιμές string, καθώς κάθε κλειδί αποθηκεύεται ως string.
     # {$name} is the subfield name; Don’t localize `map_key_field` and `required`
     list_field_map_key_not_required: Η επιλογή `map_key_field` του πεδίου List αναφέρεται στο `{$name}`, αλλά το υποπεδίο δεν μπορεί να είναι προαιρετικό, καθώς κάθε στοιχείο χρειάζεται κλειδί. Αφαιρέστε την επιλογή `required` του.
+    # {$name} is the subfield name; Don’t localize `map_key_field` and `condition`
+    list_field_map_key_conditional: Η επιλογή `map_key_field` του πεδίου List αναφέρεται στο `{$name}`, αλλά το υποπεδίο δεν μπορεί να είναι κρυφό, καθώς κάθε στοιχείο χρειάζεται ένα κλειδί. Αφαιρέστε την επιλογή του `condition`.
     # {$name} is the subfield name; Don’t localize `map_key_field`, `i18n: false` and `i18n: duplicate`
     list_field_map_key_not_localized: 'Η επιλογή `map_key_field` του πεδίου List αναφέρεται στο `{$name}`, αλλά το υποπεδίο δεν μπορεί να έχει `i18n: false`, καθώς τα στοιχεία χρειάζονται κλειδί σε κάθε γλώσσα. Χρησιμοποιήστε `i18n: duplicate` ή αφαιρέστε την επιλογή.'
     # Don’t localize `i18n`, `duplicate_if_empty`, `multiple` and `true`
@@ -3278,10 +3729,20 @@ config:
     object_field_no_subfields: Η επιλογή `fields` ή `types` του πεδίου Object πρέπει να έχει τουλάχιστον ένα στοιχείο.
     # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
     image_unknown_property: Η επιλογή `{$option}` έχει ένα στοιχείο με όνομα `{$name}`, το οποίο δεν είναι ιδιότητα εικόνας. Προσθέστε την επιλογή `property` στο στοιχείο για να δηλώσετε ποια ιδιότητα περιέχει.
+    # {$option} is `fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    video_unknown_property: Η επιλογή `{$option}` έχει ένα στοιχείο με όνομα `{$name}`, το οποίο δεν είναι ιδιότητα βίντεο. Προσθέστε την επιλογή `property` στο στοιχείο για να δηλώσετε ποια ιδιότητα περιέχει.
     # {$option} is `fields` or `image_fields`; {$name} is the property name
     image_duplicate_property: Η επιλογή `{$option}` δεν πρέπει να έχει την ιδιότητα `{$name}` περισσότερες από μία φορές.
     # {$option} is `fields` or `image_fields`; Don’t localize `src`
     image_missing_src: Η επιλογή `{$option}` πρέπει να περιλαμβάνει την ιδιότητα `src`.
+    # {$name} is the item’s name from the configuration; Don’t localize `fields` and `property`
+    date_time_unknown_property: Η επιλογή `fields` έχει ένα στοιχείο με όνομα `{$name}`, το οποίο δεν είναι ιδιότητα DateTime. Προσθέστε την επιλογή `property` στο στοιχείο για να δηλώσετε ποια ιδιότητα περιέχει.
+    # {$name} is the property name; Don’t localize `fields`
+    date_time_duplicate_property: Η επιλογή `fields` δεν πρέπει να έχει την ιδιότητα `{$name}` περισσότερες από μία φορές.
+    # Don’t localize `fields` and `datetime`
+    date_time_missing_datetime: Η επιλογή `fields` πρέπει να περιλαμβάνει την ιδιότητα `datetime`.
+    # Don’t localize `auto_now` and `fields`
+    date_time_auto_now_unsupported: Η επιλογή `auto_now` δεν μπορεί να χρησιμοποιηθεί μαζί με την επιλογή `fields`.
     # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
     seo_unknown_property: Η επιλογή `fields` έχει ένα στοιχείο με όνομα `{$name}`, το οποίο δεν είναι ιδιότητα SEO. Προσθέστε στο στοιχείο την επιλογή `property` για να δηλώσετε ποια ιδιότητα περιέχει ή την επιλογή `widget` για να γίνει κανονικό πεδίο.
     # {$name} is the property name; Don’t localize `fields`
@@ -3290,11 +3751,21 @@ config:
     seo_invalid_length: Η επιλογή `length` της ιδιότητας `{$name}` πρέπει να είναι λίστα με τον ελάχιστο και τον μέγιστο αριθμό χαρακτήρων, όπως `[50, 60]`.
     # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
     seo_ai_unsupported_property: Η επιλογή `use_ai` δεν είναι διαθέσιμη για την ιδιότητα `{$name}`. Χρησιμοποιήστε την με το `title` ή το `description`.
+    relation_field_no_collection: Για μια σχέση πρέπει να οριστεί η επιλογή `collection` ή η επιλογή `collections`.
+    # Don’t localize `collection` and `collections`
+    relation_field_collection_and_collections: Οι επιλογές `collection` και `collections` δεν μπορούν να χρησιμοποιηθούν μαζί.
+    # Don’t localize `file` and `collections`
+    relation_field_file_with_collections: Η επιλογή `file` δεν μπορεί να χρησιμοποιηθεί μαζί με την επιλογή `collections`. Ορίστε την σε ένα στοιχείο του `collections`.
+    # {$first} and {$second} are collection names, followed by a file name after a slash if any; Don’t localize `value_field` and `collection`
+    relation_field_value_collision: Οι συλλογές `{$first}` και `{$second}` έχουν το ίδιο πρότυπο `value_field`, επομένως μια καταχώριση της μίας μπορεί να εκληφθεί ως καταχώριση της άλλης. Προσθέστε σε αυτό την ετικέτα `\{\{collection\}\}` ή ένα διακριτό πρόθεμα.
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: Η συλλογή αναφοράς `{$collection}` είναι άκυρη ή δεν έχει οριστεί.
     relation_field_invalid_collection_file: Το αρχείο αναφοράς `{$file}` είναι άκυρο ή δεν έχει οριστεί.
     # Don’t localize `file`
     relation_field_missing_file_name: Η επιλογή `file` πρέπει να οριστεί για μια σχέση με μια συλλογή αρχείων.
+    # Don’t localize `slug_field`, `value_field` and `slug`
+    slug_field_conflict: Η επιλογή `slug_field` δεν μπορεί να χρησιμοποιεί την ιδιότητα `{$key}`, την οποία χρησιμοποιεί ήδη η επιλογή `{$option}`.
+    relation_field_slug_field: Η ιδιότητα `{$field}` δεν αποθηκεύεται στη συλλογή `{$collection}`, η οποία χρησιμοποιεί την επιλογή `slug_field`. Χρησιμοποιήστε αντ’ αυτής το `\{\{slug\}\}` στην επιλογή `value_field`.
     relation_field_invalid_value_field: Το πεδίο τιμής αναφοράς `{$field}` είναι άκυρο ή δεν έχει οριστεί.
     # {$collection} is the referenced collection name; Don’t localize `file`, `value_field` and `slug`.
     # The curly brackets are escaped with backslashes for MessageFormat 2
@@ -3347,10 +3818,20 @@ config:
     invalid_library_folder: Η επιλογή `folders` της προεπιλεγμένης βιβλιοθήκης μέσων περιέχει έναν άγνωστο φάκελο `{$key}`. Πρέπει να είναι `field`, `entry`, `file`, `collection`, `global` ή `assets:` ακολουθούμενο από το όνομα μιας συλλογής πόρων.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: Η επιλογή `{$prop}` δεν υποστηρίζεται στο Sveltia CMS και θα αγνοηθεί.
+    # {$name} is the name of a stock photo service, such as “Unsplash”. {$option} is an option path from
+    # the configuration, such as `media_libraries.stock_assets.providers[0]`
+    retired_stock_provider: Ο πάροχος φωτογραφιών αρχείου {$name} δεν υποστηρίζεται πλέον. Θα αγνοηθεί. Αφαιρέστε τον από το `{$option}`.
     # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
     invalid_theme_option: Η επιλογή `{$option}` έχει οριστεί σε `{$value}`, το οποίο δεν μπορεί να χρησιμοποιηθεί, επομένως χρησιμοποιείται η προεπιλογή.
+    invalid_preview_size: Το μέγεθος προεπισκόπησης `{$name}` αγνοείται. Τα `width` και `height` πρέπει να είναι ακέραιοι από {$min} έως {$max}.
+    # Don’t localize `editor.live_preview` and `preview_path`
+    live_preview_without_preview_path: Η επιλογή `editor.live_preview` είναι ενεργή, αλλά το `preview_path` δεν έχει οριστεί, επομένως εμφανίζεται η ενσωματωμένη προεπισκόπηση.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: Η επιλογή `stages` του `publish_mode` ισχύει μόνο για τη λειτουργία δημοσίευσης `editorial_workflow`, επομένως αγνοείται με το `{$type}`.
+    # Don’t localize `external_review`, `publish_mode`, `editorial_workflow` and `draft`
+    publish_mode_external_review_ignored: Η επιλογή `external_review` του `publish_mode` ισχύει μόνο για τη λειτουργία δημοσίευσης `editorial_workflow` με στάδιο αξιολόγησης μετά το `draft`, επομένως αγνοείται.
+    # Don’t localize `direct_publish`, `publish_mode` and `external_review`
+    publish_mode_direct_publish_ignored: Η επιλογή `direct_publish` του `publish_mode` αγνοείται, επειδή είναι ενεργοποιημένη η `external_review`.
     # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
     ai_provider_api_key_exposed: Η επιλογή `apiKey` του παρόχου “{$provider}” στην επιλογή `ai_providers` περιέχει ένα κλειδί, το οποίο μπορεί να δει όποιος μπορεί να διαβάσει τις ρυθμίσεις. Αγνοείται. Γράψτε το ως μεταβλητή εισόδου, όπως `$\{input:apiKey\}`, και εισαγάγετε το κλειδί στις ρυθμίσεις AI.
     # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
@@ -3361,6 +3842,14 @@ config:
     inline_component_multiline_pattern: Το `pattern` αυτού του ενσωματωμένου (inline) στοιχείου έχει τη σημαία `m` ή `s` ή αντιστοιχεί σε αλλαγές γραμμής, αλλά ένα inline στοιχείο αντιστοιχίζεται μόνο μέσα σε μια παράγραφο.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'Το στοιχείο `{$name}` της επιλογής `{$option}` αγνοείται, καθώς ένα πεδίο με `multiline: false` μπορεί να περιέχει μόνο ενσωματωμένο (inline) περιεχόμενο.'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_unsupported: Το στοιχείο `{$name}` της επιλογής `toolbar_menus` αγνοείται, καθώς δεν μπορεί να τοποθετηθεί σε μενού της γραμμής εργαλείων.
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_duplicate: Το στοιχείο `{$name}` αναφέρεται περισσότερες από μία φορές στην επιλογή `toolbar_menus`, επομένως χρησιμοποιείται μόνο το πρώτο.
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`, `buttons` and `editor_components`
+    toolbar_menu_item_disabled: Το στοιχείο `{$name}` της επιλογής `toolbar_menus` δεν εμφανίζεται, καθώς δεν έχει ενεργοποιηθεί με την επιλογή `buttons` ή `editor_components`.
+    # Don’t localize `math` and `toolbar_menus`
+    toolbar_menu_math_disabled: Το στοιχείο `math` της επιλογής `toolbar_menus` δεν εμφανίζεται, καθώς η επιλογή `math` δεν είναι ενεργοποιημένη.
     # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
     image_ai_unsupported_property: Η επιλογή `use_ai` δεν είναι διαθέσιμη για την ιδιότητα `{$name}`. Χρησιμοποιήστε την με το `alt`, το `description` ή το `focus`.
     # RichText field: `image_fields` option given along with the options it replaces
@@ -3375,6 +3864,12 @@ config:
     compute_field_self_reference: Η επιλογή `value` του πεδίου Compute αναφέρεται στο ίδιο το πεδίο ως `{$name}`, επομένως η τιμή του αλλάζει κάθε φορά που υπολογίζεται και δεν σταθεροποιείται ποτέ.
     # {$name} is a template tag like `fields.total`; Don’t localize `value`
     compute_field_reference_cycle: Η επιλογή `value` του πεδίου Compute αναφέρεται στο `{$name}`, ένα άλλο πεδίο Compute που αναφέρεται πίσω σε αυτό το πεδίο, άμεσα ή μέσω άλλων πεδίων, επομένως οι τιμές τους δεν σταθεροποιούνται ποτέ.
+    # {$widget} is a field type name, {$option} is an option name and {$tag} is a template tag
+    unsupported_template_tag: Η επιλογή `{$option}` ενός πεδίου {$widget} χρησιμοποιεί την ετικέτα `{$tag}`, η οποία δεν υποστηρίζεται, επομένως δεν αποδίδει τίποτα.
+    # {$suggestion} is a template tag to use instead; see above for the others
+    unsupported_template_tag_suggestion: Η επιλογή `{$option}` ενός πεδίου {$widget} χρησιμοποιεί την ετικέτα `{$tag}`, η οποία δεν υποστηρίζεται, επομένως δεν αποδίδει τίποτα. Χρησιμοποιήστε αντ’ αυτής την `{$suggestion}`.
+    # {$option} is an option name and {$tag} is a template tag; Don’t localize `fields.*`
+    hidden_field_unsupported_field_tag: Η επιλογή `{$option}` ενός πεδίου Hidden χρησιμοποιεί την ετικέτα `{$tag}`, η οποία δεν υποστηρίζεται, επομένως δεν αποδίδει τίποτα. Χρησιμοποιήστε ένα πεδίο Compute για να αναφερθείτε σε άλλο πεδίο.
     # Don’t localize `localize_format`, `true` and `de`
     localize_format_without_i18n: Η επιλογή `localize_format` είναι `true`, αλλά η διεθνοποίηση δεν είναι ενεργοποιημένη για τη συλλογή, επομένως η τιμή γράφεται στα αγγλικά. Ορίστε αντ’ αυτού την επιλογή σε έναν κωδικό γλώσσας, όπως `de`.
     # {$locale} is the locale code from the configuration; Don’t localize `localize_format`
@@ -3385,16 +3880,28 @@ config:
     preview_path_date_field_not_found: Η επιλογή `preview_path_date_field` αναφέρεται σε ένα πεδίο με όνομα `{$name}`, αλλά δεν έχει οριστεί πεδίο DateTime με αυτό το όνομα, επομένως ο σύνδεσμος προεπισκόπησης δεν θα εμφανιστεί.
     # {$name} is the template tag from the configuration; Don’t localize `preview_path`
     preview_path_field_not_found: Η επιλογή `preview_path` αναφέρεται στο `{$name}`, αλλά δεν έχει οριστεί τέτοιο πεδίο στη συλλογή, επομένως ο σύνδεσμος προεπισκόπησης δεν θα εμφανιστεί.
+    # Don’t localize `link_path`
+    link_path_no_date_field: Η επιλογή `link_path` χρησιμοποιεί ετικέτες ημερομηνίας και ώρας, αλλά η συλλογή δεν έχει πεδίο DateTime από το οποίο να τις διαβάσει, επομένως η καταχώριση δεν θα προτείνεται ως σύνδεσμος.
+    # {$name} is the field name from the configuration; Don’t localize `preview_path_date_field`
+    link_path_date_field_not_found: Η επιλογή `preview_path_date_field` αναφέρεται σε πεδίο με όνομα `{$name}`, αλλά δεν έχει οριστεί πεδίο DateTime με αυτό το όνομα, επομένως η καταχώριση δεν θα προτείνεται ως σύνδεσμος.
+    # {$name} is the template tag from the configuration; Don’t localize `link_path`
+    link_path_field_not_found: Η επιλογή `link_path` αναφέρεται στο `{$name}`, αλλά δεν έχει οριστεί τέτοιο πεδίο στη συλλογή, επομένως η καταχώριση δεν θα προτείνεται ως σύνδεσμος.
     # {$name} is the default identifier field name; Don’t localize `identifier_field` and `slug`
     missing_identifier_field: Η συλλογή δεν έχει πεδίο `{$name}` για την ονομασία νέων καταχωρίσεων, επομένως κάθε νέα καταχώριση λαμβάνει τυχαίο slug. Προσθέστε ένα πεδίο `{$name}` ή ορίστε την επιλογή `identifier_field` ή `slug`.
     # Don’t localize `slug`, `i18n`, `multiple_files`, `multiple_folders` and `multiple_root_folders`
     slug_i18n_ineffective: Η επιλογή `i18n` του `slug` δεν έχει κανένα αποτέλεσμα, επειδή η συλλογή δεν χρησιμοποιεί τη δομή i18n `multiple_files`, `multiple_folders` ή `multiple_root_folders`, όπου κάθε γλώσσα έχει δικό της αρχείο.
     # Don’t localize `slug`, `template` and `auto_increment`
     slug_template_ignored: Η επιλογή `template` του `slug` αγνοείται, επειδή η επιλογή `auto_increment` αριθμεί αντ’ αυτού τα slugs.
+    # Don’t localize `slug_field`, `i18n` and `localize`
+    slug_field_not_localized: Η επιλογή `slug_field` δεν έχει κανένα αποτέλεσμα χωρίς μεταφρασμένα slugs. Ενεργοποιήστε την επιλογή slug του `i18n` ή χρησιμοποιήστε τη σημαία `localize` στο πρότυπο slug, μαζί με μια δομή i18n που έχει ένα αρχείο για κάθε γλώσσα.
+    slug_field_nested: Η επιλογή `slug_field` δεν έχει κανένα αποτέλεσμα σε συλλογή με ένθετες καταχωρίσεις.
+    slug_field_field: Η επιλογή `slug_field` δεν έχει κανένα αποτέλεσμα, επειδή έχει οριστεί πεδίο με όνομα `{$key}`.
     # {$file} is the file path; Don’t localize `file`, `locale`, `i18n`, `false`,
     # `omit_default_locale_from_file_path` and the example paths. The curly brackets in the examples
     # are escaped with backslashes for MessageFormat 2
     locale_not_omitted_from_file_path: Το placeholder `locale` δεν μπορεί να αφαιρεθεί από τη διαδρομή `file` `{$file}`, επομένως η προεπιλεγμένη γλώσσα παραμένει σε αυτήν παρά την επιλογή i18n `omit_default_locale_from_file_path`. Για να παραλείψετε τη γλώσσα, χρησιμοποιήστε το placeholder ως ολόκληρο όνομα φακέλου, όπως `\{\{locale\}\}/about.md`, ή ανάμεσα στο όνομα αρχείου και την επέκταση, όπως `about.\{\{locale\}\}.md`. Για να τη διατηρήσετε, ορίστε την επιλογή σε `false` στην επιλογή `i18n` του αρχείου.
+    # Don’t localize `admin`
+    collection_file_admin_ignored: Η επιλογή `admin` υποστηρίζεται μόνο για singletons. Θα αγνοηθεί.
     # Don’t localize `i18n`
     i18n_not_configured: Η επιλογή `i18n` είναι ενεργοποιημένη, αλλά η διεθνοποίηση δεν έχει ρυθμιστεί στο ανώτερο επίπεδο των ρυθμίσεων ή στη συλλογή, επομένως η επιλογή δεν έχει κανένα αποτέλεσμα.
     # Don’t localize `public_folder` and `media_folder`
@@ -3428,6 +3935,7 @@ config_editor:
     private_config: Οι ρυθμίσεις δεν μπορούν να υποστούν επεξεργασία εδώ, επειδή μέρος τους βρίσκεται σε ιδιωτικό αρχείο ρυθμίσεων.
     no_file_access: Οι ρυθμίσεις δεν μπορούν να υποστούν επεξεργασία με αυτό το backend.
     read_only: Δεν μπορείτε να επεξεργαστείτε τις ρυθμίσεις, επειδή δεν μπορείτε να κάνετε αλλαγές στο repository.
+    other_branch: Η διαμόρφωση δεν μπορεί να υποστεί επεξεργασία εδώ, καθώς εργάζεστε σε κλάδο διαφορετικό από τον ρυθμισμένο, ενώ ο ιστότοπος εξυπηρετεί τη δική του διαμόρφωση.
   # Finding the configuration file in the repository
   locating: Αναζήτηση του αρχείου ρυθμίσεων στο repository…
   # {$url} is the URL the configuration file is served at
@@ -3457,6 +3965,16 @@ config_editor:
   file_collection: Συλλογή αρχείων
   singleton: Singleton
   divider: Διαχωριστικό
+  # Group of collections and singletons, shown under a heading in the collection list
+  collection_group: Ομάδα συλλογών
+  add_collection_group: Προσθήκη ομάδας συλλογών
+  # Item of the collection list standing for the settings of a collection group
+  group_settings: Ρυθμίσεις ομάδας
+  # Choice of the Collection Group list for an item that isn’t in a group
+  no_collection_group: Καμία
+  # Action to move the items of a collection group out of it and remove the group
+  ungroup_collections: Κατάργηση ομαδοποίησης
+  ungroup_collections_confirm: Να μετακινηθούν τα στοιχεία αυτής της ομάδας εκτός της; Η ομάδα και οι επιλογές της θα αφαιρεθούν.
   # Label of a collection list item without a name
   unnamed: Χωρίς όνομα
   add_item: Προσθήκη
@@ -3469,6 +3987,16 @@ config_editor:
   text: Κείμενο
   # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
   list: Λίστα
+  # Choice of a value that is a number
+  number: Αριθμός
+  # Actions on a list of values, e.g. of a Relation field filter
+  add_value: Προσθήκη τιμής
+  delete_value: Διαγραφή τιμής
+  # Asked before a change of an option that would lose some of its settings; {$name} is the option name
+  discard_settings: Απόρριψη ρυθμίσεων
+  discard_settings_confirm: Ορισμένες ρυθμίσεις του “{$name}” δεν μπορούν να διατηρηθούν με αυτή την επιλογή. Να απορριφθούν;
+  # Shown in the Index File tab while the index file has no fields of its own
+  index_file_no_fields: Το αρχείο ευρετηρίου χρησιμοποιεί τα πεδία της συλλογής. Προσθέστε ένα πεδίο για να του δώσετε δικά του πεδία.
   no_options: Δεν υπάρχει τίποτα προς επεξεργασία εδώ.
   no_schema: Οι επιλογές δεν μπορούν να υποστούν επεξεργασία, επειδή αυτή η έκδοση (build) του CMS δεν περιλαμβάνει το σχήμα ρυθμίσεων.
   # Tabs of a collection or singleton
@@ -3476,6 +4004,16 @@ config_editor:
   fields: Πεδία
   files: Αρχεία
   add_file: Προσθήκη αρχείου
+  # Companion files: other files of each entry of an entry collection, edited in tabs
+  companion_files: Συνοδευτικά αρχεία
+  add_companion_file: Προσθήκη συνοδευτικού αρχείου
+  # {$name} is the companion file label or name
+  delete_companion_file_confirm: Διαγραφή του “{$name}”; Τα αρχεία περιεχομένου του διατηρούνται στο repository.
+  # Don’t localize `nested`, `meta.path` and `file`
+  companion_files_unsupported: Τα συνοδευτικά αρχεία δεν μπορούν να χρησιμοποιηθούν με την επιλογή `nested`, `meta.path` ή `file`.
+  # Below the input for the path of a new companion file. The curly brackets are escaped; Don’t localize `slug`
+  companion_path_description: Η διαδρομή σε σχέση με τον φάκελο της συλλογής, χωρίς επέκταση αρχείου, π.χ. \{\{slug\}\}/details.
+  companion_path_error: Εισαγάγετε μια διαδρομή σχετική με τον φάκελο της συλλογής που περιέχει το \{\{slug\}\}.
   # Field tree
   add_field: Προσθήκη πεδίου
   add_subfield: Προσθήκη υποπεδίου
@@ -3488,21 +4026,36 @@ config_editor:
   # Field groups, shown as tabs in the entry editor
   field_group: Ομάδα πεδίων
   add_field_group: Προσθήκη ομάδας πεδίων
-  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  # Action to put the fields of a collection, file or Object/List field in a field group, so more groups can be added
   group_fields: Ομαδοποίηση πεδίων
   # Button submitting the dialog of the action above
   group: Ομαδοποίηση
   ungroup_fields: Κατάργηση ομαδοποίησης πεδίων
   ungroup_fields_confirm: Να βγουν τα πεδία από τις ομάδες τους; Οι ομάδες και οι επιλογές τους θα καταργηθούν.
   # {$name} is the field group label or name
-  delete_field_group_confirm: Διαγραφή της ομάδας “{$name}” και των πεδίων της; Οι τιμές που έχουν εισαχθεί σε αυτά διατηρούνται στα αρχεία περιεχομένου.
+  delete_field_group_confirm: Διαγραφή της ομάδας “{$name}” και των πεδίων της; Οι τιμές που έχουν εισαχθεί σε αυτά διατηρούνται στα αρχεία περιεχομένου, εκτός αν επιλέξετε να αφαιρεθούν κατά την αποθήκευση.
   # Kind of an item standing for the fields defined together in the `fieldsets` option
   fieldset: Σύνολο πεδίων
   fieldset_description: Τα πεδία αυτού του συνόλου πεδίων ορίζονται στην καρτέλα Σύνολα πεδίων. Οι αλλαγές σε αυτά ισχύουν παντού όπου συμπεριλαμβάνεται το σύνολο.
   fieldset_missing: Αυτό το σύνολο πεδίων δεν έχει οριστεί.
   edit_fieldset: Επεξεργασία συνόλου πεδίων
+  # Shown below the input for the `max_depth` option of an include of a fieldset; Don’t localize `required` and `false`
+  fieldset_max_depth_description: 'Πόσα επίπεδα ένθεσης μπορεί να έχει το σύνολο πεδίων, μετρώντας και το εξωτερικό. Ένα πεδίο List που το επαναλαμβάνει θα πρέπει να έχει `required: false`, διαφορετικά η πιο εσωτερική κενή λίστα δεν μπορεί να αποθηκευτεί.'
   # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
   edit_in_field_list: Για να επεξεργαστείτε αυτό το στοιχείο, επιλέξτε το στη λίστα πεδίων.
+  # The `condition` option of a field, which shows it only when other fields have certain values.
+  # {$number} is the position of the rule
+  condition_rule: Κανόνας {$number}
+  condition_combinator: Συνδυασμός κανόνων με
+  condition_field: Πεδίο
+  condition_operator: Τελεστής
+  condition_value: Τιμή
+  choose_field: Επιλέξτε ένα πεδίο
+  choose_value: Επιλέξτε μια τιμή
+  add_rule: Προσθήκη κανόνα
+  delete_rule: Διαγραφή κανόνα
+  condition_unsupported: Αυτή η συνθήκη δεν μπορεί να υποστεί επεξεργασία εδώ. Επεξεργαστείτε την στο αρχείο ρυθμίσεων.
+  delete_condition: Διαγραφή συνθήκης
   # Fieldsets tab
   fieldsets: Σύνολα πεδίων
   fieldsets_description: Ένα σύνολο πεδίων είναι μια ομάδα πεδίων που μπορεί να συμπεριληφθεί σε οποιαδήποτε συλλογή ή αρχείο ή σε ένα πεδίο List, Object ή SEO.
@@ -3512,6 +4065,8 @@ config_editor:
   # {$name} is the fieldset name
   delete_fieldset_confirm: Διαγραφή του “{$name}”;
   delete_used_fieldset_confirm: Διαγραφή του “{$name}”; Τα πεδία του θα αντιγραφούν στα σημεία όπου συμπεριλαμβάνεται.
+  # {$name} is the fieldset name
+  recursive_fieldset_not_deletable: Το “{$name}” δεν μπορεί να διαγραφεί όσο συμπεριλαμβάνεται αλλού, επειδή συμπεριλαμβάνει τον εαυτό του. Αφαιρέστε πρώτα αυτές τις συμπεριλήψεις.
   # Choice between a new field or variable type, and including a fieldset
   add_kind: Τι να προστεθεί
   new_field: Νέο πεδίο
@@ -3524,16 +4079,21 @@ config_editor:
   # {$name} is the collection or singleton name
   delete_confirm: Διαγραφή του “{$name}”; Τα αρχεία περιεχομένου του διατηρούνται στο repository.
   delete_divider_confirm: Διαγραφή αυτού του διαχωριστικού;
+  # {$name} is the collection group label or name
+  delete_collection_group_confirm: Διαγραφή του “{$name}” και όλων όσα περιέχει; Τα αρχεία περιεχομένου διατηρούνται στο repository.
   # {$name} is the field or variable type label or name
-  delete_field_confirm: Διαγραφή του “{$name}”; Οι τιμές που έχουν εισαχθεί σε αυτό διατηρούνται στα αρχεία περιεχομένου.
+  delete_field_confirm: Διαγραφή του “{$name}”; Οι τιμές που έχουν εισαχθεί σε αυτό διατηρούνται στα αρχεία περιεχομένου, εκτός αν επιλέξετε να αφαιρεθούν κατά την αποθήκευση.
   # {$name} is the file label or name
   delete_file_confirm: Διαγραφή του “{$name}”; Το αρχείο περιεχομένου του διατηρείται στο repository.
+  # {$name} is the name of an item in a list, e.g. a preview size
+  delete_item_confirm: Διαγραφή του “{$name}”;
   # Dialog to add a collection, a file of a file collection, or a singleton
   add_dialog_title:
     entry: Προσθήκη συλλογής καταχωρίσεων
     file: Προσθήκη συλλογής αρχείων
     singleton: Προσθήκη singleton
     collection_file: Προσθήκη αρχείου
+    companion_file: Προσθήκη συνοδευτικού αρχείου
   name: Όνομα
   label: Ετικέτα
   folder: Φάκελος
@@ -3551,6 +4111,59 @@ config_editor:
   conflict: Το αρχείο ρυθμίσεων άλλαξε στο repository από τότε που το ανοίξατε. Επαναφορτώστε το CMS για να επεξεργαστείτε την πιο πρόσφατη έκδοση.
   save_failed: Δεν ήταν δυνατή η αποθήκευση των ρυθμίσεων.
   discard_confirm: Απόρριψη των αλλαγών που έγιναν στις ρυθμίσεις;
+  # Dialog shown on saving when fields have been renamed, removed or added, to update the content
+  # files along with the configuration
+  content_update:
+    title: Ενημέρωση περιεχομένου
+    # Title and button of the dialog when only options in the configuration are updated
+    save: Αποθήκευση
+    intro: Ορισμένα πεδία έχουν αλλάξει. Επιλέξτε τι θα ενημερωθεί στα αρχεία περιεχομένου σας. Οι αλλαγές γίνονται commit μαζί με τη διαμόρφωση.
+    # Headings of the groups of changes
+    type:
+      rename: Μετονομασμένα πεδία
+      rename_type: Μετονομασμένοι τύποι μεταβλητών
+      remove: Διαγραφή τιμών των πεδίων που αφαιρέθηκαν
+      fill: Προσθήκη προεπιλεγμένων τιμών των νέων πεδίων
+    # {$name} is the collection or file name
+    index_file: '{$name} (αρχείο ευρετηρίου)'
+    references: Επιλογές που ενημερώθηκαν στη διαμόρφωση
+    checking: Έλεγχος αρχείων περιεχομένου…
+    none_selected: Δεν έχει επιλεγεί τίποτα, επομένως τα αρχεία περιεχομένου παραμένουν ως έχουν.
+    nothing: Δεν χρειάζεται να αλλάξει κανένα αρχείο περιεχομένου.
+    summary: |
+      .input {$count :integer}
+      .match $count
+        one {{ Θα ενημερωθεί {$count} αρχείο περιεχομένου. }}
+        *   {{ Θα ενημερωθούν {$count} αρχεία περιεχομένου. }}
+    check_failed: Δεν ήταν δυνατός ο έλεγχος των αρχείων περιεχομένου. Παρακαλούμε δοκιμάστε ξανά.
+    config_file: Το αρχείο ρυθμίσεων είναι και αρχείο περιεχομένου, επομένως δεν ενημερώνεται μαζί με το περιεχόμενο.
+    skipped: |
+      .input {$count :integer}
+      .match $count
+        one {{ {$count} αρχείο θα παραμείνει ως έχει. }}
+        *   {{ {$count} αρχεία θα παραμείνουν ως έχουν. }}
+    # Why a file is left as it is
+    skip_reason:
+      conflict: Υπάρχει ήδη τιμή με το νέο όνομα.
+      shared: Μια άλλη συλλογή που χρησιμοποιεί το ίδιο αρχείο εξακολουθεί να έχει το πεδίο.
+      body_field: Η αλλαγή αφορά το κυρίως σώμα του αρχείου.
+      read_only: Το αρχείο δεν μπορεί να αλλάξει.
+      data_loss: Με την εκ νέου αποθήκευση του αρχείου θα χανόταν μέρος των δεδομένων του.
+      failed: Δεν ήταν δυνατός ο έλεγχος του αρχείου. Δείτε την κονσόλα του φυλλομετρητή για λεπτομέρειες.
+    # Shown after a shortened list of files; {$count} is the number of files not listed
+    more: |
+      .input {$count :integer}
+      .match $count
+        one {{ …και {$count} ακόμη αρχείο }}
+        *   {{ …και {$count} ακόμη αρχεία }}
+    removal_warning: Οι διαγραμμένες τιμές δεν μπορούν να επαναφερθούν στο CMS. Για να τις πάρετε πίσω, κάντε revert το commit στο repository σας.
+    note: Τα πρότυπα του ιστοτόπου σας, τα προσαρμοσμένα πρότυπα προεπισκόπησης και τα event hooks ενδέχεται να χρησιμοποιούν ακόμη τα παλιά ονόματα. Δεν ενημερώνονται, όπως ούτε τα μη αποθηκευμένα προσχέδια.
+    unpublished_note: Ούτε οι μη δημοσιευμένες καταχωρίσεις ενημερώνονται και ενδέχεται να έρθουν σε σύγκρουση με αυτή την αλλαγή.
+    # Buttons
+    ok_button: Αποθήκευση και ενημέρωση περιεχομένου
+    config_only: Αποθήκευση μόνο της διαμόρφωσης
+    content_changed: Το περιεχόμενο άλλαξε στο μεταξύ. Ελέγξτε τι θα ενημερωθεί και μετά αποθηκεύστε ξανά.
+    save_failed: Δεν ήταν δυνατή η αποθήκευση της διαμόρφωσης και του περιεχομένου.
   # Shown when the user comes back to the editor with changes not saved yet
   restored: Οι αλλαγές που κάνατε νωρίτερα και δεν έχετε αποθηκεύσει ακόμη επαναφέρθηκαν.
   # Infobars shown after saving to a Git repository
@@ -3590,6 +4203,55 @@ viewing_editorial_workflow_without_review: 'Τώρα βλέπετε τον πί�
 # page only lists the drafts
 viewing_preview_workflow: 'Τώρα βλέπετε τη σελίδα Προσχεδίων. Προσχέδια: {$draft}. Σε αναμονή διαγραφής: {$deletion}.'
 
+change_set:
+  # Button on the Workflow page to start a group of changes reviewed together, and the title of the
+  # dialog asking for its name
+  new: Νέο σύνολο αλλαγών
+  # Label of the name field in that dialog
+  name: Όνομα συνόλου αλλαγών
+  create: Δημιουργία
+  creating: Δημιουργία συνόλου αλλαγών…
+  created: Το σύνολο αλλαγών είναι έτοιμο.
+  create_failed: Δεν ήταν δυνατή η δημιουργία του συνόλου αλλαγών. Παρακαλούμε δοκιμάστε ξανά.
+  # Heading of the list of change sets on the Workflow page
+  change_sets: Σύνολα αλλαγών
+  open: Άνοιγμα
+  # Accessible name of the Open button on a change set card
+  open_named: Άνοιγμα {$name}
+  files: |
+    .input {$count :integer}
+    .match $count
+      one {{ {$count} αρχείο }}
+      *   {{ {$count} αρχεία }}
+  working_notice: Εργάζεστε στο σύνολο αλλαγών “{$name}”. Οι αλλαγές σας αξιολογούνται και δημοσιεύονται μαζί.
+  review: Αξιολόγηση
+  leave: Έξοδος
+  preview: Άνοιγμα προεπισκόπησης
+  publish: Δημοσίευση
+  publish_title: Δημοσίευση συνόλου αλλαγών
+  publish_message: Όλες οι αλλαγές αυτού του συνόλου θα δημοσιευτούν μαζί.
+  publish_failed: Δεν ήταν δυνατή η δημοσίευση του συνόλου αλλαγών. Παρακαλούμε δοκιμάστε ξανά.
+  # Warning in the dialog confirming the publishing, when the user has edits not saved yet
+  unsaved_drafts: Τα μη αποθηκευμένα προσχέδιά σας σε αυτό το σύνολο αλλαγών δεν θα δημοσιευτούν.
+  # Error notification when the changes are saved but no review can be started for them
+  open_request_failed: Δεν ήταν δυνατό το άνοιγμα αιτήματος αξιολόγησης για αυτό το σύνολο αλλαγών. Οι αλλαγές σας αποθηκεύτηκαν. Επαναφορτώστε τη σελίδα για να δοκιμάσετε ξανά.
+  discard_title: Απόρριψη συνόλου αλλαγών
+  discard_message: Όλες οι αλλαγές αυτού του συνόλου θα χαθούν. Αυτή η ενέργεια δεν μπορεί να αναιρεθεί.
+  discard_failed: Δεν ήταν δυνατή η απόρριψη του συνόλου αλλαγών. Παρακαλούμε δοκιμάστε ξανά.
+  status_failed: Δεν ήταν δυνατή η αλλαγή της κατάστασης. Παρακαλούμε δοκιμάστε ξανά.
+  # Accessible name of the menu to move a change set to another stage
+  change_status: Αλλαγή κατάστασης συνόλου αλλαγών
+  empty: Δεν υπάρχουν ακόμη αλλαγές. Επεξεργαστείτε μια καταχώριση ή έναν πόρο και αποθηκεύστε για να προστεθεί σε αυτό το σύνολο αλλαγών.
+  other_files: Άλλα αρχεία
+  deleted: (διαγράφηκε)
+  # Error notifications when publishing is refused: the set has been committed to since it was
+  # opened, or holds changes the CMS can’t show
+  publish_refused_changed: Αυτό το σύνολο αλλαγών άλλαξε αφού το ανοίξατε. Επαναφορτώστε τη σελίδα για να ελέγξετε την πιο πρόσφατη έκδοση πριν το δημοσιεύσετε.
+  publish_refused_other: Αυτό το σύνολο αλλαγών δεν μπορεί να δημοσιευτεί εδώ, επειδή περιλαμβάνει αλλαγές που το CMS δεν μπορεί να σας εμφανίσει. Ζητήστε από έναν προγραμματιστή να το ελέγξει.
+  # Warning on the change set screen when someone else has added changes, and the button to load them
+  changed_elsewhere: Αυτό το σύνολο αλλαγών άλλαξε αλλού. Επαναφορτώστε για να ελέγξετε την πιο πρόσφατη έκδοση πριν συνεχίσετε.
+  reload: Επαναφόρτωση
+
 # Workflow status names. `drafts` is the plural form used as a column heading,
 # while `draft` is the singular form used in the editor’s status button.
 status:
@@ -3606,6 +4268,137 @@ status:
   deploying: Σε ανάπτυξη
 
 workflow:
+  # Reviews of unpublished entries
+  review:
+    # Warning notification when an entry has been moved to the Ready stage but the pull request
+    # couldn’t be approved on the Git service
+    approval_failed: Η κατάσταση άλλαξε, αλλά δεν ήταν δυνατή η καταγραφή της έγκρισης στην υπηρεσία Git.
+    # Error when the review has been sent but the status couldn’t be changed afterwards
+    submitted_but_not_moved: Η αξιολόγησή σας υποβλήθηκε, αλλά δεν ήταν δυνατή η αλλαγή της κατάστασης. Μην υποβάλετε ξανά την αξιολόγηση· αλλάξτε την κατάσταση χειροκίνητα.
+    # Error when the same review or comment is already being sent
+    already_submitting: Αυτό υποβάλλεται ήδη.
+    # Error when the user isn’t permitted to do something with a review
+    not_allowed: Δεν μπορείτε να κάνετε αυτή την ενέργεια σε αυτή την αξιολόγηση.
+    # Button that opens the Review dialog, in the editor toolbar and the Review panel, and the title of
+    # that dialog
+    review: Αξιολόγηση
+    # Button in the notice saying changes have been requested, which opens the Review panel
+    show: Προβολή αξιολόγησης
+    # Buttons in the Review dialog that submit the review, and the button on a changed field that
+    # opens a text box to comment on it
+    comment: Σχολιασμός
+    request_changes: Αίτημα αλλαγών
+    approve: Έγκριση
+    # Outcome of a review in the Review panel
+    verdict_approved: Εγκρίθηκε
+    verdict_changes_requested: Ζητήθηκαν αλλαγές
+    verdict_commented: Σχολιάστηκε
+    # A review posted through a shared account on behalf of someone. {$name} is who reviewed, {$login}
+    # is the shared account
+    author_via: '{$name} μέσω {$login}'
+    # Stands for someone whose account no longer exists
+    unknown_author: Άγνωστος χρήστης
+    # Note on a review made before the entry was last changed
+    outdated: Παρωχημένη
+    # Note on a review that has been dismissed on the Git service
+    dismissed: Απορρίφθηκε
+    # Note on a review or comment by someone who can’t make changes to the repository
+    outsider: Χωρίς πρόσβαση εγγραφής
+    refresh: Ανανέωση
+    # Notes in the Review panel and dialog, for a public and a private repository, and for one that
+    # may be either. {$service} is the Git service name
+    visibility_public: Τα σχόλια δημοσιεύονται στο {$service}, όπου μπορεί να τα διαβάσει ο καθένας.
+    visibility_private: Τα σχόλια δημοσιεύονται στο {$service}, όπου μπορεί να τα διαβάσει όποιος έχει πρόσβαση στο repository.
+    visibility_unknown: Τα σχόλια δημοσιεύονται στο {$service}. Αν το repository είναι δημόσιο, μπορεί να τα διαβάσει ο καθένας.
+    # Added to the notes above for a user whose reviews are posted through a shared account
+    visibility_signature: Οι αξιολογήσεις σας περιλαμβάνουν το όνομα και το όνομα χρήστη σας.
+    load_failed: Δεν ήταν δυνατή η φόρτωση των αξιολογήσεων.
+    empty: Δεν υπάρχουν ακόμη αξιολογήσεις ή σχόλια.
+    # Label of the text box and button for a general comment in the Review panel
+    add_comment_label: Προσθήκη σχολίου
+    add_comment: Προσθήκη σχολίου
+    reply: Απάντηση
+    # Accessible name of the text box of a reply
+    reply_label: Η απάντησή σας
+    resolve: Επίλυση
+    reopen: Άνοιγμα ξανά
+    # Heading of a collapsed resolved comment. {$label} is the field label
+    resolved_label: 'Επιλύθηκε: {$label}'
+    # Heading of a resolved discussion started on the Git service
+    resolved_thread: Επιλυμένο νήμα συζήτησης
+    # Where a discussion started on the Git service is. {$path} is a file path, {$line} a line number
+    thread_line: '{$path}, γραμμή {$line}'
+    # Link to a discussion the CMS can’t reply to. {$service} is the Git service name
+    reply_on: Απάντηση στο {$service}
+    # Accessible name of the button with a field label that jumps to the field. {$label} is the label
+    go_to_field: Μετάβαση στο {$label}
+    comment_failed: Δεν ήταν δυνατή η δημοσίευση του σχολίου. Παρακαλούμε δοκιμάστε ξανά.
+    failed: Δεν ήταν δυνατή η αποστολή της αξιολόγησής σας. Παρακαλούμε δοκιμάστε ξανά.
+    submitted: Η αξιολόγησή σας υποβλήθηκε.
+    # Section of the Review panel listing who is asked to review
+    requested_reviewers: Ζητούμενοι αξιολογητές
+    no_requested_reviewers: Δεν έχει ζητηθεί αξιολόγηση από κανέναν.
+    request_review: Αίτημα αξιολόγησης
+    # Accessible name of the button to withdraw a review request. {$name} is the person
+    remove_reviewer: Κατάργηση {$name}
+    no_candidates: Δεν υπάρχει κανένας άλλος από τον οποίο να ζητηθεί.
+    candidates_failed: Δεν ήταν δυνατή η φόρτωση της λίστας ατόμων.
+    reviewer_failed: Δεν ήταν δυνατή η ενημέρωση των αξιολογητών. Παρακαλούμε δοκιμάστε ξανά.
+    # Shown in the Review panel when the entry has no unpublished changes
+    nothing_to_review: Δεν υπάρχει τίποτα προς αξιολόγηση.
+    # Explains why the Review button is disabled
+    unsaved: Αποθηκεύστε τις αλλαγές σας πριν από την αξιολόγηση.
+    # Accessible name of the Comment button of a changed field, file or entry. {$label} is the field
+    # label, with the language name if there are several, or the name of the file or entry
+    comment_on_field: 'Σχολιασμός: {$label}'
+    comment_on_entry: Σχολιασμός ολόκληρης της καταχώρισης
+    # Label of a comment on a whole entry, which is also written to the Git service
+    whole_entry: Ολόκληρη η καταχώριση
+    # Note on a comment not submitted yet
+    pending: Σε εκκρεμότητα
+    summary_label: Σύνοψη
+    # Heading of the changes in the Review dialog
+    changes: Αλλαγές
+    new_entry: Αυτή η καταχώριση δεν έχει δημοσιευτεί ακόμη, επομένως όλα σε αυτήν είναι νέα.
+    # The same messages for one of the files of an entry made of several files
+    new_file: Αυτό το αρχείο δεν έχει δημοσιευτεί ακόμη, επομένως όλα σε αυτό είναι νέα.
+    deleted_file: Αυτό το αρχείο θα διαγραφεί όταν δημοσιευτεί η καταχώριση.
+    diff_failed: Δεν ήταν δυνατή η φόρτωση των αλλαγών.
+    head_changed: Αυτή η καταχώριση άλλαξε αφού ανοίξατε το παράθυρο διαλόγου. Δείτε τις πιο πρόσφατες αλλαγές πριν υποβάλετε.
+    show_latest: Εμφάνιση πιο πρόσφατων αλλαγών
+    # Warning on the change set page and in the Review dialog of asset files, when there are new
+    # changes
+    files_changed: Τα αρχεία άλλαξαν αφού τα ανοίξατε. Δείτε τις πιο πρόσφατες αλλαγές πριν υποβάλετε.
+    # Kind of change of a file in the Review dialog of the files changed in the Asset Library
+    file_uploaded: Μεταφορτώθηκε
+    file_deleted: Διαγράφηκε
+    file_metadata: Τα μεταδεδομένα άλλαξαν
+    # Confirmation shown when the Review dialog is closed with text that hasn’t been sent
+    discard_title: Απόρριψη αξιολόγησης;
+    discard_message: Ό,τι γράψατε δεν έχει σταλεί και θα χαθεί.
+    discard: Απόρριψη
+    # Notice at the top of the entry editor. {$names} lists who asked for changes
+    changes_requested_by: 'Αίτημα αλλαγών από: {$names}.'
+    changes_requested_by_updated: 'Αίτημα αλλαγών από: {$names}. Η καταχώριση έχει ενημερωθεί από τότε.'
+  # Notifications in the global toolbar, shown above the title of the entry or change set, or the
+  # number of files
+  review_notifications:
+    # The signed-in user is asked to review the change
+    review_requested: Ζητήθηκε η αξιολόγησή σας
+    # Reviewers have asked the signed-in user to revise their change. {$names} lists the reviewers
+    changes_requested: 'Ζητήθηκαν αλλαγές από: {$names}'
+  # Summary of the reviews of an unpublished entry, shown on the cards of the Editorial Workflow page
+  review_badge:
+    changes_requested: Ζητήθηκαν αλλαγές
+    approved: Εγκρίθηκε
+    # The signed-in user has been asked to review and hasn’t done so yet
+    review_requested: Ζητήθηκε αξιολόγηση
+    # Shown next to “Changes requested” or “Approved”. {$names} is the list of reviewers
+    by: 'από: {$names}'
+    # Shown next to “Changes requested” when changes have been made since they were asked for
+    updated_since: ενημερώθηκε από τότε
+    # Stands for a reviewer whose account no longer exists
+    unknown_reviewer: άγνωστος χρήστης
   # Buttons on a pending deletion card, and their confirmation dialogs. The two actions are the
   # reverse of a normal card’s: one calls the removal off, the other carries it out. The card’s own
   # buttons are labelled “Cancel” and “Delete”; the dialog needs the longer form, because it already
@@ -3702,6 +4495,27 @@ workflow:
       *   {{ {$count} από αυτές δεν έχουν δημοσιευτεί ακόμη, επομένως οι μη δημοσιευμένες αλλαγές σας θα απορριφθούν. Τυχόν δημοσιευμένες εκδόσεις θα παραμείνουν δημοσιευμένες. }}
   # Confirmation dialog shown before merging the pull request. Keep the wording free of Git jargon.
   confirm_publishing_entry_after_build: Είστε βέβαιοι ότι θέλετε να δημοσιεύσετε αυτή την καταχώριση; Οι αλλαγές σας θα εμφανιστούν στον ιστότοπο μόλις ολοκληρωθεί η εκ νέου δημιουργία του.
+  # Publish dialogs of entries, change sets and asset requests: warning shown when reviewers have
+  # requested changes, which doesn’t prevent publishing. {$names} is the list of those reviewers
+  publish_changes_requested: 'Αίτημα αλλαγών από: {$names}.'
+  # Same as above, when changes have been made since they were requested
+  publish_changes_requested_updated: 'Αίτημα αλλαγών από: {$names}. Έκτοτε έγιναν και άλλες αλλαγές.'
+  # Same place, when changes have been made since every approval. {$names} is the list of those who
+  # approved
+  publish_approval_outdated: 'Έγκριση προηγούμενης έκδοσης από: {$names}. Έκτοτε έγιναν και άλλες αλλαγές.'
+  # Publish and schedule dialogs: heading of the list of the files in the media folder that are
+  # published along with the entry, followed by the note on each file, next to its path
+  files_published_along: 'Αυτά τα αρχεία θα δημοσιευτούν μαζί με την καταχώριση:'
+  file_new: Νέο
+  file_replaced: Αντικαθιστά το δημοσιευμένο αρχείο
+  # Notice shown in the entry editor when the entry has unpublished changes that someone else saved
+  # as a draft, which the user’s own changes are added to. {$name} is the name of that person and
+  # {$time} when the draft was last saved
+  existing_draft: 'Υπάρχουν μη δημοσιευμένες αλλαγές από {$name} σε αυτή την καταχώριση (τελευταία αποθήκευση: {$time}). Ό,τι αποθηκεύετε προστίθεται σε αυτές.'
+  compare_with_published: Σύγκριση με τη δημοσιευμένη έκδοση
+  # Publish dialogs: warning shown when the entry has unpublished changes that someone else saved.
+  # {$name} is the name of that person
+  publishes_others_changes: 'Αυτό θα δημοσιεύσει και τις αλλαγές που αποθήκευσε σε αυτή την καταχώριση: {$name}.'
   # Workflow page: toast notifications shown while an entry is being published from a card, and
   # once publishing has completed
   publishing_entry: Δημοσίευση καταχώρισης…
@@ -3720,12 +4534,24 @@ workflow:
   # Error notification when an entry can’t be published because its branch has been committed to
   # since the entry was opened, so what would be published isn’t what was reviewed
   publish_refused_entry_changed: Η καταχώριση άλλαξε αφού την ανοίξατε. Επαναφορτώστε τη σελίδα για να ελέγξετε την πιο πρόσφατη έκδοση πριν τη δημοσιεύσετε.
+  # Error notification when an entry can’t be published from the CMS, because it uses an SVG image
+  # in a field that doesn’t allow SVG images, as they can contain a script that would run on the
+  # site. Keep the wording free of Git jargon
+  publish_refused_svg_images: Αυτή η καταχώριση δεν μπορεί να δημοσιευτεί εδώ, επειδή χρησιμοποιεί μια εικόνα SVG, η οποία μπορεί να περιέχει σενάριο. Χρησιμοποιήστε άλλη μορφή εικόνας ή ζητήστε από έναν προγραμματιστή να ελέγξει την εικόνα και να επιτρέψει τις εικόνες SVG στο πεδίο.
   review_on_x: Αξιολόγηση στο {$service}
   from_fork: Από fork
   fork_entry_editable: Αυτή η καταχώριση προέρχεται από pull request ενός συνεισφέροντα που άνοιξε από το “{$fork}”. Οι αλλαγές σας αποθηκεύονται στον κλάδο του. Ελέγξτε και κάντε merge το pull request στην υπηρεσία Git.
   fork_entry_locked: Αυτή η καταχώριση προέρχεται από pull request ενός συνεισφέροντα που άνοιξε από το “{$fork}”. Ο συνεισφέρων δεν επιτρέπει στους συντηρητές να το επεξεργαστούν, επομένως εδώ μπορεί μόνο να προβληθεί.
   fork_not_editable: Ο συνεισφέρων δεν επιτρέπει στους συντηρητές να επεξεργαστούν αυτό το pull request.
   fork_entry_gone: Το pull request του συνεισφέροντα δεν είναι πλέον ανοιχτό, επομένως οι αλλαγές δεν μπορούν να αποθηκευτούν σε αυτό.
+  # Error shown in the save error dialog when Save and Publish would also change entries or files of
+  # collections whose changes have to be reviewed on the Git service. `{$collections}` is one
+  # collection name or a list of them
+  publish_changes_reviewed_externally: |
+    .input {$count :integer}
+    .match $count
+    one {{ Αυτή η αλλαγή ενημερώνει επίσης καταχωρίσεις ή αρχεία στη συλλογή “{$collections}”, τα οποία πρέπει να αξιολογηθούν στο {$service}, επομένως δεν μπορεί να δημοσιευτεί αμέσως. Αποθηκεύστε την καταχώριση για αξιολόγηση. }}
+    *   {{ Αυτή η αλλαγή ενημερώνει επίσης καταχωρίσεις ή αρχεία στις συλλογές: {$collections}. Πρέπει να αξιολογηθούν στο {$service}, επομένως δεν μπορεί να δημοσιευτεί αμέσως. Αποθηκεύστε την καταχώριση για αξιολόγηση. }}
   # Error shown in the save error dialog when an entry can’t be saved for review, because a request
   # the CMS doesn’t show is already open from the branch the entry would be saved to. `{$number}` is
   # the request number, e.g. `#12` on GitHub or `!12` on GitLab. Keep the wording free of Git jargon
@@ -3821,6 +4647,8 @@ prefs:
     api_key_saved: Το κλειδί API αποθηκεύτηκε.
     api_key_removed: Το κλειδί API αφαιρέθηκε.
     api_key_invalid: Το κλειδί API που παρείχατε δεν είναι έγκυρο. Παρακαλούμε ελέγξτε το και δοκιμάστε ξανά.
+    model_saved: Το μοντέλο αποθηκεύτηκε.
+    model_deleted: Το μοντέλο διαγράφηκε.
 
   # Preferences operation errors
   error:
@@ -3913,6 +4741,8 @@ prefs:
       # Photo credit attribution
       # {$service} is the stock photo service name
       credit: Φωτογραφίες stock από {$service}
+      # {$service} is the stock video service name
+      video_credit: Τα βίντεο παρέχονται από {$service}
       no_services: Δεν έχουν ρυθμιστεί <a>υπηρεσίες φωτογραφιών</a>.
     cloud_storage:
       api_keys:
@@ -3922,6 +4752,13 @@ prefs:
       # {$service} is the cloud storage service name
       field_label: Κλειδί API {$service}
       no_services: Δεν έχουν ρυθμιστεί <a>υπηρεσίες αποθήκευσης στο σύννεφο</a>.
+    # YouTube search. Don’t localize “YouTube”
+    youtube:
+      api_keys:
+        title: Κλειδί YouTube API
+        description: Διαχειριστείτε το κλειδί API για την <a>αναζήτηση στο YouTube</a>.
+      # API key input label. {$service} is “YouTube”
+      field_label: Κλειδί API του {$service}
 
   # AI panel
   ai:
@@ -3932,6 +4769,44 @@ prefs:
     # API key input label, e.g., “OpenAI GPT API Key”
     # {$service} is the AI service name
     field_label: Κλειδί API {$service}
+
+    # Section to add models of the user’s own, such as one served by Ollama on their computer
+    custom_models:
+      title: Τα δικά σας μοντέλα
+      description: Προσθέστε δικά σας μοντέλα, όπως ένα που εξυπηρετείται από το Ollama στον υπολογιστή σας. Αποθηκεύονται μόνο σε αυτόν τον φυλλομετρητή.
+      add: Προσθήκη μοντέλου
+      edit: Επεξεργασία μοντέλου
+      delete: Διαγραφή μοντέλου
+      # {$model} is the model name
+      confirm_delete: Είστε βέβαιοι ότι θέλετε να διαγράψετε το μοντέλο “{$model}”; Θα αφαιρεθεί και ο πάροχός του, αν είναι το τελευταίο.
+      # Provider step of the dialog
+      provider: Πάροχος
+      provider_description: Επιλέξτε πάροχο ή προσθέστε ένα προσαρμοσμένο endpoint, όπως Ollama ή μια πύλη LLM.
+      new_provider: Νέο προσαρμοσμένο endpoint
+      next: Επόμενο
+      provider_name: Όνομα παρόχου
+      api_type: Τύπος API
+      api_type_default: Προεπιλογή
+      api_type_chat_completions: Chat Completions API
+      api_type_responses: Responses API
+      api_type_messages: Messages API
+      url: URL endpoint
+      url_placeholder: http://localhost:11434
+      api_key: Κλειδί API (προαιρετικό)
+      # Model step of the dialog
+      model_id: ID μοντέλου
+      model_name: Εμφανιζόμενο όνομα
+      model_url: URL endpoint (προαιρετικό)
+      vision: Δέχεται εικόνες
+      thinking: Σκέφτεται πριν απαντήσει
+      max_output_tokens: Μέγιστος αριθμός tokens εξόδου
+      error:
+        missing_name: Εισαγάγετε ένα όνομα για τον πάροχο.
+        duplicate_name: Υπάρχει ήδη πάροχος με αυτό το όνομα.
+        invalid_url: Εισαγάγετε ένα έγκυρο URL που ξεκινά με http:// ή https://.
+        missing_id: Εισαγάγετε το ID του μοντέλου.
+        duplicate_id: Αυτός ο πάροχος έχει ήδη μοντέλο με αυτό το ID.
+        missing_url: Εισαγάγετε το URL endpoint του μοντέλου ή του παρόχου.
 
   # Accessibility panel
   accessibility:
@@ -3986,6 +4861,25 @@ prefs:
         field_label: Κεφαλίδα εξουσιοδότησης (π.χ. Bearer <token>) (προαιρετική)
         saved: Η κεφαλίδα εξουσιοδότησης αποθηκεύτηκε.
         removed: Η κεφαλίδα εξουσιοδότησης αφαιρέθηκε.
+    resave:
+      title: Εκ νέου αποθήκευση περιεχομένου
+      description: Αφού αλλάξετε τη διαμόρφωση, όπως τη σειρά των πεδίων, αποθηκεύστε ξανά όλες τις καταχωρίσεις σας ώστε να γραφτούν στη νέα μορφή, σε ένα μόνο commit. Το ίδιο το περιεχόμενο δεν αλλάζει και το κείμενο Markdown παραμένει ως έχει, εκτός από τα στοιχεία του επεξεργαστή, που γράφονται με την τρέχουσα έξοδό τους. Τα σχόλια στα αρχεία αφαιρούνται, εκτός από όσα βρίσκονται στην αρχή και όσα έχουν οριστεί με την επιλογή πεδίου “comment”.
+      button_label: Εκ νέου αποθήκευση όλου του περιεχομένου
+      checking: Έλεγχος αρχείων…
+      nothing: Όλα τα αρχεία είναι ήδη στην τρέχουσα μορφή.
+      summary: |
+        .input {$count :integer}
+        .match $count
+          one {{ Θα ενημερωθεί {$count} αρχείο. }}
+          *   {{ Θα ενημερωθούν {$count} αρχεία. }}
+      failed: |
+        .input {$count :integer}
+        .match $count
+          one {{ {$count} αρχείο δεν μπορεί να αποθηκευτεί ξανά και θα παραμείνει ως έχει. Δείτε την κονσόλα του φυλλομετρητή για λεπτομέρειες. }}
+          *   {{ {$count} αρχεία δεν μπορούν να αποθηκευτούν ξανά και θα παραμείνουν ως έχουν. Δείτε την κονσόλα του φυλλομετρητή για λεπτομέρειες. }}
+      check_failed: Δεν ήταν δυνατός ο έλεγχος των αρχείων. Παρακαλούμε δοκιμάστε ξανά.
+      save_failed: Δεν ήταν δυνατή η εκ νέου αποθήκευση του περιεχομένου. Παρακαλούμε δοκιμάστε ξανά.
+      confirm_button: Εκ νέου αποθήκευση
 
 # ==============================================================================
 # Keyboard Shortcuts
@@ -3996,6 +4890,8 @@ keyboard_shortcuts_:
   view_content_library: Προβολή βιβλιοθήκης περιεχομένου
   view_asset_library: Προβολή βιβλιοθήκης πόρων
   search: Αναζήτηση για καταχωρίσεις και πόρους
+  next_page: Μετάβαση στην επόμενη σελίδα μιας σελιδοποιημένης λίστας
+  previous_page: Μετάβαση στην προηγούμενη σελίδα μιας σελιδοποιημένης λίστας
   create_entry: Δημιουργία νέας καταχώρισης
   save_entry: Αποθήκευση καταχώρισης
   cancel_editing: Ακύρωση επεξεργασίας καταχώρισης

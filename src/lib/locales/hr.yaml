@@ -23,9 +23,13 @@ reorder: Promijeni redoslijed
 # Dialog and form actions: confirmation and cancellation
 cancel: Odustani
 done: Gotovo
+close: Zatvori
 save: Spremi
 # Progress indicator shown on the save button while a save operation is in progress
 saving: Spremanje…
+# Editor toolbar button label used instead of `save` with Preview Workflow, where a save makes a
+# draft rather than publishing the entry
+save_draft: Spremi skicu
 
 # Publishing actions: used when committing changes to the repository
 publish: Objavi
@@ -52,6 +56,17 @@ collapse_all: Sažmi sve
 insert: Umetni
 restore: Vrati
 discard: Odbaci
+
+# Rich text editor equation dialog
+insert_equation: Umetni jednadžbu
+edit_equation: Uredi jednadžbu
+# Accessible names of the TeX input and the inline/block choice; Don’t localize TeX
+equation_tex: TeX
+equation_display: Prikaz
+equation_inline: U retku
+equation_block: Blok
+# Error message below the TeX input; Don’t localize `$`
+equation_invalid: Ovo nije moguće zapisati između znakova dolara. Provjerite sadrži li znak `$`, koji se mora zapisati kao `\\$`.
 
 # ==============================================================================
 # Common UI Elements
@@ -184,6 +199,9 @@ sign_in_error:
   TOKEN_REQUEST_FAILED: Traženje pristupnog tokena nije uspjelo. Pokušajte ponovno kasnije.
   TOKEN_REFRESH_FAILED: Osvježavanje pristupnog tokena nije uspjelo. Pokušajte ponovno kasnije.
   MALFORMED_RESPONSE: Poslužitelj je vratio neispravne podatke. Pokušajte ponovno kasnije.
+  # Errors the Git host reports when it sends the user back from its authorization page. {$reason} is the untranslated reason it gave, e.g. “The requested scope is invalid, unknown, or malformed.” or an error code like invalid_scope
+  AUTH_REQUEST_DENIED: 'Prijava je otkazana ili ju je Git host odbio: {$reason}'
+  AUTH_REQUEST_FAILED: 'Git host nije mogao autorizirati prijavu: {$reason}'
 
 # Backend and repository validation errors
 # Shown when the configured backend or repository is invalid or inaccessible
@@ -244,7 +262,7 @@ sign_in_with_mobile_instruction: Skenirajte QR kôd u nastavku mobitelom ili tab
 # Confirmation dialog shown when the CMS is opened with a sign-in link from the mobile sign-in
 # QR code. {$account} is the account name, {$service} is the Git service name, e.g. GitHub
 sign_in_with_link: Prijava putem poveznice
-sign_in_with_link_confirmation: Ova vas poveznica prijavljuje kao {$account} na usluzi {$service} i kopira postavke s uređaja na kojem je stvorena. Nastavite samo ako ste poveznicu sami stvorili.
+sign_in_with_link_confirmation: Ova vas poveznica prijavljuje kao {$account} na usluzi {$service} i kopira postavke s uređaja na kojem je stvorena. API ključevi i postavke spremljeni na ovom uređaju bit će zamijenjeni onima iz poveznice. Nastavite samo ako ste poveznicu sami stvorili.
 
 # Sign-in with Sveltia CMS Additions, which manages its own user accounts instead of the Git
 # service’s. Don’t localize “Sveltia CMS Additions”
@@ -299,11 +317,21 @@ additions:
     password: Lozinka
     # {$service} is the Git host, e.g. GitHub
     provider_only_no_password: Na svoj se račun prijavljujete samo putem usluge {$service}, pa nema lozinke koju biste mogli promijeniti. Administrator vam je može dodijeliti poništavanjem lozinke.
+  # Shown on the sign-in page to an admin while GitLab rejects the stored token
+  repair:
+    title: Potrebni su novi GitLab tokeni
+    description: GitLab više ne prihvaća token kojim se ovo web-mjesto povezuje s njim, pa sadržaj nije moguće učitati. Unesite nove tokene za nastavak. Ostavite OAuth polja prazna kako biste zadržali trenutačnu aplikaciju.
+    try_again: Pokušaj se ponovno prijaviti
   setup:
     use_admin_secret: Upotrijebi administratorsku tajnu
     title: Postavljanje Sveltia CMS Additions
     secret_description: Unesite administratorsku tajnu postavljenu u postavkama vaše usluge Sveltia CMS Additions. Čuva se samo u ovoj kartici dok traje postavljanje.
     admin_secret: Administratorska tajna
+    admin_secret_weak_warning: Administratorska tajna postavljena u postavkama vaše usluge Sveltia CMS Additions ne izgleda nasumično. I dalje radi, ali zamijenite je izlazom naredbe `openssl rand -base64 32`, ovdje otključajte spremljene postavke prethodnom tajnom, a zatim rotirajte podatkovni ključ.
+    generate_secret: Generiraj tajnu
+    generated_secret: Generirana tajna
+    copy_secret: Kopiraj tajnu
+    generate_secret_description: Kopirajte je, postavite je kao `ADMIN_SECRET` na svojoj usluzi Sveltia CMS Additions, npr. kao tajnu na nadzornoj ploči Cloudflarea, po potrebi ponovno uvedite uslugu, a zatim je unesite ovdje. Nigdje se ne sprema, stoga kopiju čuvajte u upravitelju lozinki.
     continue: Nastavi
     back: Natrag na prijavu
     admin_title: Administratorski račun
@@ -373,7 +401,13 @@ additions:
     previous_secret: Prethodna administratorska tajna
     unlock: Otključaj
     rekey: Počni ispočetka
-    rekey_confirmation: Počinjanjem ispočetka brišu se vjerodajnice GitHub aplikacije i ostale spremljene tajne, a svi korisnici bit će odjavljeni. Lozinke se zadržavaju. Želite li nastaviti?
+    rekey_confirmation: Počinjanjem ispočetka brišu se vjerodajnice GitHub aplikacije i ostale spremljene tajne, svi korisnici bit će odjavljeni i prekinut će se povezanost svih korisnika s računima na Git hostu. Administrator mora svakog korisnika ponovno povezati. Registracije putem pravila registracije bit će pauzirane dok ih administrator ponovno ne uključi. Lozinke se zadržavaju. Želite li nastaviti?
+    data_key_title: Podatkovni ključ
+    data_key_description: Podatkovni ključ šifrira tajne koje usluga pohranjuje. Promjenom administratorske tajne podatkovni ključ ostaje isti, stoga, ako je tajna možda otkrivena, promijenite je, a zatim ovdje rotirajte podatkovni ključ.
+    rotate_data_key: Rotiraj podatkovni ključ
+    rotate_data_key_confirmation: Time se sve spremljene tajne šifriraju novim podatkovnim ključem i odjavljuju svi korisnici, uključujući vas. Veze, računi pružatelja i lozinke zadržavaju se. Želite li nastaviti?
+    data_key_rotated: Podatkovni ključ je rotiran i svi su korisnici odjavljeni. Sve što je možda već pročitano ostaje izloženo, stoga zamijenite i spremljene ključeve i tokene na svojem Git hostu i drugim uslugama.
+    try_again: Pokušaj ponovno
     result:
       ok: GitHub je povezan. Sada se možete prijaviti.
       github_app_not_created: GitHub aplikacija nije stvorena. Upotrijebite administratorsku tajnu i pokušajte ponovno.
@@ -548,6 +582,13 @@ additions:
       # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
       # Git host, e.g. GitLab
       rule_members_hidden: Ovim pravilom nitko se ne može registrirati jer Sveltia CMS Additions na usluzi {$service} ne može vidjeti tko pripada grupi.
+      # Shown in the sign-up rules while they’re paused, e.g. after Start Over. {$service} is the
+      # Git host, e.g. GitHub
+      rules_paused_notice: Registracije putem ovih pravila pauzirane su. Ako ste upotrijebili opciju Počni ispočetka, prekinula je povezanost svih korisnika s njihovim računima na usluzi {$service}. Najprije ponovno povežite račune postojećih korisnika, a zatim ponovno uključite registracije. U suprotnom bi dobili nove račune, čak i ako su im stari bili onemogućeni.
+      # Label of the switch that pauses or resumes sign-ups through the rules
+      rules_enabled: Dopusti registraciju prema ovim pravilima
+      resume_rules: Ponovno uključi registracije
+      rules_resumed: Registracije su ponovno uključene.
       save: Spremi postavke prijave
       saved: Postavke prijave su spremljene.
     domains_tab: Domene
@@ -596,6 +637,8 @@ additions:
       oauth_on: Postavljeno
       oauth_off: Nije postavljeno
       repository_tokens: Tokeni koje usluga izdaje ograničeni su na repozitorij.
+      # Shown for a Forgejo instance where the limit of tokens couldn’t be checked
+      repository_tokens_unverified: Sveltia CMS Additions nije mogao potvrditi da su tokeni koje izdaje ograničeni na ovaj repozitorij. Zamijenite vezu u nastavku da biste ponovno provjerili. Ako se ova poruka i dalje prikazuje, nadogradite na Forgejo 15 ili noviji, a do tada bot računima dodijelite pristup samo ovom repozitoriju.
       # {$service} is the Git host, e.g. Gitea
       all_repositories: '{$service} ne može ograničiti token na jedan repozitorij, pa bot računima dodijelite pristup samo ovom repozitoriju.'
       statuses:
@@ -643,6 +686,7 @@ additions:
     wrong_admin_secret: Administratorska tajna nije točna.
     admin_secret_missing: Administratorska tajna nije postavljena u postavkama usluge Sveltia CMS Additions.
     admin_secret_too_short: Administratorska tajna postavljena u postavkama usluge Sveltia CMS Additions prekratka je. Upotrijebite najmanje 32 nasumična znaka.
+    admin_secret_weak: Administratorska tajna postavljena u postavkama usluge Sveltia CMS Additions ne izgleda nasumično. Zamijenite je izlazom naredbe `openssl rand -base64 32`.
     wrong_previous_secret: Prethodna administratorska tajna nije točna.
     not_an_admin: Ovaj korisnik nije administrator. Odaberite drugo korisničko ime.
     invalid_username: Korisničko ime sadrži od 3 do 30 malih slova, brojki, točaka, crtica ili podvlaka.
@@ -661,6 +705,8 @@ additions:
     invalid_credentials_input: 'Vjerodajnice nije bilo moguće spremiti: {$detail}'
     user_disabled: Ovaj je račun onemogućen. Zatražite pomoć od administratora.
     too_many_attempts: Previše pokušaja. Pokušajte ponovno kasnije.
+    too_many_comments: Ovaj unos ili ovo web-mjesto ima previše komentara, pa nije moguće dodati nove.
+    body_too_large: Zahtjev je prevelik.
     wrong_password: Trenutačna lozinka nije točna.
     same_password: Odaberite novu lozinku koja se razlikuje od trenutačne.
     invalid_github_login: Ovo nije valjano GitHub korisničko ime.
@@ -688,6 +734,7 @@ additions:
     rule_group_not_connected: Sveltia CMS Additions na usluzi {$provider} ne može vidjeti tko pripada grupi iz pravila registracije.
     provider_not_set_up: Sveltia CMS Additions još nije povezan s uslugom {$provider}. Zamolite administratora da dovrši postavljanje.
     provider_sign_in_unavailable: Prijava putem usluge {$provider} zahtijeva OAuth aplikaciju. Najprije je dodajte vezi u odjeljku Git host.
+    provider_access_required: Vaš račun na usluzi {$provider} nema pravo pisanja u repozitorij, pa ne možete zakazivati objavu.
     invalid_url: Na ovom URL-u nema instance usluge Gitea ili Forgejo. Provjerite počinje li s `https://`.
     invalid_repository: Repozitorij mora biti u obliku `owner/name`.
     invalid_bot_credentials: Git host ne prihvaća korisničko ime i lozinku bot računa. Bot račun ne smije koristiti dvofaktorsku autentifikaciju.
@@ -706,6 +753,7 @@ additions:
     project_not_found: Token ne može vidjeti projekt. Provjerite putanju projekta i ulogu tokena u njemu.
     same_token: Urednik i promatrač trebaju svaki svoj token, različitih korisnika.
     data_key_locked: Sveltia CMS Additions ne može se koristiti dok administrator ne dovrši promjenu administratorske tajne.
+    data_key_changed: Podatkovni ključ ili spremljene tajne promijenili su se tijekom ovog zahtjeva, pa nije dovršen. Pokušajte ponovno.
     not_configured: Sveltia CMS Additions nije ispravno konfiguriran. Zatražite pomoć od administratora.
     origin_not_allowed: Ovo web-mjesto ne smije koristiti Sveltia CMS Additions. Zamolite administratora da ga doda među dopuštene domene.
     provider_mismatch: Sveltia CMS Additions povezan je s drugim Git hostom od onoga koji koristi ovo web-mjesto. Zamolite administratora da provjeri konfiguraciju.
@@ -728,6 +776,8 @@ additions:
     invalid_email_provider: Ovaj pružatelj usluge e-pošte nije podržan.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: Vaša je lozinka poništena. Prijavite se svojim korisničkim imenom i privremenom lozinkom koju vam je dao administrator, a zatim odaberite novu.
+    # Shown to whoever can’t sign in as the Git host rejects the site’s stored token
+    git_token_rejected: GitLab više ne prihvaća token kojim se ovo web-mjesto povezuje s njim. Zamolite administratora da se prijavi i unese nove tokene.
     # {$url} is the URL of the service
     incompatible: Ova verzija Sveltia CMS-a ne radi s uslugom Sveltia CMS Additions na adresi {$url}.
     unreachable: Nije moguće pristupiti usluzi Sveltia CMS Additions. Pokušajte ponovno kasnije.
@@ -830,10 +880,18 @@ install_as_app: Instaliraj kao aplikaciju
 contents: Sadržaj
 assets: Resursi
 editorial_workflow: Uredničko radno okruženje
+# Label and tooltip of the Editorial Workflow button in the page switcher when it has a badge with
+# the number of items in review. {$count} is that number
+editorial_workflow_in_review_count: 'Uredničko radno okruženje (na pregledu: {$count :integer})'
+# Same, but used when the workflow has no In Review stage, so the items in the Ready stage are
+# counted instead. {$count} is that number
+editorial_workflow_ready_count: 'Uredničko radno okruženje (spremno: {$count :integer})'
 # Name of the Editorial Workflow page when all the content uses Preview Workflow, which has no
 # review stages, so the page only lists the drafts
 drafts: Skice
 cms_config: Konfiguracija CMS-a
+# Administration section listing the singletons with the `admin` option
+site_settings: Postavke web-mjesta
 # Mobile menu page title (shown only on small screens)
 menu: Izbornik
 # Mobile menu page section heading listing the custom pages registered by the site
@@ -901,7 +959,11 @@ publishing_changes_failed: Objava promjena nije uspjela. Pokušajte ponovno.
 
 # Notifications: button aria-labels and section headings
 show_notifications: Prikaži obavijesti
+# Same, but used when there are some. {$count} is the number of notifications
+show_notifications_count: Prikaži obavijesti ({$count :integer})
 notifications: Obavijesti
+# Shown in the notifications menu when it’s empty
+no_notifications: Nemate obavijesti.
 
 # Account menu: button aria-labels and section headings
 show_account_menu: Prikaži izbornik računa
@@ -912,10 +974,26 @@ account: Račun
 live_site: Objavljeno web-mjesto
 git_repository: Git repozitorij
 settings: Postavke
+settings_load_failed: Postavke nije bilo moguće učitati. Pokušajte ponovno kasnije.
 
 # Page for the people who look after the CMS, apart from the personal settings: user management
 # and the CMS configuration
 administration: Administracija
+
+# Branch menu: button label and tooltip, and the states of its list
+switch_branch: Promijeni granu
+# Branch menu: current branch fallback label and menu name
+branch_menu: Grana
+loading_branches: Učitavanje grana…
+no_branches: Nema pronađenih grana.
+# Toast notification shown when the branch requested with the `branch` URL parameter isn’t available
+# {$branch} is the branch name
+branch_not_available: Grana „{$branch}” nije dostupna, pa se umjesto nje koristi zadana grana.
+# Button on the sign-in error page that opens the CMS on the default branch when the branch requested with the `branch` URL parameter can’t be loaded
+back_to_default_branch: Natrag na zadanu granu
+# Infobar shown on a small screen while the CMS works on a branch other than the configured one
+# {$branch} is the branch name
+other_branch_notice: Radite na grani „{$branch}”.
 
 # Help menu: button aria-labels and section headings
 show_help_menu: Prikaži izbornik pomoći
@@ -985,6 +1063,7 @@ asset_location:
   repository: Vaše web-mjesto
   external: Vanjske lokacije
   stock_photos: Stock fotografije
+  stock_videos: Stock videozapisi
   # Ways to create an image, such as a QR code
   new_image: Nova slika
 
@@ -1048,6 +1127,50 @@ file_not_found: Datoteka nije pronađena.
 # {$selected} is the selected item count and {$total} is the total item count
 x_of_x_selected: Odabrano {$selected} od {$total}
 
+# Pagination of the entry list, shown below it
+# Accessible name of the pagination controls
+pagination: Straničenje
+previous_page: Prethodna stranica
+next_page: Sljedeća stranica
+# Accessible name of the menu to pick a page
+page: Stranica
+# {$page} is a page number, as listed in the menu
+page_x: Stranica {$page :integer}
+# Accessible name of the menu to pick the number of items on a page
+items_per_page: Stavki po stranici
+# {$count} is the number of items on a page, as listed in the menu
+x_per_page: '{$count :integer} po stranici'
+# Position of the items on the current page, e.g. “26–50 of 340”. {$first} and {$last} are the
+# positions of the first and last items, and {$total} is the total number of items
+page_range: '{$first :integer}–{$last :integer} od {$total :integer}'
+# Announced to screen readers when the page changes. {$page} is the page number and {$count} is the
+# number of pages
+page_x_of_y: Stranica {$page :integer} od {$count :integer}
+# Banner shown above the entry list when every entry on the current page is selected, like Gmail’s.
+# {$count} is the number of entries on the page
+all_x_entries_on_page_selected: |
+  .input {$count :integer}
+  .match $count
+    one {{ Odabran je {$count} unos na ovoj stranici. }}
+    few {{ Odabrana su sva {$count} unosa na ovoj stranici. }}
+    *   {{ Odabrano je svih {$count} unosa na ovoj stranici. }}
+# Button in the banner that selects the entries on the other pages too. {$count} is the total number
+# of entries
+select_all_x_entries: |
+  .input {$count :integer}
+  .match $count
+    one {{ Odaberi {$count} unos }}
+    few {{ Odaberi sva {$count} unosa }}
+    *   {{ Odaberi svih {$count} unosa }}
+# Banner shown once every entry on every page is selected. {$count} is the total number of entries
+all_x_entries_selected: |
+  .input {$count :integer}
+  .match $count
+    one {{ Odabran je {$count} unos. }}
+    few {{ Odabrana su sva {$count} unosa. }}
+    *   {{ Odabrano je svih {$count} unosa. }}
+clear_selection: Poništi odabir
+
 # View switcher: toggle between list and grid views
 switch_view: Promijeni prikaz
 table_view: Prikaz tablice
@@ -1105,6 +1228,18 @@ descending_number: '{$label}, od najvećeg do najmanjeg'
 # Filter menu: button labels and options
 filter: Filtriraj
 filtering_options: Opcije filtriranja
+# Value filter in the Filter menu: its label followed by the number of picked values, e.g.
+# “Category (2)”. {$label} is the filter label and {$count} is the number of picked values
+filter_label_with_count: '{$label} ({$count :integer})'
+# Filter menu item opening a dialog to pick from a long list of values: the filter label, followed
+# by the number of picked values if any. {$label} is the filter label and {$count} is the number of
+# picked values
+filter_label_dialog: '{$label}…'
+filter_label_with_count_dialog: '{$label} ({$count :integer})…'
+# Accessible name of the search box in the dialog listing the values of a filter
+search_values: Pretraži vrijednosti
+# Filter menu item that turns every filter off
+clear_filters: Očisti filtre
 
 # Group menu: button labels and options
 group: Grupiraj
@@ -1199,6 +1334,20 @@ back_to_parent_folder: Natrag na nadređenu mapu
 
 # Search page: headings and aria-labels
 search_results: Rezultati pretraživanja
+# Accessible name of the dropdown that limits a search to a collection or an asset folder
+search_in: Pretraži u
+# Dropdown option to search every collection
+all_contents: Sav sadržaj
+# Heading of the search results outside the collection the search has started from
+other_collections: Ostale zbirke
+# Heading of the search results outside the asset folder the search has started from
+other_folders: Ostale mape
+# Buttons shown when nothing matches in the collection or folder being searched
+search_all_contents: Pretraži sav sadržaj
+search_all_assets: Pretraži sve resurse
+# Added to the screen reader announcement when a search is limited
+# {$target} is the name of a collection or an asset folder
+searching_in_x: 'Pretražuje se: {$target}.'
 # {$terms} is the current search query text
 search_results_for_x: Rezultati pretraživanja za „{$terms}”
 
@@ -1395,6 +1544,15 @@ copy_options: Opcije kopiranja
 edit_asset: Uredi resurs
 # {$name} is the selected asset name
 edit_x: Uredi {$name}
+# {$name} is the description of a stock video, which can be played in the Select Video dialog
+play_x: 'Reproduciraj: {$name}'
+stop_x: 'Zaustavi: {$name}'
+
+# Shown when the Asset Library’s dialogs, e.g. to select or upload assets, can’t be loaded
+asset_tools_load_failed: Alate za resurse nije bilo moguće učitati. Pokušajte ponovno.
+
+# Shown when the image editor or a panel to create an image can’t be loaded
+image_tools_load_failed: Alate za slike nije bilo moguće učitati. Pokušajte ponovno.
 
 # Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
 # the Select Image dialog. The dialog title is the “edit_x” string above
@@ -1512,8 +1670,10 @@ replace_x: Zamijeni {$name}
 # File/Image field: labels of the Replace and Remove buttons
 replace_file: Zamijeni datoteku
 replace_image: Zamijeni sliku
+replace_video: Zamijeni videozapis
 remove_file: Ukloni datoteku
 remove_image: Ukloni sliku
+remove_video: Ukloni videozapis
 
 # File selection prompts: drop zones and file pickers
 # Browse prompt shown when drag-and-drop is unavailable on desktop and pointer devices
@@ -1858,6 +2018,47 @@ no_entries_created: Ova zbirka još nema unosa.
 create_new_entry: Stvori novi unos
 # “Entry” option label in the create button menu
 entry: Unos
+# Option in the create button menu to start an entry without a template
+blank_entry: Prazan unos
+
+# Entry templates: menu item in the editor’s overflow menu to save the open entry as a template
+save_as_template: Spremi kao predložak…
+# Title of the dialog saving an entry as a template
+save_entry_as_template: Spremanje kao predložak
+# Accessible name of the text field for the name of a template
+template_name: Naziv predloška
+# Description above the text field for the name of a template
+enter_template_name: Unesite naziv predloška.
+# Note shown when a template with the entered name exists
+template_replace_note: Predložak s tim nazivom već postoji. Bit će zamijenjen.
+# Note shown when some files or related entries of the entry can’t be part of the template
+template_assets_note: Datoteke koje nisu spremljene ili pripadaju samo ovom unosu te reference na unose koji nisu spremljeni neće biti uključene.
+# Toast shown after an entry has been saved as a template
+template_saved: Predložak je spremljen.
+# Error shown when a template couldn’t be saved
+saving_template_failed: Predložak nije bilo moguće spremiti. Pokušajte ponovno.
+# Option in the create button menu to rename or delete templates
+manage_templates: Upravljanje predlošcima…
+# Title of the dialog listing templates, and the accessible name of the list
+manage_templates_title: Upravljanje predlošcima
+# Text shown in the dialog listing templates when there are none
+no_templates: Nema predložaka.
+# Validation errors for the name of a template
+template_name_error:
+  empty: Unesite naziv.
+  duplicate: Drugi predložak već ima taj naziv.
+# Error shown when a template couldn’t be renamed
+renaming_template_failed: Predložak nije bilo moguće preimenovati. Pokušajte ponovno.
+# Title of the dialog confirming the deletion of a template
+delete_template: Izbriši predložak
+# Accessible name of the button deleting a template; {$name} is the template name
+delete_template_x: Izbriši {$name}
+# {$name} is the template name
+confirm_deleting_template: Jeste li sigurni da želite izbrisati predložak „{$name}”?
+# Added to `confirm_deleting_template` for the collection’s default template
+confirm_deleting_default_template: To je zadani predložak, pa će novi unosi biti prazni.
+# Error shown when a template couldn’t be deleted
+deleting_template_failed: Predložak nije bilo moguće izbrisati. Pokušajte ponovno.
 
 # Special entry types
 # Fallback label for collection index files when no custom label is configured
@@ -1928,6 +2129,51 @@ assets_saved_and_published: |
     one {{ Spremljen je i objavljen {$count} resurs. }}
     few {{ Spremljena su i objavljena {$count} resursa. }}
     *   {{ Spremljeno je i objavljeno {$count} resursa. }}
+assets_submitted_for_review: |
+  .input {$count :integer}
+  .match $count
+    1   {{ Resurs je poslan na pregled. }}
+    one {{ {$count} resurs poslan je na pregled. }}
+    few {{ {$count} resursa poslana su na pregled. }}
+    *   {{ {$count} resursa poslano je na pregled. }}
+assets_replacement_needs_direct_changes: Ova zamjena mijenja i unose, koje još nije moguće pregledati iz biblioteke resursa. Postavite `direct_asset_changes` da biste zamijenili resurs.
+assets_replacement_spans_reviews: Datoteke nije moguće zamijeniti zajedno jer čekaju pregled u različitim zahtjevima za povlačenje. Najprije ih objavite ili odbacite.
+asset_awaiting_review: Čeka pregled
+asset_awaiting_review_note: Ova je datoteka spremljena radi pregleda i nije na vašem web-mjestu dok se ne objavi.
+assets_publish_failed: Datoteku nije bilo moguće objaviti. Pokušajte ponovno.
+assets_discard_failed: Datoteku nije bilo moguće odbaciti. Pokušajte ponovno.
+assets_publish_refused_changed: Datoteke su promijenjene nakon što ste ih otvorili. Ponovno učitajte stranicu kako biste pregledali najnoviju verziju prije objave.
+assets_publish_refused_other: Ove datoteke nije moguće objaviti ovdje jer uključuju druge promjene koje vam CMS ne može prikazati. Zamolite razvojnog programera da ih pregleda.
+asset_request_title: |
+  .input {$count :integer}
+  .match $count
+    1   {{ Promijenjena datoteka }}
+    one {{ {$count} promijenjena datoteka }}
+    few {{ {$count} promijenjene datoteke }}
+    *   {{ {$count} promijenjenih datoteka }}
+asset_discard_confirm_title: Odbacivanje promjena
+asset_discard_confirm_uploads: Prenesene datoteke bit će izbrisane. To se ne može poništiti.
+asset_discard_confirm_other: Promjene na čekanju bit će odbačene. Datoteke ostaju kakve jesu.
+asset_publish_confirm_title: Objava promjena
+asset_publish_confirm_upload: Prenesene datoteke bit će objavljene na vašem web-mjestu.
+asset_publish_confirm_delete: Izbrisane datoteke bit će uklonjene s vašeg web-mjesta.
+asset_publish_confirm_metadata: Promjene metapodataka bit će objavljene.
+assets_pending_change: Datoteka ima promjene koje čekaju pregled. Najprije ih objavite ili odbacite.
+asset_request_not_allowed: To se sada ne može učiniti sa zahtjevom za povlačenje. Možda se promijenila njegova faza ili vaša dopuštenja.
+asset_request_move_next: Premjesti u status „{$stage}”
+asset_request_working: Ažuriranje datoteka…
+asset_request_published: Datoteke su objavljene.
+asset_request_discarded: Datoteke su odbačene.
+asset_awaiting_stage_note: Prije objave premjestite je u status „{$stage}” na stranici Uredničko radno okruženje.
+asset_awaiting_review_delete_note: Brisanje ove datoteke spremljeno je radi pregleda. Datoteka ostaje na vašem web-mjestu dok se brisanje ne objavi.
+asset_awaiting_review_metadata_note: Promjene metapodataka ove datoteke spremljene su radi pregleda i nisu na vašem web-mjestu dok se ne objave.
+asset_request_file_deleted: '{$path} (izbrisano)'
+asset_request_file_metadata: Metapodaci datoteke {$path}
+asset_request_metadata_unavailable: Sadržaj nije dostupan. Pregledajte zahtjev za povlačenje na Git usluzi.
+# Warning in the dialog confirming that files are published, listing the ones that may be unsafe
+publish_active_files: 'Ove datoteke nisu uobičajeni mediji ni dokumenti te mogu pokretati skripte na vašem web-mjestu ili promijeniti način na koji se ono izgrađuje. Objavite ih samo ako im vjerujete:'
+assets_deletion_needs_direct_changes: Brisanje ovog resursa mijenja i unose, koje još nije moguće pregledati iz biblioteke resursa. Postavite `direct_asset_changes` da biste izbrisali resurs.
+assets_deletion_now_used: Unosi sada koriste datoteke koje treba izbrisati, pa brisanje nije moguće objaviti. Ažurirajte unose ili odbacite brisanje.
 asset_urls_copied: |
   .input {$count :integer}
   .match $count
@@ -2069,6 +2315,34 @@ editor_options: Opcije uređivača
 # Preview controls
 show_second_pane: Prikaži drugo okno
 show_preview: Prikaži pretpregled
+preview_file: Pretpregledaj {$name}
+# Responsive design mode of the preview pane, which shows the preview at the size of a device.
+# Label of the button that turns the mode on and off
+responsive_design_mode: Način prilagodljivog dizajna
+# Accessible label of the bar of controls above the preview
+preview_size_controls: Kontrole veličine pretpregleda
+# Accessible label of the menu of viewport sizes
+preview_size: Veličina pretpregleda
+# Names of the built-in viewport sizes
+preview_size_mobile: Mobitel
+preview_size_tablet: Tablet
+preview_size_desktop: Računalo
+# Choice shown in the size menu when the size isn’t one of those listed
+preview_size_custom: Prilagođeno
+# Accessible labels of the number inputs for the viewport size in pixels
+preview_width: Širina okvira prikaza
+preview_height: Visina okvira prikaza
+# Placeholder of the height input when the preview fills the pane’s height
+preview_height_auto: Automatski
+# Button that swaps the width and height of the viewport
+rotate_preview: Zakreni
+# Accessible label of the zoom menu
+preview_zoom: Zumiranje
+# Zoom option that scales the preview down to fit the pane
+preview_zoom_fit: Prilagodi
+# Accessible labels of the handles dragged to resize the preview
+resize_preview_width: Promijeni širinu pretpregleda
+resize_preview_height: Promijeni visinu pretpregleda
 
 # Editor settings
 sync_scrolling: Sinkroniziraj pomicanje
@@ -2083,6 +2357,9 @@ locale_content_error_short: (pogreška)
 field_groups: Grupe polja
 # Short status indicator appended to field group names
 field_group_error_short: (pogreška)
+
+# Accessible name of the tabs for the files an entry is made of, shown in the editor
+entry_files: Datoteke unosa
 
 # Pane labels
 edit: Uredi
@@ -2101,6 +2378,18 @@ preview_content: Pretpregledaj sadržaj
 
 # Preview iframe labels
 content_preview: Pretpregled sadržaja
+
+# Live preview in the preview pane
+live_preview:
+  connecting: Povezivanje s pretpregledom uživo…
+  unavailable: Pretpregled uživo nije dostupan, pa se prikazuje ugrađeni pretpregled.
+  unavailable_same_origin: Pretpregled uživo nije dostupan, pa se prikazuje ugrađeni pretpregled. Stranica na istom ishodištu kao CMS nema pohranu, a njezine skripte i fontovi moraju se posluživati s CORS zaglavljima. Pogledajte konzolu preglednika.
+  unavailable_redirected: Stranica pretpregleda preusmjerena je na ishodište CMS-a, pa se prikazuje ugrađeni pretpregled. Provjerite opciju `site_url`.
+  out_of_date: Pretpregled je zastario.
+  invalid_entry: Unos sadrži nevaljane vrijednosti, pa stranicu nije moguće prikazati.
+  not_found: Web-mjesto nema stranicu za ovaj unos.
+  render_failed: Stranicu nije bilo moguće prikazati.
+  no_url: Adresu stranice još nije moguće odrediti. Ispunite polja koja koristi.
 
 # Locale content options
 # {$locale} is the localized language name for the content options menu, e.g., English
@@ -2165,12 +2454,43 @@ deploy_preview:
   # control is disabled meanwhile, because the live site holds the published version, or nothing at
   # all when the entry is new
   awaiting: Provjera pretpregleda
+  # Button label while the provider is building a preview of the changes in a change set. The
+  # button is disabled meanwhile
+  building_label: Izgradnja pretpregleda…
+  # Shown below the button to check again, when the provider reports no preview of the changes in a
+  # change set
+  not_found: Za ove promjene još nije pronađen pretpregled.
   # Short forms of the states above, used on the compact badge shown on an Editorial Workflow card,
   # where the full sentences don’t fit. A lookup in flight gets no badge, because it’s over in
   # moments
   short:
     building: Izgradnja…
     failed: Izgradnja nije uspjela
+
+# Indicator in the global toolbar that tells editors whether the change they saved is live on the
+# site. The state comes from the CI/CD provider connected to the Git backend. Keep the wording free
+# of CI jargon, as editors are often non-technical.
+site_status:
+  # Name of the popup opened from the indicator, read by screen readers
+  label: Stanje web-mjesta
+  # Button label in the toolbar while the site is being updated with the saved change
+  building: Izgradnja…
+  # Button label once the saved change is live, shown for a few seconds
+  updated: Web-mjesto je ažurirano
+  # Button label when the site couldn’t be updated with the saved change
+  failed: Izgradnja nije uspjela
+  # Explanation in the popup while the site is being updated. The changes may be someone else’s, as
+  # the indicator also appears when a build is already running at sign-in
+  building_description: Web-mjesto se ažurira najnovijim promjenama. To može potrajati nekoliko minuta.
+  # Explanation in the popup once the change is live
+  updated_description: Najnovije promjene sada su vidljive na web-mjestu.
+  # Explanation in the popup when the site couldn’t be updated. The failure may lie in the site’s own
+  # code rather than the change, so the editor is told not to assume it’s theirs, and who to ask
+  failed_description: Najnovije promjene su spremljene, ali još nisu vidljive jer web-mjesto nije bilo moguće ažurirati. Uzrok nisu nužno vaše promjene. Ako se problem nastavi, obratite se administratoru web-mjesta.
+  # Button in the popup to ask the CI/CD provider again after a failure
+  check_again: Provjeri ponovno
+  # Button in the popup to hide the indicator after a failure
+  dismiss: Sakrij
 
 # Content copying from other locales
 copy_from: Kopiraj s jezika…
@@ -2197,6 +2517,11 @@ revert_changes: Poništi promjene
 revert_all_changes: Poništi sve promjene
 restore_default: Vrati zadano
 clear_all: Očisti sve
+unset: Ukloni vrijednost
+set_value: Postavi vrijednost
+not_set: Nije postavljeno
+# Button showing a menu of the optional fields that can be added to an entry, object or list item
+add_field: Dodaj polje
 confirm_reverting_changes: Jeste li sigurni da želite poništiti sve promjene napravljene u ovom unosu?
 # {$locale} is a locale name, e.g. French
 confirm_reverting_changes_x_locale: Jeste li sigurni da želite poništiti sve promjene napravljene u sadržaju na jeziku {$locale}?
@@ -2370,6 +2695,10 @@ entry_sidebar:
     generated_on_save: Slug se generira iz sadržaja unosa pri spremanju. Datum i vrijeme u njemu bit će oni u trenutku spremanja.
     unavailable: Ovaj unos nema slug.
 
+  # Review panel: shows the reviews and comments on an unpublished entry
+  review:
+    title: Pregled
+
   # History panel: shows entry commit history
   history:
     title: Povijest
@@ -2391,6 +2720,10 @@ entry_sidebar:
     # Summary of the unsaved changes, shown as the newest revision
     unsaved: Nespremljene promjene
     unsaved_description: Vaše izmjene koje još nisu spremljene
+    # Summary of the saved draft of an entry that hasn’t been published, shown as the newest revision
+    unpublished_changes: Neobjavljene promjene
+    # Label of a revision saved to a draft that hasn’t been published yet
+    unpublished: Neobjavljeno
     restore: Vrati ovu reviziju
     restore_from: Vrati reviziju „Od”
     show_unchanged: Prikaži nepromijenjena polja
@@ -2602,6 +2935,9 @@ dimensions: Dimenzije
 duration: Trajanje
 # Short heading for a list of entries using the selected asset
 used_in: Koristi se u
+# An entry template using the selected asset, shown in the “Used in” list. {$collection} is the
+# collection name and {$template} is the template name
+used_in_entry_template: '{$collection} › {$template} (predložak)'
 created_date: Datum stvaranja
 location: Lokacija
 
@@ -2788,11 +3124,13 @@ assets_dialog:
   title:
     file: Odaberite datoteku
     image: Odaberite sliku
+    video: Odaberite videozapis
     folder: Odaberite mapu
 
   # Search input labels
   search_for_file: Pretraži datoteke
   search_for_image: Pretraži slike
+  search_for_video: Pretraži videozapise
 
   # Locations panel aria-label
   locations: Lokacije
@@ -2826,15 +3164,52 @@ assets_dialog:
     invalid_key: Vaš API ključ nije valjan ili je istekao. Provjerite ga i pokušajte ponovno.
     search_fetch_failed: Došlo je do pogreške pri pretraživanju resursa. Pokušajte ponovno kasnije.
     image_fetch_failed: Došlo je do pogreške pri preuzimanju odabranog resursa. Pokušajte ponovno kasnije.
+    video_fetch_failed: Došlo je do pogreške pri preuzimanju odabranog videozapisa. Pokušajte ponovno kasnije.
+    video_too_large: Nijedna verzija ovog videozapisa ne stane u ograničenje veličine datoteke od {$size}.
+    video_play_failed: Videozapis nije bilo moguće reproducirati. I dalje ga možete odabrati.
+
+  # YouTube panel of a Video field. Don’t localize “YouTube”
+  youtube:
+    enter_link: 'Zalijepite YouTube poveznicu ili ID videozapisa:'
+    # Status of the pasted value
+    checking: Provjera videozapisa…
+    invalid: Ovo nije poveznica ni ID YouTube videozapisa.
+    ready: Videozapis je odabran.
+    unverified: Videozapis nije bilo moguće provjeriti, vjerojatno zbog problema s mrežom. I dalje ga možete umetnuti.
+    unavailable: Ovaj videozapis ne postoji, privatan je ili se ne može ugraditi.
+    # YouTube search, with the user’s own YouTube Data API key
+    search_heading: Pretraživanje YouTubea
+    search_query: Pojmovi za pretraživanje
+    search: Pretraži
+    no_api_key: Unesite svoj API ključ za YouTube Data da biste pretraživali videozapise.
+    get_api_key: Nabavite API ključ
+    results: Rezultati s YouTubea
+    no_results: Nema pronađenih videozapisa.
+    load_more: Učitaj više
+    terms: Uvjeti pružanja usluge YouTubea
+    privacy: Googleova pravila o privatnosti
+    error_invalid_key: YouTube je odbio API ključ. Provjerite je li točan i dopuštaju li njegova ograničenja ovo web-mjesto.
+    error_quota: Dnevna kvota pretraživanja za API ključ iskorištena je. Pokušajte ponovno sutra ili umjesto toga zalijepite poveznicu.
+    error_not_enabled: YouTube Data API nije omogućen za projekt API ključa.
+    error_network: Nije moguće pristupiti YouTubeu. Provjerite vezu i pokušajte ponovno.
+    error_failed: Pretraživanje nije uspjelo. Pokušajte ponovno kasnije.
 
   # Stock photo panels
   available_images: Dostupne slike
+  available_videos: Dostupni videozapisi
   available_files: Dostupne datoteke
+
+  # Stock videos
+  downloading_video: Preuzimanje videozapisa…
+  video: Videozapis
+  # {$duration} is the length of a video, like 0:24
+  video_duration: Videozapis, {$duration}
 
   # URL entry option
   enter_url: Unesite URL
   enter_file_url: 'Unesite URL datoteke:'
   enter_image_url: 'Unesite URL slike:'
+  enter_video_url: 'Unesite URL videozapisa:'
   # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
   retrieve_url: Dohvati ako je moguće
   retrieving_url: Dohvaćanje…
@@ -2842,6 +3217,7 @@ assets_dialog:
     network: Datoteku nije bilo moguće dohvatiti, vjerojatno zato što njezin poslužitelj to ne dopušta. I dalje možete umetnuti URL kakav jest ili preuzeti datoteku pa je prenijeti.
     http: Poslužitelj je vratio pogrešku. Provjerite URL i pokušajte ponovno ili umetnite URL kakav jest.
     image_type: URL ne vodi na sliku.
+    video_type: URL ne vodi na videozapis.
     file_type: URL vodi na web-stranicu, a ne na datoteku.
     size: Datoteka premašuje ograničenje veličine.
     timeout: Poslužitelj je predugo odgovarao. Pokušajte ponovno kasnije ili umetnite URL kakav jest.
@@ -2861,6 +3237,7 @@ assets_dialog:
   # Photo credit dialog (stock photos)
   photo_credit:
     title: Zasluge za fotografiju
+    video_title: Zasluge za videozapis
     description: 'Ako je moguće, navedite sljedeće zasluge:'
     # {$field} is the label of the Markdown field the credit is added to
     insert_to_field: Umetni u polje „{$field}”
@@ -2911,6 +3288,13 @@ editor_components:
   title: Naslov
   link: Poveznica
   caption: Opis slike
+  # Divider marking where the excerpt of an entry ends, written as `<!--more-->`
+  more: Oznaka More
+
+# DateTime field: labels of the properties saved with the `fields` option
+date_time_properties:
+  datetime: Datum i vrijeme
+  timezone: Vremenska zona
 
 # Image field: labels of the properties saved along with the image
 image_properties:
@@ -2922,6 +3306,8 @@ image_properties:
   credit: Zasluge
   width: Širina
   height: Visina
+  # Length of a video in whole seconds
+  duration: Trajanje (sekunde)
   # Focal point of an image: the part kept in view when the image is cropped
   focus: Žarišna točka
   # When the photo was taken
@@ -3055,9 +3441,10 @@ config:
 
   # Error location prefixes
   error_locator:
-    # {$collection}, {$file}, {$component}, and {$field} are the offending config item names
+    # {$collection}, {$file}, {$folder}, {$component}, and {$field} are the offending config item names
     collection: zbirka {$collection}
     file: datoteka {$file}
+    folder: mapa {$folder}
     component: komponenta {$component}
     # Don’t localize `{$field}`
     field: polje `{$field}`
@@ -3125,6 +3512,8 @@ config:
     invalid_sanitize_replacement: Opcija `sanitize_replacement` postavljena je na `{$replacement}`, ali sadrži znak koji se ne smije koristiti u slugu, pa ga ne može zamijeniti.
     # {$option} is the option name (`site_url` or `display_url`) and {$url} is the configured value
     invalid_url_option: Opcija `{$option}` postavljena je na `{$url}`, ali mora biti apsolutni URL koji počinje s `https://` ili `http://`.
+    # Don’t localize `per_page` and `pagination`
+    invalid_pagination_per_page: Opcija `per_page` opcije `pagination` mora biti pozitivan cijeli broj, primjerice `50`.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: Opcija `stages` opcije `publish_mode` mora počinjati s `draft` i navoditi faze redoslijedom `draft`, `pending_review`, `pending_publish`, bez ponavljanja.
     # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
@@ -3185,8 +3574,14 @@ config:
     option_field_not_found: Opcija `{$option}` upućuje na `{$name}`, ali takvo polje nije definirano.
     # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
     fieldset_not_found: Skup polja „{$name}” je uključen, ali nije definiran u opciji `fieldsets`.
-    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
-    circular_fieldset: 'Skup polja ne može uključivati sam sebe, ni izravno ni preko drugog skupa: {$path}.'
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`; Don’t localize `max_depth`
+    circular_fieldset: 'Skup polja uključuje sam sebe: {$path}. Da biste ga ponavljali do određene dubine, dodajte opciju `max_depth` uključivanju koje zatvara petlju.'
+    # {$name} is the fieldset name and {$path} is the names of the fieldsets including each other, e.g. `card → card`
+    fieldset_in_own_list: 'Skup polja „{$name}” uključuje sam sebe u istom popisu polja: {$path}. Može se ponavljati samo unutar polja vrste List ili Object.'
+    # {$name} is the fieldset name, and {$min} and {$max} are numbers; Don’t localize `max_depth`
+    invalid_fieldset_max_depth: Opcija `max_depth` uključivanja „{$name}” mora biti cijeli broj između {$min} i {$max}.
+    # {$name} is the fieldset name and {$max} is a formatted number; Don’t localize `max_depth`
+    fieldset_too_large: Konfiguracija ima više od {$max} polja nakon ponavljanja skupa polja „{$name}”. Smanjite vrijednost opcije `max_depth` ili uključite skup polja na manje mjesta.
     # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
     fieldset_invalid_type: Skup polja „{$fieldset}” nije moguće uključiti u opciju `types` jer njegovo polje `{$name}` nije polje vrste Object s opcijom `fields`.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
@@ -3197,6 +3592,8 @@ config:
     invalid_regex: Opcija `{$option}` sadrži nevaljani regularni izraz `{$pattern}`, koji se zanemaruje.
     # {$name} is the group name from the configuration; Don’t localize `reorder`, `group` and `view_groups`
     invalid_reorder_group: Opcija `reorder` upućuje na grupu prikaza naziva `{$name}`, ali takva grupa nije definirana u opciji `view_groups`.
+    # {$path} is the folder path from the configuration; Don’t localize `nested.folders`
+    duplicate_nested_folder_path: Opcija `nested.folders` navodi mapu `{$path}` više puta.
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit` and `fields`
     invalid_bulk_edit_field: Popis `fields` opcije `bulk_edit` upućuje na polje naziva `{$name}`, ali takvo polje najviše razine nije definirano u zbirci.
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit`, `fields` and `multiple`
@@ -3211,6 +3608,8 @@ config:
     invalid_view_group_field: Opcija `view_groups` upućuje na polje naziva `{$name}`, ali takvo polje nije definirano u zbirci.
     # {$name} is the field name from the configuration; Don’t localize `view_filters`
     invalid_view_filter_field: Opcija `view_filters` upućuje na polje naziva `{$name}`, ali takvo polje nije definirano u zbirci.
+    # {$name} is the field name from the configuration; Don’t localize `view_filters`, `pattern`, `Boolean`, `Relation`, `Select`, `String` and `List`
+    unsupported_view_filter_field: Opcija `view_filters` ne može ponuditi vrijednosti polja `{$name}` za filtriranje. Bez opcije `pattern` ili opcije usporedbe podržano je samo polje vrste Boolean, Relation, Select, String ili List bez potpolja.
     # {$count} is the 1-based view group index in the configuration array; Don’t localize `name`
     missing_view_group_name: Grupa prikaza {$count} mora imati opciju `name` definiranu kao neprazan niz znakova.
     # {$name} is the invalid or duplicate view group name
@@ -3218,6 +3617,8 @@ config:
     duplicate_view_group_name: Nazivi grupa prikaza moraju biti jedinstveni, ali `{$name}` se koristi više puta.
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: Filtar prikaza {$count} mora imati opciju `name` definiranu kao neprazan niz znakova.
+    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `label` and `pattern`
+    missing_view_filter_label: Filtar prikaza {$count} mora imati opciju `label` kada ima opciju `pattern` ili opciju usporedbe.
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: Naziv filtra prikaza `{$name}` nije valjan. Ne smije sadržavati posebne znakove.
     duplicate_view_filter_name: Nazivi filtara prikaza moraju biti jedinstveni, ali `{$name}` se koristi više puta.
@@ -3225,11 +3626,18 @@ config:
     invalid_view_group_default: Opcija `default` opcije `view_groups` postavljena je na `{$name}`, ali nijedna grupa prikaza nema taj naziv.
     # {$name} is the default view filter name from the configuration; Don’t localize `default` and `view_filters`
     invalid_view_filter_default: Opcija `default` opcije `view_filters` postavljena je na `{$name}`, ali nijedan filtar prikaza nema taj naziv.
+    # {$name} is the default view filter name from the configuration; Don’t localize `default`, `view_filters` and `pattern`
+    unsupported_view_filter_default: Opcija `default` opcije `view_filters` postavljena je na `{$name}`, ali filtar prikaza bez opcije `pattern` ili opcije usporedbe nema vrijednost koju bi primijenio prema zadanome.
     # {$count} is the 1-based collection index in the configuration array; Don’t localize `name`
     missing_collection_name: Zbirka {$count} mora imati opciju `name` definiranu kao neprazan niz znakova.
     # {$name} is the invalid or duplicate collection name
     invalid_collection_name: Naziv zbirke `{$name}` nije valjan. Ne smije sadržavati posebne znakove.
     duplicate_collection_name: Nazivi zbirki moraju biti jedinstveni, ali `{$name}` se koristi više puta.
+    # {$count} is the 1-based collection group index; Don’t localize `name`
+    missing_collection_group_name: Grupa zbirki {$count} mora imati opciju `name` definiranu kao neprazan niz znakova.
+    # {$name} is the invalid or duplicate collection group name
+    invalid_collection_group_name: Naziv grupe zbirki `{$name}` nije valjan. Ne smije sadržavati posebne znakove.
+    duplicate_collection_group_name: Nazivi grupa zbirki moraju biti jedinstveni, ali `{$name}` se koristi više puta.
     # {$count} is the 1-based file index inside a file collection; Don’t localize `name`
     missing_collection_file_name: Datoteka zbirke {$count} mora imati opciju `name` definiranu kao neprazan niz znakova.
     # {$name} is the invalid or duplicate collection file name
@@ -3239,6 +3647,30 @@ config:
     collection_no_fields: Zbirka mora imati opciju `fields` ili `field_groups` definiranu s barem jednim poljem.
     # Don’t localize `fields` and `field_groups`
     collection_file_no_fields: Datoteka zbirke mora imati opciju `fields` ili `field_groups` definiranu s barem jednim poljem.
+    # {$count} is the 1-based companion file index; Don’t localize `name`
+    missing_companion_file_name: Popratna datoteka {$count} mora imati opciju `name` definiranu kao neprazan niz znakova.
+    # {$name} is the invalid or duplicate companion file name
+    invalid_companion_file_name: Naziv popratne datoteke `{$name}` nije valjan. Ne smije sadržavati posebne znakove.
+    duplicate_companion_file_name: Nazivi popratnih datoteka moraju biti jedinstveni, ali `{$name}` se koristi više puta.
+    # Don’t localize `fields` and `field_groups`
+    companion_file_no_fields: Popratna datoteka mora imati opciju `fields` ili `field_groups` definiranu s barem jednim poljem.
+    # Don’t localize `path`
+    companion_file_no_path: Popratna datoteka mora imati definiranu opciju `path`.
+    # {$path} is the option value; Don’t localize `path`
+    invalid_companion_file_path: Opcija `path` `{$path}` popratne datoteke nije valjana. Mora biti putanja relativna u odnosu na mapu zbirke, bez nastavka datoteke.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`. The curly brackets
+    # are escaped with backslashes for MessageFormat 2
+    invalid_companion_path_tag: Opcija `path` `{$path}` nije valjana. Uz opciju `companion_files` jedina podržana oznaka predloška je `\{\{slug\}\}`.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`
+    companion_path_slug_required: Opcija `path` `{$path}` nije valjana. Uz opciju `companion_files` mora sadržavati oznaku `\{\{slug\}\}`.
+    # {$path} is the option value
+    duplicate_companion_path: Putanja `{$path}` ista je kao putanja druge datoteke unosa.
+    # Don’t localize `i18n`, `locale` and `folder`
+    companion_file_i18n_required: Popratna datoteka mora imati definiranu opciju `i18n` ako se u putanji `folder` koristi rezervirano mjesto `locale`.
+    # Don’t localize `companion_files`
+    unsupported_companion_files: Opcija `companion_files` podržana je samo u zbirci unosa.
+    # {$prop} is the option name; Don’t localize `companion_files`
+    companion_files_unsupported_option: Opcija `companion_files` ne može se koristiti s opcijom `{$prop}`.
     # Don’t localize `fields` and `field_groups`
     field_groups_with_fields: Opcije `fields` i `field_groups` ne mogu se koristiti zajedno. Opcija `field_groups` se zanemaruje.
     # {$count} is the 1-based field group index; Don’t localize `name`
@@ -3272,6 +3704,8 @@ config:
     date_field_type: 'Zastarjela vrsta polja Date nije podržana u Sveltia CMS-u. Umjesto nje upotrijebite vrstu polja DateTime s opcijom `type: date`.'
     # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
     hidden_field_locale_without_i18n: Opcija `default` polja vrste Hidden koristi rezervirano mjesto `\{\{locale\}\}`, ali i18n nije omogućen za zbirku, pa sadržaj nema jezik kojim bi ga se ispunilo.
+    # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
+    compute_field_locale_without_i18n: Opcija `value` polja Compute koristi rezervirano mjesto `\{\{locale\}\}`, ali i18n nije omogućen za zbirku, pa sadržaj nema jezik kojim bi ga se ispunilo.
     # {$timeZone} is the invalid IANA timezone identifier from the configuration
     invalid_timezone: 'Nevaljana vremenska zona: {$timeZone}. Mora biti valjani IANA identifikator vremenske zone poput `America/New_York` ili `Asia/Tokyo`.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
@@ -3286,12 +3720,34 @@ config:
     removed_yaml_quote: 'Opcija zbirke `yaml_quote` uklonjena je u Sveltia CMS-u 5.0. Umjesto nje upotrijebite opciju `quote` u globalnim opcijama `output.yaml`. `yaml_quote: true` istovjetno je s `quote: double`.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: Opcija `allow_multiple` nije podržana u Sveltia CMS-u. Umjesto nje upotrijebite opciju `multiple`, koja je prema zadanome `false`.
-    # Don’t localize `field`, `fields`, and `types`
-    invalid_list_field: Polje vrste List ne može imati opcije `field`, `fields` i `types` istodobno.
+    # Don’t localize `condition`, `all` and `any`
+    condition_list: Opcija `condition` ne može biti popis. Za kombiniranje pravila upotrijebite `all` ili `any`.
+    condition_all_and_any: Opcija `condition` ne može imati i `all` i `any`.
+    condition_mixed: Opcija `condition` ne može imati `all` ili `any` zajedno s pravilom.
+    condition_nested: Pravila u `all` ili `any` opcije `condition` ne mogu se ugnježđivati.
+    condition_empty_list: Popis `all` ili `any` opcije `condition` mora imati barem jedno pravilo.
+    # Don’t localize `condition` and `field`
+    condition_no_field: Svako pravilo opcije `condition` mora imati opciju `field`.
+    # {$field} is the field name from the configuration; Don’t localize `eq`, `in` and `empty`
+    condition_no_operator: Pravilo opcije `condition` za `{$field}` mora imati operator, primjerice `eq`, `in` ili `empty`.
+    # {$name} is the field name from the configuration
+    condition_unknown_field: Opcija `condition` upućuje na polje naziva `{$name}`, ali takvo polje nije definirano.
+    condition_wildcard: Opcija `condition` ne može koristiti `*`, kao u `{$name}`.
+    condition_list_path: Opcija `condition` ne može upućivati na polje u stavkama popisa, poput `{$name}`. Uputite na susjedno polje ili na cijeli popis.
+    # {$path} is the fields referring to each other, e.g. `columns → display → columns`
+    circular_condition: 'Kružni uvjet: {$path}.'
+    # Don’t localize `on_demand`, `output`, `unset_optional_fields` and `true`
+    on_demand_without_unset: Opcija `on_demand` zahtijeva da opcija `unset_optional_fields` u globalnim opcijama `output` bude `true`.
+    # Don’t localize `on_demand`, `required` and `false`
+    on_demand_required: Opcija `on_demand` ne može se koristiti na obaveznom polju. Postavite opciju `required` na `false`.
+    # Don’t localize `on_demand`
+    on_demand_unsupported: Opcija `on_demand` nije podržana za ovo polje jer se ono ne može ostaviti nepostavljenim.
+    # Don’t localize `field`, `fields`, `field_groups` and `types`
+    invalid_list_field: Polje vrste List ne može istodobno imati opcije `field`, `fields` (ili `field_groups`) i `types`.
     # {$widget} is the configured widget value of the invalid variable type; Don’t localize `widget` and `object`
     invalid_list_variable_type: Varijabilna vrsta polja List nije valjana. Opcija `widget` postavljena je na `{$widget}`, ali mora biti `object`.
-    # Don’t localize `fields`, and `types`
-    invalid_object_field: Polje vrste Object ne može imati opcije `fields` i `types` istodobno.
+    # Don’t localize `fields`, `field_groups` and `types`
+    invalid_object_field: Polje vrste Object ne može istodobno imati opcije `fields` (ili `field_groups`) i `types`.
     # {$min} and {$max} are option names such as `min` and `max` or `minlength` and `maxlength`
     invalid_range_options: Opcija `{$min}` ne smije biti veća od opcije `{$max}`.
     # {$step} is the configured value; Don’t localize `step`
@@ -3328,6 +3784,8 @@ config:
     list_field_map_key_option_not_string: Opcija `map_key_field` polja List upućuje na `{$name}`, ali opcije tog podpolja moraju imati vrijednosti u obliku niza znakova jer se svaki ključ sprema kao niz znakova.
     # {$name} is the subfield name; Don’t localize `map_key_field` and `required`
     list_field_map_key_not_required: Opcija `map_key_field` polja List upućuje na `{$name}`, ali to podpolje ne smije biti neobavezno jer svaka stavka treba ključ. Uklonite njegovu opciju `required`.
+    # {$name} is the subfield name; Don’t localize `map_key_field` and `condition`
+    list_field_map_key_conditional: Opcija `map_key_field` polja List upućuje na `{$name}`, ali to se podpolje ne smije skrivati jer svaka stavka treba ključ. Uklonite njegovu opciju `condition`.
     # {$name} is the subfield name; Don’t localize `map_key_field`, `i18n: false` and `i18n: duplicate`
     list_field_map_key_not_localized: 'Opcija `map_key_field` polja List upućuje na `{$name}`, ali to podpolje ne smije imati `i18n: false` jer stavke trebaju ključ na svakom jeziku. Upotrijebite `i18n: duplicate` ili uklonite opciju.'
     # Don’t localize `i18n`, `duplicate_if_empty`, `multiple` and `true`
@@ -3356,10 +3814,20 @@ config:
     object_field_no_subfields: Opcija `fields` ili `types` polja Object mora imati barem jednu stavku.
     # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
     image_unknown_property: Opcija `{$option}` ima stavku naziva `{$name}`, koja nije svojstvo slike. Dodajte stavci opciju `property` kako biste naveli koje svojstvo sadrži.
+    # {$option} is `fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    video_unknown_property: Opcija `{$option}` ima stavku naziva `{$name}`, koja nije svojstvo videozapisa. Dodajte stavci opciju `property` kako biste naveli koje svojstvo sadrži.
     # {$option} is `fields` or `image_fields`; {$name} is the property name
     image_duplicate_property: Opcija `{$option}` ne smije sadržavati svojstvo `{$name}` više puta.
     # {$option} is `fields` or `image_fields`; Don’t localize `src`
     image_missing_src: Opcija `{$option}` mora sadržavati svojstvo `src`.
+    # {$name} is the item’s name from the configuration; Don’t localize `fields` and `property`
+    date_time_unknown_property: Opcija `fields` ima stavku naziva `{$name}`, koja nije svojstvo polja DateTime. Dodajte stavci opciju `property` kako biste naveli koje svojstvo sadrži.
+    # {$name} is the property name; Don’t localize `fields`
+    date_time_duplicate_property: Opcija `fields` ne smije sadržavati svojstvo `{$name}` više puta.
+    # Don’t localize `fields` and `datetime`
+    date_time_missing_datetime: Opcija `fields` mora sadržavati svojstvo `datetime`.
+    # Don’t localize `auto_now` and `fields`
+    date_time_auto_now_unsupported: Opcija `auto_now` ne može se koristiti zajedno s opcijom `fields`.
     # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
     seo_unknown_property: Opcija `fields` ima stavku naziva `{$name}`, koja nije SEO svojstvo. Dodajte stavci opciju `property` kako biste naveli koje svojstvo sadrži ili opciju `widget` kako bi postala obično polje.
     # {$name} is the property name; Don’t localize `fields`
@@ -3368,11 +3836,21 @@ config:
     seo_invalid_length: Opcija `length` svojstva `{$name}` mora biti popis najmanjeg i najvećeg broja znakova, poput `[50, 60]`.
     # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
     seo_ai_unsupported_property: Opcija `use_ai` nije dostupna za svojstvo `{$name}`. Upotrijebite je sa svojstvom `title` ili `description`.
+    relation_field_no_collection: Za relaciju mora biti definirana opcija `collection` ili `collections`.
+    # Don’t localize `collection` and `collections`
+    relation_field_collection_and_collections: Opcije `collection` i `collections` ne mogu se koristiti zajedno.
+    # Don’t localize `file` and `collections`
+    relation_field_file_with_collections: Opcija `file` ne može se koristiti s opcijom `collections`. Umjesto toga definirajte je u stavci opcije `collections`.
+    # {$first} and {$second} are collection names, followed by a file name after a slash if any; Don’t localize `value_field` and `collection`
+    relation_field_value_collision: Zbirke `{$first}` i `{$second}` imaju isti predložak `value_field`, pa se unos jedne može zamijeniti s unosom druge. Dodajte mu oznaku `\{\{collection\}\}` ili zaseban prefiks.
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: Referencirana zbirka `{$collection}` nije valjana ili nije definirana.
     relation_field_invalid_collection_file: Referencirana datoteka `{$file}` nije valjana ili nije definirana.
     # Don’t localize `file`
     relation_field_missing_file_name: Opcija `file` mora biti definirana za relaciju prema zbirci datoteka.
+    # Don’t localize `slug_field`, `value_field` and `slug`
+    slug_field_conflict: Opcija `slug_field` ne može koristiti svojstvo `{$key}`, koje već koristi opcija `{$option}`.
+    relation_field_slug_field: Svojstvo `{$field}` ne sprema se u zbirci `{$collection}`, koja koristi opciju `slug_field`. Umjesto njega upotrijebite `\{\{slug\}\}` u opciji `value_field`.
     relation_field_invalid_value_field: Referencirano polje vrijednosti `{$field}` nije valjano ili nije definirano.
     # {$collection} is the referenced collection name; Don’t localize `file`, `value_field` and `slug`.
     # The curly brackets are escaped with backslashes for MessageFormat 2
@@ -3425,10 +3903,20 @@ config:
     invalid_library_folder: Opcija `folders` zadane medijske biblioteke sadrži nepoznatu mapu `{$key}`. Mora biti `field`, `entry`, `file`, `collection`, `global` ili `assets:` iza kojega slijedi naziv zbirke resursa.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: Opcija `{$prop}` nije podržana u Sveltia CMS-u. Bit će zanemarena.
+    # {$name} is the name of a stock photo service, such as “Unsplash”. {$option} is an option path from
+    # the configuration, such as `media_libraries.stock_assets.providers[0]`
+    retired_stock_provider: Pružatelj stock fotografija {$name} više nije podržan. Bit će zanemaren. Uklonite ga iz `{$option}`.
     # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
     invalid_theme_option: Opcija `{$option}` postavljena je na `{$value}`, što se ne može koristiti, pa se umjesto toga koristi zadana vrijednost.
+    invalid_preview_size: Veličina pretpregleda `{$name}` zanemaruje se. Opcije `width` i `height` moraju biti cijeli brojevi od {$min} do {$max}.
+    # Don’t localize `editor.live_preview` and `preview_path`
+    live_preview_without_preview_path: Opcija `editor.live_preview` uključena je, ali `preview_path` nije postavljen, pa se prikazuje ugrađeni pretpregled.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: Opcija `stages` opcije `publish_mode` primjenjuje se samo na način objave `editorial_workflow`, pa se uz `{$type}` zanemaruje.
+    # Don’t localize `external_review`, `publish_mode`, `editorial_workflow` and `draft`
+    publish_mode_external_review_ignored: Opcija `external_review` opcije `publish_mode` primjenjuje se samo na način objave `editorial_workflow` s fazom pregleda nakon faze `draft`, pa se zanemaruje.
+    # Don’t localize `direct_publish`, `publish_mode` and `external_review`
+    publish_mode_direct_publish_ignored: Opcija `direct_publish` opcije `publish_mode` zanemaruje se jer je omogućena opcija `external_review`.
     # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
     ai_provider_api_key_exposed: Opcija `apiKey` pružatelja „{$provider}” u opciji `ai_providers` sadrži ključ koji može vidjeti svatko tko može čitati konfiguraciju. Zanemaruje se. Umjesto toga zapišite je kao ulaznu varijablu poput `$\{input:apiKey\}`, a ključ unesite u postavkama umjetne inteligencije.
     # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
@@ -3439,6 +3927,14 @@ config:
     inline_component_multiline_pattern: Opcija `pattern` ove ugrađene komponente ima zastavicu `m` ili `s` ili odgovara prijelomima redaka, ali ugrađena komponenta prepoznaje se samo unutar odlomka.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'Stavka `{$name}` opcije `{$option}` zanemaruje se jer polje s `multiline: false` može sadržavati samo sadržaj unutar retka.'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_unsupported: Stavka `{$name}` opcije `toolbar_menus` zanemaruje se jer se ne može staviti u izbornik alatne trake.
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_duplicate: Stavka `{$name}` navedena je više puta u opciji `toolbar_menus`, pa se koristi samo prva.
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`, `buttons` and `editor_components`
+    toolbar_menu_item_disabled: Stavka `{$name}` opcije `toolbar_menus` ne prikazuje se jer nije omogućena opcijom `buttons` ili `editor_components`.
+    # Don’t localize `math` and `toolbar_menus`
+    toolbar_menu_math_disabled: Stavka `math` opcije `toolbar_menus` ne prikazuje se jer opcija `math` nije uključena.
     # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
     image_ai_unsupported_property: Opcija `use_ai` nije dostupna za svojstvo `{$name}`. Upotrijebite je sa svojstvom `alt`, `description` ili `focus`.
     # RichText field: `image_fields` option given along with the options it replaces
@@ -3453,6 +3949,12 @@ config:
     compute_field_self_reference: Opcija `value` polja Compute upućuje na samo polje kao `{$name}`, pa se njegova vrijednost mijenja pri svakom izračunu i nikada se ne ustali.
     # {$name} is a template tag like `fields.total`; Don’t localize `value`
     compute_field_reference_cycle: Opcija `value` polja Compute upućuje na `{$name}`, drugo polje Compute koje upućuje natrag na ovo polje, izravno ili preko drugih polja, pa se njihove vrijednosti nikada ne ustale.
+    # {$widget} is a field type name, {$option} is an option name and {$tag} is a template tag
+    unsupported_template_tag: Opcija `{$option}` polja {$widget} koristi `{$tag}`, što nije podržano, pa se razrješava u ništa.
+    # {$suggestion} is a template tag to use instead; see above for the others
+    unsupported_template_tag_suggestion: Opcija `{$option}` polja {$widget} koristi `{$tag}`, što nije podržano, pa se razrješava u ništa. Umjesto toga upotrijebite `{$suggestion}`.
+    # {$option} is an option name and {$tag} is a template tag; Don’t localize `fields.*`
+    hidden_field_unsupported_field_tag: Opcija `{$option}` polja Hidden koristi `{$tag}`, što nije podržano, pa se razrješava u ništa. Za upućivanje na drugo polje upotrijebite polje Compute.
     # Don’t localize `localize_format`, `true` and `de`
     localize_format_without_i18n: Opcija `localize_format` postavljena je na `true`, ali i18n nije omogućen za zbirku, pa se vrijednost zapisuje na engleskom. Umjesto toga postavite opciju na kôd jezika poput `de`.
     # {$locale} is the locale code from the configuration; Don’t localize `localize_format`
@@ -3463,16 +3965,28 @@ config:
     preview_path_date_field_not_found: Opcija `preview_path_date_field` upućuje na polje naziva `{$name}`, ali polje DateTime s tim nazivom nije definirano, pa se poveznica na pretpregled neće prikazati.
     # {$name} is the template tag from the configuration; Don’t localize `preview_path`
     preview_path_field_not_found: Opcija `preview_path` upućuje na `{$name}`, ali takvo polje nije definirano u zbirci, pa se poveznica na pretpregled neće prikazati.
+    # Don’t localize `link_path`
+    link_path_no_date_field: Opcija `link_path` koristi oznake datuma i vremena, ali zbirka nema polje DateTime iz kojeg bi ih čitala, pa se unos neće predlagati kao poveznica.
+    # {$name} is the field name from the configuration; Don’t localize `preview_path_date_field`
+    link_path_date_field_not_found: Opcija `preview_path_date_field` upućuje na polje naziva `{$name}`, ali polje DateTime s tim nazivom nije definirano, pa se unos neće predlagati kao poveznica.
+    # {$name} is the template tag from the configuration; Don’t localize `link_path`
+    link_path_field_not_found: Opcija `link_path` upućuje na `{$name}`, ali takvo polje nije definirano u zbirci, pa se unos neće predlagati kao poveznica.
     # {$name} is the default identifier field name; Don’t localize `identifier_field` and `slug`
     missing_identifier_field: Zbirka nema polje `{$name}` kojim bi se imenovali novi unosi, pa svaki novi unos dobiva nasumični slug. Dodajte polje `{$name}` ili postavite opciju `identifier_field` ili `slug`.
     # Don’t localize `slug`, `i18n`, `multiple_files`, `multiple_folders` and `multiple_root_folders`
     slug_i18n_ineffective: Opcija `i18n` opcije `slug` nema učinka jer zbirka ne koristi i18n strukturu `multiple_files`, `multiple_folders` ili `multiple_root_folders`, u kojoj svaki jezik ima vlastitu datoteku.
     # Don’t localize `slug`, `template` and `auto_increment`
     slug_template_ignored: Opcija `template` opcije `slug` zanemaruje se jer opcija `auto_increment` umjesto toga numerira slugove.
+    # Don’t localize `slug_field`, `i18n` and `localize`
+    slug_field_not_localized: Opcija `slug_field` nema učinka bez lokaliziranih slugova. Omogućite opciju `i18n` za slug ili upotrijebite zastavicu `localize` u predlošku sluga, uz i18n strukturu koja ima datoteku za svaki jezik.
+    slug_field_nested: Opcija `slug_field` nema učinka u zbirci s ugniježđenim unosima.
+    slug_field_field: Opcija `slug_field` nema učinka jer je definirano polje naziva `{$key}`.
     # {$file} is the file path; Don’t localize `file`, `locale`, `i18n`, `false`,
     # `omit_default_locale_from_file_path` and the example paths. The curly brackets in the examples
     # are escaped with backslashes for MessageFormat 2
     locale_not_omitted_from_file_path: Rezervirano mjesto `locale` nije moguće ukloniti iz putanje `file` `{$file}`, pa zadani jezik u njoj ostaje unatoč i18n opciji `omit_default_locale_from_file_path`. Da biste izostavili jezik, upotrijebite rezervirano mjesto kao cijeli naziv mape, primjerice `\{\{locale\}\}/about.md`, ili između naziva datoteke i nastavka, primjerice `about.\{\{locale\}\}.md`. Da biste ga zadržali, postavite opciju na `false` u opciji `i18n` datoteke.
+    # Don’t localize `admin`
+    collection_file_admin_ignored: Opcija `admin` podržana je samo za samostalne datoteke. Bit će zanemarena.
     # Don’t localize `i18n`
     i18n_not_configured: Opcija `i18n` je omogućena, ali i18n nije konfiguriran na najvišoj razini konfiguracije ni u zbirci, pa opcija nema učinka.
     # Don’t localize `public_folder` and `media_folder`
@@ -3506,6 +4020,7 @@ config_editor:
     private_config: Konfiguraciju ovdje nije moguće uređivati jer je njezin dio u privatnoj konfiguracijskoj datoteci.
     no_file_access: Konfiguraciju nije moguće uređivati s ovim backendom.
     read_only: Ne možete uređivati konfiguraciju jer ne možete unositi promjene u repozitorij.
+    other_branch: Konfiguraciju ovdje nije moguće uređivati jer radite na grani koja nije konfigurirana, a web-mjesto poslužuje vlastitu konfiguraciju.
   # Finding the configuration file in the repository
   locating: Traženje konfiguracijske datoteke u repozitoriju…
   # {$url} is the URL the configuration file is served at
@@ -3535,6 +4050,16 @@ config_editor:
   file_collection: Zbirka datoteka
   singleton: Samostalna datoteka
   divider: Razdjelnik
+  # Group of collections and singletons, shown under a heading in the collection list
+  collection_group: Grupa zbirki
+  add_collection_group: Dodaj grupu zbirki
+  # Item of the collection list standing for the settings of a collection group
+  group_settings: Postavke grupe
+  # Choice of the Collection Group list for an item that isn’t in a group
+  no_collection_group: Nijedna
+  # Action to move the items of a collection group out of it and remove the group
+  ungroup_collections: Razgrupiraj
+  ungroup_collections_confirm: Želite li izvaditi stavke ove grupe iz nje? Grupa i njezine opcije bit će uklonjene.
   # Label of a collection list item without a name
   unnamed: Bez naziva
   add_item: Dodaj
@@ -3547,6 +4072,16 @@ config_editor:
   text: Tekst
   # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
   list: Popis
+  # Choice of a value that is a number
+  number: Broj
+  # Actions on a list of values, e.g. of a Relation field filter
+  add_value: Dodaj vrijednost
+  delete_value: Izbriši vrijednost
+  # Asked before a change of an option that would lose some of its settings; {$name} is the option name
+  discard_settings: Odbaci postavke
+  discard_settings_confirm: Neke postavke opcije „{$name}” ne mogu se zadržati uz ovaj odabir. Želite li ih odbaciti?
+  # Shown in the Index File tab while the index file has no fields of its own
+  index_file_no_fields: Indeksna datoteka koristi polja zbirke. Dodajte polje da biste joj dodijelili vlastita polja.
   no_options: Ovdje nema ničega za urediti.
   no_schema: Opcije nije moguće uređivati jer ovo izdanje CMS-a ne sadrži shemu konfiguracije.
   # Tabs of a collection or singleton
@@ -3554,6 +4089,16 @@ config_editor:
   fields: Polja
   files: Datoteke
   add_file: Dodaj datoteku
+  # Companion files: other files of each entry of an entry collection, edited in tabs
+  companion_files: Popratne datoteke
+  add_companion_file: Dodaj popratnu datoteku
+  # {$name} is the companion file label or name
+  delete_companion_file_confirm: Želite li izbrisati „{$name}”? Pripadajuće datoteke sadržaja zadržavaju se u repozitoriju.
+  # Don’t localize `nested`, `meta.path` and `file`
+  companion_files_unsupported: Popratne datoteke ne mogu se koristiti s opcijom `nested`, `meta.path` ili `file`.
+  # Below the input for the path of a new companion file. The curly brackets are escaped; Don’t localize `slug`
+  companion_path_description: Putanja relativna u odnosu na mapu zbirke, bez nastavka datoteke, npr. \{\{slug\}\}/details.
+  companion_path_error: Unesite putanju relativnu u odnosu na mapu zbirke koja sadrži \{\{slug\}\}.
   # Field tree
   add_field: Dodaj polje
   add_subfield: Dodaj potpolje
@@ -3566,21 +4111,36 @@ config_editor:
   # Field groups, shown as tabs in the entry editor
   field_group: Grupa polja
   add_field_group: Dodaj grupu polja
-  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  # Action to put the fields of a collection, file or Object/List field in a field group, so more groups can be added
   group_fields: Grupiraj polja
   # Button submitting the dialog of the action above
   group: Grupiraj
   ungroup_fields: Razgrupiraj polja
   ungroup_fields_confirm: Želite li izvaditi polja iz njihovih grupa? Grupe i njihove opcije bit će uklonjene.
   # {$name} is the field group label or name
-  delete_field_group_confirm: Želite li izbrisati „{$name}” i njezina polja? Vrijednosti unesene u njih zadržavaju se u datotekama sadržaja.
+  delete_field_group_confirm: Želite li izbrisati „{$name}” i njezina polja? Vrijednosti unesene u njih zadržavaju se u datotekama sadržaja, osim ako pri spremanju odaberete da ih uklonite.
   # Kind of an item standing for the fields defined together in the `fieldsets` option
   fieldset: Skup polja
   fieldset_description: Polja ovog skupa polja definirana su na kartici Skupovi polja. Njihove se izmjene primjenjuju svugdje gdje je skup uključen.
   fieldset_missing: Ovaj skup polja nije definiran.
   edit_fieldset: Uredi skup polja
+  # Shown below the input for the `max_depth` option of an include of a fieldset; Don’t localize `required` and `false`
+  fieldset_max_depth_description: 'Koliko se puta skup polja može ugnijezditi, računajući i vanjski. Polje vrste List koje ga ponavlja treba imati `required: false`, inače nije moguće spremiti najdublji prazni popis.'
   # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
   edit_in_field_list: Da biste uredili ovu stavku, odaberite je na popisu polja.
+  # The `condition` option of a field, which shows it only when other fields have certain values.
+  # {$number} is the position of the rule
+  condition_rule: Pravilo {$number}
+  condition_combinator: Kombiniraj pravila pomoću
+  condition_field: Polje
+  condition_operator: Operator
+  condition_value: Vrijednost
+  choose_field: Odaberite polje
+  choose_value: Odaberite vrijednost
+  add_rule: Dodaj pravilo
+  delete_rule: Izbriši pravilo
+  condition_unsupported: Ovaj uvjet nije moguće uređivati ovdje. Uredite ga u konfiguracijskoj datoteci.
+  delete_condition: Izbriši uvjet
   # Fieldsets tab
   fieldsets: Skupovi polja
   fieldsets_description: Skup polja niz je polja koja se mogu uključiti u bilo koju zbirku ili datoteku ili u polje vrste List, Object ili SEO.
@@ -3590,6 +4150,8 @@ config_editor:
   # {$name} is the fieldset name
   delete_fieldset_confirm: Želite li izbrisati „{$name}”?
   delete_used_fieldset_confirm: Želite li izbrisati „{$name}”? Njegova će se polja kopirati na mjesta na kojima je uključen.
+  # {$name} is the fieldset name
+  recursive_fieldset_not_deletable: „{$name}” nije moguće izbrisati dok je uključen drugdje jer uključuje sam sebe. Najprije uklonite ta uključivanja.
   # Choice between a new field or variable type, and including a fieldset
   add_kind: Što dodati
   new_field: Novo polje
@@ -3602,16 +4164,21 @@ config_editor:
   # {$name} is the collection or singleton name
   delete_confirm: Želite li izbrisati „{$name}”? Datoteke sadržaja zadržavaju se u repozitoriju.
   delete_divider_confirm: Želite li izbrisati ovaj razdjelnik?
+  # {$name} is the collection group label or name
+  delete_collection_group_confirm: Želite li izbrisati „{$name}” i sve u njoj? Datoteke sadržaja zadržavaju se u repozitoriju.
   # {$name} is the field or variable type label or name
-  delete_field_confirm: Želite li izbrisati „{$name}”? Vrijednosti unesene u tu stavku zadržavaju se u datotekama sadržaja.
+  delete_field_confirm: Želite li izbrisati „{$name}”? Vrijednosti unesene u tu stavku zadržavaju se u datotekama sadržaja, osim ako pri spremanju odaberete da ih uklonite.
   # {$name} is the file label or name
   delete_file_confirm: Želite li izbrisati „{$name}”? Pripadajuća datoteka sadržaja zadržava se u repozitoriju.
+  # {$name} is the name of an item in a list, e.g. a preview size
+  delete_item_confirm: Želite li izbrisati „{$name}”?
   # Dialog to add a collection, a file of a file collection, or a singleton
   add_dialog_title:
     entry: Dodavanje zbirke unosa
     file: Dodavanje zbirke datoteka
     singleton: Dodavanje samostalne datoteke
     collection_file: Dodavanje datoteke
+    companion_file: Dodavanje popratne datoteke
   name: Naziv
   label: Oznaka
   folder: Mapa
@@ -3629,6 +4196,62 @@ config_editor:
   conflict: Konfiguracijska datoteka promijenjena je u repozitoriju otkako ste je otvorili. Ponovno učitajte CMS kako biste uređivali najnoviju verziju.
   save_failed: Konfiguraciju nije bilo moguće spremiti.
   discard_confirm: Želite li odbaciti promjene napravljene u konfiguraciji?
+  # Dialog shown on saving when fields have been renamed, removed or added, to update the content
+  # files along with the configuration
+  content_update:
+    title: Ažuriranje sadržaja
+    # Title and button of the dialog when only options in the configuration are updated
+    save: Spremi
+    intro: Neka su se polja promijenila. Odaberite što želite ažurirati u datotekama sadržaja; to će se commitati zajedno s konfiguracijom.
+    # Headings of the groups of changes
+    type:
+      rename: Preimenovana polja
+      rename_type: Preimenovane varijabilne vrste
+      remove: Brisanje vrijednosti uklonjenih polja
+      fill: Dodavanje zadanih vrijednosti novih polja
+    # {$name} is the collection or file name
+    index_file: '{$name} (indeksna datoteka)'
+    references: Opcije ažurirane u konfiguraciji
+    checking: Provjera datoteka sadržaja…
+    none_selected: Ništa nije odabrano, pa datoteke sadržaja ostaju kakve jesu.
+    nothing: Nije potrebno mijenjati nijednu datoteku sadržaja.
+    summary: |
+      .input {$count :integer}
+      .match $count
+        one {{ Bit će ažurirana {$count} datoteka sadržaja. }}
+        few {{ Bit će ažurirane {$count} datoteke sadržaja. }}
+        *   {{ Bit će ažurirano {$count} datoteka sadržaja. }}
+    check_failed: Datoteke sadržaja nije bilo moguće provjeriti. Pokušajte ponovno.
+    config_file: Konfiguracijska datoteka ujedno je datoteka sadržaja, pa se ne ažurira zajedno sa sadržajem.
+    skipped: |
+      .input {$count :integer}
+      .match $count
+        one {{ {$count} datoteka ostat će kakva jest. }}
+        few {{ {$count} datoteke ostat će kakve jesu. }}
+        *   {{ {$count} datoteka ostat će kakve jesu. }}
+    # Why a file is left as it is
+    skip_reason:
+      conflict: Vrijednost pod novim nazivom već postoji.
+      shared: Druga zbirka koja koristi istu datoteku još uvijek ima to polje.
+      body_field: Promjena se odnosi na tijelo datoteke.
+      read_only: Datoteku nije moguće mijenjati.
+      data_loss: Ponovnim spremanjem datoteke izgubio bi se dio njezinih podataka.
+      failed: Datoteku nije bilo moguće provjeriti. Pojedinosti potražite u konzoli preglednika.
+    # Shown after a shortened list of files; {$count} is the number of files not listed
+    more: |
+      .input {$count :integer}
+      .match $count
+        one {{ …i još {$count} datoteka }}
+        few {{ …i još {$count} datoteke }}
+        *   {{ …i još {$count} datoteka }}
+    removal_warning: Izbrisane vrijednosti nije moguće vratiti u CMS-u. Da biste ih vratili, poništite commit u svojem repozitoriju.
+    note: Predlošci vašeg web-mjesta, prilagođeni predlošci pretpregleda i hookovi događaja možda još koriste stare nazive. Ne ažuriraju se, kao ni nespremljene skice.
+    unpublished_note: Ni neobjavljeni unosi ne ažuriraju se i mogu biti u sukobu s ovom promjenom.
+    # Buttons
+    ok_button: Spremi i ažuriraj sadržaj
+    config_only: Spremi samo konfiguraciju
+    content_changed: Sadržaj se u međuvremenu promijenio. Provjerite što će se ažurirati, a zatim ponovno spremite.
+    save_failed: Konfiguraciju i sadržaj nije bilo moguće spremiti.
   # Shown when the user comes back to the editor with changes not saved yet
   restored: Vraćene su ranije promjene koje još niste spremili.
   # Infobars shown after saving to a Git repository
@@ -3668,6 +4291,56 @@ viewing_editorial_workflow_without_review: 'Sada pregledavate ploču uredničkog
 # page only lists the drafts
 viewing_preview_workflow: 'Sada pregledavate stranicu Skice. Skice: {$draft}. Čeka brisanje: {$deletion}.'
 
+change_set:
+  # Button on the Workflow page to start a group of changes reviewed together, and the title of the
+  # dialog asking for its name
+  new: Novi skup promjena
+  # Label of the name field in that dialog
+  name: Naziv skupa promjena
+  create: Stvori
+  creating: Stvaranje skupa promjena…
+  created: Skup promjena je spreman.
+  create_failed: Skup promjena nije bilo moguće stvoriti. Pokušajte ponovno.
+  # Heading of the list of change sets on the Workflow page
+  change_sets: Skupovi promjena
+  open: Otvori
+  # Accessible name of the Open button on a change set card
+  open_named: Otvori {$name}
+  files: |
+    .input {$count :integer}
+    .match $count
+      one {{ {$count} datoteka }}
+      few {{ {$count} datoteke }}
+      *   {{ {$count} datoteka }}
+  working_notice: Radite na skupu promjena „{$name}”. Vaše se promjene pregledavaju i objavljuju zajedno.
+  review: Pregledaj
+  leave: Napusti
+  preview: Otvori pretpregled
+  publish: Objavi
+  publish_title: Objava skupa promjena
+  publish_message: Sve promjene u ovom skupu promjena bit će objavljene zajedno.
+  publish_failed: Skup promjena nije bilo moguće objaviti. Pokušajte ponovno.
+  # Warning in the dialog confirming the publishing, when the user has edits not saved yet
+  unsaved_drafts: Vaše nespremljene skice u ovom skupu promjena neće biti objavljene.
+  # Error notification when the changes are saved but no review can be started for them
+  open_request_failed: Nije bilo moguće otvoriti zahtjev za pregled za ovaj skup promjena. Vaše su promjene spremljene. Ponovno učitajte stranicu i pokušajte ponovno.
+  discard_title: Odbacivanje skupa promjena
+  discard_message: Sve promjene u ovom skupu promjena bit će izgubljene. To se ne može poništiti.
+  discard_failed: Skup promjena nije bilo moguće odbaciti. Pokušajte ponovno.
+  status_failed: Status nije bilo moguće promijeniti. Pokušajte ponovno.
+  # Accessible name of the menu to move a change set to another stage
+  change_status: Promijeni status skupa promjena
+  empty: Još nema promjena. Uredite unos ili resurs i spremite ga da biste ga dodali u ovaj skup promjena.
+  other_files: Ostale datoteke
+  deleted: (izbrisano)
+  # Error notifications when publishing is refused: the set has been committed to since it was
+  # opened, or holds changes the CMS can’t show
+  publish_refused_changed: Ovaj je skup promjena promijenjen nakon što ste ga otvorili. Ponovno učitajte stranicu kako biste pregledali najnoviju verziju prije objave.
+  publish_refused_other: Ovaj skup promjena nije moguće objaviti ovdje jer uključuje promjene koje vam CMS ne može prikazati. Zamolite razvojnog programera da ga pregleda.
+  # Warning on the change set screen when someone else has added changes, and the button to load them
+  changed_elsewhere: Ovaj je skup promjena promijenjen drugdje. Ponovno ga učitajte kako biste pregledali najnoviju verziju prije nastavka.
+  reload: Ponovno učitaj
+
 # Workflow status names. `drafts` is the plural form used as a column heading,
 # while `draft` is the singular form used in the editor’s status button.
 status:
@@ -3684,6 +4357,137 @@ status:
   deploying: Uvođenje
 
 workflow:
+  # Reviews of unpublished entries
+  review:
+    # Warning notification when an entry has been moved to the Ready stage but the pull request
+    # couldn’t be approved on the Git service
+    approval_failed: Status je promijenjen, ali odobrenje nije bilo moguće zabilježiti na Git usluzi.
+    # Error when the review has been sent but the status couldn’t be changed afterwards
+    submitted_but_not_moved: Vaš je pregled poslan, ali status nije bilo moguće promijeniti. Nemojte ponovno slati pregled; status promijenite ručno.
+    # Error when the same review or comment is already being sent
+    already_submitting: Ovo se već šalje.
+    # Error when the user isn’t permitted to do something with a review
+    not_allowed: To ne možete učiniti s ovim pregledom.
+    # Button that opens the Review dialog, in the editor toolbar and the Review panel, and the title of
+    # that dialog
+    review: Pregledaj
+    # Button in the notice saying changes have been requested, which opens the Review panel
+    show: Prikaži pregled
+    # Buttons in the Review dialog that submit the review, and the button on a changed field that
+    # opens a text box to comment on it
+    comment: Komentiraj
+    request_changes: Zatraži promjene
+    approve: Odobri
+    # Outcome of a review in the Review panel
+    verdict_approved: Odobreno
+    verdict_changes_requested: Zatražene su promjene
+    verdict_commented: Komentirano
+    # A review posted through a shared account on behalf of someone. {$name} is who reviewed, {$login}
+    # is the shared account
+    author_via: '{$name} putem računa {$login}'
+    # Stands for someone whose account no longer exists
+    unknown_author: Nepoznati korisnik
+    # Note on a review made before the entry was last changed
+    outdated: Zastarjelo
+    # Note on a review that has been dismissed on the Git service
+    dismissed: Odbačeno
+    # Note on a review or comment by someone who can’t make changes to the repository
+    outsider: Bez prava pisanja
+    refresh: Osvježi
+    # Notes in the Review panel and dialog, for a public and a private repository, and for one that
+    # may be either. {$service} is the Git service name
+    visibility_public: Komentari se objavljuju na usluzi {$service}, gdje ih svatko može pročitati.
+    visibility_private: Komentari se objavljuju na usluzi {$service}, gdje ih može pročitati svatko tko ima pristup repozitoriju.
+    visibility_unknown: Komentari se objavljuju na usluzi {$service}. Ako je repozitorij javan, može ih pročitati svatko.
+    # Added to the notes above for a user whose reviews are posted through a shared account
+    visibility_signature: Vaši pregledi sadrže vaše ime i korisničko ime.
+    load_failed: Preglede nije bilo moguće učitati.
+    empty: Još nema pregleda ni komentara.
+    # Label of the text box and button for a general comment in the Review panel
+    add_comment_label: Dodajte komentar
+    add_comment: Dodaj komentar
+    reply: Odgovori
+    # Accessible name of the text box of a reply
+    reply_label: Vaš odgovor
+    resolve: Riješi
+    reopen: Ponovno otvori
+    # Heading of a collapsed resolved comment. {$label} is the field label
+    resolved_label: 'Riješeno: {$label}'
+    # Heading of a resolved discussion started on the Git service
+    resolved_thread: Riješena rasprava
+    # Where a discussion started on the Git service is. {$path} is a file path, {$line} a line number
+    thread_line: '{$path}, redak {$line}'
+    # Link to a discussion the CMS can’t reply to. {$service} is the Git service name
+    reply_on: Odgovori na usluzi {$service}
+    # Accessible name of the button with a field label that jumps to the field. {$label} is the label
+    go_to_field: 'Idi na: {$label}'
+    comment_failed: Komentar nije bilo moguće objaviti. Pokušajte ponovno.
+    failed: Pregled nije bilo moguće poslati. Pokušajte ponovno.
+    submitted: Vaš je pregled poslan.
+    # Section of the Review panel listing who is asked to review
+    requested_reviewers: Zatraženi recenzenti
+    no_requested_reviewers: Pregled još nije ni od koga zatražen.
+    request_review: Zatraži pregled
+    # Accessible name of the button to withdraw a review request. {$name} is the person
+    remove_reviewer: 'Ukloni: {$name}'
+    no_candidates: Nema nikoga drugog koga biste mogli zamoliti.
+    candidates_failed: Popis osoba nije bilo moguće učitati.
+    reviewer_failed: Recenzente nije bilo moguće ažurirati. Pokušajte ponovno.
+    # Shown in the Review panel when the entry has no unpublished changes
+    nothing_to_review: Nema ničega za pregledati.
+    # Explains why the Review button is disabled
+    unsaved: Spremite promjene prije pregleda.
+    # Accessible name of the Comment button of a changed field, file or entry. {$label} is the field
+    # label, with the language name if there are several, or the name of the file or entry
+    comment_on_field: 'Komentiraj: {$label}'
+    comment_on_entry: Komentiraj cijeli unos
+    # Label of a comment on a whole entry, which is also written to the Git service
+    whole_entry: Cijeli unos
+    # Note on a comment not submitted yet
+    pending: Na čekanju
+    summary_label: Sažetak
+    # Heading of the changes in the Review dialog
+    changes: Promjene
+    new_entry: Ovaj unos još nije objavljen, pa je sve u njemu novo.
+    # The same messages for one of the files of an entry made of several files
+    new_file: Ova datoteka još nije objavljena, pa je sve u njoj novo.
+    deleted_file: Ova će datoteka biti izbrisana kada se unos objavi.
+    diff_failed: Promjene nije bilo moguće učitati.
+    head_changed: Ovaj je unos promijenjen nakon što ste otvorili dijalog. Pogledajte najnovije promjene prije slanja.
+    show_latest: Prikaži najnovije promjene
+    # Warning on the change set page and in the Review dialog of asset files, when there are new
+    # changes
+    files_changed: Datoteke su promijenjene nakon što ste ih otvorili. Pogledajte najnovije promjene prije slanja.
+    # Kind of change of a file in the Review dialog of the files changed in the Asset Library
+    file_uploaded: Preneseno
+    file_deleted: Izbrisano
+    file_metadata: Metapodaci su promijenjeni
+    # Confirmation shown when the Review dialog is closed with text that hasn’t been sent
+    discard_title: Odbaciti pregled?
+    discard_message: Ono što ste napisali nije poslano i bit će izgubljeno.
+    discard: Odbaci
+    # Notice at the top of the entry editor. {$names} lists who asked for changes
+    changes_requested_by: 'Promjene traži: {$names}.'
+    changes_requested_by_updated: 'Promjene traži: {$names}. Unos je u međuvremenu ažuriran.'
+  # Notifications in the global toolbar, shown above the title of the entry or change set, or the
+  # number of files
+  review_notifications:
+    # The signed-in user is asked to review the change
+    review_requested: Zatražen je vaš pregled
+    # Reviewers have asked the signed-in user to revise their change. {$names} lists the reviewers
+    changes_requested: 'Promjene traži: {$names}'
+  # Summary of the reviews of an unpublished entry, shown on the cards of the Editorial Workflow page
+  review_badge:
+    changes_requested: Zatražene su promjene
+    approved: Odobreno
+    # The signed-in user has been asked to review and hasn’t done so yet
+    review_requested: Zatražen je pregled
+    # Shown next to “Changes requested” or “Approved”. {$names} is the list of reviewers
+    by: 'od: {$names}'
+    # Shown next to “Changes requested” when changes have been made since they were asked for
+    updated_since: u međuvremenu ažurirano
+    # Stands for a reviewer whose account no longer exists
+    unknown_reviewer: nepoznati korisnik
   # Buttons on a pending deletion card, and their confirmation dialogs. The two actions are the
   # reverse of a normal card’s: one calls the removal off, the other carries it out. The card’s own
   # buttons are labelled “Cancel” and “Delete”; the dialog needs the longer form, because it already
@@ -3786,6 +4590,27 @@ workflow:
       *   {{ {$count} njih još nije objavljeno, pa će vaše neobjavljene promjene biti odbačene. Objavljene verzije, ako postoje, ostat će objavljene. }}
   # Confirmation dialog shown before merging the pull request. Keep the wording free of Git jargon.
   confirm_publishing_entry_after_build: Jeste li sigurni da želite objaviti ovaj unos? Vaše promjene bit će objavljene nakon ponovne izgradnje web-mjesta.
+  # Publish dialogs of entries, change sets and asset requests: warning shown when reviewers have
+  # requested changes, which doesn’t prevent publishing. {$names} is the list of those reviewers
+  publish_changes_requested: 'Promjene traži: {$names}.'
+  # Same as above, when changes have been made since they were requested
+  publish_changes_requested_updated: 'Promjene traži: {$names}. Od tada je napravljeno još promjena.'
+  # Same place, when changes have been made since every approval. {$names} is the list of those who
+  # approved
+  publish_approval_outdated: Odobrena je ranija verzija ({$names}). Od tada je napravljeno još promjena.
+  # Publish and schedule dialogs: heading of the list of the files in the media folder that are
+  # published along with the entry, followed by the note on each file, next to its path
+  files_published_along: 'Ove će datoteke biti objavljene zajedno s unosom:'
+  file_new: Nova
+  file_replaced: Zamjenjuje objavljenu datoteku
+  # Notice shown in the entry editor when the entry has unpublished changes that someone else saved
+  # as a draft, which the user’s own changes are added to. {$name} is the name of that person and
+  # {$time} when the draft was last saved
+  existing_draft: '{$name} ima neobjavljene promjene ovog unosa, posljednji put spremljene {$time}. Sve što spremite dodat će se njima.'
+  compare_with_published: Usporedi s objavljenim
+  # Publish dialogs: warning shown when the entry has unpublished changes that someone else saved.
+  # {$name} is the name of that person
+  publishes_others_changes: Time će se objaviti i promjene koje je u ovaj unos spremio/spremila {$name}.
   # Workflow page: toast notifications shown while an entry is being published from a card, and
   # once publishing has completed
   publishing_entry: Objavljivanje unosa…
@@ -3804,12 +4629,26 @@ workflow:
   # Error notification when an entry can’t be published because its branch has been committed to
   # since the entry was opened, so what would be published isn’t what was reviewed
   publish_refused_entry_changed: Unos je promijenjen nakon što ste ga otvorili. Ponovno učitajte stranicu kako biste pregledali najnoviju verziju prije objave.
+  # Error notification when an entry can’t be published from the CMS, because it uses an SVG image
+  # in a field that doesn’t allow SVG images, as they can contain a script that would run on the
+  # site. Keep the wording free of Git jargon
+  publish_refused_svg_images: Ovaj unos nije moguće objaviti ovdje jer koristi SVG sliku, koja može sadržavati skriptu. Upotrijebite drugi format slike ili zamolite razvojnog programera da provjeri sliku i dopusti SVG slike u polju.
   review_on_x: Pregledaj na usluzi {$service}
   from_fork: Iz forka
   fork_entry_editable: Ovaj unos potječe iz zahtjeva za povlačenje suradnika otvorenog iz „{$fork}”. Vaše se promjene spremaju u njegovu granu. Pregledajte i spojite zahtjev za povlačenje na Git usluzi.
   fork_entry_locked: Ovaj unos potječe iz zahtjeva za povlačenje suradnika otvorenog iz „{$fork}”. Suradnik ne dopušta održavateljima da ga uređuju, pa ga ovdje možete samo pregledavati.
   fork_not_editable: Suradnik ne dopušta održavateljima da uređuju ovaj zahtjev za povlačenje.
   fork_entry_gone: Zahtjev za povlačenje suradnika više nije otvoren, pa se promjene u njega ne mogu spremiti.
+  # Error shown in the save error dialog when Save and Publish would also change entries or files of
+  # collections whose changes have to be reviewed on the Git service. `{$collections}` is one
+  # collection name or a list of them
+  publish_changes_reviewed_externally: |
+    .input {$count :integer}
+    .match $count
+    1   {{ Ova promjena ažurira i unose ili datoteke u zbirci „{$collections}”, koji se moraju pregledati na usluzi {$service}, pa je nije moguće odmah objaviti. Umjesto toga spremite unos radi pregleda. }}
+    one {{ Ova promjena ažurira i unose ili datoteke u {$count} zbirci: {$collections}. Oni se moraju pregledati na usluzi {$service}, pa je nije moguće odmah objaviti. Umjesto toga spremite unos radi pregleda. }}
+    few {{ Ova promjena ažurira i unose ili datoteke u {$count} zbirke: {$collections}. Oni se moraju pregledati na usluzi {$service}, pa je nije moguće odmah objaviti. Umjesto toga spremite unos radi pregleda. }}
+    *   {{ Ova promjena ažurira i unose ili datoteke u {$count} zbirki: {$collections}. Oni se moraju pregledati na usluzi {$service}, pa je nije moguće odmah objaviti. Umjesto toga spremite unos radi pregleda. }}
   # Error shown in the save error dialog when an entry can’t be saved for review, because a request
   # the CMS doesn’t show is already open from the branch the entry would be saved to. `{$number}` is
   # the request number, e.g. `#12` on GitHub or `!12` on GitLab. Keep the wording free of Git jargon
@@ -3905,6 +4744,8 @@ prefs:
     api_key_saved: API ključ je spremljen.
     api_key_removed: API ključ je uklonjen.
     api_key_invalid: Navedeni API ključ nije valjan. Provjerite ga i pokušajte ponovno.
+    model_saved: Model je spremljen.
+    model_deleted: Model je izbrisan.
 
   # Preferences operation errors
   error:
@@ -3997,6 +4838,8 @@ prefs:
       # Photo credit attribution
       # {$service} is the stock photo service name
       credit: Fotografije ustupa {$service}
+      # {$service} is the stock video service name
+      video_credit: Videozapise ustupa {$service}
       no_services: Nije konfigurirana nijedna <a>usluga stock fotografija</a>.
     cloud_storage:
       api_keys:
@@ -4006,6 +4849,13 @@ prefs:
       # {$service} is the cloud storage service name
       field_label: API ključ za {$service}
       no_services: Nije konfigurirana nijedna <a>usluga pohrane u oblaku</a>.
+    # YouTube search. Don’t localize “YouTube”
+    youtube:
+      api_keys:
+        title: YouTube API ključ
+        description: Upravljajte API ključem za <a>pretraživanje YouTubea</a>.
+      # API key input label. {$service} is “YouTube”
+      field_label: API ključ za {$service}
 
   # AI panel
   ai:
@@ -4016,6 +4866,44 @@ prefs:
     # API key input label, e.g., “OpenAI GPT API Key”
     # {$service} is the AI service name
     field_label: API ključ za {$service}
+
+    # Section to add models of the user’s own, such as one served by Ollama on their computer
+    custom_models:
+      title: Vaši modeli
+      description: Dodajte vlastite modele, primjerice one koje Ollama poslužuje na vašem računalu. Spremaju se samo u ovom pregledniku.
+      add: Dodaj model
+      edit: Uredi model
+      delete: Izbriši model
+      # {$model} is the model name
+      confirm_delete: Jeste li sigurni da želite izbrisati model „{$model}”? Ako je to posljednji model pružatelja, uklonit će se i pružatelj.
+      # Provider step of the dialog
+      provider: Pružatelj
+      provider_description: Odaberite pružatelja ili dodajte prilagođenu krajnju točku, primjerice Ollamu ili LLM pristupnik.
+      new_provider: Nova prilagođena krajnja točka
+      next: Dalje
+      provider_name: Naziv pružatelja
+      api_type: Vrsta API-ja
+      api_type_default: Zadano
+      api_type_chat_completions: Chat Completions API
+      api_type_responses: Responses API
+      api_type_messages: Messages API
+      url: URL krajnje točke
+      url_placeholder: http://localhost:11434
+      api_key: API ključ (neobavezno)
+      # Model step of the dialog
+      model_id: ID modela
+      model_name: Prikazni naziv
+      model_url: URL krajnje točke (neobavezno)
+      vision: Prihvaća slike
+      thinking: Razmišlja prije odgovora
+      max_output_tokens: Najveći broj izlaznih tokena
+      error:
+        missing_name: Unesite naziv pružatelja.
+        duplicate_name: Pružatelj s tim nazivom već postoji.
+        invalid_url: Unesite valjani URL koji počinje s http:// ili https://.
+        missing_id: Unesite ID modela.
+        duplicate_id: Ovaj pružatelj već ima model s tim ID-om.
+        missing_url: Unesite URL krajnje točke modela ili pružatelja.
 
   # Accessibility panel
   accessibility:
@@ -4070,6 +4958,27 @@ prefs:
         field_label: Zaglavlje Authorization (npr. Bearer <token>) (neobavezno)
         saved: Zaglavlje Authorization je spremljeno.
         removed: Zaglavlje Authorization je uklonjeno.
+    resave:
+      title: Ponovno spremanje sadržaja
+      description: Nakon promjene konfiguracije, primjerice redoslijeda polja, ponovno spremite sve unose kako bi bili zapisani u novom formatu, u jednom commitu. Sam sadržaj se ne mijenja, a Markdown tekst ostaje kakav jest, osim što se komponente uređivača zapisuju sa svojim trenutačnim izlazom. Komentari u datotekama uklanjaju se, osim onih na vrhu i onih postavljenih opcijom polja „comment”.
+      button_label: Ponovno spremi sav sadržaj
+      checking: Provjera datoteka…
+      nothing: Sve su datoteke već u trenutačnom formatu.
+      summary: |
+        .input {$count :integer}
+        .match $count
+          one {{ Bit će ažurirana {$count} datoteka. }}
+          few {{ Bit će ažurirane {$count} datoteke. }}
+          *   {{ Bit će ažurirano {$count} datoteka. }}
+      failed: |
+        .input {$count :integer}
+        .match $count
+          one {{ {$count} datoteku nije moguće ponovno spremiti i ostat će kakva jest. Pojedinosti potražite u konzoli preglednika. }}
+          few {{ {$count} datoteke nije moguće ponovno spremiti i ostat će kakve jesu. Pojedinosti potražite u konzoli preglednika. }}
+          *   {{ {$count} datoteka nije moguće ponovno spremiti i ostat će kakve jesu. Pojedinosti potražite u konzoli preglednika. }}
+      check_failed: Datoteke nije bilo moguće provjeriti. Pokušajte ponovno.
+      save_failed: Sadržaj nije bilo moguće ponovno spremiti. Pokušajte ponovno.
+      confirm_button: Ponovno spremi
 
 # ==============================================================================
 # Keyboard Shortcuts
@@ -4080,6 +4989,8 @@ keyboard_shortcuts_:
   view_content_library: Prikaz biblioteke sadržaja
   view_asset_library: Prikaz biblioteke resursa
   search: Pretraživanje unosa i resursa
+  next_page: Prelazak na sljedeću stranicu popisa sa straničenjem
+  previous_page: Prelazak na prethodnu stranicu popisa sa straničenjem
   create_entry: Stvaranje novog unosa
   save_entry: Spremanje unosa
   cancel_editing: Odustajanje od uređivanja unosa

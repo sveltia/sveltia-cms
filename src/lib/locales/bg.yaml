@@ -23,9 +23,13 @@ reorder: Пренареди
 # Dialog and form actions: confirmation and cancellation
 cancel: Отказ
 done: Готово
+close: Затвори
 save: Запази
 # Progress indicator shown on the save button while a save operation is in progress
 saving: Запазване…
+# Editor toolbar button label used instead of `save` with Preview Workflow, where a save makes a
+# draft rather than publishing the entry
+save_draft: Запази чернова
 
 # Publishing actions: used when committing changes to the repository
 publish: Публикувай
@@ -52,6 +56,17 @@ collapse_all: Свий всички
 insert: Вмъкни
 restore: Възстанови
 discard: Отхвърли
+
+# Rich text editor equation dialog
+insert_equation: Вмъкване на уравнение
+edit_equation: Редактиране на уравнението
+# Accessible names of the TeX input and the inline/block choice; Don’t localize TeX
+equation_tex: TeX
+equation_display: Разположение
+equation_inline: В реда
+equation_block: Отделен блок
+# Error message below the TeX input; Don’t localize `$`
+equation_invalid: Това не може да бъде записано между знаци за долар. Проверете за `$` в него, който трябва да се изписва като `\\$`.
 
 # ==============================================================================
 # Common UI Elements
@@ -184,6 +199,9 @@ sign_in_error:
   TOKEN_REQUEST_FAILED: Заявката за токен за достъп е неуспешна. Опитайте по-късно.
   TOKEN_REFRESH_FAILED: Обновяването на токена за достъп е неуспешно. Опитайте по-късно.
   MALFORMED_RESPONSE: Сървърът върна невалидни данни. Опитайте по-късно.
+  # Errors the Git host reports when it sends the user back from its authorization page. {$reason} is the untranslated reason it gave, e.g. “The requested scope is invalid, unknown, or malformed.” or an error code like invalid_scope
+  AUTH_REQUEST_DENIED: 'Входът беше отменен или Git хостът го отказа: {$reason}'
+  AUTH_REQUEST_FAILED: 'Git хостът не можа да оторизира входа: {$reason}'
 
 # Backend and repository validation errors
 # Shown when the configured backend or repository is invalid or inaccessible
@@ -244,7 +262,7 @@ sign_in_with_mobile_instruction: Сканирайте QR кода по-долу 
 # Confirmation dialog shown when the CMS is opened with a sign-in link from the mobile sign-in
 # QR code. {$account} is the account name, {$service} is the Git service name, e.g. GitHub
 sign_in_with_link: Вход чрез връзка
-sign_in_with_link_confirmation: Тази връзка ви вписва като {$account} в {$service} и копира настройките от устройството, на което е създадена. Продължете само ако сами сте създали връзката.
+sign_in_with_link_confirmation: Тази връзка ви вписва като {$account} в {$service} и копира настройките от устройството, на което е създадена. API ключовете и настройките, запазени на това устройство, ще бъдат заменени с тези от връзката. Продължете само ако сами сте създали връзката.
 
 # Sign-in with Sveltia CMS Additions, which manages its own user accounts instead of the Git
 # service’s. Don’t localize “Sveltia CMS Additions”
@@ -299,11 +317,21 @@ additions:
     password: Парола
     # {$service} is the Git host, e.g. GitHub
     provider_only_no_password: Профилът ви влиза само чрез {$service}, така че няма парола за смяна. Администратор може да ви даде такава, като нулира паролата ви.
+  # Shown on the sign-in page to an admin while GitLab rejects the stored token
+  repair:
+    title: Необходими са нови токени за GitLab
+    description: GitLab вече не приема токена, с който този сайт се свързва с него, така че съдържанието не може да бъде заредено. Въведете нови токени, за да продължите. Оставете полетата за OAuth празни, за да запазите текущото приложение.
+    try_again: Опитай да влезеш отново
   setup:
     use_admin_secret: Използване на администраторски таен ключ
     title: Настройване на Sveltia CMS Additions
     secret_description: Въведете администраторския таен ключ, зададен в настройките на услугата Sveltia CMS Additions. Той се пази само в този раздел, докато извършвате настройката.
     admin_secret: Администраторски таен ключ
+    admin_secret_weak_warning: Администраторският таен ключ, зададен в настройките на вашата услуга Sveltia CMS Additions, не изглежда случаен. Той все още работи, но го заменете с изхода на `openssl rand -base64 32`, отключете запазените настройки тук с предишния ключ и след това подменете ключа за данните.
+    generate_secret: Генерирай таен ключ
+    generated_secret: Генериран таен ключ
+    copy_secret: Копирай тайния ключ
+    generate_secret_description: Копирайте го, задайте го като `ADMIN_SECRET` на вашата услуга Sveltia CMS Additions, например като таен ключ в таблото на Cloudflare, внедрете отново, ако платформата ви го изисква, и след това го въведете тук. Той не се запазва никъде, така че пазете копие в мениджър на пароли.
     continue: Продължи
     back: Обратно към входа
     admin_title: Администраторски профил
@@ -373,7 +401,13 @@ additions:
     previous_secret: Предишен администраторски таен ключ
     unlock: Отключи
     rekey: Започни отначало
-    rekey_confirmation: Започването отначало изтрива идентификационните данни на GitHub приложението и другите запазени тайни ключове и отписва всички. Паролите се запазват. Да продължа ли?
+    rekey_confirmation: Започването отначало изтрива идентификационните данни на GitHub приложението и другите запазени тайни ключове, отписва всички и прекъсва връзката на всеки с профила му в Git хоста. Администратор трябва да свърже отново всеки потребител. Регистрациите чрез правилата за регистрация са спрени на пауза, докато администратор не ги включи отново. Паролите се запазват. Да продължа ли?
+    data_key_title: Ключ за данните
+    data_key_description: Ключът за данните криптира тайните ключове, които услугата съхранява. Смяната на администраторския таен ключ запазва същия ключ за данните, така че ако тайният ключ може да е бил разкрит, сменете го и след това подменете тук ключа за данните.
+    rotate_data_key: Подмяна на ключа за данните
+    rotate_data_key_confirmation: Това криптира всеки запазен таен ключ с нов ключ за данните и отписва всички, включително вас. Връзките, профилите при доставчиците и паролите се запазват. Да продължа ли?
+    data_key_rotated: Ключът за данните е подменен и всички са отписани. Всичко, което вече може да е било прочетено, остава разкрито, затова заменете и запазените ключове и токени във вашия Git хост и другите услуги.
+    try_again: Опитай отново
     result:
       ok: GitHub е свързан. Вече можете да влезете.
       github_app_not_created: GitHub приложението не беше създадено. Използвайте администраторския таен ключ, за да опитате отново.
@@ -544,6 +578,13 @@ additions:
       # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
       # Git host, e.g. GitLab
       rule_members_hidden: Никой не може да се регистрира с това правило, защото Sveltia CMS Additions не може да види кой членува в него в {$service}.
+      # Shown in the sign-up rules while they’re paused, e.g. after Start Over. {$service} is the
+      # Git host, e.g. GitHub
+      rules_paused_notice: Регистрациите чрез тези правила са спрени на пауза. Ако сте използвали „Започни отначало“, връзката на всеки с профила му в {$service} е прекъсната. Първо свържете отново профилите на съществуващите потребители и след това включете регистрациите. В противен случай те ще получат нови профили, дори ако старите им са били деактивирани.
+      # Label of the switch that pauses or resumes sign-ups through the rules
+      rules_enabled: Позволяване на регистрация по тези правила
+      resume_rules: Включи отново регистрациите
+      rules_resumed: Регистрациите са включени отново.
       save: Запази настройките за вход
       saved: Настройките за вход са запазени.
     domains_tab: Домейни
@@ -592,6 +633,8 @@ additions:
       oauth_on: Настроен
       oauth_off: Не е настроен
       repository_tokens: Токените, които услугата издава, са ограничени до хранилището.
+      # Shown for a Forgejo instance where the limit of tokens couldn’t be checked
+      repository_tokens_unverified: Sveltia CMS Additions не можа да потвърди, че токените, които издава, са ограничени до това хранилище. Заменете връзката по-долу, за да проверите отново. Ако това съобщение продължава да се показва, надстройте до Forgejo 15 или по-нова версия, а дотогава дайте на бот профилите достъп единствено до това хранилище.
       # {$service} is the Git host, e.g. Gitea
       all_repositories: '{$service} не може да ограничи токен само до едно хранилище, така че дайте на бот профилите достъп единствено до това хранилище.'
       statuses:
@@ -639,6 +682,7 @@ additions:
     wrong_admin_secret: Администраторският таен ключ е грешен.
     admin_secret_missing: Администраторският таен ключ не е зададен в настройките на услугата Sveltia CMS Additions.
     admin_secret_too_short: Администраторският таен ключ, зададен в настройките на услугата Sveltia CMS Additions, е твърде кратък. Използвайте поне 32 случайни знака.
+    admin_secret_weak: Администраторският таен ключ, зададен в настройките на услугата Sveltia CMS Additions, не изглежда случаен. Заменете го с изхода на `openssl rand -base64 32`.
     wrong_previous_secret: Предишният администраторски таен ключ е грешен.
     not_an_admin: Този потребител не е администратор. Изберете друго потребителско име.
     invalid_username: Потребителското име трябва да съдържа от 3 до 30 малки латински букви, цифри, точки, тирета или долни черти.
@@ -657,6 +701,8 @@ additions:
     invalid_credentials_input: 'Идентификационните данни не можаха да бъдат запазени: {$detail}'
     user_disabled: Този профил е деактивиран. Обърнете се за помощ към администратора си.
     too_many_attempts: Твърде много опити. Опитайте отново по-късно.
+    too_many_comments: Този запис или този сайт има твърде много коментари, така че не могат да бъдат добавяни нови.
+    body_too_large: Заявката е твърде голяма.
     wrong_password: Текущата парола е грешна.
     same_password: Изберете нова парола, различна от текущата.
     invalid_github_login: Това не е валидно потребителско име в GitHub.
@@ -684,6 +730,7 @@ additions:
     rule_group_not_connected: Sveltia CMS Additions не може да види кой членува в групата от правило за регистрация в {$provider}.
     provider_not_set_up: Sveltia CMS Additions все още не е свързана с {$provider}. Помолете администратора си да завърши настройката.
     provider_sign_in_unavailable: Входът чрез {$provider} изисква OAuth приложение. Първо добавете такова към връзката в раздела „Git хост“.
+    provider_access_required: Профилът ви в {$provider} няма права за запис в хранилището, така че не можете да насрочвате публикуване.
     invalid_url: На този URL адрес няма инстанция на Gitea или Forgejo. Уверете се, че той започва с `https://`.
     invalid_repository: Хранилището трябва да е във формата `owner/name`.
     invalid_bot_credentials: Git хостът не приема потребителското име и паролата на един от бот профилите. Бот профил не може да използва двуфакторно удостоверяване.
@@ -702,6 +749,7 @@ additions:
     project_not_found: Един от токените не вижда проекта. Проверете пътя му и ролята на токена в него.
     same_token: Редакторите и читателите се нуждаят от отделни токени на различни потребители.
     data_key_locked: Sveltia CMS Additions не може да се използва, докато администратор не завърши смяната на администраторския таен ключ.
+    data_key_changed: Ключът за данните или запазените тайни ключове са променени по време на тази заявка, така че тя не беше завършена. Опитайте отново.
     not_configured: Sveltia CMS Additions не е конфигурирана правилно. Обърнете се за помощ към администратора си.
     origin_not_allowed: Този сайт няма право да използва Sveltia CMS Additions. Помолете администратора си да го добави към разрешените домейни.
     provider_mismatch: Sveltia CMS Additions е свързана с Git хост, различен от този, който използва сайтът. Помолете администратора си да провери конфигурацията.
@@ -724,6 +772,8 @@ additions:
     invalid_email_provider: Този доставчик на имейл услуги не се поддържа.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: Паролата ви е нулирана. Влезте с потребителското си име и временната парола, която ви е дал администраторът, след което изберете нова.
+    # Shown to whoever can’t sign in as the Git host rejects the site’s stored token
+    git_token_rejected: GitLab вече не приема токена, с който този сайт се свързва с него. Помолете администратор да влезе и да въведе нови токени.
     # {$url} is the URL of the service
     incompatible: Тази версия на Sveltia CMS не работи с услугата Sveltia CMS Additions на адрес {$url}.
     unreachable: Не можа да се осъществи връзка със Sveltia CMS Additions. Опитайте отново по-късно.
@@ -826,10 +876,18 @@ install_as_app: Инсталиране като приложение
 contents: Съдържание
 assets: Ресурси
 editorial_workflow: Редакционен процес
+# Label and tooltip of the Editorial Workflow button in the page switcher when it has a badge with
+# the number of items in review. {$count} is that number
+editorial_workflow_in_review_count: Редакционен процес ({$count :integer} за преглед)
+# Same, but used when the workflow has no In Review stage, so the items in the Ready stage are
+# counted instead. {$count} is that number
+editorial_workflow_ready_count: 'Редакционен процес (готови: {$count :integer})'
 # Name of the Editorial Workflow page when all the content uses Preview Workflow, which has no
 # review stages, so the page only lists the drafts
 drafts: Чернови
 cms_config: Конфигурация на CMS
+# Administration section listing the singletons with the `admin` option
+site_settings: Настройки на сайта
 # Mobile menu page title (shown only on small screens)
 menu: Меню
 # Mobile menu page section heading listing the custom pages registered by the site
@@ -897,7 +955,11 @@ publishing_changes_failed: Промените не бяха публикуван
 
 # Notifications: button aria-labels and section headings
 show_notifications: Показване на известията
+# Same, but used when there are some. {$count} is the number of notifications
+show_notifications_count: Показване на известията ({$count :integer})
 notifications: Известия
+# Shown in the notifications menu when it’s empty
+no_notifications: Нямате известия.
 
 # Account menu: button aria-labels and section headings
 show_account_menu: Показване на менюто на профила
@@ -908,10 +970,26 @@ account: Профил
 live_site: Публикуван сайт
 git_repository: Git хранилище
 settings: Настройки
+settings_load_failed: Настройките не можаха да бъдат заредени. Опитайте отново по-късно.
 
 # Page for the people who look after the CMS, apart from the personal settings: user management
 # and the CMS configuration
 administration: Администриране
+
+# Branch menu: button label and tooltip, and the states of its list
+switch_branch: Смяна на клона
+# Branch menu: current branch fallback label and menu name
+branch_menu: Клон
+loading_branches: Зареждане на клоновете…
+no_branches: Няма намерени клонове.
+# Toast notification shown when the branch requested with the `branch` URL parameter isn’t available
+# {$branch} is the branch name
+branch_not_available: Клонът „{$branch}“ не е наличен, така че вместо него се използва клонът по подразбиране.
+# Button on the sign-in error page that opens the CMS on the default branch when the branch requested with the `branch` URL parameter can’t be loaded
+back_to_default_branch: Обратно към клона по подразбиране
+# Infobar shown on a small screen while the CMS works on a branch other than the configured one
+# {$branch} is the branch name
+other_branch_notice: Работите в клона „{$branch}“.
 
 # Help menu: button aria-labels and section headings
 show_help_menu: Показване на менюто за помощ
@@ -981,6 +1059,7 @@ asset_location:
   repository: Вашият сайт
   external: Външни местоположения
   stock_photos: Стокови снимки
+  stock_videos: Стокови видеоклипове
   # Ways to create an image, such as a QR code
   new_image: Ново изображение
 
@@ -1042,6 +1121,47 @@ file_not_found: Файлът не е намерен.
 # {$selected} is the selected item count and {$total} is the total item count
 x_of_x_selected: '{$selected} от {$total} избрани'
 
+# Pagination of the entry list, shown below it
+# Accessible name of the pagination controls
+pagination: Странициране
+previous_page: Предишна страница
+next_page: Следваща страница
+# Accessible name of the menu to pick a page
+page: Страница
+# {$page} is a page number, as listed in the menu
+page_x: Страница {$page :integer}
+# Accessible name of the menu to pick the number of items on a page
+items_per_page: Елементи на страница
+# {$count} is the number of items on a page, as listed in the menu
+x_per_page: '{$count :integer} на страница'
+# Position of the items on the current page, e.g. “26–50 of 340”. {$first} and {$last} are the
+# positions of the first and last items, and {$total} is the total number of items
+page_range: '{$first :integer}–{$last :integer} от {$total :integer}'
+# Announced to screen readers when the page changes. {$page} is the page number and {$count} is the
+# number of pages
+page_x_of_y: Страница {$page :integer} от {$count :integer}
+# Banner shown above the entry list when every entry on the current page is selected, like Gmail’s.
+# {$count} is the number of entries on the page
+all_x_entries_on_page_selected: |
+  .input {$count :integer}
+  .match $count
+    one {{ Избран е {$count} запис на тази страница. }}
+    *   {{ Избрани са всички {$count} записа на тази страница. }}
+# Button in the banner that selects the entries on the other pages too. {$count} is the total number
+# of entries
+select_all_x_entries: |
+  .input {$count :integer}
+  .match $count
+    one {{ Избери всички ({$count} запис) }}
+    *   {{ Избери всички {$count} записа }}
+# Banner shown once every entry on every page is selected. {$count} is the total number of entries
+all_x_entries_selected: |
+  .input {$count :integer}
+  .match $count
+    one {{ Избран е {$count} запис. }}
+    *   {{ Избрани са всички {$count} записа. }}
+clear_selection: Изчистване на избора
+
 # View switcher: toggle between list and grid views
 switch_view: Смяна на изгледа
 table_view: Табличен изглед
@@ -1099,6 +1219,18 @@ descending_number: '{$label}, от най-голямо към най-малко'
 # Filter menu: button labels and options
 filter: Филтър
 filtering_options: Опции за филтриране
+# Value filter in the Filter menu: its label followed by the number of picked values, e.g.
+# “Category (2)”. {$label} is the filter label and {$count} is the number of picked values
+filter_label_with_count: '{$label} ({$count :integer})'
+# Filter menu item opening a dialog to pick from a long list of values: the filter label, followed
+# by the number of picked values if any. {$label} is the filter label and {$count} is the number of
+# picked values
+filter_label_dialog: '{$label}…'
+filter_label_with_count_dialog: '{$label} ({$count :integer})…'
+# Accessible name of the search box in the dialog listing the values of a filter
+search_values: Търсене на стойности
+# Filter menu item that turns every filter off
+clear_filters: Изчистване на филтрите
 
 # Group menu: button labels and options
 group: Групиране
@@ -1199,6 +1331,20 @@ back_to_parent_folder: Обратно към родителската папка
 
 # Search page: headings and aria-labels
 search_results: Резултати от търсенето
+# Accessible name of the dropdown that limits a search to a collection or an asset folder
+search_in: Търсене в
+# Dropdown option to search every collection
+all_contents: Цялото съдържание
+# Heading of the search results outside the collection the search has started from
+other_collections: Други колекции
+# Heading of the search results outside the asset folder the search has started from
+other_folders: Други папки
+# Buttons shown when nothing matches in the collection or folder being searched
+search_all_contents: Търси в цялото съдържание
+search_all_assets: Търси във всички ресурси
+# Added to the screen reader announcement when a search is limited
+# {$target} is the name of a collection or an asset folder
+searching_in_x: Търсене в {$target}.
 # {$terms} is the current search query text
 search_results_for_x: Резултати от търсенето за „{$terms}“
 
@@ -1387,6 +1533,15 @@ copy_options: Опции за копиране
 edit_asset: Редактиране на ресурса
 # {$name} is the selected asset name
 edit_x: Редактиране на {$name}
+# {$name} is the description of a stock video, which can be played in the Select Video dialog
+play_x: Пускане на {$name}
+stop_x: Спиране на {$name}
+
+# Shown when the Asset Library’s dialogs, e.g. to select or upload assets, can’t be loaded
+asset_tools_load_failed: Инструментите за ресурси не можаха да бъдат заредени. Опитайте отново.
+
+# Shown when the image editor or a panel to create an image can’t be loaded
+image_tools_load_failed: Инструментите за изображения не можаха да бъдат заредени. Опитайте отново.
 
 # Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
 # the Select Image dialog. The dialog title is the “edit_x” string above
@@ -1499,8 +1654,10 @@ replace_x: Замяна на {$name}
 # File/Image field: labels of the Replace and Remove buttons
 replace_file: Замени файла
 replace_image: Замени изображението
+replace_video: Замени видеото
 remove_file: Премахни файла
 remove_image: Премахни изображението
+remove_video: Премахни видеото
 
 # File selection prompts: drop zones and file pickers
 # Browse prompt shown when drag-and-drop is unavailable on desktop and pointer devices
@@ -1828,6 +1985,47 @@ no_entries_created: Тази колекция още няма записи.
 create_new_entry: Създаване на нов запис
 # “Entry” option label in the create button menu
 entry: Запис
+# Option in the create button menu to start an entry without a template
+blank_entry: Празен запис
+
+# Entry templates: menu item in the editor’s overflow menu to save the open entry as a template
+save_as_template: Запази като шаблон…
+# Title of the dialog saving an entry as a template
+save_entry_as_template: Запазване като шаблон
+# Accessible name of the text field for the name of a template
+template_name: Име на шаблона
+# Description above the text field for the name of a template
+enter_template_name: Въведете име на шаблона.
+# Note shown when a template with the entered name exists
+template_replace_note: Вече съществува шаблон с това име. Той ще бъде заменен.
+# Note shown when some files or related entries of the entry can’t be part of the template
+template_assets_note: Незапазените файлове и файловете, които принадлежат само на този запис, както и препратките към незапазени записи, няма да бъдат включени.
+# Toast shown after an entry has been saved as a template
+template_saved: Шаблонът е запазен.
+# Error shown when a template couldn’t be saved
+saving_template_failed: Шаблонът не можа да бъде запазен. Опитайте отново.
+# Option in the create button menu to rename or delete templates
+manage_templates: Управление на шаблоните…
+# Title of the dialog listing templates, and the accessible name of the list
+manage_templates_title: Управление на шаблоните
+# Text shown in the dialog listing templates when there are none
+no_templates: Няма шаблони.
+# Validation errors for the name of a template
+template_name_error:
+  empty: Въведете име.
+  duplicate: Друг шаблон вече има това име.
+# Error shown when a template couldn’t be renamed
+renaming_template_failed: Шаблонът не можа да бъде преименуван. Опитайте отново.
+# Title of the dialog confirming the deletion of a template
+delete_template: Изтриване на шаблона
+# Accessible name of the button deleting a template; {$name} is the template name
+delete_template_x: Изтриване на {$name}
+# {$name} is the template name
+confirm_deleting_template: Сигурни ли сте, че искате да изтриете шаблона „{$name}“?
+# Added to `confirm_deleting_template` for the collection’s default template
+confirm_deleting_default_template: Това е шаблонът по подразбиране, така че новите записи ще започват празни.
+# Error shown when a template couldn’t be deleted
+deleting_template_failed: Шаблонът не можа да бъде изтрит. Опитайте отново.
 
 # Special entry types
 # Fallback label for collection index files when no custom label is configured
@@ -1886,6 +2084,47 @@ assets_saved_and_published: |
   .match $count
     one {{ Ресурсът е запазен и публикуван. }}
     *   {{ {$count} ресурса са запазени и публикувани. }}
+assets_submitted_for_review: |
+  .input {$count :integer}
+  .match $count
+    one {{ Ресурсът е изпратен за преглед. }}
+    *   {{ {$count} ресурса са изпратени за преглед. }}
+assets_replacement_needs_direct_changes: Тази замяна променя и записи, които все още не могат да бъдат прегледани от библиотеката с ресурси. Задайте `direct_asset_changes`, за да замените ресурса.
+assets_replacement_spans_reviews: Файловете не могат да бъдат заменени заедно, защото чакат преглед в различни заявки за сливане. Първо ги публикувайте или отхвърлете.
+asset_awaiting_review: Чака преглед
+asset_awaiting_review_note: Този файл е запазен за преглед и няма да бъде на сайта ви, докато не бъде публикуван.
+assets_publish_failed: Файлът не можа да бъде публикуван. Опитайте отново.
+assets_discard_failed: Файлът не можа да бъде отхвърлен. Опитайте отново.
+assets_publish_refused_changed: Файловете са променени, след като ги отворихте. Презаредете страницата, за да прегледате най-новата версия, преди да публикувате.
+assets_publish_refused_other: Тези файлове не могат да бъдат публикувани оттук, защото са придружени от други промени, които CMS не може да ви покаже. Помолете разработчик да ги прегледа.
+asset_request_title: |
+  .input {$count :integer}
+  .match $count
+    one {{ Променен файл }}
+    *   {{ {$count} променени файла }}
+asset_discard_confirm_title: Отхвърляне на промените
+asset_discard_confirm_uploads: Качените файлове ще бъдат изтрити. Това не може да бъде отменено.
+asset_discard_confirm_other: Чакащите промени ще бъдат отхвърлени. Файловете остават каквито са.
+asset_publish_confirm_title: Публикуване на промените
+asset_publish_confirm_upload: Качените файлове ще бъдат публикувани на сайта ви.
+asset_publish_confirm_delete: Изтритите файлове ще бъдат премахнати от сайта ви.
+asset_publish_confirm_metadata: Промените в метаданните ще бъдат публикувани.
+assets_pending_change: Файлът има промени, чакащи преглед. Първо ги публикувайте или отхвърлете.
+asset_request_not_allowed: Това не може да бъде направено със заявката за сливане сега. Възможно е етапът ѝ или вашите права да са променени.
+asset_request_move_next: Преместване в „{$stage}“
+asset_request_working: Обновяване на файловете…
+asset_request_published: Файловете са публикувани.
+asset_request_discarded: Файловете са отхвърлени.
+asset_awaiting_stage_note: Преди публикуване го преместете в „{$stage}“ на страницата „Редакционен процес“.
+asset_awaiting_review_delete_note: Изтриването на този файл е запазено за преглед. Файлът остава на сайта ви, докато изтриването не бъде публикувано.
+asset_awaiting_review_metadata_note: Промените в метаданните на този файл са запазени за преглед и няма да бъдат на сайта ви, докато не бъдат публикувани.
+asset_request_file_deleted: '{$path} (изтрит)'
+asset_request_file_metadata: Метаданни на {$path}
+asset_request_metadata_unavailable: Съдържанието не е налично. Прегледайте заявката за сливане в Git услугата.
+# Warning in the dialog confirming that files are published, listing the ones that may be unsafe
+publish_active_files: 'Тези файлове не са обикновени медийни файлове или документи и могат да изпълняват скриптове на сайта ви или да променят начина, по който той се изгражда. Публикувайте ги само ако им имате доверие:'
+assets_deletion_needs_direct_changes: Изтриването на този ресурс променя и записи, които все още не могат да бъдат прегледани от библиотеката с ресурси. Задайте `direct_asset_changes`, за да изтриете ресурса.
+assets_deletion_now_used: Вече има записи, които използват файловете за изтриване, така че изтриването не може да бъде публикувано. Обновете записите или отхвърлете изтриването.
 asset_urls_copied: |
   .input {$count :integer}
   .match $count
@@ -2010,6 +2249,34 @@ editor_options: Опции на редактора
 # Preview controls
 show_second_pane: Показване на втория панел
 show_preview: Показване на прегледа
+preview_file: Преглед на {$name}
+# Responsive design mode of the preview pane, which shows the preview at the size of a device.
+# Label of the button that turns the mode on and off
+responsive_design_mode: Режим за адаптивен дизайн
+# Accessible label of the bar of controls above the preview
+preview_size_controls: Контроли за размера на прегледа
+# Accessible label of the menu of viewport sizes
+preview_size: Размер на прегледа
+# Names of the built-in viewport sizes
+preview_size_mobile: Мобилен телефон
+preview_size_tablet: Таблет
+preview_size_desktop: Настолен компютър
+# Choice shown in the size menu when the size isn’t one of those listed
+preview_size_custom: Персонализиран
+# Accessible labels of the number inputs for the viewport size in pixels
+preview_width: Ширина на прозореца за преглед
+preview_height: Височина на прозореца за преглед
+# Placeholder of the height input when the preview fills the pane’s height
+preview_height_auto: Авт.
+# Button that swaps the width and height of the viewport
+rotate_preview: Завъртане
+# Accessible label of the zoom menu
+preview_zoom: Мащаб
+# Zoom option that scales the preview down to fit the pane
+preview_zoom_fit: Побиране
+# Accessible labels of the handles dragged to resize the preview
+resize_preview_width: Преоразмеряване на ширината на прегледа
+resize_preview_height: Преоразмеряване на височината на прегледа
 
 # Editor settings
 sync_scrolling: Синхронизирано превъртане
@@ -2024,6 +2291,9 @@ locale_content_error_short: (грешка)
 field_groups: Групи полета
 # Short status indicator appended to field group names
 field_group_error_short: (грешка)
+
+# Accessible name of the tabs for the files an entry is made of, shown in the editor
+entry_files: Файлове на записа
 
 # Pane labels
 edit: Редактиране
@@ -2042,6 +2312,18 @@ preview_content: Преглед на съдържанието
 
 # Preview iframe labels
 content_preview: Преглед на съдържанието
+
+# Live preview in the preview pane
+live_preview:
+  connecting: Свързване с прегледа на живо…
+  unavailable: Прегледът на живо не е наличен, така че се показва вграденият преглед.
+  unavailable_same_origin: Прегледът на живо не е наличен, така че се показва вграденият преглед. Страница със същия произход (origin) като CMS няма достъп до хранилище за данни, а нейните скриптове и шрифтове трябва да се обслужват с CORS заглавки. Вижте конзолата на браузъра.
+  unavailable_redirected: Страницата за преглед беше пренасочена към произхода (origin) на CMS, така че се показва вграденият преглед. Проверете опцията `site_url`.
+  out_of_date: Прегледът не е актуален.
+  invalid_entry: Записът съдържа невалидни стойности, така че страницата не може да бъде изобразена.
+  not_found: Сайтът няма страница за този запис.
+  render_failed: Страницата не можа да бъде изобразена.
+  no_url: Адресът на страницата все още не може да бъде определен. Попълнете полетата, които той използва.
 
 # Locale content options
 # {$locale} is the localized language name for the content options menu, e.g., English
@@ -2106,12 +2388,43 @@ deploy_preview:
   # control is disabled meanwhile, because the live site holds the published version, or nothing at
   # all when the entry is new
   awaiting: Проверка за преглед
+  # Button label while the provider is building a preview of the changes in a change set. The
+  # button is disabled meanwhile
+  building_label: Изграждане на прегледа…
+  # Shown below the button to check again, when the provider reports no preview of the changes in a
+  # change set
+  not_found: Все още не е намерен преглед за тези промени.
   # Short forms of the states above, used on the compact badge shown on an Editorial Workflow card,
   # where the full sentences don’t fit. A lookup in flight gets no badge, because it’s over in
   # moments
   short:
     building: Изграждане…
     failed: Неуспешно изграждане
+
+# Indicator in the global toolbar that tells editors whether the change they saved is live on the
+# site. The state comes from the CI/CD provider connected to the Git backend. Keep the wording free
+# of CI jargon, as editors are often non-technical.
+site_status:
+  # Name of the popup opened from the indicator, read by screen readers
+  label: Състояние на сайта
+  # Button label in the toolbar while the site is being updated with the saved change
+  building: Изграждане…
+  # Button label once the saved change is live, shown for a few seconds
+  updated: Сайтът е обновен
+  # Button label when the site couldn’t be updated with the saved change
+  failed: Неуспешно изграждане
+  # Explanation in the popup while the site is being updated. The changes may be someone else’s, as
+  # the indicator also appears when a build is already running at sign-in
+  building_description: Сайтът се обновява с най-новите промени. Това може да отнеме няколко минути.
+  # Explanation in the popup once the change is live
+  updated_description: Най-новите промени вече са на сайта.
+  # Explanation in the popup when the site couldn’t be updated. The failure may lie in the site’s own
+  # code rather than the change, so the editor is told not to assume it’s theirs, and who to ask
+  failed_description: Най-новите промени са запазени, но все още не са на сайта, защото той не можа да бъде обновен. Това не е непременно причинено от вашите промени. Ако проблемът продължава, свържете се с администратора на сайта.
+  # Button in the popup to ask the CI/CD provider again after a failure
+  check_again: Провери отново
+  # Button in the popup to hide the indicator after a failure
+  dismiss: Затвори
 
 # Content copying from other locales
 copy_from: Копиране от…
@@ -2138,6 +2451,11 @@ revert_changes: Отмяна на промените
 revert_all_changes: Отмяна на всички промени
 restore_default: Възстановяване на стойностите по подразбиране
 clear_all: Изчистване на всичко
+unset: Премахни стойността
+set_value: Задай стойност
+not_set: Не е зададено
+# Button showing a menu of the optional fields that can be added to an entry, object or list item
+add_field: Добавяне на поле
 confirm_reverting_changes: Сигурни ли сте, че искате да отмените всички промени, направени в този запис?
 # {$locale} is a locale name, e.g. French
 confirm_reverting_changes_x_locale: Сигурни ли сте, че искате да отмените всички промени, направени в съдържанието на {$locale}?
@@ -2301,6 +2619,10 @@ entry_sidebar:
     generated_on_save: Слъгът се генерира от съдържанието на записа при запазването му. Всички дати и часове в него ще бъдат тези на запазването.
     unavailable: Този запис няма слъг.
 
+  # Review panel: shows the reviews and comments on an unpublished entry
+  review:
+    title: Рецензии
+
   # History panel: shows entry commit history
   history:
     title: История
@@ -2322,6 +2644,10 @@ entry_sidebar:
     # Summary of the unsaved changes, shown as the newest revision
     unsaved: Незапазени промени
     unsaved_description: Редакциите ви, които все още не са запазени
+    # Summary of the saved draft of an entry that hasn’t been published, shown as the newest revision
+    unpublished_changes: Непубликувани промени
+    # Label of a revision saved to a draft that hasn’t been published yet
+    unpublished: Непубликувана
     restore: Възстановяване на тази версия
     restore_from: Възстановяване на версията „От“
     show_unchanged: Показване на непроменените полета
@@ -2532,6 +2858,9 @@ dimensions: Размери
 duration: Продължителност
 # Short heading for a list of entries using the selected asset
 used_in: Използван в
+# An entry template using the selected asset, shown in the “Used in” list. {$collection} is the
+# collection name and {$template} is the template name
+used_in_entry_template: '{$collection} › {$template} (шаблон)'
 created_date: Дата на създаване
 location: Местоположение
 
@@ -2714,11 +3043,13 @@ assets_dialog:
   title:
     file: Избор на файл
     image: Избор на изображение
+    video: Избор на видео
     folder: Избор на папка
 
   # Search input labels
   search_for_file: Търсене на файлове
   search_for_image: Търсене на изображения
+  search_for_video: Търсене на видеоклипове
 
   # Locations panel aria-label
   locations: Местоположения
@@ -2751,15 +3082,52 @@ assets_dialog:
     invalid_key: Вашият API ключ е невалиден или е изтекъл. Проверете го и опитайте отново.
     search_fetch_failed: Възникна грешка при търсенето на ресурси. Опитайте по-късно.
     image_fetch_failed: Възникна грешка при изтеглянето на избрания ресурс. Опитайте по-късно.
+    video_fetch_failed: Възникна грешка при изтеглянето на избраното видео. Опитайте по-късно.
+    video_too_large: Нито една версия на това видео не отговаря на ограничението за размер на файла от {$size}.
+    video_play_failed: Видеото не можа да бъде възпроизведено. Все пак можете да го изберете.
+
+  # YouTube panel of a Video field. Don’t localize “YouTube”
+  youtube:
+    enter_link: 'Поставете връзка към видео в YouTube или ID на видеото:'
+    # Status of the pasted value
+    checking: Проверка на видеото…
+    invalid: Това не е връзка към видео в YouTube или ID на видео.
+    ready: Видеото е избрано.
+    unverified: Видеото не можа да бъде проверено, вероятно заради проблем с мрежата. Все пак можете да го вмъкнете.
+    unavailable: Това видео не съществува, частно е или не може да бъде вградено.
+    # YouTube search, with the user’s own YouTube Data API key
+    search_heading: Търсене в YouTube
+    search_query: Думи за търсене
+    search: Търси
+    no_api_key: Въведете своя API ключ за YouTube Data API, за да търсите видеоклипове.
+    get_api_key: Получаване на API ключ
+    results: Резултати от YouTube
+    no_results: Няма намерени видеоклипове.
+    load_more: Зареди още
+    terms: Общи условия на YouTube
+    privacy: Декларация за поверителност на Google
+    error_invalid_key: YouTube не прие API ключа. Уверете се, че е правилен и че ограниченията му позволяват този сайт.
+    error_quota: Дневната квота за търсене на API ключа е изчерпана. Опитайте отново утре или поставете връзка.
+    error_not_enabled: YouTube Data API не е включен за проекта на API ключа.
+    error_network: Не можа да се осъществи връзка с YouTube. Проверете връзката си и опитайте отново.
+    error_failed: Търсенето е неуспешно. Опитайте отново по-късно.
 
   # Stock photo panels
   available_images: Налични изображения
+  available_videos: Налични видеоклипове
   available_files: Налични файлове
+
+  # Stock videos
+  downloading_video: Изтегляне на видеото…
+  video: Видео
+  # {$duration} is the length of a video, like 0:24
+  video_duration: Видео, {$duration}
 
   # URL entry option
   enter_url: Въвеждане на URL адрес
   enter_file_url: 'Въведете URL адреса на файла:'
   enter_image_url: 'Въведете URL адреса на изображението:'
+  enter_video_url: 'Въведете URL адреса на видеото:'
   # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
   retrieve_url: Изтегли, ако е възможно
   retrieving_url: Изтегляне…
@@ -2767,6 +3135,7 @@ assets_dialog:
     network: Файлът не можа да бъде изтеглен, вероятно защото сървърът му не позволява това. Все пак можете да вмъкнете URL адреса както е или да изтеглите файла и да го качите.
     http: Сървърът върна грешка. Проверете URL адреса и опитайте отново или вмъкнете URL адреса както е.
     image_type: URL адресът не сочи към изображение.
+    video_type: URL адресът не сочи към видео.
     file_type: URL адресът сочи към уеб страница, а не към файл.
     size: Файлът надвишава ограничението за размер.
     timeout: Сървърът отговори твърде бавно. Опитайте отново по-късно или вмъкнете URL адреса както е.
@@ -2786,6 +3155,7 @@ assets_dialog:
   # Photo credit dialog (stock photos)
   photo_credit:
     title: Кредит за снимката
+    video_title: Кредит за видеото
     description: 'Използвайте следния кредит, ако е възможно:'
     # {$field} is the label of the Markdown field the credit is added to
     insert_to_field: Вмъкни в {$field}
@@ -2833,6 +3203,13 @@ editor_components:
   title: Заглавие
   link: Връзка
   caption: Надпис
+  # Divider marking where the excerpt of an entry ends, written as `<!--more-->`
+  more: Таг „More“
+
+# DateTime field: labels of the properties saved with the `fields` option
+date_time_properties:
+  datetime: Дата и час
+  timezone: Часова зона
 
 # Image field: labels of the properties saved along with the image
 image_properties:
@@ -2844,6 +3221,8 @@ image_properties:
   credit: Кредит
   width: Ширина
   height: Височина
+  # Length of a video in whole seconds
+  duration: Продължителност (секунди)
   # Focal point of an image: the part kept in view when the image is cropped
   focus: Фокусна точка
   # When the photo was taken
@@ -2977,9 +3356,10 @@ config:
 
   # Error location prefixes
   error_locator:
-    # {$collection}, {$file}, {$component}, and {$field} are the offending config item names
+    # {$collection}, {$file}, {$folder}, {$component}, and {$field} are the offending config item names
     collection: колекция {$collection}
     file: файл {$file}
+    folder: папка {$folder}
     component: компонент {$component}
     # Don’t localize `{$field}`
     field: поле `{$field}`
@@ -3047,6 +3427,8 @@ config:
     invalid_sanitize_replacement: Опцията `sanitize_replacement` е зададена на `{$replacement}`, но съдържа знак, който не може да се използва в слъг, така че не може да замества такъв знак.
     # {$option} is the option name (`site_url` or `display_url`) and {$url} is the configured value
     invalid_url_option: Опцията `{$option}` е зададена на `{$url}`, но трябва да е абсолютен URL адрес, започващ с `https://` или `http://`.
+    # Don’t localize `per_page` and `pagination`
+    invalid_pagination_per_page: Опцията `per_page` на `pagination` трябва да е положително цяло число, например `50`.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: Опцията `stages` на `publish_mode` трябва да започва с `draft` и да изброява етапите в реда `draft`, `pending_review`, `pending_publish`, без повторения.
     # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
@@ -3107,8 +3489,14 @@ config:
     option_field_not_found: Опцията `{$option}` се отнася до `{$name}`, но такова поле не е дефинирано.
     # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
     fieldset_not_found: Комплектът полета „{$name}“ е включен, но не е дефиниран в опцията `fieldsets`.
-    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
-    circular_fieldset: 'Комплект полета не може да включва себе си – нито пряко, нито чрез друг комплект: {$path}.'
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`; Don’t localize `max_depth`
+    circular_fieldset: 'Комплект полета включва себе си: {$path}. За да го повторите до определена дълбочина, добавете опцията `max_depth` към включването, което затваря цикъла.'
+    # {$name} is the fieldset name and {$path} is the names of the fieldsets including each other, e.g. `card → card`
+    fieldset_in_own_list: 'Комплектът полета „{$name}“ включва себе си в същия списък с полета: {$path}. Той може да се повтаря само в поле от тип List или Object.'
+    # {$name} is the fieldset name, and {$min} and {$max} are numbers; Don’t localize `max_depth`
+    invalid_fieldset_max_depth: Опцията `max_depth` на включването на „{$name}“ трябва да е цяло число между {$min} и {$max}.
+    # {$name} is the fieldset name and {$max} is a formatted number; Don’t localize `max_depth`
+    fieldset_too_large: Конфигурацията има повече от {$max} полета, след като комплектът полета „{$name}“ бъде повторен. Намалете опцията `max_depth` или включете комплекта на по-малко места.
     # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
     fieldset_invalid_type: Комплектът полета „{$fieldset}“ не може да бъде включен в опцията `types`, защото полето му `{$name}` не е поле от тип Object с опцията `fields`.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
@@ -3119,6 +3507,8 @@ config:
     invalid_regex: Опцията `{$option}` съдържа невалиден регулярен израз `{$pattern}`, който се пренебрегва.
     # {$name} is the group name from the configuration; Don’t localize `reorder`, `group` and `view_groups`
     invalid_reorder_group: Опцията `reorder` се отнася до група за изглед с име `{$name}`, но такава група не е дефинирана в опцията `view_groups`.
+    # {$path} is the folder path from the configuration; Don’t localize `nested.folders`
+    duplicate_nested_folder_path: Опцията `nested.folders` изброява папката `{$path}` повече от веднъж.
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit` and `fields`
     invalid_bulk_edit_field: Списъкът `fields` на опцията `bulk_edit` се отнася до поле с име `{$name}`, но такова поле от най-горно ниво не е дефинирано в колекцията.
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit`, `fields` and `multiple`
@@ -3133,6 +3523,8 @@ config:
     invalid_view_group_field: Опцията `view_groups` се отнася до поле с име `{$name}`, но такова поле не е дефинирано в колекцията.
     # {$name} is the field name from the configuration; Don’t localize `view_filters`
     invalid_view_filter_field: Опцията `view_filters` се отнася до поле с име `{$name}`, но такова поле не е дефинирано в колекцията.
+    # {$name} is the field name from the configuration; Don’t localize `view_filters`, `pattern`, `Boolean`, `Relation`, `Select`, `String` and `List`
+    unsupported_view_filter_field: Опцията `view_filters` не може да предложи стойностите на `{$name}` за филтриране. Без опция `pattern` или опция за сравнение се поддържат само полета Boolean, Relation, Select, String или List без подполета.
     # {$count} is the 1-based view group index in the configuration array; Don’t localize `name`
     missing_view_group_name: Групата за изглед {$count} трябва да има дефинирана опция `name` като непразен низ.
     # {$name} is the invalid or duplicate view group name
@@ -3140,6 +3532,8 @@ config:
     duplicate_view_group_name: Имената на групите за изглед трябва да са уникални, но `{$name}` се използва повече от веднъж.
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: Филтърът за изглед {$count} трябва да има дефинирана опция `name` като непразен низ.
+    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `label` and `pattern`
+    missing_view_filter_label: Филтърът за изглед {$count} трябва да има опцията `label`, когато има опция `pattern` или опция за сравнение.
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: Името на филтъра за изглед `{$name}` е невалидно. То не трябва да съдържа специални знаци.
     duplicate_view_filter_name: Имената на филтрите за изглед трябва да са уникални, но `{$name}` се използва повече от веднъж.
@@ -3147,11 +3541,18 @@ config:
     invalid_view_group_default: Опцията `default` на `view_groups` е зададена на `{$name}`, но няма група за изглед с това име.
     # {$name} is the default view filter name from the configuration; Don’t localize `default` and `view_filters`
     invalid_view_filter_default: Опцията `default` на `view_filters` е зададена на `{$name}`, но няма филтър за изглед с това име.
+    # {$name} is the default view filter name from the configuration; Don’t localize `default`, `view_filters` and `pattern`
+    unsupported_view_filter_default: Опцията `default` на `view_filters` е зададена на `{$name}`, но филтър за изглед без опция `pattern` или опция за сравнение няма стойност, която да се прилага по подразбиране.
     # {$count} is the 1-based collection index in the configuration array; Don’t localize `name`
     missing_collection_name: Колекцията {$count} трябва да има дефинирана опция `name` като непразен низ.
     # {$name} is the invalid or duplicate collection name
     invalid_collection_name: Името на колекцията `{$name}` е невалидно. То не трябва да съдържа специални знаци.
     duplicate_collection_name: Имената на колекциите трябва да са уникални, но `{$name}` се използва повече от веднъж.
+    # {$count} is the 1-based collection group index; Don’t localize `name`
+    missing_collection_group_name: Групата колекции {$count} трябва да има дефинирана опция `name` като непразен низ.
+    # {$name} is the invalid or duplicate collection group name
+    invalid_collection_group_name: Името на групата колекции `{$name}` е невалидно. То не трябва да съдържа специални знаци.
+    duplicate_collection_group_name: Имената на групите колекции трябва да са уникални, но `{$name}` се използва повече от веднъж.
     # {$count} is the 1-based file index inside a file collection; Don’t localize `name`
     missing_collection_file_name: Файлът от колекция {$count} трябва да има дефинирана опция `name` като непразен низ.
     # {$name} is the invalid or duplicate collection file name
@@ -3161,6 +3562,30 @@ config:
     collection_no_fields: Колекцията трябва да има дефинирана опция `fields` или `field_groups` с поне едно поле.
     # Don’t localize `fields` and `field_groups`
     collection_file_no_fields: Файлът от колекция трябва да има дефинирана опция `fields` или `field_groups` с поне едно поле.
+    # {$count} is the 1-based companion file index; Don’t localize `name`
+    missing_companion_file_name: Придружаващият файл {$count} трябва да има дефинирана опция `name` като непразен низ.
+    # {$name} is the invalid or duplicate companion file name
+    invalid_companion_file_name: Името на придружаващия файл `{$name}` е невалидно. То не трябва да съдържа специални знаци.
+    duplicate_companion_file_name: Имената на придружаващите файлове трябва да са уникални, но `{$name}` се използва повече от веднъж.
+    # Don’t localize `fields` and `field_groups`
+    companion_file_no_fields: Придружаващият файл трябва да има дефинирана опция `fields` или `field_groups` с поне едно поле.
+    # Don’t localize `path`
+    companion_file_no_path: Придружаващият файл трябва да има дефинирана опция `path`.
+    # {$path} is the option value; Don’t localize `path`
+    invalid_companion_file_path: Пътят `path` `{$path}` на придружаващия файл е невалиден. Той трябва да е път спрямо папката на колекцията, без разширение на файла.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`. The curly brackets
+    # are escaped with backslashes for MessageFormat 2
+    invalid_companion_path_tag: Опцията `path` `{$path}` е невалидна. Тагът `\{\{slug\}\}` е единственият шаблонен таг, който се поддържа с опцията `companion_files`.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`
+    companion_path_slug_required: Опцията `path` `{$path}` е невалидна. С опцията `companion_files` тя трябва да съдържа тага `\{\{slug\}\}`.
+    # {$path} is the option value
+    duplicate_companion_path: Пътят `{$path}` е същият като на друг файл на записа.
+    # Don’t localize `i18n`, `locale` and `folder`
+    companion_file_i18n_required: Придружаващият файл трябва да има дефинирана опция `i18n`, ако в пътя `folder` се използва заместителят `locale`.
+    # Don’t localize `companion_files`
+    unsupported_companion_files: Опцията `companion_files` се поддържа само в колекция от записи.
+    # {$prop} is the option name; Don’t localize `companion_files`
+    companion_files_unsupported_option: Опцията `companion_files` не може да се използва с опцията `{$prop}`.
     # Don’t localize `fields` and `field_groups`
     field_groups_with_fields: Опциите `fields` и `field_groups` не могат да се използват заедно. Опцията `field_groups` се игнорира.
     # {$count} is the 1-based field group index; Don’t localize `name`
@@ -3194,6 +3619,8 @@ config:
     date_field_type: 'Остарелият тип поле Date не се поддържа в Sveltia CMS. Използвайте типа поле DateTime с опцията `type: date`.'
     # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
     hidden_field_locale_without_i18n: Опцията `default` на поле Hidden използва заместителя `\{\{locale\}\}`, но i18n не е включена за колекцията, така че съдържанието няма език, с който да бъде попълнен.
+    # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
+    compute_field_locale_without_i18n: Опцията `value` на поле Compute използва заместителя `\{\{locale\}\}`, но i18n не е включена за колекцията, така че съдържанието няма език, с който да бъде попълнен.
     # {$timeZone} is the invalid IANA timezone identifier from the configuration
     invalid_timezone: 'Невалидна часова зона: {$timeZone}. Трябва да е валиден идентификатор на часова зона по IANA, например `America/New_York` или `Asia/Tokyo`.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
@@ -3208,12 +3635,34 @@ config:
     removed_yaml_quote: 'Опцията за колекция `yaml_quote` беше премахната в Sveltia CMS 5.0. Използвайте вместо нея опцията `quote` в глобалните опции `output.yaml`. `yaml_quote: true` е равносилно на `quote: double`.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: Опцията `allow_multiple` не се поддържа в Sveltia CMS. Използвайте опцията `multiple`, чиято стойност по подразбиране е `false`.
-    # Don’t localize `field`, `fields`, and `types`
-    invalid_list_field: Полето List не може да има опциите `field`, `fields` и `types` едновременно.
+    # Don’t localize `condition`, `all` and `any`
+    condition_list: Опцията `condition` не може да бъде списък. Използвайте `all` или `any`, за да комбинирате правила.
+    condition_all_and_any: Опцията `condition` не може да има едновременно `all` и `any`.
+    condition_mixed: Опцията `condition` не може да има `all` или `any` заедно с правило.
+    condition_nested: Правилата в `all` или `any` на опцията `condition` не могат да бъдат вложени.
+    condition_empty_list: Списъкът `all` или `any` на опцията `condition` трябва да има поне едно правило.
+    # Don’t localize `condition` and `field`
+    condition_no_field: Всяко правило на опцията `condition` трябва да има опцията `field`.
+    # {$field} is the field name from the configuration; Don’t localize `eq`, `in` and `empty`
+    condition_no_operator: Правилото `condition` за `{$field}` трябва да има оператор, например `eq`, `in` или `empty`.
+    # {$name} is the field name from the configuration
+    condition_unknown_field: Опцията `condition` се отнася до поле с име `{$name}`, но такова поле не е дефинирано.
+    condition_wildcard: Опцията `condition` не може да използва `*`, както в `{$name}`.
+    condition_list_path: Опцията `condition` не може да се отнася до поле в елементи на списък, като `{$name}`. Посочете съседно поле или целия списък.
+    # {$path} is the fields referring to each other, e.g. `columns → display → columns`
+    circular_condition: 'Циклично условие: {$path}.'
+    # Don’t localize `on_demand`, `output`, `unset_optional_fields` and `true`
+    on_demand_without_unset: Опцията `on_demand` изисква опцията `unset_optional_fields` в глобалните опции `output` да е `true`.
+    # Don’t localize `on_demand`, `required` and `false`
+    on_demand_required: Опцията `on_demand` не може да се използва за задължително поле. Задайте опцията `required` на `false`.
+    # Don’t localize `on_demand`
+    on_demand_unsupported: Опцията `on_demand` не се поддържа за това поле, тъй като то не може да бъде оставено незададено.
+    # Don’t localize `field`, `fields`, `field_groups` and `types`
+    invalid_list_field: Полето List не може да има опциите `field`, `fields` (или `field_groups`) и `types` едновременно.
     # {$widget} is the configured widget value of the invalid variable type; Don’t localize `widget` and `object`
     invalid_list_variable_type: Променливият тип на полето List е невалиден. Опцията `widget` е зададена на `{$widget}`, но трябва да е `object`.
-    # Don’t localize `fields`, and `types`
-    invalid_object_field: Полето Object не може да има опциите `fields` и `types` едновременно.
+    # Don’t localize `fields`, `field_groups` and `types`
+    invalid_object_field: Полето Object не може да има опциите `fields` (или `field_groups`) и `types` едновременно.
     # {$min} and {$max} are option names such as `min` and `max` or `minlength` and `maxlength`
     invalid_range_options: Опцията `{$min}` не трябва да е по-голяма от опцията `{$max}`.
     # {$step} is the configured value; Don’t localize `step`
@@ -3250,6 +3699,8 @@ config:
     list_field_map_key_option_not_string: Опцията `map_key_field` на полето List се отнася до `{$name}`, но опциите на подполето трябва да имат низови стойности, тъй като всеки ключ се съхранява като низ.
     # {$name} is the subfield name; Don’t localize `map_key_field` and `required`
     list_field_map_key_not_required: Опцията `map_key_field` на полето List се отнася до `{$name}`, но подполето не може да е незадължително, тъй като всеки елемент се нуждае от ключ. Премахнете опцията му `required`.
+    # {$name} is the subfield name; Don’t localize `map_key_field` and `condition`
+    list_field_map_key_conditional: Опцията `map_key_field` на полето List се отнася до `{$name}`, но подполето не може да бъде скривано, тъй като всеки елемент се нуждае от ключ. Премахнете опцията му `condition`.
     # {$name} is the subfield name; Don’t localize `map_key_field`, `i18n: false` and `i18n: duplicate`
     list_field_map_key_not_localized: 'Опцията `map_key_field` на полето List се отнася до `{$name}`, но подполето не може да има `i18n: false`, тъй като елементите се нуждаят от ключ на всеки език. Използвайте `i18n: duplicate` или премахнете опцията.'
     # Don’t localize `i18n`, `duplicate_if_empty`, `multiple` and `true`
@@ -3278,10 +3729,20 @@ config:
     object_field_no_subfields: Опцията `fields` или `types` на полето Object трябва да има поне един елемент.
     # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
     image_unknown_property: Опцията `{$option}` има елемент с име `{$name}`, който не е свойство на изображение. Добавете към елемента опцията `property`, за да посочите кое свойство съдържа.
+    # {$option} is `fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    video_unknown_property: Опцията `{$option}` има елемент с име `{$name}`, който не е свойство на видео. Добавете към елемента опцията `property`, за да посочите кое свойство съдържа.
     # {$option} is `fields` or `image_fields`; {$name} is the property name
     image_duplicate_property: Опцията `{$option}` не трябва да съдържа свойството `{$name}` повече от веднъж.
     # {$option} is `fields` or `image_fields`; Don’t localize `src`
     image_missing_src: Опцията `{$option}` трябва да включва свойството `src`.
+    # {$name} is the item’s name from the configuration; Don’t localize `fields` and `property`
+    date_time_unknown_property: Опцията `fields` има елемент с име `{$name}`, който не е свойство на DateTime. Добавете към елемента опцията `property`, за да посочите кое свойство съдържа.
+    # {$name} is the property name; Don’t localize `fields`
+    date_time_duplicate_property: Опцията `fields` не трябва да съдържа свойството `{$name}` повече от веднъж.
+    # Don’t localize `fields` and `datetime`
+    date_time_missing_datetime: Опцията `fields` трябва да включва свойството `datetime`.
+    # Don’t localize `auto_now` and `fields`
+    date_time_auto_now_unsupported: Опцията `auto_now` не може да се използва заедно с опцията `fields`.
     # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
     seo_unknown_property: Опцията `fields` има елемент с име `{$name}`, който не е SEO свойство. Добавете към елемента опцията `property`, за да посочите кое свойство съдържа, или опцията `widget`, за да го направите обикновено поле.
     # {$name} is the property name; Don’t localize `fields`
@@ -3290,11 +3751,21 @@ config:
     seo_invalid_length: Опцията `length` на свойството `{$name}` трябва да е списък с минималния и максималния брой знаци, например `[50, 60]`.
     # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
     seo_ai_unsupported_property: Опцията `use_ai` не е налична за свойството `{$name}`. Използвайте я с `title` или `description`.
+    relation_field_no_collection: За връзка трябва да бъде дефинирана опцията `collection` или `collections`.
+    # Don’t localize `collection` and `collections`
+    relation_field_collection_and_collections: Опциите `collection` и `collections` не могат да се използват заедно.
+    # Don’t localize `file` and `collections`
+    relation_field_file_with_collections: Опцията `file` не може да се използва с опцията `collections`. Вместо това я дефинирайте в елемент на `collections`.
+    # {$first} and {$second} are collection names, followed by a file name after a slash if any; Don’t localize `value_field` and `collection`
+    relation_field_value_collision: Колекциите `{$first}` и `{$second}` имат един и същ шаблон `value_field`, така че запис от едната може да бъде сбъркан със запис от другата. Добавете към него тага `\{\{collection\}\}` или отличителен префикс.
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: Посочената колекция `{$collection}` е невалидна или не е дефинирана.
     relation_field_invalid_collection_file: Посоченият файл `{$file}` е невалиден или не е дефиниран.
     # Don’t localize `file`
     relation_field_missing_file_name: Опцията `file` трябва да е дефинирана за връзка към колекция от файлове.
+    # Don’t localize `slug_field`, `value_field` and `slug`
+    slug_field_conflict: Опцията `slug_field` не може да използва свойството `{$key}`, което вече се използва от опцията `{$option}`.
+    relation_field_slug_field: Свойството `{$field}` не се запазва в колекцията `{$collection}`, която използва опцията `slug_field`. Вместо това използвайте `\{\{slug\}\}` в опцията `value_field`.
     relation_field_invalid_value_field: Посоченото поле за стойност `{$field}` е невалидно или не е дефинирано.
     # {$collection} is the referenced collection name; Don’t localize `file`, `value_field` and `slug`.
     # The curly brackets are escaped with backslashes for MessageFormat 2
@@ -3347,10 +3818,20 @@ config:
     invalid_library_folder: Опцията `folders` на медийната библиотека по подразбиране съдържа непозната папка `{$key}`. Тя трябва да е `field`, `entry`, `file`, `collection`, `global` или `assets:`, следвано от името на колекция с ресурси.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: Опцията `{$prop}` не се поддържа в Sveltia CMS. Тя ще бъде пренебрегната.
+    # {$name} is the name of a stock photo service, such as “Unsplash”. {$option} is an option path from
+    # the configuration, such as `media_libraries.stock_assets.providers[0]`
+    retired_stock_provider: Доставчикът на стокови снимки {$name} вече не се поддържа. Той ще бъде пренебрегнат. Премахнете го от `{$option}`.
     # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
     invalid_theme_option: Опцията `{$option}` е зададена на `{$value}`, което не може да се използва, така че вместо това се използва стойността по подразбиране.
+    invalid_preview_size: Размерът за преглед `{$name}` се пренебрегва. `width` и `height` трябва да са цели числа от {$min} до {$max}.
+    # Don’t localize `editor.live_preview` and `preview_path`
+    live_preview_without_preview_path: Опцията `editor.live_preview` е включена, но `preview_path` не е зададена, така че се показва вграденият преглед.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: Опцията `stages` на `publish_mode` се прилага само за режима на публикуване `editorial_workflow`, така че се пренебрегва при `{$type}`.
+    # Don’t localize `external_review`, `publish_mode`, `editorial_workflow` and `draft`
+    publish_mode_external_review_ignored: Опцията `external_review` на `publish_mode` се прилага само за режима на публикуване `editorial_workflow` с етап за преглед след `draft`, така че се пренебрегва.
+    # Don’t localize `direct_publish`, `publish_mode` and `external_review`
+    publish_mode_direct_publish_ignored: Опцията `direct_publish` на `publish_mode` се пренебрегва, защото `external_review` е включена.
     # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
     ai_provider_api_key_exposed: Опцията `apiKey` на доставчика „{$provider}“ в опцията `ai_providers` съдържа ключ, който всеки с достъп за четене на конфигурацията може да види. Той се игнорира. Вместо това го запишете като входна променлива, например `$\{input:apiKey\}`, и въведете ключа в настройките за ИИ.
     # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
@@ -3361,6 +3842,14 @@ config:
     inline_component_multiline_pattern: '`pattern` на този вграден компонент има флага `m` или `s` или съвпада с нови редове, но вграденият компонент се търси само в рамките на един абзац.'
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'Елементът `{$name}` на опцията `{$option}` се пренебрегва, тъй като поле с `multiline: false` може да съдържа само вградено съдържание.'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_unsupported: Елементът `{$name}` на опцията `toolbar_menus` се пренебрегва, тъй като не може да бъде поставен в меню на лентата с инструменти.
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_duplicate: Елементът `{$name}` е изброен повече от веднъж в опцията `toolbar_menus`, така че се използва само първият.
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`, `buttons` and `editor_components`
+    toolbar_menu_item_disabled: Елементът `{$name}` на опцията `toolbar_menus` не се показва, тъй като не е включен с опцията `buttons` или `editor_components`.
+    # Don’t localize `math` and `toolbar_menus`
+    toolbar_menu_math_disabled: Елементът `math` на опцията `toolbar_menus` не се показва, тъй като опцията `math` не е включена.
     # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
     image_ai_unsupported_property: Опцията `use_ai` не е налична за свойството `{$name}`. Използвайте я с `alt`, `description` или `focus`.
     # RichText field: `image_fields` option given along with the options it replaces
@@ -3375,6 +3864,12 @@ config:
     compute_field_self_reference: Опцията `value` на полето Compute се отнася до самото поле като `{$name}`, така че стойността му се променя при всяко изчисляване и никога не се установява.
     # {$name} is a template tag like `fields.total`; Don’t localize `value`
     compute_field_reference_cycle: Опцията `value` на полето Compute се отнася до `{$name}` – друго поле Compute, което препраща обратно към това поле, пряко или чрез други полета, така че стойностите им никога не се установяват.
+    # {$widget} is a field type name, {$option} is an option name and {$tag} is a template tag
+    unsupported_template_tag: Опцията `{$option}` на поле {$widget} използва `{$tag}`, който не се поддържа, така че се заменя с празна стойност.
+    # {$suggestion} is a template tag to use instead; see above for the others
+    unsupported_template_tag_suggestion: Опцията `{$option}` на поле {$widget} използва `{$tag}`, който не се поддържа, така че се заменя с празна стойност. Вместо него използвайте `{$suggestion}`.
+    # {$option} is an option name and {$tag} is a template tag; Don’t localize `fields.*`
+    hidden_field_unsupported_field_tag: Опцията `{$option}` на поле Hidden използва `{$tag}`, който не се поддържа, така че се заменя с празна стойност. Използвайте поле Compute, за да се обърнете към друго поле.
     # Don’t localize `localize_format`, `true` and `de`
     localize_format_without_i18n: Опцията `localize_format` е `true`, но i18n не е включена за колекцията, така че стойността се записва на английски. Вместо това задайте опцията на езиков код, например `de`.
     # {$locale} is the locale code from the configuration; Don’t localize `localize_format`
@@ -3385,16 +3880,28 @@ config:
     preview_path_date_field_not_found: Опцията `preview_path_date_field` се отнася до поле с име `{$name}`, но не е дефинирано поле DateTime с това име, така че връзката за преглед няма да бъде показана.
     # {$name} is the template tag from the configuration; Don’t localize `preview_path`
     preview_path_field_not_found: Опцията `preview_path` се отнася до `{$name}`, но такова поле не е дефинирано в колекцията, така че връзката за преглед няма да бъде показана.
+    # Don’t localize `link_path`
+    link_path_no_date_field: Опцията `link_path` използва тагове за дата и час, но колекцията няма поле DateTime, от което да ги прочете, така че записът няма да бъде предлаган като връзка.
+    # {$name} is the field name from the configuration; Don’t localize `preview_path_date_field`
+    link_path_date_field_not_found: Опцията `preview_path_date_field` се отнася до поле с име `{$name}`, но не е дефинирано поле DateTime с това име, така че записът няма да бъде предлаган като връзка.
+    # {$name} is the template tag from the configuration; Don’t localize `link_path`
+    link_path_field_not_found: Опцията `link_path` се отнася до `{$name}`, но такова поле не е дефинирано в колекцията, така че записът няма да бъде предлаган като връзка.
     # {$name} is the default identifier field name; Don’t localize `identifier_field` and `slug`
     missing_identifier_field: Колекцията няма поле `{$name}`, от което да се именуват новите записи, така че всеки нов запис получава случаен слъг. Добавете поле `{$name}` или задайте опцията `identifier_field` или `slug`.
     # Don’t localize `slug`, `i18n`, `multiple_files`, `multiple_folders` and `multiple_root_folders`
     slug_i18n_ineffective: Опцията `i18n` на `slug` няма ефект, тъй като колекцията не използва i18n структурата `multiple_files`, `multiple_folders` или `multiple_root_folders`, при която всеки език има собствен файл.
     # Don’t localize `slug`, `template` and `auto_increment`
     slug_template_ignored: Опцията `template` на `slug` се пренебрегва, тъй като опцията `auto_increment` номерира слъговете вместо нея.
+    # Don’t localize `slug_field`, `i18n` and `localize`
+    slug_field_not_localized: Опцията `slug_field` няма ефект без локализирани слъгове. Включете опцията за слъг `i18n` или използвайте флага `localize` в шаблона за слъг заедно с i18n структура, при която всеки език има собствен файл.
+    slug_field_nested: Опцията `slug_field` няма ефект в колекция с вложени записи.
+    slug_field_field: Опцията `slug_field` няма ефект, защото е дефинирано поле с име `{$key}`.
     # {$file} is the file path; Don’t localize `file`, `locale`, `i18n`, `false`,
     # `omit_default_locale_from_file_path` and the example paths. The curly brackets in the examples
     # are escaped with backslashes for MessageFormat 2
     locale_not_omitted_from_file_path: Заместителят `locale` не може да бъде премахнат от пътя `file` `{$file}`, така че езикът по подразбиране се запазва в него въпреки i18n опцията `omit_default_locale_from_file_path`. За да пропуснете езика, използвайте заместителя като цяло име на папка, например `\{\{locale\}\}/about.md`, или между името на файла и разширението, например `about.\{\{locale\}\}.md`. За да го запазите, задайте опцията на `false` в опцията `i18n` на файла.
+    # Don’t localize `admin`
+    collection_file_admin_ignored: Опцията `admin` се поддържа само за единични файлове. Тя ще бъде пренебрегната.
     # Don’t localize `i18n`
     i18n_not_configured: Опцията `i18n` е включена, но i18n не е конфигурирана на най-горното ниво на конфигурацията или в колекцията, така че опцията няма ефект.
     # Don’t localize `public_folder` and `media_folder`
@@ -3428,6 +3935,7 @@ config_editor:
     private_config: Конфигурацията не може да бъде редактирана тук, защото част от нея е в частен конфигурационен файл.
     no_file_access: Конфигурацията не може да бъде редактирана с този бекенд.
     read_only: Не можете да редактирате конфигурацията, защото не можете да правите промени в хранилището.
+    other_branch: Конфигурацията не може да бъде редактирана тук, защото работите в клон, различен от конфигурирания, а сайтът обслужва собствената си конфигурация.
   # Finding the configuration file in the repository
   locating: Търсене на конфигурационния файл в хранилището…
   # {$url} is the URL the configuration file is served at
@@ -3457,6 +3965,16 @@ config_editor:
   file_collection: Колекция от файлове
   singleton: Единичен файл
   divider: Разделител
+  # Group of collections and singletons, shown under a heading in the collection list
+  collection_group: Група колекции
+  add_collection_group: Добавяне на група колекции
+  # Item of the collection list standing for the settings of a collection group
+  group_settings: Настройки на групата
+  # Choice of the Collection Group list for an item that isn’t in a group
+  no_collection_group: Без
+  # Action to move the items of a collection group out of it and remove the group
+  ungroup_collections: Разгрупиране
+  ungroup_collections_confirm: Да се извадят ли елементите от тази група? Групата и нейните опции ще бъдат премахнати.
   # Label of a collection list item without a name
   unnamed: Без име
   add_item: Добави
@@ -3469,6 +3987,16 @@ config_editor:
   text: Текст
   # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
   list: Списък
+  # Choice of a value that is a number
+  number: Число
+  # Actions on a list of values, e.g. of a Relation field filter
+  add_value: Добавяне на стойност
+  delete_value: Изтриване на стойността
+  # Asked before a change of an option that would lose some of its settings; {$name} is the option name
+  discard_settings: Отхвърляне на настройките
+  discard_settings_confirm: Някои настройки на „{$name}“ не могат да бъдат запазени с този избор. Да се отхвърлят ли?
+  # Shown in the Index File tab while the index file has no fields of its own
+  index_file_no_fields: Индексният файл използва полетата на колекцията. Добавете поле, за да има той собствени полета.
   no_options: Тук няма нищо за редактиране.
   no_schema: Опциите не могат да бъдат редактирани, защото тази компилация на CMS не включва схемата на конфигурацията.
   # Tabs of a collection or singleton
@@ -3476,6 +4004,16 @@ config_editor:
   fields: Полета
   files: Файлове
   add_file: Добавяне на файл
+  # Companion files: other files of each entry of an entry collection, edited in tabs
+  companion_files: Придружаващи файлове
+  add_companion_file: Добавяне на придружаващ файл
+  # {$name} is the companion file label or name
+  delete_companion_file_confirm: Да се изтрие ли „{$name}“? Файловете му със съдържание остават в хранилището.
+  # Don’t localize `nested`, `meta.path` and `file`
+  companion_files_unsupported: Придружаващите файлове не могат да се използват с опцията `nested`, `meta.path` или `file`.
+  # Below the input for the path of a new companion file. The curly brackets are escaped; Don’t localize `slug`
+  companion_path_description: Пътят спрямо папката на колекцията, без разширение на файла, например \{\{slug\}\}/details.
+  companion_path_error: Въведете път спрямо папката на колекцията, който съдържа \{\{slug\}\}.
   # Field tree
   add_field: Добавяне на поле
   add_subfield: Добавяне на подполе
@@ -3488,21 +4026,36 @@ config_editor:
   # Field groups, shown as tabs in the entry editor
   field_group: Група полета
   add_field_group: Добавяне на група полета
-  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  # Action to put the fields of a collection, file or Object/List field in a field group, so more groups can be added
   group_fields: Групиране на полетата
   # Button submitting the dialog of the action above
   group: Групирай
   ungroup_fields: Разгрупиране на полетата
   ungroup_fields_confirm: Да се извадят ли полетата от групите им? Групите и техните опции ще бъдат премахнати.
   # {$name} is the field group label or name
-  delete_field_group_confirm: Да се изтрие ли „{$name}“ заедно с полетата ѝ? Въведените в тях стойности се запазват във файловете със съдържание.
+  delete_field_group_confirm: Да се изтрие ли „{$name}“ заедно с полетата ѝ? Въведените в тях стойности се запазват във файловете със съдържание, освен ако не изберете да ги премахнете при запазване.
   # Kind of an item standing for the fields defined together in the `fieldsets` option
   fieldset: Комплект полета
   fieldset_description: Полетата на този комплект са дефинирани в раздела „Комплекти полета“. Промяната им важи навсякъде, където комплектът е включен.
   fieldset_missing: Този комплект полета не е дефиниран.
   edit_fieldset: Редактиране на комплекта полета
+  # Shown below the input for the `max_depth` option of an include of a fieldset; Don’t localize `required` and `false`
+  fieldset_max_depth_description: 'Колко пъти може да бъде вложен комплектът полета, като се брои и най-външният. Поле List, което го повтаря, трябва да има `required: false`, иначе най-вътрешният празен списък не може да бъде запазен.'
   # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
   edit_in_field_list: За да редактирате този елемент, изберете го в списъка с полета.
+  # The `condition` option of a field, which shows it only when other fields have certain values.
+  # {$number} is the position of the rule
+  condition_rule: Правило {$number}
+  condition_combinator: Комбиниране на правилата с
+  condition_field: Поле
+  condition_operator: Оператор
+  condition_value: Стойност
+  choose_field: Изберете поле
+  choose_value: Изберете стойност
+  add_rule: Добавяне на правило
+  delete_rule: Изтриване на правилото
+  condition_unsupported: Това условие не може да бъде редактирано тук. Редактирайте го в конфигурационния файл.
+  delete_condition: Изтриване на условието
   # Fieldsets tab
   fieldsets: Комплекти полета
   fieldsets_description: Комплектът полета е набор от полета, който може да бъде включен във всяка колекция или файл или в поле от тип List, Object или SEO.
@@ -3512,6 +4065,8 @@ config_editor:
   # {$name} is the fieldset name
   delete_fieldset_confirm: Да се изтрие ли „{$name}“?
   delete_used_fieldset_confirm: Да се изтрие ли „{$name}“? Полетата му ще бъдат копирани на местата, където е включен.
+  # {$name} is the fieldset name
+  recursive_fieldset_not_deletable: „{$name}“ не може да бъде изтрит, докато е включен другаде, защото включва себе си. Първо премахнете тези включвания.
   # Choice between a new field or variable type, and including a fieldset
   add_kind: Какво да се добави
   new_field: Ново поле
@@ -3524,16 +4079,21 @@ config_editor:
   # {$name} is the collection or singleton name
   delete_confirm: Да се изтрие ли „{$name}“? Файловете със съдържание остават в хранилището.
   delete_divider_confirm: Да се изтрие ли този разделител?
+  # {$name} is the collection group label or name
+  delete_collection_group_confirm: Да се изтрие ли „{$name}“ заедно с всичко в нея? Файловете със съдържание остават в хранилището.
   # {$name} is the field or variable type label or name
-  delete_field_confirm: Да се изтрие ли „{$name}“? Въведените стойности се запазват във файловете със съдържание.
+  delete_field_confirm: Да се изтрие ли „{$name}“? Въведените стойности се запазват във файловете със съдържание, освен ако не изберете да ги премахнете при запазване.
   # {$name} is the file label or name
   delete_file_confirm: Да се изтрие ли „{$name}“? Файлът със съдържание остава в хранилището.
+  # {$name} is the name of an item in a list, e.g. a preview size
+  delete_item_confirm: Да се изтрие ли „{$name}“?
   # Dialog to add a collection, a file of a file collection, or a singleton
   add_dialog_title:
     entry: Добавяне на колекция от записи
     file: Добавяне на колекция от файлове
     singleton: Добавяне на единичен файл
     collection_file: Добавяне на файл
+    companion_file: Добавяне на придружаващ файл
   name: Име
   label: Етикет
   folder: Папка
@@ -3551,6 +4111,59 @@ config_editor:
   conflict: Конфигурационният файл в хранилището е променен, след като го отворихте. Презаредете CMS, за да редактирате най-новата версия.
   save_failed: Конфигурацията не можа да бъде запазена.
   discard_confirm: Да се отхвърлят ли промените, направени в конфигурацията?
+  # Dialog shown on saving when fields have been renamed, removed or added, to update the content
+  # files along with the configuration
+  content_update:
+    title: Обновяване на съдържанието
+    # Title and button of the dialog when only options in the configuration are updated
+    save: Запази
+    intro: Някои полета са променени. Изберете какво да се обнови във файловете ви със съдържание; промените се къмитват заедно с конфигурацията.
+    # Headings of the groups of changes
+    type:
+      rename: Преименувани полета
+      rename_type: Преименувани променливи типове
+      remove: Изтриване на стойностите на премахнатите полета
+      fill: Добавяне на стойностите по подразбиране на новите полета
+    # {$name} is the collection or file name
+    index_file: '{$name} (индексен файл)'
+    references: Опции, обновени в конфигурацията
+    checking: Проверка на файловете със съдържание…
+    none_selected: Нищо не е избрано, така че файловете със съдържание остават каквито са.
+    nothing: Не е необходимо да се променят файлове със съдържание.
+    summary: |
+      .input {$count :integer}
+      .match $count
+        one {{ Ще бъде обновен {$count} файл със съдържание. }}
+        *   {{ Ще бъдат обновени {$count} файла със съдържание. }}
+    check_failed: Файловете със съдържание не можаха да бъдат проверени. Опитайте отново.
+    config_file: Конфигурационният файл е и файл със съдържание, така че не се обновява заедно със съдържанието.
+    skipped: |
+      .input {$count :integer}
+      .match $count
+        one {{ {$count} файл ще остане непроменен. }}
+        *   {{ {$count} файла ще останат непроменени. }}
+    # Why a file is left as it is
+    skip_reason:
+      conflict: Под новото име вече съществува стойност.
+      shared: Друга колекция, която използва същия файл, все още има това поле.
+      body_field: Промяната засяга тялото на файла.
+      read_only: Файлът не може да бъде променен.
+      data_loss: Повторното запазване на файла би довело до загуба на част от данните му.
+      failed: Файлът не можа да бъде проверен. Вижте конзолата на браузъра за подробности.
+    # Shown after a shortened list of files; {$count} is the number of files not listed
+    more: |
+      .input {$count :integer}
+      .match $count
+        one {{ …и още {$count} файл }}
+        *   {{ …и още {$count} файла }}
+    removal_warning: Изтритите стойности не могат да бъдат възстановени в CMS. За да си ги върнете, отменете къмита (revert) във вашето хранилище.
+    note: Шаблоните на сайта ви, персонализираните шаблони за преглед и куките за събития може все още да използват старите имена. Те не се обновяват, нито пък незапазените чернови.
+    unpublished_note: Непубликуваните записи също не се обновяват и могат да влязат в конфликт с тази промяна.
+    # Buttons
+    ok_button: Запази и обнови съдържанието
+    config_only: Запази само конфигурацията
+    content_changed: Междувременно съдържанието е променено. Проверете какво ще бъде обновено и след това запазете отново.
+    save_failed: Конфигурацията и съдържанието не можаха да бъдат запазени.
   # Shown when the user comes back to the editor with changes not saved yet
   restored: Възстановени са промените, които сте направили по-рано и все още не сте запазили.
   # Infobars shown after saving to a Git repository
@@ -3590,6 +4203,55 @@ viewing_editorial_workflow_without_review: 'В момента разглежда
 # page only lists the drafts
 viewing_preview_workflow: 'В момента разглеждате страницата с черновите. Чернови: {$draft}. Чакащи изтриване: {$deletion}.'
 
+change_set:
+  # Button on the Workflow page to start a group of changes reviewed together, and the title of the
+  # dialog asking for its name
+  new: Нов набор от промени
+  # Label of the name field in that dialog
+  name: Име на набора от промени
+  create: Създай
+  creating: Създаване на набора от промени…
+  created: Наборът от промени е готов.
+  create_failed: Наборът от промени не можа да бъде създаден. Опитайте отново.
+  # Heading of the list of change sets on the Workflow page
+  change_sets: Набори от промени
+  open: Отвори
+  # Accessible name of the Open button on a change set card
+  open_named: Отваряне на {$name}
+  files: |
+    .input {$count :integer}
+    .match $count
+      one {{ {$count} файл }}
+      *   {{ {$count} файла }}
+  working_notice: Работите по набора от промени „{$name}“. Промените ви се преглеждат и публикуват заедно.
+  review: Преглед
+  leave: Напусни
+  preview: Отвори прегледа
+  publish: Публикувай
+  publish_title: Публикуване на набора от промени
+  publish_message: Всички промени в този набор ще бъдат публикувани заедно.
+  publish_failed: Наборът от промени не можа да бъде публикуван. Опитайте отново.
+  # Warning in the dialog confirming the publishing, when the user has edits not saved yet
+  unsaved_drafts: Незапазените ви чернови в този набор от промени няма да бъдат публикувани.
+  # Error notification when the changes are saved but no review can be started for them
+  open_request_failed: Не можа да бъде отворена заявка за преглед за този набор от промени. Промените ви са запазени. Презаредете страницата, за да опитате отново.
+  discard_title: Отхвърляне на набора от промени
+  discard_message: Всички промени в този набор ще бъдат загубени. Това не може да бъде отменено.
+  discard_failed: Наборът от промени не можа да бъде отхвърлен. Опитайте отново.
+  status_failed: Състоянието не можа да бъде променено. Опитайте отново.
+  # Accessible name of the menu to move a change set to another stage
+  change_status: Промяна на състоянието на набора от промени
+  empty: Все още няма промени. Редактирайте запис или ресурс и го запазете, за да го добавите към този набор от промени.
+  other_files: Други файлове
+  deleted: (изтрит)
+  # Error notifications when publishing is refused: the set has been committed to since it was
+  # opened, or holds changes the CMS can’t show
+  publish_refused_changed: Този набор от промени е променен, след като го отворихте. Презаредете страницата, за да прегледате най-новата версия, преди да го публикувате.
+  publish_refused_other: Този набор от промени не може да бъде публикуван оттук, защото е придружен от промени, които CMS не може да ви покаже. Помолете разработчик да го прегледа.
+  # Warning on the change set screen when someone else has added changes, and the button to load them
+  changed_elsewhere: Този набор от промени е променен другаде. Презаредете, за да прегледате най-новата версия, преди да продължите.
+  reload: Презареди
+
 # Workflow status names. `drafts` is the plural form used as a column heading,
 # while `draft` is the singular form used in the editor’s status button.
 status:
@@ -3606,6 +4268,137 @@ status:
   deploying: Внедряване
 
 workflow:
+  # Reviews of unpublished entries
+  review:
+    # Warning notification when an entry has been moved to the Ready stage but the pull request
+    # couldn’t be approved on the Git service
+    approval_failed: Състоянието е променено, но одобрението не можа да бъде записано в Git услугата.
+    # Error when the review has been sent but the status couldn’t be changed afterwards
+    submitted_but_not_moved: Рецензията ви е изпратена, но състоянието не можа да бъде променено. Не изпращайте рецензията отново; променете състоянието ръчно.
+    # Error when the same review or comment is already being sent
+    already_submitting: Това вече се изпраща.
+    # Error when the user isn’t permitted to do something with a review
+    not_allowed: Не можете да направите това с тази рецензия.
+    # Button that opens the Review dialog, in the editor toolbar and the Review panel, and the title of
+    # that dialog
+    review: Рецензиране
+    # Button in the notice saying changes have been requested, which opens the Review panel
+    show: Виж рецензията
+    # Buttons in the Review dialog that submit the review, and the button on a changed field that
+    # opens a text box to comment on it
+    comment: Коментирай
+    request_changes: Поискай промени
+    approve: Одобри
+    # Outcome of a review in the Review panel
+    verdict_approved: Одобрено
+    verdict_changes_requested: Поискани са промени
+    verdict_commented: Коментирано
+    # A review posted through a shared account on behalf of someone. {$name} is who reviewed, {$login}
+    # is the shared account
+    author_via: '{$name} чрез {$login}'
+    # Stands for someone whose account no longer exists
+    unknown_author: Неизвестен потребител
+    # Note on a review made before the entry was last changed
+    outdated: Остаряла
+    # Note on a review that has been dismissed on the Git service
+    dismissed: Отхвърлена
+    # Note on a review or comment by someone who can’t make changes to the repository
+    outsider: Без права за запис
+    refresh: Опресни
+    # Notes in the Review panel and dialog, for a public and a private repository, and for one that
+    # may be either. {$service} is the Git service name
+    visibility_public: Коментарите се публикуват в {$service}, където всеки може да ги прочете.
+    visibility_private: Коментарите се публикуват в {$service}, където всеки с достъп до хранилището може да ги прочете.
+    visibility_unknown: Коментарите се публикуват в {$service}. Ако хранилището е публично, всеки може да ги прочете.
+    # Added to the notes above for a user whose reviews are posted through a shared account
+    visibility_signature: Рецензиите ви включват вашето име и потребителско име.
+    load_failed: Рецензиите не можаха да бъдат заредени.
+    empty: Все още няма рецензии или коментари.
+    # Label of the text box and button for a general comment in the Review panel
+    add_comment_label: Добавете коментар
+    add_comment: Добави коментар
+    reply: Отговори
+    # Accessible name of the text box of a reply
+    reply_label: Вашият отговор
+    resolve: Маркирай като разрешено
+    reopen: Отвори отново
+    # Heading of a collapsed resolved comment. {$label} is the field label
+    resolved_label: 'Разрешено: {$label}'
+    # Heading of a resolved discussion started on the Git service
+    resolved_thread: Разрешена дискусия
+    # Where a discussion started on the Git service is. {$path} is a file path, {$line} a line number
+    thread_line: '{$path}, ред {$line}'
+    # Link to a discussion the CMS can’t reply to. {$service} is the Git service name
+    reply_on: Отговор в {$service}
+    # Accessible name of the button with a field label that jumps to the field. {$label} is the label
+    go_to_field: Към {$label}
+    comment_failed: Коментарът не можа да бъде публикуван. Опитайте отново.
+    failed: Рецензията ви не можа да бъде изпратена. Опитайте отново.
+    submitted: Рецензията ви е изпратена.
+    # Section of the Review panel listing who is asked to review
+    requested_reviewers: Поискани рецензенти
+    no_requested_reviewers: Никой не е помолен за преглед.
+    request_review: Поискай преглед
+    # Accessible name of the button to withdraw a review request. {$name} is the person
+    remove_reviewer: Премахване на {$name}
+    no_candidates: Няма кой друг да бъде помолен.
+    candidates_failed: Списъкът с хора не можа да бъде зареден.
+    reviewer_failed: Рецензентите не можаха да бъдат обновени. Опитайте отново.
+    # Shown in the Review panel when the entry has no unpublished changes
+    nothing_to_review: Няма нищо за преглед.
+    # Explains why the Review button is disabled
+    unsaved: Запазете промените си, преди да рецензирате.
+    # Accessible name of the Comment button of a changed field, file or entry. {$label} is the field
+    # label, with the language name if there are several, or the name of the file or entry
+    comment_on_field: Коментар към {$label}
+    comment_on_entry: Коментар към целия запис
+    # Label of a comment on a whole entry, which is also written to the Git service
+    whole_entry: Целият запис
+    # Note on a comment not submitted yet
+    pending: Неизпратен
+    summary_label: Обобщение
+    # Heading of the changes in the Review dialog
+    changes: Промени
+    new_entry: Този запис все още не е публикуван, така че всичко в него е ново.
+    # The same messages for one of the files of an entry made of several files
+    new_file: Този файл все още не е публикуван, така че всичко в него е ново.
+    deleted_file: Този файл ще бъде изтрит, когато записът бъде публикуван.
+    diff_failed: Промените не можаха да бъдат заредени.
+    head_changed: Този запис е променен, след като отворихте диалоговия прозорец. Прегледайте най-новите промени, преди да изпратите.
+    show_latest: Покажи най-новите промени
+    # Warning on the change set page and in the Review dialog of asset files, when there are new
+    # changes
+    files_changed: Файловете са променени, след като ги отворихте. Прегледайте най-новите промени, преди да изпратите.
+    # Kind of change of a file in the Review dialog of the files changed in the Asset Library
+    file_uploaded: Качен
+    file_deleted: Изтрит
+    file_metadata: Променени метаданни
+    # Confirmation shown when the Review dialog is closed with text that hasn’t been sent
+    discard_title: Да се отхвърли ли рецензията?
+    discard_message: Написаното от вас не е изпратено и ще бъде загубено.
+    discard: Отхвърли
+    # Notice at the top of the entry editor. {$names} lists who asked for changes
+    changes_requested_by: Поискани са промени от {$names}.
+    changes_requested_by_updated: Поискани са промени от {$names}. Оттогава записът е обновен.
+  # Notifications in the global toolbar, shown above the title of the entry or change set, or the
+  # number of files
+  review_notifications:
+    # The signed-in user is asked to review the change
+    review_requested: Поискан е вашият преглед
+    # Reviewers have asked the signed-in user to revise their change. {$names} lists the reviewers
+    changes_requested: Поискани са промени от {$names}
+  # Summary of the reviews of an unpublished entry, shown on the cards of the Editorial Workflow page
+  review_badge:
+    changes_requested: Поискани са промени
+    approved: Одобрено
+    # The signed-in user has been asked to review and hasn’t done so yet
+    review_requested: Поискан преглед
+    # Shown next to “Changes requested” or “Approved”. {$names} is the list of reviewers
+    by: от {$names}
+    # Shown next to “Changes requested” when changes have been made since they were asked for
+    updated_since: обновено оттогава
+    # Stands for a reviewer whose account no longer exists
+    unknown_reviewer: неизвестен потребител
   # Buttons on a pending deletion card, and their confirmation dialogs. The two actions are the
   # reverse of a normal card’s: one calls the removal off, the other carries it out. The card’s own
   # buttons are labelled “Cancel” and “Delete”; the dialog needs the longer form, because it already
@@ -3702,6 +4495,27 @@ workflow:
       *   {{ {$count} от тях все още не са публикувани, така че непубликуваните ви промени ще бъдат отхвърлени. Всички публикувани версии ще останат публикувани. }}
   # Confirmation dialog shown before merging the pull request. Keep the wording free of Git jargon.
   confirm_publishing_entry_after_build: Сигурни ли сте, че искате да публикувате този запис? Промените ви ще станат видими, след като сайтът бъде изграден отново.
+  # Publish dialogs of entries, change sets and asset requests: warning shown when reviewers have
+  # requested changes, which doesn’t prevent publishing. {$names} is the list of those reviewers
+  publish_changes_requested: Поискани са промени от {$names}.
+  # Same as above, when changes have been made since they were requested
+  publish_changes_requested_updated: Поискани са промени от {$names}. Оттогава са направени още промени.
+  # Same place, when changes have been made since every approval. {$names} is the list of those who
+  # approved
+  publish_approval_outdated: По-ранна версия е одобрена от {$names}. Оттогава са направени още промени.
+  # Publish and schedule dialogs: heading of the list of the files in the media folder that are
+  # published along with the entry, followed by the note on each file, next to its path
+  files_published_along: 'Тези файлове ще бъдат публикувани заедно със записа:'
+  file_new: Нов
+  file_replaced: Заменя публикувания файл
+  # Notice shown in the entry editor when the entry has unpublished changes that someone else saved
+  # as a draft, which the user’s own changes are added to. {$name} is the name of that person and
+  # {$time} when the draft was last saved
+  existing_draft: '{$name} има непубликувани промени в този запис, запазени за последно {$time}. Всичко, което запазите, се добавя към тях.'
+  compare_with_published: Сравни с публикуваната версия
+  # Publish dialogs: warning shown when the entry has unpublished changes that someone else saved.
+  # {$name} is the name of that person
+  publishes_others_changes: Така ще бъдат публикувани и промените, запазени от {$name} в този запис.
   # Workflow page: toast notifications shown while an entry is being published from a card, and
   # once publishing has completed
   publishing_entry: Публикуване на записа…
@@ -3720,12 +4534,24 @@ workflow:
   # Error notification when an entry can’t be published because its branch has been committed to
   # since the entry was opened, so what would be published isn’t what was reviewed
   publish_refused_entry_changed: Записът е променен, след като го отворихте. Презаредете страницата, за да прегледате най-новата версия, преди да го публикувате.
+  # Error notification when an entry can’t be published from the CMS, because it uses an SVG image
+  # in a field that doesn’t allow SVG images, as they can contain a script that would run on the
+  # site. Keep the wording free of Git jargon
+  publish_refused_svg_images: Този запис не може да бъде публикуван оттук, защото използва SVG изображение, което може да съдържа скрипт. Използвайте друг формат за изображения или помолете разработчик да провери изображението и да разреши SVG изображения в полето.
   review_on_x: Преглед в {$service}
   from_fork: От разклонение
   fork_entry_editable: Този запис идва от заявка за сливане на сътрудник, отворена от „{$fork}“. Промените ви се запазват в неговия клон. Прегледайте и слейте заявката в Git услугата.
   fork_entry_locked: Този запис идва от заявка за сливане на сътрудник, отворена от „{$fork}“. Сътрудникът не позволява на поддържащите да я редактират, така че тук записът може само да се преглежда.
   fork_not_editable: Сътрудникът не позволява на поддържащите да редактират тази заявка за сливане.
   fork_entry_gone: Заявката за сливане на сътрудника вече не е отворена, така че промените не могат да бъдат запазени в нея.
+  # Error shown in the save error dialog when Save and Publish would also change entries or files of
+  # collections whose changes have to be reviewed on the Git service. `{$collections}` is one
+  # collection name or a list of them
+  publish_changes_reviewed_externally: |
+    .input {$count :integer}
+    .match $count
+    one {{ Тази промяна обновява и записи или файлове в колекцията „{$collections}“, които трябва да бъдат прегледани в {$service}, така че тя не може да бъде публикувана веднага. Вместо това запазете записа за преглед. }}
+    *   {{ Тази промяна обновява и записи или файлове в следните колекции: {$collections}. Те трябва да бъдат прегледани в {$service}, така че тя не може да бъде публикувана веднага. Вместо това запазете записа за преглед. }}
   # Error shown in the save error dialog when an entry can’t be saved for review, because a request
   # the CMS doesn’t show is already open from the branch the entry would be saved to. `{$number}` is
   # the request number, e.g. `#12` on GitHub or `!12` on GitLab. Keep the wording free of Git jargon
@@ -3821,6 +4647,8 @@ prefs:
     api_key_saved: API ключът е запазен.
     api_key_removed: API ключът е премахнат.
     api_key_invalid: Предоставеният API ключ е невалиден. Проверете го и опитайте отново.
+    model_saved: Моделът е запазен.
+    model_deleted: Моделът е изтрит.
 
   # Preferences operation errors
   error:
@@ -3913,6 +4741,8 @@ prefs:
       # Photo credit attribution
       # {$service} is the stock photo service name
       credit: Снимките са предоставени от {$service}
+      # {$service} is the stock video service name
+      video_credit: Видеоклиповете са предоставени от {$service}
       no_services: Не са конфигурирани <a>услуги за стокови снимки</a>.
     cloud_storage:
       api_keys:
@@ -3922,6 +4752,13 @@ prefs:
       # {$service} is the cloud storage service name
       field_label: API ключ за {$service}
       no_services: Не са конфигурирани <a>услуги за облачно съхранение</a>.
+    # YouTube search. Don’t localize “YouTube”
+    youtube:
+      api_keys:
+        title: API ключ за YouTube
+        description: Управлявайте API ключа за <a>търсене в YouTube</a>.
+      # API key input label. {$service} is “YouTube”
+      field_label: API ключ за {$service}
 
   # AI panel
   ai:
@@ -3932,6 +4769,44 @@ prefs:
     # API key input label, e.g., “OpenAI GPT API Key”
     # {$service} is the AI service name
     field_label: API ключ за {$service}
+
+    # Section to add models of the user’s own, such as one served by Ollama on their computer
+    custom_models:
+      title: Ваши собствени модели
+      description: Добавете свои модели, например модел, обслужван от Ollama на вашия компютър. Те се запазват само в този браузър.
+      add: Добавяне на модел
+      edit: Редактиране на модела
+      delete: Изтриване на модела
+      # {$model} is the model name
+      confirm_delete: Сигурни ли сте, че искате да изтриете модела „{$model}“? Ако той е последният на своя доставчик, доставчикът също ще бъде премахнат.
+      # Provider step of the dialog
+      provider: Доставчик
+      provider_description: Изберете доставчик или добавете персонализирана крайна точка, например Ollama или LLM шлюз.
+      new_provider: Нова персонализирана крайна точка
+      next: Напред
+      provider_name: Име на доставчика
+      api_type: Тип API
+      api_type_default: По подразбиране
+      api_type_chat_completions: Chat Completions API
+      api_type_responses: Responses API
+      api_type_messages: Messages API
+      url: URL адрес на крайната точка
+      url_placeholder: http://localhost:11434
+      api_key: API ключ (незадължително)
+      # Model step of the dialog
+      model_id: ID на модела
+      model_name: Показвано име
+      model_url: URL адрес на крайната точка (незадължително)
+      vision: Приема изображения
+      thinking: Мисли, преди да отговори
+      max_output_tokens: Максимален брой изходни токени
+      error:
+        missing_name: Въведете име на доставчика.
+        duplicate_name: Вече съществува доставчик с това име.
+        invalid_url: Въведете валиден URL адрес, започващ с http:// или https://.
+        missing_id: Въведете ID на модела.
+        duplicate_id: Този доставчик вече има модел с това ID.
+        missing_url: Въведете URL адреса на крайната точка на модела или доставчика.
 
   # Accessibility panel
   accessibility:
@@ -3986,6 +4861,25 @@ prefs:
         field_label: Заглавка Authorization (например Bearer <token>) (незадължително)
         saved: Заглавката Authorization е запазена.
         removed: Заглавката Authorization е премахната.
+    resave:
+      title: Повторно запазване на съдържанието
+      description: След промяна на конфигурацията, например на реда на полетата, запазете отново всички записи, така че да бъдат записани в новия формат, с един къмит. Самото съдържание не се променя и Markdown текстът остава какъвто е, с изключение на редакторските компоненти, които се записват с текущия си изход. Коментарите във файловете се премахват, освен тези в началото и зададените с опцията за поле „comment“.
+      button_label: Запази отново цялото съдържание
+      checking: Проверка на файловете…
+      nothing: Всички файлове вече са в текущия формат.
+      summary: |
+        .input {$count :integer}
+        .match $count
+          one {{ Ще бъде обновен {$count} файл. }}
+          *   {{ Ще бъдат обновени {$count} файла. }}
+      failed: |
+        .input {$count :integer}
+        .match $count
+          one {{ {$count} файл не може да бъде запазен отново и ще остане непроменен. Вижте конзолата на браузъра за подробности. }}
+          *   {{ {$count} файла не могат да бъдат запазени отново и ще останат непроменени. Вижте конзолата на браузъра за подробности. }}
+      check_failed: Файловете не можаха да бъдат проверени. Опитайте отново.
+      save_failed: Съдържанието не можа да бъде запазено отново. Опитайте отново.
+      confirm_button: Запази отново
 
 # ==============================================================================
 # Keyboard Shortcuts
@@ -3996,6 +4890,8 @@ keyboard_shortcuts_:
   view_content_library: Преглед на библиотеката със съдържание
   view_asset_library: Преглед на библиотеката с ресурси
   search: Търсене на записи и ресурси
+  next_page: Към следващата страница на странициран списък
+  previous_page: Към предишната страница на странициран списък
   create_entry: Създаване на нов запис
   save_entry: Запазване на запис
   cancel_editing: Отказ от редактирането на запис

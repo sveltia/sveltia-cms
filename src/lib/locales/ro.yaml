@@ -1,4 +1,4 @@
-﻿# Read https://github.com/sveltia/sveltia-cms/blob/main/src/lib/locales/README.md
+# Read https://github.com/sveltia/sveltia-cms/blob/main/src/lib/locales/README.md
 # for instructions on how to add new languages or update existing translations.
 
 # ==============================================================================
@@ -11,8 +11,8 @@
 create: Nou
 select: Selectează
 select_all: Selectează tot
-select_item: Selectează {$name}
 # Accessible name of the checkbox that selects a single entry or asset in a list
+select_item: Selectează {$name}
 upload: Încarcă
 copy: Copiază
 download: Descarcă
@@ -23,9 +23,13 @@ reorder: Reordonează
 # Dialog and form actions: confirmation and cancellation
 cancel: Anulează
 done: Gata
+close: Închide
 save: Salvează
 # Progress indicator shown on the save button while a save operation is in progress
 saving: Se salvează…
+# Editor toolbar button label used instead of `save` with Preview Workflow, where a save makes a
+# draft rather than publishing the entry
+save_draft: Salvează ciorna
 
 # Publishing actions: used when committing changes to the repository
 publish: Publică
@@ -52,6 +56,17 @@ collapse_all: Restrânge tot
 insert: Inserează
 restore: Restaurează
 discard: Renunță
+
+# Rich text editor equation dialog
+insert_equation: Inserează ecuație
+edit_equation: Editează ecuația
+# Accessible names of the TeX input and the inline/block choice; Don’t localize TeX
+equation_tex: TeX
+equation_display: Afișare
+equation_inline: În linie
+equation_block: Bloc
+# Error message below the TeX input; Don’t localize `$`
+equation_invalid: Acest conținut nu poate fi scris între semne de dolar. Verifică dacă există un `$`, care trebuie scris ca `\\$`.
 
 # ==============================================================================
 # Common UI Elements
@@ -184,6 +199,9 @@ sign_in_error:
   TOKEN_REQUEST_FAILED: Nu s-a putut solicita un token de acces. Încearcă din nou mai târziu.
   TOKEN_REFRESH_FAILED: Nu s-a putut reîmprospăta token-ul de acces. Încearcă din nou mai târziu.
   MALFORMED_RESPONSE: Serverul a răspuns cu date într-un format invalid. Încearcă din nou mai târziu.
+  # Errors the Git host reports when it sends the user back from its authorization page. {$reason} is the untranslated reason it gave, e.g. “The requested scope is invalid, unknown, or malformed.” or an error code like invalid_scope
+  AUTH_REQUEST_DENIED: 'Autentificarea a fost anulată sau gazda Git a refuzat-o: {$reason}'
+  AUTH_REQUEST_FAILED: 'Gazda Git nu a putut autoriza autentificarea: {$reason}'
 
 # Backend and repository validation errors
 # Shown when the configured backend or repository is invalid or inaccessible
@@ -300,11 +318,21 @@ additions:
     password: Parolă
     # {$service} is the Git host, e.g. GitHub
     provider_only_no_password: Contul tău se autentifică numai cu {$service}, astfel încât nu are o parolă de schimbat. Un administrator îți poate crea una resetând parola.
+  # Shown on the sign-in page to an admin while GitLab rejects the stored token
+  repair:
+    title: Sunt necesare token-uri GitLab noi
+    description: GitLab nu mai acceptă token-ul folosit de acest site pentru a se conecta la el, astfel încât conținutul nu poate fi încărcat. Introdu token-uri noi pentru a continua. Lasă câmpurile OAuth goale pentru a păstra aplicația curentă.
+    try_again: Încearcă din nou să te autentifici
   setup:
     use_admin_secret: Folosește secretul de administrator
     title: Configurează Sveltia CMS Additions
     secret_description: Introdu secretul de administrator definit în setările serviciului Sveltia CMS Additions. Acesta este păstrat numai în această filă în timpul configurării.
     admin_secret: Secret de administrator
+    admin_secret_weak_warning: Secretul de administrator definit în setările serviciului Sveltia CMS Additions nu pare aleatoriu. Funcționează în continuare, dar înlocuiește-l cu rezultatul comenzii `openssl rand -base64 32`, deblochează aici setările stocate cu secretul anterior, apoi rotește cheia de date.
+    generate_secret: Generează un secret
+    generated_secret: Secret generat
+    copy_secret: Copiază secretul
+    generate_secret_description: Copiază-l, setează-l ca `ADMIN_SECRET` în serviciul Sveltia CMS Additions, de exemplu ca secret în panoul Cloudflare, reimplementează dacă platforma ta o cere, apoi introdu-l aici. Nu este salvat nicăieri, așa că păstrează o copie într-un manager de parole.
     continue: Continuă
     back: Înapoi la autentificare
     admin_title: Cont de administrator
@@ -375,6 +403,12 @@ additions:
     unlock: Deblochează
     rekey: Reîncepe
     rekey_confirmation: Reînceperea șterge acreditările aplicației GitHub și celelalte secrete stocate și îi deconectează pe toți. Parolele sunt păstrate. Continui?
+    data_key_title: Cheie de date
+    data_key_description: Cheia de date criptează secretele stocate de serviciu. Schimbarea secretului de administrator păstrează aceeași cheie de date, așa că, dacă este posibil ca secretul să fi fost divulgat, schimbă-l, apoi rotește cheia de date aici.
+    rotate_data_key: Rotește cheia de date
+    rotate_data_key_confirmation: Toate secretele stocate vor fi criptate cu o nouă cheie de date și toți vor fi deconectați, inclusiv tu. Conexiunile, conturile de la furnizori și parolele sunt păstrate. Continui?
+    data_key_rotated: Cheia de date a fost rotită și toți au fost deconectați. Tot ce a putut fi deja citit rămâne expus, așa că înlocuiește și cheile și token-urile stocate, la gazda Git și la celelalte servicii.
+    try_again: Încearcă din nou
     result:
       ok: GitHub este conectat. Te poți autentifica acum.
       github_app_not_created: Aplicația GitHub nu a fost creată. Folosește secretul de administrator pentru a încerca din nou.
@@ -479,7 +513,7 @@ additions:
     update_available: Sveltia CMS Additions {$latest} este disponibil. Folosești {$current}.
     release_notes: Note de lansare
     # {$service} is the Git host, e.g. GitHub
-    account_username_optional: 'Nume de utilizator {$service} (opțional)'
+    account_username_optional: Nume de utilizator {$service} (opțional)
     # {$service} is the Git host, e.g. GitHub
     account_username_description: Dacă utilizatorul are un nume de utilizator {$service}, se autentifică cu acel cont {$service}, în loc de o parolă.
     # {$name} is the user’s name, {$service} the Git host, e.g. GitHub
@@ -531,11 +565,11 @@ additions:
       # {$service} is the Git host, e.g. GitHub
       provider_rules_description: Membrii organizației {$service} introduse se pot autentifica fără să fie adăugați mai întâi. Contul lor primește rolul ales de tine și este dezactivat dacă părăsesc organizația, cu excepția cazului în care îl preiei.
       # {$service} is the Git host, e.g. GitHub
-      provider_org: 'Organizația {$service}'
+      provider_org: Organizația {$service}
       # {$service} is the Git host that calls its organizations groups, i.e. GitLab
       provider_group_rules_description: Membrii grupului {$service} introdus se pot autentifica fără să fie adăugați mai întâi. Contul lor primește rolul ales de tine și este dezactivat dacă părăsesc grupul, cu excepția cazului în care îl preiei.
       # {$service} is the Git host that calls its organizations groups, i.e. GitLab
-      provider_group: 'Grupul {$service}'
+      provider_group: Grupul {$service}
       add_rule: Adaugă regulă
       # {$org} is the name of an organization on the Git host
       remove_rule: Elimină regula pentru {$org}
@@ -547,6 +581,13 @@ additions:
       # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
       # Git host, e.g. GitLab
       rule_members_hidden: Nimeni nu se poate înscrie folosind această regulă, deoarece Sveltia CMS Additions nu poate vedea cine sunt membrii pe {$service}.
+      # Shown in the sign-up rules while they’re paused, e.g. after Start Over. {$service} is the
+      # Git host, e.g. GitHub
+      rules_paused_notice: Înscrierile prin aceste reguli sunt suspendate. Dacă ai folosit Reîncepe, aceasta a anulat legătura tuturor cu contul {$service}. Leagă mai întâi din nou conturile utilizatorilor existenți, apoi reactivează înscrierile. Altfel, aceștia ar primi conturi noi, chiar dacă cele vechi au fost dezactivate.
+      # Label of the switch that pauses or resumes sign-ups through the rules
+      rules_enabled: Permite înscrierea prin aceste reguli
+      resume_rules: Reactivează înscrierile
+      rules_resumed: Înscrierile au fost reactivate.
       save: Salvează setările de autentificare
       saved: Setările de autentificare au fost salvate.
     domains_tab: Domenii
@@ -595,6 +636,8 @@ additions:
       oauth_on: Configurată
       oauth_off: Neconfigurată
       repository_tokens: Token-urile serviciului sunt limitate la repository.
+      # Shown for a Forgejo instance where the limit of tokens couldn’t be checked
+      repository_tokens_unverified: Sveltia CMS Additions nu a putut confirma că token-urile pe care le emite sunt limitate la acest repository. Înlocuiește conexiunea de mai jos pentru a verifica din nou. Dacă acest mesaj apare în continuare, actualizează la Forgejo 15 sau o versiune mai nouă, iar până atunci acordă conturilor bot acces numai la acest repository.
       # {$service} is the Git host, e.g. Gitea
       all_repositories: '{$service} nu poate limita un token la un singur repository, așa că acordă conturilor bot acces numai la acest repository.'
       statuses:
@@ -642,6 +685,7 @@ additions:
     wrong_admin_secret: Secretul de administrator este greșit.
     admin_secret_missing: Secretul de administrator nu este definit în setările serviciului Sveltia CMS Additions.
     admin_secret_too_short: Secretul de administrator definit în setările serviciului Sveltia CMS Additions este prea scurt. Folosește cel puțin 32 de caractere aleatorii.
+    admin_secret_weak: Secretul de administrator definit în setările serviciului Sveltia CMS Additions nu pare aleatoriu. Înlocuiește-l cu rezultatul comenzii `openssl rand -base64 32`.
     wrong_previous_secret: Secretul anterior de administrator este greșit.
     not_an_admin: Acest utilizator nu este administrator. Alege alt nume de utilizator.
     invalid_username: Un nume de utilizator conține 3-30 de litere mici, cifre, puncte, cratime sau caractere de subliniere.
@@ -660,6 +704,8 @@ additions:
     invalid_credentials_input: 'Acreditările nu au putut fi salvate: {$detail}'
     user_disabled: Acest cont este dezactivat. Cere ajutorul administratorului.
     too_many_attempts: Prea multe încercări. Încearcă din nou mai târziu.
+    too_many_comments: Această intrare sau acest site are prea multe comentarii, așa că nu se mai pot adăuga altele.
+    body_too_large: Cererea a fost prea mare.
     wrong_password: Parola curentă este greșită.
     same_password: Alege o parolă nouă, diferită de cea curentă.
     invalid_github_login: Acesta nu este un nume de utilizator GitHub valid.
@@ -687,6 +733,7 @@ additions:
     rule_group_not_connected: Sveltia CMS Additions nu poate vedea cine sunt membrii grupului unei reguli de înscriere pe {$provider}.
     provider_not_set_up: Sveltia CMS Additions nu este conectat încă la {$provider}. Cere administratorului să finalizeze configurarea.
     provider_sign_in_unavailable: Autentificarea cu {$provider} necesită o aplicație OAuth. Adaugă mai întâi una la conexiunea din secțiunea Gazdă Git.
+    provider_access_required: Contul tău {$provider} nu are acces de scriere la repository, așa că nu poți programa publicarea.
     invalid_url: Nu există nicio instanță Gitea sau Forgejo la această adresă. Asigură-te că începe cu `https://`.
     invalid_repository: Repository-ul trebuie să fie în formatul `owner/name`.
     invalid_bot_credentials: Gazda Git nu acceptă numele de utilizator și parola contului bot. Un cont bot nu poate utiliza autentificarea cu doi factori.
@@ -705,6 +752,7 @@ additions:
     project_not_found: Un token nu poate vedea proiectul. Verifică calea acestuia și rolul tokenului în proiect.
     same_token: Editorul și spectatorul au nevoie de câte un token, aparținând unor utilizatori diferiți.
     data_key_locked: Sveltia CMS Additions nu poate fi folosit până când un administrator termină schimbarea secretului de administrator.
+    data_key_changed: Cheia de date sau secretele stocate s-au schimbat în timpul acestei cereri, așa că nu a fost finalizată. Încearcă din nou.
     not_configured: Sveltia CMS Additions nu este configurat corect. Solicită ajutorul administratorului.
     origin_not_allowed: Acest site nu are permisiunea de a folosi Sveltia CMS Additions. Solicită administratorului să îl adauge la domeniile permise.
     provider_mismatch: Sveltia CMS Additions este conectat la o gazdă Git diferită de cea folosită de acest site. Solicită administratorului să verifice configurația.
@@ -727,6 +775,8 @@ additions:
     invalid_email_provider: Acest furnizor de e-mail nu este acceptat.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: Parola ta a fost resetată. Autentifică-te cu numele de utilizator și parola temporară primite de la administrator, apoi alege una nouă.
+    # Shown to whoever can’t sign in as the Git host rejects the site’s stored token
+    git_token_rejected: GitLab nu mai acceptă token-ul folosit de acest site pentru a se conecta la el. Cere unui administrator să se autentifice și să introducă token-uri noi.
     # {$url} is the URL of the service
     incompatible: Această versiune Sveltia CMS nu funcționează cu serviciul Sveltia CMS Additions de la {$url}.
     unreachable: Serverul nu poate fi accesat. Încearcă din nou mai târziu.
@@ -829,10 +879,18 @@ install_as_app: Instalează ca Aplicație
 contents: Conținuturi
 assets: Resurse
 editorial_workflow: Flux Editorial
+# Label and tooltip of the Editorial Workflow button in the page switcher when it has a badge with
+# the number of items in review. {$count} is that number
+editorial_workflow_in_review_count: Flux Editorial ({$count :integer} în revizuire)
+# Same, but used when the workflow has no In Review stage, so the items in the Ready stage are
+# counted instead. {$count} is that number
+editorial_workflow_ready_count: Flux Editorial ({$count :integer} gata)
 # Name of the Editorial Workflow page when all the content uses Preview Workflow, which has no
 # review stages, so the page only lists the drafts
 drafts: Ciorne
 cms_config: Configurație CMS
+# Administration section listing the singletons with the `admin` option
+site_settings: Setările site-ului
 # Mobile menu page title (shown only on small screens)
 menu: Meniu
 # Mobile menu page section heading listing the custom pages registered by the site
@@ -900,7 +958,11 @@ publishing_changes_failed: Nu s-au putut publica modificările. Încearcă din n
 
 # Notifications: button aria-labels and section headings
 show_notifications: Afișează notificările
+# Same, but used when there are some. {$count} is the number of notifications
+show_notifications_count: Afișează notificările ({$count :integer})
 notifications: Notificări
+# Shown in the notifications menu when it’s empty
+no_notifications: Nu ai notificări.
 
 # Account menu: button aria-labels and section headings
 show_account_menu: Afișează meniul contului
@@ -911,10 +973,26 @@ account: Cont
 live_site: Site live
 git_repository: Repository Git
 settings: Setări
+settings_load_failed: Nu s-au putut încărca setările. Încearcă din nou mai târziu.
 
 # Page for the people who look after the CMS, apart from the personal settings: user management
 # and the CMS configuration
 administration: Administrare
+
+# Branch menu: button label and tooltip, and the states of its list
+switch_branch: Comută branch-ul
+# Branch menu: current branch fallback label and menu name
+branch_menu: Branch
+loading_branches: Se încarcă branch-urile…
+no_branches: Nu s-au găsit branch-uri.
+# Toast notification shown when the branch requested with the `branch` URL parameter isn’t available
+# {$branch} is the branch name
+branch_not_available: Branch-ul „{$branch}” nu este disponibil, așa că se folosește branch-ul implicit.
+# Button on the sign-in error page that opens the CMS on the default branch when the branch requested with the `branch` URL parameter can’t be loaded
+back_to_default_branch: Înapoi la branch-ul implicit
+# Infobar shown on a small screen while the CMS works on a branch other than the configured one
+# {$branch} is the branch name
+other_branch_notice: Lucrezi în branch-ul „{$branch}”.
 
 # Help menu: button aria-labels and section headings
 show_help_menu: Afișează meniul de ajutor
@@ -950,9 +1028,9 @@ offline_notice:
   # When the CMS has been started offline, with the content loaded on the last visit
   cached: Ești offline. Conținutul este cel de la ultima ta vizită, iar modificările nu pot fi salvate până când nu revii online.
   # Back online after that. {$service} is the backend service label, e.g., GitHub or GitLab
-  resuming: 'Se restabilește conexiunea la {$service}…'
+  resuming: Se restabilește conexiunea la {$service}…
   # With a Try Again button. {$service} is the backend service label, e.g., GitHub or GitLab
-  failed: 'Conexiunea la {$service} nu a putut fi stabilită. Conținutul este cel de la ultima ta vizită, iar modificările nu pot fi încă salvate.'
+  failed: Conexiunea la {$service} nu a putut fi stabilită. Conținutul este cel de la ultima ta vizită, iar modificările nu pot fi încă salvate.
 
 # Backend status notifications
 # Shown when the Git backend (GitHub, GitLab, etc.) is experiencing issues
@@ -984,6 +1062,7 @@ asset_location:
   repository: Site-ul tău
   external: Locații externe
   stock_photos: Fotografii de stoc
+  stock_videos: Videoclipuri de stoc
   # Ways to create an image, such as a QR code
   new_image: Imagine nouă
 
@@ -998,9 +1077,9 @@ asset_list: Lista resurselor
 # Collection and folder page titles
 # Used as aria-labels on page containers
 # {$collection} is the current collection label
-x_collection: 'Colecția „{$collection}”'
+x_collection: Colecția „{$collection}”
 # {$folder} is the current asset folder label
-x_asset_folder: 'Folderul de resurse „{$folder}”'
+x_asset_folder: Folderul de resurse „{$folder}”
 
 # Navigation announcements (ARIA live regions)
 # Announce page changes for screen reader users
@@ -1046,6 +1125,50 @@ file_not_found: Fișierul nu a fost găsit.
 # Shown in the toolbar when items are selected (e.g., “2 of 10 selected”)
 # {$selected} is the selected item count and {$total} is the total item count
 x_of_x_selected: '{$selected} din {$total} selectate'
+
+# Pagination of the entry list, shown below it
+# Accessible name of the pagination controls
+pagination: Paginare
+previous_page: Pagina anterioară
+next_page: Pagina următoare
+# Accessible name of the menu to pick a page
+page: Pagina
+# {$page} is a page number, as listed in the menu
+page_x: Pagina {$page :integer}
+# Accessible name of the menu to pick the number of items on a page
+items_per_page: Elemente pe pagină
+# {$count} is the number of items on a page, as listed in the menu
+x_per_page: '{$count :integer} pe pagină'
+# Position of the items on the current page, e.g. “26–50 of 340”. {$first} and {$last} are the
+# positions of the first and last items, and {$total} is the total number of items
+page_range: '{$first :integer}–{$last :integer} din {$total :integer}'
+# Announced to screen readers when the page changes. {$page} is the page number and {$count} is the
+# number of pages
+page_x_of_y: Pagina {$page :integer} din {$count :integer}
+# Banner shown above the entry list when every entry on the current page is selected, like Gmail’s.
+# {$count} is the number of entries on the page
+all_x_entries_on_page_selected: |
+  .input {$count :integer}
+  .match $count
+    one {{ {$count} intrare de pe această pagină este selectată. }}
+    few {{ Toate cele {$count} intrări de pe această pagină sunt selectate. }}
+    *   {{ Toate cele {$count} de intrări de pe această pagină sunt selectate. }}
+# Button in the banner that selects the entries on the other pages too. {$count} is the total number
+# of entries
+select_all_x_entries: |
+  .input {$count :integer}
+  .match $count
+    one {{ Selectează {$count} intrare }}
+    few {{ Selectează toate cele {$count} intrări }}
+    *   {{ Selectează toate cele {$count} de intrări }}
+# Banner shown once every entry on every page is selected. {$count} is the total number of entries
+all_x_entries_selected: |
+  .input {$count :integer}
+  .match $count
+    one {{ {$count} intrare este selectată. }}
+    few {{ Toate cele {$count} intrări sunt selectate. }}
+    *   {{ Toate cele {$count} de intrări sunt selectate. }}
+clear_selection: Golește selecția
 
 # View switcher: toggle between list and grid views
 switch_view: Comută vizualizarea
@@ -1104,6 +1227,18 @@ descending_number: '{$label}, de la mare la mic'
 # Filter menu: button labels and options
 filter: Filtrează
 filtering_options: Opțiuni de filtrare
+# Value filter in the Filter menu: its label followed by the number of picked values, e.g.
+# “Category (2)”. {$label} is the filter label and {$count} is the number of picked values
+filter_label_with_count: '{$label} ({$count :integer})'
+# Filter menu item opening a dialog to pick from a long list of values: the filter label, followed
+# by the number of picked values if any. {$label} is the filter label and {$count} is the number of
+# picked values
+filter_label_dialog: '{$label}…'
+filter_label_with_count_dialog: '{$label} ({$count :integer})…'
+# Accessible name of the search box in the dialog listing the values of a filter
+search_values: Caută valori
+# Filter menu item that turns every filter off
+clear_filters: Șterge filtrele
 
 # Group menu: button labels and options
 group: Grupează
@@ -1214,6 +1349,10 @@ search_results: Rezultatele căutării
 search_in: Caută în
 # Dropdown option to search every collection
 all_contents: Tot conținutul
+# Heading of the search results outside the collection the search has started from
+other_collections: Alte colecții
+# Heading of the search results outside the asset folder the search has started from
+other_folders: Alte foldere
 # Buttons shown when nothing matches in the collection or folder being searched
 search_all_contents: Caută în tot conținutul
 search_all_assets: Caută în toate resursele
@@ -1414,6 +1553,15 @@ copy_options: Opțiuni de copiere
 edit_asset: Editează resursa
 # {$name} is the selected asset name
 edit_x: Editează {$name}
+# {$name} is the description of a stock video, which can be played in the Select Video dialog
+play_x: Redă {$name}
+stop_x: Oprește {$name}
+
+# Shown when the Asset Library’s dialogs, e.g. to select or upload assets, can’t be loaded
+asset_tools_load_failed: Nu s-au putut încărca instrumentele pentru resurse. Încearcă din nou.
+
+# Shown when the image editor or a panel to create an image can’t be loaded
+image_tools_load_failed: Nu s-au putut încărca instrumentele pentru imagini. Încearcă din nou.
 
 # Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
 # the Select Image dialog. The dialog title is the “edit_x” string above
@@ -1529,8 +1677,10 @@ replace_x: Înlocuiește {$name}
 # File/Image field: labels of the Replace and Remove buttons
 replace_file: Înlocuiește fișierul
 replace_image: Înlocuiește imaginea
+replace_video: Înlocuiește videoclipul
 remove_file: Elimină fișierul
 remove_image: Elimină imaginea
+remove_video: Elimină videoclipul
 
 # File selection prompts: drop zones and file pickers
 # Browse prompt shown when drag-and-drop is unavailable on desktop and pointer devices
@@ -1735,7 +1885,7 @@ bulk_edit_table: Editor în bloc
 bulk_edit_cell: '{$field} din {$entry}'
 
 # Bulk edit status: number of changed fields
-bulk_edit_count: |-
+bulk_edit_count: |
   .input {$count :integer}
   .match $count
     0   {{ Nicio modificare }}
@@ -1871,6 +2021,47 @@ no_entries_created: Această colecție nu conține încă nicio intrare.
 create_new_entry: Creează o intrare nouă
 # “Entry” option label in the create button menu
 entry: Intrare
+# Option in the create button menu to start an entry without a template
+blank_entry: Intrare goală
+
+# Entry templates: menu item in the editor’s overflow menu to save the open entry as a template
+save_as_template: Salvează ca șablon…
+# Title of the dialog saving an entry as a template
+save_entry_as_template: Salvare ca șablon
+# Accessible name of the text field for the name of a template
+template_name: Numele șablonului
+# Description above the text field for the name of a template
+enter_template_name: Introdu un nume pentru șablon.
+# Note shown when a template with the entered name exists
+template_replace_note: Există deja un șablon cu acest nume. Va fi înlocuit.
+# Note shown when some files or related entries of the entry can’t be part of the template
+template_assets_note: Fișierele care nu au fost salvate sau care aparțin numai acestei intrări și referințele către intrări nesalvate nu vor fi incluse.
+# Toast shown after an entry has been saved as a template
+template_saved: Șablon salvat.
+# Error shown when a template couldn’t be saved
+saving_template_failed: Nu s-a putut salva șablonul. Încearcă din nou.
+# Option in the create button menu to rename or delete templates
+manage_templates: Gestionează șabloanele…
+# Title of the dialog listing templates, and the accessible name of the list
+manage_templates_title: Gestionare șabloane
+# Text shown in the dialog listing templates when there are none
+no_templates: Nu există șabloane.
+# Validation errors for the name of a template
+template_name_error:
+  empty: Introdu un nume.
+  duplicate: Un alt șablon are deja acest nume.
+# Error shown when a template couldn’t be renamed
+renaming_template_failed: Nu s-a putut redenumi șablonul. Încearcă din nou.
+# Title of the dialog confirming the deletion of a template
+delete_template: Șterge șablonul
+# Accessible name of the button deleting a template; {$name} is the template name
+delete_template_x: Șterge {$name}
+# {$name} is the template name
+confirm_deleting_template: Sigur vrei să ștergi șablonul „{$name}”?
+# Added to `confirm_deleting_template` for the collection’s default template
+confirm_deleting_default_template: Este șablonul implicit, așa că intrările noi vor începe goale.
+# Error shown when a template couldn’t be deleted
+deleting_template_failed: Nu s-a putut șterge șablonul. Încearcă din nou.
 
 # Special entry types
 # Fallback label for collection index files when no custom label is configured
@@ -1935,6 +2126,49 @@ assets_saved_and_published: |
     one {{ Resursă salvată și publicată. }}
     few {{ {$count} resurse salvate și publicate. }}
     *   {{ {$count} de resurse salvate și publicate. }}
+assets_submitted_for_review: |
+  .input {$count :integer}
+  .match $count
+    one {{ Resursă trimisă spre revizuire. }}
+    few {{ {$count} resurse trimise spre revizuire. }}
+    *   {{ {$count} de resurse trimise spre revizuire. }}
+assets_replacement_needs_direct_changes: Această înlocuire modifică și intrări, care nu pot fi încă revizuite din biblioteca de resurse. Setează `direct_asset_changes` pentru a înlocui resursa.
+assets_replacement_spans_reviews: Fișierele nu pot fi înlocuite împreună, deoarece așteaptă revizuirea în cereri pull diferite. Publică-le sau renunță mai întâi la ele.
+asset_awaiting_review: În așteptarea revizuirii
+asset_awaiting_review_note: Acest fișier este salvat pentru revizuire și nu apare pe site până nu este publicat.
+assets_publish_failed: Nu s-a putut publica fișierul. Încearcă din nou.
+assets_discard_failed: Nu s-a putut renunța la fișier. Încearcă din nou.
+assets_publish_refused_changed: Fișierele au fost modificate după ce le-ai deschis. Reîncarcă pagina pentru a revizui ultima versiune înainte de publicare.
+assets_publish_refused_other: Aceste fișiere nu pot fi publicate aici, deoarece vin împreună cu alte modificări pe care CMS-ul nu le poate afișa. Cere unui dezvoltator să le revizuiască.
+asset_request_title: |
+  .input {$count :integer}
+  .match $count
+    one {{ Fișier modificat }}
+    few {{ {$count} fișiere modificate }}
+    *   {{ {$count} de fișiere modificate }}
+asset_discard_confirm_title: Renunță la modificări
+asset_discard_confirm_uploads: Fișierele încărcate vor fi șterse. Acțiunea nu poate fi anulată.
+asset_discard_confirm_other: La modificările în așteptare se va renunța. Fișierele rămân așa cum sunt.
+asset_publish_confirm_title: Publică modificările
+asset_publish_confirm_upload: Fișierele încărcate vor fi publicate pe site.
+asset_publish_confirm_delete: Fișierele șterse vor fi eliminate de pe site.
+asset_publish_confirm_metadata: Modificările metadatelor vor fi publicate.
+assets_pending_change: Fișierul are modificări care așteaptă revizuirea. Publică-le sau renunță mai întâi la ele.
+asset_request_not_allowed: Această operațiune nu poate fi efectuată acum asupra cererii pull. Este posibil ca etapa sa sau permisiunile tale să se fi schimbat.
+asset_request_move_next: Mută în {$stage}
+asset_request_working: Se actualizează fișierele…
+asset_request_published: Fișierele au fost publicate.
+asset_request_discarded: S-a renunțat la fișiere.
+asset_awaiting_stage_note: Mută în {$stage} pe pagina Flux Editorial înainte de publicare.
+asset_awaiting_review_delete_note: Ștergerea acestui fișier este salvată pentru revizuire. Fișierul rămâne pe site până la publicarea ștergerii.
+asset_awaiting_review_metadata_note: Modificările metadatelor acestui fișier sunt salvate pentru revizuire și nu apar pe site până nu sunt publicate.
+asset_request_file_deleted: '{$path} (șters)'
+asset_request_file_metadata: Metadatele fișierului {$path}
+asset_request_metadata_unavailable: Conținutul nu este disponibil. Revizuiește cererea pull pe serviciul Git.
+# Warning in the dialog confirming that files are published, listing the ones that may be unsafe
+publish_active_files: 'Aceste fișiere nu sunt conținut media sau documente obișnuite și pot rula scripturi pe site sau pot schimba modul în care este construit. Publică-le numai dacă ai încredere în ele:'
+assets_deletion_needs_direct_changes: Ștergerea acestei resurse modifică și intrări, care nu pot fi încă revizuite din biblioteca de resurse. Setează `direct_asset_changes` pentru a șterge resursa.
+assets_deletion_now_used: Unele intrări folosesc acum fișierele care urmează să fie șterse, așa că ștergerea nu poate fi publicată. Actualizează intrările sau renunță la ștergere.
 asset_urls_copied: |
   .input {$count :integer}
   .match $count
@@ -2068,6 +2302,34 @@ editor_options: Opțiuni editor
 # Preview controls
 show_second_pane: Afișează panoul secundar
 show_preview: Afișează previzualizarea
+preview_file: Previzualizează {$name}
+# Responsive design mode of the preview pane, which shows the preview at the size of a device.
+# Label of the button that turns the mode on and off
+responsive_design_mode: Mod de design responsiv
+# Accessible label of the bar of controls above the preview
+preview_size_controls: Comenzi pentru dimensiunea previzualizării
+# Accessible label of the menu of viewport sizes
+preview_size: Dimensiunea previzualizării
+# Names of the built-in viewport sizes
+preview_size_mobile: Mobil
+preview_size_tablet: Tabletă
+preview_size_desktop: Desktop
+# Choice shown in the size menu when the size isn’t one of those listed
+preview_size_custom: Personalizată
+# Accessible labels of the number inputs for the viewport size in pixels
+preview_width: Lățimea ferestrei de vizualizare
+preview_height: Înălțimea ferestrei de vizualizare
+# Placeholder of the height input when the preview fills the pane’s height
+preview_height_auto: Auto
+# Button that swaps the width and height of the viewport
+rotate_preview: Rotește
+# Accessible label of the zoom menu
+preview_zoom: Zoom
+# Zoom option that scales the preview down to fit the pane
+preview_zoom_fit: Potrivește
+# Accessible labels of the handles dragged to resize the preview
+resize_preview_width: Redimensionează lățimea previzualizării
+resize_preview_height: Redimensionează înălțimea previzualizării
 
 # Editor settings
 sync_scrolling: Sincronizează derularea
@@ -2082,6 +2344,9 @@ locale_content_error_short: (eroare)
 field_groups: Grupuri de câmpuri
 # Short status indicator appended to field group names
 field_group_error_short: (eroare)
+
+# Accessible name of the tabs for the files an entry is made of, shown in the editor
+entry_files: Fișierele intrării
 
 # Pane labels
 edit: Editare
@@ -2101,10 +2366,22 @@ preview_content: Previzualizează conținutul
 # Preview iframe labels
 content_preview: Previzualizare conținut
 
+# Live preview in the preview pane
+live_preview:
+  connecting: Se conectează la previzualizarea live…
+  unavailable: Previzualizarea live nu este disponibilă, așa că se afișează previzualizarea integrată.
+  unavailable_same_origin: Previzualizarea live nu este disponibilă, așa că se afișează previzualizarea integrată. O pagină de pe aceeași origine cu CMS-ul nu are spațiu de stocare, iar scripturile și fonturile sale trebuie servite cu antete CORS. Vezi consola browserului.
+  unavailable_redirected: Pagina de previzualizare a fost redirecționată la originea CMS-ului, așa că se afișează previzualizarea integrată. Verifică opțiunea `site_url`.
+  out_of_date: Previzualizarea nu mai este actuală.
+  invalid_entry: Intrarea are valori nevalide, așa că pagina nu poate fi redată.
+  not_found: Site-ul nu are o pagină pentru această intrare.
+  render_failed: Pagina nu a putut fi redată.
+  no_url: Adresa paginii nu poate fi încă determinată. Completează câmpurile pe care le folosește.
+
 # Locale content options
 # {$locale} is the localized language name for the content options menu, e.g., English
 show_content_options_x_locale: Afișează opțiunile conținutului în {$locale}
-content_options_x_locale: 'Opțiuni pentru conținutul în {$locale}'
+content_options_x_locale: Opțiuni pentru conținutul în {$locale}
 show_content_options: Afișează opțiunile conținutului
 content_options: Opțiuni conținut
 
@@ -2120,12 +2397,12 @@ field_options: Opțiuni câmp
 # {$name} is the unsupported field widget or type name
 unsupported_field_type_x: 'Tip de câmp neacceptat: {$name}'
 
-# Warnings below a rich text field holding MDX, whose syntax would make the site build fail
+# Warnings below a rich text field holding MDX or another syntax, which would make the site build fail
 # {$line} is the line number, and {$tag} is a tag like `<Callout>`
 mdx_issue:
-  unclosed_tag: 'Eticheta {$tag} de pe linia {$line} nu este închisă. Aceasta poate face ca site-ul să nu se compileze.'
-  unopened_tag: 'Eticheta {$tag} de pe linia {$line} nu are etichetă de deschidere. Aceasta poate face ca site-ul să nu se compileze.'
-  split_tag: 'Eticheta {$tag} de pe linia {$line} și eticheta ei de închidere nu se află în același paragraf, element de listă sau citat. Pune fiecare într-o linie separată, în același loc. Aceasta poate face ca site-ul să nu se compileze.'
+  unclosed_tag: Eticheta {$tag} de pe linia {$line} nu este închisă. Aceasta poate face ca site-ul să nu se compileze.
+  unopened_tag: Eticheta {$tag} de pe linia {$line} nu are etichetă de deschidere. Aceasta poate face ca site-ul să nu se compileze.
+  split_tag: Eticheta {$tag} de pe linia {$line} și eticheta ei de închidere nu se află în același paragraf, element de listă sau citat. Pune fiecare într-o linie separată, în același loc. Aceasta poate face ca site-ul să nu se compileze.
   unreadable: Sintaxa MDX de pe linia {$line} nu poate fi citită. Aceasta poate face ca site-ul să nu se compileze.
 
 # Locale management actions
@@ -2164,12 +2441,43 @@ deploy_preview:
   # control is disabled meanwhile, because the live site holds the published version, or nothing at
   # all when the entry is new
   awaiting: Se verifică previzualizarea
+  # Button label while the provider is building a preview of the changes in a change set. The
+  # button is disabled meanwhile
+  building_label: Se creează previzualizarea…
+  # Shown below the button to check again, when the provider reports no preview of the changes in a
+  # change set
+  not_found: Încă nu s-a găsit nicio previzualizare pentru aceste modificări.
   # Short forms of the states above, used on the compact badge shown on an Editorial Workflow card,
   # where the full sentences don’t fit. A lookup in flight gets no badge, because it’s over in
   # moments
   short:
     building: Se creează…
     failed: Crearea a eșuat
+
+# Indicator in the global toolbar that tells editors whether the change they saved is live on the
+# site. The state comes from the CI/CD provider connected to the Git backend. Keep the wording free
+# of CI jargon, as editors are often non-technical.
+site_status:
+  # Name of the popup opened from the indicator, read by screen readers
+  label: Starea site-ului
+  # Button label in the toolbar while the site is being updated with the saved change
+  building: Se actualizează…
+  # Button label once the saved change is live, shown for a few seconds
+  updated: Site actualizat
+  # Button label when the site couldn’t be updated with the saved change
+  failed: Actualizarea a eșuat
+  # Explanation in the popup while the site is being updated. The changes may be someone else’s, as
+  # the indicator also appears when a build is already running at sign-in
+  building_description: Site-ul se actualizează cu cele mai recente modificări. Poate dura câteva minute.
+  # Explanation in the popup once the change is live
+  updated_description: Cele mai recente modificări sunt acum vizibile pe site.
+  # Explanation in the popup when the site couldn’t be updated. The failure may lie in the site’s own
+  # code rather than the change, so the editor is told not to assume it’s theirs, and who to ask
+  failed_description: Cele mai recente modificări sunt salvate, dar nu sunt încă vizibile deoarece site-ul nu a putut fi actualizat. Problema nu este neapărat cauzată de modificările tale. Dacă persistă, contactează administratorul site-ului.
+  # Button in the popup to ask the CI/CD provider again after a failure
+  check_again: Verifică din nou
+  # Button in the popup to hide the indicator after a failure
+  dismiss: Închide
 
 # Content copying from other locales
 copy_from: Copiază din…
@@ -2197,6 +2505,11 @@ revert_changes: Anulează modificările
 revert_all_changes: Anulează toate modificările
 restore_default: Restaurează valoarea implicită
 clear_all: Golește tot
+unset: Anulează setarea
+set_value: Setează valoarea
+not_set: Nesetat
+# Button showing a menu of the optional fields that can be added to an entry, object or list item
+add_field: Adaugă câmp
 confirm_reverting_changes: Sigur vrei să anulezi toate modificările făcute acestei intrări?
 # {$locale} is a locale name, e.g. French
 confirm_reverting_changes_x_locale: Sigur vrei să anulezi toate modificările făcute conținutului în {$locale}?
@@ -2368,6 +2681,10 @@ entry_sidebar:
     generated_on_save: Identificatorul este generat din conținutul intrării când aceasta este salvată. Orice dată și oră inclusă vor corespunde momentului salvării.
     unavailable: Această intrare nu are identificator.
 
+  # Review panel: shows the reviews and comments on an unpublished entry
+  review:
+    title: Revizuire
+
   # History panel: shows entry commit history
   history:
     title: Istoric
@@ -2389,6 +2706,10 @@ entry_sidebar:
     # Summary of the unsaved changes, shown as the newest revision
     unsaved: Modificări nesalvate
     unsaved_description: Modificările tale care nu au fost încă salvate
+    # Summary of the saved draft of an entry that hasn’t been published, shown as the newest revision
+    unpublished_changes: Modificări nepublicate
+    # Label of a revision saved to a draft that hasn’t been published yet
+    unpublished: Nepublicată
     restore: Restabilește această revizuire
     restore_from: Restabilește revizuirea „De la”
     show_unchanged: Afișează câmpurile neschimbate
@@ -2497,7 +2818,7 @@ entry_sidebar:
 save_progress:
   preparing: 'Se pregătesc fișierele: {$done} din {$total}'
   committing: 'Se salvează în {$service}: {$done} din aproximativ {$total} commit-uri'
-  retrying: 'Serverul este ocupat. Se așteaptă o nouă încercare…'
+  retrying: Serverul este ocupat. Se așteaptă o nouă încercare…
 
 # Entry save error dialog
 saving_entry:
@@ -2603,6 +2924,9 @@ dimensions: Dimensiuni
 duration: Durată
 # Short heading for a list of entries using the selected asset
 used_in: Utilizată în
+# An entry template using the selected asset, shown in the “Used in” list. {$collection} is the
+# collection name and {$template} is the template name
+used_in_entry_template: '{$collection} › {$template} (șablon)'
 created_date: Data creării
 location: Locație
 
@@ -2787,11 +3111,13 @@ assets_dialog:
   title:
     file: Selectează fișierul
     image: Selectează imaginea
+    video: Selectează videoclipul
     folder: Selectează folderul
 
   # Search input labels
   search_for_file: Caută fișiere
   search_for_image: Caută imagini
+  search_for_video: Caută videoclipuri
 
   # Locations panel aria-label
   locations: Locații
@@ -2825,15 +3151,52 @@ assets_dialog:
     invalid_key: Cheia ta API nu este validă sau a expirat. Verifică din nou și încearcă.
     search_fetch_failed: A apărut o eroare la căutarea resurselor. Încearcă din nou mai târziu.
     image_fetch_failed: A apărut o eroare la descărcarea resursei selectate. Încearcă din nou mai târziu.
+    video_fetch_failed: A apărut o eroare la descărcarea videoclipului selectat. Încearcă din nou mai târziu.
+    video_too_large: Nicio versiune a acestui videoclip nu se încadrează în limita de dimensiune a fișierului, de {$size}.
+    video_play_failed: Videoclipul nu a putut fi redat. Îl poți selecta totuși.
+
+  # YouTube panel of a Video field. Don’t localize “YouTube”
+  youtube:
+    enter_link: 'Lipește un link sau un ID de videoclip YouTube:'
+    # Status of the pasted value
+    checking: Se verifică videoclipul…
+    invalid: Acesta nu este un link sau un ID de videoclip YouTube.
+    ready: Videoclipul este selectat.
+    unverified: Videoclipul nu a putut fi verificat, probabil din cauza unei probleme de rețea. Îl poți insera totuși.
+    unavailable: Acest videoclip nu există, este privat sau nu poate fi încorporat.
+    # YouTube search, with the user’s own YouTube Data API key
+    search_heading: Caută pe YouTube
+    search_query: Termeni de căutare
+    search: Caută
+    no_api_key: Introdu cheia ta API YouTube Data pentru a căuta videoclipuri.
+    get_api_key: Obține o cheie API
+    results: Rezultate de pe YouTube
+    no_results: Nu s-au găsit videoclipuri.
+    load_more: Încarcă mai multe
+    terms: Termenii și condițiile YouTube
+    privacy: Politica de confidențialitate Google
+    error_invalid_key: YouTube a respins cheia API. Verifică dacă este corectă și dacă restricțiile sale permit acest site.
+    error_quota: Cota zilnică de căutări a cheii API a fost epuizată. Încearcă din nou mâine sau lipește în schimb un link.
+    error_not_enabled: API-ul YouTube Data nu este activat pentru proiectul cheii API.
+    error_network: Nu s-a putut conecta la YouTube. Verifică conexiunea și încearcă din nou.
+    error_failed: Căutarea a eșuat. Încearcă din nou mai târziu.
 
   # Stock photo panels
   available_images: Imagini disponibile
+  available_videos: Videoclipuri disponibile
   available_files: Fișiere disponibile
+
+  # Stock videos
+  downloading_video: Se descarcă videoclipul…
+  video: Video
+  # {$duration} is the length of a video, like 0:24
+  video_duration: Video, {$duration}
 
   # URL entry option
   enter_url: Introdu adresa URL
   enter_file_url: 'Introdu adresa URL a fișierului:'
   enter_image_url: 'Introdu adresa URL a imaginii:'
+  enter_video_url: 'Introdu adresa URL a videoclipului:'
   # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
   retrieve_url: Preia URL-ul
   retrieving_url: Se preia URL-ul…
@@ -2841,6 +3204,7 @@ assets_dialog:
     network: Fișierul nu a putut fi preluat, probabil deoarece serverul său nu permite această operațiune. Poți totuși să inserezi adresa URL nemodificată sau să descarci fișierul și să-l încarci.
     http: Serverul a returnat o eroare. Verifică adresa URL și încearcă din nou sau inserează adresa nemodificată.
     image_type: Adresa URL nu indică o imagine.
+    video_type: Adresa URL nu indică un videoclip.
     file_type: Adresa URL indică o pagină web, nu un fișier.
     size: Fișierul depășește limita de dimensiune.
     timeout: Serverul a răspuns prea lent. Încearcă din nou mai târziu sau inserează adresa URL nemodificată.
@@ -2860,6 +3224,7 @@ assets_dialog:
   # Photo credit dialog (stock photos)
   photo_credit:
     title: Creditează fotografia
+    video_title: Creditează videoclipul
     description: 'Dacă este posibil, folosește următoarea mențiune:'
     # {$field} is the label of the Markdown field the credit is added to
     insert_to_field: Inserează în {$field}
@@ -2913,6 +3278,11 @@ editor_components:
   # Divider marking where the excerpt of an entry ends, written as `<!--more-->`
   more: Etichetă „Mai mult”
 
+# DateTime field: labels of the properties saved with the `fields` option
+date_time_properties:
+  datetime: Data și ora
+  timezone: Fus orar
+
 # Image field: labels of the properties saved along with the image
 image_properties:
   src: Sursă
@@ -2923,6 +3293,8 @@ image_properties:
   credit: Credit
   width: Lățime
   height: Înălțime
+  # Length of a video in whole seconds
+  duration: Durată (secunde)
   # Focal point of an image: the part kept in view when the image is cropped
   focus: Punct focal
   # When the photo was taken
@@ -3057,12 +3429,13 @@ config:
 
   # Error location prefixes
   error_locator:
-    # {$collection}, {$file}, {$component}, and {$field} are the offending config item names
-    collection: 'colecția {$collection}'
-    file: 'fișierul {$file}'
-    component: 'componenta {$component}'
+    # {$collection}, {$file}, {$folder}, {$component}, and {$field} are the offending config item names
+    collection: colecția {$collection}
+    file: fișierul {$file}
+    folder: folderul {$folder}
+    component: componenta {$component}
     # Don’t localize `{$field}`
-    field: 'câmpul `{$field}`'
+    field: câmpul `{$field}`
 
   # Configuration error messages
   error:
@@ -3128,6 +3501,8 @@ config:
     invalid_sanitize_replacement: Opțiunea `sanitize_replacement` este setată la `{$replacement}`, dar conține un caracter care nu poate fi folosit într-un slug, deci nu poate fi folosit pentru înlocuire.
     # {$option} is the option name (`site_url` or `display_url`) and {$url} is the configured value
     invalid_url_option: Opțiunea `{$option}` este setată la `{$url}`, dar trebuie să fie o adresă URL absolută care începe cu `https://` sau `http://`.
+    # Don’t localize `per_page` and `pagination`
+    invalid_pagination_per_page: Opțiunea `per_page` din `pagination` trebuie să fie un număr întreg pozitiv, precum `50`.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: Opțiunea `stages` a `publish_mode` trebuie să înceapă cu `draft` și să listeze etapele în ordinea `draft`, `pending_review`, `pending_publish`, fără repetări.
     # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
@@ -3188,8 +3563,14 @@ config:
     option_field_not_found: Opțiunea `{$option}` se referă la `{$name}`, însă nu este definit un astfel de câmp.
     # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
     fieldset_not_found: Setul de câmpuri „{$name}” este inclus, dar nu este definit în opțiunea `fieldsets`.
-    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
-    circular_fieldset: 'Un set de câmpuri nu se poate include pe sine, direct sau prin alt set: {$path}.'
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`; Don’t localize `max_depth`
+    circular_fieldset: 'Un set de câmpuri se include pe sine: {$path}. Pentru a-l repeta până la o anumită adâncime, adaugă opțiunea `max_depth` la includerea care închide bucla.'
+    # {$name} is the fieldset name and {$path} is the names of the fieldsets including each other, e.g. `card → card`
+    fieldset_in_own_list: 'Setul de câmpuri „{$name}” se include pe sine în aceeași listă de câmpuri: {$path}. Poate fi repetat numai într-un câmp List sau Object.'
+    # {$name} is the fieldset name, and {$min} and {$max} are numbers; Don’t localize `max_depth`
+    invalid_fieldset_max_depth: Opțiunea `max_depth` a includerii „{$name}” trebuie să fie un număr întreg între {$min} și {$max}.
+    # {$name} is the fieldset name and {$max} is a formatted number; Don’t localize `max_depth`
+    fieldset_too_large: Configurația are mai mult de {$max} câmpuri după repetarea setului de câmpuri „{$name}”. Micșorează opțiunea `max_depth` sau include setul de câmpuri în mai puține locuri.
     # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
     fieldset_invalid_type: Setul de câmpuri „{$fieldset}” nu poate fi inclus în opțiunea `types`, deoarece câmpul său `{$name}` nu este un câmp Object cu opțiunea `fields`.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
@@ -3200,6 +3581,8 @@ config:
     invalid_regex: Opțiunea `{$option}` conține expresia regulată nevalidă `{$pattern}`, care este ignorată.
     # {$name} is the group name from the configuration; Don’t localize `reorder`, `group` and `view_groups`
     invalid_reorder_group: Opțiunea `reorder` se referă la un grup de vizualizare numit `{$name}`, însă nu este definit un astfel de grup în opțiunea `view_groups`.
+    # {$path} is the folder path from the configuration; Don’t localize `nested.folders`
+    duplicate_nested_folder_path: Opțiunea `nested.folders` listează folderul `{$path}` de mai multe ori.
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit` and `fields`
     invalid_bulk_edit_field: Lista `fields` a opțiunii `bulk_edit` se referă la un câmp numit `{$name}`, dar în colecție nu este definit un astfel de câmp de nivel superior.
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit`, `fields` and `multiple`
@@ -3214,6 +3597,8 @@ config:
     invalid_view_group_field: Opțiunea `view_groups` se referă la câmpul `{$name}`, însă acesta nu este definit în colecție.
     # {$name} is the field name from the configuration; Don’t localize `view_filters`
     invalid_view_filter_field: Opțiunea `view_filters` se referă la câmpul `{$name}`, însă acesta nu este definit în colecție.
+    # {$name} is the field name from the configuration; Don’t localize `view_filters`, `pattern`, `Boolean`, `Relation`, `Select`, `String` and `List`
+    unsupported_view_filter_field: Opțiunea `view_filters` nu poate oferi valorile câmpului `{$name}` pentru filtrare. Fără o opțiune `pattern` sau de comparare, este acceptat numai un câmp Boolean, Relation, Select, String sau List fără subcâmpuri.
     # {$count} is the 1-based view group index in the configuration array; Don’t localize `name`
     missing_view_group_name: Grupul de vizualizare {$count} trebuie să aibă opțiunea `name` definită ca șir de caractere nevid.
     # {$name} is the invalid or duplicate view group name
@@ -3221,6 +3606,8 @@ config:
     duplicate_view_group_name: Numele grupurilor de vizualizare trebuie să fie unice, însă `{$name}` este folosit mai multe ori.
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: Filtrul de vizualizare {$count} trebuie să aibă opțiunea `name` definită ca șir de caractere nevid.
+    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `label` and `pattern`
+    missing_view_filter_label: Filtrul de vizualizare {$count} trebuie să aibă opțiunea `label` când are opțiunea `pattern` sau o opțiune de comparare.
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: Numele filtrului de vizualizare `{$name}` nu este valid. Nu trebuie să conțină caractere speciale.
     duplicate_view_filter_name: Numele filtrelor de vizualizare trebuie să fie unice, însă `{$name}` este folosit mai multe ori.
@@ -3228,11 +3615,18 @@ config:
     invalid_view_group_default: Opțiunea `default` a `view_groups` este setată la `{$name}`, dar niciun grup de vizualizare nu are acest nume.
     # {$name} is the default view filter name from the configuration; Don’t localize `default` and `view_filters`
     invalid_view_filter_default: Opțiunea `default` a `view_filters` este setată la `{$name}`, dar niciun filtru de vizualizare nu are acest nume.
+    # {$name} is the default view filter name from the configuration; Don’t localize `default`, `view_filters` and `pattern`
+    unsupported_view_filter_default: Opțiunea `default` a `view_filters` este setată la `{$name}`, dar un filtru de vizualizare fără opțiunea `pattern` sau o opțiune de comparare nu are o valoare de aplicat implicit.
     # {$count} is the 1-based collection index in the configuration array; Don’t localize `name`
     missing_collection_name: Colecția {$count} trebuie să aibă opțiunea `name` definită ca șir de caractere nevid.
     # {$name} is the invalid or duplicate collection name
     invalid_collection_name: Numele colecției `{$name}` nu este valid. Nu trebuie să conțină caractere speciale.
     duplicate_collection_name: Numele colecțiilor trebuie să fie unice, însă `{$name}` este folosit mai multe ori.
+    # {$count} is the 1-based collection group index; Don’t localize `name`
+    missing_collection_group_name: Grupul de colecții {$count} trebuie să aibă opțiunea `name` definită ca șir de caractere nevid.
+    # {$name} is the invalid or duplicate collection group name
+    invalid_collection_group_name: Numele grupului de colecții `{$name}` nu este valid. Nu trebuie să conțină caractere speciale.
+    duplicate_collection_group_name: Numele grupurilor de colecții trebuie să fie unice, însă `{$name}` este folosit mai multe ori.
     # {$count} is the 1-based file index inside a file collection; Don’t localize `name`
     missing_collection_file_name: Fișierul de colecție {$count} trebuie să aibă opțiunea `name` definită ca șir de caractere nevid.
     # {$name} is the invalid or duplicate collection file name
@@ -3242,6 +3636,30 @@ config:
     collection_no_fields: Colecția trebuie să aibă opțiunea `fields` sau `field_groups` definită cu cel puțin un câmp.
     # Don’t localize `fields` and `field_groups`
     collection_file_no_fields: Fișierul de colecție trebuie să aibă opțiunea `fields` sau `field_groups` definită cu cel puțin un câmp.
+    # {$count} is the 1-based companion file index; Don’t localize `name`
+    missing_companion_file_name: Fișierul însoțitor {$count} trebuie să aibă opțiunea `name` definită ca șir de caractere nevid.
+    # {$name} is the invalid or duplicate companion file name
+    invalid_companion_file_name: Numele fișierului însoțitor `{$name}` nu este valid. Nu trebuie să conțină caractere speciale.
+    duplicate_companion_file_name: Numele fișierelor însoțitoare trebuie să fie unice, însă `{$name}` este folosit mai multe ori.
+    # Don’t localize `fields` and `field_groups`
+    companion_file_no_fields: Fișierul însoțitor trebuie să aibă opțiunea `fields` sau `field_groups` definită cu cel puțin un câmp.
+    # Don’t localize `path`
+    companion_file_no_path: Fișierul însoțitor trebuie să aibă opțiunea `path` definită.
+    # {$path} is the option value; Don’t localize `path`
+    invalid_companion_file_path: Opțiunea `path` `{$path}` a fișierului însoțitor nu este validă. Trebuie să fie o cale relativă la folderul colecției, fără extensie de fișier.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`. The curly brackets
+    # are escaped with backslashes for MessageFormat 2
+    invalid_companion_path_tag: Opțiunea `path` `{$path}` nu este validă. Eticheta `\{\{slug\}\}` este singura etichetă de șablon acceptată cu opțiunea `companion_files`.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`
+    companion_path_slug_required: Opțiunea `path` `{$path}` nu este validă. Trebuie să conțină eticheta `\{\{slug\}\}` când se folosește opțiunea `companion_files`.
+    # {$path} is the option value
+    duplicate_companion_path: Calea `{$path}` este aceeași cu cea a altui fișier al intrării.
+    # Don’t localize `i18n`, `locale` and `folder`
+    companion_file_i18n_required: Fișierul însoțitor trebuie să aibă opțiunea `i18n` definită dacă substituentul `locale` este folosit în calea `folder`.
+    # Don’t localize `companion_files`
+    unsupported_companion_files: Opțiunea `companion_files` este acceptată numai într-o colecție de intrări.
+    # {$prop} is the option name; Don’t localize `companion_files`
+    companion_files_unsupported_option: Opțiunea `companion_files` nu poate fi folosită împreună cu opțiunea `{$prop}`.
     # Don’t localize `fields` and `field_groups`
     field_groups_with_fields: Opțiunile `fields` și `field_groups` nu pot fi folosite împreună. Opțiunea `field_groups` este ignorată.
     # {$count} is the 1-based field group index; Don’t localize `name`
@@ -3274,7 +3692,9 @@ config:
     duplicate_variable_type: Numele tipurilor variabile trebuie să fie unice, însă `{$name}` este folosit mai multe ori.
     date_field_type: 'Tipul de câmp învechit Date nu este acceptat în Sveltia CMS. Folosește în schimb tipul de câmp DateTime cu opțiunea `type: date`.'
     # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
-    hidden_field_locale_without_i18n: 'Opțiunea `default` a unui câmp Hidden folosește substituentul `\{\{locale\}\}`, dar i18n nu este activat pentru colecție, astfel încât conținutul nu are nicio limbă cu care să fie completat.'
+    hidden_field_locale_without_i18n: Opțiunea `default` a unui câmp Hidden folosește substituentul `\{\{locale\}\}`, dar i18n nu este activat pentru colecție, astfel încât conținutul nu are nicio limbă cu care să fie completat.
+    # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
+    compute_field_locale_without_i18n: Opțiunea `value` a unui câmp Compute folosește substituentul `\{\{locale\}\}`, dar i18n nu este activat pentru colecție, astfel încât conținutul nu are nicio limbă cu care să fie completat.
     # {$timeZone} is the invalid IANA timezone identifier from the configuration
     invalid_timezone: 'Fus orar nevalid: {$timeZone}. Trebuie să fie un identificator IANA valid, precum `America/New_York` sau `Asia/Tokyo`.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
@@ -3282,19 +3702,41 @@ config:
     # Options removed in Sveltia CMS 5.0. Don’t localize the option names, their values or the template tags
     removed_automatic_deployments: 'Opțiunea backend `automatic_deployments` a fost eliminată în Sveltia CMS 5.0. Folosește în schimb opțiunea `skip_ci`. `automatic_deployments: false` este echivalent cu `skip_ci: true`, iar `automatic_deployments: true` este echivalent cu `skip_ci: false`.'
     removed_save_all_locales: 'Opțiunea i18n `save_all_locales` a fost eliminată în Sveltia CMS 5.0. Folosește în schimb opțiunea `initial_locales`. `save_all_locales: false` este echivalent cu `initial_locales: all`.'
-    removed_omit_default_locale_from_filename: 'Opțiunea i18n `omit_default_locale_from_filename` a fost eliminată în Sveltia CMS 5.0. Folosește în schimb opțiunea `omit_default_locale_from_file_path`.'
-    removed_multiple_folders_i18n_root: 'Structura i18n `multiple_folders_i18n_root` a fost eliminată în Sveltia CMS 5.0. Folosește în schimb structura `multiple_root_folders`, care are aceeași structură de fișiere.'
-    removed_slug_editor_tag: 'Etichetele de șablon pentru identificator `\{\{fields._slug\}\}` și `\{\{fields._slug | localize\}\}` au fost eliminate în Sveltia CMS 5.0. Folosește în schimb opțiunile `editable` și `i18n` pentru slug. `slug: ''\{\{fields._slug\}\}''` este echivalent cu `slug: \{ editable: true \}`, iar `slug: ''\{\{fields._slug | localize\}\}''` este echivalent cu `slug: \{ editable: true, i18n: true \}`.'
-    removed_slug_length: 'Opțiunea de colecție `slug_length` a fost eliminată în Sveltia CMS 5.0. Folosește în schimb opțiunea `maxlength` din opțiunile globale `slug`.'
+    removed_omit_default_locale_from_filename: Opțiunea i18n `omit_default_locale_from_filename` a fost eliminată în Sveltia CMS 5.0. Folosește în schimb opțiunea `omit_default_locale_from_file_path`.
+    removed_multiple_folders_i18n_root: Structura i18n `multiple_folders_i18n_root` a fost eliminată în Sveltia CMS 5.0. Folosește în schimb structura `multiple_root_folders`, care are aceeași structură de fișiere.
+    removed_slug_editor_tag: "Etichetele de șablon pentru identificator `\\{\\{fields._slug\\}\\}` și `\\{\\{fields._slug | localize\\}\\}` au fost eliminate în Sveltia CMS 5.0. Folosește în schimb opțiunile `editable` și `i18n` pentru slug. `slug: '\\{\\{fields._slug\\}\\}'` este echivalent cu `slug: \\{ editable: true \\}`, iar `slug: '\\{\\{fields._slug | localize\\}\\}'` este echivalent cu `slug: \\{ editable: true, i18n: true \\}`."
+    removed_slug_length: Opțiunea de colecție `slug_length` a fost eliminată în Sveltia CMS 5.0. Folosește în schimb opțiunea `maxlength` din opțiunile globale `slug`.
     removed_yaml_quote: 'Opțiunea de colecție `yaml_quote` a fost eliminată în Sveltia CMS 5.0. Folosește în schimb opțiunea `quote` din opțiunile globale `output.yaml`. `yaml_quote: true` este echivalent cu `quote: double`.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: Opțiunea `allow_multiple` nu este acceptată în Sveltia CMS. Folosește în schimb opțiunea `multiple`, care este implicit `false`.
-    # Don’t localize `field`, `fields`, and `types`
-    invalid_list_field: Câmpul List nu poate avea împreună opțiunile `field`, `fields` și `types`.
+    # Don’t localize `condition`, `all` and `any`
+    condition_list: Opțiunea `condition` nu poate fi o listă. Folosește `all` sau `any` pentru a combina reguli.
+    condition_all_and_any: Opțiunea `condition` nu poate avea atât `all`, cât și `any`.
+    condition_mixed: Opțiunea `condition` nu poate avea `all` sau `any` împreună cu o regulă.
+    condition_nested: Regulile din `all` sau `any` ale opțiunii `condition` nu pot fi imbricate.
+    condition_empty_list: Lista `all` sau `any` a opțiunii `condition` trebuie să aibă cel puțin o regulă.
+    # Don’t localize `condition` and `field`
+    condition_no_field: Fiecare regulă a opțiunii `condition` trebuie să aibă opțiunea `field`.
+    # {$field} is the field name from the configuration; Don’t localize `eq`, `in` and `empty`
+    condition_no_operator: Regula `condition` pentru `{$field}` trebuie să aibă un operator, precum `eq`, `in` sau `empty`.
+    # {$name} is the field name from the configuration
+    condition_unknown_field: Opțiunea `condition` se referă la un câmp numit `{$name}`, însă nu este definit un astfel de câmp.
+    condition_wildcard: Opțiunea `condition` nu poate folosi `*`, ca în `{$name}`.
+    condition_list_path: Opțiunea `condition` nu se poate referi la un câmp din elementele unei liste, precum `{$name}`. Referă-te la un câmp de același nivel sau la întreaga listă.
+    # {$path} is the fields referring to each other, e.g. `columns → display → columns`
+    circular_condition: 'Condiție circulară: {$path}.'
+    # Don’t localize `on_demand`, `output`, `unset_optional_fields` and `true`
+    on_demand_without_unset: Opțiunea `on_demand` necesită ca opțiunea `unset_optional_fields` din opțiunile globale `output` să fie `true`.
+    # Don’t localize `on_demand`, `required` and `false`
+    on_demand_required: Opțiunea `on_demand` nu poate fi folosită pentru un câmp obligatoriu. Setează opțiunea `required` la `false`.
+    # Don’t localize `on_demand`
+    on_demand_unsupported: Opțiunea `on_demand` nu este acceptată pentru acest câmp, deoarece nu poate fi lăsat nesetat.
+    # Don’t localize `field`, `fields`, `field_groups` and `types`
+    invalid_list_field: Câmpul List nu poate avea împreună opțiunile `field`, `fields` (sau `field_groups`) și `types`.
     # {$widget} is the configured widget value of the invalid variable type; Don’t localize `widget` and `object`
     invalid_list_variable_type: Tipul variabil al câmpului List nu este valid. Opțiunea `widget` este setată la `{$widget}`, însă trebuie să fie `object`.
-    # Don’t localize `fields`, and `types`
-    invalid_object_field: Câmpul Object nu poate avea împreună opțiunile `fields` și `types`.
+    # Don’t localize `fields`, `field_groups` and `types`
+    invalid_object_field: Câmpul Object nu poate avea împreună opțiunile `fields` (sau `field_groups`) și `types`.
     # {$min} and {$max} are option names such as `min` and `max` or `minlength` and `maxlength`
     invalid_range_options: Opțiunea `{$min}` nu trebuie să fie mai mare decât opțiunea `{$max}`.
     # {$step} is the configured value; Don’t localize `step`
@@ -3331,6 +3773,8 @@ config:
     list_field_map_key_option_not_string: Opțiunea `map_key_field` a câmpului List se referă la `{$name}`, dar opțiunile subcâmpului trebuie să aibă valori de tip șir de caractere, deoarece fiecare cheie este stocată ca șir.
     # {$name} is the subfield name; Don’t localize `map_key_field` and `required`
     list_field_map_key_not_required: Opțiunea `map_key_field` a câmpului List se referă la `{$name}`, dar subcâmpul nu poate fi opțional, deoarece fiecare element are nevoie de o cheie. Elimină opțiunea `required` a subcâmpului.
+    # {$name} is the subfield name; Don’t localize `map_key_field` and `condition`
+    list_field_map_key_conditional: Opțiunea `map_key_field` a câmpului List se referă la `{$name}`, dar subcâmpul nu poate fi ascuns, deoarece fiecare element are nevoie de o cheie. Elimină opțiunea `condition` a acestuia.
     # {$name} is the subfield name; Don’t localize `map_key_field`, `i18n: false` and `i18n: duplicate`
     list_field_map_key_not_localized: 'Opțiunea `map_key_field` a câmpului List se referă la `{$name}`, dar subcâmpul nu poate avea `i18n: false`, deoarece elementele au nevoie de o cheie în fiecare limbă. Folosește `i18n: duplicate` sau elimină opțiunea.'
     # Don’t localize `i18n`, `duplicate_if_empty`, `multiple` and `true`
@@ -3359,10 +3803,20 @@ config:
     object_field_no_subfields: Opțiunea `fields` sau `types` a câmpului Object trebuie să conțină cel puțin un element.
     # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
     image_unknown_property: Opțiunea `{$option}` are un element numit `{$name}`, care nu este o proprietate a imaginii. Adaugă opțiunea `property` la element pentru a indica proprietatea pe care o conține.
+    # {$option} is `fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    video_unknown_property: Opțiunea `{$option}` are un element numit `{$name}`, care nu este o proprietate video. Adaugă opțiunea `property` la element pentru a indica proprietatea pe care o conține.
     # {$option} is `fields` or `image_fields`; {$name} is the property name
     image_duplicate_property: Opțiunea `{$option}` nu trebuie să conțină proprietatea `{$name}` de mai multe ori.
     # {$option} is `fields` or `image_fields`; Don’t localize `src`
     image_missing_src: Opțiunea `{$option}` trebuie să includă proprietatea `src`.
+    # {$name} is the item’s name from the configuration; Don’t localize `fields` and `property`
+    date_time_unknown_property: Opțiunea `fields` are un element numit `{$name}`, care nu este o proprietate DateTime. Adaugă opțiunea `property` la element pentru a indica proprietatea pe care o conține.
+    # {$name} is the property name; Don’t localize `fields`
+    date_time_duplicate_property: Opțiunea `fields` nu trebuie să conțină proprietatea `{$name}` de mai multe ori.
+    # Don’t localize `fields` and `datetime`
+    date_time_missing_datetime: Opțiunea `fields` trebuie să includă proprietatea `datetime`.
+    # Don’t localize `auto_now` and `fields`
+    date_time_auto_now_unsupported: Opțiunea `auto_now` nu poate fi folosită împreună cu opțiunea `fields`.
     # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
     seo_unknown_property: Opțiunea `fields` are un element numit `{$name}`, care nu este o proprietate SEO. Adaugă opțiunea `property` la element pentru a indica proprietatea pe care o conține sau opțiunea `widget` pentru a-l transforma într-un câmp obișnuit.
     # {$name} is the property name; Don’t localize `fields`
@@ -3371,11 +3825,21 @@ config:
     seo_invalid_length: Opțiunea `length` a proprietății `{$name}` trebuie să fie o listă cu numărul minim și maxim de caractere, de exemplu `[50, 60]`.
     # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
     seo_ai_unsupported_property: Opțiunea `use_ai` nu este disponibilă pentru proprietatea `{$name}`. Folosește-o cu `title` sau `description`.
+    relation_field_no_collection: Pentru o relație trebuie definită opțiunea `collection` sau `collections`.
+    # Don’t localize `collection` and `collections`
+    relation_field_collection_and_collections: Opțiunile `collection` și `collections` nu pot fi folosite împreună.
+    # Don’t localize `file` and `collections`
+    relation_field_file_with_collections: Opțiunea `file` nu poate fi folosită cu opțiunea `collections`. Definește-o în schimb într-un element din `collections`.
+    # {$first} and {$second} are collection names, followed by a file name after a slash if any; Don’t localize `value_field` and `collection`
+    relation_field_value_collision: Colecțiile `{$first}` și `{$second}` au același șablon `value_field`, astfel încât o intrare dintr-una poate fi confundată cu o intrare din cealaltă. Adaugă la șablon eticheta `\{\{collection\}\}` sau un prefix distinct.
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: Colecția referită `{$collection}` nu este validă sau nu este definită.
     relation_field_invalid_collection_file: Fișierul referit `{$file}` nu este valid sau nu este definit.
     # Don’t localize `file`
     relation_field_missing_file_name: Opțiunea `file` trebuie definită pentru o relație cu o colecție de fișiere.
+    # Don’t localize `slug_field`, `value_field` and `slug`
+    slug_field_conflict: Opțiunea `slug_field` nu poate folosi proprietatea `{$key}`, pe care o folosește deja opțiunea `{$option}`.
+    relation_field_slug_field: Proprietatea `{$field}` nu este salvată în colecția `{$collection}`, care folosește opțiunea `slug_field`. Folosește în schimb `\{\{slug\}\}` în opțiunea `value_field`.
     relation_field_invalid_value_field: Câmpul de valoare referit `{$field}` nu este valid sau nu este definit.
     # {$collection} is the referenced collection name; Don’t localize `file`, `value_field` and `slug`.
     # The curly brackets are escaped with backslashes for MessageFormat 2
@@ -3425,13 +3889,23 @@ config:
     # Don’t localize `folders`, `default` and `false`
     empty_library_folders: Opțiunea `folders` a bibliotecii media implicite este o listă goală, astfel încât nu este oferit niciun folder din repository. Pentru a dezactiva stocarea în repository, setează `default` la `false`.
     # {$key} is the unknown folder name; Don’t localize `folders`, `field`, `entry`, `file`, `collection`, `global` and `assets:`
-    invalid_library_folder: 'Opțiunea `folders` a bibliotecii media implicite conține un folder necunoscut `{$key}`. Acesta trebuie să fie `field`, `entry`, `file`, `collection`, `global` sau `assets:` urmat de numele unei colecții de resurse.'
+    invalid_library_folder: Opțiunea `folders` a bibliotecii media implicite conține un folder necunoscut `{$key}`. Acesta trebuie să fie `field`, `entry`, `file`, `collection`, `global` sau `assets:` urmat de numele unei colecții de resurse.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: Opțiunea `{$prop}` nu este acceptată în Sveltia CMS. Va fi ignorată.
+    # {$name} is the name of a stock photo service, such as “Unsplash”. {$option} is an option path from
+    # the configuration, such as `media_libraries.stock_assets.providers[0]`
+    retired_stock_provider: Furnizorul de fotografii stock {$name} nu mai este acceptat. Va fi ignorat. Elimină-l din `{$option}`.
     # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
     invalid_theme_option: Opțiunea `{$option}` este setată la `{$value}`, valoare care nu poate fi folosită, așa că se folosește valoarea implicită.
+    invalid_preview_size: Dimensiunea de previzualizare `{$name}` este ignorată. `width` și `height` trebuie să fie numere întregi între {$min} și {$max}.
+    # Don’t localize `editor.live_preview` and `preview_path`
+    live_preview_without_preview_path: Opțiunea `editor.live_preview` este activată, dar `preview_path` nu este setat, așa că se afișează previzualizarea integrată.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: Opțiunea `stages` din `publish_mode` se aplică numai modului de publicare `editorial_workflow`, așa că este ignorată pentru `{$type}`.
+    # Don’t localize `external_review`, `publish_mode`, `editorial_workflow` and `draft`
+    publish_mode_external_review_ignored: Opțiunea `external_review` din `publish_mode` se aplică numai modului de publicare `editorial_workflow` cu o etapă de revizuire după `draft`, așa că este ignorată.
+    # Don’t localize `direct_publish`, `publish_mode` and `external_review`
+    publish_mode_direct_publish_ignored: Opțiunea `direct_publish` din `publish_mode` este ignorată deoarece `external_review` este activat.
     # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
     ai_provider_api_key_exposed: Opțiunea `apiKey` a furnizorului „{$provider}” din `ai_providers` conține o cheie pe care o poate vedea oricine are acces la configurație. Aceasta este ignorată. Scrie-o ca variabilă de intrare, de exemplu `$\{input:apiKey\}`, și introdu cheia în setările AI.
     # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
@@ -3443,11 +3917,13 @@ config:
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'Elementul `{$name}` al opțiunii `{$option}` este ignorat, deoarece un câmp cu `multiline: false` poate conține numai conținut inline.'
     # {$name} is a button or component name; Don’t localize `toolbar_menus`
-    toolbar_menu_item_unsupported: 'Elementul `{$name}` al opțiunii `toolbar_menus` este ignorat, deoarece nu poate fi plasat într-un meniu din bara de instrumente.'
+    toolbar_menu_item_unsupported: Elementul `{$name}` al opțiunii `toolbar_menus` este ignorat, deoarece nu poate fi plasat într-un meniu din bara de instrumente.
     # {$name} is a button or component name; Don’t localize `toolbar_menus`
-    toolbar_menu_item_duplicate: 'Elementul `{$name}` este listat mai multe ori în opțiunea `toolbar_menus`, astfel încât este folosită numai prima apariție.'
+    toolbar_menu_item_duplicate: Elementul `{$name}` este listat mai multe ori în opțiunea `toolbar_menus`, astfel încât este folosită numai prima apariție.
     # {$name} is a button or component name; Don’t localize `toolbar_menus`, `buttons` and `editor_components`
-    toolbar_menu_item_disabled: 'Elementul `{$name}` al opțiunii `toolbar_menus` nu este afișat, deoarece nu este activat cu opțiunea `buttons` sau `editor_components`.'
+    toolbar_menu_item_disabled: Elementul `{$name}` al opțiunii `toolbar_menus` nu este afișat, deoarece nu este activat cu opțiunea `buttons` sau `editor_components`.
+    # Don’t localize `math` and `toolbar_menus`
+    toolbar_menu_math_disabled: Elementul `math` al opțiunii `toolbar_menus` nu este afișat, deoarece opțiunea `math` nu este activată.
     # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
     image_ai_unsupported_property: Opțiunea `use_ai` nu este disponibilă pentru proprietatea `{$name}`. Folosește-o cu `alt`, `description` sau `focus`.
     # RichText field: `image_fields` option given along with the options it replaces
@@ -3462,6 +3938,12 @@ config:
     compute_field_self_reference: Opțiunea `value` a câmpului Compute se referă la câmpul însuși prin `{$name}`, astfel încât valoarea sa se schimbă la fiecare calcul și nu se stabilizează niciodată.
     # {$name} is a template tag like `fields.total`; Don’t localize `value`
     compute_field_reference_cycle: Opțiunea `value` a câmpului Compute se referă la `{$name}`, un alt câmp Compute care se referă la acest câmp, direct sau prin alte câmpuri, astfel încât valorile lor nu se stabilizează niciodată.
+    # {$widget} is a field type name, {$option} is an option name and {$tag} is a template tag
+    unsupported_template_tag: Opțiunea `{$option}` a unui câmp {$widget} folosește `{$tag}`, care nu este acceptată, așa că nu produce nicio valoare.
+    # {$suggestion} is a template tag to use instead; see above for the others
+    unsupported_template_tag_suggestion: Opțiunea `{$option}` a unui câmp {$widget} folosește `{$tag}`, care nu este acceptată, așa că nu produce nicio valoare. Folosește în schimb `{$suggestion}`.
+    # {$option} is an option name and {$tag} is a template tag; Don’t localize `fields.*`
+    hidden_field_unsupported_field_tag: Opțiunea `{$option}` a unui câmp Hidden folosește `{$tag}`, care nu este acceptată, așa că nu produce nicio valoare. Folosește un câmp Compute pentru a te referi la alt câmp.
     # Don’t localize `localize_format`, `true` and `de`
     localize_format_without_i18n: Opțiunea `localize_format` este `true`, dar i18n nu este activat pentru colecție, astfel încât valoarea este scrisă în engleză. Setează în schimb opțiunea la un cod de limbă, precum `de`.
     # {$locale} is the locale code from the configuration; Don’t localize `localize_format`
@@ -3472,16 +3954,28 @@ config:
     preview_path_date_field_not_found: Opțiunea `preview_path_date_field` se referă la câmpul `{$name}`, însă nu este definit niciun câmp DateTime cu acest nume, astfel încât linkul de previzualizare nu va fi afișat.
     # {$name} is the template tag from the configuration; Don’t localize `preview_path`
     preview_path_field_not_found: Opțiunea `preview_path` se referă la `{$name}`, însă un astfel de câmp nu este definit în colecție, astfel încât linkul de previzualizare nu va fi afișat.
+    # Don’t localize `link_path`
+    link_path_no_date_field: Opțiunea `link_path` folosește etichete de dată și oră, însă colecția nu are niciun câmp DateTime din care să le preia, astfel încât intrarea nu va fi sugerată ca link.
+    # {$name} is the field name from the configuration; Don’t localize `preview_path_date_field`
+    link_path_date_field_not_found: Opțiunea `preview_path_date_field` se referă la un câmp numit `{$name}`, însă nu este definit niciun câmp DateTime cu acest nume, astfel încât intrarea nu va fi sugerată ca link.
+    # {$name} is the template tag from the configuration; Don’t localize `link_path`
+    link_path_field_not_found: Opțiunea `link_path` se referă la `{$name}`, însă un astfel de câmp nu este definit în colecție, astfel încât intrarea nu va fi sugerată ca link.
     # {$name} is the default identifier field name; Don’t localize `identifier_field` and `slug`
     missing_identifier_field: Colecția nu are un câmp `{$name}` cu care să denumească intrările noi, astfel încât fiecare intrare nouă primește un slug aleatoriu. Adaugă un câmp `{$name}` sau setează opțiunea `identifier_field` ori `slug`.
     # Don’t localize `slug`, `i18n`, `multiple_files`, `multiple_folders` and `multiple_root_folders`
     slug_i18n_ineffective: Opțiunea `i18n` a `slug` nu are efect, deoarece colecția nu folosește structura i18n `multiple_files`, `multiple_folders` sau `multiple_root_folders`, în care fiecare limbă are propriul fișier.
     # Don’t localize `slug`, `template` and `auto_increment`
     slug_template_ignored: Opțiunea `template` a `slug` este ignorată, deoarece opțiunea `auto_increment` numerotează identificatorii în schimb.
+    # Don’t localize `slug_field`, `i18n` and `localize`
+    slug_field_not_localized: Opțiunea `slug_field` nu are efect fără identificatori localizați. Activează opțiunea `i18n` a slug-ului sau folosește indicatorul `localize` în șablonul de slug, împreună cu o structură i18n care are un fișier pentru fiecare limbă.
+    slug_field_nested: Opțiunea `slug_field` nu are efect într-o colecție cu intrări imbricate.
+    slug_field_field: Opțiunea `slug_field` nu are efect deoarece este definit un câmp numit `{$key}`.
     # {$file} is the file path; Don’t localize `file`, `locale`, `i18n`, `false`,
     # `omit_default_locale_from_file_path` and the example paths. The curly brackets in the examples
     # are escaped with backslashes for MessageFormat 2
     locale_not_omitted_from_file_path: Substituentul `locale` nu poate fi eliminat din calea `file` `{$file}`, așa că limba implicită este păstrată în cale în ciuda opțiunii i18n `omit_default_locale_from_file_path`. Pentru a omite limba, folosește substituentul ca nume complet de folder, de exemplu `\{\{locale\}\}/about.md`, sau între numele fișierului și extensie, de exemplu `about.\{\{locale\}\}.md`. Pentru a o păstra, setează opțiunea la `false` în opțiunea `i18n` a fișierului.
+    # Don’t localize `admin`
+    collection_file_admin_ignored: Opțiunea `admin` este acceptată numai pentru entitățile Singleton. Va fi ignorată.
     # Don’t localize `i18n`
     i18n_not_configured: Opțiunea `i18n` este activată, dar i18n nu este configurat la nivel superior al configurației sau în colecție, astfel încât opțiunea nu are efect.
     # Don’t localize `public_folder` and `media_folder`
@@ -3515,6 +4009,7 @@ config_editor:
     private_config: Configurația nu poate fi editată aici deoarece o parte se află într-un fișier de configurație privat.
     no_file_access: Configurația nu poate fi editată cu acest backend.
     read_only: Nu poți edita configurația deoarece nu poți face modificări în repository.
+    other_branch: Configurația nu poate fi editată aici, deoarece lucrezi într-un alt branch decât cel configurat, iar site-ul servește propria configurație.
   # Finding the configuration file in the repository
   locating: Se caută fișierul de configurație în repository…
   # {$url} is the URL the configuration file is served at
@@ -3544,6 +4039,16 @@ config_editor:
   file_collection: Colecție de fișiere
   singleton: Singleton
   divider: Separator
+  # Group of collections and singletons, shown under a heading in the collection list
+  collection_group: Grup de colecții
+  add_collection_group: Adaugă grup de colecții
+  # Item of the collection list standing for the settings of a collection group
+  group_settings: Setările grupului
+  # Choice of the Collection Group list for an item that isn’t in a group
+  no_collection_group: Niciunul
+  # Action to move the items of a collection group out of it and remove the group
+  ungroup_collections: Degrupează
+  ungroup_collections_confirm: Muți elementele acestui grup în afara lui? Grupul și opțiunile sale sunt eliminate.
   # Label of a collection list item without a name
   unnamed: Fără nume
   add_item: Adaugă
@@ -3556,6 +4061,16 @@ config_editor:
   text: Text
   # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
   list: Listă
+  # Choice of a value that is a number
+  number: Număr
+  # Actions on a list of values, e.g. of a Relation field filter
+  add_value: Adaugă valoare
+  delete_value: Șterge valoarea
+  # Asked before a change of an option that would lose some of its settings; {$name} is the option name
+  discard_settings: Renunță la setări
+  discard_settings_confirm: Unele setări ale „{$name}” nu pot fi păstrate cu această alegere. Renunți la ele?
+  # Shown in the Index File tab while the index file has no fields of its own
+  index_file_no_fields: Fișierul index folosește câmpurile colecției. Adaugă un câmp pentru a-i da câmpuri proprii.
   no_options: Nu există nimic de editat aici.
   no_schema: Opțiunile nu pot fi editate deoarece această versiune a CMS-ului nu include schema de configurație.
   # Tabs of a collection or singleton
@@ -3563,6 +4078,16 @@ config_editor:
   fields: Câmpuri
   files: Fișiere
   add_file: Adaugă fișier
+  # Companion files: other files of each entry of an entry collection, edited in tabs
+  companion_files: Fișiere însoțitoare
+  add_companion_file: Adaugă fișier însoțitor
+  # {$name} is the companion file label or name
+  delete_companion_file_confirm: Ștergi „{$name}”? Fișierele sale de conținut sunt păstrate în repository.
+  # Don’t localize `nested`, `meta.path` and `file`
+  companion_files_unsupported: Fișierele însoțitoare nu pot fi folosite cu opțiunea `nested`, `meta.path` sau `file`.
+  # Below the input for the path of a new companion file. The curly brackets are escaped; Don’t localize `slug`
+  companion_path_description: Calea relativă la folderul colecției, fără extensie de fișier, de exemplu \{\{slug\}\}/details.
+  companion_path_error: Introdu o cale relativă la folderul colecției care conține \{\{slug\}\}.
   # Field tree
   add_field: Adaugă câmp
   add_subfield: Adaugă subcâmp
@@ -3575,21 +4100,36 @@ config_editor:
   # Field groups, shown as tabs in the entry editor
   field_group: Grup de câmpuri
   add_field_group: Adaugă grup de câmpuri
-  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  # Action to put the fields of a collection, file or Object/List field in a field group, so more groups can be added
   group_fields: Grupează câmpurile
   # Button submitting the dialog of the action above
   group: Grupează
   ungroup_fields: Degrupează câmpurile
   ungroup_fields_confirm: Elimini câmpurile din grupurile lor? Grupurile și opțiunile lor sunt eliminate.
   # {$name} is the field group label or name
-  delete_field_group_confirm: Ștergi „{$name}” și câmpurile sale? Valorile introduse în ele sunt păstrate în fișierele de conținut.
+  delete_field_group_confirm: Ștergi „{$name}” și câmpurile sale? Valorile introduse în ele sunt păstrate în fișierele de conținut, cu excepția cazului în care alegi să le elimini la salvare.
   # Kind of an item standing for the fields defined together in the `fieldsets` option
   fieldset: Set de câmpuri
   fieldset_description: Câmpurile acestui set sunt definite în fila Seturi de câmpuri. Modificarea lor se aplică oriunde este inclus setul.
   fieldset_missing: Acest set de câmpuri nu este definit.
   edit_fieldset: Editează setul de câmpuri
+  # Shown below the input for the `max_depth` option of an include of a fieldset; Don’t localize `required` and `false`
+  fieldset_max_depth_description: 'Numărul de niveluri până la care poate fi imbricat setul de câmpuri, inclusiv cel exterior. Un câmp List care îl repetă trebuie să aibă `required: false`, altfel lista goală cea mai din interior nu poate fi salvată.'
   # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
   edit_in_field_list: Pentru a edita acest element, selectează-l în lista de câmpuri.
+  # The `condition` option of a field, which shows it only when other fields have certain values.
+  # {$number} is the position of the rule
+  condition_rule: Regula {$number}
+  condition_combinator: Combină regulile cu
+  condition_field: Câmp
+  condition_operator: Operator
+  condition_value: Valoare
+  choose_field: Alege un câmp
+  choose_value: Alege o valoare
+  add_rule: Adaugă regulă
+  delete_rule: Șterge regula
+  condition_unsupported: Această condiție nu poate fi editată aici. Editeaz-o în fișierul de configurație.
+  delete_condition: Șterge condiția
   # Fieldsets tab
   fieldsets: Seturi de câmpuri
   fieldsets_description: Un set de câmpuri este un grup de câmpuri care poate fi inclus în orice colecție sau fișier, ori într-un câmp List, Object sau SEO.
@@ -3599,6 +4139,8 @@ config_editor:
   # {$name} is the fieldset name
   delete_fieldset_confirm: Ștergi „{$name}”?
   delete_used_fieldset_confirm: Ștergi „{$name}”? Câmpurile sale sunt copiate în locurile unde este inclus.
+  # {$name} is the fieldset name
+  recursive_fieldset_not_deletable: „{$name}” nu poate fi șters cât timp este inclus în altă parte, deoarece se include pe sine. Elimină mai întâi acele includeri.
   # Choice between a new field or variable type, and including a fieldset
   add_kind: Ce adaugi
   new_field: Câmp nou
@@ -3611,16 +4153,21 @@ config_editor:
   # {$name} is the collection or singleton name
   delete_confirm: Ștergi „{$name}”? Fișierele de conținut sunt păstrate în repository.
   delete_divider_confirm: Ștergi acest separator?
+  # {$name} is the collection group label or name
+  delete_collection_group_confirm: Ștergi „{$name}” și tot ce conține? Fișierele de conținut sunt păstrate în repository.
   # {$name} is the field or variable type label or name
-  delete_field_confirm: Ștergi „{$name}”? Valorile introduse în el sunt păstrate în fișierele de conținut.
+  delete_field_confirm: Ștergi „{$name}”? Valorile introduse în el sunt păstrate în fișierele de conținut, cu excepția cazului în care alegi să le elimini la salvare.
   # {$name} is the file label or name
   delete_file_confirm: Ștergi „{$name}”? Fișierul său de conținut este păstrat în repository.
+  # {$name} is the name of an item in a list, e.g. a preview size
+  delete_item_confirm: Ștergi „{$name}”?
   # Dialog to add a collection, a file of a file collection, or a singleton
   add_dialog_title:
     entry: Adaugă colecție de intrări
     file: Adaugă colecție de fișiere
     singleton: Adaugă singleton
     collection_file: Adaugă fișier
+    companion_file: Adaugă fișier însoțitor
   name: Nume
   label: Etichetă
   folder: Folder
@@ -3638,6 +4185,62 @@ config_editor:
   conflict: Fișierul de configurație s-a modificat în repository după ce l-ai deschis. Reîncarcă CMS-ul pentru a edita ultima versiune.
   save_failed: Configurația nu a putut fi salvată.
   discard_confirm: Renunți la modificările făcute configurației?
+  # Dialog shown on saving when fields have been renamed, removed or added, to update the content
+  # files along with the configuration
+  content_update:
+    title: Actualizare conținut
+    # Title and button of the dialog when only options in the configuration are updated
+    save: Salvează
+    intro: Unele câmpuri s-au modificat. Alege ce să actualizezi în fișierele de conținut; modificările sunt salvate în același commit cu configurația.
+    # Headings of the groups of changes
+    type:
+      rename: Câmpuri redenumite
+      rename_type: Tipuri variabile redenumite
+      remove: Șterge valorile câmpurilor eliminate
+      fill: Adaugă valorile implicite ale câmpurilor noi
+    # {$name} is the collection or file name
+    index_file: '{$name} (fișier index)'
+    references: Opțiuni actualizate în configurație
+    checking: Se verifică fișierele de conținut…
+    none_selected: Nu este selectat nimic, așa că fișierele de conținut rămân așa cum sunt.
+    nothing: Niciun fișier de conținut nu trebuie modificat.
+    summary: |
+      .input {$count :integer}
+      .match $count
+        one {{ {$count} fișier de conținut va fi actualizat. }}
+        few {{ {$count} fișiere de conținut vor fi actualizate. }}
+        *   {{ {$count} de fișiere de conținut vor fi actualizate. }}
+    check_failed: Fișierele de conținut nu au putut fi verificate. Încearcă din nou.
+    config_file: Fișierul de configurație este și fișier de conținut, așa că nu este actualizat odată cu conținutul.
+    skipped: |
+      .input {$count :integer}
+      .match $count
+        one {{ {$count} fișier va fi lăsat așa cum este. }}
+        few {{ {$count} fișiere vor fi lăsate așa cum sunt. }}
+        *   {{ {$count} de fișiere vor fi lăsate așa cum sunt. }}
+    # Why a file is left as it is
+    skip_reason:
+      conflict: Există deja o valoare sub noul nume.
+      shared: O altă colecție care folosește același fișier are încă acest câmp.
+      body_field: Modificarea implică corpul fișierului.
+      read_only: Fișierul nu poate fi modificat.
+      data_loss: Salvarea din nou a fișierului ar duce la pierderea unor date.
+      failed: Fișierul nu a putut fi verificat. Vezi consola browserului pentru detalii.
+    # Shown after a shortened list of files; {$count} is the number of files not listed
+    more: |
+      .input {$count :integer}
+      .match $count
+        one {{ …și încă {$count} fișier }}
+        few {{ …și încă {$count} fișiere }}
+        *   {{ …și încă {$count} de fișiere }}
+    removal_warning: Valorile șterse nu pot fi restaurate în CMS. Pentru a le recupera, anulează commit-ul în repository (revert).
+    note: Șabloanele site-ului, șabloanele de previzualizare personalizate și hook-urile de evenimente pot folosi în continuare numele vechi. Acestea nu sunt actualizate și nici ciornele nesalvate.
+    unpublished_note: Nici intrările nepublicate nu sunt actualizate și pot intra în conflict cu această modificare.
+    # Buttons
+    ok_button: Salvează și actualizează conținutul
+    config_only: Salvează numai configurația
+    content_changed: Între timp, conținutul s-a modificat. Verifică ce va fi actualizat, apoi salvează din nou.
+    save_failed: Configurația și conținutul nu au putut fi salvate.
   # Shown when the user comes back to the editor with changes not saved yet
   restored: Modificările făcute anterior și încă nesalvate au fost restaurate.
   # Infobars shown after saving to a Git repository
@@ -3677,6 +4280,56 @@ viewing_editorial_workflow_without_review: 'Acum vizualizezi panoul Flux editori
 # page only lists the drafts
 viewing_preview_workflow: 'Acum vizualizezi pagina Ciorne. Ciorne: {$draft}. În așteptarea ștergerii: {$deletion}.'
 
+change_set:
+  # Button on the Workflow page to start a group of changes reviewed together, and the title of the
+  # dialog asking for its name
+  new: Set de modificări nou
+  # Label of the name field in that dialog
+  name: Numele setului de modificări
+  create: Creează
+  creating: Se creează setul de modificări…
+  created: Setul de modificări este gata.
+  create_failed: Nu s-a putut crea setul de modificări. Încearcă din nou.
+  # Heading of the list of change sets on the Workflow page
+  change_sets: Seturi de modificări
+  open: Deschide
+  # Accessible name of the Open button on a change set card
+  open_named: Deschide {$name}
+  files: |
+    .input {$count :integer}
+    .match $count
+      one {{ {$count} fișier }}
+      few {{ {$count} fișiere }}
+      *   {{ {$count} de fișiere }}
+  working_notice: Lucrezi la setul de modificări „{$name}”. Modificările tale sunt revizuite și publicate împreună.
+  review: Revizuiește
+  leave: Părăsește
+  preview: Deschide previzualizarea
+  publish: Publică
+  publish_title: Publică setul de modificări
+  publish_message: Toate modificările din acest set vor fi publicate împreună.
+  publish_failed: Nu s-a putut publica setul de modificări. Încearcă din nou.
+  # Warning in the dialog confirming the publishing, when the user has edits not saved yet
+  unsaved_drafts: Ciornele nesalvate din acest set de modificări nu vor fi publicate.
+  # Error notification when the changes are saved but no review can be started for them
+  open_request_failed: Nu s-a putut deschide o cerere de revizuire pentru acest set de modificări. Modificările tale sunt salvate. Reîncarcă pagina pentru a încerca din nou.
+  discard_title: Renunță la setul de modificări
+  discard_message: Toate modificările din acest set se vor pierde. Acțiunea nu poate fi anulată.
+  discard_failed: Nu s-a putut renunța la setul de modificări. Încearcă din nou.
+  status_failed: Nu s-a putut schimba starea. Încearcă din nou.
+  # Accessible name of the menu to move a change set to another stage
+  change_status: Schimbă starea setului de modificări
+  empty: Nicio modificare încă. Editează o intrare sau o resursă și salveaz-o pentru a o adăuga la acest set de modificări.
+  other_files: Alte fișiere
+  deleted: (șters)
+  # Error notifications when publishing is refused: the set has been committed to since it was
+  # opened, or holds changes the CMS can’t show
+  publish_refused_changed: Acest set de modificări a fost modificat după ce l-ai deschis. Reîncarcă pagina pentru a revizui ultima versiune înainte de a-l publica.
+  publish_refused_other: Acest set de modificări nu poate fi publicat aici, deoarece vine împreună cu modificări pe care CMS-ul nu le poate afișa. Cere unui dezvoltator să îl revizuiască.
+  # Warning on the change set screen when someone else has added changes, and the button to load them
+  changed_elsewhere: Acest set de modificări a fost modificat în altă parte. Reîncarcă pentru a revizui ultima versiune înainte de a continua.
+  reload: Reîncarcă
+
 # Workflow status names. `drafts` is the plural form used as a column heading,
 # while `draft` is the singular form used in the editor’s status button.
 status:
@@ -3693,6 +4346,137 @@ status:
   deploying: Se implementează
 
 workflow:
+  # Reviews of unpublished entries
+  review:
+    # Warning notification when an entry has been moved to the Ready stage but the pull request
+    # couldn’t be approved on the Git service
+    approval_failed: Starea s-a schimbat, dar aprobarea nu a putut fi înregistrată pe serviciul Git.
+    # Error when the review has been sent but the status couldn’t be changed afterwards
+    submitted_but_not_moved: Revizuirea ta a fost trimisă, dar starea nu a putut fi schimbată. Nu trimite revizuirea din nou; schimbă starea manual.
+    # Error when the same review or comment is already being sent
+    already_submitting: Trimiterea este deja în curs.
+    # Error when the user isn’t permitted to do something with a review
+    not_allowed: Nu poți face acest lucru cu această revizuire.
+    # Button that opens the Review dialog, in the editor toolbar and the Review panel, and the title of
+    # that dialog
+    review: Revizuiește
+    # Button in the notice saying changes have been requested, which opens the Review panel
+    show: Vezi revizuirea
+    # Buttons in the Review dialog that submit the review, and the button on a changed field that
+    # opens a text box to comment on it
+    comment: Comentează
+    request_changes: Solicită modificări
+    approve: Aprobă
+    # Outcome of a review in the Review panel
+    verdict_approved: Aprobat
+    verdict_changes_requested: Modificări solicitate
+    verdict_commented: Comentariu adăugat
+    # A review posted through a shared account on behalf of someone. {$name} is who reviewed, {$login}
+    # is the shared account
+    author_via: '{$name} prin {$login}'
+    # Stands for someone whose account no longer exists
+    unknown_author: Utilizator necunoscut
+    # Note on a review made before the entry was last changed
+    outdated: Învechită
+    # Note on a review that has been dismissed on the Git service
+    dismissed: Respinsă
+    # Note on a review or comment by someone who can’t make changes to the repository
+    outsider: Fără acces de scriere
+    refresh: Reîmprospătează
+    # Notes in the Review panel and dialog, for a public and a private repository, and for one that
+    # may be either. {$service} is the Git service name
+    visibility_public: Comentariile sunt publicate pe {$service}, unde oricine le poate citi.
+    visibility_private: Comentariile sunt publicate pe {$service}, unde oricine are acces la repository le poate citi.
+    visibility_unknown: Comentariile sunt publicate pe {$service}. Dacă repository-ul este public, oricine le poate citi.
+    # Added to the notes above for a user whose reviews are posted through a shared account
+    visibility_signature: Revizuirile tale includ numele și numele tău de utilizator.
+    load_failed: Nu s-au putut încărca revizuirile.
+    empty: Nicio revizuire și niciun comentariu încă.
+    # Label of the text box and button for a general comment in the Review panel
+    add_comment_label: Adaugă un comentariu
+    add_comment: Adaugă comentariu
+    reply: Răspunde
+    # Accessible name of the text box of a reply
+    reply_label: Răspunsul tău
+    resolve: Rezolvă
+    reopen: Redeschide
+    # Heading of a collapsed resolved comment. {$label} is the field label
+    resolved_label: 'Rezolvat: {$label}'
+    # Heading of a resolved discussion started on the Git service
+    resolved_thread: Discuție rezolvată
+    # Where a discussion started on the Git service is. {$path} is a file path, {$line} a line number
+    thread_line: '{$path}, linia {$line}'
+    # Link to a discussion the CMS can’t reply to. {$service} is the Git service name
+    reply_on: Răspunde pe {$service}
+    # Accessible name of the button with a field label that jumps to the field. {$label} is the label
+    go_to_field: Mergi la {$label}
+    comment_failed: Nu s-a putut publica comentariul. Încearcă din nou.
+    failed: Nu s-a putut trimite revizuirea. Încearcă din nou.
+    submitted: Revizuirea ta a fost trimisă.
+    # Section of the Review panel listing who is asked to review
+    requested_reviewers: Revizori solicitați
+    no_requested_reviewers: Nu s-a solicitat nimănui să revizuiască.
+    request_review: Solicită revizuire
+    # Accessible name of the button to withdraw a review request. {$name} is the person
+    remove_reviewer: Elimină {$name}
+    no_candidates: Nu mai există nimeni altcineva de solicitat.
+    candidates_failed: Nu s-a putut încărca lista de persoane.
+    reviewer_failed: Nu s-au putut actualiza revizorii. Încearcă din nou.
+    # Shown in the Review panel when the entry has no unpublished changes
+    nothing_to_review: Nu există nimic de revizuit.
+    # Explains why the Review button is disabled
+    unsaved: Salvează modificările înainte de a revizui.
+    # Accessible name of the Comment button of a changed field, file or entry. {$label} is the field
+    # label, with the language name if there are several, or the name of the file or entry
+    comment_on_field: Comentează la {$label}
+    comment_on_entry: Comentează întreaga intrare
+    # Label of a comment on a whole entry, which is also written to the Git service
+    whole_entry: Întreaga intrare
+    # Note on a comment not submitted yet
+    pending: În așteptare
+    summary_label: Rezumat
+    # Heading of the changes in the Review dialog
+    changes: Modificări
+    new_entry: Această intrare nu a fost încă publicată, așa că tot conținutul ei este nou.
+    # The same messages for one of the files of an entry made of several files
+    new_file: Acest fișier nu a fost încă publicat, așa că tot conținutul lui este nou.
+    deleted_file: Acest fișier va fi șters când intrarea este publicată.
+    diff_failed: Nu s-au putut încărca modificările.
+    head_changed: Această intrare a fost modificată după ce ai deschis fereastra. Verifică cele mai recente modificări înainte de a trimite.
+    show_latest: Afișează cele mai recente modificări
+    # Warning on the change set page and in the Review dialog of asset files, when there are new
+    # changes
+    files_changed: Fișierele au fost modificate după ce le-ai deschis. Verifică cele mai recente modificări înainte de a trimite.
+    # Kind of change of a file in the Review dialog of the files changed in the Asset Library
+    file_uploaded: Încărcat
+    file_deleted: Șters
+    file_metadata: Metadate modificate
+    # Confirmation shown when the Review dialog is closed with text that hasn’t been sent
+    discard_title: Renunți la revizuire?
+    discard_message: Ce ai scris nu a fost trimis și se va pierde.
+    discard: Renunță
+    # Notice at the top of the entry editor. {$names} lists who asked for changes
+    changes_requested_by: Modificări solicitate de {$names}.
+    changes_requested_by_updated: Modificări solicitate de {$names}. Intrarea a fost actualizată între timp.
+  # Notifications in the global toolbar, shown above the title of the entry or change set, or the
+  # number of files
+  review_notifications:
+    # The signed-in user is asked to review the change
+    review_requested: Ți se solicită o revizuire
+    # Reviewers have asked the signed-in user to revise their change. {$names} lists the reviewers
+    changes_requested: Modificări solicitate de {$names}
+  # Summary of the reviews of an unpublished entry, shown on the cards of the Editorial Workflow page
+  review_badge:
+    changes_requested: Modificări solicitate
+    approved: Aprobată
+    # The signed-in user has been asked to review and hasn’t done so yet
+    review_requested: Revizuire solicitată
+    # Shown next to “Changes requested” or “Approved”. {$names} is the list of reviewers
+    by: de {$names}
+    # Shown next to “Changes requested” when changes have been made since they were asked for
+    updated_since: actualizată între timp
+    # Stands for a reviewer whose account no longer exists
+    unknown_reviewer: utilizator necunoscut
   # Buttons on a pending deletion card, and their confirmation dialogs. The two actions are the
   # reverse of a normal card’s: one calls the removal off, the other carries it out. The card’s own
   # buttons are labelled “Cancel” and “Delete”; the dialog needs the longer form, because it already
@@ -3793,6 +4577,27 @@ workflow:
       *   {{ {$count} dintre ele nu au fost încă publicate, astfel încât modificările nepublicate vor fi eliminate. Versiunile publicate vor rămâne publicate. }}
   # Confirmation dialog shown before merging the pull request. Keep the wording free of Git jargon.
   confirm_publishing_entry_after_build: Sigur vrei să publici această intrare? Modificările tale vor deveni active după reconstruirea site-ului.
+  # Publish dialogs of entries, change sets and asset requests: warning shown when reviewers have
+  # requested changes, which doesn’t prevent publishing. {$names} is the list of those reviewers
+  publish_changes_requested: Modificări solicitate de {$names}.
+  # Same as above, when changes have been made since they were requested
+  publish_changes_requested_updated: Modificări solicitate de {$names}. Între timp s-au făcut și alte modificări.
+  # Same place, when changes have been made since every approval. {$names} is the list of those who
+  # approved
+  publish_approval_outdated: Aprobarea de la {$names} a fost dată pentru o versiune anterioară. Între timp s-au făcut și alte modificări.
+  # Publish and schedule dialogs: heading of the list of the files in the media folder that are
+  # published along with the entry, followed by the note on each file, next to its path
+  files_published_along: 'Aceste fișiere vor fi publicate împreună cu intrarea:'
+  file_new: Nou
+  file_replaced: Înlocuiește fișierul publicat
+  # Notice shown in the entry editor when the entry has unpublished changes that someone else saved
+  # as a draft, which the user’s own changes are added to. {$name} is the name of that person and
+  # {$time} when the draft was last saved
+  existing_draft: '{$name} are modificări nepublicate la această intrare, salvate ultima dată {$time}. Tot ce salvezi se adaugă la ele.'
+  compare_with_published: Compară cu versiunea publicată
+  # Publish dialogs: warning shown when the entry has unpublished changes that someone else saved.
+  # {$name} is the name of that person
+  publishes_others_changes: Se vor publica și modificările salvate de {$name} în această intrare.
   # Workflow page: toast notifications shown while an entry is being published from a card, and
   # once publishing has completed
   publishing_entry: Se publică intrarea…
@@ -3811,12 +4616,24 @@ workflow:
   # Error notification when an entry can’t be published because its branch has been committed to
   # since the entry was opened, so what would be published isn’t what was reviewed
   publish_refused_entry_changed: Intrarea a fost modificată după ce ai deschis-o. Reîncarcă pagina pentru a revizui ultima versiune înainte de a o publica.
+  # Error notification when an entry can’t be published from the CMS, because it uses an SVG image
+  # in a field that doesn’t allow SVG images, as they can contain a script that would run on the
+  # site. Keep the wording free of Git jargon
+  publish_refused_svg_images: Această intrare nu poate fi publicată aici deoarece folosește o imagine SVG, care poate conține un script. Folosește alt format de imagine sau cere unui dezvoltator să verifice imaginea și să permită imaginile SVG în câmp.
   review_on_x: Revizuiește pe {$service}
   from_fork: Dintr-un fork
   fork_entry_editable: Această intrare provine dintr-o cerere pull a unui contributor deschisă din „{$fork}”. Modificările tale sunt salvate în branch-ul acestuia. Revizuiește și încorporează cererea pull pe serviciul Git.
   fork_entry_locked: Această intrare provine dintr-o cerere pull a unui contributor deschisă din „{$fork}”. Contributorul nu permite maintainerilor să o editeze, astfel încât poate fi numai vizualizată aici.
   fork_not_editable: Contributorul nu permite maintainerilor să editeze această cerere pull.
   fork_entry_gone: Cererea pull a contributorului nu mai este deschisă, astfel încât modificările nu mai pot fi salvate în ea.
+  # Error shown in the save error dialog when Save and Publish would also change entries or files of
+  # collections whose changes have to be reviewed on the Git service. `{$collections}` is one
+  # collection name or a list of them
+  publish_changes_reviewed_externally: |
+    .input {$count :integer}
+    .match $count
+      one {{ Această modificare actualizează și intrări sau fișiere din colecția „{$collections}”, care trebuie revizuite pe {$service}, așa că nu poate fi publicată imediat. Salvează în schimb intrarea pentru revizuire. }}
+      *   {{ Această modificare actualizează și intrări sau fișiere din aceste colecții: {$collections}. Ele trebuie revizuite pe {$service}, așa că modificarea nu poate fi publicată imediat. Salvează în schimb intrarea pentru revizuire. }}
   # Error shown in the save error dialog when an entry can’t be saved for review, because a request
   # the CMS doesn’t show is already open from the branch the entry would be saved to. `{$number}` is
   # the request number, e.g. `#12` on GitHub or `!12` on GitLab. Keep the wording free of Git jargon
@@ -3912,6 +4729,8 @@ prefs:
     api_key_saved: Cheia API a fost salvată.
     api_key_removed: Cheia API a fost eliminată.
     api_key_invalid: Cheia API furnizată nu este validă. Verifică din nou și încearcă.
+    model_saved: Model salvat.
+    model_deleted: Model șters.
 
   # Preferences operation errors
   error:
@@ -3969,7 +4788,7 @@ prefs:
         description: Gestionează cheile API pentru <a>serviciile de traducere</a>. Cheile API pentru serviciile AI generale pot fi gestionate în setările AI.
       # API key input label, e.g., “DeepL Key”
       # {$service} is the translation service name
-      field_label: 'Cheie {$service}'
+      field_label: Cheie {$service}
       # Description with embedded links
       # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
       description: Înregistrează-te la <a {$homeHref}>{$service}</a> și introdu <a {$apiKeyHref}>cheia ta API</a> aici pentru a activa traducerea rapidă a câmpurilor de text.
@@ -3997,13 +4816,15 @@ prefs:
         description: Gestionează cheile API pentru <a>serviciile de fotografii stock</a>.
       # API key input label, e.g., “Pexels API Key”
       # {$service} is the stock photo service name
-      field_label: 'Cheie API {$service}'
+      field_label: Cheie API {$service}
       # Description with embedded links
       # {$service} is the service name; {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
       description: Înregistrează-te la <a {$homeHref}>API-ul {$service}</a> și introdu <a {$apiKeyHref}>cheia ta API</a> aici pentru a insera fotografii gratuite stock în câmpurile pentru imagini.
       # Photo credit attribution
       # {$service} is the stock photo service name
       credit: Fotografii furnizate de {$service}
+      # {$service} is the stock video service name
+      video_credit: Videoclipuri furnizate de {$service}
       no_services: Nu este configurat niciun <a>serviciu de fotografii stock</a>.
     cloud_storage:
       api_keys:
@@ -4011,8 +4832,15 @@ prefs:
         description: Gestionează cheile API pentru <a>serviciile de stocare în cloud</a>.
       # API key input label
       # {$service} is the cloud storage service name
-      field_label: 'Cheie API {$service}'
+      field_label: Cheie API {$service}
       no_services: Nu este configurat niciun <a>serviciu de stocare în cloud</a>.
+    # YouTube search. Don’t localize “YouTube”
+    youtube:
+      api_keys:
+        title: Cheie API YouTube
+        description: Gestionează cheia API pentru <a>căutarea pe YouTube</a>.
+      # API key input label. {$service} is “YouTube”
+      field_label: Cheie API {$service}
 
   # AI panel
   ai:
@@ -4022,7 +4850,45 @@ prefs:
       description: Gestionează cheile API pentru serviciile AI.
     # API key input label, e.g., “OpenAI GPT API Key”
     # {$service} is the AI service name
-    field_label: 'Cheie API {$service}'
+    field_label: Cheie API {$service}
+
+    # Section to add models of the user’s own, such as one served by Ollama on their computer
+    custom_models:
+      title: Modelele tale
+      description: Adaugă modele proprii, precum unul servit de Ollama pe computerul tău. Sunt salvate numai în acest browser.
+      add: Adaugă model
+      edit: Editează modelul
+      delete: Șterge modelul
+      # {$model} is the model name
+      confirm_delete: Sigur vrei să ștergi modelul „{$model}”? Furnizorul său va fi eliminat și el dacă acesta este ultimul model.
+      # Provider step of the dialog
+      provider: Furnizor
+      provider_description: Selectează un furnizor sau adaugă un punct de acces personalizat, precum Ollama sau un gateway LLM.
+      new_provider: Punct de acces personalizat nou
+      next: Următorul
+      provider_name: Numele furnizorului
+      api_type: Tip de API
+      api_type_default: Implicit
+      api_type_chat_completions: API Chat Completions
+      api_type_responses: API Responses
+      api_type_messages: API Messages
+      url: Adresa URL a punctului de acces
+      url_placeholder: http://localhost:11434
+      api_key: Cheie API (opțional)
+      # Model step of the dialog
+      model_id: ID model
+      model_name: Nume afișat
+      model_url: Adresa URL a punctului de acces (opțional)
+      vision: Acceptă imagini
+      thinking: Gândește înainte de a răspunde
+      max_output_tokens: Număr maxim de token-uri generate
+      error:
+        missing_name: Introdu un nume pentru furnizor.
+        duplicate_name: Există deja un furnizor cu acest nume.
+        invalid_url: Introdu o adresă URL validă care începe cu http:// sau https://.
+        missing_id: Introdu ID-ul modelului.
+        duplicate_id: Acest furnizor are deja un model cu acest ID.
+        missing_url: Introdu adresa URL a punctului de acces al modelului sau al furnizorului.
 
   # Accessibility panel
   accessibility:
@@ -4077,6 +4943,27 @@ prefs:
         field_label: Antet de autorizare (de exemplu, Bearer <token>) (opțional)
         saved: Antetul de autorizare a fost salvat.
         removed: Antetul de autorizare a fost eliminat.
+    resave:
+      title: Resalvare conținut
+      description: După modificarea configurației, de exemplu a ordinii câmpurilor, salvează din nou toate intrările pentru a fi scrise în noul format, într-un singur commit. Conținutul în sine nu se modifică, iar textul Markdown rămâne așa cum este, cu excepția componentelor editorului, care sunt scrise cu rezultatul lor actual. Comentariile din fișiere sunt eliminate, cu excepția celor de la început și a celor setate cu opțiunea de câmp „comment”.
+      button_label: Resalvează tot conținutul
+      checking: Se verifică fișierele…
+      nothing: Toate fișierele sunt deja în formatul curent.
+      summary: |
+        .input {$count :integer}
+        .match $count
+          one {{ {$count} fișier va fi actualizat. }}
+          few {{ {$count} fișiere vor fi actualizate. }}
+          *   {{ {$count} de fișiere vor fi actualizate. }}
+      failed: |
+        .input {$count :integer}
+        .match $count
+          one {{ {$count} fișier nu poate fi resalvat și va fi lăsat așa cum este. Vezi consola browserului pentru detalii. }}
+          few {{ {$count} fișiere nu pot fi resalvate și vor fi lăsate așa cum sunt. Vezi consola browserului pentru detalii. }}
+          *   {{ {$count} de fișiere nu pot fi resalvate și vor fi lăsate așa cum sunt. Vezi consola browserului pentru detalii. }}
+      check_failed: Fișierele nu au putut fi verificate. Încearcă din nou.
+      save_failed: Conținutul nu a putut fi resalvat. Încearcă din nou.
+      confirm_button: Resalvează
 
 # ==============================================================================
 # Keyboard Shortcuts
@@ -4087,6 +4974,8 @@ keyboard_shortcuts_:
   view_content_library: Vizualizează biblioteca de conținut
   view_asset_library: Vizualizează biblioteca de resurse
   search: Caută intrări și resurse
+  next_page: Mergi la pagina următoare a unei liste paginate
+  previous_page: Mergi la pagina anterioară a unei liste paginate
   create_entry: Creează o intrare nouă
   save_entry: Salvează o intrare
   cancel_editing: Anulează editarea intrării
