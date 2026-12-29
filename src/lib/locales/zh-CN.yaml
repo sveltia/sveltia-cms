@@ -173,7 +173,7 @@ signing_in: 登录中……
 # Button label and description for working with a local Git repository
 work_with_local_repo: 使用本地仓库
 # {$repo} is the configured repository name shown when it is available
-work_with_local_repo_description: 在弹出的对话框中，选择「{$repo}」仓库的根目录。
+work_with_local_repo_description: 在弹出的对话框中，选择“{$repo}”仓库的根目录。
 work_with_local_repo_description_no_repo: 在弹出的对话框中，选择您的 Git 仓库的根目录。
 # Button label for demo/test repository
 work_with_test_repo: 使用测试仓库
@@ -208,15 +208,15 @@ sign_in_error:
 # {$name} is the backend display name like Forgejo and {$version} is the minimum supported version
 backend_unsupported_version: '{$name} 后端需要 {$name} {$version} 或更高版本。'
 # {$repo} is the repository identifier, typically in owner/repo format
-repository_no_access: 您没有访问「{$repo}」仓库的权限。
+repository_no_access: 您没有访问“{$repo}”仓库的权限。
 # {$repo} is the repository identifier, typically in owner/repo format
-repository_no_write_access: 您没有「{$repo}」仓库的写入权限。
-repository_not_found: 「{$repo}」仓库不存在。
-repository_empty: 「{$repo}」仓库没有分支。
+repository_no_write_access: 您没有“{$repo}”仓库的写入权限。
+repository_not_found: “{$repo}”仓库不存在。
+repository_empty: “{$repo}”仓库没有分支。
 # {$repo} is the repository identifier, and {$branch} is the configured branch name
-branch_not_found: 「{$repo}」仓库没有「{$branch}」分支。
+branch_not_found: “{$repo}”仓库没有“{$branch}”分支。
 # {$repo} is the repository identifier, and {$dir} is the configured root directory
-root_dir_not_found: 「{$repo}」仓库中不存在根目录「{$dir}」。
+root_dir_not_found: “{$repo}”仓库中不存在根目录“{$dir}”。
 
 # General errors
 # Fallback error dialog title for unexpected errors
@@ -281,7 +281,7 @@ additions:
   link_account_error: 无法关联 {$service} 账户
   current_password: 当前密码
   # {$username} is the username filled in from a magic link emailed to the user
-  filled_from_link: 用户名和密码已通过链接填写。请仅在「{$username}」是您的用户名时登录。
+  filled_from_link: 用户名和密码已通过链接填写。请仅在“{$username}”是您的用户名时登录。
   change_password_description: 您将在此处保持登录状态，并在其他设备上退出登录。
   password_changed: 您的密码已更改。
   # Signing in with a link sent by email, instead of a password
@@ -292,7 +292,7 @@ additions:
     login: 用户名或电子邮件
     send: 发送链接
     # {$login} is the username or email address the user entered
-    sent: 如果「{$login}」对应的账户设有电子邮件地址，登录链接已发送到该地址。请在 15 分钟内在此浏览器中打开链接，或在此处输入邮件中的验证码。
+    sent: 如果“{$login}”对应的账户设有电子邮件地址，登录链接已发送到该地址。请在 15 分钟内在此浏览器中打开链接，或在此处输入邮件中的验证码。
     # The 8-digit code the email carries along with the link, to type here when the email is read on another device
     code: 邮件中的验证码
     send_again: 重新发送
@@ -341,14 +341,14 @@ additions:
     reset_password: 保存管理员
     github_title: GitHub
     # {$repo} is the repository, e.g. octocat/site
-    github_description: 为此站点创建 GitHub App，并将其安装到「{$repo}」仓库。GitHub 会请您确认，然后返回此处。
+    github_description: 为此站点创建 GitHub App，并将其安装到“{$repo}”仓库。GitHub 会请您确认，然后返回此处。
     # {$repo} is the repository, {$app} is the name of the GitHub App
-    github_connected: 已通过「{$app}」GitHub App 连接到「{$repo}」仓库。
+    github_connected: 已通过“{$app}”GitHub App 连接到“{$repo}”仓库。
     connect_github: 连接 GitHub
     # {$repo} is the repository, e.g. octocat/site, {$service} the Git host, e.g. Gitea
-    gitea_description: 使用两个机器人账户将此站点连接到 {$service} 上的「{$repo}」仓库，这两个账户以协作者身份加入且只能访问此仓库。一个拥有写入权限，供编辑者和管理员使用；另一个拥有读取权限，供查看者使用。两者都不能启用双重身份验证。
+    gitea_description: 使用两个机器人账户将此站点连接到 {$service} 上的“{$repo}”仓库，这两个账户以协作者身份加入且只能访问此仓库。一个拥有写入权限，供编辑者和管理员使用；另一个拥有读取权限，供查看者使用。两者都不能启用双重身份验证。
     # {$repo} is the repository, {$url} the URL of the instance, {$editor} and {$viewer} the usernames of the bot accounts
-    gitea_connected: 已通过机器人账户「{$editor}」和「{$viewer}」连接到 {$url} 上的「{$repo}」仓库。
+    gitea_connected: 已通过机器人账户“{$editor}”和“{$viewer}”连接到 {$url} 上的“{$repo}”仓库。
     instance_url: 实例 URL
     repository: 仓库
     editor_bot: 编辑者机器人
@@ -363,9 +363,9 @@ additions:
     # {$service} is the Git host, e.g. Gitea
     connect_service: 连接到 {$service}
     # {$repo} is the project path, e.g. acme/site
-    gitlab_description: 使用两个令牌将此站点连接到 GitLab 上的「{$repo}」项目，每个令牌可以是项目访问令牌，也可以是服务账户的个人访问令牌。编辑者令牌供编辑者和管理员使用，需要开发者（Developer）角色和 `api` 范围。查看者令牌供查看者使用，需要报告者（Reporter）角色以及 `read_api` 和 `self_rotate` 范围。此服务会自行轮换这两个令牌。
+    gitlab_description: 使用两个令牌将此站点连接到 GitLab 上的“{$repo}”项目，每个令牌可以是项目访问令牌，也可以是服务账户的个人访问令牌。编辑者令牌供编辑者和管理员使用，需要开发者（Developer）角色和 `api` 范围。查看者令牌供查看者使用，需要报告者（Reporter）角色以及 `read_api` 和 `self_rotate` 范围。此服务会自行轮换这两个令牌。
     # {$repo} is the project path, {$url} the URL of the instance
-    gitlab_connected: 已连接到 {$url} 上的「{$repo}」项目。
+    gitlab_connected: 已连接到 {$url} 上的“{$repo}”项目。
     project: 项目
     editor_token: 编辑者令牌
     viewer_token: 查看者令牌
@@ -379,21 +379,21 @@ additions:
     manage_sites: 管理其他站点
     back_to_setup: 返回
     sites_title: 其他站点
-    sites_description: 此服务还可以为其他站点提供服务，每个站点都有各自的用户、设置和 GitHub App。请在站点的 CMS 配置中将「base_url」设置为其 URL，然后在那里使用管理员密钥设置该站点。
+    sites_description: 此服务还可以为其他站点提供服务，每个站点都有各自的用户、设置和 GitHub App。请在站点的 CMS 配置中将“base_url”设置为其 URL，然后在那里使用管理员密钥设置该站点。
     no_sites: 暂无其他站点。
     site_id: 站点 ID
-    site_id_description: 1 到 32 个小写字母、数字和连字符，例如「acme」。它会出现在站点的 URL 中，且无法更改。
+    site_id_description: 1 到 32 个小写字母、数字和连字符，例如“acme”。它会出现在站点的 URL 中，且无法更改。
     site_name_optional: 名称（可选）
     add_site: 添加站点
     # {$name} is the name of the site
-    site_added: 已添加「{$name}」。请在其 CMS 配置中将「base_url」设置为其 URL，然后在那里打开设置向导。
+    site_added: 已添加“{$name}”。请在其 CMS 配置中将“base_url”设置为其 URL，然后在那里打开设置向导。
     # {$name} is the name of the site
     copy_site_url: 复制 {$name} 的 URL
     delete_site: 删除站点
     # {$name} is the name of the site
     delete_site_x: 删除 {$name}
     # {$name} is the name of the site, {$id} is its ID
-    delete_site_confirmation: 删除「{$name}」也会删除其用户、设置和评论。此操作无法撤销。GitHub App 会保留在 GitHub 上，您可以在那里删除它。请输入「{$id}」以确认。
+    delete_site_confirmation: 删除“{$name}”也会删除其用户、设置和评论。此操作无法撤销。GitHub App 会保留在 GitHub 上，您可以在那里删除它。请输入“{$id}”以确认。
     site_id_to_confirm: 用于确认的站点 ID
     data_key_locked_title: 管理员密钥已更改
     data_key_locked_description: 管理员密钥已更改，因此无法读取已存储的设置。请输入之前的密钥以保留这些设置；如果密钥已丢失，请重新开始。
@@ -517,7 +517,7 @@ additions:
     # {$name} is the user’s name, {$service} the Git host, e.g. GitHub
     account_required: '{$name} 只能使用 {$service} 登录，因此无法移除其 {$service} 用户名。请先重置其密码，以便该用户可以使用密码登录。'
     email_only: 使用电子邮件发送的链接登录
-    email_only_description: 用户在登录页面输入电子邮件地址即可收到链接，无需临时密码。之后您仍可通过「重置密码」为其设置临时密码。
+    email_only_description: 用户在登录页面输入电子邮件地址即可收到链接，无需临时密码。之后您仍可通过“重置密码”为其设置临时密码。
     adopt: 接管账户
     sign_in:
       # {$service} is the Git host, e.g. GitHub
@@ -577,7 +577,7 @@ additions:
       rule_members_hidden: 无人能通过此规则注册，因为 Sveltia CMS Additions 无法在 {$service} 上查看其成员。
       # Shown in the sign-up rules while they’re paused, e.g. after Start Over. {$service} is the
       # Git host, e.g. GitHub
-      rules_paused_notice: 通过这些规则注册的功能已暂停。如果您使用过「重新开始」，所有人的 {$service} 账户关联都已解除。请先重新关联现有用户的账户，然后再开启注册。否则他们会获得新账户，即使旧账户已被停用。
+      rules_paused_notice: 通过这些规则注册的功能已暂停。如果您使用过“重新开始”，所有人的 {$service} 账户关联都已解除。请先重新关联现有用户的账户，然后再开启注册。否则他们会获得新账户，即使旧账户已被停用。
       # Label of the switch that pauses or resumes sign-ups through the rules
       rules_enabled: 允许用户通过这些规则注册
       resume_rules: 重新开启注册
@@ -600,11 +600,11 @@ additions:
         unreachable: 无法连接 GitHub。请稍后重试。
       check_again: 再次检查
       # {$branch} is the name of the repository’s default branch
-      branch_protected: 规则集已保护「{$branch}」分支，防止强制推送和删除。
-      branch_bypassed: 规则集保护着「{$branch}」分支，但该应用可以绕过这些规则，因此编辑者仍可能强制推送到该分支或将其删除。请将该应用从这些规则集的绕过列表中移除。
-      branch_unprotected: 没有规则集保护「{$branch}」分支免受强制推送和删除，因此编辑者可能改写其历史记录或将其删除。请在仓库设置中添加一个同时阻止这两种操作的规则集，且不要将该应用加入其绕过列表。
+      branch_protected: 规则集已保护“{$branch}”分支，防止强制推送和删除。
+      branch_bypassed: 规则集保护着“{$branch}”分支，但该应用可以绕过这些规则，因此编辑者仍可能强制推送到该分支或将其删除。请将该应用从这些规则集的绕过列表中移除。
+      branch_unprotected: 没有规则集保护“{$branch}”分支免受强制推送和删除，因此编辑者可能改写其历史记录或将其删除。请在仓库设置中添加一个同时阻止这两种操作的规则集，且不要将该应用加入其绕过列表。
       repository_rules: 打开仓库规则
-      permissions_missing: Cloudflare Pages 和 Vercel 等托管服务会在检查运行和部署中报告部署预览，但该应用无法读取它们，因此 CMS 无法链接到这些预览。请在 GitHub 上的应用设置中，在「Repository permissions」下授予它对「Checks」和「Deployments」的只读权限，然后在安装设置中接受新权限。
+      permissions_missing: Cloudflare Pages 和 Vercel 等托管服务会在检查运行和部署中报告部署预览，但该应用无法读取它们，因此 CMS 无法链接到这些预览。请在 GitHub 上的应用设置中，在“Repository permissions”下授予它对“Checks”和“Deployments”的只读权限，然后在安装设置中接受新权限。
       app_permissions: 打开应用权限
       installation_settings: 打开安装设置
       private_key: 私钥
@@ -625,7 +625,7 @@ additions:
       repository: 仓库
       bots: 机器人账户
       # {$editor} and {$viewer} are the usernames of the bot accounts
-      bots_value: 编辑者使用「{$editor}」，查看者使用「{$viewer}」
+      bots_value: 编辑者使用“{$editor}”，查看者使用“{$viewer}”
       oauth: OAuth 登录
       oauth_on: 已设置
       oauth_off: 未设置
@@ -638,18 +638,18 @@ additions:
         ok: 连接运行正常。
         not_connected: 此服务尚未连接。请在登录页面使用管理员密钥运行设置向导。
         credentials_missing: 更换管理员密钥时，机器人账户的密码已丢失。请在下方重新输入。
-        credentials_rejected: Git 托管服务不接受某个机器人账户，例如其密码或仓库访问权限已更改，或启用了机器人账户无法使用的双重身份验证。请修复该账户后选择「再次检查」，或在下方重新输入机器人账户。
+        credentials_rejected: Git 托管服务不接受某个机器人账户，例如其密码或仓库访问权限已更改，或启用了机器人账户无法使用的双重身份验证。请修复该账户后选择“再次检查”，或在下方重新输入机器人账户。
         unreachable: 无法连接 Git 托管服务。请稍后重试。
       check_again: 再次检查
       replace_title: 替换连接
       replace_description: 请重新输入机器人账户，例如在更改密码之后。除非更改实例 URL，否则将 OAuth 字段留空即可保留当前应用。
       project: 项目
       # {$username} is the user the token belongs to, {$date} the date the token expires
-      token_expires: 「{$username}」，{$date} 过期
+      token_expires: “{$username}”，{$date} 过期
       # {$username} is the user the token belongs to
-      token_no_expiry: 「{$username}」，无过期日期
+      token_no_expiry: “{$username}”，无过期日期
       # {$branch} is the default branch
-      branch_not_writable: 编辑者令牌无法推送到「{$branch}」分支。请在 GitLab 中前往项目的「设置 → 仓库 → 受保护分支」，允许开发者（Developer）向其推送。
+      branch_not_writable: 编辑者令牌无法推送到“{$branch}”分支。请在 GitLab 中前往项目的“设置 → 仓库 → 受保护分支”，允许开发者（Developer）向其推送。
       replace_tokens_description: 请重新输入令牌，例如在吊销某个令牌之后。除非更改实例 URL，否则将 OAuth 字段留空即可保留当前应用。
       token_statuses:
         credentials_missing: 更换管理员密钥时，令牌已丢失。请在下方重新输入。
@@ -660,7 +660,7 @@ additions:
   # Administration section for the API keys and the deploy hook an admin shares with everyone
   credentials:
     title: 凭据
-    description: 在此输入的 API 密钥和部署钩子将供所有登录用户使用，除非用户在「设置」中输入了自己的。任何登录 CMS 的人都可以读取它们，因此请仅输入您愿意与团队共享的密钥。
+    description: 在此输入的 API 密钥和部署钩子将供所有登录用户使用，除非用户在“设置”中输入了自己的。任何登录 CMS 的人都可以读取它们，因此请仅输入您愿意与团队共享的密钥。
     save: 保存凭据
     saved: 凭据已保存。
     # {$service} is the service name, e.g. DeepL
@@ -712,7 +712,7 @@ additions:
     method_disabled: 通过 GitHub 登录已关闭。
     access_denied: 登录已取消。
     github_app_not_set_up: Sveltia CMS Additions 尚未连接到 GitHub。请联系管理员完成设置。
-    invalid_tenant_id: 站点 ID 必须为 1 到 32 个小写字母、数字和连字符，且不能为「default」。
+    invalid_tenant_id: 站点 ID 必须为 1 到 32 个小写字母、数字和连字符，且不能为“default”。
     invalid_tenant_name: 站点名称不能超过 100 个字符。
     tenant_exists: 已存在使用此 ID 的站点。
     github_app_missing: 尚未设置 GitHub App。
@@ -726,7 +726,7 @@ additions:
     provider_account_taken: 其他用户已使用此 {$provider} 账户登录。
     rule_group_not_connected: Sveltia CMS Additions 无法查看 {$provider} 上某条注册规则所指定群组的成员。
     provider_not_set_up: Sveltia CMS Additions 尚未连接到 {$provider}。请联系管理员完成设置。
-    provider_sign_in_unavailable: 使用 {$provider} 登录需要 OAuth 应用。请先在「Git 托管服务」部分为连接添加一个。
+    provider_sign_in_unavailable: 使用 {$provider} 登录需要 OAuth 应用。请先在“Git 托管服务”部分为连接添加一个。
     provider_access_required: 您的 {$provider} 账户没有该仓库的写入权限，因此无法设置定时发布。
     invalid_url: 此 URL 上没有 Gitea 或 Forgejo 实例。请确保它以 `https://` 开头。
     invalid_repository: 仓库的格式必须为 `owner/name`。
@@ -817,7 +817,7 @@ additions:
     # Asked before an entry scheduled to be published is moved back for more work
     move_dialog_title: 取消定时并移动
     # {$status} is the name of the stage, e.g. Draft
-    move_dialog_message: 此条目已设置定时发布。将其移至「{$status}」会取消定时。
+    move_dialog_message: 此条目已设置定时发布。将其移至“{$status}”会取消定时。
     move_and_unschedule: 移动并取消定时
     unschedule: 取消定时
     no_hooks: 按计划发布条目时，不会运行发布事件钩子。
@@ -856,7 +856,7 @@ working_in_demo_mode: 演示模式
 demo_welcome:
   title: 欢迎使用 Sveltia CMS 演示
   description: 欢迎随意探索 CMS 并编辑示例内容。您的更改仅保存在此浏览器中，不会发布到网上，其他人也无法看到。
-  reset_hint: 要使用原始内容重新开始，请在「设置」>「数据管理」中选择「清除所有数据」。
+  reset_hint: 要使用原始内容重新开始，请在“设置”>“数据管理”中选择“清除所有数据”。
   button_label: 开始使用
 
 # Account menu: action items for sign-out and app installation
@@ -910,7 +910,7 @@ locale_load_failed: 无法加载 {$locale} 翻译。请稍后重试。
 
 # Toast notification shown when changes saved with the local backend couldn’t be committed to Git
 # {$reason} is one of the `local_git_skip_reasons` strings below
-local_git_not_committed: 您的更改已保存，但未提交到 Git。{$reason} 如果只想保存文件，请在「设置」>「开发者」中关闭 Git 提交。
+local_git_not_committed: 您的更改已保存，但未提交到 Git。{$reason} 如果只想保存文件，请在“设置”>“开发者”中关闭 Git 提交。
 local_git_skip_reasons:
   unsupported_repository: 您的仓库使用了 CMS 不支持的 Git 功能，例如关联工作树、SHA-256 对象名、reftable 格式、稀疏索引，或 feature.manyFiles 选项和 git add -N 所使用的版本 3 或 4 的索引。
   missing_identity: 仓库的 Git 配置中未设置您的姓名和电子邮件地址，且 CMS 无法读取您的全局配置。请在仓库中使用 git config --local user.name "Your Name" 和 git config --local user.email "you@example.com" 进行设置。
@@ -981,12 +981,12 @@ loading_branches: 正在加载分支……
 no_branches: 未找到分支。
 # Toast notification shown when the branch requested with the `branch` URL parameter isn’t available
 # {$branch} is the branch name
-branch_not_available: 「{$branch}」分支不可用，因此改用默认分支。
+branch_not_available: “{$branch}”分支不可用，因此改用默认分支。
 # Button on the sign-in error page that opens the CMS on the default branch when the branch requested with the `branch` URL parameter can’t be loaded
 back_to_default_branch: 返回默认分支
 # Infobar shown on a small screen while the CMS works on a branch other than the configured one
 # {$branch} is the branch name
-other_branch_notice: 您正在「{$branch}」分支上工作。
+other_branch_notice: 您正在“{$branch}”分支上工作。
 
 # Help menu: button aria-labels and section headings
 show_help_menu: 显示帮助菜单
@@ -1084,26 +1084,26 @@ viewing_asset_folder_list: 您正在浏览资源文件夹列表。
 viewing_x_collection: |
   .input {$count :integer}
   .match $count
-    0   {{ 您正在浏览「{$collection}」集合，目前没有条目。 }}
-    *   {{ 您正在浏览「{$collection}」集合，有 {$count} 个条目。 }}
+    0   {{ 您正在浏览“{$collection}”集合，目前没有条目。 }}
+    *   {{ 您正在浏览“{$collection}”集合，有 {$count} 个条目。 }}
 # Asset folder view announcements with asset counts
 # {$folder} is the folder label and {$count} is the number of assets in it
 viewing_x_asset_folder: |
   .input {$count :integer}
   .match $count
-    0   {{ 您正在浏览「{$folder}」资源文件夹，目前没有资源。 }}
-    *   {{ 您正在浏览「{$folder}」资源文件夹，有 {$count} 个资源。 }}
+    0   {{ 您正在浏览“{$folder}”资源文件夹，目前没有资源。 }}
+    *   {{ 您正在浏览“{$folder}”资源文件夹，有 {$count} 个资源。 }}
 # Cloud storage service view announcement
 # {$service} is the cloud storage service name, e.g. Uploadcare
 viewing_x_external_location: 您正在浏览 {$service} 上的资源。
 # Administration page announcements
 viewing_admin_section_list: 您正在浏览管理页面的分区列表。
 # {$section} is the section label, e.g. Users
-viewing_x_admin_section: 您正在浏览管理页面的「{$section}」分区。
+viewing_x_admin_section: 您正在浏览管理页面的“{$section}”分区。
 
 # Singleton file selection announcement
 # {$file} is the singleton file name
-singleton_selected_announcement: 按回车键编辑「{$file}」文件。
+singleton_selected_announcement: 按回车键编辑“{$file}”文件。
 
 # Error messages: page, collection, folder or file not found
 page_not_found: 未找到页面。
@@ -1292,7 +1292,7 @@ readonly_collection: 此集合为只读。您可以查看其内容，但无法�
 readonly_entry: 此条目为只读。您可以查看，但无法进行任何更改。
 readonly_asset_folder: 此文件夹为只读。您可以查看其中的资源，但无法进行任何更改。
 readonly_asset_library: 资源库为只读。您可以查看资源，但无法进行任何更改。编辑条目时仍可上传文件。
-readonly_branch: 您没有推送到「{$branch}」分支的权限。您可以查看此内容，但无法进行任何更改。
+readonly_branch: 您没有推送到“{$branch}”分支的权限。您可以查看此内容，但无法进行任何更改。
 # Shown for a collection that uses Editorial Workflow when the CMS has been started offline
 readonly_offline: 在恢复联网之前无法编辑此集合，因为其草稿在离线时不可用。
 readonly_role: 您只有查看权限。您可以查看内容和资源，但无法进行任何更改。
@@ -1331,9 +1331,9 @@ search_all_contents: 搜索所有内容
 search_all_assets: 搜索所有资源
 # Added to the screen reader announcement when a search is limited
 # {$target} is the name of a collection or an asset folder
-searching_in_x: 正在「{$target}」中搜索。
+searching_in_x: 正在“{$target}”中搜索。
 # {$terms} is the current search query text
-search_results_for_x: 「{$terms}」的搜索结果
+search_results_for_x: “{$terms}”的搜索结果
 
 # Search result announcements (ARIA live regions)
 # Entry search results with counts
@@ -1341,15 +1341,15 @@ search_results_for_x: 「{$terms}」的搜索结果
 viewing_entry_search_results: |
   .input {$count :integer}
   .match $count
-    0   {{ 您正在浏览「{$terms}」的搜索结果。未找到任何条目。 }}
-    *   {{ 您正在浏览「{$terms}」的搜索结果。共找到 {$count} 个条目。 }}
+    0   {{ 您正在浏览“{$terms}”的搜索结果。未找到任何条目。 }}
+    *   {{ 您正在浏览“{$terms}”的搜索结果。共找到 {$count} 个条目。 }}
 # Asset search results with counts
 # {$terms} is the search query and {$count} is the number of matching assets
 viewing_asset_search_results: |
   .input {$count :integer}
   .match $count
-    0   {{ 您正在浏览「{$terms}」的搜索结果。未找到任何资源。 }}
-    *   {{ 您正在浏览「{$terms}」的搜索结果。共找到 {$count} 个资源。 }}
+    0   {{ 您正在浏览“{$terms}”的搜索结果。未找到任何资源。 }}
+    *   {{ 您正在浏览“{$terms}”的搜索结果。共找到 {$count} 个资源。 }}
 
 # Result count labels
 # Used in search result headings to show counts
@@ -1461,7 +1461,7 @@ new_folder: 新建文件夹
 new_folder_name: 文件夹名称
 new_folder_create: 创建
 # {$folder} is the path of the folder the new one will be created in, starting with a slash
-new_folder_description: 新文件夹将创建在「{$folder}」中。
+new_folder_description: 新文件夹将创建在“{$folder}”中。
 # Validation errors for the new folder name
 new_folder_error:
   empty: 文件夹名称不能为空。
@@ -1490,8 +1490,8 @@ enter_new_name_for_folder: |
 confirm_deleting_folder: |
   .input {$count :integer}
   .match $count
-    0 {{ 您确定要删除空文件夹「{$name}」吗？ }}
-    * {{ 您确定要删除「{$name}」文件夹及其中的 {$count} 个资源吗？ }}
+    0 {{ 您确定要删除空文件夹“{$name}”吗？ }}
+    * {{ 您确定要删除“{$name}”文件夹及其中的 {$count} 个资源吗？ }}
 # Progress and error messages while the folder is being renamed or deleted
 renaming_folder: 正在重命名文件夹……
 renaming_folder_failed: 无法重命名文件夹。
@@ -1614,14 +1614,14 @@ enter_new_name_for_asset_error:
   folder_duplicate: 此处已存在同名的文件夹。
 # Shown while renaming a file whose name will be changed on saving, e.g. by the `slugify_filename`
 # media library option
-file_will_be_saved_as: 文件将保存为「{$name}」。
+file_will_be_saved_as: 文件将保存为“{$name}”。
 # Confirmation dialog shown when the file extension is changed while renaming an asset
 change_file_extension: 更改文件扩展名
 # {$oldExtension} and {$newExtension} are file extensions without a leading dot, e.g. png
 confirm_file_extension_change:
-  change: 您确定要将扩展名从「.{$oldExtension}」更改为「.{$newExtension}」吗？
-  add: 您确定要添加扩展名「.{$newExtension}」吗？
-  remove: 您确定要移除扩展名「.{$oldExtension}」吗？
+  change: 您确定要将扩展名从“.{$oldExtension}”更改为“.{$newExtension}”吗？
+  add: 您确定要添加扩展名“.{$newExtension}”吗？
+  remove: 您确定要移除扩展名“.{$oldExtension}”吗？
 file_extension_change_warning: 如果扩展名与实际文件格式不符，文件可能无法正常显示或处理。
 
 # Replace asset: menu item and dialog title
@@ -1847,14 +1847,14 @@ uploading_files: 正在上传文件
 # Replace file confirmation
 # Dialog body when replacing an existing file
 # {$name} is the existing file name that will be replaced
-confirm_replacing_file: 将用此文件替换「{$name}」：
+confirm_replacing_file: 将用此文件替换“{$name}”：
 
 # Upload confirmation with destination folder
 # {$folder} is the destination folder label and {$count} is the number of files being uploaded
 confirm_uploading_files: |
   .input {$count :integer}
   .match $count
-    * {{ 这些文件将保存到「{$folder}」文件夹： }}
+    * {{ 这些文件将保存到“{$folder}”文件夹： }}
 
 # File size validation
 # Warning section for files exceeding size limits
@@ -1893,7 +1893,7 @@ mismatched_files: 格式不符的文件
 warning_mismatched_files: |
   .input {$count :integer}
   .match $count
-    * {{ 这些文件的格式与「{$name}」不同，无法替换。请将文件转换为相同格式后重试。 }}
+    * {{ 这些文件的格式与“{$name}”不同，无法替换。请将文件转换为相同格式后重试。 }}
 
 # File name conflict resolution
 # {$count} is the number of conflicting file names in the target folder
@@ -1906,7 +1906,7 @@ file_name_conflict_confirmation_with_name: |
   .input {$count :integer}
   .input {$name :string}
   .match $count
-    * {{ 此文件夹中名为「{$name}」的文件已存在。是否要替换？ }}
+    * {{ 此文件夹中名为“{$name}”的文件已存在。是否要替换？ }}
 file_name_conflict_resolution: 文件名冲突解决
 # Option to keep both files (rename the new one)
 keep_both: 两者都保留
@@ -1974,7 +1974,7 @@ delete_template: 删除模板
 # Accessible name of the button deleting a template; {$name} is the template name
 delete_template_x: 删除 {$name}
 # {$name} is the template name
-confirm_deleting_template: 您确定要删除模板「{$name}」吗？
+confirm_deleting_template: 您确定要删除模板“{$name}”吗？
 # Added to `confirm_deleting_template` for the collection’s default template
 confirm_deleting_default_template: 它是默认模板，因此删除后新条目将从空白开始。
 # Error shown when a template couldn’t be deleted
@@ -2056,11 +2056,11 @@ asset_publish_confirm_delete: 删除的文件将从您的站点移除。
 asset_publish_confirm_metadata: 对元数据的更改将被发布。
 assets_pending_change: 该文件有待审核的更改。请先发布或放弃这些更改。
 asset_request_not_allowed: 现在无法对该拉取请求执行此操作。其阶段或您的权限可能已发生变化。
-asset_request_move_next: 移至「{$stage}」
+asset_request_move_next: 移至“{$stage}”
 asset_request_working: 正在更新文件……
 asset_request_published: 文件已发布。
 asset_request_discarded: 文件已放弃。
-asset_awaiting_stage_note: 发布前请先在编辑工作流页面将其移至「{$stage}」。
+asset_awaiting_stage_note: 发布前请先在编辑工作流页面将其移至“{$stage}”。
 asset_awaiting_review_delete_note: 此文件的删除操作已保存待审核。在删除操作发布之前，文件仍保留在您的站点上。
 asset_awaiting_review_metadata_note: 此文件的元数据更改已保存待审核，在发布之前不会出现在您的站点上。
 asset_request_file_deleted: '{$path}（已删除）'
@@ -2150,9 +2150,9 @@ local_draft:
   # Button and dialog title
   discard: 放弃草稿
   # aria-label of the button. {$name} is the draft’s title
-  discard_x: 放弃草稿「{$name}」
+  discard_x: 放弃草稿“{$name}”
   # {$name} is the draft’s title
-  confirm_discarding: 您确定要放弃草稿「{$name}」吗？它将从此浏览器中删除且无法恢复。
+  confirm_discarding: 您确定要放弃草稿“{$name}”吗？它将从此浏览器中删除且无法恢复。
 
 # Editor toolbar actions
 cancel_editing: 取消编辑
@@ -2162,14 +2162,14 @@ cancel_editing: 取消编辑
 # {$name} is the singular label of the collection being created in
 create_entry_title: 创建 {$name}
 # {$collection} is the collection label
-create_entry_announcement: 您正在「{$collection}」集合中创建新条目。
+create_entry_announcement: 您正在“{$collection}”集合中创建新条目。
 # Editing an existing entry
 # {$entry} is the current entry label and {$collection} is the collection label
-edit_entry_announcement: 您正在「{$collection}」集合中编辑「{$entry}」条目。
+edit_entry_announcement: 您正在“{$collection}”集合中编辑“{$entry}”条目。
 # {$file} is the file name and {$collection} is the collection label
-edit_file_announcement: 您正在「{$collection}」集合中编辑「{$file}」文件。
+edit_file_announcement: 您正在“{$collection}”集合中编辑“{$file}”文件。
 # {$file} is the singleton file name
-edit_singleton_announcement: 您正在编辑「{$file}」文件。
+edit_singleton_announcement: 您正在编辑“{$file}”文件。
 
 # Save button variants
 # Shown when CI skip is enabled/disabled
@@ -2271,7 +2271,7 @@ content_options: 内容选项
 
 # Field container labels
 # {$field} is the field’s display label
-x_field: 「{$field}」字段
+x_field: “{$field}”字段
 
 # Field options menu
 show_field_options: 显示字段选项
@@ -2407,7 +2407,7 @@ edit_slug_error:
   invalid: 别名不能包含特殊字符（包括斜杠和空格）。
   duplicate: 此别名已用于其他条目。
 # {$slug} is the slug filled from the slug template, which a number is added to when another entry uses it
-slug_numbered: 别名「{$slug}」已用于其他条目，因此将在其后添加数字。
+slug_numbered: 别名“{$slug}”已用于其他条目，因此将在其后添加数字。
 
 # Entry path editing for nested entries
 # Heading for the parent folder picker shown when the `meta.path` option is enabled
@@ -2416,13 +2416,13 @@ new_parent_folder: 新建文件夹
 new_parent_folder_create: 创建
 new_parent_folder_name: 文件夹名称
 # {$folder} is the name of the folder the new one will be created in
-new_parent_folder_description: 新文件夹将创建在「{$folder}」中。
+new_parent_folder_description: 新文件夹将创建在“{$folder}”中。
 new_parent_folder_error:
   empty: 文件夹名称不能为空。
   invalid: 文件夹名称不能包含斜杠或以点开头，且必须包含字母或数字。
   duplicate: 此处已存在同名文件夹。
 edit_path_error:
-  invalid: 路径不能包含「..」等相对路径片段。
+  invalid: 路径不能包含“..”等相对路径片段。
   recursive: 条目不能移动到其自身的子文件夹中。
   duplicate: 此路径已用于其他条目。
 
@@ -2557,7 +2557,7 @@ entry_sidebar:
 
   # Revisions dialog: compares the revisions of an entry and restores one
   revisions:
-    title: 「{$title}」的修订版本
+    title: “{$title}”的修订版本
     title_untitled: 修订版本
     # Label of the slider that selects a revision
     slider_label: 修订版本
@@ -2575,7 +2575,7 @@ entry_sidebar:
     # Label of a revision saved to a draft that hasn’t been published yet
     unpublished: 未发布
     restore: 恢复此版本
-    restore_from: 恢复「起始」版本
+    restore_from: 恢复“起始”版本
     show_unchanged: 显示未更改的字段
     loading: 正在加载版本……
     fetch_failed: 加载版本失败。
@@ -2734,7 +2734,7 @@ remote_change:
 
 # Asset details announcement
 # {$name} is the selected asset name
-viewing_x_asset_details: 您正在查看「{$name}」资源的详细信息。
+viewing_x_asset_details: 您正在查看“{$name}”资源的详细信息。
 
 # Asset editor container aria-label
 asset_editor: 资源编辑器
@@ -2895,7 +2895,7 @@ paste_item_to_replace: 粘贴以替换
 paste_item: 粘贴项目
 list_item_copied: 项目已复制。
 # ⋮ stands for the icon of the item menu button; keep it, along with the button’s aria-label
-no_list_item_to_paste: 没有可粘贴的已复制项目。要复制项目，请打开项目的 ⋮（列表项选项）菜单并选择「复制」。
+no_list_item_to_paste: 没有可粘贴的已复制项目。要复制项目，请打开项目的 ⋮（列表项选项）菜单并选择“复制”。
 list_item_not_compatible: 复制的项目不适用于此列表。
 # {$count} is the number of the values left out, as the list doesn’t have the fields
 list_item_pasted_without_values: |
@@ -2943,16 +2943,16 @@ relation_field:
   move_unsupported: 这些更改会将 {$name} 移动到其他位置，此操作只能通过单独编辑它来完成。
   # Error shown when saving, if someone else has changed an entry edited from the field since. {$name}
   # is the summary of that entry
-  edit_conflict: 在您编辑「{$name}」之后，它已被他人更改。请从字段中重新打开它，将您的更改与最新版本进行对比。
+  edit_conflict: 在您编辑“{$name}”之后，它已被他人更改。请从字段中重新打开它，将您的更改与最新版本进行对比。
   # Error shown when saving, if someone else has deleted an entry edited from the field since.
   # {$name} is the summary of that entry
-  edit_deleted: 在您编辑「{$name}」之后，它已被他人删除。请将其从字段中移除以保存条目。
+  edit_deleted: 在您编辑“{$name}”之后，它已被他人删除。请将其从字段中移除以保存条目。
   # Accessible label of the menu listing the selected entries that can be edited
   select_entry_to_edit: 选择要编辑的条目
   # Warning shown in the editor of an entry that has been edited from a Relation field of another
   # entry, while the changes wait in that entry’s pull request. {$name} is the summary of that
   # entry
-  edited_with_entry: 此条目的更改正等待与「{$name}」一起发布。如果现在保存，两组更改将在该条目发布时合并；如果两者有重叠，合并可能会失败。
+  edited_with_entry: 此条目的更改正等待与“{$name}”一起发布。如果现在保存，两组更改将在该条目发布时合并；如果两者有重叠，合并可能会失败。
   # Warning shown in the dialog when an entry edited from the field has been changed by someone else
   # since. {$name} is the singular label of the collection
   changed_since_edit: 在您编辑此 {$name} 之后，它已被他人更改。您的更改显示在最新版本之上。请在更新前进行检查。
@@ -3233,7 +3233,7 @@ cloud_storage:
     iframe_title: Cloudinary 媒体库
     activate:
       button_label: 激活 Cloudinary
-      description: 登录后，再次点击「登录」按钮继续。
+      description: 登录后，再次点击“登录”按钮继续。
     auth_key_label: API 密钥（Secret）
     open_library: 打开 Cloudinary
 
@@ -3305,18 +3305,18 @@ config:
     unsupported_backend_suggestion: 请改用<a>支持的后端</a>。
     git_gateway_alternative: 如果您需要用户管理功能，请使用 <a>Sveltia CMS Additions</a>。
     missing_repository: 未定义仓库。
-    invalid_repository: 配置的仓库无效。格式必须为「owner/repo」。
+    invalid_repository: 配置的仓库无效。格式必须为“owner/repo”。
     # Don’t localize `api_root`
     missing_api_root: 未定义 `api_root` 选项。Forgejo 后端需要此选项。
-    invalid_root_dir: 根目录无效。它必须是仓库内的路径，且不能包含「..」。
-    invalid_root_dir_branch: 根目录不能用于 `editorial_workflow` 和 `preview` 发布模式的分支名称。其路径的任何部分都不能以点开头、以「.lock」结尾，或包含空格或冒号、星号等特殊字符。
+    invalid_root_dir: 根目录无效。它必须是仓库内的路径，且不能包含“..”。
+    invalid_root_dir_branch: 根目录不能用于 `editorial_workflow` 和 `preview` 发布模式的分支名称。其路径的任何部分都不能以点开头、以“.lock”结尾，或包含空格或冒号、星号等特殊字符。
     # Don’t localize `private_config` and `.sveltia/config.yml`
     invalid_private_config: '`private_config` 选项无效。它必须是仓库内 YAML、TOML 或 JSON 文件的路径，例如 `.sveltia/config.yml`。'
     # {$path} is the path to the private configuration file; Don’t localize `private_config`
-    private_config_not_found: 未找到私有配置文件「{$path}」。请检查 `private_config` 选项，并确认您有权访问该仓库。
+    private_config_not_found: 未找到私有配置文件“{$path}”。请检查 `private_config` 选项，并确认您有权访问该仓库。
     # {$path} is the path to the private configuration file
-    private_config_parse_failed: 无法解析私有配置文件「{$path}」。
-    path_outside_root_dir: 路径「{$path}」指向根目录之外，CMS 无法在该位置列出文件。
+    private_config_parse_failed: 无法解析私有配置文件“{$path}”。
+    path_outside_root_dir: 路径“{$path}”指向根目录之外，CMS 无法在该位置列出文件。
     oauth_implicit_flow: Sveltia CMS 不支持配置的认证方法（隐式授权）。请改用其他<a>认证方法</a>。
     github_pkce_unsupported: 由于 GitHub 的限制，暂不支持 PKCE 授权。请改用其他<a>认证方法</a>。
     additions_no_base_url: '`base_url` 选项必须是您的 Sveltia CMS Additions 服务的 URL。'
@@ -3328,7 +3328,7 @@ config:
     # Don’t localize `auth_scope`, `repo` and `public_repo`
     auth_scope_no_repo: '`auth_scope` 选项必须包含 `repo` 或 `public_repo`。'
     missing_media_folder: 未定义媒体文件夹。
-    public_folder_relative_path: 配置的公共文件夹无效。必须是以「/」开头的绝对路径。
+    public_folder_relative_path: 配置的公共文件夹无效。必须是以“/”开头的绝对路径。
     public_folder_absolute_url: Sveltia CMS 不支持为公共文件夹选项设置绝对 URL。
     # {$option} is `media_folder` or `public_folder` and {$tag} is the template tag from the configuration; Don’t localize the template tags. The curly brackets are escaped with backslashes for MessageFormat 2
     unsupported_folder_template_tag: '`{$option}` 选项包含模板标签 `{$tag}`，但此处不支持该标签。只能使用别名模板标签（如 `\{\{slug\}\}` 和 `\{\{year\}\}`），以及 `\{\{dirname\}\}`、`\{\{filename\}\}`、`\{\{extension\}\}`、`\{\{media_folder\}\}` 和 `\{\{public_folder\}\}` 标签。'
@@ -3343,13 +3343,13 @@ config:
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: '`publish_mode` 的 `stages` 选项必须以 `draft` 开头，并按 `draft`、`pending_review`、`pending_publish` 的顺序列出各阶段，且不能重复。'
     # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
-    invalid_ai_provider_url: 「{$provider}」提供商的 `ai_providers` 选项中的 URL 为 `{$url}`，但它必须是以 `https://` 或 `http://` 开头的绝对 URL。
+    invalid_ai_provider_url: “{$provider}”提供商的 `ai_providers` 选项中的 URL 为 `{$url}`，但它必须是以 `https://` 或 `http://` 开头的绝对 URL。
     # {$provider} is the provider name and {$model} is the model ID; Don’t localize `ai_providers` and `url`
-    ai_model_missing_url: '`ai_providers` 选项中「{$provider}」提供商的「{$model}」模型没有端点。请为该模型或提供商添加 `url` 选项。'
+    ai_model_missing_url: '`ai_providers` 选项中“{$provider}”提供商的“{$model}”模型没有端点。请为该模型或提供商添加 `url` 选项。'
     # Don’t localize `ai_providers`, `customendpoint` and `name`
     ai_provider_missing_name: '`ai_providers` 选项中的 `customendpoint` 提供商必须设置 `name` 选项。'
     # {$provider} is the provider name; Don’t localize `ai_providers`
-    duplicate_ai_provider_name: '`ai_providers` 选项中有多个名为「{$provider}」的提供商。每个提供商的名称必须唯一。'
+    duplicate_ai_provider_name: '`ai_providers` 选项中有多个名为“{$provider}”的提供商。每个提供商的名称必须唯一。'
     # Don’t localize `i18n` and `locales`
     i18n_no_locales: '`i18n.locales` 选项必须至少列出一种语言。'
     # {$locale} is the locale code from the configuration; Don’t localize `default_locale` and `locales`
@@ -3399,17 +3399,17 @@ config:
     # {$option} is an option name such as `slug` or `summary` and {$name} is the field name or template tag from the configuration
     option_field_not_found: '`{$option}` 选项引用了 `{$name}`，但未定义该字段。'
     # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
-    fieldset_not_found: 引用了字段集「{$name}」，但 `fieldsets` 选项中未定义它。
+    fieldset_not_found: 引用了字段集“{$name}”，但 `fieldsets` 选项中未定义它。
     # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`; Don’t localize `max_depth`
     circular_fieldset: 字段集包含了自身：{$path}。要在一定深度内重复它，请在形成循环的那处包含上添加 `max_depth` 选项。
     # {$name} is the fieldset name and {$path} is the names of the fieldsets including each other, e.g. `card → card`
-    fieldset_in_own_list: 「{$name}」字段集在同一字段列表中包含了自身：{$path}。它只能在 List 或 Object 字段内重复。
+    fieldset_in_own_list: “{$name}”字段集在同一字段列表中包含了自身：{$path}。它只能在 List 或 Object 字段内重复。
     # {$name} is the fieldset name, and {$min} and {$max} are numbers; Don’t localize `max_depth`
-    invalid_fieldset_max_depth: 「{$name}」包含项的 `max_depth` 选项必须是 {$min} 到 {$max} 之间的整数。
+    invalid_fieldset_max_depth: “{$name}”包含项的 `max_depth` 选项必须是 {$min} 到 {$max} 之间的整数。
     # {$name} is the fieldset name and {$max} is a formatted number; Don’t localize `max_depth`
-    fieldset_too_large: 重复「{$name}」字段集后，配置中的字段超过了 {$max} 个。请调低 `max_depth` 选项，或减少包含该字段集的位置。
+    fieldset_too_large: 重复“{$name}”字段集后，配置中的字段超过了 {$max} 个。请调低 `max_depth` 选项，或减少包含该字段集的位置。
     # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
-    fieldset_invalid_type: 无法在 `types` 选项中包含字段集「{$fieldset}」，因为其 `{$name}` 字段不是带有 `fields` 选项的 Object 字段。
+    fieldset_invalid_type: 无法在 `types` 选项中包含字段集“{$fieldset}”，因为其 `{$name}` 字段不是带有 `fields` 选项的 Object 字段。
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
     thumbnail_field_not_media: '`thumbnail` 选项引用了 `{$name}`，但它必须是 Image 或 File 字段，而不是 `{$widget}` 字段。'
     # Don’t localize `inline` or `multiple`
@@ -3744,9 +3744,9 @@ config:
     # Don’t localize `direct_publish`, `publish_mode` and `external_review`
     publish_mode_direct_publish_ignored: 由于已启用 `external_review`，`publish_mode` 的 `direct_publish` 选项将被忽略。
     # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
-    ai_provider_api_key_exposed: '`ai_providers` 选项中「{$provider}」提供商的 `apiKey` 选项包含密钥，任何能读取配置的人都能看到它。该密钥将被忽略。请将其写成 `$\{input:apiKey\}` 这样的输入变量，并改在 AI 设置中输入密钥。'
+    ai_provider_api_key_exposed: '`ai_providers` 选项中“{$provider}”提供商的 `apiKey` 选项包含密钥，任何能读取配置的人都能看到它。该密钥将被忽略。请将其写成 `$\{input:apiKey\}` 这样的输入变量，并改在 AI 设置中输入密钥。'
     # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
-    ai_provider_no_models: '`ai_providers` 选项中的「{$provider}」提供商没有 `models`，因此将被忽略。'
+    ai_provider_no_models: '`ai_providers` 选项中的“{$provider}”提供商没有 `models`，因此将被忽略。'
     # {$vendor} is the provider’s `vendor` value, e.g. `openai`; Don’t localize `ai_providers`, `url`, `apiType`, `reasoningEffortFormat` and `requestHeaders`
     ai_provider_endpoint_ignored: '`ai_providers` 选项中内置 `{$vendor}` 提供商及其模型的 `url`、`apiType`、`reasoningEffortFormat` 和 `requestHeaders` 选项会被忽略，因此其请求将发送到该提供商自身的 API。如需使用其他端点（如代理），请使用 `customendpoint` 提供商。'
     # Don’t localize `pattern`, `m` and `s`
@@ -3856,12 +3856,12 @@ config_editor:
   file_path: 文件路径
   open_file: 打开
   # {$path} is the path of the configuration file in the repository, e.g. static/admin/config.yml
-  aliases: 「{$path}」使用了 YAML 别名，在此处保存时无法保留。请改用文本编辑器编辑该文件。
-  invalid: 无法将「{$path}」作为配置文件读取。请先在文本编辑器中修复该文件。
-  load_failed: 无法打开「{$path}」。请检查网络连接后重试。
-  mismatch_git: 「{$path}」与站点提供的配置不同，可能是因为某项更改尚未部署。您在此处所做的更改将基于仓库版本保存。
-  mismatch_local: 「{$path}」与站点提供的配置不同。编辑前请确认它是正确的文件。
-  editing_file: 正在编辑「{$path}」
+  aliases: “{$path}”使用了 YAML 别名，在此处保存时无法保留。请改用文本编辑器编辑该文件。
+  invalid: 无法将“{$path}”作为配置文件读取。请先在文本编辑器中修复该文件。
+  load_failed: 无法打开“{$path}”。请检查网络连接后重试。
+  mismatch_git: “{$path}”与站点提供的配置不同，可能是因为某项更改尚未部署。您在此处所做的更改将基于仓库版本保存。
+  mismatch_local: “{$path}”与站点提供的配置不同。编辑前请确认它是正确的文件。
+  editing_file: 正在编辑“{$path}”
   # Tabs of the editor
   global_settings: 全局设置
   collections: 集合
@@ -3905,7 +3905,7 @@ config_editor:
   delete_value: 删除值
   # Asked before a change of an option that would lose some of its settings; {$name} is the option name
   discard_settings: 放弃设置
-  discard_settings_confirm: 选择此项后，「{$name}」的部分设置无法保留。要放弃这些设置吗？
+  discard_settings_confirm: 选择此项后，“{$name}”的部分设置无法保留。要放弃这些设置吗？
   # Shown in the Index File tab while the index file has no fields of its own
   index_file_no_fields: 索引文件使用集合的字段。添加字段即可让它拥有自己的字段。
   no_options: 此处没有可编辑的内容。
@@ -3919,7 +3919,7 @@ config_editor:
   companion_files: 附属文件
   add_companion_file: 添加附属文件
   # {$name} is the companion file label or name
-  delete_companion_file_confirm: 要删除「{$name}」吗？其内容文件会保留在仓库中。
+  delete_companion_file_confirm: 要删除“{$name}”吗？其内容文件会保留在仓库中。
   # Don’t localize `nested`, `meta.path` and `file`
   companion_files_unsupported: 附属文件不能与 `nested`、`meta.path` 或 `file` 选项同时使用。
   # Below the input for the path of a new companion file. The curly brackets are escaped; Don’t localize `slug`
@@ -3932,7 +3932,7 @@ config_editor:
   add_type: 添加变量类型
   field_type: 字段类型
   # {$type} is the field type, e.g. `string`
-  field_type_docs: 「{$type}」字段类型的文档
+  field_type_docs: “{$type}”字段类型的文档
   no_fields: 没有字段。
   # Field groups, shown as tabs in the entry editor
   field_group: 字段组
@@ -3944,10 +3944,10 @@ config_editor:
   ungroup_fields: 取消字段分组
   ungroup_fields_confirm: 要将字段移出分组吗？分组及其选项将被移除。
   # {$name} is the field group label or name
-  delete_field_group_confirm: 要删除「{$name}」及其字段吗？除非您在保存时选择移除，否则在这些字段中输入的值会保留在内容文件中。
+  delete_field_group_confirm: 要删除“{$name}”及其字段吗？除非您在保存时选择移除，否则在这些字段中输入的值会保留在内容文件中。
   # Kind of an item standing for the fields defined together in the `fieldsets` option
   fieldset: 字段集
-  fieldset_description: 此字段集的字段在「字段集」标签页中定义。对它们的更改会应用到所有包含该字段集的位置。
+  fieldset_description: 此字段集的字段在“字段集”标签页中定义。对它们的更改会应用到所有包含该字段集的位置。
   fieldset_missing: 此字段集未定义。
   edit_fieldset: 编辑字段集
   # Shown below the input for the `max_depth` option of an include of a fieldset; Don’t localize `required` and `false`
@@ -3974,10 +3974,10 @@ config_editor:
   add_fieldset: 添加字段集
   rename_fieldset: 重命名字段集
   # {$name} is the fieldset name
-  delete_fieldset_confirm: 要删除「{$name}」吗？
-  delete_used_fieldset_confirm: 要删除「{$name}」吗？其字段将复制到包含它的位置。
+  delete_fieldset_confirm: 要删除“{$name}”吗？
+  delete_used_fieldset_confirm: 要删除“{$name}”吗？其字段将复制到包含它的位置。
   # {$name} is the fieldset name
-  recursive_fieldset_not_deletable: 「{$name}」包含自身，因此在其他位置包含它时无法删除。请先移除这些包含。
+  recursive_fieldset_not_deletable: “{$name}”包含自身，因此在其他位置包含它时无法删除。请先移除这些包含。
   # Choice between a new field or variable type, and including a fieldset
   add_kind: 要添加的内容
   new_field: 新字段
@@ -3988,16 +3988,16 @@ config_editor:
   fields_to_extract: 要提取的字段
   fields_to_extract_error: 请至少选择一个字段。
   # {$name} is the collection or singleton name
-  delete_confirm: 要删除「{$name}」吗？其内容文件会保留在仓库中。
+  delete_confirm: 要删除“{$name}”吗？其内容文件会保留在仓库中。
   delete_divider_confirm: 要删除此分隔线吗？
   # {$name} is the collection group label or name
-  delete_collection_group_confirm: 要删除「{$name}」及其中的所有内容吗？内容文件会保留在仓库中。
+  delete_collection_group_confirm: 要删除“{$name}”及其中的所有内容吗？内容文件会保留在仓库中。
   # {$name} is the field or variable type label or name
-  delete_field_confirm: 要删除「{$name}」吗？除非您在保存时选择移除，否则在其中输入的值会保留在内容文件中。
+  delete_field_confirm: 要删除“{$name}”吗？除非您在保存时选择移除，否则在其中输入的值会保留在内容文件中。
   # {$name} is the file label or name
-  delete_file_confirm: 要删除「{$name}」吗？其内容文件会保留在仓库中。
+  delete_file_confirm: 要删除“{$name}”吗？其内容文件会保留在仓库中。
   # {$name} is the name of an item in a list, e.g. a preview size
-  delete_item_confirm: 要删除「{$name}」吗？
+  delete_item_confirm: 要删除“{$name}”吗？
   # Dialog to add a collection, a file of a file collection, or a singleton
   add_dialog_title:
     entry: 添加条目集合
@@ -4017,7 +4017,7 @@ config_editor:
   path_error: 请输入相对于项目根文件夹的路径。
   # Saving
   errors: 无法保存配置，因为其中存在错误。
-  comments_warning: 「{$path}」包含注释，保存后这些注释将丢失。仍要保存吗？
+  comments_warning: “{$path}”包含注释，保存后这些注释将丢失。仍要保存吗？
   saving: 正在保存配置……
   conflict: 自您打开配置文件以来，它在仓库中已被更改。请重新加载 CMS 以编辑最新版本。
   save_failed: 无法保存配置。
@@ -4130,7 +4130,7 @@ change_set:
     .input {$count :integer}
     .match $count
       * {{ {$count} 个文件 }}
-  working_notice: 您正在处理「{$name}」变更集。您的更改将一起审核和发布。
+  working_notice: 您正在处理“{$name}”变更集。您的更改将一起审核和发布。
   review: 审核
   leave: 退出
   preview: 打开预览
@@ -4377,7 +4377,7 @@ workflow:
   # Confirmation message shown before deleting a published entry, replacing the direct
   # `confirm_deleting_this_entry` when Editorial Workflow is enabled: the removal goes through
   # review, so it isn’t immediate. Keep the label name in sync with `pending_deletion` below
-  confirm_deleting_published_entry: 您确定要删除此条目吗？在删除操作发布之前，它不会被移除。在此之前，您仍可在条目列表中找到它，并标记为「待删除」。
+  confirm_deleting_published_entry: 您确定要删除此条目吗？在删除操作发布之前，它不会被移除。在此之前，您仍可在条目列表中找到它，并标记为“待删除”。
   # Confirmation dialogs shown before deleting an unpublished entry. Deleting closes the pull
   # request instead of committing a deletion to the configured branch. Keep the wording free of
   # Git jargon, as editors are often non-technical.
@@ -4445,8 +4445,8 @@ workflow:
   publish_refused_svg_images: 无法在此处发布此条目，因为它使用了 SVG 图片，而 SVG 图片可能包含脚本。请使用其他图片格式，或联系开发人员检查该图片并在该字段中允许使用 SVG 图片。
   review_on_x: 在 {$service} 上审核
   from_fork: 来自复刻
-  fork_entry_editable: 此条目来自贡献者从「{$fork}」提交的拉取请求。您的更改将保存到对方的分支。请在 Git 服务上审核并合并该拉取请求。
-  fork_entry_locked: 此条目来自贡献者从「{$fork}」提交的拉取请求。该贡献者不允许维护者编辑，因此在此处只能查看。
+  fork_entry_editable: 此条目来自贡献者从“{$fork}”提交的拉取请求。您的更改将保存到对方的分支。请在 Git 服务上审核并合并该拉取请求。
+  fork_entry_locked: 此条目来自贡献者从“{$fork}”提交的拉取请求。该贡献者不允许维护者编辑，因此在此处只能查看。
   fork_not_editable: 该贡献者不允许维护者编辑此拉取请求。
   fork_entry_gone: 该贡献者的拉取请求已不再打开，因此无法将更改保存到其中。
   # Error shown in the save error dialog when Save and Publish would also change entries or files of
@@ -4455,7 +4455,7 @@ workflow:
   publish_changes_reviewed_externally: |
     .input {$count :integer}
     .match $count
-      1 {{ 此更改还会更新「{$collections}」集合中的条目或文件，这些更改必须在 {$service} 上审核，因此无法立即发布。请改为保存条目以供审核。 }}
+      1 {{ 此更改还会更新“{$collections}”集合中的条目或文件，这些更改必须在 {$service} 上审核，因此无法立即发布。请改为保存条目以供审核。 }}
       * {{ 此更改还会更新以下集合中的条目或文件：{$collections}。这些更改必须在 {$service} 上审核，因此无法立即发布。请改为保存条目以供审核。 }}
   # Error shown in the save error dialog when an entry can’t be saved for review, because a request
   # the CMS doesn’t show is already open from the branch the entry would be saved to. `{$number}` is
@@ -4501,29 +4501,29 @@ open_authoring:
   # label on its OK button. {$repo} is the repository identifier in owner/repo format
   fork_repository: 复刻仓库
   fork: 复刻
-  confirm_forking_repository: 要为「{$repo}」提出更改建议，需要在您的账户中创建该仓库的复刻。您的更改将保存到该复刻中，并由维护者审核后再上线。
+  confirm_forking_repository: 要为“{$repo}”提出更改建议，需要在您的账户中创建该仓库的复刻。您的更改将保存到该复刻中，并由维护者审核后再上线。
   # Error shown when the user declined the dialog above
   fork_declined: 您需要在账户中拥有该仓库的复刻才能提出更改建议。
   # Error shown when the fork couldn’t be created. {$repo} is the repository identifier
-  fork_failed: 无法在您的账户中创建「{$repo}」仓库的复刻。
+  fork_failed: 无法在您的账户中创建“{$repo}”仓库的复刻。
   # Error shown when the user’s fork doesn’t have the branch the CMS is configured with, so there’s
   # nothing to start their changes from. {$fork} and {$repo} are repository identifiers in
   # owner/repo format, {$branch} is the branch name
-  fork_branch_missing: 您的复刻「{$fork}」中没有「{$branch}」分支。请从「{$repo}」仓库更新该复刻，然后重新登录。
+  fork_branch_missing: 您的复刻“{$fork}”中没有“{$branch}”分支。请从“{$repo}”仓库更新该复刻，然后重新登录。
   # Error shown when the CMS couldn’t work out whether the user can write to the repository, e.g.
   # because the API rate limit is exhausted. {$repo} is the repository identifier
-  permission_check_failed: 无法检查您对「{$repo}」仓库的访问权限。请稍后重试。
+  permission_check_failed: 无法检查您对“{$repo}”仓库的访问权限。请稍后重试。
   # Error shown when the repository can’t be forked, which is the default for a private
   # repository. {$repo} is the repository identifier
-  forking_disabled: 「{$repo}」仓库不允许复刻。请联系维护者为其启用复刻功能。
+  forking_disabled: “{$repo}”仓库不允许复刻。请联系维护者为其启用复刻功能。
   # Error shown when the user was invited to the repository but hasn’t accepted yet, so they still
   # have no access. {$repo} is the repository identifier
-  invitation_pending: 您有一个「{$repo}」仓库的待处理邀请。请在 GitHub 上接受邀请，然后重新登录。
+  invitation_pending: 您有一个“{$repo}”仓库的待处理邀请。请在 GitHub 上接受邀请，然后重新登录。
   # Error shown when the repository is private but the sign-in doesn’t cover private repositories.
   # {$repo} is the repository identifier
-  private_repo_scope_required: 您的登录未包含私有仓库的访问权限，因此无法读取「{$repo}」仓库。请联系维护者检查 CMS 的身份验证设置。
+  private_repo_scope_required: 您的登录未包含私有仓库的访问权限，因此无法读取“{$repo}”仓库。请联系维护者检查 CMS 的身份验证设置。
   # Error shown when a contributor tries to publish an entry, which only a maintainer can do
-  publish_unsupported: 只有维护者才能发布此站点的更改。请将您的条目标记为「审核中」，之后会有人进行查看。
+  publish_unsupported: 只有维护者才能发布此站点的更改。请将您的条目标记为“审核中”，之后会有人进行查看。
   # Error shown when a contributor changes the status of an entry whose request a maintainer has
   # published since the page was loaded, leaving nothing to review. The entry then leaves the
   # Editorial Workflow board and the editor closes. Keep the wording free of Git jargon
@@ -4532,7 +4532,7 @@ open_authoring:
   # contributor can’t do. It covers media library uploads and deletions, and entry reordering
   direct_commit_unsupported: 此更改无法直接进行。只有对条目的编辑可以提交审核。
   # Infobar shown while a contributor is signed in. {$repo} is their fork in owner/repo format
-  contributing_via_fork: 您的更改将保存到此仓库的复刻「{$repo}」中，并在审核后上线。
+  contributing_via_fork: 您的更改将保存到此仓库的复刻“{$repo}”中，并在审核后上线。
   view_fork: 查看复刻
 
 # ==============================================================================
@@ -4683,7 +4683,7 @@ prefs:
       edit: 编辑模型
       delete: 删除模型
       # {$model} is the model name
-      confirm_delete: 您确定要删除「{$model}」模型吗？如果它是最后一个模型，其提供商也会一并移除。
+      confirm_delete: 您确定要删除“{$model}”模型吗？如果它是最后一个模型，其提供商也会一并移除。
       # Provider step of the dialog
       provider: 提供商
       provider_description: 选择一个提供商，或添加自定义端点，例如 Ollama 或 LLM 网关。
@@ -4755,7 +4755,7 @@ prefs:
       not_ready: 目前无法提交更改。{$reason}
     deploy_hook:
       title: 部署钩子
-      description: 输入一个 Webhook URL，在您选择「发布更改」手动触发部署时调用。如果使用 GitHub Actions 或 GitLab CI/CD，可留空。
+      description: 输入一个 Webhook URL，在您选择“发布更改”手动触发部署时调用。如果使用 GitHub Actions 或 GitLab CI/CD，可留空。
       # Hook URL input
       url:
         field_label: Hook URL
@@ -4768,7 +4768,7 @@ prefs:
         removed: Authorization 标头已移除。
     resave:
       title: 重新保存内容
-      description: 更改配置（例如字段顺序）后，可在单次提交中重新保存所有条目，使它们以新格式写入。内容本身不会更改，Markdown 文本保持原样，但编辑器组件会按其当前输出写入。文件中的注释将被移除，顶部的注释以及通过「comment」字段选项设置的注释除外。
+      description: 更改配置（例如字段顺序）后，可在单次提交中重新保存所有条目，使它们以新格式写入。内容本身不会更改，Markdown 文本保持原样，但编辑器组件会按其当前输出写入。文件中的注释将被移除，顶部的注释以及通过“comment”字段选项设置的注释除外。
       button_label: 重新保存所有内容
       checking: 正在检查文件……
       nothing: 所有文件均已是当前格式。
