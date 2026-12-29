@@ -79,13 +79,14 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bundle
-          # The bundle, the npm build a test imports in Node.js, and the locale files the tests
-          # serve in place of the CDN
+          # The bundle, the npm build a test imports in Node.js, the locale files the tests serve
+          # in place of the CDN, and the manifest the package audit resolves
           path: |
             package/dist/
             package/npm/
             !package/npm/**/*.map
             package/locales/
+            package/package.json
           # Replace the bundle of an earlier attempt when the job is re-run, and keep it long
           # enough for a failed shard to be re-run on its own a few days later
           overwrite: true
@@ -109,6 +110,19 @@ jobs:
           - name: Build
             command: pnpm build
             bundle: upload
+    steps: *steps
+  # `pnpm check` audits the dependencies with the overrides of this repository, which aren’t
+  # published, so the package is also audited the way a site installs it
+  audit:
+    name: ${{ matrix.task.name }}
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        task:
+          - name: Audit the npm package
+            command: pnpm audit:package
+            bundle: download
     steps: *steps
   e2e:
     name: ${{ matrix.task.name }}

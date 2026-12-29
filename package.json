@@ -26,6 +26,7 @@
   },
   "type": "module",
   "scripts": {
+    "audit:package": "node scripts/audit-package.js",
     "bench": "playwright test -c bench/playwright.config.js",
     "bench:compare": "node bench/compare.js",
     "bench:profile": "node bench/summarize-profile.js",
