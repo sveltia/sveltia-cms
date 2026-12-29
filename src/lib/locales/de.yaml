@@ -1543,9 +1543,6 @@ asset_tools_load_failed: Die Medienwerkzeuge konnten nicht geladen werden. Bitte
 # Shown when the image editor or a panel to create an image can’t be loaded
 image_tools_load_failed: Die Bildwerkzeuge konnten nicht geladen werden. Bitte erneut versuchen.
 
-# Shown when the image editor or a panel to create an image can’t be loaded
-image_tools_load_failed: Die Bildwerkzeuge konnten nicht geladen werden. Bitte erneut versuchen.
-
 # Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
 # the Select Image dialog. The dialog title is the “edit_x” string above
 image_editor:
@@ -3827,6 +3824,8 @@ config:
     # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
     invalid_theme_option: Die Option `{$option}` ist auf `{$value}` gesetzt, was nicht verwendet werden kann, daher wird stattdessen der Standardwert verwendet.
     invalid_preview_size: Die Vorschaugröße `{$name}` wird ignoriert. `width` und `height` müssen ganze Zahlen von {$min} bis {$max} sein.
+    # Don’t localize `editor.live_preview` and `preview_path`
+    live_preview_without_preview_path: Die Option `editor.live_preview` ist aktiviert, aber `preview_path` ist nicht gesetzt, daher wird die integrierte Vorschau angezeigt.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: Die Option `stages` von `publish_mode` gilt nur für den Veröffentlichungsmodus `editorial_workflow` und wird daher bei `{$type}` ignoriert.
     # Don’t localize `external_review`, `publish_mode`, `editorial_workflow` and `draft`
@@ -3975,7 +3974,7 @@ config_editor:
   no_collection_group: Keine
   # Action to move the items of a collection group out of it and remove the group
   ungroup_collections: Gruppierung aufheben
-  ungroup_collections_confirm: Die Elemente dieser Gruppe aus ihr herausnehmen? Die Gruppe und ihre Optionen werden entfernt.
+  ungroup_collections_confirm: Sollen die Elemente aus dieser Gruppe herausgenommen werden? Die Gruppe und ihre Optionen werden entfernt.
   # Label of a collection list item without a name
   unnamed: Ohne Namen
   add_item: Hinzufügen
@@ -3995,7 +3994,7 @@ config_editor:
   delete_value: Wert löschen
   # Asked before a change of an option that would lose some of its settings; {$name} is the option name
   discard_settings: Einstellungen verwerfen
-  discard_settings_confirm: Einige Einstellungen von „{$name}“ können bei dieser Auswahl nicht erhalten bleiben. Verwerfen?
+  discard_settings_confirm: Einige Einstellungen von „{$name}“ können bei dieser Auswahl nicht erhalten bleiben. Sollen sie verworfen werden?
   # Shown in the Index File tab while the index file has no fields of its own
   index_file_no_fields: Die Index-Datei verwendet die Felder der Sammlung. Fügen Sie ein Feld hinzu, um ihr eigene Felder zu geben.
   no_options: Es gibt hier nichts zu bearbeiten.
@@ -4149,7 +4148,7 @@ config_editor:
       shared: Eine andere Sammlung, die dieselbe Datei verwendet, hat das Feld noch.
       body_field: Die Änderung betrifft den Textkörper der Datei.
       read_only: Die Datei kann nicht geändert werden.
-      data_loss: Beim erneuten Speichern der Datei gingen Teile ihrer Daten verloren.
+      data_loss: Beim erneuten Speichern der Datei würden Teile ihrer Daten verloren gehen.
       failed: Die Datei konnte nicht geprüft werden. Details stehen in der Browser-Konsole.
     # Shown after a shortened list of files; {$count} is the number of files not listed
     more: |
@@ -4305,7 +4304,7 @@ workflow:
     dismissed: Verworfen
     # Note on a review or comment by someone who can’t make changes to the repository
     outsider: Kein Schreibzugriff
-    refresh: Neu laden
+    refresh: Aktualisieren
     # Notes in the Review panel and dialog, for a public and a private repository, and for one that
     # may be either. {$service} is the Git service name
     visibility_public: Kommentare werden auf {$service} veröffentlicht, wo alle sie lesen können.
@@ -4321,7 +4320,7 @@ workflow:
     reply: Antworten
     # Accessible name of the text box of a reply
     reply_label: Ihre Antwort
-    resolve: Erledigen
+    resolve: Als erledigt markieren
     reopen: Wieder öffnen
     # Heading of a collapsed resolved comment. {$label} is the field label
     resolved_label: 'Erledigt: {$label}'
@@ -4338,11 +4337,11 @@ workflow:
     submitted: Ihre Prüfung wurde übermittelt.
     # Section of the Review panel listing who is asked to review
     requested_reviewers: Angefragte Prüfende
-    no_requested_reviewers: Niemand wurde um eine Prüfung gebeten.
+    no_requested_reviewers: Es wurde niemand um eine Prüfung gebeten.
     request_review: Prüfung anfordern
     # Accessible name of the button to withdraw a review request. {$name} is the person
     remove_reviewer: '{$name} entfernen'
-    no_candidates: Es gibt niemanden sonst, den Sie fragen können.
+    no_candidates: Es gibt sonst niemanden, den Sie fragen können.
     candidates_failed: Die Personenliste konnte nicht geladen werden.
     reviewer_failed: Die Prüfenden konnten nicht aktualisiert werden. Bitte erneut versuchen.
     # Shown in the Review panel when the entry has no unpublished changes
@@ -4385,7 +4384,7 @@ workflow:
   # number of files
   review_notifications:
     # The signed-in user is asked to review the change
-    review_requested: Ihre Prüfung ist angefragt
+    review_requested: Ihre Prüfung wurde angefordert
     # Reviewers have asked the signed-in user to revise their change. {$names} lists the reviewers
     changes_requested: Änderungen angefordert von {$names}
   # Summary of the reviews of an unpublished entry, shown on the cards of the Editorial Workflow page
@@ -4393,7 +4392,7 @@ workflow:
     changes_requested: Änderungen angefordert
     approved: Genehmigt
     # The signed-in user has been asked to review and hasn’t done so yet
-    review_requested: Prüfung angefragt
+    review_requested: Prüfung angefordert
     # Shown next to “Changes requested” or “Approved”. {$names} is the list of reviewers
     by: von {$names}
     # Shown next to “Changes requested” when changes have been made since they were asked for
@@ -4551,8 +4550,8 @@ workflow:
   publish_changes_reviewed_externally: |
     .input {$count :integer}
     .match $count
-    one {{ Diese Änderung aktualisiert auch Einträge oder Dateien in der Sammlung „{$collections}“, die auf {$service} geprüft werden müssen. Sie kann daher nicht sofort veröffentlicht werden. Speichern Sie den Eintrag stattdessen zur Prüfung. }}
-    *   {{ Diese Änderung aktualisiert auch Einträge oder Dateien in diesen Sammlungen: {$collections}. Sie müssen auf {$service} geprüft werden, daher kann die Änderung nicht sofort veröffentlicht werden. Speichern Sie den Eintrag stattdessen zur Prüfung. }}
+      one {{ Diese Änderung aktualisiert auch Einträge oder Dateien in der Sammlung „{$collections}“, die auf {$service} geprüft werden müssen. Sie kann daher nicht sofort veröffentlicht werden. Speichern Sie den Eintrag stattdessen zur Prüfung. }}
+      *   {{ Diese Änderung aktualisiert auch Einträge oder Dateien in diesen Sammlungen: {$collections}. Sie müssen auf {$service} geprüft werden, daher kann die Änderung nicht sofort veröffentlicht werden. Speichern Sie den Eintrag stattdessen zur Prüfung. }}
   # Error shown in the save error dialog when an entry can’t be saved for review, because a request
   # the CMS doesn’t show is already open from the branch the entry would be saved to. `{$number}` is
   # the request number, e.g. `#12` on GitHub or `!12` on GitLab. Keep the wording free of Git jargon
