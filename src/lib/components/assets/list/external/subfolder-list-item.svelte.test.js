@@ -197,4 +197,17 @@ describe('SubfolderListItem', () => {
     await expect.element(page.getByRole('menuitem', { name: 'Rename Folder' })).toBeDisabled();
     await expect.element(page.getByRole('menuitem', { name: 'Delete Folder' })).toBeDisabled();
   });
+
+  test.each([{ rename: false }, { move: false }])(
+    'omits renaming but not deleting with %o',
+    async (assetLibrary) => {
+      cmsConfig.current = /** @type {any} */ ({ asset_library: assetLibrary });
+
+      await render(SubfolderListItem, { subfolder, rowIndex: 0, viewType: 'list' });
+      await page.getByRole('button', { name: 'Show Folder Options' }).click();
+
+      await expect.element(page.getByRole('menuitem', { name: 'Delete Folder' })).toBeEnabled();
+      expect(page.getByRole('menuitem', { name: 'Rename Folder' }).elements()).toHaveLength(0);
+    },
+  );
 });

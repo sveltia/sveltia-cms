@@ -21,7 +21,8 @@
    * @property {boolean} [canReplace] Whether the asset can be replaced.
    * @property {boolean} [canMove] Whether the asset can be moved to another folder.
    * @property {() => void} [onEdit] Called when the Edit item is selected. The item is omitted
-   * when this is not given, which means the location doesn’t support the operation at all.
+   * when this is not given, which means the location doesn’t support the operation at all, or it’s
+   * turned off with an `asset_library` option.
    * @property {() => void} [onRename] Called when the Rename item is selected. Same as above.
    * @property {() => void} [onReplace] Called when the Replace item is selected. Same as above.
    * @property {() => void} [onMove] Called when the Move item is selected. Same as above.

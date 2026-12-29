@@ -16,6 +16,7 @@
     focusedSubfolder,
     renamingSubfolder,
   } from '$lib/services/assets/subfolders';
+  import { canRenameFoldersInLibrary } from '$lib/services/config/readonly';
   import { env } from '$lib/services/user/env.svelte';
 
   /**
@@ -47,7 +48,8 @@
 <!--
   Renaming or deleting a folder commits straight to the configured branch rather than going through
   review, so neither is available to an Open Authoring contributor or a user who can’t push to the
-  branch, nor within a read-only folder
+  branch, nor within a read-only folder. The Rename item is omitted when renaming or moving is
+  turned off with the `asset_library` options
 -->
 <SubfolderListItem
   {subfolder}
@@ -60,9 +62,11 @@
     focusedSubfolder.current = subfolder;
     focusedAsset.current = undefined;
   }}
-  onRename={() => {
-    renamingSubfolder.current = subfolder;
-  }}
+  onRename={canRenameFoldersInLibrary()
+    ? () => {
+        renamingSubfolder.current = subfolder;
+      }
+    : undefined}
   onDelete={() => {
     deletingSubfolder.current = subfolder;
   }}

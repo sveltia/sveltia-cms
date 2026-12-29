@@ -216,6 +216,26 @@ describe('PrimaryToolbar', () => {
     assetMoveRequest.current = undefined;
   });
 
+  test.each([
+    [{ delete: vi.fn() }, { move: false }, 0],
+    [{ rename: vi.fn() }, { rename: false }, 0],
+    [{ rename: vi.fn(), delete: vi.fn() }, { move: false }, 1],
+    [{ replace: vi.fn() }, { rename: false, move: false }, 1],
+  ])(
+    'shows the edit options only when there are any: %o with %o',
+    async (operations, option, count) => {
+      cmsConfig.current = /** @type {any} */ ({ asset_library: option });
+      selectedCloudService.current = createMockCloudService(operations);
+
+      await render(PrimaryToolbar);
+
+      await expect.element(page.getByRole('button', { name: 'Copy' })).toBeInTheDocument();
+      expect(page.getByRole('button', { name: 'Show Edit Options' }).elements()).toHaveLength(
+        count,
+      );
+    },
+  );
+
   test('hides the controls for operations the service doesn’t support', async () => {
     selectedCloudService.current = createMockCloudService();
 

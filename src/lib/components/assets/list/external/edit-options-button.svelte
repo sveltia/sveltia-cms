@@ -11,6 +11,7 @@
   import { externalAssetsLocked } from '$lib/services/assets/folders';
   import { canMoveExternalAssets } from '$lib/services/assets/movable';
   import { assetMoveRequest } from '$lib/services/assets/state';
+  import { canMoveInLibrary, canRenameInLibrary } from '$lib/services/config/readonly';
 
   /**
    * @import { Snippet } from 'svelte';
@@ -45,18 +46,21 @@
   };
 </script>
 
-<!-- The items for operations the service doesn’t support are omitted rather than disabled -->
+<!--
+  The items for operations the service doesn’t support, or turned off with the `asset_library`
+  options, are omitted rather than disabled
+-->
 <EditOptionsMenu
   readOnly={externalAssetsLocked.current}
   canRename={!!asset}
   canReplace={!!asset}
   canMove={!!service && canMoveExternalAssets(service, assets)}
-  onRename={service?.rename
+  onRename={service?.rename && canRenameInLibrary()
     ? () => {
         renamingExternalAsset.current = asset;
       }
     : undefined}
-  onMove={service?.delete
+  onMove={service?.delete && canMoveInLibrary()
     ? () => {
         assetMoveRequest.current = { externalAssets: [...assets], service };
       }

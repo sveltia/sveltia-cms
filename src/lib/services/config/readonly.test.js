@@ -6,6 +6,9 @@ import { lockedBranch } from '$lib/services/backends/branch-access';
 import { offlineSessionStatus } from '$lib/services/backends/offline-session';
 
 import {
+  canMoveInLibrary,
+  canRenameFoldersInLibrary,
+  canRenameInLibrary,
   getAssetFolderReadonlyMessage,
   getExternalAssetsReadonlyMessage,
   getReadonlyMessage,
@@ -385,5 +388,54 @@ describe('Test isAssetLibraryReadonly()', () => {
     expect(isAssetLibraryReadonly()).toBe(true);
     // The collections and asset folders aren’t affected
     expect(isConfigReadonly()).toBe(false);
+  });
+});
+
+describe('Test canRenameInLibrary() and canMoveInLibrary()', () => {
+  afterEach(() => {
+    cmsConfig.current = undefined;
+  });
+
+  test.each([
+    ['canRenameInLibrary', canRenameInLibrary, 'rename'],
+    ['canMoveInLibrary', canMoveInLibrary, 'move'],
+  ])('%s is false only with an explicit `false`', (_name, check, option) => {
+    cmsConfig.current = undefined;
+    expect(check()).toBe(true);
+
+    cmsConfig.current = {};
+    expect(check()).toBe(true);
+
+    cmsConfig.current = { asset_library: {} };
+    expect(check()).toBe(true);
+
+    cmsConfig.current = { asset_library: { [option]: true } };
+    expect(check()).toBe(true);
+
+    cmsConfig.current = { asset_library: { [option]: false } };
+    expect(check()).toBe(false);
+  });
+});
+
+describe('Test canRenameFoldersInLibrary()', () => {
+  afterEach(() => {
+    cmsConfig.current = undefined;
+  });
+
+  test('takes both renaming and moving', () => {
+    cmsConfig.current = undefined;
+    expect(canRenameFoldersInLibrary()).toBe(true);
+
+    cmsConfig.current = { asset_library: {} };
+    expect(canRenameFoldersInLibrary()).toBe(true);
+
+    cmsConfig.current = { asset_library: { rename: true, move: true } };
+    expect(canRenameFoldersInLibrary()).toBe(true);
+
+    cmsConfig.current = { asset_library: { rename: false } };
+    expect(canRenameFoldersInLibrary()).toBe(false);
+
+    cmsConfig.current = { asset_library: { move: false } };
+    expect(canRenameFoldersInLibrary()).toBe(false);
   });
 });

@@ -155,4 +155,28 @@ describe('EditOptionsButton', () => {
     await expect.element(page.getByRole('menuitem', { name: 'Move Asset' })).toBeDisabled();
     await expect.element(page.getByRole('menuitem', { name: 'Replace Asset' })).toBeDisabled();
   });
+
+  test.each([
+    [{ rename: false }, ['Move', 'Replace']],
+    [{ move: false }, ['Rename', 'Replace']],
+    [{ rename: false, move: false }, ['Replace']],
+  ])('omits the items turned off with %o', async (assetLibrary, labels) => {
+    cmsConfig.current = /** @type {any} */ ({ asset_library: assetLibrary });
+    selectedCloudService.current = createMockCloudService({
+      delete: vi.fn(),
+      rename: vi.fn(),
+      replace: vi.fn(),
+    });
+
+    await render(EditOptionsButton, { asset });
+    await openMenu();
+
+    expect(
+      page
+        .getByRole('menuitem')
+        .elements()
+        .map((el) => el.textContent?.trim()),
+    ).toEqual(labels);
+    await expect.element(page.getByRole('menuitem', { name: 'Replace Asset' })).toBeEnabled();
+  });
 });

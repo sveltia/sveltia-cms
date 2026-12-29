@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { selectedExternalAssets } from '$lib/services/assets/external';
 import { assetsLocked, externalAssetsLocked, hasReadonlyAsset } from '$lib/services/assets/folders';
 import { selectedAssets } from '$lib/services/assets/state';
+import { cmsConfig } from '$lib/services/config/state';
 
 import {
   canMoveAssets,
@@ -46,6 +47,7 @@ describe('assets/movable', () => {
     /** @type {any} */ (externalAssetsLocked).current = false;
     selectedAssets.current = [];
     selectedExternalAssets.current = [];
+    cmsConfig.current = undefined;
     vi.mocked(hasReadonlyAsset).mockReturnValue(false);
   });
 
@@ -310,6 +312,35 @@ describe('assets/movable', () => {
     it('refuses files on a service that can’t be moved', () => {
       /** @type {any} */ (assetsLocked).current = true;
       expect(canMoveRequestTo({ request, service: r2, dirPath: '' })).toBe(false);
+    });
+  });
+
+  describe('with the `asset_library.move` option turned off', () => {
+    const service = createService('aws_s3');
+    const file = createFile('a.png');
+
+    beforeEach(() => {
+      cmsConfig.current = /** @type {any} */ ({ asset_library: { move: false } });
+    });
+
+    it('refuses to move repository assets', () => {
+      expect(canMoveAssets([a])).toBe(false);
+      expect(getDraggedAssets(a)).toBeUndefined();
+      expect(
+        canMoveRequestTo({ request: { assets: [b] }, folder, dirPath: 'static/uploads' }),
+      ).toBe(false);
+    });
+
+    it('refuses to move files on a cloud storage service', () => {
+      expect(canMoveExternalAssets(service, [file])).toBe(false);
+      expect(getDraggedExternalAssets(file, service)).toBeUndefined();
+      expect(
+        canMoveRequestTo({
+          request: { externalAssets: [file], service },
+          service,
+          dirPath: 'trips',
+        }),
+      ).toBe(false);
     });
   });
 });

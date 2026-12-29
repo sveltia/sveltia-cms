@@ -28,6 +28,7 @@
   import { externalAssetGroups } from '$lib/services/assets/external/view';
   import { externalAssetsLocked } from '$lib/services/assets/folders';
   import { getAdjacentAssets } from '$lib/services/assets/view';
+  import { canRenameInLibrary } from '$lib/services/config/readonly';
   import { env } from '$lib/services/user/env.svelte';
   import mime from '$lib/services/utils/mime';
 
@@ -102,7 +103,7 @@
   {/snippet}
   {#snippet editOptions(extraItems)}
     <!-- On small screens, the menu also holds the other actions, so it’s always needed there -->
-    {#if service.rename || service.replace || env.isSmallScreen}
+    {#if (service.rename && canRenameInLibrary()) || service.replace || env.isSmallScreen}
       <EditOptionsButton {asset} {extraItems} />
     {/if}
   {/snippet}

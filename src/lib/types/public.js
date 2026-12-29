@@ -2709,6 +2709,16 @@
  * the New Folder button for repository folders in the Select File/Image dialog. Files can still be
  * uploaded with an entry through its fields. It doesn’t apply to Cloudinary and ImageKit, whose own
  * widgets are used to manage files.
+ * @property {boolean} [rename] Whether files can be renamed in the Asset Library. Default: `true`.
+ * Set it to `false` to keep file paths fixed, e.g. when site templates or stylesheets, which the
+ * CMS can’t see, refer to them. Uploading, replacing, editing and deleting files still work, and
+ * replacing a file keeps its path. Renaming a folder changes the path of every file in it, so it
+ * takes both this option and `move`. It applies to files in the repository and on cloud storage
+ * services, but not to Cloudinary and ImageKit, whose own widgets are used to manage files. Files
+ * moved by saving an entry are unaffected.
+ * @property {boolean} [move] Whether files can be moved to another folder in the Asset Library,
+ * including by dragging them onto a folder. Default: `true`. Set it to `false` to keep file paths
+ * fixed; see `rename` for what else it affects.
  * @see https://sveltiacms.app/docs/ui/asset-library
  */
 

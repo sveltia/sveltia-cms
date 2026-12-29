@@ -7,6 +7,7 @@ import {
 } from '$lib/services/assets/folders';
 import { isCmsFolderPath } from '$lib/services/assets/reserved';
 import { selectedAssets } from '$lib/services/assets/state';
+import { canMoveInLibrary } from '$lib/services/config/readonly';
 import { getDirName } from '$lib/services/utils/file';
 
 /**
@@ -31,13 +32,14 @@ export const getMovableAssets = ({ assets, dirPath }) =>
   assets.filter(({ path }) => getDirName(path) !== dirPath);
 
 /**
- * Whether the given assets can be moved at all: the media library can be changed, and none of the
- * assets is read-only or in a folder the CMS is served from.
+ * Whether the given assets can be moved at all: moving isn’t turned off with the
+ * `asset_library.move` option, the media library can be changed, and none of the assets is
+ * read-only or in a folder the CMS is served from.
  * @param {Asset[]} assets Assets.
  * @returns {boolean} Result.
  */
 export const canMoveAssets = (assets) =>
-  !!assets.length && !assetsLocked.current && !hasReadonlyAsset(assets);
+  !!assets.length && canMoveInLibrary() && !assetsLocked.current && !hasReadonlyAsset(assets);
 
 /**
  * Whether files can be moved to the given cloud storage service: it takes uploads, and the user has
@@ -85,15 +87,20 @@ export const canMoveAssetsTo = ({ assets, folder, service, dirPath }) => {
 };
 
 /**
- * Whether the given files on a cloud storage service can be moved elsewhere: the service can delete
- * them once they have been copied, the files on it can be changed, and so can the media library, as
- * the entries using them are updated.
+ * Whether the given files on a cloud storage service can be moved elsewhere: moving isn’t turned
+ * off with the `asset_library.move` option, the service can delete them once they have been copied,
+ * the files on it can be changed, and so can the media library, as the entries using them are
+ * updated.
  * @param {MediaLibraryService} service Service the files are on.
  * @param {ExternalAsset[]} assets Files.
  * @returns {boolean} Result.
  */
 export const canMoveExternalAssets = (service, assets) =>
-  !!assets.length && !assetsLocked.current && !externalAssetsLocked.current && !!service.delete;
+  !!assets.length &&
+  canMoveInLibrary() &&
+  !assetsLocked.current &&
+  !externalAssetsLocked.current &&
+  !!service.delete;
 
 /**
  * Get the files on a cloud storage service that moving to the given destination would actually

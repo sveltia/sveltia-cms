@@ -28,7 +28,11 @@
     listedExternalAssets,
   } from '$lib/services/assets/external/view';
   import { externalAssetsLocked } from '$lib/services/assets/folders';
-  import { getExternalAssetsReadonlyMessage } from '$lib/services/config/readonly';
+  import {
+    canMoveInLibrary,
+    canRenameInLibrary,
+    getExternalAssetsReadonlyMessage,
+  } from '$lib/services/config/readonly';
   import { env } from '$lib/services/user/env.svelte';
 
   /**
@@ -49,6 +53,12 @@
   );
   const assets = $derived(selectedOrFocusedExternalAssets.current);
   const readonlyMessage = $derived(getExternalAssetsReadonlyMessage());
+  // The menu would be empty if the `asset_library` options turned off all the service supports
+  const editOptionsShown = $derived(
+    (!!service.rename && canRenameInLibrary()) ||
+      !!service.replace ||
+      (!!service.delete && canMoveInLibrary()),
+  );
   // The floating buttons on a small screen are left out when they can’t be used
   const createShown = $derived(
     !!service.upload &&
@@ -91,7 +101,7 @@
           listedCount={listedExternalAssets.current.length}
         />
       {/if}
-      {#if service.rename || service.replace || service.delete}
+      {#if editOptionsShown}
         <EditOptionsButton {asset} {assets} />
       {/if}
     {/if}

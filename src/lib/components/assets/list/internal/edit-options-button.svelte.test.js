@@ -13,6 +13,7 @@ import {
 import { showUploadAssetsDialog } from '$lib/services/assets/view';
 import { backendName } from '$lib/services/backends';
 import { repository } from '$lib/services/backends/git/github/repository';
+import { cmsConfig } from '$lib/services/config/state';
 import { prefs } from '$lib/services/user/prefs.svelte';
 import { openNewTab } from '$lib/services/utils/window';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
@@ -262,5 +263,30 @@ describe('EditOptionsButton', () => {
     );
     await openMenu();
     await expect.element(page.getByRole('menuitem', { name: 'View on Live Site' })).toBeDisabled();
+  });
+
+  test.each([
+    [{ rename: false }, ['Edit', 'Move', 'Replace', 'View on Live Site']],
+    [{ move: false }, ['Edit', 'Rename', 'Replace', 'View on Live Site']],
+    [{ rename: false, move: false }, ['Edit', 'Replace', 'View on Live Site']],
+  ])('omits the items turned off with %o', async (assetLibrary, labels) => {
+    const config = /** @type {any} */ (cmsConfig.current);
+
+    cmsConfig.current = { ...config, asset_library: assetLibrary };
+
+    try {
+      await render(EditOptionsButton, { asset: textAsset });
+      await openMenu();
+
+      expect(
+        page
+          .getByRole('menuitem')
+          .elements()
+          .map((el) => el.textContent?.trim()),
+      ).toEqual(labels);
+      await expect.element(page.getByRole('menuitem', { name: 'Replace Asset' })).toBeEnabled();
+    } finally {
+      cmsConfig.current = config;
+    }
   });
 });

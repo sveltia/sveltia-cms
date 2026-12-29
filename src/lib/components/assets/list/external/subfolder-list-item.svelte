@@ -15,6 +15,7 @@
     selectedCloudService,
   } from '$lib/services/assets/external';
   import { externalAssetsLocked } from '$lib/services/assets/folders';
+  import { canRenameFoldersInLibrary } from '$lib/services/config/readonly';
   import { env } from '$lib/services/user/env.svelte';
 
   /**
@@ -33,8 +34,14 @@
 
   /** The component is only rendered while a service is selected. */
   const service = $derived(/** @type {MediaLibraryService} */ (selectedCloudService.current));
-  // Renaming a folder moves its files one by one, so it takes a service that can move a file
-  const canRename = $derived(!!service.move && !!service.createFolder && !!service.deleteFolder);
+  // Renaming a folder moves its files one by one, so it takes a service that can move a file. It
+  // can also be turned off with the `asset_library` options
+  const canRename = $derived(
+    !!service.move &&
+      !!service.createFolder &&
+      !!service.deleteFolder &&
+      canRenameFoldersInLibrary(),
+  );
   const canDelete = $derived(!!service.delete && !!service.deleteFolder);
 </script>
 

@@ -14,6 +14,7 @@ import {
 import { externalAssetAvailability } from '$lib/services/assets/external/availability';
 import { linkedFilesService } from '$lib/services/assets/external/linked';
 import { draggedFiles } from '$lib/services/assets/state';
+import { cmsConfig } from '$lib/services/config/state';
 import { env } from '$lib/services/user/env.svelte';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 import { createMockCloudService, createMockExternalAsset } from '$lib/test/config';
@@ -36,6 +37,7 @@ describe('AssetListItem', () => {
     externalAssets.current = undefined;
     draggedFiles.current = undefined;
     forkedRepository.current = undefined;
+    cmsConfig.current = undefined;
   });
 
   test('shows the path in place of the name while a folder service is searched', async () => {
@@ -226,6 +228,18 @@ describe('AssetListItem', () => {
     forkedRepository.current = /** @type {any} */ ({ owner: 'me', repo: 'site' });
 
     await render(AssetListItem, { asset, viewType: 'list' });
+
+    await expect.element(row).toBeInTheDocument();
+    await expect.element(row).not.toHaveAttribute('draggable', 'true');
+  });
+
+  test('can’t drag a file when moving is turned off', async () => {
+    cmsConfig.current = /** @type {any} */ ({ asset_library: { move: false } });
+    selectedCloudService.current = createMockCloudService({ delete: vi.fn() });
+
+    await render(AssetListItem, { asset, viewType: 'list' });
+
+    const row = page.getByRole('row', { name: 'photo.png' });
 
     await expect.element(row).toBeInTheDocument();
     await expect.element(row).not.toHaveAttribute('draggable', 'true');

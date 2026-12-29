@@ -46,6 +46,27 @@ export const isConfigReadonly = ({ config = cmsConfig.current, collection, colle
 export const isAssetLibraryReadonly = () => !!cmsConfig.current?.asset_library?.readonly;
 
 /**
+ * Check whether files can be renamed in the Asset Library, which the `asset_library.rename` option
+ * turns off.
+ * @returns {boolean} Result.
+ */
+export const canRenameInLibrary = () => cmsConfig.current?.asset_library?.rename !== false;
+
+/**
+ * Check whether files can be moved to another folder in the Asset Library, which the
+ * `asset_library.move` option turns off.
+ * @returns {boolean} Result.
+ */
+export const canMoveInLibrary = () => cmsConfig.current?.asset_library?.move !== false;
+
+/**
+ * Check whether folders can be renamed in the Asset Library. That changes the path of every file in
+ * the folder, so it takes both {@link canRenameInLibrary} and {@link canMoveInLibrary}.
+ * @returns {boolean} Result.
+ */
+export const canRenameFoldersInLibrary = () => canRenameInLibrary() && canMoveInLibrary();
+
+/**
  * Check whether a collection is read-only because the signed-in user can’t push to the configured
  * branch. A collection with the simple publish mode commits to the branch directly, while one with
  * Editorial Workflow or Preview Workflow commits to a branch of its own and still works.

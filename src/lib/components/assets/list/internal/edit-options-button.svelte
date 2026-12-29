@@ -20,6 +20,7 @@
   } from '$lib/services/assets/state';
   import { showUploadAssetsDialog } from '$lib/services/assets/view';
   import { backend } from '$lib/services/backends';
+  import { canMoveInLibrary, canRenameInLibrary } from '$lib/services/config/readonly';
   import { openNewTab } from '$lib/services/utils/window';
 
   /**
@@ -49,7 +50,9 @@
 <!--
   Editing, renaming or replacing a file in the media library commits straight to the configured
   branch rather than going through review, so none of it is available to an Open Authoring
-  contributor or a user who can’t push to the branch, nor for a file in a read-only folder
+  contributor or a user who can’t push to the branch, nor for a file in a read-only folder. The
+  Rename and Move items are omitted rather than disabled when turned off with the `asset_library`
+  options
 -->
 <EditOptionsMenu
   readOnly={assetsLocked.current}
@@ -60,12 +63,16 @@
   onEdit={() => {
     editingAsset.current = asset;
   }}
-  onRename={() => {
-    renamingAsset.current = asset;
-  }}
-  onMove={() => {
-    assetMoveRequest.current = { assets: [...assets] };
-  }}
+  onRename={canRenameInLibrary()
+    ? () => {
+        renamingAsset.current = asset;
+      }
+    : undefined}
+  onMove={canMoveInLibrary()
+    ? () => {
+        assetMoveRequest.current = { assets: [...assets] };
+      }
+    : undefined}
   onReplace={() => {
     uploadingAssets.current = {
       folder: undefined,

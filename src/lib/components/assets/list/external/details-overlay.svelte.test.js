@@ -226,6 +226,17 @@ describe('DetailsOverlay', () => {
     await expect.poll(() => window.location.hash).toBe('#/assets/-/test_cloud');
   });
 
+  test('hides the edit options when renaming, the only one, is turned off', async () => {
+    await initTestConfig({ asset_library: { rename: false } });
+    selectedCloudService.current = createMockCloudService({ rename: vi.fn() });
+    overlaidExternalAssetId.current = 'images/a.png';
+
+    await render(DetailsOverlay);
+
+    await expect.element(page.getByRole('button', { name: 'Download' })).toBeEnabled();
+    expect(page.getByRole('button', { name: 'Show Edit Options' }).elements()).toHaveLength(0);
+  });
+
   test('can’t delete the asset when the Asset Library is read-only', async () => {
     await initTestConfig({ asset_library: { readonly: true } });
     overlaidExternalAssetId.current = 'images/a.png';

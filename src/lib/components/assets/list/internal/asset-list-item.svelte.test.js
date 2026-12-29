@@ -7,6 +7,7 @@ import { ASSET_DRAG_TYPE } from '$lib/services/assets/drag';
 import { selectedAssetFolder } from '$lib/services/assets/folders';
 import { draggedFiles, focusedAsset, selectedAssets } from '$lib/services/assets/state';
 import { focusedSubfolder } from '$lib/services/assets/subfolders';
+import { cmsConfig } from '$lib/services/config/state';
 import { env } from '$lib/services/user/env.svelte';
 import { createMockAsset, createMockImageFile, initTestConfig, setAssets } from '$lib/test/config';
 
@@ -154,5 +155,22 @@ describe('AssetListItem', () => {
     await expect
       .element(page.getByRole('row', { name: 'd.png' }))
       .not.toHaveAttribute('draggable', 'true');
+  });
+
+  test('can’t drag an asset when moving is turned off', async () => {
+    const config = /** @type {any} */ (cmsConfig.current);
+
+    cmsConfig.current = { ...config, asset_library: { move: false } };
+
+    try {
+      await render(AssetListItem, { asset: assets[0], viewType: 'list' });
+
+      const row = page.getByRole('row', { name: 'a.png' });
+
+      await expect.element(row).toBeInTheDocument();
+      await expect.element(row).not.toHaveAttribute('draggable', 'true');
+    } finally {
+      cmsConfig.current = config;
+    }
   });
 });

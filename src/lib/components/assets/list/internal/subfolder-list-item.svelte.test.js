@@ -10,6 +10,7 @@ import {
   focusedSubfolder,
   renamingSubfolder,
 } from '$lib/services/assets/subfolders';
+import { cmsConfig } from '$lib/services/config/state';
 import { env } from '$lib/services/user/env.svelte';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 import { createMockAsset, initTestConfig, serveMediaFolderAtSiteRoot } from '$lib/test/config';
@@ -227,4 +228,23 @@ describe('SubfolderListItem', () => {
     expect(row.element()).not.toHaveClass('dragover');
     expect(assetMoveRequest.current).toBeUndefined();
   });
+
+  test.each([{ rename: false }, { move: false }])(
+    'omits renaming but not deleting with %o',
+    async (assetLibrary) => {
+      const config = /** @type {any} */ (cmsConfig.current);
+
+      cmsConfig.current = { ...config, asset_library: assetLibrary };
+
+      try {
+        await render(SubfolderListItem, { subfolder, rowIndex: 0, viewType: 'grid' });
+        await page.getByRole('button', { name: 'Show Folder Options' }).click();
+
+        await expect.element(page.getByRole('menuitem', { name: 'Delete Folder' })).toBeEnabled();
+        expect(page.getByRole('menuitem', { name: 'Rename Folder' }).elements()).toHaveLength(0);
+      } finally {
+        cmsConfig.current = config;
+      }
+    },
+  );
 });
