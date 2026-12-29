@@ -5,6 +5,7 @@ import {
   moveListItem,
   removeListItem,
   restoreListItem,
+  sortListItems,
 } from '$lib/services/contents/fields/list/mutations';
 
 /**
@@ -97,6 +98,26 @@ describe('moveListItem()', () => {
 
     moveListItem(target, { from: 1, to: 0, keyPath: 'list', tagItems: false });
     expect(target.valueList).toEqual(['b', 'a']);
+    expect(target.expanderStateList).toEqual([]);
+  });
+});
+
+describe('sortListItems()', () => {
+  test('reorders the items with their expander states, tagging them', () => {
+    const target = createTarget();
+
+    sortListItems(target, { order: [2, 0, 1], keyPath: 'list', tagItems: true });
+    expect(target.valueList.map(({ title }) => title)).toEqual(['c', 'a', 'b']);
+    expect(target.valueList[0].__sc_item_original_key_path).toBe('list.2');
+    expect(target.valueList[0].__sc_item_id).toBeDefined();
+    expect(target.expanderStateList).toEqual([true, true, false]);
+  });
+
+  test('reorders primitive items with no expander states', () => {
+    const target = { valueList: ['b', 'a'], expanderStateList: [] };
+
+    sortListItems(target, { order: [1, 0], keyPath: 'list', tagItems: false });
+    expect(target.valueList).toEqual(['a', 'b']);
     expect(target.expanderStateList).toEqual([]);
   });
 });

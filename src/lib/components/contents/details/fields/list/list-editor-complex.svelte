@@ -37,6 +37,7 @@
     createListActions,
     LIST_RENDER_DELAY,
   } from '$lib/services/contents/fields/list/actions.svelte';
+  import { isFocusLeaving } from '$lib/services/contents/fields/list/focus';
   import {
     formatSummary,
     getListFieldInfo,
@@ -115,6 +116,7 @@
     thumbnail: thumbnailFieldName,
     max = Infinity,
     add_to_top: addToTop = false,
+    sort_by: sortBy,
   } = $derived(/** @type {ComplexListField} */ (fieldConfig));
   const label = $derived(getLocalizedOption({ config: fieldConfig, option: 'label', locale }));
   const labelSingular = $derived(
@@ -242,7 +244,8 @@
       allSubFields.some(({ i18n: subI18n }) => isFieldTranslatable(subI18n)),
   );
   const isAddDisabled = $derived(isLocked || !hasEditableSubFields);
-  const showReorderControls = $derived(allowReorder && !singleItem);
+  // The items of a list with the `sort_by` option can’t be reordered by hand
+  const showReorderControls = $derived(allowReorder && !singleItem && !sortBy);
   const isReorderDisabled = $derived(isLocked || items.length < 2);
 
   /* eslint-disable jsdoc/require-jsdoc */
@@ -292,6 +295,7 @@
     removeItem,
     restoreItem,
     moveItem,
+    sortItems,
   } = listActions;
 
   /**
@@ -448,13 +452,6 @@
   {/each}
 {/snippet}
 
-{#if singleItem}
-  <!-- There is no item count to label the list with, so label it with the field name instead -->
-  <div role="none" id={summaryId} hidden>{labelSingular || label || fieldName}</div>
-{/if}
-{#if !singleItem || !items.length}
-  <ListToolbar position="top" bind:element={topToolbar} {...toolbarProps} />
-{/if}
 {#snippet itemListContent()}
   <div
     role="none"
@@ -611,30 +608,52 @@
   {/if}
 {/snippet}
 
-{#if isImageList}
-  <ImageListItems
-    {locale}
-    {keyPath}
-    {typedKeyPath}
-    {...editorProps}
-    {fieldConfig}
-    {required}
-    readonly={isAddDisabled}
-    images={items}
-    {addNewItems}
-    collapsed={!parentExpanded && items.length > 0}
-    dragging={sorter.dragIndex !== undefined}
-  >
+<!-- The wrapper has no box of its own; it only tells when the focus leaves the list -->
+<div
+  role="none"
+  class="list-editor"
+  onfocusout={(event) => {
+    if (!isLocked && isFocusLeaving(event)) {
+      sortItems();
+    }
+  }}
+>
+  {#if singleItem}
+    <!-- There is no item count to label the list with, so label it with the field name instead -->
+    <div role="none" id={summaryId} hidden>{labelSingular || label || fieldName}</div>
+  {/if}
+  {#if !singleItem || !items.length}
+    <ListToolbar position="top" bind:element={topToolbar} {...toolbarProps} />
+  {/if}
+  {#if isImageList}
+    <ImageListItems
+      {locale}
+      {keyPath}
+      {typedKeyPath}
+      {...editorProps}
+      {fieldConfig}
+      {required}
+      readonly={isAddDisabled}
+      images={items}
+      {addNewItems}
+      collapsed={!parentExpanded && items.length > 0}
+      dragging={sorter.dragIndex !== undefined}
+    >
+      {@render itemListContent()}
+    </ImageListItems>
+  {:else}
     {@render itemListContent()}
-  </ImageListItems>
-{:else}
-  {@render itemListContent()}
-{/if}
-{#if !isImageList && allowAdd && !addToTop && items.length && parentExpanded && !hasMaxItems}
-  <ListToolbar position="bottom" {...toolbarProps} />
-{/if}
+  {/if}
+  {#if !isImageList && allowAdd && !addToTop && items.length && parentExpanded && !hasMaxItems}
+    <ListToolbar position="bottom" {...toolbarProps} />
+  {/if}
+</div>
 
 <style>
+  .list-editor {
+    display: contents;
+  }
+
   .item-list {
     display: flex;
     flex-direction: column;

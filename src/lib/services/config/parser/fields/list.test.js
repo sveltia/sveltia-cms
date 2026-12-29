@@ -908,4 +908,111 @@ describe('List Field Parser', () => {
       );
     });
   });
+
+  describe('sort_by', () => {
+    /**
+     * Parse a sorted list and get the messages reported.
+     * @param {Record<string, any>} config Options of the List field.
+     * @returns {Promise<[string, any][]>} Message keys and values.
+     */
+    const check = async (config) => {
+      const { parseListFieldConfig } = await import('./list.js');
+
+      mockAddMessage.mockClear();
+      parseListFieldConfig({
+        config: /** @type {any} */ ({ name: 'items', widget: 'list', ...config }),
+        context: createContext(),
+        collectors: createCollectors(),
+      });
+
+      return mockAddMessage.mock.calls.map(([{ strKey, values }]) => [strKey, values]);
+    };
+
+    const subfields = [
+      { name: 'title' },
+      { name: 'body', widget: 'richtext' },
+      { name: 'tags', widget: 'select', multiple: true, options: ['a'] },
+      { name: 'meta', widget: 'keyvalue' },
+      { name: 'author', widget: 'object', fields: [{ name: 'name' }] },
+      { name: 'books', widget: 'list', fields: [{ name: 'title' }] },
+      {
+        name: 'when',
+        widget: 'object',
+        _dateTimeFields: true,
+        fields: [{ name: 'datetime', widget: 'datetime' }],
+      },
+    ];
+
+    it.each(['title', 'fields.title', 'author.name', 'books.0.title', 'when'])(
+      'should accept a sortable subfield: %s',
+      async (field) => {
+        expect(await check({ fields: subfields, sort_by: { field } })).toEqual([]);
+      },
+    );
+
+    it.each([
+      { sort_by: {} },
+      { sort_by: { direction: 'descending' } },
+      { field: { name: 'n', widget: 'number' }, sort_by: {} },
+      { types: [{ name: 't' }], sort_by: { field: 'type' } },
+      // A value of another type is reported against the JSON schema
+      { fields: [{ name: 'title' }], sort_by: true },
+    ])('should accept the option of %j', async (config) => {
+      expect(await check(config)).toEqual([]);
+    });
+
+    it.each([{ fields: [{ name: 'title' }] }, { types: [{ name: 't' }] }])(
+      'should require the `field` property for a list with subfields: %j',
+      async (config) => {
+        expect(await check({ ...config, sort_by: {} })).toEqual([
+          ['list_field_sort_by_no_field', undefined],
+        ]);
+      },
+    );
+
+    it('should require a non-empty `field` property', async () => {
+      expect(await check({ fields: subfields, sort_by: { field: '' } })).toEqual([
+        ['list_field_sort_by_no_field', undefined],
+      ]);
+    });
+
+    it.each([{}, { field: { name: 'title' } }])(
+      'should reject the `field` property for a list without subfields: %j',
+      async (config) => {
+        expect(await check({ ...config, sort_by: { field: 'title' } })).toEqual([
+          ['list_field_sort_by_field_not_allowed', undefined],
+        ]);
+      },
+    );
+
+    it('should report an unknown subfield', async () => {
+      expect(await check({ fields: subfields, sort_by: { field: 'nope' } })).toEqual([
+        ['option_field_not_found', { option: 'sort_by.field', name: 'nope' }],
+      ]);
+    });
+
+    it.each([
+      ['body', 'body', 'richtext'],
+      ['meta', 'meta', 'keyvalue'],
+      ['author', 'author', 'object'],
+      ['books', 'books', 'list'],
+      ['books.title', 'books.title', 'list'],
+    ])('should report a subfield that can’t be sorted: %s', async (field, name, widget) => {
+      expect(await check({ fields: subfields, sort_by: { field } })).toEqual([
+        ['list_field_sort_by_invalid_type', { name, widget }],
+      ]);
+    });
+
+    it('should report a subfield taking multiple values', async () => {
+      expect(await check({ fields: subfields, sort_by: { field: 'tags' } })).toEqual([
+        ['list_field_sort_by_multiple', { name: 'tags' }],
+      ]);
+    });
+
+    it('should report a single `field` that can’t be sorted', async () => {
+      expect(await check({ field: { name: 'pic', widget: 'image' }, sort_by: {} })).toEqual([
+        ['list_field_sort_by_invalid_type', { name: 'pic', widget: 'image' }],
+      ]);
+    });
+  });
 });

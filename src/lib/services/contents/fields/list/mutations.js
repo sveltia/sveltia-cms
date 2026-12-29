@@ -95,3 +95,29 @@ export const moveListItem = ({ valueList, expanderStateList }, { from, to, keyPa
   valueList.splice(to, 0, ...valueList.splice(from, 1));
   expanderStateList.splice(to, 0, ...expanderStateList.splice(from, 1));
 };
+
+/**
+ * Put the items of the list in a new order.
+ * @param {ListMutationTarget} target List items and their expander states.
+ * @param {object} args Arguments.
+ * @param {number[]} args.order Current indexes of all the items in the new order.
+ * @param {FieldKeyPath} args.keyPath Key path of the List field.
+ * @param {boolean} args.tagItems Whether the items are objects to tag, as with
+ * {@link moveListItem}.
+ */
+export const sortListItems = ({ valueList, expanderStateList }, { order, keyPath, tagItems }) => {
+  if (tagItems) {
+    tagListItems(valueList, keyPath, { assignIds: true });
+  }
+
+  valueList.splice(0, valueList.length, ...order.map((index) => valueList[index]));
+
+  // The expander states are only kept with the default locale
+  if (expanderStateList.length) {
+    expanderStateList.splice(
+      0,
+      expanderStateList.length,
+      ...order.map((index) => expanderStateList[index]),
+    );
+  }
+};

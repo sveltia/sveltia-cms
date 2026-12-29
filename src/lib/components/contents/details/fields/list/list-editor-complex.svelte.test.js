@@ -1,4 +1,5 @@
 import { createElement } from 'react';
+import { tick } from 'svelte';
 import {
   afterAll,
   afterEach,
@@ -2167,5 +2168,121 @@ describe('ListEditorComplex with field groups', () => {
     await expect.element(item(1).getByRole('tab', { name: 'Media' })).toBeInTheDocument();
     await expect.element(item(2).getByRole('group', { name: /text/ })).toBeInTheDocument();
     expect(item(2).getByRole('tab').elements()).toHaveLength(0);
+  });
+});
+
+describe('ListEditorComplex with sort_by', () => {
+  /** @type {ComplexListField} */
+  const sortedField = { ...authorsField, sort_by: { field: 'name' } };
+
+  const values = {
+    'authors.0.name': 'c',
+    'authors.1.name': 'a',
+    'authors.2.name': 'b',
+  };
+
+  /**
+   * Get the names of the stored items.
+   * @param {any} draft Draft.
+   * @returns {string[]} Names.
+   */
+  const getNames = (draft) => getStoredItems(draft, 'authors').map(({ name }) => name);
+
+  /**
+   * Get the input of the name of an item.
+   * @param {HTMLElement} container Container.
+   * @param {number} index Item index.
+   * @returns {HTMLInputElement} Input.
+   */
+  const getNameInput = (container, index) =>
+    /** @type {HTMLInputElement} */ (
+      container.querySelectorAll('.item')[index].querySelector('input')
+    );
+
+  /**
+   * Add a button outside the editor to move the focus to.
+   * @returns {HTMLButtonElement} Button.
+   */
+  const addOutsideButton = () => {
+    const button = document.createElement('button');
+
+    button.textContent = 'Outside';
+    document.body.append(button);
+    onTestFinished(() => button.remove());
+
+    return button;
+  };
+
+  test('has no controls to reorder the items', async () => {
+    await renderEditor(sortedField, values);
+
+    expect(page.getByRole('button', { name: 'Reorder Item' }).elements()).toHaveLength(0);
+    expect(page.getByRole('button', { name: 'Move Up' }).elements()).toHaveLength(0);
+    expect(page.getByRole('button', { name: 'Move Down' }).elements()).toHaveLength(0);
+
+    await page.getByRole('button', { name: 'List Item Options' }).first().click();
+    await expect.element(page.getByRole('menuitem', { name: 'Copy' })).toBeInTheDocument();
+    expect(page.getByRole('menuitem', { name: /Move/ }).elements()).toHaveLength(0);
+    await userEvent.keyboard('{Escape}');
+  });
+
+  test('sorts once the focus leaves the list, keeping the expanded state', async () => {
+    const { draft, container } = await renderEditor(sortedField, values);
+    const outside = addOutsideButton();
+
+    // Opening the entry changes nothing
+    expect(getNames(draft)).toEqual(['c', 'a', 'b']);
+    expect(draft.currentValues._default).toEqual(values);
+
+    await page
+      .elementLocator(/** @type {HTMLElement} */ (container.querySelector('.item')))
+      .getByRole('button', { name: 'Collapse' })
+      .click();
+    await expect.poll(() => draft.expanderStates._['authors.0']).toBe(false);
+
+    // Moving between the items and into a menu doesn’t sort
+    getNameInput(container, 1).focus();
+    getNameInput(container, 2).focus();
+    await page.getByRole('button', { name: 'List Item Options' }).first().click();
+    await expect.element(page.getByRole('menu')).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    expect(getNames(draft)).toEqual(['c', 'a', 'b']);
+
+    getNameInput(container, 1).focus();
+    outside.focus();
+
+    await expect.poll(() => getNames(draft)).toEqual(['a', 'b', 'c']);
+    // The collapsed item stays collapsed
+    await expect.poll(() => draft.expanderStates._['authors.2']).toBe(false);
+    await expect.poll(() => getNameInput(container, 0).value).toBe('a');
+  });
+
+  test('doesn’t sort while removed items are shown', async () => {
+    const { draft, container } = await renderEditor(sortedField, values);
+    const outside = addOutsideButton();
+
+    await page.getByRole('button', { name: 'Remove' }).nth(1).click();
+    await expect.element(page.getByRole('button', { name: 'Restore' })).toBeInTheDocument();
+
+    getNameInput(container, 0).focus();
+    outside.focus();
+
+    expect(getNames(draft)).toEqual(['c', 'b']);
+    await page.getByRole('button', { name: 'Restore' }).click();
+    await expect.poll(() => getNames(draft)).toEqual(['c', 'a', 'b']);
+  });
+
+  test('doesn’t sort a read-only list', async () => {
+    const { draft } = await renderEditor(sortedField, values, { readonly: true });
+    const outside = addOutsideButton();
+
+    /** @type {HTMLElement} */ (
+      page.getByRole('button', { name: 'Collapse' }).first().element()
+    ).focus();
+    outside.focus();
+    // Sorting waits for pending updates, so give it the time to run
+    await tick();
+
+    expect(getNames(draft)).toEqual(['c', 'a', 'b']);
   });
 });

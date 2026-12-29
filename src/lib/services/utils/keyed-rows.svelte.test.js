@@ -30,6 +30,15 @@ describe('createKeyedRows', () => {
     expect(rows.ids).toEqual([0, 2, 1, 3]);
   });
 
+  test('puts the rows in a new order along with their identifiers', () => {
+    const rows = createKeyedRows(['a', 'b', 'c']);
+
+    rows.reorder([2, 0, 1]);
+
+    expect(rows.values).toEqual(['c', 'a', 'b']);
+    expect(rows.ids).toEqual([2, 0, 1]);
+  });
+
   test('removes a row with its identifier', () => {
     const rows = createKeyedRows(['a', 'b', 'c']);
 

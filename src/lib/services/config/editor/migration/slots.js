@@ -330,6 +330,9 @@ export const getFieldSlots = (field) => {
     }),
     slot(field, 'thumbnail', 'thumbnail', { kind: 'path', scope: sub }),
     slot(field, 'map_key_field', 'map_key_field', { kind: 'path', scope: sub }),
+    ...(widget === 'list'
+      ? [slot(toObject(field.sort_by), 'field', 'sort_by.field', { kind: 'path', scope: sub })]
+      : []),
     ...(widget === 'compute'
       ? [slot(field, 'value', 'value', { kind: 'template', scope: 'own', prefixedOnly: true })]
       : []),

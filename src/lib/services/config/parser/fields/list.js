@@ -1,16 +1,22 @@
 import { isObject } from '@sveltia/utils/object';
 
+import { stripFieldTagPrefix } from '$lib/services/common/template/utils';
 import {
   parseFieldConfig,
   parseFields,
   parseVariableTypes,
 } from '$lib/services/config/parser/fields/registry';
 import { checkObjectDefault } from '$lib/services/config/parser/utils/defaults';
-import { getSubFields } from '$lib/services/config/parser/utils/fields';
-import { checkThumbnailField } from '$lib/services/config/parser/utils/references';
+import { findFields, getSubFields } from '$lib/services/config/parser/utils/fields';
+import {
+  checkFieldReferences,
+  checkThumbnailField,
+} from '$lib/services/config/parser/utils/references';
 import { addMessage } from '$lib/services/config/parser/utils/validator';
 import { BUILTIN_FIELD_TYPES } from '$lib/services/contents/fields';
 import { hasCondition } from '$lib/services/contents/fields/condition-shape';
+import { isExpandedDateTimeField } from '$lib/services/contents/fields/date-time/properties';
+import { isNumeric } from '$lib/services/utils/number';
 
 /**
  * @import {
@@ -20,6 +26,7 @@ import { hasCondition } from '$lib/services/contents/fields/condition-shape';
  * ListFieldWithSubField,
  * ListFieldWithSubFields,
  * ListFieldWithTypes,
+ * ListFieldSortOptions,
  * RelationField,
  * SelectField,
  * StringField,
@@ -37,6 +44,22 @@ import { hasCondition } from '$lib/services/contents/fields/condition-shape';
  * single string value.
  */
 const MAP_KEY_FIELD_TYPES = ['string', 'relation', 'select'];
+
+/**
+ * Field types whose values have no order to sort the items of a List field by.
+ */
+const UNSORTABLE_FIELD_TYPES = [
+  'code',
+  'file',
+  'image',
+  'keyvalue',
+  'list',
+  'map',
+  'markdown',
+  'object',
+  'richtext',
+  'video',
+];
 
 /**
  * Check if the field type is valid for a List field’s variable type.
@@ -253,6 +276,99 @@ export const checkMapKeyField = ({ config, context, collectors }) => {
 };
 
 /**
+ * Check the `sort_by` option. A list with `fields` or `types` names the subfield to sort by, while
+ * a list without subfields or with a single `field` is sorted by its items. Either way, the values
+ * sorted by need to have an order.
+ * @param {FieldParserArgs} args Arguments.
+ * @see https://github.com/sveltia/sveltia-cms/issues/1287
+ */
+export const checkSortBy = ({ config, context, collectors }) => {
+  const { sort_by: sortBy } = /** @type {{ sort_by?: ListFieldSortOptions }} */ (config);
+  const { field: subfield } = /** @type {ListFieldWithSubField} */ (config);
+  const { fields: subfields } = /** @type {ListFieldWithSubFields} */ (config);
+  const { types } = /** @type {ListFieldWithTypes} */ (config);
+
+  // A value of another type is reported against the JSON schema
+  if (!isObject(sortBy)) {
+    return;
+  }
+
+  const { field: keyPath } = /** @type {ListFieldSortOptions} */ (sortBy);
+
+  /**
+   * Report a field whose values can’t be sorted.
+   * @param {Field} fieldConfig Field configuration.
+   * @param {string} name Name or key path of the field.
+   */
+  const checkType = (fieldConfig, name) => {
+    const { widget: fieldType = 'string' } = fieldConfig;
+
+    // A DateTime field with the `fields` option is an Object field holding a date
+    if (UNSORTABLE_FIELD_TYPES.includes(fieldType) && !isExpandedDateTimeField(fieldConfig)) {
+      addMessage({
+        strKey: 'list_field_sort_by_invalid_type',
+        values: { name, widget: fieldType },
+        context,
+        collectors,
+      });
+    } else if (/** @type {RelationField | SelectField} */ (fieldConfig).multiple === true) {
+      addMessage({
+        strKey: 'list_field_sort_by_multiple',
+        values: { name },
+        context,
+        collectors,
+      });
+    }
+  };
+
+  if (!subfields && !types) {
+    if (keyPath !== undefined) {
+      addMessage({ strKey: 'list_field_sort_by_field_not_allowed', context, collectors });
+    } else if (subfield) {
+      checkType(subfield, subfield.name);
+    }
+
+    return;
+  }
+
+  if (typeof keyPath !== 'string' || !keyPath) {
+    addMessage({ strKey: 'list_field_sort_by_no_field', context, collectors });
+
+    return;
+  }
+
+  const fields = getSubFields(config);
+
+  checkFieldReferences({ option: 'sort_by.field', keyPaths: keyPath, fields, context, collectors });
+
+  const segments = stripFieldTagPrefix(keyPath).split('.');
+
+  // A key path can’t go through a List field without an item index, as there’s no single value
+  const listIndex = segments.findIndex(
+    (segment, index) =>
+      index < segments.length - 1 &&
+      !isNumeric(segment) &&
+      !isNumeric(segments[index + 1]) &&
+      findFields(fields, segments.slice(0, index + 1).join('.')).some(
+        ({ widget }) => widget === 'list',
+      ),
+  );
+
+  const target = findFields(
+    fields,
+    segments.slice(0, listIndex === -1 ? segments.length : listIndex + 1).join('.'),
+  ).find(
+    (fieldConfig) =>
+      UNSORTABLE_FIELD_TYPES.includes(fieldConfig.widget ?? 'string') ||
+      /** @type {SelectField} */ (fieldConfig).multiple === true,
+  );
+
+  if (target) {
+    checkType(target, keyPath);
+  }
+};
+
+/**
  * Parse and validate a List field configuration.
  * @param {FieldParserArgs} args Arguments.
  */
@@ -285,6 +401,7 @@ export const parseListFieldConfig = (args) => {
 
   checkDefaultValue(args);
   checkMapKeyField(args);
+  checkSortBy(args);
 
   // The `thumbnail` option names a subfield of an item, or the single subfield
   checkThumbnailField({ thumbnail, fields: getSubFields(config), context, collectors });

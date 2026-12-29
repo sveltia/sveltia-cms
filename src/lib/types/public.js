@@ -1366,6 +1366,17 @@
  */
 
 /**
+ * Sort options for a List field, which keep the items in order. Items with an empty or missing
+ * value go last, and items with the same value keep their order.
+ * @typedef {object} ListFieldSortOptions
+ * @property {FieldKeyPath} [field] Subfield to sort the items by, e.g. `title` or `author.name`.
+ * Required for a list with `fields`, `field_groups` or `types`. A list without subfields or with a
+ * single `field` is sorted by its items, so it must be omitted there. The subfield can’t be a
+ * List, Object, KeyValue, Map, Code, RichText, File or Image field, or take multiple values.
+ * @property {'ascending' | 'descending'} [direction] Sort direction. Default: `ascending`.
+ */
+
+/**
  * List field properties.
  * @typedef {object} ListFieldProps
  * @property {'list'} widget Field type.
@@ -1382,6 +1393,9 @@
  * @property {Record<LocaleCode, string>} [label_singular_localized] Singular labels for specific
  * locales, keyed by locale code, taking precedence over `label_singular`. See the
  * [documentation](https://sveltiacms.app/docs/i18n/options#localized-field-options) for details.
+ * @property {ListFieldSortOptions} [sort_by] Keep the items sorted. They’re sorted when the focus
+ * leaves the list and when the entry is saved, and users can’t reorder them by hand. Default: none,
+ * so the items stay in the order users put them in.
  * @see https://decapcms.org/docs/widgets/#List
  * @see https://sveltiacms.app/docs/fields/list
  */

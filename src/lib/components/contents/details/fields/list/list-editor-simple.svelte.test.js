@@ -1,5 +1,5 @@
 import { flushSync } from 'svelte';
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
 import { createMockDraft } from '$lib/test/draft';
@@ -318,5 +318,106 @@ describe('ListEditorSimple', () => {
     });
     expect(getInputValues()).toEqual(['a', 'b']);
     expect(getStoredItems(draft)).toEqual(['a', 'b']);
+  });
+});
+
+describe('ListEditorSimple with sort_by', () => {
+  /**
+   * Add a button outside the editor to move the focus to.
+   * @returns {HTMLButtonElement} Button.
+   */
+  const addOutsideButton = () => {
+    const button = document.createElement('button');
+
+    button.textContent = 'Outside';
+    document.body.append(button);
+    onTestFinished(() => button.remove());
+
+    return button;
+  };
+
+  /**
+   * Get an item input.
+   * @param {number} index Index.
+   * @returns {HTMLInputElement} Input.
+   */
+  const getInput = (index) =>
+    /** @type {HTMLInputElement} */ (
+      page.getByRole('textbox', { name: 'Item Value' }).elements()[index]
+    );
+
+  const config = { sort_by: {} };
+
+  test('has no controls to reorder the items, and changes nothing on open', async () => {
+    const { draft } = await renderEditor(['b', 'a'], { config });
+
+    expect(page.getByRole('button', { name: 'Reorder Item' }).elements()).toHaveLength(0);
+    expect(getInputValues()).toEqual(['b', 'a']);
+    expect(draft.currentValues._default).toEqual({ 'tags.0': 'b', 'tags.1': 'a' });
+  });
+
+  test('sorts once the focus leaves the list, keeping blank rows last', async () => {
+    const { draft } = await renderEditor(['c', 'a', 'b'], { config });
+    const outside = addOutsideButton();
+
+    await page.getByRole('textbox').nth(0).fill('');
+    getInput(1).focus();
+    getInput(2).focus();
+    expect(getInputValues()).toEqual(['', 'a', 'b']);
+
+    outside.focus();
+
+    await expect.poll(getInputValues).toEqual(['a', 'b', '']);
+    await expect.poll(() => getStoredItems(draft)).toEqual(['a', 'b']);
+  });
+
+  test('sorts in descending order, leaving a sorted list alone', async () => {
+    const { draft } = await renderEditor(['a', 'c', 'b'], {
+      config: { sort_by: { direction: 'descending' } },
+    });
+
+    const outside = addOutsideButton();
+
+    getInput(0).focus();
+    outside.focus();
+    await expect.poll(() => getStoredItems(draft)).toEqual(['c', 'b', 'a']);
+
+    const values = { ...draft.currentValues._default };
+
+    getInput(0).focus();
+    outside.focus();
+    expect(getInputValues()).toEqual(['c', 'b', 'a']);
+    expect(draft.currentValues._default).toEqual(values);
+  });
+
+  test('doesn’t sort a read-only list, or one without the option', async () => {
+    const outside = addOutsideButton();
+    const readonly = await renderEditor(['b', 'a'], { config, readonly: true });
+
+    getInput(0).focus();
+    outside.focus();
+    expect(getInputValues()).toEqual(['b', 'a']);
+    readonly.unmount();
+
+    await renderEditor(['b', 'a']);
+    getInput(0).focus();
+    outside.focus();
+    expect(getInputValues()).toEqual(['b', 'a']);
+  });
+});
+
+describe('ListEditorSimple with sort_by and a shared list', () => {
+  test('sorts a list kept the same in every locale', async () => {
+    const { draft } = await renderEditor(['b', 'a'], { config: { sort_by: {}, i18n: 'sync' } });
+    const button = document.createElement('button');
+
+    button.textContent = 'Outside';
+    document.body.append(button);
+    onTestFinished(() => button.remove());
+
+    /** @type {HTMLElement} */ (page.getByRole('textbox').nth(0).element()).focus();
+    button.focus();
+
+    await expect.poll(() => getStoredItems(draft)).toEqual(['a', 'b']);
   });
 });

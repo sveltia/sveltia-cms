@@ -23,8 +23,15 @@
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { updateNonPrimitiveValue } from '$lib/services/contents/draft/update';
   import { deferDraftWrite } from '$lib/services/contents/draft/update/deferred';
-  import { getFieldEditorContext } from '$lib/services/contents/editor/field-context';
+  import {
+    getFieldEditorContext,
+    isInEditorComponent,
+  } from '$lib/services/contents/editor/field-context';
+  import { getDraftFieldArgs } from '$lib/services/contents/entry/fields';
+  import { isFocusLeaving } from '$lib/services/contents/fields/list/focus';
   import { isSingleItemList } from '$lib/services/contents/fields/list/helpers';
+  import { getSortedOrder } from '$lib/services/contents/fields/list/sort';
+  import { isSharedList } from '$lib/services/contents/fields/list/sort-draft';
   import { getDirection } from '$lib/services/contents/i18n';
   import { focusAfterRemoval } from '$lib/services/utils/drag-sorting';
   import { createDragSorter } from '$lib/services/utils/drag-sorting.svelte';
@@ -73,7 +80,7 @@
    */
   let unmounted = false;
 
-  const { i18n, max = Infinity } = $derived(fieldConfig);
+  const { i18n, max = Infinity, sort_by: sortBy } = $derived(fieldConfig);
   const canEdit = $derived(!readonly);
   // Removing or reordering the only row would leave nothing to type into, and has nothing to do
   const hasMultipleItems = $derived(rows.values.length > 1);
@@ -172,6 +179,39 @@
     rows.move(from, to);
   };
 
+  /**
+   * Sort the rows of a list with the `sort_by` option, leaving the blank ones last.
+   */
+  const sortRows = () => {
+    const draft = entryDraft.current;
+
+    // The field is read-only where the list is locked, e.g. a duplicated one in another locale
+    if (!draft || !sortBy || !canEdit) {
+      return;
+    }
+
+    const shared =
+      !isInEditorComponent(valueStoreKey) &&
+      isSharedList({
+        fieldConfig,
+        getFieldArgs: getDraftFieldArgs(draft, {
+          keyPath,
+          valueMap: draft[valueStoreKey][locale],
+        }),
+      });
+
+    const order = getSortedOrder({
+      fieldConfig,
+      items: rows.values.map((item) => item.trim()),
+      // A shared list is sorted the same way whichever locale it’s edited in
+      locale: shared ? draft.defaultLocale : locale,
+    });
+
+    if (order) {
+      rows.reorder(order);
+    }
+  };
+
   const sorter = createDragSorter({
     /**
      * Get the number of items in the list.
@@ -211,65 +251,85 @@
   );
 </script>
 
-<div role="none" class="item-list" bind:this={itemList} {...sorter.listProps}>
-  {#each sorter.displayOrder as index (rows.ids[index])}
-    <div
-      role="none"
-      class={['item', { 'drag-placeholder': sorter.dragIndex === index }]}
-      {...sorter.itemProps(index)}
-      animate:flip={{ duration: 200 }}
-    >
-      {#if canEdit && !singleItem}
-        <ReorderControls
-          {index}
-          itemCount={rows.values.length}
-          disabled={!hasMultipleItems}
-          {...sorter.reorderControlProps(index)}
-        />
-      {/if}
-      <TextInput
-        dir={getDirection(locale)}
-        flex
-        bind:value={rows.values[index]}
-        {readonly}
-        {invalid}
-        required={required && rows.values.length === 1}
-        ariaLabel={_('list_item_value')}
-        aria-errormessage="{fieldId}-error"
-        onkeydown={(/** @type {KeyboardEvent} */ event) => {
-          // Ignore the Enter key while the user is typing with an IME, or in a read-only field
-          if (event.key !== 'Enter' || event.isComposing || !canEdit || rows.values.length >= max) {
-            return;
-          }
+<!-- The wrapper has no box of its own; it only tells when the focus leaves the list -->
+<div
+  role="none"
+  class="list-editor"
+  onfocusout={(event) => {
+    if (isFocusLeaving(event)) {
+      sortRows();
+    }
+  }}
+>
+  <div role="none" class="item-list" bind:this={itemList} {...sorter.listProps}>
+    {#each sorter.displayOrder as index (rows.ids[index])}
+      <div
+        role="none"
+        class={['item', { 'drag-placeholder': sorter.dragIndex === index }]}
+        {...sorter.itemProps(index)}
+        animate:flip={{ duration: 200 }}
+      >
+        {#if canEdit && !singleItem && !sortBy}
+          <ReorderControls
+            {index}
+            itemCount={rows.values.length}
+            disabled={!hasMultipleItems}
+            {...sorter.reorderControlProps(index)}
+          />
+        {/if}
+        <TextInput
+          dir={getDirection(locale)}
+          flex
+          bind:value={rows.values[index]}
+          {readonly}
+          {invalid}
+          required={required && rows.values.length === 1}
+          ariaLabel={_('list_item_value')}
+          aria-errormessage="{fieldId}-error"
+          onkeydown={(/** @type {KeyboardEvent} */ event) => {
+            // Ignore the Enter key while the user is typing with an IME, or in a read-only field
+            if (
+              event.key !== 'Enter' ||
+              event.isComposing ||
+              !canEdit ||
+              rows.values.length >= max
+            ) {
+              return;
+            }
 
-          event.preventDefault();
-          addItem(index + 1);
-        }}
-      />
-      {#if canEdit && !singleItem}
-        <RemoveButton
-          variant="ghost"
-          disabled={!hasMultipleItems}
-          onclick={() => {
-            removeItem(index);
+            event.preventDefault();
+            addItem(index + 1);
           }}
         />
-      {/if}
-    </div>
-  {/each}
-</div>
-{#if canEdit && rows.values.length < max}
-  <div role="none" class="toolbar">
-    <AddItemButton
-      {fieldConfig}
-      {locale}
-      items={rows.values}
-      addItem={() => addItem(rows.values.length)}
-    />
+        {#if canEdit && !singleItem}
+          <RemoveButton
+            variant="ghost"
+            disabled={!hasMultipleItems}
+            onclick={() => {
+              removeItem(index);
+            }}
+          />
+        {/if}
+      </div>
+    {/each}
   </div>
-{/if}
+  {#if canEdit && rows.values.length < max}
+    <div role="none" class="toolbar">
+      <AddItemButton
+        {fieldConfig}
+        {locale}
+        items={rows.values}
+        addItem={() => addItem(rows.values.length)}
+      />
+    </div>
+  {/if}
+</div>
 
 <style>
+  .list-editor {
+    display: contents;
+  }
+
   .item-list {
     display: flex;
     flex-direction: column;

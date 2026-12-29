@@ -457,6 +457,7 @@ describe('updateFieldReferences()', () => {
           summary: '{{label}}',
           thumbnail: 'label',
           map_key_field: 'label',
+          sort_by: { field: 'label' },
           fields: [
             { name: 'label' },
             { name: 'total', widget: 'compute', value: '{{fields.title}}-{{title}}' },
@@ -483,6 +484,7 @@ describe('updateFieldReferences()', () => {
       summary: '{{caption}}',
       thumbnail: 'caption',
       map_key_field: 'caption',
+      sort_by: { field: 'caption' },
     });
     expect(items.fields[1].value).toBe('{{fields.heading}}-{{title}}');
     expect(blocks.types[0].summary).toBe('{{body}}');

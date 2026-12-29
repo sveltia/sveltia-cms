@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { updateListFieldForLocales } from '$lib/services/contents/draft/update/list';
 import { isExpanded, syncExpanderStates } from '$lib/services/contents/editor/fields';
+import { trackPendingFieldUpdate } from '$lib/services/contents/editor/pending';
 import { scrollToAddedListItem } from '$lib/services/contents/editor/scroll';
 import { createListActions } from '$lib/services/contents/fields/list/actions.svelte';
 import {
@@ -27,6 +28,7 @@ import {
   getPastedItemToast,
   showListItemClipboardToast,
 } from '$lib/services/contents/fields/list/paste-toast';
+import { isSharedList, sortDraftList } from '$lib/services/contents/fields/list/sort-draft';
 
 vi.mock('@sveltia/i18n', () => ({ _: (key) => key }));
 vi.mock('@sveltia/utils/misc', async (importOriginal) => ({
@@ -65,6 +67,11 @@ vi.mock('$lib/services/contents/fields/list/mutations', () => ({
 vi.mock('$lib/services/contents/fields/list/paste-toast', () => ({
   getPastedItemToast: vi.fn(),
   showListItemClipboardToast: vi.fn(),
+}));
+vi.mock('$lib/services/contents/fields/list/sort-draft', () => ({
+  getListLocales: vi.fn(({ draft }) => Object.keys(draft.currentValues)),
+  isSharedList: vi.fn(() => false),
+  sortDraftList: vi.fn(),
 }));
 vi.mock('$lib/services/contents/fields/list/removed-items', () => ({
   getNestedExpanderStates: vi.fn(() => [['.0.sub#', false]]),
@@ -691,6 +698,146 @@ describe('createListActions()', () => {
         { from: 0, to: 1, keyPath: 'list', tagItems: true },
       );
       expect(removedItems.remember).toHaveBeenCalledWith(en, 'en');
+    });
+  });
+
+  describe('sortItems()', () => {
+    const fieldConfig = { name: 'list', fields: [], sort_by: { field: 'title' } };
+
+    /**
+     * Create the actions of a sorted list.
+     * @param {object} [options] Options.
+     * @param {object} [options.args] Overrides of the arguments.
+     * @param {any[]} [options.shown] Removed items shown.
+     * @returns {ReturnType<typeof setup>} Setup.
+     */
+    const setupSorted = ({ args, shown = [] } = {}) =>
+      setup({
+        state: { fieldConfig },
+        args: { removedItems: { shown, remember: vi.fn() }, ...args },
+      });
+
+    test('sorts the list in the locale being edited', async () => {
+      const { actions, draft } = setupSorted();
+
+      vi.mocked(isSharedList).mockReturnValue(true);
+      await actions.sortItems();
+
+      expect(sortDraftList).toHaveBeenCalledWith({
+        draft,
+        valueStoreKey: 'currentValues',
+        keyPath: 'list',
+        fieldConfig,
+        locales: ['en'],
+        shared: true,
+      });
+    });
+
+    test('sorts a shared list in every locale, and another only in the edited one', async () => {
+      const { actions, draft } = setupSorted();
+
+      draft.currentValues.fr = {};
+      vi.mocked(isSharedList).mockReturnValue(true);
+      await actions.sortItems();
+      vi.mocked(isSharedList).mockReturnValue(false);
+      await actions.sortItems();
+
+      expect(vi.mocked(sortDraftList).mock.calls.map(([args]) => args.locales)).toEqual([
+        ['en', 'fr'],
+        ['en'],
+      ]);
+    });
+
+    test('never takes a list in a rich text editor component as shared', async () => {
+      const { actions } = setupSorted({ args: { inEditorComponent: true } });
+
+      await actions.sortItems();
+
+      expect(isSharedList).not.toHaveBeenCalled();
+      expect(sortDraftList).toHaveBeenCalledWith(expect.objectContaining({ shared: false }));
+    });
+
+    test('does nothing without the `sort_by` option', async () => {
+      const { actions } = setup({ args: { removedItems: { shown: [] } } });
+
+      await actions.sortItems();
+
+      expect(sortDraftList).not.toHaveBeenCalled();
+    });
+
+    test('does nothing while removed items are shown', async () => {
+      const { actions } = setupSorted({ shown: [{}] });
+
+      await actions.sortItems();
+
+      expect(sortDraftList).not.toHaveBeenCalled();
+    });
+
+    test('waits for the changes still being processed', async () => {
+      const { actions } = setupSorted();
+      /** @type {PromiseWithResolvers<void>} */
+      const { promise, resolve } = Promise.withResolvers();
+
+      trackPendingFieldUpdate(promise);
+
+      const sorted = actions.sortItems();
+
+      await Promise.resolve();
+      expect(sortDraftList).not.toHaveBeenCalled();
+
+      resolve();
+      await sorted;
+      expect(sortDraftList).toHaveBeenCalledOnce();
+    });
+
+    test('does nothing if the focus is back in the list', async () => {
+      const element = document.createElement('div');
+      const input = document.createElement('input');
+
+      element.append(input);
+      document.body.append(element);
+      input.focus();
+
+      const { actions } = setupSorted({ args: { getListElement: () => element } });
+
+      await actions.sortItems();
+      element.remove();
+
+      expect(sortDraftList).not.toHaveBeenCalled();
+    });
+
+    test('does nothing if the editor is gone or shows another locale by then', async () => {
+      const gone = setupSorted({ args: { getListElement: () => undefined } });
+
+      await gone.actions.sortItems();
+
+      let locale = 'en';
+
+      const switched = setupSorted({
+        args: { getListState: () => ({ locale, keyPath: 'list', fieldConfig }) },
+      });
+
+      const sorted = switched.actions.sortItems();
+
+      locale = 'fr';
+      await sorted;
+
+      const closed = setupSorted();
+      const closing = closed.actions.sortItems();
+
+      closed.entryDraft.current = null;
+      await closing;
+
+      expect(sortDraftList).not.toHaveBeenCalled();
+    });
+
+    test('does nothing once the draft is gone', async () => {
+      const { actions, entryDraft } = setupSorted();
+
+      entryDraft.current = null;
+      await actions.sortItems();
+
+      expect(sortDraftList).not.toHaveBeenCalled();
     });
   });
 });

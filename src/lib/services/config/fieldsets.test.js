@@ -1314,6 +1314,27 @@ describe('expandConfigFieldsets() and the configuration parser', () => {
     expect(messages).toEqual([]);
   });
 
+  test('handles the `sort_by` option naming a removed subfield', async () => {
+    const include = { include: 'node', max_depth: 2 };
+    const sortBy = { field: 'pic' };
+
+    const node = [
+      { name: 'pic' },
+      { name: 'a', widget: 'list', sort_by: sortBy, fields: [{ name: 'x' }, include] },
+      { name: 'b', widget: 'list', sort_by: { field: 'x' }, fields: [{ name: 'x' }, include] },
+    ];
+
+    const { fields, messages } = await check({ node }, [{ include: 'node' }]);
+    const [, , a] = fields;
+    const inner = a.fields.slice(1);
+
+    expect(a.sort_by).toEqual(sortBy);
+    expect(inner[1]).not.toHaveProperty('sort_by');
+    expect(inner[2].sort_by).toEqual({ field: 'x' });
+    expect(sortBy).toEqual({ field: 'pic' });
+    expect(messages).toEqual([]);
+  });
+
   test('locates a mistake in a repeated field where it first appears', async () => {
     const select = { name: 'sel', widget: 'select', options: [] };
     const box = { name: 'box', widget: 'object', fields: [select, getChildren()] };

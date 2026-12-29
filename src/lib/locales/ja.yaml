@@ -3559,6 +3559,14 @@ config:
     list_field_map_key_conditional: List フィールドの `map_key_field` オプションが `{$name}` を参照していますが、各項目にはキーが必要なため、そのサブフィールドを非表示にすることはできません。`condition` オプションを削除してください。
     # {$name} is the subfield name; Don’t localize `map_key_field`, `i18n: false` and `i18n: duplicate`
     list_field_map_key_not_localized: 'List フィールドの `map_key_field` オプションが `{$name}` を参照していますが、項目にはすべてのロケールでキーが必要なため、そのサブフィールドに `i18n: false` は指定できません。`i18n: duplicate` を使うか、オプションを削除してください。'
+    # Don’t localize `sort_by` and `field`
+    list_field_sort_by_no_field: List フィールドの `sort_by` オプションには、項目の並べ替えに使うサブフィールドを指定する `field` プロパティが必要です。
+    # Don’t localize `sort_by`, `field`, `fields` and `types`
+    list_field_sort_by_field_not_allowed: '`fields` または `types` オプションのないリストは項目そのもので並べ替えられるため、List フィールドの `sort_by` オプションに `field` プロパティは指定できません。'
+    # {$name} is the subfield name, and {$widget} is its field type; Don’t localize `sort_by`
+    list_field_sort_by_invalid_type: List フィールドの `sort_by` オプションが `{$name}` を参照していますが、`{$widget}` フィールドの値は並べ替えできません。
+    # {$name} is the subfield name; Don’t localize `sort_by` and `multiple`
+    list_field_sort_by_multiple: List フィールドの `sort_by` オプションが `{$name}` を参照していますが、`multiple` オプションを持つフィールドの値は並べ替えできません。
     # Don’t localize `i18n`, `duplicate_if_empty`, `multiple` and `true`
     duplicate_if_empty_multiple: '`i18n: duplicate_if_empty` オプションは `multiple` オプションを持つフィールドではサポートされていないため、このフィールドは `i18n: true` と同様に動作します。'
     # Don’t localize `default` and `multiple`

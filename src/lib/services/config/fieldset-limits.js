@@ -94,26 +94,39 @@ const hasMapKeyField = ({ widget, map_key_field: name }, { fields, types }) => {
 };
 
 /**
- * Remove the `thumbnail` option of a repeated List or Object field if the subfield it names is
- * missing. A name that is wrong to begin with is reported where the field first appears.
+ * Check whether an option of a repeated List or Object field names a subfield that is missing.
  * @param {Record<string, any>} field Field.
+ * @param {any} name Key path the option has. A value of another type is reported against the JSON
+ * schema.
+ * @returns {boolean} Result.
  */
-const pruneThumbnail = (field) => {
-  const { widget, thumbnail } = field;
-
-  // A value of another type is reported against the JSON schema
-  if (!PARENT_FIELD_TYPES.includes(widget) || typeof thumbnail !== 'string' || !thumbnail) {
-    return;
+const namesMissingSubField = (field, name) => {
+  if (!PARENT_FIELD_TYPES.includes(field.widget) || typeof name !== 'string' || !name) {
+    return false;
   }
 
   // Only the field names count, e.g. `image` and `src` in `*.image<photo>.src`
-  const keyPath = stripFieldTagPrefix(thumbnail)
+  const keyPath = stripFieldTagPrefix(name)
     .split('.')
     .filter((segment) => segment !== '*' && !isNumeric(segment))
     .map((segment) => segment.replace(/<[^>]+>$/, ''));
 
-  if (isMissing(getSubFields(/** @type {any} */ (field)), keyPath)) {
+  return isMissing(getSubFields(/** @type {any} */ (field)), keyPath);
+};
+
+/**
+ * Remove the `thumbnail` and `sort_by` options of a repeated List or Object field if the subfield
+ * they name is missing. A name that is wrong to begin with is reported where the field first
+ * appears.
+ * @param {Record<string, any>} field Field.
+ */
+const pruneOptions = (field) => {
+  if (namesMissingSubField(field, field.thumbnail)) {
     delete field.thumbnail;
+  }
+
+  if (field.widget === 'list' && namesMissingSubField(field, field.sort_by?.field)) {
+    delete field.sort_by;
   }
 };
 
@@ -227,7 +240,7 @@ export const settleItem = (item, { lists, statuses, state, isTypeList }) => {
     pruneDefault(item, statuses);
 
     if (isPrunable) {
-      pruneThumbnail(item);
+      pruneOptions(item);
     }
   }
 

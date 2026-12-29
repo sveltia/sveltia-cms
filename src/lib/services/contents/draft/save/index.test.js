@@ -752,7 +752,8 @@ describe('draft/save/index', () => {
       // A Compute field referring to an auto-increment number or an `auto_now` date is saved with
       // the value just assigned rather than the one from before
       expect(updateComputedValues).toHaveBeenCalledWith(mockDraft, { saving: true });
-      expect(order).toEqual(['autoIncrement', 'autoNow', 'compute', 'changes']);
+      // Once before the lists are sorted, and once after
+      expect(order).toEqual(['autoIncrement', 'autoNow', 'compute', 'compute', 'changes']);
     });
 
     it('should not set the auto-now DateTime fields when refusing to save over a change', async () => {

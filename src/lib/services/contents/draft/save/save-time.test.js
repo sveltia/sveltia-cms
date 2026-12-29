@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { assignManualSortOrder } from '$lib/services/contents/draft/save/sort-order';
+import { updateComputedValues } from '$lib/services/contents/draft/update/compute';
 import { assignAutoNowValues } from '$lib/services/contents/fields/date-time/auto-now';
+import { sortDraftLists } from '$lib/services/contents/fields/list/sort-draft';
 import { assignAutoIncrementValues } from '$lib/services/contents/fields/number/auto-increment';
 
 import { assignSaveTimeValues } from './save-time';
@@ -13,8 +15,14 @@ import { assignSaveTimeValues } from './save-time';
 vi.mock('$lib/services/contents/draft/save/sort-order', () => ({
   assignManualSortOrder: vi.fn(),
 }));
+vi.mock('$lib/services/contents/draft/update/compute', () => ({
+  updateComputedValues: vi.fn(),
+}));
 vi.mock('$lib/services/contents/fields/date-time/auto-now', () => ({
   assignAutoNowValues: vi.fn(),
+}));
+vi.mock('$lib/services/contents/fields/list/sort-draft', () => ({
+  sortDraftLists: vi.fn(),
 }));
 vi.mock('$lib/services/contents/fields/number/auto-increment', () => ({
   assignAutoIncrementValues: vi.fn(),
@@ -43,13 +51,22 @@ describe('assignSaveTimeValues', () => {
     vi.mocked(assignAutoNowValues).mockImplementation(() => {
       order.push('autoNow');
     });
+    vi.mocked(updateComputedValues).mockImplementation(() => {
+      order.push('compute');
+
+      return false;
+    });
+    vi.mocked(sortDraftLists).mockImplementation(() => {
+      order.push('sortLists');
+    });
 
     assignSaveTimeValues(draft, 2);
 
     expect(assignManualSortOrder).toHaveBeenCalledWith(draft, 2);
     expect(assignAutoIncrementValues).toHaveBeenCalledWith(draft, 2);
     expect(assignAutoNowValues).toHaveBeenCalledWith(draft);
-    expect(order).toEqual(['sortOrder', 'autoIncrement', 'autoNow']);
+    expect(sortDraftLists).toHaveBeenCalledWith(draft);
+    expect(order).toEqual(['sortOrder', 'autoIncrement', 'autoNow', 'compute', 'sortLists']);
   });
 
   it('should keep the sort order of an existing entry', () => {

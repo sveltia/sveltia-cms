@@ -3703,6 +3703,14 @@ config:
     list_field_map_key_conditional: The List field’s `map_key_field` option refers to `{$name}`, but the subfield can’t be hidden, as each item needs a key. Remove its `condition` option.
     # {$name} is the subfield name; Don’t localize `map_key_field`, `i18n: false` and `i18n: duplicate`
     list_field_map_key_not_localized: 'The List field’s `map_key_field` option refers to `{$name}`, but the subfield can’t have `i18n: false`, as the items need a key in every locale. Use `i18n: duplicate` or remove the option.'
+    # Don’t localize `sort_by` and `field`
+    list_field_sort_by_no_field: The List field’s `sort_by` option requires the `field` property, which names the subfield to sort the items by.
+    # Don’t localize `sort_by`, `field`, `fields` and `types`
+    list_field_sort_by_field_not_allowed: The List field’s `sort_by` option can’t have the `field` property, as a list without the `fields` or `types` option is sorted by its items.
+    # {$name} is the subfield name, and {$widget} is its field type; Don’t localize `sort_by`
+    list_field_sort_by_invalid_type: The List field’s `sort_by` option refers to `{$name}`, but the values of a `{$widget}` field can’t be sorted.
+    # {$name} is the subfield name; Don’t localize `sort_by` and `multiple`
+    list_field_sort_by_multiple: The List field’s `sort_by` option refers to `{$name}`, but the values of a field with the `multiple` option can’t be sorted.
     # Don’t localize `i18n`, `duplicate_if_empty`, `multiple` and `true`
     duplicate_if_empty_multiple: 'The `i18n: duplicate_if_empty` option is not supported for a field with the `multiple` option, so the field works like one with `i18n: true`.'
     # Don’t localize `default` and `multiple`

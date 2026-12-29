@@ -9,6 +9,7 @@ import { moveListItem } from '$lib/services/utils/drag-sorting';
  * @property {(index: number, value: T) => void} insert Insert a row with a new identifier.
  * @property {(index: number) => void} remove Remove a row.
  * @property {(from: number, to: number) => void} move Move a row to another position.
+ * @property {(order: number[]) => void} reorder Put the rows in a new order.
  * @property {(values: T[], options?: { keepIds?: boolean }) => void} replace Replace all the rows.
  */
 
@@ -78,6 +79,14 @@ export const createKeyedRows = (initialValues = []) => {
     move: (from, to) => {
       values = moveListItem(values, from, to);
       ids = moveListItem(ids, from, to);
+    },
+    /**
+     * Put the rows, along with their identifiers, in a new order.
+     * @param {number[]} order Current indexes of all the rows in the new order.
+     */
+    reorder: (order) => {
+      values = order.map((index) => values[index]);
+      ids = order.map((index) => ids[index]);
     },
     /**
      * Replace all the rows, giving each a new identifier.

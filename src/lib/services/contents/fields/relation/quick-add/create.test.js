@@ -81,6 +81,11 @@ vi.mock('$lib/services/contents/fields/number/auto-increment', () => ({
   assignAutoIncrementValues: vi.fn(),
 }));
 
+// The drafts here have no values to sort
+vi.mock('$lib/services/contents/fields/list/sort-draft', () => ({
+  sortDraftLists: vi.fn(),
+}));
+
 vi.mock('$lib/services/contents/draft/update/compute', () => ({
   updateComputedValues: vi.fn(),
 }));
