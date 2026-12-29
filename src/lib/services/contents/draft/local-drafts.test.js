@@ -25,6 +25,7 @@ import {
   watchStoredBackups,
 } from '$lib/services/contents/draft/local-drafts';
 import { showContentOverlay } from '$lib/services/contents/editor';
+import { user } from '$lib/services/user/account.svelte';
 import { prefs } from '$lib/services/user/prefs.svelte';
 import { getForkUnpublishedEntry, getUnpublishedEntry } from '$lib/services/workflow';
 import { createMockEntry } from '$lib/test/factories';
@@ -344,6 +345,22 @@ describe('getAllLocalDrafts()', () => {
     prefs.useDraftBackup = false;
     storedBackups.current = [createBackup('?_draft=a')];
     expect(getAllLocalDrafts()).toEqual([]);
+  });
+
+  test('leaves out a singleton with the `admin` option the user can’t see', () => {
+    vi.mocked(getCollection).mockReturnValue(
+      /** @type {any} */ ({
+        name: '_singletons',
+        _type: 'singleton',
+        _fileMap: { site: { name: 'site', label: 'Site', admin: true } },
+      }),
+    );
+    storedBackups.current = [createBackup('site', { collectionName: '_singletons' })];
+    expect(getAllLocalDrafts()).toHaveLength(1);
+
+    user.account = /** @type {any} */ ({ role: 'editor' });
+    expect(getAllLocalDrafts()).toEqual([]);
+    user.account = undefined;
   });
 });
 

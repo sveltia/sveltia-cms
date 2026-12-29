@@ -23,6 +23,7 @@
   import CompareWithPublishedButton from '$lib/components/workflow/compare-with-published-button.svelte';
   import ExistingDraftNote from '$lib/components/workflow/existing-draft-note.svelte';
   import ExternalReviewButton from '$lib/components/workflow/external-review-button.svelte';
+  import ReviewWarning from '$lib/components/workflow/review-warning.svelte';
   import SaveAndPublishMenuItem from '$lib/components/workflow/save-and-publish-menu-item.svelte';
   import { getAdditions } from '$lib/services/app/additions';
   import { SAVE_SHORTCUT } from '$lib/services/app/shortcuts';
@@ -267,6 +268,7 @@
   }}
 >
   {dialogStrings.message}
+  <ReviewWarning pullRequest={entry.workflow.pullRequest} />
   <ExistingDraftNote {entry} />
   {#if canCompare}
     <CompareWithPublishedButton variant="tertiary" />

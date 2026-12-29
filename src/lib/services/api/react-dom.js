@@ -46,12 +46,13 @@ export const _resetReactDom = reactDom.reset;
  * Create a handle on a React root for the element, which is only created on the first render and
  * can be unmounted. `react-dom` must have been loaded, as for {@link getReactDom}.
  * @param {HTMLElement} element Element to render into.
+ * @param {import('react-dom/client').RootOptions} [options] Root options.
  * @returns {{
  * render: (node: import('react').ReactNode) => void,
  * unmount: () => void,
  * }} Handle.
  */
-export const createReactRoot = (element) => {
+export const createReactRoot = (element, options) => {
   /** @type {import('react-dom/client').Root | undefined} */
   let root;
 
@@ -61,7 +62,7 @@ export const createReactRoot = (element) => {
      * @param {import('react').ReactNode} node React node.
      */
     render: (node) => {
-      root ??= reactDom.get().createRoot(element);
+      root ??= reactDom.get().createRoot(element, options);
       root.render(node);
     },
     /**

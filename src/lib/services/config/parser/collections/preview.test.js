@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import {
+  checkLivePreview,
   checkPathOptions,
   checkPreviewPath,
 } from '$lib/services/config/parser/collections/preview';
@@ -227,5 +228,37 @@ describe('checkPathOptions', () => {
     expect(addMessage).toHaveBeenCalledWith(
       expect.objectContaining({ strKey: 'link_path_no_date_field' }),
     );
+  });
+});
+
+describe('checkLivePreview', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  /**
+   * Run the check.
+   * @param {any} editor Editor options.
+   * @param {string} [previewPath] Preview path.
+   * @returns {any} Result.
+   */
+  const run = (editor, previewPath) =>
+    checkLivePreview({ editor, previewPath, context, collectors });
+
+  test('warns when the option is on without a preview path', () => {
+    run({ live_preview: true });
+
+    expect(addMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ strKey: 'live_preview_without_preview_path', type: 'warning' }),
+    );
+  });
+
+  test('accepts a preview path, or no option of its own', () => {
+    run({ live_preview: true }, '/{{slug}}');
+    run({ live_preview: false });
+    run({});
+    run(undefined);
+
+    expect(addMessage).not.toHaveBeenCalled();
   });
 });

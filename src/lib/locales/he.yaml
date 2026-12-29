@@ -38,9 +38,13 @@ reorder: שינוי סדר
 # Dialog and form actions: confirmation and cancellation
 cancel: ביטול
 done: סיום
+close: סגירה
 save: שמירה
 # Progress indicator shown on the save button while a save operation is in progress
 saving: שומר…
+# Editor toolbar button label used instead of `save` with Preview Workflow, where a save makes a
+# draft rather than publishing the entry
+save_draft: שמירת טיוטה
 
 # Publishing actions: used when committing changes to the repository
 publish: פרסום
@@ -67,6 +71,17 @@ collapse_all: כיווץ הכל
 insert: הוספה
 restore: שחזור
 discard: ביטול השינויים
+
+# Rich text editor equation dialog
+insert_equation: הוספת משוואה
+edit_equation: עריכת משוואה
+# Accessible names of the TeX input and the inline/block choice; Don’t localize TeX
+equation_tex: TeX
+equation_display: תצוגה
+equation_inline: בתוך השורה
+equation_block: בלוק
+# Error message below the TeX input; Don’t localize `$`
+equation_invalid: לא ניתן לכתוב זאת בין סימני דולר. בדקו אם יש בו `$`, שאותו צריך לכתוב כ-`\\$`.
 
 # ==============================================================================
 # Common UI Elements
@@ -199,6 +214,9 @@ sign_in_error:
   TOKEN_REQUEST_FAILED: בקשת אסימון הגישה נכשלה. נסו שוב מאוחר יותר.
   TOKEN_REFRESH_FAILED: רענון אסימון הגישה נכשל. נסו שוב מאוחר יותר.
   MALFORMED_RESPONSE: השרת החזיר נתונים פגומים. נסו שוב מאוחר יותר.
+  # Errors the Git host reports when it sends the user back from its authorization page. {$reason} is the untranslated reason it gave, e.g. “The requested scope is invalid, unknown, or malformed.” or an error code like invalid_scope
+  AUTH_REQUEST_DENIED: 'ההתחברות בוטלה, או שמארח ה-Git דחה אותה: {$reason}'
+  AUTH_REQUEST_FAILED: 'מארח ה-Git לא הצליח לאשר את ההתחברות: {$reason}'
 
 # Backend and repository validation errors
 # Shown when the configured backend or repository is invalid or inaccessible
@@ -259,7 +277,7 @@ sign_in_with_mobile_instruction: סרקו את הקוד שלמטה בטלפון 
 # Confirmation dialog shown when the CMS is opened with a sign-in link from the mobile sign-in
 # QR code. {$account} is the account name, {$service} is the Git service name, e.g. GitHub
 sign_in_with_link: כניסה באמצעות קישור
-sign_in_with_link_confirmation: הקישור הזה מחבר אתכם כ-{$account} ב{$service} ומעתיק את ההגדרות מהמכשיר שבו נוצר. המשיכו רק אם יצרתם אותו בעצמכם.
+sign_in_with_link_confirmation: הקישור הזה מחבר אתכם כ-{$account} ב-{$service} ומעתיק את ההגדרות מהמכשיר שבו נוצר. מפתחות ה-API וההגדרות השמורים במכשיר הזה יוחלפו באלה שבקישור. המשיכו רק אם יצרתם את הקישור בעצמכם.
 
 # Sign-in with Sveltia CMS Additions, which manages its own user accounts instead of the Git
 # service’s. Don’t localize “Sveltia CMS Additions”
@@ -314,11 +332,21 @@ additions:
     password: סיסמה
     # {$service} is the Git host, e.g. GitHub
     provider_only_no_password: החשבון שלכם מתחבר באמצעות {$service} בלבד, ולכן אין לו סיסמה לשינוי. מנהל יכול לתת לכם סיסמה על ידי איפוס הסיסמה שלכם.
+  # Shown on the sign-in page to an admin while GitLab rejects the stored token
+  repair:
+    title: נדרשים אסימוני GitLab חדשים
+    description: GitLab כבר אינו מקבל את האסימון שהאתר הזה משתמש בו כדי להתחבר אליו, ולכן לא ניתן לטעון את התוכן. הזינו אסימונים חדשים כדי להמשיך. השאירו את שדות ה-OAuth ריקים כדי לשמור את היישום הנוכחי.
+    try_again: ניסיון התחברות נוסף
   setup:
     use_admin_secret: שימוש בסוד הניהול
     title: הגדרת Sveltia CMS Additions
     secret_description: הזינו את סוד הניהול שהוגדר בהגדרות של שירות Sveltia CMS Additions שלכם. הוא נשמר רק בלשונית הזו במהלך ההגדרה.
     admin_secret: סוד הניהול
+    admin_secret_weak_warning: סוד הניהול שהוגדר בהגדרות של שירות Sveltia CMS Additions שלכם אינו נראה אקראי. הוא עדיין פועל, אבל החליפו אותו בפלט של `openssl rand -base64 32`, בטלו כאן את נעילת ההגדרות השמורות עם הסוד הקודם, ואז החליפו את מפתח הנתונים.
+    generate_secret: יצירת סוד
+    generated_secret: הסוד שנוצר
+    copy_secret: העתקת הסוד
+    generate_secret_description: העתיקו אותו, הגדירו אותו כ-`ADMIN_SECRET` בשירות Sveltia CMS Additions שלכם, למשל כסוד בלוח הבקרה של Cloudflare, פרסמו מחדש אם הפלטפורמה שלכם מחייבת זאת, ואז הזינו אותו כאן. הוא לא נשמר בשום מקום, ולכן שמרו עותק במנהל סיסמאות.
     continue: המשך
     back: חזרה להתחברות
     admin_title: חשבון מנהל
@@ -388,7 +416,13 @@ additions:
     previous_secret: סוד הניהול הקודם
     unlock: ביטול הנעילה
     rekey: התחלה מחדש
-    rekey_confirmation: התחלה מחדש תמחק את פרטי הגישה של ה-GitHub App ואת שאר הסודות השמורים, ותנתק את כולם. הסיסמאות יישמרו. להמשיך?
+    rekey_confirmation: התחלה מחדש תמחק את פרטי הגישה של ה-GitHub App ואת שאר הסודות השמורים, תנתק את כולם ותבטל את הקישור של חשבונות כל המשתמשים במארח ה-Git. מנהל יצטרך לקשר מחדש כל משתמש. ההרשמה באמצעות כללי ההרשמה מושהית עד שמנהל יפעיל אותה שוב. הסיסמאות יישמרו. להמשיך?
+    data_key_title: מפתח נתונים
+    data_key_description: מפתח הנתונים מצפין את הסודות שהשירות שומר. שינוי סוד הניהול משאיר את אותו מפתח נתונים, ולכן אם ייתכן שהסוד דלף, שנו אותו, ואז החליפו כאן את מפתח הנתונים.
+    rotate_data_key: החלפת מפתח הנתונים
+    rotate_data_key_confirmation: כל הסודות השמורים יוצפנו עם מפתח נתונים חדש, וכולם ינותקו, כולל אתם. החיבורים, חשבונות הספקים והסיסמאות יישמרו. להמשיך?
+    data_key_rotated: מפתח הנתונים הוחלף, וכולם נותקו. כל מה שאולי כבר נקרא נשאר חשוף, ולכן החליפו גם את המפתחות והאסימונים השמורים במארח ה-Git שלכם ובשירותים אחרים.
+    try_again: ניסיון נוסף
     result:
       ok: GitHub מחובר. אפשר להתחבר עכשיו.
       github_app_not_created: ה-GitHub App לא נוצרה. השתמשו בסוד הניהול כדי לנסות שוב.
@@ -561,6 +595,13 @@ additions:
       # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
       # Git host, e.g. GitLab
       rule_members_hidden: איש אינו יכול להירשם באמצעות הכלל הזה, מפני ש-Sveltia CMS Additions אינו יכול לראות מי שייך אליו ב-{$service}.
+      # Shown in the sign-up rules while they’re paused, e.g. after Start Over. {$service} is the
+      # Git host, e.g. GitHub
+      rules_paused_notice: ההרשמה באמצעות הכללים האלה מושהית. אם השתמשתם ב„התחלה מחדש”, הקישור של חשבונות {$service} של כל המשתמשים בוטל. קשרו קודם מחדש את החשבונות של המשתמשים הקיימים, ואז הפעילו שוב את ההרשמה. אחרת הם יקבלו חשבונות חדשים, גם אם החשבונות הישנים שלהם הושבתו.
+      # Label of the switch that pauses or resumes sign-ups through the rules
+      rules_enabled: לאפשר הרשמה באמצעות הכללים האלה
+      resume_rules: הפעלת ההרשמה מחדש
+      rules_resumed: ההרשמה הופעלה מחדש.
       save: שמירת הגדרות ההתחברות
       saved: הגדרות ההתחברות נשמרו.
     domains_tab: דומיינים
@@ -609,6 +650,8 @@ additions:
       oauth_on: מוגדרת
       oauth_off: לא מוגדרת
       repository_tokens: האסימונים שהשירות מנפיק מוגבלים למאגר.
+      # Shown for a Forgejo instance where the limit of tokens couldn’t be checked
+      repository_tokens_unverified: Sveltia CMS Additions לא הצליח לוודא שהאסימונים שהוא מנפיק מוגבלים למאגר הזה. החליפו את החיבור שלמטה כדי לבדוק שוב. אם ההודעה הזו עדיין מופיעה, שדרגו ל-Forgejo בגרסה 15 ומעלה, ועד אז תנו לחשבונות הבוט גישה למאגר הזה בלבד.
       # {$service} is the Git host, e.g. Gitea
       all_repositories: '{$service} אינו יכול להגביל אסימון למאגר אחד, ולכן תנו לחשבונות הבוט גישה למאגר הזה בלבד.'
       statuses:
@@ -656,6 +699,7 @@ additions:
     wrong_admin_secret: סוד הניהול שגוי.
     admin_secret_missing: סוד הניהול אינו מוגדר בהגדרות של שירות Sveltia CMS Additions.
     admin_secret_too_short: סוד הניהול שהוגדר בהגדרות של שירות Sveltia CMS Additions קצר מדי. השתמשו ב-32 תווים אקראיים לפחות.
+    admin_secret_weak: סוד הניהול שהוגדר בהגדרות של שירות Sveltia CMS Additions אינו נראה אקראי. החליפו אותו בפלט של `openssl rand -base64 32`.
     wrong_previous_secret: סוד הניהול הקודם שגוי.
     not_an_admin: המשתמש הזה אינו מנהל. בחרו שם משתמש אחר.
     invalid_username: שם המשתמש חייב להכיל 3 עד 30 אותיות לטיניות קטנות, ספרות, נקודות, מקפים או קווים תחתונים.
@@ -674,6 +718,8 @@ additions:
     invalid_credentials_input: 'לא ניתן היה לשמור את פרטי הגישה: {$detail}'
     user_disabled: החשבון הזה מושבת. פנו למנהל לעזרה.
     too_many_attempts: יותר מדי ניסיונות. נסו שוב מאוחר יותר.
+    too_many_comments: בפריט הזה או באתר הזה יש יותר מדי תגובות, ולכן לא ניתן להוסיף עוד.
+    body_too_large: הבקשה גדולה מדי.
     wrong_password: הסיסמה הנוכחית שגויה.
     same_password: בחרו סיסמה חדשה ששונה מהסיסמה הנוכחית.
     invalid_github_login: זה אינו שם משתמש תקין ב-GitHub.
@@ -701,6 +747,7 @@ additions:
     rule_group_not_connected: Sveltia CMS Additions אינו יכול לראות מי שייך לקבוצה של כלל הרשמה ב-{$provider}.
     provider_not_set_up: Sveltia CMS Additions עדיין אינו מחובר ל-{$provider}. בקשו מהמנהל להשלים את ההגדרה.
     provider_sign_in_unavailable: התחברות באמצעות {$provider} מחייבת יישום OAuth. הוסיפו קודם יישום לחיבור באזור „מארח Git”.
+    provider_access_required: לחשבון ה-{$provider} שלכם אין הרשאת כתיבה למאגר, ולכן לא ניתן לתזמן פרסום.
     invalid_url: אין מופע של Gitea או Forgejo בכתובת הזו. ודאו שהיא מתחילה ב-`https://`.
     invalid_repository: המאגר חייב להיות בתבנית `owner/name`.
     invalid_bot_credentials: מארח ה-Git אינו מקבל את שם המשתמש והסיסמה של חשבון בוט. חשבון בוט אינו יכול להשתמש באימות דו-שלבי.
@@ -719,6 +766,7 @@ additions:
     project_not_found: אחד האסימונים אינו יכול לראות את הפרויקט. בדקו את הנתיב שלו ואת התפקיד של האסימון בו.
     same_token: העורכים והצופים צריכים אסימון לכל אחד, של משתמשים שונים.
     data_key_locked: לא ניתן להשתמש ב-Sveltia CMS Additions עד שמנהל ישלים את שינוי סוד הניהול.
+    data_key_changed: מפתח הנתונים או הסודות השמורים השתנו במהלך הבקשה, ולכן היא לא הושלמה. נסו שוב.
     not_configured: Sveltia CMS Additions אינו מוגדר כראוי. פנו למנהל לעזרה.
     origin_not_allowed: האתר הזה אינו מורשה להשתמש ב-Sveltia CMS Additions. בקשו מהמנהל להוסיף אותו לדומיינים המורשים.
     provider_mismatch: Sveltia CMS Additions מחובר למארח Git שונה מזה שהאתר הזה משתמש בו. בקשו מהמנהל לבדוק את התצורה.
@@ -741,6 +789,8 @@ additions:
     invalid_email_provider: ספק הדוא״ל הזה אינו נתמך.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: הסיסמה שלכם אופסה. התחברו עם שם המשתמש שלכם והסיסמה הזמנית שקיבלתם מהמנהל, ואז בחרו סיסמה חדשה.
+    # Shown to whoever can’t sign in as the Git host rejects the site’s stored token
+    git_token_rejected: GitLab כבר אינו מקבל את האסימון שהאתר הזה משתמש בו כדי להתחבר אליו. בקשו ממנהל להתחבר ולהזין אסימונים חדשים.
     # {$url} is the URL of the service
     incompatible: הגרסה הזו של Sveltia CMS אינה עובדת עם שירות Sveltia CMS Additions בכתובת {$url}.
     unreachable: לא ניתן היה להתחבר ל-Sveltia CMS Additions. נסו שוב מאוחר יותר.
@@ -843,10 +893,18 @@ install_as_app: התקנה כאפליקציה
 contents: תכנים
 assets: קובצי מדיה
 editorial_workflow: תהליך עריכה
+# Label and tooltip of the Editorial Workflow button in the page switcher when it has a badge with
+# the number of items in review. {$count} is that number
+editorial_workflow_in_review_count: תהליך עריכה ({$count :integer} בבדיקה)
+# Same, but used when the workflow has no In Review stage, so the items in the Ready stage are
+# counted instead. {$count} is that number
+editorial_workflow_ready_count: תהליך עריכה ({$count :integer} מוכנים)
 # Name of the Editorial Workflow page when all the content uses Preview Workflow, which has no
 # review stages, so the page only lists the drafts
 drafts: טיוטות
 cms_config: הגדרות המערכת
+# Administration section listing the singletons with the `admin` option
+site_settings: הגדרות האתר
 # Mobile menu page title (shown only on small screens)
 menu: תפריט
 # Mobile menu page section heading listing the custom pages registered by the site
@@ -914,7 +972,11 @@ publishing_changes_failed: הפרסום נכשל. אפשר לנסות שוב.
 
 # Notifications: button aria-labels and section headings
 show_notifications: הצגת התראות
+# Same, but used when there are some. {$count} is the number of notifications
+show_notifications_count: הצגת התראות ({$count :integer})
 notifications: התראות
+# Shown in the notifications menu when it’s empty
+no_notifications: אין לכם התראות.
 
 # Account menu: button aria-labels and section headings
 show_account_menu: הצגת תפריט החשבון
@@ -925,10 +987,26 @@ account: חשבון
 live_site: האתר החי
 git_repository: מאגר Git
 settings: הגדרות
+settings_load_failed: לא ניתן היה לטעון את ההגדרות. נסו שוב מאוחר יותר.
 
 # Page for the people who look after the CMS, apart from the personal settings: user management
 # and the CMS configuration
 administration: ניהול
+
+# Branch menu: button label and tooltip, and the states of its list
+switch_branch: החלפת ענף
+# Branch menu: current branch fallback label and menu name
+branch_menu: ענף
+loading_branches: טוען ענפים…
+no_branches: לא נמצאו ענפים.
+# Toast notification shown when the branch requested with the `branch` URL parameter isn’t available
+# {$branch} is the branch name
+branch_not_available: הענף „{$branch}” אינו זמין, ולכן נעשה שימוש בענף ברירת המחדל.
+# Button on the sign-in error page that opens the CMS on the default branch when the branch requested with the `branch` URL parameter can’t be loaded
+back_to_default_branch: חזרה לענף ברירת המחדל
+# Infobar shown on a small screen while the CMS works on a branch other than the configured one
+# {$branch} is the branch name
+other_branch_notice: אתם עובדים בענף „{$branch}”.
 
 # Help menu: button aria-labels and section headings
 show_help_menu: הצגת תפריט העזרה
@@ -998,6 +1076,7 @@ asset_location:
   repository: האתר שלכם
   external: מיקומים חיצוניים
   stock_photos: תמונות מלאי
+  stock_videos: סרטוני מלאי
   # Ways to create an image, such as a QR code
   new_image: תמונה חדשה
 
@@ -1061,6 +1140,50 @@ file_not_found: הקובץ לא נמצא.
 # {$selected} is the selected item count and {$total} is the total item count
 x_of_x_selected: '{$selected} מתוך {$total} נבחרו'
 
+# Pagination of the entry list, shown below it
+# Accessible name of the pagination controls
+pagination: חלוקה לעמודים
+previous_page: העמוד הקודם
+next_page: העמוד הבא
+# Accessible name of the menu to pick a page
+page: עמוד
+# {$page} is a page number, as listed in the menu
+page_x: עמוד {$page :integer}
+# Accessible name of the menu to pick the number of items on a page
+items_per_page: פריטים בעמוד
+# {$count} is the number of items on a page, as listed in the menu
+x_per_page: '{$count :integer} בעמוד'
+# Position of the items on the current page, e.g. “26–50 of 340”. {$first} and {$last} are the
+# positions of the first and last items, and {$total} is the total number of items
+page_range: '{$first :integer}–{$last :integer} מתוך {$total :integer}'
+# Announced to screen readers when the page changes. {$page} is the page number and {$count} is the
+# number of pages
+page_x_of_y: עמוד {$page :integer} מתוך {$count :integer}
+# Banner shown above the entry list when every entry on the current page is selected, like Gmail’s.
+# {$count} is the number of entries on the page
+all_x_entries_on_page_selected: |
+  .input {$count :integer}
+  .match $count
+    one {{ הפריט היחיד בעמוד הזה נבחר. }}
+    two {{ שני הפריטים בעמוד הזה נבחרו. }}
+    *   {{ כל {$count} הפריטים בעמוד הזה נבחרו. }}
+# Button in the banner that selects the entries on the other pages too. {$count} is the total number
+# of entries
+select_all_x_entries: |
+  .input {$count :integer}
+  .match $count
+    one {{ בחירת הפריט היחיד }}
+    two {{ בחירת שני הפריטים }}
+    *   {{ בחירת כל {$count} הפריטים }}
+# Banner shown once every entry on every page is selected. {$count} is the total number of entries
+all_x_entries_selected: |
+  .input {$count :integer}
+  .match $count
+    one {{ פריט אחד נבחר. }}
+    two {{ שני הפריטים נבחרו. }}
+    *   {{ כל {$count} הפריטים נבחרו. }}
+clear_selection: ניקוי הבחירה
+
 # View switcher: toggle between list and grid views
 switch_view: החלפת תצוגה
 table_view: תצוגת טבלה
@@ -1118,6 +1241,18 @@ descending_number: '{$label}, מהגדול לקטן'
 # Filter menu: button labels and options
 filter: סינון
 filtering_options: אפשרויות סינון
+# Value filter in the Filter menu: its label followed by the number of picked values, e.g.
+# “Category (2)”. {$label} is the filter label and {$count} is the number of picked values
+filter_label_with_count: '{$label} ({$count :integer})'
+# Filter menu item opening a dialog to pick from a long list of values: the filter label, followed
+# by the number of picked values if any. {$label} is the filter label and {$count} is the number of
+# picked values
+filter_label_dialog: '{$label}…'
+filter_label_with_count_dialog: '{$label} ({$count :integer})…'
+# Accessible name of the search box in the dialog listing the values of a filter
+search_values: חיפוש ערכים
+# Filter menu item that turns every filter off
+clear_filters: ניקוי המסננים
 
 # Group menu: button labels and options
 group: קיבוץ
@@ -1224,6 +1359,20 @@ back_to_parent_folder: חזרה לתיקיית האב
 
 # Search page: headings and aria-labels
 search_results: תוצאות חיפוש
+# Accessible name of the dropdown that limits a search to a collection or an asset folder
+search_in: חיפוש ב…
+# Dropdown option to search every collection
+all_contents: כל התכנים
+# Heading of the search results outside the collection the search has started from
+other_collections: אוספים אחרים
+# Heading of the search results outside the asset folder the search has started from
+other_folders: תיקיות אחרות
+# Buttons shown when nothing matches in the collection or folder being searched
+search_all_contents: חיפוש בכל התכנים
+search_all_assets: חיפוש בכל קובצי המדיה
+# Added to the screen reader announcement when a search is limited
+# {$target} is the name of a collection or an asset folder
+searching_in_x: החיפוש מתבצע ב-{$target}.
 # {$terms} is the current search query text
 search_results_for_x: תוצאות חיפוש עבור „{$terms}”
 
@@ -1418,6 +1567,15 @@ copy_options: אפשרויות העתקה
 edit_asset: עריכת קובץ מדיה
 # {$name} is the selected asset name
 edit_x: עריכת {$name}
+# {$name} is the description of a stock video, which can be played in the Select Video dialog
+play_x: ניגון {$name}
+stop_x: עצירת {$name}
+
+# Shown when the Asset Library’s dialogs, e.g. to select or upload assets, can’t be loaded
+asset_tools_load_failed: לא ניתן היה לטעון את כלי קובצי המדיה. נסו שוב.
+
+# Shown when the image editor or a panel to create an image can’t be loaded
+image_tools_load_failed: לא ניתן היה לטעון את כלי התמונות. נסו שוב.
 
 # Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
 # the Select Image dialog. The dialog title is the “edit_x” string above
@@ -1533,8 +1691,10 @@ replace_x: החלפת {$name}
 # File/Image field: labels of the Replace and Remove buttons
 replace_file: החלפת הקובץ
 replace_image: החלפת התמונה
+replace_video: החלפת הסרטון
 remove_file: הסרת הקובץ
 remove_image: הסרת התמונה
+remove_video: הסרת הסרטון
 
 # File selection prompts: drop zones and file pickers
 # Browse prompt shown when drag-and-drop is unavailable on desktop and pointer devices
@@ -1871,6 +2031,47 @@ no_entries_created: אין עדיין פריטים באוסף הזה.
 create_new_entry: יצירת פריט חדש
 # “Entry” option label in the create button menu
 entry: פריט
+# Option in the create button menu to start an entry without a template
+blank_entry: פריט ריק
+
+# Entry templates: menu item in the editor’s overflow menu to save the open entry as a template
+save_as_template: שמירה כתבנית…
+# Title of the dialog saving an entry as a template
+save_entry_as_template: שמירה כתבנית
+# Accessible name of the text field for the name of a template
+template_name: שם התבנית
+# Description above the text field for the name of a template
+enter_template_name: הזינו שם לתבנית.
+# Note shown when a template with the entered name exists
+template_replace_note: כבר קיימת תבנית בשם הזה. היא תוחלף.
+# Note shown when some files or related entries of the entry can’t be part of the template
+template_assets_note: קבצים שלא נשמרו או ששייכים לפריט הזה בלבד, והפניות לפריטים שלא נשמרו, לא ייכללו.
+# Toast shown after an entry has been saved as a template
+template_saved: התבנית נשמרה.
+# Error shown when a template couldn’t be saved
+saving_template_failed: לא ניתן היה לשמור את התבנית. נסו שוב.
+# Option in the create button menu to rename or delete templates
+manage_templates: ניהול תבניות…
+# Title of the dialog listing templates, and the accessible name of the list
+manage_templates_title: ניהול תבניות
+# Text shown in the dialog listing templates when there are none
+no_templates: אין תבניות.
+# Validation errors for the name of a template
+template_name_error:
+  empty: הזינו שם.
+  duplicate: כבר קיימת תבנית אחרת בשם הזה.
+# Error shown when a template couldn’t be renamed
+renaming_template_failed: לא ניתן היה לשנות את שם התבנית. נסו שוב.
+# Title of the dialog confirming the deletion of a template
+delete_template: מחיקת תבנית
+# Accessible name of the button deleting a template; {$name} is the template name
+delete_template_x: מחיקת {$name}
+# {$name} is the template name
+confirm_deleting_template: למחוק את התבנית „{$name}”?
+# Added to `confirm_deleting_template` for the collection’s default template
+confirm_deleting_default_template: זו תבנית ברירת המחדל, ולכן פריטים חדשים יתחילו ריקים.
+# Error shown when a template couldn’t be deleted
+deleting_template_failed: לא ניתן היה למחוק את התבנית. נסו שוב.
 
 # Special entry types
 # Fallback label for collection index files when no custom label is configured
@@ -1935,6 +2136,49 @@ assets_saved_and_published: |
     one {{ קובץ המדיה נשמר ופורסם. }}
     two {{ שני קובצי מדיה נשמרו ופורסמו. }}
     *   {{ {$count} קובצי מדיה נשמרו ופורסמו. }}
+assets_submitted_for_review: |
+  .input {$count :integer}
+  .match $count
+    one {{ קובץ המדיה נשלח לבדיקה. }}
+    two {{ שני קובצי מדיה נשלחו לבדיקה. }}
+    *   {{ {$count} קובצי מדיה נשלחו לבדיקה. }}
+assets_replacement_needs_direct_changes: ההחלפה הזו משנה גם פריטים, ועדיין לא ניתן לבדוק אותם מספריית המדיה. הגדירו את `direct_asset_changes` כדי להחליף את קובץ המדיה.
+assets_replacement_spans_reviews: לא ניתן להחליף את הקבצים יחד, מפני שהם ממתינים לבדיקה בבקשות משיכה שונות. פרסמו או בטלו אותם קודם.
+asset_awaiting_review: ממתין לבדיקה
+asset_awaiting_review_note: הקובץ הזה נשמר לבדיקה ואינו נמצא באתר שלכם עד שיפורסם.
+assets_publish_failed: לא ניתן היה לפרסם את הקובץ. נסו שוב.
+assets_discard_failed: לא ניתן היה לבטל את השינויים בקובץ. נסו שוב.
+assets_publish_refused_changed: הקבצים השתנו מאז שפתחתם אותם. טענו מחדש את העמוד כדי לבדוק את הגרסה האחרונה לפני הפרסום.
+assets_publish_refused_other: לא ניתן לפרסם כאן את הקבצים האלה, מפני שנלווים אליהם שינויים אחרים שהמערכת אינה יכולה להציג לכם. בקשו ממפתח לבדוק אותם.
+asset_request_title: |
+  .input {$count :integer}
+  .match $count
+    one {{ קובץ שהשתנה }}
+    two {{ שני קבצים שהשתנו }}
+    *   {{ {$count} קבצים שהשתנו }}
+asset_discard_confirm_title: ביטול השינויים
+asset_discard_confirm_uploads: הקבצים שהועלו יימחקו. לא ניתן לבטל פעולה זו.
+asset_discard_confirm_other: השינויים הממתינים יימחקו. הקבצים יישארו כפי שהם.
+asset_publish_confirm_title: פרסום השינויים
+asset_publish_confirm_upload: הקבצים שהועלו יפורסמו באתר שלכם.
+asset_publish_confirm_delete: הקבצים שנמחקו יוסרו מהאתר שלכם.
+asset_publish_confirm_metadata: השינויים במטא-נתונים יפורסמו.
+assets_pending_change: לקובץ יש שינויים שממתינים לבדיקה. פרסמו או בטלו אותם קודם.
+asset_request_not_allowed: לא ניתן לבצע זאת בבקשת המשיכה כעת. ייתכן שהשלב שלה או ההרשאות שלכם השתנו.
+asset_request_move_next: העברה אל „{$stage}”
+asset_request_working: מעדכן את הקבצים…
+asset_request_published: הקבצים פורסמו.
+asset_request_discarded: השינויים בקבצים בוטלו.
+asset_awaiting_stage_note: העבירו אותו אל „{$stage}” בעמוד תהליך העריכה לפני הפרסום.
+asset_awaiting_review_delete_note: מחיקת הקובץ הזה נשמרה לבדיקה. הקובץ נשאר באתר שלכם עד שהמחיקה תפורסם.
+asset_awaiting_review_metadata_note: השינויים במטא-נתונים של הקובץ הזה נשמרו לבדיקה ואינם באתר שלכם עד שיפורסמו.
+asset_request_file_deleted: '{$path} (נמחק)'
+asset_request_file_metadata: המטא-נתונים של {$path}
+asset_request_metadata_unavailable: התוכן אינו זמין. בדקו את בקשת המשיכה בשירות ה-Git.
+# Warning in the dialog confirming that files are published, listing the ones that may be unsafe
+publish_active_files: 'הקבצים האלה אינם קובצי מדיה או מסמכים רגילים, והם עלולים להריץ סקריפטים באתר שלכם או לשנות את אופן בנייתו. פרסמו אותם רק אם אתם סומכים עליהם:'
+assets_deletion_needs_direct_changes: מחיקת קובץ המדיה הזה משנה גם פריטים, ועדיין לא ניתן לבדוק אותם מספריית המדיה. הגדירו את `direct_asset_changes` כדי למחוק את קובץ המדיה.
+assets_deletion_now_used: פריטים משתמשים כעת בקבצים המיועדים למחיקה, ולכן לא ניתן לפרסם את המחיקה. עדכנו את הפריטים, או בטלו את המחיקה.
 asset_urls_copied: |
   .input {$count :integer}
   .match $count
@@ -2068,6 +2312,34 @@ editor_options: אפשרויות העורך
 # Preview controls
 show_second_pane: הצגת חלונית שנייה
 show_preview: הצגת תצוגה מקדימה
+preview_file: תצוגה מקדימה של {$name}
+# Responsive design mode of the preview pane, which shows the preview at the size of a device.
+# Label of the button that turns the mode on and off
+responsive_design_mode: מצב עיצוב רספונסיבי
+# Accessible label of the bar of controls above the preview
+preview_size_controls: פקדי גודל התצוגה המקדימה
+# Accessible label of the menu of viewport sizes
+preview_size: גודל התצוגה המקדימה
+# Names of the built-in viewport sizes
+preview_size_mobile: נייד
+preview_size_tablet: טאבלט
+preview_size_desktop: מחשב
+# Choice shown in the size menu when the size isn’t one of those listed
+preview_size_custom: מותאם אישית
+# Accessible labels of the number inputs for the viewport size in pixels
+preview_width: רוחב אזור התצוגה
+preview_height: גובה אזור התצוגה
+# Placeholder of the height input when the preview fills the pane’s height
+preview_height_auto: אוטומטי
+# Button that swaps the width and height of the viewport
+rotate_preview: סיבוב
+# Accessible label of the zoom menu
+preview_zoom: תקריב
+# Zoom option that scales the preview down to fit the pane
+preview_zoom_fit: התאמה
+# Accessible labels of the handles dragged to resize the preview
+resize_preview_width: שינוי רוחב התצוגה המקדימה
+resize_preview_height: שינוי גובה התצוגה המקדימה
 
 # Editor settings
 sync_scrolling: גלילה מסונכרנת
@@ -2082,6 +2354,9 @@ locale_content_error_short: (שגיאה)
 field_groups: קבוצות שדות
 # Short status indicator appended to field group names
 field_group_error_short: (שגיאה)
+
+# Accessible name of the tabs for the files an entry is made of, shown in the editor
+entry_files: קובצי הפריט
 
 # Pane labels
 edit: עריכה
@@ -2100,6 +2375,18 @@ preview_content: תצוגה מקדימה של התוכן
 
 # Preview iframe labels
 content_preview: תצוגה מקדימה של התוכן
+
+# Live preview in the preview pane
+live_preview:
+  connecting: מתחבר לתצוגה המקדימה החיה…
+  unavailable: התצוגה המקדימה החיה אינה זמינה, ולכן מוצגת התצוגה המקדימה המובנית.
+  unavailable_same_origin: התצוגה המקדימה החיה אינה זמינה, ולכן מוצגת התצוגה המקדימה המובנית. לעמוד באותו מקור כמו המערכת אין אחסון, והסקריפטים והגופנים שלו צריכים להיות מוגשים עם כותרות CORS. ראו את מסוף הדפדפן.
+  unavailable_redirected: עמוד התצוגה המקדימה הופנה למקור של המערכת, ולכן מוצגת התצוגה המקדימה המובנית. בדקו את האפשרות `site_url`.
+  out_of_date: התצוגה המקדימה אינה עדכנית.
+  invalid_entry: בפריט יש ערכים לא תקינים, ולכן לא ניתן להציג את העמוד.
+  not_found: אין באתר עמוד לפריט הזה.
+  render_failed: לא ניתן היה להציג את העמוד.
+  no_url: עדיין לא ניתן לקבוע את כתובת העמוד. מלאו את השדות שהיא משתמשת בהם.
 
 # Locale content options
 # {$locale} is the localized language name for the content options menu, e.g., English
@@ -2164,12 +2451,43 @@ deploy_preview:
   # control is disabled meanwhile, because the live site holds the published version, or nothing at
   # all when the entry is new
   awaiting: ממתין לתצוגה מקדימה
+  # Button label while the provider is building a preview of the changes in a change set. The
+  # button is disabled meanwhile
+  building_label: בונה תצוגה מקדימה…
+  # Shown below the button to check again, when the provider reports no preview of the changes in a
+  # change set
+  not_found: עדיין לא נמצאה תצוגה מקדימה לשינויים האלה.
   # Short forms of the states above, used on the compact badge shown on an Editorial Workflow card,
   # where the full sentences don’t fit. A lookup in flight gets no badge, because it’s over in
   # moments
   short:
     building: בבנייה…
     failed: הבנייה נכשלה
+
+# Indicator in the global toolbar that tells editors whether the change they saved is live on the
+# site. The state comes from the CI/CD provider connected to the Git backend. Keep the wording free
+# of CI jargon, as editors are often non-technical.
+site_status:
+  # Name of the popup opened from the indicator, read by screen readers
+  label: סטטוס האתר
+  # Button label in the toolbar while the site is being updated with the saved change
+  building: בבנייה…
+  # Button label once the saved change is live, shown for a few seconds
+  updated: האתר עודכן
+  # Button label when the site couldn’t be updated with the saved change
+  failed: הבנייה נכשלה
+  # Explanation in the popup while the site is being updated. The changes may be someone else’s, as
+  # the indicator also appears when a build is already running at sign-in
+  building_description: האתר מתעדכן בשינויים האחרונים. זה עשוי להימשך כמה דקות.
+  # Explanation in the popup once the change is live
+  updated_description: השינויים האחרונים באוויר באתר.
+  # Explanation in the popup when the site couldn’t be updated. The failure may lie in the site’s own
+  # code rather than the change, so the editor is told not to assume it’s theirs, and who to ask
+  failed_description: השינויים האחרונים נשמרו, אבל עדיין אינם באוויר, מפני שלא ניתן היה לעדכן את האתר. לא בהכרח השינויים שלכם גרמו לכך. אם הבעיה נמשכת, פנו למנהל האתר.
+  # Button in the popup to ask the CI/CD provider again after a failure
+  check_again: בדיקה חוזרת
+  # Button in the popup to hide the indicator after a failure
+  dismiss: סגירה
 
 # Content copying from other locales
 copy_from: העתקה מ…
@@ -2196,6 +2514,11 @@ revert_changes: ביטול השינויים
 revert_all_changes: ביטול כל השינויים
 restore_default: שחזור ברירת המחדל
 clear_all: ניקוי הכול
+unset: ביטול ההגדרה
+set_value: קביעת ערך
+not_set: לא הוגדר
+# Button showing a menu of the optional fields that can be added to an entry, object or list item
+add_field: הוספת שדה
 confirm_reverting_changes: לבטל את כל השינויים שבוצעו בפריט הזה?
 # {$locale} is a locale name, e.g. French
 confirm_reverting_changes_x_locale: לבטל את כל השינויים שבוצעו בתוכן ב{$locale}?
@@ -2357,6 +2680,10 @@ entry_sidebar:
     generated_on_save: המזהה נוצר מתוכן הפריט בעת השמירה. כל תאריך ושעה שבו יהיו אלה של השמירה.
     unavailable: לפריט הזה אין מזהה בכתובת.
 
+  # Review panel: shows the reviews and comments on an unpublished entry
+  review:
+    title: בדיקה
+
   # History panel: shows entry commit history
   history:
     title: היסטוריה
@@ -2378,6 +2705,10 @@ entry_sidebar:
     # Summary of the unsaved changes, shown as the newest revision
     unsaved: שינויים שלא נשמרו
     unsaved_description: העריכות שלכם שטרם נשמרו
+    # Summary of the saved draft of an entry that hasn’t been published, shown as the newest revision
+    unpublished_changes: שינויים שלא פורסמו
+    # Label of a revision saved to a draft that hasn’t been published yet
+    unpublished: לא פורסמה
     restore: שחזור הגרסה הזו
     restore_from: שחזור גרסת ה„מקור”
     show_unchanged: הצגת שדות שלא השתנו
@@ -2589,6 +2920,9 @@ dimensions: מידות
 duration: משך
 # Short heading for a list of entries using the selected asset
 used_in: בשימוש ב
+# An entry template using the selected asset, shown in the “Used in” list. {$collection} is the
+# collection name and {$template} is the template name
+used_in_entry_template: '{$collection} › {$template} (תבנית)'
 created_date: תאריך יצירה
 location: מיקום
 
@@ -2773,11 +3107,13 @@ assets_dialog:
   title:
     file: בחירת קובץ
     image: בחירת תמונה
+    video: בחירת סרטון
     folder: בחירת תיקייה
 
   # Search input labels
   search_for_file: חיפוש קבצים
   search_for_image: חיפוש תמונות
+  search_for_video: חיפוש סרטונים
 
   # Locations panel aria-label
   locations: מיקומים
@@ -2811,15 +3147,52 @@ assets_dialog:
     invalid_key: מפתח ה-API שלכם אינו תקין או שתוקפו פג. בדקו אותו ונסו שוב.
     search_fetch_failed: אירעה שגיאה בחיפוש קובצי מדיה. נסו שוב מאוחר יותר.
     image_fetch_failed: אירעה שגיאה בהורדת קובץ המדיה שנבחר. נסו שוב מאוחר יותר.
+    video_fetch_failed: אירעה שגיאה בהורדת הסרטון שנבחר. נסו שוב מאוחר יותר.
+    video_too_large: אף גרסה של הסרטון הזה אינה עומדת במגבלת גודל הקובץ, {$size}.
+    video_play_failed: לא ניתן היה לנגן את הסרטון. עדיין אפשר לבחור אותו.
+
+  # YouTube panel of a Video field. Don’t localize “YouTube”
+  youtube:
+    enter_link: 'הדביקו קישור ל-YouTube או מזהה סרטון:'
+    # Status of the pasted value
+    checking: בודק את הסרטון…
+    invalid: זה אינו קישור או מזהה של סרטון YouTube.
+    ready: הסרטון נבחר.
+    unverified: לא ניתן היה לבדוק את הסרטון, כנראה בגלל בעיית רשת. עדיין אפשר להוסיף אותו.
+    unavailable: הסרטון הזה אינו קיים, הוא פרטי או שלא ניתן להטמיע אותו.
+    # YouTube search, with the user’s own YouTube Data API key
+    search_heading: חיפוש ב-YouTube
+    search_query: מילות חיפוש
+    search: חיפוש
+    no_api_key: הזינו את מפתח ה-API של YouTube Data שלכם כדי לחפש סרטונים.
+    get_api_key: קבלת מפתח API
+    results: תוצאות מ-YouTube
+    no_results: לא נמצאו סרטונים.
+    load_more: טעינת עוד
+    terms: התנאים וההגבלות של YouTube
+    privacy: מדיניות הפרטיות של Google
+    error_invalid_key: YouTube דחה את מפתח ה-API. ודאו שהוא נכון ושההגבלות שלו מתירות את האתר הזה.
+    error_quota: מכסת החיפוש היומית של מפתח ה-API נוצלה. נסו שוב מחר, או הדביקו קישור במקום זאת.
+    error_not_enabled: ה-YouTube Data API אינו מופעל בפרויקט של מפתח ה-API.
+    error_network: לא ניתן היה להתחבר ל-YouTube. בדקו את החיבור ונסו שוב.
+    error_failed: החיפוש נכשל. נסו שוב מאוחר יותר.
 
   # Stock photo panels
   available_images: תמונות זמינות
+  available_videos: סרטונים זמינים
   available_files: קבצים זמינים
+
+  # Stock videos
+  downloading_video: מוריד את הסרטון…
+  video: סרטון
+  # {$duration} is the length of a video, like 0:24
+  video_duration: סרטון, {$duration}
 
   # URL entry option
   enter_url: הזנת כתובת
   enter_file_url: 'הזינו את כתובת הקובץ:'
   enter_image_url: 'הזינו את כתובת התמונה:'
+  enter_video_url: 'הזינו את כתובת הסרטון:'
   # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
   retrieve_url: אחזור אם אפשר
   retrieving_url: מאחזר…
@@ -2827,6 +3200,7 @@ assets_dialog:
     network: לא ניתן היה לאחזר את הקובץ, כנראה מפני שהשרת שלו אינו מתיר זאת. עדיין אפשר להוסיף את הכתובת כפי שהיא, או להוריד את הקובץ ולהעלות אותו.
     http: השרת החזיר שגיאה. בדקו את הכתובת ונסו שוב, או הוסיפו את הכתובת כפי שהיא.
     image_type: הכתובת אינה מפנה לתמונה.
+    video_type: הכתובת אינה מפנה לסרטון.
     file_type: הכתובת מפנה לדף אינטרנט ולא לקובץ.
     size: הקובץ חורג ממגבלת הגודל.
     timeout: השרת לא השיב בזמן. נסו שוב מאוחר יותר, או הוסיפו את הכתובת כפי שהיא.
@@ -2846,6 +3220,7 @@ assets_dialog:
   # Photo credit dialog (stock photos)
   photo_credit:
     title: קרדיט לתמונה
+    video_title: קרדיט לסרטון
     description: 'השתמשו בקרדיט הבא אם אפשר:'
     # {$field} is the label of the Markdown field the credit is added to
     insert_to_field: הוספה לשדה {$field}
@@ -2896,6 +3271,13 @@ editor_components:
   title: כותרת
   link: קישור
   caption: כיתוב
+  # Divider marking where the excerpt of an entry ends, written as `<!--more-->`
+  more: תגית „המשך קריאה”
+
+# DateTime field: labels of the properties saved with the `fields` option
+date_time_properties:
+  datetime: תאריך ושעה
+  timezone: אזור זמן
 
 # Image field: labels of the properties saved along with the image
 image_properties:
@@ -2907,6 +3289,8 @@ image_properties:
   credit: קרדיט
   width: רוחב
   height: גובה
+  # Length of a video in whole seconds
+  duration: משך (בשניות)
   # Focal point of an image: the part kept in view when the image is cropped
   focus: נקודת מוקד
   # When the photo was taken
@@ -3040,9 +3424,10 @@ config:
 
   # Error location prefixes
   error_locator:
-    # {$collection}, {$file}, {$component}, and {$field} are the offending config item names
+    # {$collection}, {$file}, {$folder}, {$component}, and {$field} are the offending config item names
     collection: אוסף {$collection}
     file: קובץ {$file}
+    folder: תיקיית {$folder}
     component: רכיב {$component}
     # Don’t localize `{$field}`
     field: שדה `{$field}`
@@ -3110,6 +3495,8 @@ config:
     invalid_sanitize_replacement: האפשרות `sanitize_replacement` מוגדרת כ-`{$replacement}`, אך היא מכילה תו שלא ניתן להשתמש בו במזהה בכתובת, ולכן אינה יכולה לשמש כתחליף.
     # {$option} is the option name (`site_url` or `display_url`) and {$url} is the configured value
     invalid_url_option: האפשרות `{$option}` מוגדרת כ-`{$url}`, אך עליה להיות כתובת מוחלטת המתחילה ב-`https://` או ב-`http://`.
+    # Don’t localize `per_page` and `pagination`
+    invalid_pagination_per_page: האפשרות `per_page` של `pagination` חייבת להיות מספר שלם חיובי, כגון `50`.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: האפשרות `stages` של `publish_mode` חייבת להתחיל ב-`draft` ולמנות את השלבים בסדר `draft`, `pending_review`, `pending_publish`, בלי לחזור על אף אחד מהם.
     # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
@@ -3170,8 +3557,14 @@ config:
     option_field_not_found: האפשרות `{$option}` מפנה אל `{$name}`, אך שדה כזה אינו מוגדר.
     # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
     fieldset_not_found: ערכת השדות „{$name}” נכללת, אך היא אינה מוגדרת באפשרות `fieldsets`.
-    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
-    circular_fieldset: 'ערכת שדות אינה יכולה לכלול את עצמה, ישירות או דרך ערכה אחרת: {$path}.'
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`; Don’t localize `max_depth`
+    circular_fieldset: 'ערכת שדות כוללת את עצמה: {$path}. כדי לחזור עליה עד עומק מסוים, הוסיפו את האפשרות `max_depth` להכללה שסוגרת את המעגל.'
+    # {$name} is the fieldset name and {$path} is the names of the fieldsets including each other, e.g. `card → card`
+    fieldset_in_own_list: 'ערכת השדות „{$name}” כוללת את עצמה באותה רשימת שדות: {$path}. אפשר לחזור עליה רק בתוך שדה List או Object.'
+    # {$name} is the fieldset name, and {$min} and {$max} are numbers; Don’t localize `max_depth`
+    invalid_fieldset_max_depth: האפשרות `max_depth` של ההכללה „{$name}” חייבת להיות מספר שלם בין {$min} ל-{$max}.
+    # {$name} is the fieldset name and {$max} is a formatted number; Don’t localize `max_depth`
+    fieldset_too_large: בתצורה יש יותר מ-{$max} שדות לאחר החזרה על ערכת השדות „{$name}”. הקטינו את האפשרות `max_depth`, או כללו את ערכת השדות בפחות מקומות.
     # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
     fieldset_invalid_type: לא ניתן לכלול את ערכת השדות „{$fieldset}” באפשרות `types`, מפני שהשדה `{$name}` שלה אינו שדה Object עם האפשרות `fields`.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
@@ -3182,6 +3575,8 @@ config:
     invalid_regex: האפשרות `{$option}` מכילה ביטוי רגולרי לא תקין `{$pattern}`, והוא מתעלם.
     # {$name} is the group name from the configuration; Don’t localize `reorder`, `group` and `view_groups`
     invalid_reorder_group: האפשרות `reorder` מפנה לקבוצת תצוגה בשם `{$name}`, אך קבוצה כזו אינה מוגדרת באפשרות `view_groups`.
+    # {$path} is the folder path from the configuration; Don’t localize `nested.folders`
+    duplicate_nested_folder_path: באפשרות `nested.folders` התיקייה `{$path}` מופיעה יותר מפעם אחת.
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit` and `fields`
     invalid_bulk_edit_field: רשימת `fields` של האפשרות `bulk_edit` מפנה לשדה בשם `{$name}`, אך שדה כזה ברמה העליונה אינו מוגדר באוסף.
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit`, `fields` and `multiple`
@@ -3196,6 +3591,8 @@ config:
     invalid_view_group_field: האפשרות `view_groups` מפנה לשדה בשם `{$name}`, אך שדה כזה אינו מוגדר באוסף.
     # {$name} is the field name from the configuration; Don’t localize `view_filters`
     invalid_view_filter_field: האפשרות `view_filters` מפנה לשדה בשם `{$name}`, אך שדה כזה אינו מוגדר באוסף.
+    # {$name} is the field name from the configuration; Don’t localize `view_filters`, `pattern`, `Boolean`, `Relation`, `Select`, `String` and `List`
+    unsupported_view_filter_field: האפשרות `view_filters` אינה יכולה להציע את הערכים של `{$name}` לסינון. בלי `pattern` או אפשרות השוואה, נתמכים רק שדות Boolean, Relation, Select, String או List ללא שדות משנה.
     # {$count} is the 1-based view group index in the configuration array; Don’t localize `name`
     missing_view_group_name: לקבוצת התצוגה {$count} חייבת להיות אפשרות `name` המוגדרת כמחרוזת שאינה ריקה.
     # {$name} is the invalid or duplicate view group name
@@ -3203,6 +3600,8 @@ config:
     duplicate_view_group_name: שמות קבוצות תצוגה חייבים להיות ייחודיים, אך `{$name}` מופיע יותר מפעם אחת.
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: למסנן התצוגה {$count} חייבת להיות אפשרות `name` המוגדרת כמחרוזת שאינה ריקה.
+    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `label` and `pattern`
+    missing_view_filter_label: למסנן התצוגה {$count} חייבת להיות האפשרות `label` כשיש לו אפשרות `pattern` או אפשרות השוואה.
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: שם מסנן התצוגה `{$name}` אינו תקין. אסור שיכיל תווים מיוחדים.
     duplicate_view_filter_name: שמות מסנני תצוגה חייבים להיות ייחודיים, אך `{$name}` מופיע יותר מפעם אחת.
@@ -3210,11 +3609,18 @@ config:
     invalid_view_group_default: האפשרות `default` של `view_groups` מוגדרת כ-`{$name}`, אך אין קבוצת תצוגה בשם הזה.
     # {$name} is the default view filter name from the configuration; Don’t localize `default` and `view_filters`
     invalid_view_filter_default: האפשרות `default` של `view_filters` מוגדרת כ-`{$name}`, אך אין מסנן תצוגה בשם הזה.
+    # {$name} is the default view filter name from the configuration; Don’t localize `default`, `view_filters` and `pattern`
+    unsupported_view_filter_default: האפשרות `default` של `view_filters` מוגדרת כ-`{$name}`, אבל למסנן תצוגה ללא `pattern` או אפשרות השוואה אין ערך להחיל כברירת מחדל.
     # {$count} is the 1-based collection index in the configuration array; Don’t localize `name`
     missing_collection_name: לאוסף {$count} חייבת להיות אפשרות `name` המוגדרת כמחרוזת שאינה ריקה.
     # {$name} is the invalid or duplicate collection name
     invalid_collection_name: שם האוסף `{$name}` אינו תקין. אסור שיכיל תווים מיוחדים.
     duplicate_collection_name: שמות אוספים חייבים להיות ייחודיים, אך `{$name}` מופיע יותר מפעם אחת.
+    # {$count} is the 1-based collection group index; Don’t localize `name`
+    missing_collection_group_name: לקבוצת האוספים {$count} חייבת להיות האפשרות `name` כמחרוזת לא ריקה.
+    # {$name} is the invalid or duplicate collection group name
+    invalid_collection_group_name: שם קבוצת האוספים `{$name}` אינו תקין. אסור שיכלול תווים מיוחדים.
+    duplicate_collection_group_name: שמות קבוצות האוספים חייבים להיות ייחודיים, אבל `{$name}` מופיע יותר מפעם אחת.
     # {$count} is the 1-based file index inside a file collection; Don’t localize `name`
     missing_collection_file_name: לקובץ באוסף {$count} חייבת להיות אפשרות `name` המוגדרת כמחרוזת שאינה ריקה.
     # {$name} is the invalid or duplicate collection file name
@@ -3224,6 +3630,30 @@ config:
     collection_no_fields: לאוסף חייבת להיות אפשרות `fields` או `field_groups` מוגדרת עם שדה אחד לפחות.
     # Don’t localize `fields` and `field_groups`
     collection_file_no_fields: לקובץ באוסף חייבת להיות אפשרות `fields` או `field_groups` מוגדרת עם שדה אחד לפחות.
+    # {$count} is the 1-based companion file index; Don’t localize `name`
+    missing_companion_file_name: לקובץ הנלווה {$count} חייבת להיות האפשרות `name` כמחרוזת לא ריקה.
+    # {$name} is the invalid or duplicate companion file name
+    invalid_companion_file_name: שם הקובץ הנלווה `{$name}` אינו תקין. אסור שיכלול תווים מיוחדים.
+    duplicate_companion_file_name: שמות הקבצים הנלווים חייבים להיות ייחודיים, אבל `{$name}` מופיע יותר מפעם אחת.
+    # Don’t localize `fields` and `field_groups`
+    companion_file_no_fields: לקובץ הנלווה חייבת להיות האפשרות `fields` או `field_groups` עם שדה אחד לפחות.
+    # Don’t localize `path`
+    companion_file_no_path: לקובץ הנלווה חייבת להיות האפשרות `path`.
+    # {$path} is the option value; Don’t localize `path`
+    invalid_companion_file_path: ה-`path` `{$path}` של הקובץ הנלווה אינו תקין. הוא חייב להיות נתיב יחסי לתיקיית האוסף, בלי סיומת קובץ.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`. The curly brackets
+    # are escaped with backslashes for MessageFormat 2
+    invalid_companion_path_tag: האפשרות `path` `{$path}` אינה תקינה. התג `\{\{slug\}\}` הוא תג התבנית היחיד שנתמך עם האפשרות `companion_files`.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`
+    companion_path_slug_required: האפשרות `path` `{$path}` אינה תקינה. עם האפשרות `companion_files` היא חייבת להכיל את התג `\{\{slug\}\}`.
+    # {$path} is the option value
+    duplicate_companion_path: הנתיב `{$path}` זהה לנתיב של קובץ אחר של הפריט.
+    # Don’t localize `i18n`, `locale` and `folder`
+    companion_file_i18n_required: לקובץ הנלווה חייבת להיות האפשרות `i18n` אם נעשה שימוש במציין המיקום `locale` בנתיב ה-`folder`.
+    # Don’t localize `companion_files`
+    unsupported_companion_files: האפשרות `companion_files` נתמכת רק באוסף פריטים.
+    # {$prop} is the option name; Don’t localize `companion_files`
+    companion_files_unsupported_option: לא ניתן להשתמש באפשרות `companion_files` יחד עם האפשרות `{$prop}`.
     # Don’t localize `fields` and `field_groups`
     field_groups_with_fields: לא ניתן להשתמש באפשרויות `fields` ו-`field_groups` יחד. המערכת תתעלם מהאפשרות `field_groups`.
     # {$count} is the 1-based field group index; Don’t localize `name`
@@ -3257,6 +3687,8 @@ config:
     date_field_type: 'סוג השדה Date המיושן אינו נתמך ב-Sveltia CMS. השתמשו בסוג השדה DateTime עם האפשרות `type: date` במקום זאת.'
     # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
     hidden_field_locale_without_i18n: האפשרות `default` של שדה מוסתר משתמשת במציין המיקום `\{\{locale\}\}`, אך i18n אינו מופעל באוסף, ולכן אין לתוכן שפה למלא בה.
+    # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
+    compute_field_locale_without_i18n: האפשרות `value` של שדה Compute משתמשת במציין המיקום `\{\{locale\}\}`, אך i18n אינו מופעל באוסף, ולכן אין לתוכן שפה למלא בה.
     # {$timeZone} is the invalid IANA timezone identifier from the configuration
     invalid_timezone: 'אזור זמן לא תקין: {$timeZone}. עליו להיות מזהה אזור זמן תקין של IANA, כגון `America/New_York` או `Asia/Tokyo`.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
@@ -3271,12 +3703,34 @@ config:
     removed_yaml_quote: 'אפשרות האוסף `yaml_quote` הוסרה ב-Sveltia CMS 5.0. השתמשו באפשרות `quote` באפשרויות `output.yaml` הכלליות במקום זאת. `yaml_quote: true` שקול ל-`quote: double`.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: האפשרות `allow_multiple` אינה נתמכת ב-Sveltia CMS. השתמשו באפשרות `multiple` במקום זאת, שברירת המחדל שלה היא `false`.
-    # Don’t localize `field`, `fields`, and `types`
-    invalid_list_field: לשדה List אסור שיהיו האפשרויות `field`, `fields` ו-`types` יחד.
+    # Don’t localize `condition`, `all` and `any`
+    condition_list: האפשרות `condition` אינה יכולה להיות רשימה. השתמשו ב-`all` או `any` כדי לשלב כללים.
+    condition_all_and_any: באפשרות `condition` לא יכולים להיות גם `all` וגם `any`.
+    condition_mixed: באפשרות `condition` לא יכולים להיות `all` או `any` יחד עם כלל.
+    condition_nested: לא ניתן לקנן את הכללים ב-`all` או ב-`any` של האפשרות `condition`.
+    condition_empty_list: ברשימת `all` או `any` של האפשרות `condition` חייב להיות כלל אחד לפחות.
+    # Don’t localize `condition` and `field`
+    condition_no_field: לכל כלל באפשרות `condition` חייבת להיות האפשרות `field`.
+    # {$field} is the field name from the configuration; Don’t localize `eq`, `in` and `empty`
+    condition_no_operator: לכלל `condition` עבור `{$field}` חייב להיות אופרטור, כגון `eq`, `in` או `empty`.
+    # {$name} is the field name from the configuration
+    condition_unknown_field: האפשרות `condition` מפנה לשדה בשם `{$name}`, אבל לא מוגדר שדה כזה.
+    condition_wildcard: באפשרות `condition` לא ניתן להשתמש ב-`*`, כמו ב-`{$name}`.
+    condition_list_path: האפשרות `condition` אינה יכולה להפנות לשדה בפריטי רשימה, כמו `{$name}`. הפנו לשדה אח או לרשימה כולה.
+    # {$path} is the fields referring to each other, e.g. `columns → display → columns`
+    circular_condition: 'תנאי מעגלי: {$path}.'
+    # Don’t localize `on_demand`, `output`, `unset_optional_fields` and `true`
+    on_demand_without_unset: האפשרות `on_demand` מחייבת שהאפשרות `unset_optional_fields` באפשרויות `output` הגלובליות תהיה `true`.
+    # Don’t localize `on_demand`, `required` and `false`
+    on_demand_required: לא ניתן להשתמש באפשרות `on_demand` בשדה חובה. הגדירו את האפשרות `required` כ-`false`.
+    # Don’t localize `on_demand`
+    on_demand_unsupported: האפשרות `on_demand` אינה נתמכת בשדה הזה, מפני שלא ניתן להשאיר אותו ללא הגדרה.
+    # Don’t localize `field`, `fields`, `field_groups` and `types`
+    invalid_list_field: לשדה List אסור שיהיו האפשרויות `field`, `fields` (או `field_groups`) ו-`types` יחד.
     # {$widget} is the configured widget value of the invalid variable type; Don’t localize `widget` and `object`
     invalid_list_variable_type: סוג המשתנה של שדה List אינו תקין. האפשרות `widget` מוגדרת כ-`{$widget}` אך עליה להיות `object`.
-    # Don’t localize `fields`, and `types`
-    invalid_object_field: לשדה Object אסור שיהיו האפשרויות `fields` ו-`types` יחד.
+    # Don’t localize `fields`, `field_groups` and `types`
+    invalid_object_field: לשדה Object אסור שיהיו האפשרויות `fields` (או `field_groups`) ו-`types` יחד.
     # {$min} and {$max} are option names such as `min` and `max` or `minlength` and `maxlength`
     invalid_range_options: האפשרות `{$min}` אינה יכולה להיות גדולה מהאפשרות `{$max}`.
     # {$step} is the configured value; Don’t localize `step`
@@ -3313,6 +3767,8 @@ config:
     list_field_map_key_option_not_string: האפשרות `map_key_field` של שדה List מפנה אל `{$name}`, אך האפשרויות של שדה המשנה חייבות להיות בעלות ערכי מחרוזת, מפני שכל מפתח נשמר כמחרוזת.
     # {$name} is the subfield name; Don’t localize `map_key_field` and `required`
     list_field_map_key_not_required: האפשרות `map_key_field` של שדה List מפנה אל `{$name}`, אך שדה המשנה אינו יכול להיות אופציונלי, מפני שכל פריט צריך מפתח. הסירו את האפשרות `required` שלו.
+    # {$name} is the subfield name; Don’t localize `map_key_field` and `condition`
+    list_field_map_key_conditional: האפשרות `map_key_field` של שדה List מפנה אל `{$name}`, אבל לא ניתן להסתיר את שדה המשנה, מפני שכל פריט צריך מפתח. הסירו את האפשרות `condition` שלו.
     # {$name} is the subfield name; Don’t localize `map_key_field`, `i18n: false` and `i18n: duplicate`
     list_field_map_key_not_localized: 'האפשרות `map_key_field` של שדה List מפנה אל `{$name}`, אך לשדה המשנה לא יכול להיות `i18n: false`, מפני שהפריטים צריכים מפתח בכל שפה. השתמשו ב-`i18n: duplicate` או הסירו את האפשרות.'
     # Don’t localize `i18n`, `duplicate_if_empty`, `multiple` and `true`
@@ -3341,10 +3797,20 @@ config:
     object_field_no_subfields: לאפשרות `fields` או `types` של שדה Object חייב להיות פריט אחד לפחות.
     # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
     image_unknown_property: באפשרות `{$option}` יש פריט בשם `{$name}`, שאינו מאפיין תמונה. הוסיפו לפריט את האפשרות `property` כדי לציין איזה מאפיין הוא מכיל.
+    # {$option} is `fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    video_unknown_property: באפשרות `{$option}` יש פריט בשם `{$name}`, שאינו מאפיין של סרטון. הוסיפו לפריט את האפשרות `property` כדי לציין איזה מאפיין הוא מכיל.
     # {$option} is `fields` or `image_fields`; {$name} is the property name
     image_duplicate_property: אסור שהאפשרות `{$option}` תכלול את המאפיין `{$name}` יותר מפעם אחת.
     # {$option} is `fields` or `image_fields`; Don’t localize `src`
     image_missing_src: האפשרות `{$option}` חייבת לכלול את המאפיין `src`.
+    # {$name} is the item’s name from the configuration; Don’t localize `fields` and `property`
+    date_time_unknown_property: באפשרות `fields` יש פריט בשם `{$name}`, שאינו מאפיין DateTime. הוסיפו לפריט את האפשרות `property` כדי לציין איזה מאפיין הוא מכיל.
+    # {$name} is the property name; Don’t localize `fields`
+    date_time_duplicate_property: באפשרות `fields` אסור שהמאפיין `{$name}` יופיע יותר מפעם אחת.
+    # Don’t localize `fields` and `datetime`
+    date_time_missing_datetime: האפשרות `fields` חייבת לכלול את המאפיין `datetime`.
+    # Don’t localize `auto_now` and `fields`
+    date_time_auto_now_unsupported: לא ניתן להשתמש באפשרות `auto_now` יחד עם האפשרות `fields`.
     # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
     seo_unknown_property: באפשרות `fields` יש פריט בשם `{$name}`, שאינו מאפיין SEO. הוסיפו לפריט את האפשרות `property` כדי לציין איזה מאפיין הוא מכיל, או את האפשרות `widget` כדי להפוך אותו לשדה רגיל.
     # {$name} is the property name; Don’t localize `fields`
@@ -3353,11 +3819,21 @@ config:
     seo_invalid_length: האפשרות `length` של המאפיין `{$name}` חייבת להיות רשימה של מספר התווים המזערי והמרבי, כמו `[50, 60]`.
     # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
     seo_ai_unsupported_property: האפשרות `use_ai` אינה זמינה עבור המאפיין `{$name}`. השתמשו בה עם `title` או `description`.
+    relation_field_no_collection: בשדה קשר חייבת להיות מוגדרת האפשרות `collection` או `collections`.
+    # Don’t localize `collection` and `collections`
+    relation_field_collection_and_collections: לא ניתן להשתמש באפשרויות `collection` ו-`collections` יחד.
+    # Don’t localize `file` and `collections`
+    relation_field_file_with_collections: לא ניתן להשתמש באפשרות `file` יחד עם האפשרות `collections`. הגדירו אותה בפריט של `collections` במקום זאת.
+    # {$first} and {$second} are collection names, followed by a file name after a slash if any; Don’t localize `value_field` and `collection`
+    relation_field_value_collision: לאוספים `{$first}` ו-`{$second}` יש אותה תבנית `value_field`, ולכן אפשר לטעות בין פריט של אחד לפריט של האחר. הוסיפו לה את התג `\{\{collection\}\}` או קידומת ייחודית.
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: האוסף `{$collection}` שאליו מפנים אינו תקין או שאינו מוגדר.
     relation_field_invalid_collection_file: הקובץ `{$file}` שאליו מפנים אינו תקין או שאינו מוגדר.
     # Don’t localize `file`
     relation_field_missing_file_name: חובה להגדיר את האפשרות `file` עבור קשר לאוסף קבצים.
+    # Don’t localize `slug_field`, `value_field` and `slug`
+    slug_field_conflict: האפשרות `slug_field` אינה יכולה להשתמש במאפיין `{$key}`, שהאפשרות `{$option}` כבר משתמשת בו.
+    relation_field_slug_field: המאפיין `{$field}` אינו נשמר באוסף `{$collection}`, שמשתמש באפשרות `slug_field`. השתמשו ב-`\{\{slug\}\}` באפשרות `value_field` במקום זאת.
     relation_field_invalid_value_field: שדה הערך `{$field}` שאליו מפנים אינו תקין או שאינו מוגדר.
     # {$collection} is the referenced collection name; Don’t localize `file`, `value_field` and `slug`.
     # The curly brackets are escaped with backslashes for MessageFormat 2
@@ -3410,10 +3886,20 @@ config:
     invalid_library_folder: האפשרות `folders` של ספריית המדיה המוגדרת כברירת מחדל מכילה תיקייה לא מוכרת `{$key}`. עליה להיות `field`, `entry`, `file`, `collection`, `global` או `assets:` ואחריו שם של אוסף מדיה.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: האפשרות `{$prop}` אינה נתמכת ב-Sveltia CMS. המערכת תתעלם ממנה.
+    # {$name} is the name of a stock photo service, such as “Unsplash”. {$option} is an option path from
+    # the configuration, such as `media_libraries.stock_assets.providers[0]`
+    retired_stock_provider: שירות תמונות המלאי {$name} אינו נתמך עוד. המערכת תתעלם ממנו. הסירו אותו מ-`{$option}`.
     # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
     invalid_theme_option: האפשרות `{$option}` מוגדרת כ-`{$value}`, שלא ניתן להשתמש בו, ולכן נעשה שימוש בברירת המחדל.
+    invalid_preview_size: המערכת מתעלמת מגודל התצוגה המקדימה `{$name}`. ה-`width` וה-`height` חייבים להיות מספרים שלמים בין {$min} ל-{$max}.
+    # Don’t localize `editor.live_preview` and `preview_path`
+    live_preview_without_preview_path: האפשרות `editor.live_preview` מופעלת, אבל `preview_path` אינו מוגדר, ולכן מוצגת התצוגה המקדימה המובנית.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: האפשרות `stages` של `publish_mode` חלה רק על מצב הפרסום `editorial_workflow`, ולכן המערכת מתעלמת ממנה עם `{$type}`.
+    # Don’t localize `external_review`, `publish_mode`, `editorial_workflow` and `draft`
+    publish_mode_external_review_ignored: האפשרות `external_review` של `publish_mode` חלה רק על מצב הפרסום `editorial_workflow` עם שלב בדיקה אחרי `draft`, ולכן המערכת מתעלמת ממנה.
+    # Don’t localize `direct_publish`, `publish_mode` and `external_review`
+    publish_mode_direct_publish_ignored: המערכת מתעלמת מהאפשרות `direct_publish` של `publish_mode`, מפני ש-`external_review` מופעל.
     # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
     ai_provider_api_key_exposed: האפשרות `apiKey` של הספק „{$provider}” באפשרות `ai_providers` מכילה מפתח, שכל מי שיכול לקרוא את התצורה יכול לראות. המערכת מתעלמת ממנו. כתבו אותו כמשתנה קלט כגון `$\{input:apiKey\}` והזינו את המפתח בהגדרות הבינה המלאכותית.
     # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
@@ -3424,6 +3910,14 @@ config:
     inline_component_multiline_pattern: ל-`pattern` של הרכיב המוטבע הזה יש הדגל `m` או `s`, או שהוא מתאים למעברי שורה, אך רכיב מוטבע מזוהה רק בתוך פסקה.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'המערכת מתעלמת מהפריט `{$name}` שבאפשרות `{$option}`, מפני ששדה עם `multiline: false` יכול להכיל תוכן מוטבע בלבד.'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_unsupported: המערכת מתעלמת מהפריט `{$name}` של האפשרות `toolbar_menus`, מפני שלא ניתן למקם אותו בתפריט בסרגל הכלים.
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_duplicate: הפריט `{$name}` מופיע יותר מפעם אחת באפשרות `toolbar_menus`, ולכן נעשה שימוש רק בראשון.
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`, `buttons` and `editor_components`
+    toolbar_menu_item_disabled: הפריט `{$name}` של האפשרות `toolbar_menus` אינו מוצג, מפני שאינו מופעל באפשרות `buttons` או `editor_components`.
+    # Don’t localize `math` and `toolbar_menus`
+    toolbar_menu_math_disabled: הפריט `math` של האפשרות `toolbar_menus` אינו מוצג, מפני שהאפשרות `math` אינה מופעלת.
     # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
     image_ai_unsupported_property: האפשרות `use_ai` אינה זמינה עבור המאפיין `{$name}`. השתמשו בה עם `alt`, `description` או `focus`.
     # RichText field: `image_fields` option given along with the options it replaces
@@ -3438,6 +3932,12 @@ config:
     compute_field_self_reference: האפשרות `value` של שדה Compute מפנה לשדה עצמו בתור `{$name}`, ולכן הערך שלו משתנה בכל חישוב ואף פעם לא מתייצב.
     # {$name} is a template tag like `fields.total`; Don’t localize `value`
     compute_field_reference_cycle: האפשרות `value` של שדה Compute מפנה אל `{$name}`, שדה Compute אחר שמפנה בחזרה לשדה הזה, ישירות או דרך שדות אחרים, ולכן הערכים שלהם אף פעם לא מתייצבים.
+    # {$widget} is a field type name, {$option} is an option name and {$tag} is a template tag
+    unsupported_template_tag: האפשרות `{$option}` של שדה מסוג {$widget} משתמשת ב-`{$tag}`, שאינו נתמך, ולכן הוא מוחלף בכלום.
+    # {$suggestion} is a template tag to use instead; see above for the others
+    unsupported_template_tag_suggestion: האפשרות `{$option}` של שדה מסוג {$widget} משתמשת ב-`{$tag}`, שאינו נתמך, ולכן הוא מוחלף בכלום. השתמשו ב-`{$suggestion}` במקום זאת.
+    # {$option} is an option name and {$tag} is a template tag; Don’t localize `fields.*`
+    hidden_field_unsupported_field_tag: האפשרות `{$option}` של שדה Hidden משתמשת ב-`{$tag}`, שאינו נתמך, ולכן הוא מוחלף בכלום. כדי להפנות לשדה אחר, השתמשו בשדה Compute.
     # Don’t localize `localize_format`, `true` and `de`
     localize_format_without_i18n: האפשרות `localize_format` היא `true`, אך i18n אינו מופעל באוסף, ולכן הערך נכתב באנגלית. הגדירו במקום זאת קוד שפה כמו `de`.
     # {$locale} is the locale code from the configuration; Don’t localize `localize_format`
@@ -3448,16 +3948,28 @@ config:
     preview_path_date_field_not_found: האפשרות `preview_path_date_field` מפנה לשדה בשם `{$name}`, אך לא מוגדר שדה DateTime בשם הזה, ולכן קישור התצוגה המקדימה לא יוצג.
     # {$name} is the template tag from the configuration; Don’t localize `preview_path`
     preview_path_field_not_found: האפשרות `preview_path` מפנה אל `{$name}`, אך שדה כזה אינו מוגדר באוסף, ולכן קישור התצוגה המקדימה לא יוצג.
+    # Don’t localize `link_path`
+    link_path_no_date_field: האפשרות `link_path` משתמשת בתגי תאריך ושעה, אבל באוסף אין שדה DateTime לקרוא אותם ממנו, ולכן הפריט לא יוצע כקישור.
+    # {$name} is the field name from the configuration; Don’t localize `preview_path_date_field`
+    link_path_date_field_not_found: האפשרות `preview_path_date_field` מפנה לשדה בשם `{$name}`, אבל לא מוגדר שדה DateTime בשם הזה, ולכן הפריט לא יוצע כקישור.
+    # {$name} is the template tag from the configuration; Don’t localize `link_path`
+    link_path_field_not_found: האפשרות `link_path` מפנה אל `{$name}`, אבל לא מוגדר שדה כזה באוסף, ולכן הפריט לא יוצע כקישור.
     # {$name} is the default identifier field name; Don’t localize `identifier_field` and `slug`
     missing_identifier_field: לאוסף אין שדה `{$name}` שישמש לשמות של פריטים חדשים, ולכן כל פריט חדש מקבל מזהה אקראי. הוסיפו שדה `{$name}`, או הגדירו את האפשרות `identifier_field` או `slug`.
     # Don’t localize `slug`, `i18n`, `multiple_files`, `multiple_folders` and `multiple_root_folders`
     slug_i18n_ineffective: לאפשרות `i18n` של `slug` אין השפעה, מפני שהאוסף אינו משתמש במבנה ה-i18n מסוג `multiple_files`, `multiple_folders` או `multiple_root_folders`, שבהם לכל שפה יש קובץ משלה.
     # Don’t localize `slug`, `template` and `auto_increment`
     slug_template_ignored: המערכת מתעלמת מהאפשרות `template` של `slug`, מפני שהאפשרות `auto_increment` ממספרת את המזהים במקום זאת.
+    # Don’t localize `slug_field`, `i18n` and `localize`
+    slug_field_not_localized: לאפשרות `slug_field` אין השפעה בלי מזהים בכתובת לכל שפה. הפעילו את אפשרות ה-slug של `i18n` או השתמשו בדגל `localize` בתבנית המזהה, יחד עם מבנה i18n שבו לכל שפה יש קובץ.
+    slug_field_nested: לאפשרות `slug_field` אין השפעה באוסף עם פריטים מקוננים.
+    slug_field_field: לאפשרות `slug_field` אין השפעה, מפני שמוגדר שדה בשם `{$key}`.
     # {$file} is the file path; Don’t localize `file`, `locale`, `i18n`, `false`,
     # `omit_default_locale_from_file_path` and the example paths. The curly brackets in the examples
     # are escaped with backslashes for MessageFormat 2
     locale_not_omitted_from_file_path: לא ניתן להסיר את מציין המיקום `locale` מנתיב ה-`file` בערך `{$file}`, ולכן שפת ברירת המחדל נשארת בו למרות אפשרות ה-i18n בשם `omit_default_locale_from_file_path`. כדי להשמיט את השפה, השתמשו במציין המיקום כשם תיקייה שלם, כמו `\{\{locale\}\}/about.md`, או בין שם הקובץ לסיומת, כמו `about.\{\{locale\}\}.md`. כדי להשאיר אותה, הגדירו את האפשרות כ-`false` באפשרות ה-`i18n` של הקובץ.
+    # Don’t localize `admin`
+    collection_file_admin_ignored: האפשרות `admin` נתמכת רק בפריטים בודדים. המערכת תתעלם ממנה.
     # Don’t localize `i18n`
     i18n_not_configured: האפשרות `i18n` מופעלת, אך i18n אינו מוגדר ברמה העליונה של התצורה או באוסף, ולכן לאפשרות אין השפעה.
     # Don’t localize `public_folder` and `media_folder`
@@ -3491,6 +4003,7 @@ config_editor:
     private_config: לא ניתן לערוך כאן את התצורה, מפני שחלקה נמצא בקובץ תצורה פרטי.
     no_file_access: לא ניתן לערוך את התצורה עם שירות ה-Git הזה.
     read_only: אי אפשר לערוך את התצורה, מפני שאין לכם אפשרות לבצע שינויים במאגר.
+    other_branch: לא ניתן לערוך כאן את התצורה, מפני שאתם עובדים בענף שאינו הענף שהוגדר, בעוד שהאתר מגיש תצורה משלו.
   # Finding the configuration file in the repository
   locating: מחפש את קובץ התצורה במאגר…
   # {$url} is the URL the configuration file is served at
@@ -3520,6 +4033,16 @@ config_editor:
   file_collection: אוסף קבצים
   singleton: פריט בודד
   divider: מפריד
+  # Group of collections and singletons, shown under a heading in the collection list
+  collection_group: קבוצת אוספים
+  add_collection_group: הוספת קבוצת אוספים
+  # Item of the collection list standing for the settings of a collection group
+  group_settings: הגדרות הקבוצה
+  # Choice of the Collection Group list for an item that isn’t in a group
+  no_collection_group: ללא
+  # Action to move the items of a collection group out of it and remove the group
+  ungroup_collections: ביטול הקיבוץ
+  ungroup_collections_confirm: להוציא את הפריטים של הקבוצה הזו ממנה? הקבוצה והאפשרויות שלה יוסרו.
   # Label of a collection list item without a name
   unnamed: ללא שם
   add_item: הוספה
@@ -3532,6 +4055,16 @@ config_editor:
   text: טקסט
   # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
   list: רשימה
+  # Choice of a value that is a number
+  number: מספר
+  # Actions on a list of values, e.g. of a Relation field filter
+  add_value: הוספת ערך
+  delete_value: מחיקת ערך
+  # Asked before a change of an option that would lose some of its settings; {$name} is the option name
+  discard_settings: מחיקת הגדרות
+  discard_settings_confirm: חלק מההגדרות של „{$name}” לא ניתנות לשמירה עם הבחירה הזו. למחוק אותן?
+  # Shown in the Index File tab while the index file has no fields of its own
+  index_file_no_fields: קובץ האינדקס משתמש בשדות של האוסף. הוסיפו שדה כדי לתת לו שדות משלו.
   no_options: אין כאן מה לערוך.
   no_schema: לא ניתן לערוך את האפשרויות, מפני שגרסת ה-build הזו של המערכת אינה כוללת את סכמת התצורה.
   # Tabs of a collection or singleton
@@ -3539,6 +4072,16 @@ config_editor:
   fields: שדות
   files: קבצים
   add_file: הוספת קובץ
+  # Companion files: other files of each entry of an entry collection, edited in tabs
+  companion_files: קבצים נלווים
+  add_companion_file: הוספת קובץ נלווה
+  # {$name} is the companion file label or name
+  delete_companion_file_confirm: למחוק את „{$name}”? קובצי התוכן שלו יישמרו במאגר.
+  # Don’t localize `nested`, `meta.path` and `file`
+  companion_files_unsupported: לא ניתן להשתמש בקבצים נלווים יחד עם האפשרות `nested`, `meta.path` או `file`.
+  # Below the input for the path of a new companion file. The curly brackets are escaped; Don’t localize `slug`
+  companion_path_description: הנתיב יחסית לתיקיית האוסף, בלי סיומת קובץ, למשל \{\{slug\}\}/details.
+  companion_path_error: הזינו נתיב יחסי לתיקיית האוסף שמכיל \{\{slug\}\}.
   # Field tree
   add_field: הוספת שדה
   add_subfield: הוספת תת-שדה
@@ -3551,21 +4094,36 @@ config_editor:
   # Field groups, shown as tabs in the entry editor
   field_group: קבוצת שדות
   add_field_group: הוספת קבוצת שדות
-  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  # Action to put the fields of a collection, file or Object/List field in a field group, so more groups can be added
   group_fields: קיבוץ שדות
   # Button submitting the dialog of the action above
   group: קיבוץ
   ungroup_fields: ביטול קיבוץ השדות
   ungroup_fields_confirm: להוציא את השדות מהקבוצות שלהם? הקבוצות והאפשרויות שלהן יוסרו.
   # {$name} is the field group label or name
-  delete_field_group_confirm: למחוק את „{$name}” ואת השדות שבה? הערכים שהוזנו בהם יישמרו בקובצי התוכן.
+  delete_field_group_confirm: למחוק את „{$name}” ואת השדות שבה? הערכים שהוזנו בהם יישמרו בקובצי התוכן, אלא אם תבחרו להסיר אותם בעת השמירה.
   # Kind of an item standing for the fields defined together in the `fieldsets` option
   fieldset: ערכת שדות
   fieldset_description: השדות של ערכת השדות הזו מוגדרים בלשונית „ערכות שדות”. שינוי שלהם חל בכל מקום שבו הערכה נכללת.
   fieldset_missing: ערכת השדות הזו אינה מוגדרת.
   edit_fieldset: עריכת ערכת שדות
+  # Shown below the input for the `max_depth` option of an include of a fieldset; Don’t localize `required` and `false`
+  fieldset_max_depth_description: 'מספר הפעמים שאפשר לקנן את ערכת השדות, כולל החיצונית ביותר. לשדה List שחוזר עליה צריך להיות `required: false`, אחרת לא ניתן לשמור את הרשימה הריקה הפנימית ביותר.'
   # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
   edit_in_field_list: כדי לערוך את הפריט הזה, בחרו אותו ברשימת השדות.
+  # The `condition` option of a field, which shows it only when other fields have certain values.
+  # {$number} is the position of the rule
+  condition_rule: כלל {$number}
+  condition_combinator: שילוב הכללים באמצעות
+  condition_field: שדה
+  condition_operator: אופרטור
+  condition_value: ערך
+  choose_field: בחרו שדה
+  choose_value: בחרו ערך
+  add_rule: הוספת כלל
+  delete_rule: מחיקת כלל
+  condition_unsupported: לא ניתן לערוך כאן את התנאי הזה. ערכו אותו בקובץ התצורה.
+  delete_condition: מחיקת תנאי
   # Fieldsets tab
   fieldsets: ערכות שדות
   fieldsets_description: ערכת שדות היא קבוצה של שדות שאפשר לכלול בכל אוסף או קובץ, או בשדה List, Object או SEO.
@@ -3575,6 +4133,8 @@ config_editor:
   # {$name} is the fieldset name
   delete_fieldset_confirm: למחוק את „{$name}”?
   delete_used_fieldset_confirm: למחוק את „{$name}”? השדות שלה יועתקו למקומות שבהם היא נכללת.
+  # {$name} is the fieldset name
+  recursive_fieldset_not_deletable: לא ניתן למחוק את „{$name}” בזמן שהיא נכללת במקום אחר, מפני שהיא כוללת את עצמה. הסירו קודם את ההכללות האלה.
   # Choice between a new field or variable type, and including a fieldset
   add_kind: מה להוסיף
   new_field: שדה חדש
@@ -3587,16 +4147,21 @@ config_editor:
   # {$name} is the collection or singleton name
   delete_confirm: למחוק את „{$name}”? קובצי התוכן שלו יישמרו במאגר.
   delete_divider_confirm: למחוק את המפריד הזה?
+  # {$name} is the collection group label or name
+  delete_collection_group_confirm: למחוק את „{$name}” ואת כל מה שבה? קובצי התוכן יישמרו במאגר.
   # {$name} is the field or variable type label or name
-  delete_field_confirm: למחוק את „{$name}”? הערכים שהוזנו בו יישמרו בקובצי התוכן.
+  delete_field_confirm: למחוק את „{$name}”? הערכים שהוזנו בו יישמרו בקובצי התוכן, אלא אם תבחרו להסיר אותם בעת השמירה.
   # {$name} is the file label or name
   delete_file_confirm: למחוק את „{$name}”? קובץ התוכן שלו יישמר במאגר.
+  # {$name} is the name of an item in a list, e.g. a preview size
+  delete_item_confirm: למחוק את „{$name}”?
   # Dialog to add a collection, a file of a file collection, or a singleton
   add_dialog_title:
     entry: הוספת אוסף פריטים
     file: הוספת אוסף קבצים
     singleton: הוספת פריט בודד
     collection_file: הוספת קובץ
+    companion_file: הוספת קובץ נלווה
   name: שם
   label: תווית
   folder: תיקייה
@@ -3614,6 +4179,62 @@ config_editor:
   conflict: קובץ התצורה השתנה במאגר מאז שפתחתם אותו. טענו מחדש את המערכת כדי לערוך את הגרסה האחרונה.
   save_failed: לא ניתן היה לשמור את התצורה.
   discard_confirm: לבטל את השינויים שבוצעו בתצורה?
+  # Dialog shown on saving when fields have been renamed, removed or added, to update the content
+  # files along with the configuration
+  content_update:
+    title: עדכון התוכן
+    # Title and button of the dialog when only options in the configuration are updated
+    save: שמירה
+    intro: חלק מהשדות השתנו. בחרו מה לעדכן בקובצי התוכן. העדכון יישלח ל-commit יחד עם התצורה.
+    # Headings of the groups of changes
+    type:
+      rename: שדות ששמם שונה
+      rename_type: סוגי משתנים ששמם שונה
+      remove: מחיקת ערכים של שדות שהוסרו
+      fill: הוספת ערכי ברירת מחדל של שדות חדשים
+    # {$name} is the collection or file name
+    index_file: '{$name} (קובץ אינדקס)'
+    references: אפשרויות שעודכנו בתצורה
+    checking: בודק את קובצי התוכן…
+    none_selected: לא נבחר דבר, ולכן קובצי התוכן נשארים כפי שהם.
+    nothing: אין קובצי תוכן שצריך לשנות.
+    summary: |
+      .input {$count :integer}
+      .match $count
+        one {{ קובץ תוכן אחד יעודכן. }}
+        two {{ שני קובצי תוכן יעודכנו. }}
+        *   {{ {$count} קובצי תוכן יעודכנו. }}
+    check_failed: לא ניתן היה לבדוק את קובצי התוכן. נסו שוב.
+    config_file: קובץ התצורה הוא גם קובץ תוכן, ולכן הוא אינו מתעדכן יחד עם התוכן.
+    skipped: |
+      .input {$count :integer}
+      .match $count
+        one {{ קובץ אחד יישאר כפי שהוא. }}
+        two {{ שני קבצים יישארו כפי שהם. }}
+        *   {{ {$count} קבצים יישארו כפי שהם. }}
+    # Why a file is left as it is
+    skip_reason:
+      conflict: כבר קיים ערך תחת השם החדש.
+      shared: אוסף אחר שמשתמש באותו קובץ עדיין כולל את השדה.
+      body_field: השינוי נוגע לגוף הקובץ.
+      read_only: לא ניתן לשנות את הקובץ.
+      data_loss: שמירה חוזרת של הקובץ תאבד חלק מהנתונים שלו.
+      failed: לא ניתן היה לבדוק את הקובץ. ראו את מסוף הדפדפן לפרטים.
+    # Shown after a shortened list of files; {$count} is the number of files not listed
+    more: |
+      .input {$count :integer}
+      .match $count
+        one {{ …ועוד קובץ אחד }}
+        two {{ …ועוד שני קבצים }}
+        *   {{ …ועוד {$count} קבצים }}
+    removal_warning: לא ניתן לשחזר במערכת ערכים שנמחקו. כדי להחזיר אותם, בטלו את ה-commit (revert) במאגר שלכם.
+    note: ייתכן שתבניות האתר, תבניות התצוגה המקדימה המותאמות אישית והוקי האירועים שלכם עדיין משתמשים בשמות הישנים. הם לא מתעדכנים, וגם לא טיוטות שלא נשמרו.
+    unpublished_note: גם פריטים שלא פורסמו אינם מתעדכנים, והם עלולים להתנגש עם השינוי הזה.
+    # Buttons
+    ok_button: שמירה ועדכון התוכן
+    config_only: שמירת התצורה בלבד
+    content_changed: התוכן השתנה בינתיים. בדקו מה יעודכן, ואז שמרו שוב.
+    save_failed: לא ניתן היה לשמור את התצורה ואת התוכן.
   # Shown when the user comes back to the editor with changes not saved yet
   restored: השינויים שביצעתם קודם וטרם שמרתם שוחזרו.
   # Infobars shown after saving to a Git repository
@@ -3653,6 +4274,56 @@ viewing_editorial_workflow_without_review: 'זהו לוח תהליך העריכ�
 # page only lists the drafts
 viewing_preview_workflow: 'זהו עמוד הטיוטות. טיוטות: {$draft}. ממתינים למחיקה: {$deletion}.'
 
+change_set:
+  # Button on the Workflow page to start a group of changes reviewed together, and the title of the
+  # dialog asking for its name
+  new: ערכת שינויים חדשה
+  # Label of the name field in that dialog
+  name: שם ערכת השינויים
+  create: יצירה
+  creating: יוצר את ערכת השינויים…
+  created: ערכת השינויים מוכנה.
+  create_failed: לא ניתן היה ליצור את ערכת השינויים. נסו שוב.
+  # Heading of the list of change sets on the Workflow page
+  change_sets: ערכות שינויים
+  open: פתיחה
+  # Accessible name of the Open button on a change set card
+  open_named: פתיחת {$name}
+  files: |
+    .input {$count :integer}
+    .match $count
+      one {{ קובץ אחד }}
+      two {{ שני קבצים }}
+      *   {{ {$count} קבצים }}
+  working_notice: אתם עובדים בערכת השינויים „{$name}”. השינויים שלכם נבדקים ומתפרסמים יחד.
+  review: בדיקה
+  leave: יציאה
+  preview: פתיחת תצוגה מקדימה
+  publish: פרסום
+  publish_title: פרסום ערכת השינויים
+  publish_message: כל השינויים בערכת השינויים הזו יפורסמו יחד.
+  publish_failed: לא ניתן היה לפרסם את ערכת השינויים. נסו שוב.
+  # Warning in the dialog confirming the publishing, when the user has edits not saved yet
+  unsaved_drafts: הטיוטות שלא נשמרו בערכת השינויים הזו לא יפורסמו.
+  # Error notification when the changes are saved but no review can be started for them
+  open_request_failed: לא ניתן היה לפתוח בקשת בדיקה לערכת השינויים הזו. השינויים שלכם נשמרו. טענו מחדש את העמוד כדי לנסות שוב.
+  discard_title: מחיקת ערכת השינויים
+  discard_message: כל השינויים בערכת השינויים הזו יאבדו. לא ניתן לבטל פעולה זו.
+  discard_failed: לא ניתן היה למחוק את ערכת השינויים. נסו שוב.
+  status_failed: לא ניתן היה לשנות את הסטטוס. נסו שוב.
+  # Accessible name of the menu to move a change set to another stage
+  change_status: שינוי הסטטוס של ערכת השינויים
+  empty: אין עדיין שינויים. ערכו פריט או קובץ מדיה ושמרו אותו כדי להוסיף אותו לערכת השינויים הזו.
+  other_files: קבצים אחרים
+  deleted: (נמחק)
+  # Error notifications when publishing is refused: the set has been committed to since it was
+  # opened, or holds changes the CMS can’t show
+  publish_refused_changed: ערכת השינויים הזו השתנתה מאז שפתחתם אותה. טענו מחדש את העמוד כדי לבדוק את הגרסה האחרונה לפני הפרסום.
+  publish_refused_other: לא ניתן לפרסם כאן את ערכת השינויים הזו, מפני שנלווים אליה שינויים שהמערכת אינה יכולה להציג לכם. בקשו ממפתח לבדוק אותה.
+  # Warning on the change set screen when someone else has added changes, and the button to load them
+  changed_elsewhere: ערכת השינויים הזו שונתה במקום אחר. טענו מחדש כדי לבדוק את הגרסה האחרונה לפני שתמשיכו.
+  reload: טעינה מחדש
+
 # Workflow status names. `drafts` is the plural form used as a column heading,
 # while `draft` is the singular form used in the editor’s status button.
 status:
@@ -3669,6 +4340,137 @@ status:
   deploying: בפרסום
 
 workflow:
+  # Reviews of unpublished entries
+  review:
+    # Warning notification when an entry has been moved to the Ready stage but the pull request
+    # couldn’t be approved on the Git service
+    approval_failed: הסטטוס השתנה, אבל לא ניתן היה לרשום את האישור בשירות ה-Git.
+    # Error when the review has been sent but the status couldn’t be changed afterwards
+    submitted_but_not_moved: הבדיקה שלכם נשלחה, אבל לא ניתן היה לשנות את הסטטוס. אל תשלחו את הבדיקה שוב; שנו את הסטטוס ידנית.
+    # Error when the same review or comment is already being sent
+    already_submitting: השליחה כבר מתבצעת.
+    # Error when the user isn’t permitted to do something with a review
+    not_allowed: לא ניתן לבצע זאת בבדיקה הזו.
+    # Button that opens the Review dialog, in the editor toolbar and the Review panel, and the title of
+    # that dialog
+    review: בדיקה
+    # Button in the notice saying changes have been requested, which opens the Review panel
+    show: הצגת הבדיקה
+    # Buttons in the Review dialog that submit the review, and the button on a changed field that
+    # opens a text box to comment on it
+    comment: תגובה
+    request_changes: בקשת שינויים
+    approve: אישור
+    # Outcome of a review in the Review panel
+    verdict_approved: אושר
+    verdict_changes_requested: התבקשו שינויים
+    verdict_commented: נוספה תגובה
+    # A review posted through a shared account on behalf of someone. {$name} is who reviewed, {$login}
+    # is the shared account
+    author_via: '{$name} באמצעות {$login}'
+    # Stands for someone whose account no longer exists
+    unknown_author: משתמש לא ידוע
+    # Note on a review made before the entry was last changed
+    outdated: לא עדכנית
+    # Note on a review that has been dismissed on the Git service
+    dismissed: נדחתה
+    # Note on a review or comment by someone who can’t make changes to the repository
+    outsider: אין הרשאת כתיבה
+    refresh: רענון
+    # Notes in the Review panel and dialog, for a public and a private repository, and for one that
+    # may be either. {$service} is the Git service name
+    visibility_public: התגובות מתפרסמות ב-{$service}, שם כל אחד יכול לקרוא אותן.
+    visibility_private: התגובות מתפרסמות ב-{$service}, שם כל מי שיש לו גישה למאגר יכול לקרוא אותן.
+    visibility_unknown: התגובות מתפרסמות ב-{$service}. אם המאגר ציבורי, כל אחד יכול לקרוא אותן.
+    # Added to the notes above for a user whose reviews are posted through a shared account
+    visibility_signature: הבדיקות שלכם כוללות את שמכם ואת שם המשתמש שלכם.
+    load_failed: לא ניתן היה לטעון את הבדיקות.
+    empty: אין עדיין בדיקות או תגובות.
+    # Label of the text box and button for a general comment in the Review panel
+    add_comment_label: הוספת תגובה
+    add_comment: הוספת תגובה
+    reply: מענה
+    # Accessible name of the text box of a reply
+    reply_label: המענה שלכם
+    resolve: סימון כנפתרה
+    reopen: פתיחה מחדש
+    # Heading of a collapsed resolved comment. {$label} is the field label
+    resolved_label: 'נפתרה: {$label}'
+    # Heading of a resolved discussion started on the Git service
+    resolved_thread: שרשור שנפתר
+    # Where a discussion started on the Git service is. {$path} is a file path, {$line} a line number
+    thread_line: '{$path}, שורה {$line}'
+    # Link to a discussion the CMS can’t reply to. {$service} is the Git service name
+    reply_on: מענה ב-{$service}
+    # Accessible name of the button with a field label that jumps to the field. {$label} is the label
+    go_to_field: מעבר אל {$label}
+    comment_failed: לא ניתן היה לפרסם את התגובה. נסו שוב.
+    failed: לא ניתן היה לשלוח את הבדיקה שלכם. נסו שוב.
+    submitted: הבדיקה שלכם נשלחה.
+    # Section of the Review panel listing who is asked to review
+    requested_reviewers: בודקים שהתבקשו
+    no_requested_reviewers: איש לא התבקש לבדוק.
+    request_review: בקשת בדיקה
+    # Accessible name of the button to withdraw a review request. {$name} is the person
+    remove_reviewer: הסרת {$name}
+    no_candidates: אין עוד מי שאפשר לבקש ממנו.
+    candidates_failed: לא ניתן היה לטעון את רשימת האנשים.
+    reviewer_failed: לא ניתן היה לעדכן את הבודקים. נסו שוב.
+    # Shown in the Review panel when the entry has no unpublished changes
+    nothing_to_review: אין מה לבדוק.
+    # Explains why the Review button is disabled
+    unsaved: שמרו את השינויים לפני הבדיקה.
+    # Accessible name of the Comment button of a changed field, file or entry. {$label} is the field
+    # label, with the language name if there are several, or the name of the file or entry
+    comment_on_field: תגובה על {$label}
+    comment_on_entry: תגובה על הפריט כולו
+    # Label of a comment on a whole entry, which is also written to the Git service
+    whole_entry: הפריט כולו
+    # Note on a comment not submitted yet
+    pending: ממתינה לשליחה
+    summary_label: סיכום
+    # Heading of the changes in the Review dialog
+    changes: שינויים
+    new_entry: הפריט הזה טרם פורסם, ולכן כל מה שבו חדש.
+    # The same messages for one of the files of an entry made of several files
+    new_file: הקובץ הזה טרם פורסם, ולכן כל מה שבו חדש.
+    deleted_file: הקובץ הזה יימחק כשהפריט יפורסם.
+    diff_failed: לא ניתן היה לטעון את השינויים.
+    head_changed: הפריט הזה השתנה מאז שפתחתם את תיבת הדו־שיח. עיינו בשינויים האחרונים לפני השליחה.
+    show_latest: הצגת השינויים האחרונים
+    # Warning on the change set page and in the Review dialog of asset files, when there are new
+    # changes
+    files_changed: הקבצים השתנו מאז שפתחתם אותם. עיינו בשינויים האחרונים לפני השליחה.
+    # Kind of change of a file in the Review dialog of the files changed in the Asset Library
+    file_uploaded: הועלה
+    file_deleted: נמחק
+    file_metadata: המטא-נתונים השתנו
+    # Confirmation shown when the Review dialog is closed with text that hasn’t been sent
+    discard_title: לבטל את הבדיקה?
+    discard_message: מה שכתבתם טרם נשלח ויאבד.
+    discard: ביטול הבדיקה
+    # Notice at the top of the entry editor. {$names} lists who asked for changes
+    changes_requested_by: בקשת שינויים מאת {$names}.
+    changes_requested_by_updated: בקשת שינויים מאת {$names}. הפריט עודכן מאז.
+  # Notifications in the global toolbar, shown above the title of the entry or change set, or the
+  # number of files
+  review_notifications:
+    # The signed-in user is asked to review the change
+    review_requested: התבקשה בדיקה שלכם
+    # Reviewers have asked the signed-in user to revise their change. {$names} lists the reviewers
+    changes_requested: בקשת שינויים מאת {$names}
+  # Summary of the reviews of an unpublished entry, shown on the cards of the Editorial Workflow page
+  review_badge:
+    changes_requested: התבקשו שינויים
+    approved: אושר
+    # The signed-in user has been asked to review and hasn’t done so yet
+    review_requested: התבקשה בדיקה
+    # Shown next to “Changes requested” or “Approved”. {$names} is the list of reviewers
+    by: על ידי {$names}
+    # Shown next to “Changes requested” when changes have been made since they were asked for
+    updated_since: עודכן מאז
+    # Stands for a reviewer whose account no longer exists
+    unknown_reviewer: משתמש לא ידוע
   # Buttons on a pending deletion card, and their confirmation dialogs. The two actions are the
   # reverse of a normal card’s: one calls the removal off, the other carries it out. The card’s own
   # buttons are labelled “Cancel” and “Delete”; the dialog needs the longer form, because it already
@@ -3768,6 +4570,27 @@ workflow:
       *   {{ {$count} מהם טרם פורסמו, ולכן השינויים שלא פורסמו בהם יבוטלו. כל גרסה שפורסמה תישאר מפורסמת. }}
   # Confirmation dialog shown before merging the pull request. Keep the wording free of Git jargon.
   confirm_publishing_entry_after_build: לפרסם את הפריט הזה? השינויים שלכם יעלו לאוויר לאחר בנייה מחדש של האתר.
+  # Publish dialogs of entries, change sets and asset requests: warning shown when reviewers have
+  # requested changes, which doesn’t prevent publishing. {$names} is the list of those reviewers
+  publish_changes_requested: בקשת שינויים מאת {$names}.
+  # Same as above, when changes have been made since they were requested
+  publish_changes_requested_updated: בקשת שינויים מאת {$names}. מאז בוצעו שינויים נוספים.
+  # Same place, when changes have been made since every approval. {$names} is the list of those who
+  # approved
+  publish_approval_outdated: האישור מאת {$names} ניתן לגרסה קודמת. מאז בוצעו שינויים נוספים.
+  # Publish and schedule dialogs: heading of the list of the files in the media folder that are
+  # published along with the entry, followed by the note on each file, next to its path
+  files_published_along: 'הקבצים האלה יפורסמו יחד עם הפריט:'
+  file_new: חדש
+  file_replaced: מחליף את הקובץ המפורסם
+  # Notice shown in the entry editor when the entry has unpublished changes that someone else saved
+  # as a draft, which the user’s own changes are added to. {$name} is the name of that person and
+  # {$time} when the draft was last saved
+  existing_draft: בפריט הזה יש שינויים שטרם פורסמו מאת {$name}, שנשמרו לאחרונה {$time}. כל מה שתשמרו יתווסף אליהם.
+  compare_with_published: השוואה לגרסה המפורסמת
+  # Publish dialogs: warning shown when the entry has unpublished changes that someone else saved.
+  # {$name} is the name of that person
+  publishes_others_changes: הפעולה תפרסם גם את השינויים שנשמרו בפריט הזה על ידי {$name}.
   # Workflow page: toast notifications shown while an entry is being published from a card, and
   # once publishing has completed
   publishing_entry: מפרסם…
@@ -3786,12 +4609,24 @@ workflow:
   # Error notification when an entry can’t be published because its branch has been committed to
   # since the entry was opened, so what would be published isn’t what was reviewed
   publish_refused_entry_changed: הפריט שונה מאז שפתחתם אותו. טענו מחדש את העמוד כדי לבדוק את הגרסה האחרונה לפני הפרסום.
+  # Error notification when an entry can’t be published from the CMS, because it uses an SVG image
+  # in a field that doesn’t allow SVG images, as they can contain a script that would run on the
+  # site. Keep the wording free of Git jargon
+  publish_refused_svg_images: לא ניתן לפרסם כאן את הפריט הזה, מפני שהוא משתמש בתמונת SVG, שיכולה להכיל סקריפט. השתמשו בפורמט תמונה אחר, או בקשו ממפתח לבדוק את התמונה ולאפשר תמונות SVG בשדה.
   review_on_x: בדיקה ב{$service}
   from_fork: מעותק של המאגר
   fork_entry_editable: הפריט הזה מגיע מבקשת משיכה של תורם, שנפתחה מ-„{$fork}”. השינויים שלכם נשמרים בענף של התורם. בדקו ומזגו את בקשת המשיכה בשירות ה-Git.
   fork_entry_locked: הפריט הזה מגיע מבקשת משיכה של תורם, שנפתחה מ-„{$fork}”. התורם אינו מאפשר למתחזקים לערוך אותה, ולכן כאן אפשר רק לצפות בפריט.
   fork_not_editable: התורם אינו מאפשר למתחזקים לערוך את בקשת המשיכה הזו.
   fork_entry_gone: בקשת המשיכה של התורם כבר אינה פתוחה, ולכן לא ניתן לשמור בה את השינויים.
+  # Error shown in the save error dialog when Save and Publish would also change entries or files of
+  # collections whose changes have to be reviewed on the Git service. `{$collections}` is one
+  # collection name or a list of them
+  publish_changes_reviewed_externally: |
+    .input {$count :integer}
+    .match $count
+      one {{ השינוי הזה מעדכן גם פריטים או קבצים באוסף „{$collections}”, שצריכים לעבור בדיקה ב-{$service}, ולכן לא ניתן לפרסם אותו מייד. שמרו את הפריט לבדיקה במקום זאת. }}
+      *   {{ השינוי הזה מעדכן גם פריטים או קבצים באוספים האלה: {$collections}. הם צריכים לעבור בדיקה ב-{$service}, ולכן לא ניתן לפרסם אותו מייד. שמרו את הפריט לבדיקה במקום זאת. }}
   # Error shown in the save error dialog when an entry can’t be saved for review, because a request
   # the CMS doesn’t show is already open from the branch the entry would be saved to. `{$number}` is
   # the request number, e.g. `#12` on GitHub or `!12` on GitLab. Keep the wording free of Git jargon
@@ -3887,6 +4722,8 @@ prefs:
     api_key_saved: מפתח ה-API נשמר.
     api_key_removed: מפתח ה-API הוסר.
     api_key_invalid: מפתח ה-API שהוזן אינו תקין. בדקו אותו ונסו שוב.
+    model_saved: המודל נשמר.
+    model_deleted: המודל נמחק.
 
   # Preferences operation errors
   error:
@@ -3979,6 +4816,8 @@ prefs:
       # Photo credit attribution
       # {$service} is the stock photo service name
       credit: התמונות באדיבות {$service}
+      # {$service} is the stock video service name
+      video_credit: הסרטונים באדיבות {$service}
       no_services: לא הוגדרו <a>שירותי תמונות מלאי</a>.
     cloud_storage:
       api_keys:
@@ -3988,6 +4827,13 @@ prefs:
       # {$service} is the cloud storage service name
       field_label: מפתח API של {$service}
       no_services: לא הוגדרו <a>שירותי אחסון בענן</a>.
+    # YouTube search. Don’t localize “YouTube”
+    youtube:
+      api_keys:
+        title: מפתח API של YouTube
+        description: ניהול מפתח ה-API עבור <a>החיפוש ב-YouTube</a>.
+      # API key input label. {$service} is “YouTube”
+      field_label: מפתח API של {$service}
 
   # AI panel
   ai:
@@ -3998,6 +4844,44 @@ prefs:
     # API key input label, e.g., “OpenAI GPT API Key”
     # {$service} is the AI service name
     field_label: מפתח API של {$service}
+
+    # Section to add models of the user’s own, such as one served by Ollama on their computer
+    custom_models:
+      title: מודלים משלכם
+      description: הוסיפו מודלים משלכם, כגון מודל ש-Ollama מגיש במחשב שלכם. הם נשמרים בדפדפן הזה בלבד.
+      add: הוספת מודל
+      edit: עריכת מודל
+      delete: מחיקת מודל
+      # {$model} is the model name
+      confirm_delete: למחוק את המודל „{$model}”? אם הוא האחרון של הספק שלו, גם הספק יוסר.
+      # Provider step of the dialog
+      provider: ספק
+      provider_description: בחרו ספק, או הוסיפו נקודת קצה מותאמת אישית, כגון Ollama או שער LLM.
+      new_provider: נקודת קצה מותאמת אישית חדשה
+      next: הבא
+      provider_name: שם הספק
+      api_type: סוג API
+      api_type_default: ברירת מחדל
+      api_type_chat_completions: Chat Completions API
+      api_type_responses: Responses API
+      api_type_messages: Messages API
+      url: כתובת נקודת הקצה
+      url_placeholder: http://localhost:11434
+      api_key: מפתח API (רשות)
+      # Model step of the dialog
+      model_id: מזהה מודל
+      model_name: שם לתצוגה
+      model_url: כתובת נקודת הקצה (רשות)
+      vision: מקבל תמונות
+      thinking: חושב לפני שעונה
+      max_output_tokens: מספר מרבי של אסימוני פלט
+      error:
+        missing_name: הזינו שם לספק.
+        duplicate_name: כבר קיים ספק בשם הזה.
+        invalid_url: הזינו כתובת תקינה שמתחילה ב-http:// או ב-https://.
+        missing_id: הזינו את מזהה המודל.
+        duplicate_id: לספק הזה כבר יש מודל עם המזהה הזה.
+        missing_url: הזינו את כתובת נקודת הקצה של המודל או של הספק.
 
   # Accessibility panel
   accessibility:
@@ -4052,6 +4936,27 @@ prefs:
         field_label: כותרת Authorization (למשל Bearer <token>) (רשות)
         saved: כותרת ה-Authorization נשמרה.
         removed: כותרת ה-Authorization הוסרה.
+    resave:
+      title: שמירה חוזרת של התוכן
+      description: לאחר שינוי התצורה, למשל של סדר השדות, שמרו שוב את כל הפריטים כדי שייכתבו בתבנית החדשה, ב-commit אחד. התוכן עצמו לא משתנה וטקסט ה-Markdown נשאר כפי שהוא, אלא שרכיבי העורך נכתבים עם הפלט הנוכחי שלהם. הערות בקבצים יוסרו, מלבד אלה שבראשם ואלה שהוגדרו באפשרות השדה „comment”.
+      button_label: שמירה חוזרת של כל התוכן
+      checking: בודק את הקבצים…
+      nothing: כל הקבצים כבר בתבנית הנוכחית.
+      summary: |
+        .input {$count :integer}
+        .match $count
+          one {{ קובץ אחד יעודכן. }}
+          two {{ שני קבצים יעודכנו. }}
+          *   {{ {$count} קבצים יעודכנו. }}
+      failed: |
+        .input {$count :integer}
+        .match $count
+          one {{ קובץ אחד לא ניתן לשמירה חוזרת ויישאר כפי שהוא. ראו את מסוף הדפדפן לפרטים. }}
+          two {{ שני קבצים לא ניתנים לשמירה חוזרת ויישארו כפי שהם. ראו את מסוף הדפדפן לפרטים. }}
+          *   {{ {$count} קבצים לא ניתנים לשמירה חוזרת ויישארו כפי שהם. ראו את מסוף הדפדפן לפרטים. }}
+      check_failed: לא ניתן היה לבדוק את הקבצים. נסו שוב.
+      save_failed: לא ניתן היה לשמור מחדש את התוכן. נסו שוב.
+      confirm_button: שמירה מחדש
 
 # ==============================================================================
 # Keyboard Shortcuts
@@ -4062,6 +4967,8 @@ keyboard_shortcuts_:
   view_content_library: מעבר לספריית התוכן
   view_asset_library: מעבר לספריית המדיה
   search: חיפוש פריטים וקובצי מדיה
+  next_page: מעבר לעמוד הבא ברשימה מחולקת לעמודים
+  previous_page: מעבר לעמוד הקודם ברשימה מחולקת לעמודים
   create_entry: יצירת פריט חדש
   save_entry: שמירת פריט
   cancel_editing: ביטול עריכת הפריט

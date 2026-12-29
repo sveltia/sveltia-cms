@@ -1678,6 +1678,24 @@ describe('Collections Parser', () => {
       expect(collectors.errors).toContain('config.error.no_visible_collection');
     });
 
+    it('should error when every singleton is on the Administration page', async () => {
+      const { parseCollections } = await import('.');
+      const collectors = createCollectors();
+
+      /** @type {any} */
+      const config = {
+        collections: [],
+        singletons: [
+          { name: 'site', file: 'site.yml', fields: [], admin: true },
+          { divider: true },
+        ],
+      };
+
+      parseCollections(config, collectors);
+
+      expect(collectors.errors).toContain('config.error.no_visible_collection');
+    });
+
     it('should not error when hidden collections are accompanied by singletons', async () => {
       const { parseCollections } = await import('.');
       const collectors = createCollectors();

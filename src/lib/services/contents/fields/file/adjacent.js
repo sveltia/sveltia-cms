@@ -2,6 +2,7 @@ import { isDraftFieldHidden } from '$lib/services/contents/draft/conditions';
 import { updateFieldValue } from '$lib/services/contents/draft/update';
 import { getFieldLocaleAccess } from '$lib/services/contents/editor/locale';
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
+import { MEDIA_FIELD_TYPES } from '$lib/services/contents/fields';
 import { getComponentDef } from '$lib/services/contents/fields/rich-text/components/definitions';
 import { holdsPlainText } from '$lib/services/contents/fields/string/plain-text';
 
@@ -59,8 +60,7 @@ export const findComponentTextField = ({ valueStoreKey, componentName, keyPath, 
     keyPath.match(/^(?<prefix>.+:)(?<name>[^:.]+)$/)?.groups ?? {};
 
   const isFileField = fields.some(
-    (field) =>
-      field.name === fileFieldName && (field.widget === 'image' || field.widget === 'file'),
+    (field) => field.name === fileFieldName && MEDIA_FIELD_TYPES.includes(field.widget ?? ''),
   );
 
   const hasTextField = fields.some((field) => field.name === name && isPlainTextField(field));

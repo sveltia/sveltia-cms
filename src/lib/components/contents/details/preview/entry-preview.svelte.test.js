@@ -16,6 +16,11 @@ import EntryPreview from './entry-preview.svelte';
  * @import { EntryDraftState } from '$lib/services/contents/draft/state.svelte';
  */
 
+vi.mock('$lib/services/contents/editor/live-preview/draft-data', () => ({
+  getPreviewData: vi.fn(() => new Promise(() => {})),
+  buildEntryMessage: vi.fn(),
+}));
+
 vi.mock('$lib/services/app/dependencies', () => ({
   getUnpkgURL: vi.fn((name) => `https://unpkg.com/${name}`),
   getLeafletMarkerIconURL: vi.fn(
@@ -23,7 +28,16 @@ vi.mock('$lib/services/app/dependencies', () => ({
   ),
   loadModule: vi.fn(() => import('immutable')),
   getChunkURLs: vi.fn(() => []),
-  loadChunk: vi.fn(() => import('$lib/chunks/react-dom.js')),
+  loadChunk: vi.fn((name) => {
+    if (name === 'live-preview') {
+      return import('$lib/chunks/live-preview.js');
+    }
+
+    // The test configuration is validated against the schema
+    return name === 'config-schema'
+      ? import('$lib/chunks/config-schema')
+      : import('$lib/chunks/react-dom.js');
+  }),
 }));
 
 const fields = [
@@ -74,6 +88,18 @@ describe('EntryPreview', () => {
     await expect.element(document).toHaveClass('selectable-text');
     // What the styles of the field previews and the check for a text selection look for
     await expect.element(document).toHaveClass('entry-preview');
+  });
+
+  test('shows the live preview when it’s on', async () => {
+    const draft = createMockDraft({
+      fields,
+      values: { _default: { title: 'Hello', body: 'World' } },
+      draft: { canLivePreview: true },
+    });
+
+    await renderWithDraft(EntryPreview, { draft, props: { locale: '_default' } });
+
+    await expect.poll(() => document.querySelector('iframe[title="Content Preview"]')).toBeTruthy();
   });
 
   test('leaves out the fields of a hidden field group', async () => {

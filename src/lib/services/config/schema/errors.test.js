@@ -107,6 +107,50 @@ describe('config/schema/errors', () => {
       expect(option).toEqual(['fields']);
     });
 
+    test('locates a collection, file or field in a collection group', () => {
+      const groups = /** @type {any} */ ({
+        collection_groups: [
+          {
+            name: 'about',
+            collections: [{ name: 'team', files: [{ name: 'lead', fields: [{ name: 'title' }] }] }],
+            singletons: [{ name: 'site' }],
+          },
+        ],
+      });
+
+      const [collection] = groups.collection_groups[0].collections;
+      const [singleton] = groups.collection_groups[0].singletons;
+      const path = '/collection_groups/0/collections/0/files/0/fields/0/widget';
+      const result = locateError(groups, path);
+
+      expect(result.context.collection).toBe(collection);
+      expect(result.context.collectionFile).toBe(collection.files[0]);
+      expect(result.context.typedKeyPath).toBe('title');
+      expect(result.option).toEqual(['widget']);
+
+      const found = locateError(groups, '/collection_groups/0/singletons/0/file');
+
+      expect(found.context.collection).toBeUndefined();
+      expect(found.context.collectionFile).toBe(singleton);
+      expect(found.option).toEqual(['file']);
+    });
+
+    test.each([
+      '/collection_groups/0/label',
+      '/collection_groups/0/collections',
+      '/collection_groups/0/collections/5',
+      '/collection_groups/0/other/0',
+    ])('names the whole option path of a group problem at %s', (path) => {
+      const groups = /** @type {any} */ ({
+        collection_groups: [{ name: 'about', label: 1, collections: [], other: [{}] }],
+      });
+
+      expect(locateError(groups, path)).toEqual({
+        context: {},
+        option: path.split('/').slice(1),
+      });
+    });
+
     test('locates a field', () => {
       const { context, option } = locateError(config, '/collections/0/fields/0/widget');
 

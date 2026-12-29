@@ -40,4 +40,14 @@ describe('StatusPill', () => {
       'deploy-status-badge',
     );
   });
+
+  test('shows the given icon before the label', async () => {
+    const { container } = await render(StatusPill, {
+      tone: 'success',
+      label: 'Approved',
+      icon: 'check_circle',
+    });
+
+    expect(container.querySelector('.status-pill .icon')).toHaveTextContent('check_circle');
+  });
 });

@@ -81,6 +81,8 @@ vi.mock('$lib/services/contents/fields/rich-text/components/definitions', () => 
   ),
 }));
 
+const originalURL = globalThis.URL;
+
 describe('assets/media-field', () => {
   /** @type {any} */
   let mockAsset;
@@ -789,5 +791,60 @@ describe('assets/media-field', () => {
 
       expect(vi.mocked(cloudinaryModule.getMergedLibraryOptions)).toHaveBeenCalledWith(fieldConfig);
     });
+  });
+});
+
+describe('assets/media-field with a YouTube video', () => {
+  const id = 'dQw4w9WgXcQ';
+  const watchURL = `https://www.youtube.com/watch?v=${id}`;
+  const fieldConfig = /** @type {any} */ ({ name: 'video', widget: 'video' });
+
+  /**
+   * Resolve a value in a field.
+   * @param {string} value Field value.
+   * @param {any} [config] Field configuration.
+   * @returns {any} Source.
+   */
+  const resolve = (value, config = fieldConfig) =>
+    getMediaFieldSource({ value, collectionName: 'posts', fieldConfig: config });
+
+  beforeEach(async () => {
+    const { getAssetByPath } = await import('$lib/services/assets');
+
+    vi.mocked(getAssetByPath).mockReturnValue(undefined);
+
+    const { cloudinary } = /** @type {any} */ (cloudStorageModule.allCloudStorageServices);
+
+    cloudinary.isEnabled.mockReturnValue(false);
+    // The stub of the suite above has no `canParse()`
+    global.URL = originalURL;
+    mockAllAssetFolders.current = [];
+  });
+
+  it('should take a link as is, and turn an embed code or ID into a link', () => {
+    const youtube = { id };
+
+    expect(resolve(`https://youtu.be/${id}`)).toEqual({ url: `https://youtu.be/${id}`, youtube });
+    expect(resolve(`<iframe src="https://www.youtube.com/embed/${id}"></iframe>`)).toEqual({
+      url: watchURL,
+      youtube,
+    });
+    expect(resolve(id)).toEqual({ url: watchURL, youtube });
+  });
+
+  it('should prefer an existing asset over a bare ID', async () => {
+    const { getAssetByPath } = await import('$lib/services/assets');
+    const asset = /** @type {any} */ ({ name: id });
+
+    vi.mocked(getAssetByPath).mockReturnValue(asset);
+
+    expect(resolve(id)).toEqual({ asset });
+  });
+
+  it('should leave other values and other fields alone', () => {
+    expect(resolve('/videos/clip.mp4')).toBeUndefined();
+    expect(resolve('https://example.com/a.mp4')).toEqual({ url: 'https://example.com/a.mp4' });
+    expect(resolve(id, { name: 'file', widget: 'file' })).toBeUndefined();
+    expect(resolve(watchURL, { name: 'file', widget: 'file' })).toEqual({ url: watchURL });
   });
 });

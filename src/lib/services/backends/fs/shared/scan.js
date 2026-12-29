@@ -244,3 +244,36 @@ export const getAllFiles = async (rootDirHandle) => {
     sha: '', // Will be populated later
   }));
 };
+
+/**
+ * List the paths of all the files under the given directory, not only those the CMS manages. Git’s
+ * own directory is left out, along with installed packages, which aren’t part of the repository,
+ * and temporary files.
+ * @param {FileSystemDirectoryHandle} dirHandle Directory handle.
+ * @param {string} [prefix] Path of the directory, followed by a slash.
+ * @returns {Promise<string[]>} Paths relative to the given directory.
+ */
+export const listFilePaths = async (dirHandle, prefix = '') => {
+  /** @type {string[]} */
+  const paths = [];
+  /** @type {[string, FileSystemDirectoryHandle][]} */
+  const subdirectories = [];
+
+  await limitDirListing(async () => {
+    for await (const [name, handle] of dirHandle.entries()) {
+      if (handle.kind === 'directory') {
+        if (name !== '.git' && name !== 'node_modules') {
+          subdirectories.push([name, /** @type {FileSystemDirectoryHandle} */ (handle)]);
+        }
+      } else if (!name.startsWith(TEMP_FILE_PREFIX)) {
+        paths.push(`${prefix}${name}`.normalize());
+      }
+    }
+  });
+
+  const nested = await Promise.all(
+    subdirectories.map(([name, handle]) => listFilePaths(handle, `${prefix}${name}/`)),
+  );
+
+  return paths.concat(...nested);
+};

@@ -68,6 +68,23 @@ describe('PhotoCreditDialog', () => {
     await expect.element(dialog).not.toBeInTheDocument();
   });
 
+  test('names the credit of a video as such', async () => {
+    await renderWithDraft(PhotoCreditDialog, {
+      draft: createMockDraft({ fields: [{ name: 'video', widget: 'video' }] }),
+      props: {
+        open: true,
+        credit: '<a href="https://example.com/">Video by Melvin on Pexels</a>',
+        locale: '_default',
+        keyPath: 'video',
+        valueStoreKey: 'currentValues',
+      },
+    });
+
+    await expect
+      .element(page.getByRole('alertdialog', { name: 'Video Credit' }))
+      .toBeInTheDocument();
+  });
+
   test('copies the credit as Markdown', async () => {
     const { props, dialog } = await renderDialog();
     const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();

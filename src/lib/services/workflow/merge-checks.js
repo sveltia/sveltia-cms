@@ -13,9 +13,10 @@ import {
 } from '$lib/services/backends/git/shared/publish-refusal';
 import { findEntryByPaths } from '$lib/services/contents';
 import { getCollection } from '$lib/services/contents/collection';
+import { getCompanionFileEntries } from '$lib/services/contents/collection/companions';
 import { getCollectionFile } from '$lib/services/contents/collection/files';
 import { buildNestedMoveChanges } from '$lib/services/contents/collection/nested/move';
-import { getMovedFolders } from '$lib/services/contents/draft/save/asset-move';
+import { planEntryAssetMoves } from '$lib/services/contents/draft/save/asset-move';
 import { getEntryRelativeAssets } from '$lib/services/contents/entry/assets';
 import { buildTargetChanges } from '$lib/services/contents/entry/cascade';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
@@ -135,58 +136,101 @@ const getReferencingTargets = ({ entry, collection, updatedEntry, deletion }) =>
  * it. They’re worked out from the published entries with the same functions the CMS committed them
  * with, so the pull request has to hold them exactly as written: the board doesn’t show them, and
  * checking their paths alone would let any change to such an entry through.
+ *
+ * A pull request saved by an earlier version of the CMS holds these files without the previous path
+ * of each entry added to its `aliases`, so that form is accepted as well. It’s only worked out when
+ * a file on the branch differs from the current form.
  * @param {object} args Arguments.
  * @param {UnpublishedEntry} args.entry Unpublished entry being published.
  * @param {InternalCollection | undefined} args.collection Collection the entry belongs to.
  * @param {Entry | undefined} args.updatedEntry Published version of the entry.
  * @param {boolean} args.deletion Whether the entry is being deleted.
  * @param {boolean} args.moved Whether the entry is being moved.
- * @returns {Promise<Map<string, string | null>>} Text of each file written, keyed by path, or
- * `null` for a file moved away.
+ * @param {Map<string, WorkflowFile>} args.branchFiles Files on the branch, keyed by path.
+ * @returns {Promise<Map<string, (string | null)[]>>} Accepted texts of each file written, keyed by
+ * path, or `[null]` for a file moved away.
  */
-const getExpectedRewrites = async ({ entry, collection, updatedEntry, deletion, moved }) => {
-  /** @type {Map<string, string | null>} */
-  const rewrites = new Map();
-
+const getExpectedRewrites = async ({
+  entry,
+  collection,
+  updatedEntry,
+  deletion,
+  moved,
+  branchFiles,
+}) => {
   if (!collection) {
-    return rewrites;
+    return new Map();
   }
 
-  const [{ changes: cascadeChanges }, { changes: moveChanges }] = await Promise.all([
-    buildTargetChanges({
-      targets: getReferencingTargets({ entry, collection, updatedEntry, deletion }),
-    }),
-    moved
-      ? buildNestedMoveChanges({ collection, originalEntry: updatedEntry, savingEntry: entry })
-      : { changes: [] },
-  ]);
+  const targets = getReferencingTargets({ entry, collection, updatedEntry, deletion });
 
-  // In the order the save commits them, so a file written twice is left the way the last write
-  // leaves it
-  [...cascadeChanges, ...moveChanges].forEach(({ path, previousPath, data }) => {
-    if (previousPath) {
-      rewrites.set(previousPath, null);
-    }
+  /**
+   * Build the files written along with the entry.
+   * @param {{ recordRedirects?: boolean }} options Options.
+   * @returns {Promise<Map<string, string | null>>} Text of each file, keyed by path.
+   */
+  const build = async (options) => {
+    /** @type {Map<string, string | null>} */
+    const files = new Map();
 
-    rewrites.set(path, /** @type {string} */ (data));
-  });
+    const [{ changes: cascadeChanges }, { changes: moveChanges }] = await Promise.all([
+      buildTargetChanges({ targets, ...options }),
+      moved
+        ? buildNestedMoveChanges({
+            collection,
+            originalEntry: updatedEntry,
+            savingEntry: entry,
+            ...options,
+          })
+        : { changes: [] },
+    ]);
 
-  return rewrites;
+    // In the order the save commits them, so a file written twice is left the way the last write
+    // leaves it
+    [...cascadeChanges, ...moveChanges].forEach(({ path, previousPath, data }) => {
+      if (previousPath) {
+        files.set(previousPath, null);
+      }
+
+      files.set(path, /** @type {string} */ (data));
+    });
+
+    return files;
+  };
+
+  const current = await build({});
+
+  const differs = [...current].some(
+    ([path, text]) => branchFiles.has(path) && branchFiles.get(path)?.text !== text,
+  );
+
+  const earlier = differs ? await build({ recordRedirects: false }) : undefined;
+
+  return new Map(
+    [...current].map(([path, text]) => [
+      path,
+      // The redirects only change the text of a file, never which files are written
+      earlier ? [text, /** @type {string | null} */ (earlier.get(path))] : [text],
+    ]),
+  );
 };
 
 /**
  * Get the assets the CMS moves along with the given entry, in a collection storing them with the
  * entries: everything below a folder the entry occupies by itself goes to the folder it occupies
- * now, as is.
+ * now, as is, though folders being merged can have files renamed or dropped: see
+ * {@link planEntryAssetMoves}. So are the folders of the companion files the pull request moves.
  * @param {object} args Arguments.
  * @param {UnpublishedEntry} args.entry Unpublished entry being published.
  * @param {InternalCollection | undefined} args.collection Collection the entry belongs to.
  * @param {Entry} args.updatedEntry Published version of the entry.
+ * @param {string[]} args.uploadedPaths Assets the pull request adds or changes.
+ * @param {Map<string, WorkflowFile>} args.branchFiles Files on the branch, keyed by path.
  * @returns {{ removedPaths: Set<string>, addedSHAs: Map<string, string> }} Paths the assets are
  * moved from, and the Git object ID of each asset keyed by the path it’s moved to. The latter
  * includes the metadata files of the assets, which are moved along with them.
  */
-const getMovedAssets = ({ entry, collection, updatedEntry }) => {
+const getMovedAssets = ({ entry, collection, updatedEntry, uploadedPaths, branchFiles }) => {
   const { fileName } = entry.workflow;
   const removedPaths = new Set();
   /** @type {Map<string, string>} */
@@ -199,31 +243,46 @@ const getMovedAssets = ({ entry, collection, updatedEntry }) => {
     return { removedPaths, addedSHAs };
   }
 
-  const movedFolders = getMovedFolders({
+  const publishedFiles = getCompanionFileEntries(collection.name, updatedEntry);
+
+  const companionMoves = (entry.workflow.companionFiles ?? []).flatMap((version) => {
+    const originalEntry = publishedFiles.find(({ name }) => name === version.name)?.entry;
+    const fileCollection = getCollection(version.collectionName);
+
+    return originalEntry && version.entry && fileCollection
+      ? [{ collection: fileCollection, originalEntry, savingEntry: version.entry }]
+      : [];
+  });
+
+  const publishedSHAs = new Set(
+    allAssets.current.map((asset) => getEntryAssetVersion(asset, updatedEntry)?.sha),
+  );
+
+  const { moves, deletions } = planEntryAssetMoves({
     collection,
     originalEntry: updatedEntry,
     savingEntry: entry,
+    // What the save wrote apart from the moves, which the names were picked around: a file with
+    // content none of the published assets has
+    takenPaths: new Set(
+      uploadedPaths.filter((path) => !publishedSHAs.has(branchFiles.get(path)?.sha)),
+    ),
+    companionMoves,
   });
 
-  // Only the versions of the assets the published entry has, like the save moves
-  const assets = /** @type {Asset[]} */ (
-    allAssets.current.map((asset) => getEntryAssetVersion(asset, updatedEntry)).filter(Boolean)
-  );
+  deletions.forEach(({ path }) => {
+    removedPaths.add(path);
+  });
 
-  movedFolders.forEach((newFolderPath, oldFolderPath) => {
-    assets
-      .filter(({ path }) => path.startsWith(`${oldFolderPath}/`))
-      .forEach(({ path, sha }) => {
-        const newPath = `${newFolderPath}${path.slice(oldFolderPath.length)}`;
-        const metadataFile = getAssetMetadataFile(path);
+  moves.forEach(({ asset: { path, sha }, path: newPath }) => {
+    const metadataFile = getAssetMetadataFile(path);
 
-        removedPaths.add(path);
-        addedSHAs.set(newPath, sha);
+    removedPaths.add(path);
+    addedSHAs.set(newPath, sha);
 
-        if (metadataFile) {
-          addedSHAs.set(getAssetMetadataPath(newPath), metadataFile.sha);
-        }
-      });
+    if (metadataFile) {
+      addedSHAs.set(getAssetMetadataPath(newPath), metadataFile.sha);
+    }
   });
 
   return { removedPaths, addedSHAs };
@@ -307,20 +366,54 @@ const isExpectedAssetChange = (
  * with the entry, exactly as it writes them: see {@link getExpectedRewrites}.
  * @param {PathChange} pathChange Path change.
  * @param {object} context Context.
- * @param {Map<string, string | null>} context.rewrites Expected rewrites.
+ * @param {Map<string, (string | null)[]>} context.rewrites Expected rewrites.
  * @param {Map<string, WorkflowFile>} context.branchFiles Files on the branch, keyed by path.
  * @returns {boolean} Result.
  */
 const isExpectedRewrite = ({ path, change }, { rewrites, branchFiles }) => {
-  if (!rewrites.has(path)) {
+  const texts = rewrites.get(path);
+
+  if (!texts) {
     return false;
   }
 
-  const text = rewrites.get(path);
+  const text = branchFiles.get(path)?.text;
 
   return change === 'removed'
-    ? text === null
-    : typeof text === 'string' && branchFiles.get(path)?.text === text;
+    ? texts.includes(null)
+    : typeof text === 'string' && texts.includes(text);
+};
+
+/**
+ * Get the paths of the companion files of the entry that the pull request can change: those of the
+ * versions it was read with, which the editor shows, and those it may remove, which are where those
+ * files were on the configured branch, or every published one when the entry is deleted. A change
+ * to any other companion file has not been read, so it isn’t accounted for.
+ * @param {object} args Arguments.
+ * @param {UnpublishedEntry} args.entry Unpublished entry being published.
+ * @param {Entry | undefined} args.updatedEntry Published version of the entry.
+ * @param {boolean} args.deletion Whether the entry is being deleted.
+ * @returns {{ filePaths: Set<string>, removableFilePaths: Set<string> }} Paths.
+ */
+const getCompanionFilePaths = ({ entry, updatedEntry, deletion }) => {
+  const { collectionName, companionFiles = [] } = entry.workflow;
+
+  const publishedPaths =
+    deletion && updatedEntry
+      ? getCompanionFileEntries(collectionName, updatedEntry).flatMap(({ entry: file }) =>
+          file ? getEntryPaths(file) : [],
+        )
+      : [];
+
+  return {
+    filePaths: new Set(
+      companionFiles.flatMap(({ entry: file }) => (file ? getEntryPaths(file) : [])),
+    ),
+    removableFilePaths: new Set([
+      ...companionFiles.flatMap(({ previousPaths }) => previousPaths),
+      ...publishedPaths,
+    ]),
+  };
 };
 
 /**
@@ -331,7 +424,8 @@ const isExpectedRewrite = ({ path, change }, { rewrites, branchFiles }) => {
  * entry’s own files, and those of its published version, which a rename removes; the assets the
  * entry uses, which the editor shows, as long as their type suits the field using them (see
  * {@link getPublishableAssetPaths}), except for any file in an `admin` or `cms` folder, where the
- * CMS itself is served from; in a collection storing assets with the entries, those of the
+ * CMS itself is served from; the companion files of the entry (see
+ * {@link getCompanionFilePaths}); in a collection storing assets with the entries, those of the
  * published entry, which are removed when it’s deleted, or moved as they are when it’s moved; the
  * files of the other entries the CMS rewrites along with it, exactly as it writes them (see
  * {@link getExpectedRewrites}); and the entries of other collections created or edited from a
@@ -365,6 +459,12 @@ export const findUnexpectedChanges = async (entry, files) => {
     companions.flatMap(({ entry: companion, edited }) => (edited ? [] : getEntryPaths(companion))),
   );
 
+  const { filePaths, removableFilePaths } = getCompanionFilePaths({
+    entry,
+    updatedEntry,
+    deletion,
+  });
+
   // The files the edited entries have on the configured branch, which the pull request can only
   // change or remove: one it adds is an entry that has appeared there since, which would be
   // overwritten
@@ -376,11 +476,15 @@ export const findUnexpectedChanges = async (entry, files) => {
   // collection, which takes the entries below it and the assets beside it along. Its location is
   // compared rather than its files, as dropping a locale’s file leaves the entry where it is
   const moved = !deletion && !!updatedEntry && updatedEntry.subPath !== entry.subPath;
-  const rewrites = await getExpectedRewrites({ entry, collection, updatedEntry, deletion, moved });
 
-  const { removedPaths: movedAssetPaths, addedSHAs: movedAssetSHAs } = moved
-    ? getMovedAssets({ entry, collection, updatedEntry: /** @type {Entry} */ (updatedEntry) })
-    : { removedPaths: new Set(), addedSHAs: new Map() };
+  const rewrites = await getExpectedRewrites({
+    entry,
+    collection,
+    updatedEntry,
+    deletion,
+    moved,
+    branchFiles,
+  });
 
   const deletedAssetPaths = new Set(
     deletion && updatedEntry
@@ -395,16 +499,20 @@ export const findUnexpectedChanges = async (entry, files) => {
     kind: classifyPath(pathChange.path),
   }));
 
+  const uploadedPaths = pathChanges
+    .filter(({ change, kind }) => change !== 'removed' && kind?.type === 'asset')
+    .map(({ path }) => path);
+
+  // A translation’s folder can move without the entry, e.g. with the `slug_field` option
+  const { removedPaths: movedAssetPaths, addedSHAs: movedAssetSHAs } =
+    !deletion && updatedEntry
+      ? getMovedAssets({ entry, collection, updatedEntry, uploadedPaths, branchFiles })
+      : { removedPaths: new Set(), addedSHAs: new Map() };
+
   // A removal adds nothing, so it has no asset of its own to bring in
   const usedAssetPaths = deletion
     ? new Set()
-    : await getPublishableAssetPaths(
-        entry,
-        companions,
-        pathChanges
-          .filter(({ change, kind }) => change !== 'removed' && kind?.type === 'asset')
-          .map(({ path }) => path),
-      );
+    : await getPublishableAssetPaths(entry, companions, uploadedPaths);
 
   const assetContext = {
     deletedAssetPaths,
@@ -425,7 +533,11 @@ export const findUnexpectedChanges = async (entry, files) => {
       return false;
     }
 
-    if (ownPaths.has(path)) {
+    if (ownPaths.has(path) || filePaths.has(path)) {
+      return true;
+    }
+
+    if (change === 'removed' && removableFilePaths.has(path)) {
       return true;
     }
 

@@ -3,6 +3,7 @@ import { warnDeprecation } from '$lib/services/config/deprecations';
 import { parseAiProviders } from '$lib/services/config/parser/ai-providers';
 import { parseBackendConfig } from '$lib/services/config/parser/backend';
 import { parseCollections } from '$lib/services/config/parser/collections';
+import { checkLivePreview } from '$lib/services/config/parser/collections/preview';
 import { parseEditorOptions } from '$lib/services/config/parser/editor';
 import { parseEditorComponent } from '$lib/services/config/parser/editor-components';
 import { parseFields } from '$lib/services/config/parser/fields';
@@ -44,6 +45,22 @@ const UNSUPPORTED_OPTIONS = [
  * @type {(keyof CmsConfig)[]}
  */
 const URL_OPTIONS = ['site_url'];
+
+/**
+ * Get one of the `preview_path` options of the collections and files, if there is any.
+ * @param {CmsConfig} cmsConfig Raw CMS configuration.
+ * @returns {string | undefined} Preview path.
+ */
+const getAnyPreviewPath = ({ collections, singletons }) => {
+  /** @type {any[]} */
+  const items = [collections, singletons].flatMap((list) =>
+    Array.isArray(list) ? /** @type {any[]} */ (list) : [],
+  );
+
+  const files = items.flatMap((item) => (Array.isArray(item?.files) ? item.files : []));
+
+  return [...items, ...files].map((item) => item?.preview_path).find(Boolean);
+};
 
 /**
  * Parse and validate the CMS configuration. It runs in `checkConfig()`, on a copy the JSON schema
@@ -94,6 +111,13 @@ export const parseCmsConfig = (cmsConfig, collectors, { partial = false } = {}) 
   parseSlugConfig(cmsConfig, collectors);
   parseI18nConfig(cmsConfig, collectors);
   parseCollections(cmsConfig, collectors);
+  // Turned on for the whole site, the option only needs something to have a page
+  checkLivePreview({
+    editor: cmsConfig.editor,
+    previewPath: getAnyPreviewPath(cmsConfig),
+    context: { cmsConfig },
+    collectors,
+  });
   checkFieldConditions(cmsConfig, collectors);
   parseAiProviders(cmsConfig, collectors);
 

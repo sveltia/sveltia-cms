@@ -22,6 +22,8 @@
    * @property {(event: CustomEvent) => void} onChange Custom `Change` event handler.
    * @property {() => void} [onEdit] Called when the Edit button is clicked. There is no such button
    * without it.
+   * @property {Snippet} [overlay] Controls placed over the preview, e.g. a button to play a video,
+   * which can’t be in the option itself. Only the buttons in it take clicks.
    * @property {Snippet} children Slot content.
    */
 
@@ -35,13 +37,14 @@
     multiple,
     onChange,
     onEdit = undefined,
+    overlay = undefined,
     children,
   } = $props();
 
   /**
-   * Keep the Enter and Space keys pressed on the Edit button from the list box, which would take
-   * them as a selection. The list box listens right on its element, so a delegated handler would be
-   * too late.
+   * Keep the Enter and Space keys pressed on a button next to the option from the list box, which
+   * would take them as a selection. The list box listens right on its element, so a delegated
+   * handler would be too late.
    * @type {Attachment<HTMLElement>}
    */
   const keepKeys = (element) => {
@@ -63,7 +66,10 @@
   };
 </script>
 
-<div role="none" class={['wrapper', viewType, { editable: !!onEdit }]}>
+<div
+  role="none"
+  class={['wrapper', viewType, { editable: !!onEdit, overlaid: !!overlay, multiple }]}
+>
   <Option
     label=""
     aria-label={ariaLabel}
@@ -81,6 +87,11 @@
     {/snippet}
     {@render children?.()}
   </Option>
+  {#if overlay}
+    <div role="none" class="overlay" {@attach keepKeys}>
+      {@render overlay()}
+    </div>
+  {/if}
   {#if onEdit}
     <!-- An option can’t have a button in it, so it’s placed next to the option -->
     <div role="none" class="actions" {@attach keepKeys}>
@@ -105,7 +116,7 @@
   .wrapper {
     display: contents;
 
-    &.editable {
+    &:is(.editable, .overlaid) {
       display: block;
       position: relative;
     }
@@ -155,7 +166,8 @@
       }
     }
 
-    .actions {
+    .actions,
+    .overlay {
       position: absolute;
       z-index: 1;
       pointer-events: none;
@@ -165,7 +177,18 @@
       }
     }
 
+    .overlay {
+      /* Cover the square preview, which comes after the padding of the option */
+      inset-block-start: 4px;
+      inset-inline-start: 4px;
+      aspect-ratio: 1 / 1;
+    }
+
     &.grid {
+      .overlay {
+        inset-inline-end: 4px;
+      }
+
       .actions {
         /* Cover the square preview */
         inset-block-start: 4px;
@@ -188,6 +211,15 @@
     }
 
     &.list {
+      .overlay {
+        width: 64px;
+      }
+
+      /* The checkbox with its margin and the gap come first */
+      &.multiple .overlay {
+        inset-inline-start: 56px;
+      }
+
       .actions {
         inset-block: 0;
         inset-inline-end: 8px;

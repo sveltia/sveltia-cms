@@ -10,6 +10,7 @@
 
   import ErrorMessage from '$lib/components/additions/common/error-message.svelte';
   import AttachedFiles from '$lib/components/workflow/attached-files.svelte';
+  import ReviewWarning from '$lib/components/workflow/review-warning.svelte';
   import {
     formatPublishTime,
     parsePublishTime,
@@ -130,6 +131,7 @@
           : 'additions.schedules.dialog_description',
       )}
     </p>
+    <ReviewWarning pullRequest={entry.workflow.pullRequest} />
     <AttachedFiles {entry} />
     <label>
       <span>{_('additions.schedules.publish_at')}</span>

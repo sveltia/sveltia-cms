@@ -3,12 +3,15 @@ import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
 import { globalAssetFolder } from '$lib/services/assets/folders';
+import { fetchYouTubeVideoInfo } from '$lib/services/integrations/media-libraries/youtube';
 import { getSourceFile } from '$lib/services/utils/media/image/source-file';
 import { createMockAsset, createMockImageFile, initTestConfig, setAssets } from '$lib/test/config';
 import { expectFileNameSelected } from '$lib/test/dialog';
 import { createMockDraft, renderWithDraft } from '$lib/test/draft';
 
 import FileEditorItem from './file-editor-item.svelte';
+
+vi.mock('$lib/services/integrations/media-libraries/youtube', { spy: true });
 
 /**
  * Render the item within a draft.
@@ -625,5 +628,35 @@ describe('FileEditorItem with asset metadata', () => {
       .element(page.getByRole('textbox'))
       .toHaveTextContent('https://cdn.example.com/a.docx');
     expect(page.getByRole('button', { name: /^Preview/ }).elements()).toHaveLength(0);
+  });
+});
+
+describe('FileEditorItem with a YouTube video', () => {
+  const link = 'https://youtu.be/dQw4w9WgXcQ';
+  const fieldConfig = { name: 'image', widget: 'video' };
+
+  test('shows the thumbnail and title, and the value if the title is unknown', async () => {
+    vi.mocked(fetchYouTubeVideoInfo).mockResolvedValue({
+      title: 'A title',
+      authorName: '',
+      thumbnailURL: '',
+    });
+
+    const { container, props } = await renderItem(link, { fieldConfig });
+
+    await expect.element(page.getByRole('textbox')).toHaveTextContent('A title');
+    await expect
+      .poll(() => container.querySelector('img')?.getAttribute('src'))
+      .toBe('https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg');
+
+    vi.mocked(fetchYouTubeVideoInfo).mockRejectedValue(new Error('Offline'));
+    props.value = 'https://youtu.be/9bZkp7q19f0';
+    await expect
+      .element(page.getByRole('textbox'))
+      .toHaveTextContent('https://youtu.be/9bZkp7q19f0');
+
+    vi.mocked(fetchYouTubeVideoInfo).mockResolvedValue(undefined);
+    props.value = link;
+    await expect.element(page.getByRole('textbox')).toHaveTextContent(link);
   });
 });

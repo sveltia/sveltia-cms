@@ -9,6 +9,7 @@
   import { ConfirmationDialog } from '@sveltia/ui';
 
   import ActiveFilesWarning from '$lib/components/assets/shared/active-files-warning.svelte';
+  import ReviewWarning from '$lib/components/workflow/review-warning.svelte';
   import { getAssetRequestDialogStrings } from '$lib/services/workflow/asset-dialogs';
 
   /**
@@ -44,6 +45,7 @@
   onOk={onPublish}
 >
   {publishStrings.message}
+  <ReviewWarning pullRequest={request} />
   <ActiveFilesWarning files={request?.files} />
 </ConfirmationDialog>
 

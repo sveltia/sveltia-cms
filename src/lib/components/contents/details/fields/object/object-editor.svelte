@@ -399,6 +399,11 @@
     &:has(:global(.summary)) {
       border-bottom-width: 2px;
     }
+
+    /* The rounded corners need a border on all sides to go around the header */
+    &:has(> :global(.header)) {
+      border-width: 2px;
+    }
   }
 
   .removed-item {

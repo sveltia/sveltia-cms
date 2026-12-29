@@ -23,6 +23,7 @@ const UNSUPPORTED_OPTIONS = [
   'meta',
   'index_file',
   'reorder',
+  'companion_files',
 ];
 
 /**

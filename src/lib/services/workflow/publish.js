@@ -214,18 +214,26 @@ const mergePullRequest = async (workflow, entry, pullRequest) => {
 /**
  * Get the entries a removal rewrote: those referencing the deleted one and the rest of the
  * selection it was deleted with. This has to be called while the deleted entry is still in the
- * store, as it’s what the references are matched against.
+ * store, as it’s what the references are matched against. The merge commit is what
+ * changed them, so they’re dated now, which also tells that a copy of their files cached earlier
+ * is outdated.
  * @param {UnpublishedEntry} entry Unpublished entry being removed.
  * @param {ReturnType<typeof getEventHookArgs>} hookArgs Collection of the entry, if it’s still
  * configured.
  * @returns {Map<string, Entry>} Entries keyed by ID.
  */
-const getCascadedEntries = (entry, hookArgs) =>
-  new Map(
+const getCascadedEntries = (entry, hookArgs) => {
+  const commitDate = new Date();
+
+  return new Map(
     hookArgs
-      ? getDeletionTargets(entry, hookArgs).map(({ entry: target }) => [target.id, target])
+      ? getDeletionTargets(entry, hookArgs).map(({ entry: target }) => [
+          target.id,
+          { ...target, commitDate },
+        ])
       : [],
   );
+};
 
 /**
  * Get the paths of the files a pull request removes or moves elsewhere.

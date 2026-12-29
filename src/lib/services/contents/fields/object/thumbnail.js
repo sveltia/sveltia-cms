@@ -10,6 +10,7 @@ import { getField } from '$lib/services/contents/entry/fields';
 import { MEDIA_FIELD_TYPES } from '$lib/services/contents/fields';
 import { getTypedKeyPath } from '$lib/services/contents/fields/object/helpers';
 import { isMultiple } from '$lib/services/integrations/media-libraries/multiple';
+import { getSourceThumbnailURL } from '$lib/services/utils/media/video/youtube';
 
 /**
  * @import {
@@ -126,6 +127,11 @@ export const getObjectThumbnail = ({
   }
 
   const { asset, url } = source;
+  const youtubeThumbnailURL = getSourceThumbnailURL(source);
+
+  if (youtubeThumbnailURL) {
+    return { url: youtubeThumbnailURL };
+  }
 
   // A File field can hold anything, but only some files have a thumbnail generated
   if (asset) {

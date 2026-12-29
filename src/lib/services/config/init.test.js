@@ -1008,3 +1008,31 @@ describe('config/init', () => {
     });
   });
 });
+
+describe('applyRawConfig() called twice at once', () => {
+  it('applies one configuration at a time, so each keeps its own messages', async () => {
+    const { validateConfigSchema } = await import('$lib/services/config/schema');
+    const { collectors } = await import('$lib/services/config');
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const backend = { name: 'github', repo: 'owner/repo' };
+
+    vi.mocked(validateConfigSchema).mockImplementation((args) => {
+      const { config, collectors: found } = /** @type {any} */ (args);
+
+      if (config.app_title === 'First') {
+        found.errors.add('First is wrong');
+      }
+
+      return 'checked';
+    });
+
+    const first = applyRawConfig({ backend, app_title: 'First' }, { partial: true });
+    const failure = first.catch(() => [...collectors.errors]);
+    const second = applyRawConfig({ backend, app_title: 'Second' }, { partial: true });
+
+    expect(await failure).toEqual(['First is wrong']);
+    await expect(second).resolves.toBeUndefined();
+    consoleError.mockRestore();
+    vi.mocked(validateConfigSchema).mockReset();
+  });
+});

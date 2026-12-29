@@ -4,9 +4,9 @@ import { forEachFieldHolder } from '$lib/services/config/field-holders';
 import { replaceFields } from '$lib/services/config/field-lists';
 import { getSubFields } from '$lib/services/config/parser/utils/fields';
 import {
+  getMediaPropertyNames,
   IMAGE_TEXT_PROPERTY_NAMES,
   isExpandedImageField,
-  isImagePropertyName,
   RICH_TEXT_IMAGE_PROPERTY_NAMES,
 } from '$lib/services/contents/fields/image/properties';
 import {
@@ -17,21 +17,25 @@ import {
 import { isMultiple } from '$lib/services/integrations/media-libraries/multiple';
 
 /**
- * @import { ExpandedImageField, ImagePropertyField } from '$lib/types/private';
+ * @import {
+ * ExpandedImageField,
+ * ImagePropertyField,
+ * MediaPropertyName,
+ * } from '$lib/types/private';
  * @import {
  * CmsConfig,
  * EditorComponentDefinition,
  * Field,
- * ImagePropertyName,
  * ImagePropertyOptions,
  * MarkdownField,
  * RichTextField,
  * RichTextImagePropertyName,
+ * VideoPropertyOptions,
  * } from '$lib/types/public';
  */
 
 /**
- * Options of an Image field that apply to the image file, which go to the subfield holding the
+ * Options of an Image or Video field that apply to the file, which go to the subfield holding the
  * source. The others, such as `label`, `hint` and `required`, stay with the expanded field.
  */
 const SRC_OPTIONS = [
@@ -48,7 +52,7 @@ const SRC_OPTIONS = [
 
 /**
  * Options of each property’s subfield that make up its input.
- * @type {Record<RichTextImagePropertyName, Record<string, any>>}
+ * @type {Record<MediaPropertyName | RichTextImagePropertyName, Record<string, any>>}
  */
 const PROPERTY_OPTIONS = {
   src: { widget: 'image' },
@@ -60,6 +64,7 @@ const PROPERTY_OPTIONS = {
   // The preview shows the image itself, so the numbers below would only be noise there
   width: { widget: 'number', value_type: 'int', min: 1, preview: false },
   height: { widget: 'number', value_type: 'int', min: 1, preview: false },
+  duration: { widget: 'number', value_type: 'int', min: 0, preview: false },
   focus: {
     widget: 'object',
     preview: false,
@@ -105,19 +110,20 @@ export const getItemPropertyName = (item) => {
 /**
  * Get the property an item of the `fields` option refers to.
  * @param {unknown} item Item: a property name, or an object with a `property` or a `name`.
- * @returns {ImagePropertyName | undefined} Property name, or `undefined` if there’s no such
+ * @param {string} [fieldType] Field type: `image` or `video`.
+ * @returns {MediaPropertyName | undefined} Property name, or `undefined` if there’s no such
  * property, which the parser reports.
  */
-export const getItemProperty = (item) => {
-  const name = getItemPropertyName(item);
+export const getItemProperty = (item, fieldType = 'image') => {
+  const name = /** @type {MediaPropertyName} */ (getItemPropertyName(item));
 
-  return isImagePropertyName(name) ? name : undefined;
+  return getMediaPropertyNames(fieldType).includes(name) ? name : undefined;
 };
 
 /**
  * Get the `i18n` option of a property. Text can be translated whenever the field has i18n enabled,
  * even if the image is the same in every locale, while anything else goes with the image.
- * @param {ImagePropertyName} property Property name.
+ * @param {MediaPropertyName} property Property name.
  * @param {Field['i18n']} i18n `i18n` option of the Image field.
  * @returns {Field['i18n']} Option for the property’s subfield.
  */
@@ -135,28 +141,34 @@ const getPropertyI18n = (property, i18n) => {
 /**
  * Property selected with the `fields` option.
  * @typedef {object} SelectedImageProperty
- * @property {ImagePropertyName} property Property name.
- * @property {Omit<ImagePropertyOptions, 'property'>} options Options, with at least the name of the
- * subfield.
+ * @property {MediaPropertyName} property Property name.
+ * @property {Omit<ImagePropertyOptions | VideoPropertyOptions, 'property'>} options Options, with
+ * at least the name of the subfield.
  */
 
 /**
  * Get the properties selected with the `fields` option, leaving out any invalid or repeated one,
  * which the parser reports. Nothing works without the source, so it’s added if it’s missing.
  * @param {unknown[]} items Option value.
+ * @param {string} [fieldType] Field type: `image` or `video`.
  * @returns {SelectedImageProperty[]} Properties.
  */
-export const selectImageProperties = (items) => {
-  /** @type {Map<ImagePropertyName, SelectedImageProperty>} */
+export const selectImageProperties = (items, fieldType) => {
+  /** @type {Map<MediaPropertyName, SelectedImageProperty>} */
   const selected = new Map();
 
   items.forEach((item) => {
-    const property = getItemProperty(item);
+    const property = getItemProperty(item, fieldType);
 
     if (property && !selected.has(property)) {
       const { property: _property, ...options } = /** @type {ImagePropertyOptions} */ (
         isObject(item) ? item : { name: item }
       );
+
+      // An AI model can only look at an image
+      if (fieldType === 'video') {
+        delete (/** @type {ImagePropertyOptions} */ (options).use_ai);
+      }
 
       selected.set(property, { property, options });
     }
@@ -251,7 +263,7 @@ export const createRichTextImageFields = (items, getLabel) => {
   const fields = [...selected].map(([property, { name: _n, property: _p, ...options }]) => ({
     ...createPropertyField(
       {
-        property: /** @type {ImagePropertyName} */ (property),
+        property: /** @type {MediaPropertyName} */ (property),
         options: {
           name: property,
           ...options,
@@ -302,11 +314,11 @@ const omitUndefined = (options) =>
   Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined));
 
 /**
- * Expand an Image field with the `fields` option into an Object field with a subfield for each
- * property, or a List field of such objects if it takes multiple images. The source is then an
- * ordinary Image field, so everything handling media files finds it as usual. The expanded fields
- * are told apart by their internal `_image…` options.
- * @param {Record<string, any>} field Image field configuration.
+ * Expand an Image or Video field with the `fields` option into an Object field with a subfield for
+ * each property, or a List field of such objects if it takes multiple files. The source is then an
+ * ordinary Image or Video field, so everything handling media files finds it as usual. The expanded
+ * fields are told apart by their internal `_image…` options, which a Video field has as well.
+ * @param {Record<string, any>} field Image or Video field configuration.
  * @param {object} [options] Options.
  * @param {CmsConfig} [options.cmsConfig] Configuration being prepared, whose media library options
  * can allow multiple images.
@@ -314,7 +326,7 @@ const omitUndefined = (options) =>
  */
 export const expandImageField = (field, { cmsConfig } = {}) => {
   const {
-    widget: _widget,
+    widget: fieldType,
     fields: items,
     multiple: _multiple,
     default: defaultValue,
@@ -326,7 +338,7 @@ export const expandImageField = (field, { cmsConfig } = {}) => {
 
   const { i18n, required = true } = rest;
   const multiple = isMultiple(/** @type {any} */ (field), cmsConfig);
-  const properties = selectImageProperties(items);
+  const properties = selectImageProperties(items, fieldType);
 
   const { name: srcName } = /** @type {SelectedImageProperty} */ (
     properties.find(({ property }) => property === 'src')
@@ -344,7 +356,7 @@ export const expandImageField = (field, { cmsConfig } = {}) => {
 
   const context = {
     srcName,
-    srcOptions: pickOptions(true),
+    srcOptions: { ...pickOptions(true), widget: fieldType },
     // An item of a list can’t go without an image
     srcRequired: multiple || required,
     i18n,
@@ -414,7 +426,8 @@ export const resolveImageKeyPath = (fields, keyPath, itemSegment) => {
 };
 
 /**
- * Expand the Image fields with the `fields` option in the given list, at any depth, in place. The
+ * Expand the Image and Video fields with the `fields` option in the given list, at any depth, in
+ * place. The
  * `thumbnail` options naming one of them are updated accordingly.
  * @param {any} fields Field list. Ignored if it’s not an array.
  * @param {object} [options] Options. See {@link expandImageField}.
@@ -425,7 +438,7 @@ export const expandImageFieldList = (fields, options) => {
     fields,
     (field) =>
       // Anything but a list is reported against the JSON schema
-      field.widget === 'image' && Array.isArray(field.fields)
+      (field.widget === 'image' || field.widget === 'video') && Array.isArray(field.fields)
         ? expandImageField(field, options)
         : field,
     (field) => {

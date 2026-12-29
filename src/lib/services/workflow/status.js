@@ -2,6 +2,9 @@ import { getAdditions } from '$lib/services/app/additions';
 import { PUBLISH_REFUSED } from '$lib/services/backends/git/shared/publish-refusal';
 import { isEntryAlreadyPublished, openAuthoring } from '$lib/services/workflow/open-authoring';
 import { isPullRequestAuthor } from '$lib/services/workflow/pull-request-author';
+import { loadReviewActivity } from '$lib/services/workflow/reviews/load';
+import { isBotSession } from '$lib/services/workflow/reviews/session';
+import { reviewNotice } from '$lib/services/workflow/reviews/state';
 import { isTakenBack } from '$lib/services/workflow/schedule';
 import { getWorkflowService } from '$lib/services/workflow/service';
 import {
@@ -19,6 +22,51 @@ import { verifyReviewedEntry } from '$lib/services/workflow/verify-entry';
  */
 
 /**
+ * Check whether the signed-in user’s approval of the given pull request is recorded on the Git
+ * service. See {@link reviewPullRequest}.
+ * @param {WorkflowPullRequest} pullRequest Pull request.
+ * @returns {boolean} Result.
+ */
+const isApprovalRecorded = (pullRequest) =>
+  pullRequest.number !== undefined &&
+  !openAuthoring.current &&
+  !pullRequest.fork &&
+  !isPullRequestAuthor(pullRequest);
+
+/**
+ * Verify the given pull request before it’s moved to the ready stage, if the move approves it, so
+ * one that is refused isn’t left there without an approval. When the check can’t be made, e.g. the
+ * Git service couldn’t be reached, the move goes ahead, and it’s the approval that fails.
+ * @param {WorkflowPullRequest} pullRequest Pull request.
+ * @param {() => Promise<void>} verify Function that checks the pull request can be approved.
+ * @returns {Promise<() => Promise<void>>} Function giving the result of the check, to be passed to
+ * {@link reviewPullRequest} once the pull request has been moved.
+ * @throws {Error} A `PUBLISH_REFUSED` error when the verification refuses the pull request.
+ */
+export const verifyBeforeApproval = async (pullRequest, verify) => {
+  /** @type {any} */
+  let error;
+
+  if (isApprovalRecorded(pullRequest)) {
+    try {
+      await verify();
+    } catch (/** @type {any} */ ex) {
+      if (ex?.message === PUBLISH_REFUSED) {
+        throw ex;
+      }
+
+      error = ex;
+    }
+  }
+
+  return async () => {
+    if (error) {
+      throw error;
+    }
+  };
+};
+
+/**
  * Approve the given pull request on behalf of the signed-in user, or withdraw their approval.
  * Moving an entry to the ready stage is the CMS’s way of approving it, so the approval is recorded
  * on the Git service too, where a branch protection rule may require one before the pull request
@@ -30,37 +78,58 @@ import { verifyReviewedEntry } from '$lib/services/workflow/verify-entry';
  *
  * Likewise, anyone who can push to the branch can add changes the CMS doesn’t show, so the pull
  * request is verified before it’s approved, the way it is before it’s published. The review is a
- * bonus on top of the status change, which has already been made, so a failure is only logged: the
- * user may not be allowed to review, or to dismiss a review on GitHub. A refused verification is
- * thrown instead, for the user to be told why the pull request isn’t approved.
+ * bonus on top of the status change, which has already been made, so a failure doesn’t undo it: the
+ * user may not be allowed to review, or to dismiss a review on GitHub. A failed approval is shown
+ * as a warning, apart from through the bot account of Sveltia CMS Additions, which the Git service
+ * doesn’t let approve its own pull request; a failed withdrawal is only logged. A refused
+ * verification is thrown instead, for the user to be told why the pull request isn’t approved.
+ *
+ * The text of a review, if any, is never lost: if the pull request isn’t approved, it’s submitted
+ * as a comment.
  * @param {WorkflowPullRequest} pullRequest Pull request, whose head commit is the one approved.
  * @param {boolean} approved Whether to approve the pull request rather than withdraw the approval.
  * @param {() => Promise<void>} [verify] Function that checks the pull request can be approved at
  * its head commit, required to approve it. Not called when no approval is attempted.
+ * @param {string} [body] Text of the review, when approving.
  * @returns {Promise<void>}
- * @throws {Error} A `PUBLISH_REFUSED` error when the verification refuses the pull request.
+ * @throws {Error} A `PUBLISH_REFUSED` error when the verification refuses the pull request, or an
+ * error when neither the approval nor its text could be submitted.
  */
-export const reviewPullRequest = async (pullRequest, approved, verify) => {
+export const reviewPullRequest = async (pullRequest, approved, verify, body) => {
   const { number } = pullRequest;
 
-  if (
-    openAuthoring.current ||
-    pullRequest.fork ||
-    number === undefined ||
-    isPullRequestAuthor(pullRequest)
-  ) {
+  if (number === undefined) {
     return;
   }
 
   const workflow = getWorkflowService();
 
+  /**
+   * Submit the text of an approval that isn’t made as a comment.
+   * @returns {Promise<void>}
+   */
+  const keepText = async () => {
+    if (body) {
+      await workflow.submitReview(pullRequest, { verdict: 'commented', body });
+    }
+  };
+
+  if (!isApprovalRecorded(pullRequest)) {
+    await keepText();
+
+    return;
+  }
+
   try {
     if (approved) {
       await /** @type {() => Promise<void>} */ (verify)();
-      await workflow.approve(pullRequest);
+      await (body ? workflow.approve(pullRequest, body) : workflow.approve(pullRequest));
     } else {
       await workflow.withdrawApproval(pullRequest);
     }
+
+    // Shown on the card and in the editor. Not awaited, as the status change doesn’t depend on it
+    loadReviewActivity(pullRequest, { force: true });
   } catch (/** @type {any} */ ex) {
     if (ex?.message === PUBLISH_REFUSED) {
       throw ex;
@@ -71,7 +140,40 @@ export const reviewPullRequest = async (pullRequest, approved, verify) => {
       `Failed to ${approved ? 'approve' : 'withdraw the approval of'} the pull request.`,
       ex,
     );
+
+    if (approved) {
+      if (!isBotSession()) {
+        reviewNotice.current = { key: 'workflow.review.approval_failed' };
+      }
+
+      await keepText();
+    }
   }
+};
+
+/**
+ * Approve the pull request of an entry without moving it, once it has been verified to hold what
+ * the user has reviewed: a second approval of an entry already in the ready stage, or one of a
+ * collection without that stage.
+ * @param {UnpublishedEntry} entry Unpublished entry.
+ * @param {object} args Arguments.
+ * @param {string | undefined} args.reviewedHeadSHA Head commit the user has reviewed.
+ * @param {string} [args.reviewBody] Text of the review.
+ * @returns {Promise<void>}
+ * @throws {Error} See {@link reviewPullRequest}.
+ */
+export const approveEntry = async (entry, { reviewedHeadSHA, reviewBody }) => {
+  const workflow = getWorkflowService();
+  const { pullRequest } = entry.workflow;
+
+  await reviewPullRequest(
+    pullRequest,
+    true,
+    async () => {
+      await verifyReviewedEntry(workflow, entry, reviewedHeadSHA);
+    },
+    reviewBody,
+  );
 };
 
 /**
@@ -112,9 +214,11 @@ const cancelScheduleOfMovedEntry = async (entry, pullRequest) => {
  * @param {string} [options.reviewedHeadSHA] Head commit the user has reviewed, if it may be older
  * than that of the given entry, which is the one taken when the option is left out. An option given
  * as `undefined` means the user hasn’t seen any version of the pull request, so it isn’t approved.
+ * @param {string} [options.reviewBody] Text of a review approving the entry. Submitted with the
+ * approval, or as a comment when there is no approval.
  * @returns {Promise<UnpublishedEntry>} Updated entry.
- * @throws {Error} When the status can’t be changed, or, with a `PUBLISH_REFUSED` message, when the
- * entry has moved to the ready stage but its pull request isn’t approved.
+ * @throws {Error} When the status can’t be changed, including, with a `PUBLISH_REFUSED` message,
+ * when the pull request can’t be approved as the user has reviewed it.
  */
 export const updateWorkflowStatus = async (entry, status, options = {}) => {
   const workflow = getWorkflowService();
@@ -125,6 +229,9 @@ export const updateWorkflowStatus = async (entry, status, options = {}) => {
     'reviewedHeadSHA' in options ? options.reviewedHeadSHA : pullRequest.headSHA;
 
   const editable = ['draft', 'pending_review'];
+  const approving = status === 'pending_publish' && editable.includes(prevStatus);
+  /** @type {(() => Promise<void>) | undefined} */
+  let verified;
 
   // Update the store before the request so the UI reflects the new status right away, rather than
   // after the round trip to the backend. The change is rolled back if the request fails.
@@ -137,6 +244,12 @@ export const updateWorkflowStatus = async (entry, status, options = {}) => {
   let newPullRequest;
 
   try {
+    if (approving) {
+      verified = await verifyBeforeApproval(pullRequest, async () => {
+        await verifyReviewedEntry(workflow, entry, reviewedHeadSHA);
+      });
+    }
+
     newPullRequest = await workflow.updateStatus(pullRequest, status);
   } catch (/** @type {any} */ ex) {
     // A maintainer has merged the entry’s pull request since the board was loaded, and the branch
@@ -164,15 +277,22 @@ export const updateWorkflowStatus = async (entry, status, options = {}) => {
   }
 
   // The approval is awaited, so a publish right after doesn’t race it to the merge
-  if (status === 'pending_publish' && editable.includes(prevStatus)) {
+  if (approving) {
     // Pinned to the commit verified, not whatever the backend reports now
     const { headSHA } = entry.workflow.pullRequest;
 
-    await reviewPullRequest({ ...newPullRequest, headSHA }, true, async () => {
-      await verifyReviewedEntry(workflow, entry, reviewedHeadSHA);
-    });
-  } else if (prevStatus === 'pending_publish' && editable.includes(status)) {
-    await reviewPullRequest(newPullRequest, false);
+    await reviewPullRequest({ ...newPullRequest, headSHA }, true, verified, options.reviewBody);
+  } else {
+    if (prevStatus === 'pending_publish' && editable.includes(status)) {
+      await reviewPullRequest(newPullRequest, false);
+    }
+
+    if (options.reviewBody) {
+      await workflow.submitReview(newPullRequest, {
+        verdict: 'commented',
+        body: options.reviewBody,
+      });
+    }
   }
 
   return updatedEntry;

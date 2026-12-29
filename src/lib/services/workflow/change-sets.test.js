@@ -32,8 +32,6 @@ import {
   createChangeSetId,
   discardChangeSet,
   getChangeSetContents,
-  getChangeSetStage,
-  getChangeSetStages,
   isChangeSetReviewedExternally,
   moveChangeSet,
   publishChangeSet,
@@ -44,8 +42,7 @@ import {
 import { reloadUnpublishedEntries } from '$lib/services/workflow/load';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 import { getWorkflowService } from '$lib/services/workflow/service';
-import { getWorkflowStages } from '$lib/services/workflow/stages';
-import { reviewPullRequest } from '$lib/services/workflow/status';
+import { reviewPullRequest, verifyBeforeApproval } from '$lib/services/workflow/status';
 
 const BRANCH = 'cms/=changes/spring-3f2a9c';
 
@@ -119,7 +116,10 @@ vi.mock('$lib/services/workflow/load', () => ({ reloadUnpublishedEntries: vi.fn(
 vi.mock('$lib/services/workflow/service', () => ({
   getWorkflowService: vi.fn(() => workflow),
 }));
-vi.mock('$lib/services/workflow/status', () => ({ reviewPullRequest: vi.fn() }));
+vi.mock('$lib/services/workflow/status', () => ({
+  reviewPullRequest: vi.fn(),
+  verifyBeforeApproval: vi.fn(),
+}));
 vi.mock('$lib/services/workflow/stages', async (importOriginal) => ({
   getCollectionPublishModeOptions: /** @type {any} */ (await importOriginal())
     .getCollectionPublishModeOptions,
@@ -166,6 +166,7 @@ const createState = (props) => ({
 const assign = vi.fn();
 
 beforeEach(() => {
+  vi.mocked(verifyBeforeApproval).mockResolvedValue(async () => undefined);
   vi.stubGlobal('location', { href: 'https://example.com/admin/', search: '', assign });
   changeSet.current = { id: 'spring-3f2a9c', branch: BRANCH };
   changeSetRequests.current = [];
@@ -278,11 +279,6 @@ describe('recoverChangeSetRequest()', () => {
 });
 
 describe('stages', () => {
-  test('follows the site-level stages', () => {
-    expect(getChangeSetStages()).toHaveLength(3);
-    expect(getChangeSetStage(createRequest({ status: 'draft' }))).toBe('draft');
-  });
-
   test('publishes from the last stage, or with direct publishing', () => {
     expect(canPublishChangeSet(createRequest())).toBe(true);
     expect(canPublishChangeSet(createRequest({ status: 'draft' }))).toBe(false);
@@ -445,7 +441,12 @@ describe('moveChangeSet()', () => {
     expect(changeSetRequests.current[0].status).toBe('pending_publish');
     expect(changeSetRequests.current[0].files).toEqual(request.files);
     expect(changeSetRequests.current[1]).toBe(other);
-    expect(reviewPullRequest).toHaveBeenCalledWith(expect.anything(), true, expect.any(Function));
+    expect(reviewPullRequest).toHaveBeenCalledWith(
+      expect.anything(),
+      true,
+      expect.any(Function),
+      undefined,
+    );
   });
 
   test('withdraws the approval of a set taken back', async () => {
@@ -469,9 +470,10 @@ describe('moveChangeSet() approval', () => {
   const approve = vi.fn();
 
   beforeEach(async () => {
-    const { reviewPullRequest: actual } = await vi.importActual('$lib/services/workflow/status');
+    const actual = /** @type {any} */ (await vi.importActual('$lib/services/workflow/status'));
 
-    vi.mocked(reviewPullRequest).mockImplementation(/** @type {any} */ (actual));
+    vi.mocked(reviewPullRequest).mockImplementation(actual.reviewPullRequest);
+    vi.mocked(verifyBeforeApproval).mockImplementation(actual.verifyBeforeApproval);
     Object.assign(workflow, { approve });
     workflow.updateStatus.mockResolvedValue({ headSHA: 'zzz' });
     workflow.fetchMergeState.mockResolvedValue(createState());
@@ -487,6 +489,12 @@ describe('moveChangeSet() approval', () => {
     await moveChangeSet(request, 'pending_publish');
 
     expect(approve).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ headSHA: 'aaa' }));
+  });
+
+  test('approves with the text of the review', async () => {
+    await moveChangeSet(request, 'pending_publish', { reviewBody: 'Good' });
+
+    expect(approve).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'Good');
   });
 
   test('doesn’t approve a set changing a file the CMS doesn’t show', async () => {
@@ -505,8 +513,9 @@ describe('moveChangeSet() approval', () => {
       cause: { reason: 'other_changes' },
     });
     expect(approve).not.toHaveBeenCalled();
-    // The move stands
-    expect(changeSetRequests.current[0].status).toBe('pending_publish');
+    // The set stays where it was
+    expect(workflow.updateStatus).not.toHaveBeenCalled();
+    expect(changeSetRequests.current[0].status).toBe('pending_review');
   });
 
   test('doesn’t approve a set whose branch has moved on', async () => {
@@ -706,7 +715,12 @@ describe('publishChangeSet()', () => {
     await publishChangeSet(request);
 
     expect(workflow.updateStatus).toHaveBeenCalledWith(request, 'pending_publish');
-    expect(reviewPullRequest).toHaveBeenCalledWith(expect.anything(), true, expect.any(Function));
+    expect(reviewPullRequest).toHaveBeenCalledWith(
+      expect.anything(),
+      true,
+      expect.any(Function),
+      undefined,
+    );
     expect(workflow.publish).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'pending_publish', files: request.files }),
     );
@@ -917,8 +931,8 @@ describe('getChangeSetContents()', () => {
 
     expect(getChangeSetContents(files, entries)).toEqual({
       entries: [
-        { key: 'a', label: 'a', path: '/posts/a' },
-        { key: 'file', label: 'file', path: '/posts/about' },
+        { key: 'a', label: 'a', path: '/posts/a', filePaths: ['a.md'] },
+        { key: 'file', label: 'file', path: '/posts/about', filePaths: ['file.md'] },
       ],
       others: [{ path: 'gone.md' }, { path: 'orphan.md' }, { path: 'image.png' }],
     });
@@ -983,26 +997,6 @@ describe('changes not seen yet', () => {
 });
 
 describe('collections of a change set', () => {
-  test('adds the stages of a collection under review', () => {
-    vi.mocked(getWorkflowStages).mockReturnValue(['draft']);
-    vi.mocked(getEntryFoldersByPath).mockReturnValue(
-      /** @type {any} */ ([{ collectionName: 'posts' }]),
-    );
-    vi.mocked(getCollection).mockReturnValue(
-      /** @type {any} */ ({ publish_mode: 'editorial_workflow' }),
-    );
-
-    expect(getChangeSetStages(createRequest())).toEqual([
-      'draft',
-      'pending_review',
-      'pending_publish',
-    ]);
-
-    vi.mocked(getWorkflowStages).mockReturnValue(['draft', 'pending_review', 'pending_publish']);
-    vi.mocked(getCollection).mockReset();
-    vi.mocked(getEntryFoldersByPath).mockReset();
-  });
-
   test('tells collections sharing a folder apart by their filters', () => {
     vi.mocked(getEntryFoldersByPath).mockReturnValue(
       /** @type {any} */ ([{ collectionName: 'news' }, { collectionName: 'legal' }]),
@@ -1075,10 +1069,6 @@ describe('with an Open Authoring contributor', () => {
 
     expect(workflow.fetchBranchHead).not.toHaveBeenCalled();
     expect(workflow.openRequest).not.toHaveBeenCalled();
-  });
-
-  test('only has the stages open to a contributor', () => {
-    expect(getChangeSetStages(createRequest())).toEqual(['draft', 'pending_review']);
   });
 
   test('can’t publish, but can discard their own set', () => {

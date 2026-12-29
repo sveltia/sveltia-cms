@@ -1,3 +1,5 @@
+import { unique } from '@sveltia/utils/array';
+
 import { getFieldHolder } from '$lib/services/contents/collection/entries/field-holder';
 import { getTopLevelKey } from '$lib/services/contents/entry/key-paths';
 import {
@@ -166,12 +168,13 @@ const getInvalidKeyPaths = (draft, locale) => {
  * @param {InternalLocaleCode} [locale] Locale. All of them if omitted.
  * @returns {string[]} Group names, each listed once.
  */
-export const getInvalidFieldGroupNames = (draft, locale) =>
-  /** @type {string[]} */ (
-    getInvalidKeyPaths(draft, locale)
-      .map((keyPath) => getFieldGroupOf(draft, keyPath)?.name)
-      .filter((name, index, names) => name !== undefined && names.indexOf(name) === index)
+export const getInvalidFieldGroupNames = (draft, locale) => {
+  const names = getInvalidKeyPaths(draft, locale).map(
+    (keyPath) => getFieldGroupOf(draft, keyPath)?.name,
   );
+
+  return unique(names.filter((name) => name !== undefined));
+};
 
 /**
  * Select the first field group with an invalid field, in any locale, unless the selected group has

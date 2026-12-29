@@ -196,6 +196,15 @@ describe('getInvalidFieldGroupNames()', () => {
     expect(getInvalidFieldGroupNames(draft)).toEqual(['content', 'meta']);
     expect(getInvalidFieldGroupNames(undefined)).toEqual([]);
   });
+
+  test('lists nothing for a draft without groups', () => {
+    const draft = createDraft({
+      collection: { name: 'pages' },
+      validities: { en: { title: { valid: false } } },
+    });
+
+    expect(getInvalidFieldGroupNames(draft)).toEqual([]);
+  });
 });
 
 describe('revealInvalidFieldGroup()', () => {

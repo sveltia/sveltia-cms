@@ -4,6 +4,7 @@ import equal from 'fast-deep-equal';
 import { createDisplayBlobURL } from '$lib/services/assets/info';
 import { suspendAutoDuplication } from '$lib/services/contents/draft';
 import { getSavableAssetMetadata } from '$lib/services/contents/draft/asset-metadata';
+import { setOriginalEntry } from '$lib/services/contents/draft/original-entry';
 import { replaceLocaleValues } from '$lib/services/contents/draft/update/replace';
 import { getSnapshot } from '$lib/services/utils/state.svelte';
 
@@ -68,7 +69,7 @@ const restoreBaseEntry = ({ baseEntry, draft }) => {
     return;
   }
 
-  draft.originalEntry = baseEntry;
+  setOriginalEntry(draft, baseEntry);
   // The locales the entry had then, so a save doesn’t delete a locale added since, which the
   // backup knows nothing about
   draft.originalLocales = Object.fromEntries(

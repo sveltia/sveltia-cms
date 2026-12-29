@@ -12,9 +12,12 @@
   import { _, locale as appLocale } from '@sveltia/i18n';
   import { Button, ConfirmationDialog, Infobar } from '@sveltia/ui';
 
-  import { isDraftModified } from '$lib/services/contents/draft';
+  import { isEntryModified } from '$lib/services/contents/draft/entry-modified';
   import { reloadDraft } from '$lib/services/contents/draft/reload';
-  import { compareWithStore, describeConflict } from '$lib/services/contents/draft/save/conflict';
+  import {
+    compareDraftWithStore,
+    describeConflict,
+  } from '$lib/services/contents/draft/save/conflict';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { isWorkflowDraft } from '$lib/services/workflow';
 
@@ -32,7 +35,9 @@
   const originalEntry = $derived(
     draft && !draft.isNew && !isWorkflowDraft(draft) ? draft.originalEntry : undefined,
   );
-  const conflict = $derived(originalEntry ? compareWithStore(originalEntry) : undefined);
+  const conflict = $derived(
+    originalEntry ? compareDraftWithStore(/** @type {EntryDraft} */ (draft)) : undefined,
+  );
   /**
    * The version of the entry the user has dismissed the notice for, so the notice comes back if the
    * entry is changed again. A deletion has no version; it’s dismissed for good. Raw, so the entry
@@ -62,7 +67,7 @@
   const onReloadClick = () => {
     // Nothing to lose unless the user has edited the entry, or is being asked whether to restore
     // the edits backed up earlier, which a reload deletes. The button is only shown with a draft
-    if (isDraftModified(draft) || /** @type {EntryDraft} */ (draft).restorePending) {
+    if (isEntryModified(draft) || /** @type {EntryDraft} */ (draft).restorePending) {
       showReloadDialog = true;
     } else {
       reload();

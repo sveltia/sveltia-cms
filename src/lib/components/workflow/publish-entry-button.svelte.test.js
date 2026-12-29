@@ -13,6 +13,7 @@ import { openNewTab } from '$lib/services/utils/window';
 import { allUnpublishedEntries, publishingBranches } from '$lib/services/workflow';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 import { publishReviewedEntry } from '$lib/services/workflow/operations';
+import { resetReviews } from '$lib/services/workflow/reviews/state';
 import { canPublish } from '$lib/services/workflow/validate';
 import {
   createMockEntry,
@@ -22,6 +23,7 @@ import {
   setEntries,
 } from '$lib/test/config';
 import { createMockDraft, renderWithDraft } from '$lib/test/draft';
+import { createReview, setReviews } from '$lib/test/reviews';
 import { storeSchedule } from '$lib/test/schedules';
 import { waitForToastsToHide } from '$lib/test/toast';
 
@@ -134,6 +136,19 @@ describe('PublishEntryButton', () => {
     await vi.waitFor(() => expect(publishReviewedEntry).toHaveBeenCalledWith(entry, entry));
     await expect.poll(() => entryDraft.current).toBe(null);
     await expect.poll(() => window.location.hash).toBe('#/collections/posts');
+  });
+
+  test('warns of requested changes in the confirmation', async () => {
+    const entry = createEntry('pending_publish', 'hello', { number: 9 });
+
+    setReviews(9, [createReview('Ann', 'changes_requested')]);
+    await renderWithDraft(PublishEntryButton, { draft: createEntryDraft(entry), props: { entry } });
+    await page.getByRole('button', { name: 'Publish Entry' }).click();
+
+    await expect
+      .element(page.getByRole('alertdialog').getByText(/requested changes/))
+      .toBeVisible();
+    resetReviews();
   });
 
   describe('comparing with the published version', () => {

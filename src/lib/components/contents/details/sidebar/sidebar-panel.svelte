@@ -2,6 +2,7 @@
   import AssistantPanel from '$lib/components/contents/details/sidebar/panels/assistant-panel.svelte';
   import BacklinksPanel from '$lib/components/contents/details/sidebar/panels/backlinks-panel.svelte';
   import HistoryPanel from '$lib/components/contents/details/sidebar/panels/history-panel.svelte';
+  import ReviewPanel from '$lib/components/contents/details/sidebar/panels/review-panel.svelte';
   import SlugPanel from '$lib/components/contents/details/sidebar/panels/slug-panel.svelte';
   import ValidationPanel from '$lib/components/contents/details/sidebar/panels/validation-panel.svelte';
   import { requireAdditions } from '$lib/services/app/additions';
@@ -14,7 +15,7 @@
    * @typedef {object} Props
    * @property {string} key Key of the panel to render. See `getSidebarPanels()`.
    * @property {typeof highlightEditorField} [onSelectField] Called when a field is selected in the
-   * Validation panel, instead of highlighting it directly.
+   * Validation or Review panel, instead of highlighting it directly.
    */
 
   /** @type {Props} */
@@ -29,6 +30,8 @@
   <SlugPanel />
 {:else if key === 'history'}
   <HistoryPanel />
+{:else if key === 'review'}
+  <ReviewPanel {onSelectField} />
 {:else if key === 'backlinks'}
   <BacklinksPanel />
 {:else if key === 'assistant'}

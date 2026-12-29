@@ -9,6 +9,7 @@ import { createCommitMessage } from '$lib/services/backends/git/shared/commits';
 import { cmsConfig } from '$lib/services/config';
 import { allEntries } from '$lib/services/contents';
 import { getCollection } from '$lib/services/contents/collection';
+import { planCascadeDelete } from '$lib/services/contents/entry/relations/cascade/delete';
 import { followMergedCommit } from '$lib/services/deployments/resolve';
 import { allUnpublishedEntries, publishingBranches } from '$lib/services/workflow';
 import { trackDeployingEntry } from '$lib/services/workflow/deploy';
@@ -346,6 +347,22 @@ describe('workflow/publish', () => {
       expect(getAssetMetadata({ path: 'content/posts/hello/cover.jpg' })).toEqual({ credit: 'A' });
 
       assetMetadataFiles.current = [];
+    });
+
+    test('dates the entries a removal rewrote with the merge', async () => {
+      const entry = createEntry('cms/posts/hello', 'pending_deletion');
+      const commitDate = new Date('2026-01-01');
+      const other = { id: 'other', commitDate, locales: { _default: { path: 'other.md' } } };
+
+      upsertUnpublishedEntry(entry);
+      allEntries.current = /** @type {any} */ ([other]);
+      vi.mocked(planCascadeDelete).mockReturnValueOnce(
+        /** @type {any} */ ({ targets: [{ entry: other }], blockers: [] }),
+      );
+
+      await publishWorkflowEntry(entry);
+
+      expect(allEntries.current[0].commitDate?.getTime()).toBeGreaterThan(commitDate.getTime());
     });
 
     test('takes the assets a removing pull request deleted off the asset list', async () => {

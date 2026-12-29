@@ -2,6 +2,7 @@ import { unique } from '@sveltia/utils/array';
 
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
 import { getDraftValues } from '$lib/services/contents/draft';
+import { getHostDraft } from '$lib/services/contents/draft/host-draft';
 import {
   getNewPendingEntriesByCollection,
   getReferencedPendingEntrySet,
@@ -49,7 +50,7 @@ import { getCompanionEntries } from '$lib/services/workflow';
 export const getPendingEntrySlugs = ({ draft, pendingEntries }) => {
   // A numbered slug comes after the ones the entries pending on the parent draft have taken
   const slugs = getSlugs({ draft, pendingEntries });
-  const { defaultLocaleSlug, localizedSlugs } = slugs;
+  const { defaultLocaleSlug, localizedSlugs, urlSlugs } = slugs;
 
   // The entries riding along in a pull request, this one’s or another’s, aren’t there either
   const pendingSlugs = [
@@ -75,6 +76,20 @@ export const getPendingEntrySlugs = ({ draft, pendingEntries }) => {
   const renamedLocalizedSlugs = localizedSlugs
     ? { ...localizedSlugs, [draft.defaultLocale]: renamedSlug }
     : undefined;
+
+  // With the `slug_field` option, a URL slug that was the same as the default one follows it
+  if (urlSlugs) {
+    return {
+      ...slugs,
+      defaultLocaleSlug: renamedSlug,
+      urlSlugs: Object.fromEntries(
+        Object.entries(urlSlugs).map(([locale, slug]) => [
+          locale,
+          slug === defaultLocaleSlug ? renamedSlug : slug,
+        ]),
+      ),
+    };
+  }
 
   return {
     defaultLocaleSlug: renamedSlug,
@@ -134,8 +149,15 @@ export const createPendingEntry = async ({ draft, parentDraft, fieldConfig }) =>
 
   // The value can be localized, e.g. `{{locale}}/{{slug}}`, so collect it for every locale the
   // parent entry has
+  // With companion files, the value can also be picked in the main file, which may have more
+  // locales than the file being edited
+  const locales = unique([
+    ...Object.keys(getHostDraft(parentDraft).currentValues),
+    ...Object.keys(parentDraft.currentValues),
+  ]);
+
   const values = unique(
-    Object.keys(parentDraft.currentValues).flatMap((locale) =>
+    locales.flatMap((locale) =>
       getEntryValues({
         fieldConfig,
         collectionName,

@@ -23,9 +23,13 @@ reorder: Átrendezés
 # Dialog and form actions: confirmation and cancellation
 cancel: Mégse
 done: Kész
+close: Bezárás
 save: Mentés
 # Progress indicator shown on the save button while a save operation is in progress
 saving: Mentés…
+# Editor toolbar button label used instead of `save` with Preview Workflow, where a save makes a
+# draft rather than publishing the entry
+save_draft: Piszkozat mentése
 
 # Publishing actions: used when committing changes to the repository
 publish: Közzététel
@@ -52,6 +56,17 @@ collapse_all: Összes összecsukása
 insert: Beszúrás
 restore: Visszaállítás
 discard: Elvetés
+
+# Rich text editor equation dialog
+insert_equation: Egyenlet beszúrása
+edit_equation: Egyenlet szerkesztése
+# Accessible names of the TeX input and the inline/block choice; Don’t localize TeX
+equation_tex: TeX
+equation_display: Megjelenítés
+equation_inline: Soron belüli
+equation_block: Blokk
+# Error message below the TeX input; Don’t localize `$`
+equation_invalid: Ez nem írható dollárjelek közé. Ellenőrizd, hogy van-e benne `$`, mert azt `\\$` alakban kell írni.
 
 # ==============================================================================
 # Common UI Elements
@@ -184,6 +199,9 @@ sign_in_error:
   TOKEN_REQUEST_FAILED: Nem sikerült hozzáférési tokent kérni. Próbáld újra később.
   TOKEN_REFRESH_FAILED: Nem sikerült frissíteni a hozzáférési tokent. Próbáld újra később.
   MALFORMED_RESPONSE: A szerver hibás formátumú adatokkal válaszolt. Próbáld újra később.
+  # Errors the Git host reports when it sends the user back from its authorization page. {$reason} is the untranslated reason it gave, e.g. “The requested scope is invalid, unknown, or malformed.” or an error code like invalid_scope
+  AUTH_REQUEST_DENIED: 'A bejelentkezést megszakították, vagy a Git-szolgáltató elutasította: {$reason}'
+  AUTH_REQUEST_FAILED: 'A Git-szolgáltató nem tudta engedélyezni a bejelentkezést: {$reason}'
 
 # Backend and repository validation errors
 # Shown when the configured backend or repository is invalid or inaccessible
@@ -244,7 +262,7 @@ sign_in_with_mobile_instruction: A jelszó nélküli bejelentkezéshez olvasd be
 # Confirmation dialog shown when the CMS is opened with a sign-in link from the mobile sign-in
 # QR code. {$account} is the account name, {$service} is the Git service name, e.g. GitHub
 sign_in_with_link: Bejelentkezés hivatkozással
-sign_in_with_link_confirmation: Ez a hivatkozás {$account} néven jelentkeztet be a szolgáltatásba ({$service}), és átmásolja a beállításokat arról az eszközről, amelyen létrehozták. Csak akkor folytasd, ha a hivatkozást te magad hoztad létre.
+sign_in_with_link_confirmation: Ez a hivatkozás {$account} néven jelentkeztet be a szolgáltatásba ({$service}), és átmásolja a beállításokat arról az eszközről, amelyen létrehozták. Az ezen az eszközön mentett API-kulcsokat és beállításokat a hivatkozásban lévők váltják fel. Csak akkor folytasd, ha a hivatkozást te magad hoztad létre.
 
 # Sign-in with Sveltia CMS Additions, which manages its own user accounts instead of the Git
 # service’s. Don’t localize “Sveltia CMS Additions”
@@ -299,11 +317,21 @@ additions:
     password: Jelszó
     # {$service} is the Git host, e.g. GitHub
     provider_only_no_password: A fiókodba csak {$service}-fiókkal lehet bejelentkezni, ezért nincs módosítható jelszava. Az adminisztrátor a jelszavad visszaállításával adhat neked egyet.
+  # Shown on the sign-in page to an admin while GitLab rejects the stored token
+  repair:
+    title: Új GitLab-tokenek szükségesek
+    description: A GitLab már nem fogadja el azt a tokent, amellyel ez a webhely csatlakozik hozzá, ezért a tartalom nem tölthető be. A folytatáshoz adj meg új tokeneket. Az OAuth mezőket hagyd üresen a jelenlegi alkalmazás megtartásához.
+    try_again: Bejelentkezés újrapróbálása
   setup:
     use_admin_secret: Adminisztrátori titkos kulcs használata
     title: A Sveltia CMS Additions beállítása
     secret_description: Add meg a Sveltia CMS Additions szolgáltatásod beállításaiban megadott adminisztrátori titkos kulcsot. Csak a beállítás idejére marad meg ezen a lapon.
     admin_secret: Adminisztrátori titkos kulcs
+    admin_secret_weak_warning: A Sveltia CMS Additions szolgáltatásod beállításaiban megadott adminisztrátori titkos kulcs nem tűnik véletlenszerűnek. Így is működik, de cseréld le az `openssl rand -base64 32` kimenetére, itt oldd fel a tárolt beállításokat az előző titkos kulccsal, majd cseréld le az adatkulcsot.
+    generate_secret: Titkos kulcs generálása
+    generated_secret: Generált titkos kulcs
+    copy_secret: Titkos kulcs másolása
+    generate_secret_description: Másold ki, add meg `ADMIN_SECRET` néven a Sveltia CMS Additions szolgáltatásodnál, például titkos változóként a Cloudflare irányítópultján, ha a platformod megköveteli, telepítsd újra, majd írd be ide. Sehol nem mentjük, ezért őrizz meg egy példányt egy jelszókezelőben.
     continue: Tovább
     back: Vissza a bejelentkezéshez
     admin_title: Adminisztrátori fiók
@@ -373,7 +401,13 @@ additions:
     previous_secret: Előző adminisztrátori titkos kulcs
     unlock: Feloldás
     rekey: Újrakezdés
-    rekey_confirmation: Az újrakezdés törli a GitHub-alkalmazás hitelesítő adatait és a többi tárolt titkos adatot, és mindenkit kijelentkeztet. A jelszavak megmaradnak. Folytatod?
+    rekey_confirmation: Az újrakezdés törli a GitHub-alkalmazás hitelesítő adatait és a többi tárolt titkos adatot, mindenkit kijelentkeztet, és megszünteti mindenki fiókjának összekapcsolását a Git-szolgáltatón. Minden felhasználót egy adminisztrátornak kell újra összekapcsolnia. A regisztrációs szabályokon keresztüli regisztráció szünetel, amíg egy adminisztrátor vissza nem kapcsolja. A jelszavak megmaradnak. Folytatod?
+    data_key_title: Adatkulcs
+    data_key_description: Az adatkulcs titkosítja a szolgáltatás által tárolt titkos adatokat. Az adminisztrátori titkos kulcs módosításakor az adatkulcs ugyanaz marad, ezért ha a titkos kulcs kiszivároghatott, módosítsd, majd cseréld le itt az adatkulcsot.
+    rotate_data_key: Adatkulcs cseréje
+    rotate_data_key_confirmation: Ez minden tárolt titkos adatot új adatkulccsal titkosít, és mindenkit kijelentkeztet, téged is. A kapcsolatok, a szolgáltatói fiókok és a jelszavak megmaradnak. Folytatod?
+    data_key_rotated: Az adatkulcsot lecseréltük, és mindenkit kijelentkeztettünk. Ami már korábban kiszivároghatott, az továbbra is veszélyeztetett, ezért a tárolt kulcsokat és tokeneket is cseréld le a Git-szolgáltatónál és a többi szolgáltatásban.
+    try_again: Újrapróbálás
     result:
       ok: A GitHub csatlakoztatva. Most már bejelentkezhetsz.
       github_app_not_created: A GitHub-alkalmazás nem jött létre. Próbáld újra az adminisztrátori titkos kulccsal.
@@ -544,6 +578,13 @@ additions:
       # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
       # Git host, e.g. GitLab
       rule_members_hidden: Ezzel a szabállyal senki sem tud regisztrálni, mert a Sveltia CMS Additions nem látja, kik tartoznak hozzá a {$service} oldalán.
+      # Shown in the sign-up rules while they’re paused, e.g. after Start Over. {$service} is the
+      # Git host, e.g. GitHub
+      rules_paused_notice: Az ezeken a szabályokon keresztüli regisztráció szünetel. Ha használtad az Újrakezdést, az megszüntette mindenki {$service}-fiókjának összekapcsolását. Előbb kapcsold össze újra a meglévő felhasználóid fiókjait, és csak utána kapcsold vissza a regisztrációt. Különben új fiókot kapnának, akkor is, ha a régi le volt tiltva.
+      # Label of the switch that pauses or resumes sign-ups through the rules
+      rules_enabled: Regisztráció engedélyezése ezekkel a szabályokkal
+      resume_rules: Regisztráció visszakapcsolása
+      rules_resumed: A regisztráció vissza lett kapcsolva.
       save: Bejelentkezési beállítások mentése
       saved: A bejelentkezési beállítások mentve.
     domains_tab: Domainek
@@ -592,6 +633,8 @@ additions:
       oauth_on: Beállítva
       oauth_off: Nincs beállítva
       repository_tokens: A szolgáltatás által kiadott tokenek a tárolóra korlátozódnak.
+      # Shown for a Forgejo instance where the limit of tokens couldn’t be checked
+      repository_tokens_unverified: A Sveltia CMS Additions nem tudta megerősíteni, hogy az általa kiadott tokenek erre a tárolóra korlátozódnak. Az újabb ellenőrzéshez cseréld le alább a kapcsolatot. Ha ez az üzenet továbbra is megjelenik, frissíts Forgejo 15-ös vagy újabb verzióra, addig pedig a botfiókoknak csak ehhez a tárolóhoz adj hozzáférést.
       # {$service} is the Git host, e.g. Gitea
       all_repositories: A {$service} nem tudja egyetlen tárolóra korlátozni a tokent, ezért a botfiókoknak csak ehhez a tárolóhoz adj hozzáférést.
       statuses:
@@ -639,6 +682,7 @@ additions:
     wrong_admin_secret: Az adminisztrátori titkos kulcs helytelen.
     admin_secret_missing: Az adminisztrátori titkos kulcs nincs beállítva a Sveltia CMS Additions szolgáltatás beállításaiban.
     admin_secret_too_short: A Sveltia CMS Additions szolgáltatás beállításaiban megadott adminisztrátori titkos kulcs túl rövid. Legalább 32 véletlenszerű karaktert használj.
+    admin_secret_weak: A Sveltia CMS Additions szolgáltatás beállításaiban megadott adminisztrátori titkos kulcs nem tűnik véletlenszerűnek. Cseréld le az `openssl rand -base64 32` kimenetére.
     wrong_previous_secret: Az előző adminisztrátori titkos kulcs helytelen.
     not_an_admin: Ez a felhasználó nem adminisztrátor. Válassz másik felhasználónevet.
     invalid_username: 'A felhasználónév 3–30 karakterből állhat: kisbetűkből, számjegyekből, pontokból, kötőjelekből vagy aláhúzásjelekből.'
@@ -657,6 +701,8 @@ additions:
     invalid_credentials_input: 'A hitelesítő adatokat nem sikerült menteni: {$detail}'
     user_disabled: Ez a fiók le van tiltva. Kérj segítséget az adminisztrátortól.
     too_many_attempts: Túl sok próbálkozás. Próbáld újra később.
+    too_many_comments: Ennél a bejegyzésnél vagy ennél a webhelynél túl sok a hozzászólás, ezért több nem adható hozzá.
+    body_too_large: A kérés túl nagy volt.
     wrong_password: A jelenlegi jelszó helytelen.
     same_password: Olyan új jelszót válassz, amely eltér a jelenlegitől.
     invalid_github_login: Ez nem érvényes GitHub-felhasználónév.
@@ -684,6 +730,7 @@ additions:
     rule_group_not_connected: A Sveltia CMS Additions nem látja, kik tartoznak egy regisztrációs szabály csoportjához a {$provider} oldalán.
     provider_not_set_up: 'A Sveltia CMS Additions még nincs csatlakoztatva a következő szolgáltatáshoz: {$provider}. Kérd meg az adminisztrátort, hogy fejezze be a beállítást.'
     provider_sign_in_unavailable: A {$provider}-fiókkal való bejelentkezéshez OAuth-alkalmazás szükséges. Előbb adj hozzá egyet a kapcsolathoz a Git-szolgáltató szakaszban.
+    provider_access_required: A fiókodnak ({$provider}) nincs írási hozzáférése a tárolóhoz, ezért nem ütemezhetsz közzétételt.
     invalid_url: Ezen az URL-címen nincs Gitea- vagy Forgejo-példány. Ellenőrizd, hogy `https://` előtaggal kezdődik-e.
     invalid_repository: A tárolót `owner/name` formátumban kell megadni.
     invalid_bot_credentials: A Git-szolgáltató nem fogadja el egy botfiók felhasználónevét és jelszavát. Botfiók nem használhat kétfaktoros hitelesítést.
@@ -702,6 +749,7 @@ additions:
     project_not_found: Egy token nem látja a projektet. Ellenőrizd a projekt elérési útját és a tokennek abban betöltött szerepkörét.
     same_token: A szerkesztőnek és a megtekintőnek külön tokenre van szüksége, különböző felhasználóktól.
     data_key_locked: A Sveltia CMS Additions nem használható, amíg egy adminisztrátor be nem fejezi az adminisztrátori titkos kulcs módosítását.
+    data_key_changed: Az adatkulcs vagy a tárolt titkos adatok megváltoztak a kérés közben, ezért az nem hajtódott végre. Próbáld újra.
     not_configured: A Sveltia CMS Additions nincs megfelelően konfigurálva. Kérj segítséget az adminisztrátortól.
     origin_not_allowed: Ez a webhely nem használhatja a Sveltia CMS Additions szolgáltatást. Kérd meg az adminisztrátort, hogy vegye fel az engedélyezett domainek közé.
     provider_mismatch: A Sveltia CMS Additions más Git-szolgáltatóhoz van csatlakoztatva, mint amelyet ez a webhely használ. Kérd meg az adminisztrátort, hogy ellenőrizze a konfigurációt.
@@ -724,6 +772,8 @@ additions:
     invalid_email_provider: Ez az e-mail-szolgáltató nem támogatott.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: A jelszavadat visszaállították. Jelentkezz be a felhasználóneveddel és az adminisztrátortól kapott ideiglenes jelszóval, majd válassz újat.
+    # Shown to whoever can’t sign in as the Git host rejects the site’s stored token
+    git_token_rejected: A GitLab már nem fogadja el azt a tokent, amellyel ez a webhely csatlakozik hozzá. Kérd meg az adminisztrátort, hogy jelentkezzen be, és adjon meg új tokeneket.
     # {$url} is the URL of the service
     incompatible: 'A Sveltia CMS ezen verziója nem működik a Sveltia CMS Additions szolgáltatással a következő címen: {$url}.'
     unreachable: A Sveltia CMS Additions nem érhető el. Próbáld újra később.
@@ -826,10 +876,18 @@ install_as_app: Telepítés alkalmazásként
 contents: Tartalom
 assets: Médiatár
 editorial_workflow: Szerkesztői munkafolyamat
+# Label and tooltip of the Editorial Workflow button in the page switcher when it has a badge with
+# the number of items in review. {$count} is that number
+editorial_workflow_in_review_count: Szerkesztői munkafolyamat ({$count :integer} ellenőrzés alatt)
+# Same, but used when the workflow has no In Review stage, so the items in the Ready stage are
+# counted instead. {$count} is that number
+editorial_workflow_ready_count: Szerkesztői munkafolyamat ({$count :integer} kész)
 # Name of the Editorial Workflow page when all the content uses Preview Workflow, which has no
 # review stages, so the page only lists the drafts
 drafts: Piszkozatok
 cms_config: CMS-konfiguráció
+# Administration section listing the singletons with the `admin` option
+site_settings: Webhelybeállítások
 # Mobile menu page title (shown only on small screens)
 menu: Menü
 # Mobile menu page section heading listing the custom pages registered by the site
@@ -897,7 +955,11 @@ publishing_changes_failed: Nem sikerült közzétenni a módosításokat. Prób�
 
 # Notifications: button aria-labels and section headings
 show_notifications: Értesítések megjelenítése
+# Same, but used when there are some. {$count} is the number of notifications
+show_notifications_count: Értesítések megjelenítése ({$count :integer})
 notifications: Értesítések
+# Shown in the notifications menu when it’s empty
+no_notifications: Nincsenek értesítéseid.
 
 # Account menu: button aria-labels and section headings
 show_account_menu: Fiókmenü megjelenítése
@@ -908,10 +970,26 @@ account: Fiók
 live_site: Élő webhely
 git_repository: Git-tároló
 settings: Beállítások
+settings_load_failed: Nem sikerült betölteni a beállításokat. Próbáld újra később.
 
 # Page for the people who look after the CMS, apart from the personal settings: user management
 # and the CMS configuration
 administration: Adminisztráció
+
+# Branch menu: button label and tooltip, and the states of its list
+switch_branch: Ágváltás
+# Branch menu: current branch fallback label and menu name
+branch_menu: Ág
+loading_branches: Ágak betöltése…
+no_branches: Nem található ág.
+# Toast notification shown when the branch requested with the `branch` URL parameter isn’t available
+# {$branch} is the branch name
+branch_not_available: A(z) „{$branch}” ág nem érhető el, ezért helyette az alapértelmezett ágat használjuk.
+# Button on the sign-in error page that opens the CMS on the default branch when the branch requested with the `branch` URL parameter can’t be loaded
+back_to_default_branch: Vissza az alapértelmezett ágra
+# Infobar shown on a small screen while the CMS works on a branch other than the configured one
+# {$branch} is the branch name
+other_branch_notice: 'Ezen az ágon dolgozol: „{$branch}”.'
 
 # Help menu: button aria-labels and section headings
 show_help_menu: Súgómenü megjelenítése
@@ -981,6 +1059,7 @@ asset_location:
   repository: Saját webhely
   external: Külső helyek
   stock_photos: Stockfotók
+  stock_videos: Stockvideók
   # Ways to create an image, such as a QR code
   new_image: Új kép
 
@@ -1042,6 +1121,47 @@ file_not_found: A fájl nem található.
 # {$selected} is the selected item count and {$total} is the total item count
 x_of_x_selected: '{$selected} / {$total} kijelölve'
 
+# Pagination of the entry list, shown below it
+# Accessible name of the pagination controls
+pagination: Lapozás
+previous_page: Előző oldal
+next_page: Következő oldal
+# Accessible name of the menu to pick a page
+page: Oldal
+# {$page} is a page number, as listed in the menu
+page_x: '{$page :integer}. oldal'
+# Accessible name of the menu to pick the number of items on a page
+items_per_page: Elemek oldalanként
+# {$count} is the number of items on a page, as listed in the menu
+x_per_page: '{$count :integer} elem oldalanként'
+# Position of the items on the current page, e.g. “26–50 of 340”. {$first} and {$last} are the
+# positions of the first and last items, and {$total} is the total number of items
+page_range: '{$first :integer}–{$last :integer} / {$total :integer}'
+# Announced to screen readers when the page changes. {$page} is the page number and {$count} is the
+# number of pages
+page_x_of_y: '{$page :integer}. oldal (összesen {$count :integer})'
+# Banner shown above the entry list when every entry on the current page is selected, like Gmail’s.
+# {$count} is the number of entries on the page
+all_x_entries_on_page_selected: |
+  .input {$count :integer}
+  .match $count
+    one {{ Az oldalon lévő {$count} bejegyzés ki van jelölve. }}
+    *   {{ Az oldalon lévő összes bejegyzés ({$count}) ki van jelölve. }}
+# Button in the banner that selects the entries on the other pages too. {$count} is the total number
+# of entries
+select_all_x_entries: |
+  .input {$count :integer}
+  .match $count
+    one {{ {$count} bejegyzés kijelölése }}
+    *   {{ Összes bejegyzés kijelölése ({$count}) }}
+# Banner shown once every entry on every page is selected. {$count} is the total number of entries
+all_x_entries_selected: |
+  .input {$count :integer}
+  .match $count
+    one {{ {$count} bejegyzés ki van jelölve. }}
+    *   {{ Összes bejegyzés ({$count}) ki van jelölve. }}
+clear_selection: Kijelölés törlése
+
 # View switcher: toggle between list and grid views
 switch_view: Nézetváltás
 table_view: Táblázatnézet
@@ -1099,6 +1219,18 @@ descending_number: '{$label}, csökkenő'
 # Filter menu: button labels and options
 filter: Szűrés
 filtering_options: Szűrési beállítások
+# Value filter in the Filter menu: its label followed by the number of picked values, e.g.
+# “Category (2)”. {$label} is the filter label and {$count} is the number of picked values
+filter_label_with_count: '{$label} ({$count :integer})'
+# Filter menu item opening a dialog to pick from a long list of values: the filter label, followed
+# by the number of picked values if any. {$label} is the filter label and {$count} is the number of
+# picked values
+filter_label_dialog: '{$label}…'
+filter_label_with_count_dialog: '{$label} ({$count :integer})…'
+# Accessible name of the search box in the dialog listing the values of a filter
+search_values: Értékek keresése
+# Filter menu item that turns every filter off
+clear_filters: Szűrők törlése
 
 # Group menu: button labels and options
 group: Csoportosítás
@@ -1199,6 +1331,20 @@ back_to_parent_folder: Vissza a szülőmappához
 
 # Search page: headings and aria-labels
 search_results: Keresési találatok
+# Accessible name of the dropdown that limits a search to a collection or an asset folder
+search_in: Keresés helye
+# Dropdown option to search every collection
+all_contents: Teljes tartalom
+# Heading of the search results outside the collection the search has started from
+other_collections: Többi gyűjtemény
+# Heading of the search results outside the asset folder the search has started from
+other_folders: Többi mappa
+# Buttons shown when nothing matches in the collection or folder being searched
+search_all_contents: Keresés a teljes tartalomban
+search_all_assets: Keresés az összes médiafájl között
+# Added to the screen reader announcement when a search is limited
+# {$target} is the name of a collection or an asset folder
+searching_in_x: 'Keresés itt: {$target}.'
 # {$terms} is the current search query text
 search_results_for_x: 'Keresési találatok: „{$terms}”'
 
@@ -1387,6 +1533,15 @@ copy_options: Másolási beállítások
 edit_asset: Médiafájl szerkesztése
 # {$name} is the selected asset name
 edit_x: 'Szerkesztés: {$name}'
+# {$name} is the description of a stock video, which can be played in the Select Video dialog
+play_x: '{$name} lejátszása'
+stop_x: '{$name} leállítása'
+
+# Shown when the Asset Library’s dialogs, e.g. to select or upload assets, can’t be loaded
+asset_tools_load_failed: Nem sikerült betölteni a médiafájl-eszközöket. Próbáld újra.
+
+# Shown when the image editor or a panel to create an image can’t be loaded
+image_tools_load_failed: Nem sikerült betölteni a képeszközöket. Próbáld újra.
 
 # Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
 # the Select Image dialog. The dialog title is the “edit_x” string above
@@ -1499,8 +1654,10 @@ replace_x: 'Csere: {$name}'
 # File/Image field: labels of the Replace and Remove buttons
 replace_file: Fájl cseréje
 replace_image: Kép cseréje
+replace_video: Videó cseréje
 remove_file: Fájl eltávolítása
 remove_image: Kép eltávolítása
+remove_video: Videó eltávolítása
 
 # File selection prompts: drop zones and file pickers
 # Browse prompt shown when drag-and-drop is unavailable on desktop and pointer devices
@@ -1828,6 +1985,47 @@ no_entries_created: Ebben a gyűjteményben még nincsenek bejegyzések.
 create_new_entry: Új bejegyzés létrehozása
 # “Entry” option label in the create button menu
 entry: Bejegyzés
+# Option in the create button menu to start an entry without a template
+blank_entry: Üres bejegyzés
+
+# Entry templates: menu item in the editor’s overflow menu to save the open entry as a template
+save_as_template: Mentés sablonként…
+# Title of the dialog saving an entry as a template
+save_entry_as_template: Mentés sablonként
+# Accessible name of the text field for the name of a template
+template_name: Sablon neve
+# Description above the text field for the name of a template
+enter_template_name: Adj nevet a sablonnak.
+# Note shown when a template with the entered name exists
+template_replace_note: Már létezik ilyen nevű sablon. Le lesz cserélve.
+# Note shown when some files or related entries of the entry can’t be part of the template
+template_assets_note: A még nem mentett vagy csak ehhez a bejegyzéshez tartozó fájlok, valamint a még nem mentett bejegyzésekre mutató hivatkozások nem kerülnek bele.
+# Toast shown after an entry has been saved as a template
+template_saved: Sablon mentve.
+# Error shown when a template couldn’t be saved
+saving_template_failed: Nem sikerült menteni a sablont. Próbáld újra.
+# Option in the create button menu to rename or delete templates
+manage_templates: Sablonok kezelése…
+# Title of the dialog listing templates, and the accessible name of the list
+manage_templates_title: Sablonok kezelése
+# Text shown in the dialog listing templates when there are none
+no_templates: Nincsenek sablonok.
+# Validation errors for the name of a template
+template_name_error:
+  empty: Adj meg egy nevet.
+  duplicate: Ezt a nevet egy másik sablon használja.
+# Error shown when a template couldn’t be renamed
+renaming_template_failed: Nem sikerült átnevezni a sablont. Próbáld újra.
+# Title of the dialog confirming the deletion of a template
+delete_template: Sablon törlése
+# Accessible name of the button deleting a template; {$name} is the template name
+delete_template_x: '{$name} törlése'
+# {$name} is the template name
+confirm_deleting_template: 'Biztosan törlöd a következő sablont: „{$name}”?'
+# Added to `confirm_deleting_template` for the collection’s default template
+confirm_deleting_default_template: Ez az alapértelmezett sablon, ezért az új bejegyzések üresen fognak indulni.
+# Error shown when a template couldn’t be deleted
+deleting_template_failed: Nem sikerült törölni a sablont. Próbáld újra.
 
 # Special entry types
 # Fallback label for collection index files when no custom label is configured
@@ -1886,6 +2084,47 @@ assets_saved_and_published: |
   .match $count
     one {{ Médiafájl mentve és közzétéve. }}
     *   {{ {$count} médiafájl mentve és közzétéve. }}
+assets_submitted_for_review: |
+  .input {$count :integer}
+  .match $count
+    one {{ Médiafájl elküldve ellenőrzésre. }}
+    *   {{ {$count} médiafájl elküldve ellenőrzésre. }}
+assets_replacement_needs_direct_changes: Ez a csere bejegyzéseket is módosít, amelyek a Médiatárból még nem küldhetők ellenőrzésre. A médiafájl cseréjéhez állítsd be a `direct_asset_changes` beállítást.
+assets_replacement_spans_reviews: A fájlok nem cserélhetők le együtt, mert különböző pull requestekben várnak ellenőrzésre. Előbb tedd közzé vagy vesd el őket.
+asset_awaiting_review: Ellenőrzésre vár
+asset_awaiting_review_note: Ez a fájl ellenőrzésre lett mentve, és a közzétételig nem jelenik meg a webhelyen.
+assets_publish_failed: Nem sikerült közzétenni a fájlt. Próbáld újra.
+assets_discard_failed: Nem sikerült elvetni a fájlt. Próbáld újra.
+assets_publish_refused_changed: A fájlok megváltoztak, mióta megnyitottad őket. Töltsd újra az oldalt, és nézd át a legfrissebb verziót a közzététel előtt.
+assets_publish_refused_other: Ezek a fájlok itt nem tehetők közzé, mert olyan egyéb módosítások is tartoznak hozzájuk, amelyeket a CMS nem tud megjeleníteni. Kérj meg egy fejlesztőt, hogy nézze át őket.
+asset_request_title: |
+  .input {$count :integer}
+  .match $count
+    one {{ Módosított fájl }}
+    *   {{ {$count} módosított fájl }}
+asset_discard_confirm_title: Módosítások elvetése
+asset_discard_confirm_uploads: A feltöltött fájlok törlődnek. Ez nem vonható vissza.
+asset_discard_confirm_other: A függőben lévő módosítások elvesznek. A fájlok változatlanok maradnak.
+asset_publish_confirm_title: Módosítások közzététele
+asset_publish_confirm_upload: A feltöltött fájlok megjelennek a webhelyen.
+asset_publish_confirm_delete: A törölt fájlok el lesznek távolítva a webhelyről.
+asset_publish_confirm_metadata: A metaadatok módosításai közzé lesznek téve.
+assets_pending_change: A fájlnak ellenőrzésre váró módosításai vannak. Előbb tedd közzé vagy vesd el őket.
+asset_request_not_allowed: Ez a művelet most nem hajtható végre a pull requesten. Lehet, hogy megváltozott a szakasza vagy a jogosultságod.
+asset_request_move_next: 'Áthelyezés ide: {$stage}'
+asset_request_working: Fájlok frissítése…
+asset_request_published: A fájlok közzétéve.
+asset_request_discarded: A fájlok elvetve.
+asset_awaiting_stage_note: 'Közzététel előtt helyezd át ide a Szerkesztői munkafolyamat oldalon: {$stage}.'
+asset_awaiting_review_delete_note: A fájl törlése ellenőrzésre lett mentve. A fájl a törlés közzétételéig a webhelyen marad.
+asset_awaiting_review_metadata_note: A fájl metaadatainak módosításai ellenőrzésre lettek mentve, és a közzétételig nem jelennek meg a webhelyen.
+asset_request_file_deleted: '{$path} (törölve)'
+asset_request_file_metadata: '{$path} metaadatai'
+asset_request_metadata_unavailable: A tartalom nem érhető el. Nézd át a pull requestet a Git-szolgáltatásban.
+# Warning in the dialog confirming that files are published, listing the ones that may be unsafe
+publish_active_files: 'Ezek a fájlok nem szokványos médiafájlok vagy dokumentumok, és parancsfájlokat futtathatnak a webhelyen, vagy megváltoztathatják a felépítését. Csak akkor tedd közzé őket, ha megbízol bennük:'
+assets_deletion_needs_direct_changes: A médiafájl törlése bejegyzéseket is módosít, amelyek a Médiatárból még nem küldhetők ellenőrzésre. A médiafájl törléséhez állítsd be a `direct_asset_changes` beállítást.
+assets_deletion_now_used: A törlendő fájlokat most bejegyzések használják, ezért a törlés nem tehető közzé. Frissítsd a bejegyzéseket, vagy vesd el a törlést.
 asset_urls_copied: |
   .input {$count :integer}
   .match $count
@@ -2010,6 +2249,34 @@ editor_options: Szerkesztőbeállítások
 # Preview controls
 show_second_pane: Második panel megjelenítése
 show_preview: Előnézet megjelenítése
+preview_file: '{$name} előnézete'
+# Responsive design mode of the preview pane, which shows the preview at the size of a device.
+# Label of the button that turns the mode on and off
+responsive_design_mode: Reszponzív tervezési mód
+# Accessible label of the bar of controls above the preview
+preview_size_controls: Előnézetméret vezérlői
+# Accessible label of the menu of viewport sizes
+preview_size: Előnézet mérete
+# Names of the built-in viewport sizes
+preview_size_mobile: Mobil
+preview_size_tablet: Táblagép
+preview_size_desktop: Asztali gép
+# Choice shown in the size menu when the size isn’t one of those listed
+preview_size_custom: Egyéni
+# Accessible labels of the number inputs for the viewport size in pixels
+preview_width: Nézetablak szélessége
+preview_height: Nézetablak magassága
+# Placeholder of the height input when the preview fills the pane’s height
+preview_height_auto: Automatikus
+# Button that swaps the width and height of the viewport
+rotate_preview: Elforgatás
+# Accessible label of the zoom menu
+preview_zoom: Nagyítás
+# Zoom option that scales the preview down to fit the pane
+preview_zoom_fit: Illesztés
+# Accessible labels of the handles dragged to resize the preview
+resize_preview_width: Előnézet szélességének átméretezése
+resize_preview_height: Előnézet magasságának átméretezése
 
 # Editor settings
 sync_scrolling: Szinkronizált görgetés
@@ -2024,6 +2291,9 @@ locale_content_error_short: (hiba)
 field_groups: Mezőcsoportok
 # Short status indicator appended to field group names
 field_group_error_short: (hiba)
+
+# Accessible name of the tabs for the files an entry is made of, shown in the editor
+entry_files: Bejegyzés fájljai
 
 # Pane labels
 edit: Szerkesztés
@@ -2042,6 +2312,18 @@ preview_content: Tartalom előnézete
 
 # Preview iframe labels
 content_preview: Tartalom előnézete
+
+# Live preview in the preview pane
+live_preview:
+  connecting: Csatlakozás az élő előnézethez…
+  unavailable: Az élő előnézet nem érhető el, ezért a beépített előnézet látható.
+  unavailable_same_origin: Az élő előnézet nem érhető el, ezért a beépített előnézet látható. A CMS-sel azonos eredetű (origin) oldalnak nincs tárhelye, és a parancsfájljait és betűtípusait CORS-fejlécekkel kell kiszolgálni. Lásd a böngésző konzolját.
+  unavailable_redirected: Az előnézeti oldal átirányított a CMS eredetére (origin), ezért a beépített előnézet látható. Ellenőrizd a `site_url` beállítást.
+  out_of_date: Az előnézet elavult.
+  invalid_entry: A bejegyzésben érvénytelen értékek vannak, ezért az oldal nem jeleníthető meg.
+  not_found: A webhelyen nincs oldal ehhez a bejegyzéshez.
+  render_failed: Az oldalt nem sikerült megjeleníteni.
+  no_url: Az oldal címe még nem állapítható meg. Töltsd ki a hozzá használt mezőket.
 
 # Locale content options
 # {$locale} is the localized language name for the content options menu, e.g., English
@@ -2106,12 +2388,43 @@ deploy_preview:
   # control is disabled meanwhile, because the live site holds the published version, or nothing at
   # all when the entry is new
   awaiting: Előnézet ellenőrzése folyamatban
+  # Button label while the provider is building a preview of the changes in a change set. The
+  # button is disabled meanwhile
+  building_label: Előnézet készítése…
+  # Shown below the button to check again, when the provider reports no preview of the changes in a
+  # change set
+  not_found: Ezekhez a módosításokhoz még nem található előnézet.
   # Short forms of the states above, used on the compact badge shown on an Editorial Workflow card,
   # where the full sentences don’t fit. A lookup in flight gets no badge, because it’s over in
   # moments
   short:
     building: Készül…
     failed: Sikertelen
+
+# Indicator in the global toolbar that tells editors whether the change they saved is live on the
+# site. The state comes from the CI/CD provider connected to the Git backend. Keep the wording free
+# of CI jargon, as editors are often non-technical.
+site_status:
+  # Name of the popup opened from the indicator, read by screen readers
+  label: Webhely állapota
+  # Button label in the toolbar while the site is being updated with the saved change
+  building: Frissítés…
+  # Button label once the saved change is live, shown for a few seconds
+  updated: Webhely frissítve
+  # Button label when the site couldn’t be updated with the saved change
+  failed: Sikertelen frissítés
+  # Explanation in the popup while the site is being updated. The changes may be someone else’s, as
+  # the indicator also appears when a build is already running at sign-in
+  building_description: A webhely a legújabb módosításokkal frissül. Ez eltarthat néhány percig.
+  # Explanation in the popup once the change is live
+  updated_description: A legújabb módosítások már élőben láthatók a webhelyen.
+  # Explanation in the popup when the site couldn’t be updated. The failure may lie in the site’s own
+  # code rather than the change, so the editor is told not to assume it’s theirs, and who to ask
+  failed_description: A legújabb módosítások mentve, de még nem élők, mert a webhelyet nem sikerült frissíteni. Ezt nem feltétlenül a te módosításaid okozták. Ha a probléma továbbra is fennáll, fordulj a webhely adminisztrátorához.
+  # Button in the popup to ask the CI/CD provider again after a failure
+  check_again: Ellenőrzés újra
+  # Button in the popup to hide the indicator after a failure
+  dismiss: Elrejtés
 
 # Content copying from other locales
 copy_from: Másolás másik nyelvről…
@@ -2138,6 +2451,11 @@ revert_changes: Módosítások visszavonása
 revert_all_changes: Összes módosítás visszavonása
 restore_default: Alapértelmezés visszaállítása
 clear_all: Összes kiürítése
+unset: Érték eltávolítása
+set_value: Érték megadása
+not_set: Nincs megadva
+# Button showing a menu of the optional fields that can be added to an entry, object or list item
+add_field: Mező hozzáadása
 confirm_reverting_changes: Biztosan visszavonod a bejegyzésen végzett összes módosítást?
 # {$locale} is a locale name, e.g. French
 confirm_reverting_changes_x_locale: Biztosan visszavonod a tartalom {$locale} nyelvű változatán végzett összes módosítást?
@@ -2301,6 +2619,10 @@ entry_sidebar:
     generated_on_save: Az URL-azonosító mentéskor jön létre a bejegyzés tartalmából. A benne szereplő dátum és időpont a mentés időpontja lesz.
     unavailable: Ennek a bejegyzésnek nincs URL-azonosítója.
 
+  # Review panel: shows the reviews and comments on an unpublished entry
+  review:
+    title: Véleményezés
+
   # History panel: shows entry commit history
   history:
     title: Előzmények
@@ -2322,6 +2644,10 @@ entry_sidebar:
     # Summary of the unsaved changes, shown as the newest revision
     unsaved: Nem mentett módosítások
     unsaved_description: A még nem mentett szerkesztéseid
+    # Summary of the saved draft of an entry that hasn’t been published, shown as the newest revision
+    unpublished_changes: Nem közzétett módosítások
+    # Label of a revision saved to a draft that hasn’t been published yet
+    unpublished: Nincs közzétéve
     restore: Ennek a változatnak a visszaállítása
     restore_from: A „Kiindulási” változat visszaállítása
     show_unchanged: Változatlan mezők megjelenítése
@@ -2532,6 +2858,9 @@ dimensions: Méretek
 duration: Időtartam
 # Short heading for a list of entries using the selected asset
 used_in: Felhasználva itt
+# An entry template using the selected asset, shown in the “Used in” list. {$collection} is the
+# collection name and {$template} is the template name
+used_in_entry_template: '{$collection} › {$template} (sablon)'
 created_date: Létrehozás dátuma
 location: Hely
 
@@ -2714,11 +3043,13 @@ assets_dialog:
   title:
     file: Fájl kiválasztása
     image: Kép kiválasztása
+    video: Videó kiválasztása
     folder: Mappa kiválasztása
 
   # Search input labels
   search_for_file: Fájlok keresése
   search_for_image: Képek keresése
+  search_for_video: Videók keresése
 
   # Locations panel aria-label
   locations: Helyek
@@ -2751,15 +3082,52 @@ assets_dialog:
     invalid_key: Az API-kulcs érvénytelen vagy lejárt. Ellenőrizd, és próbáld újra.
     search_fetch_failed: Hiba történt a médiafájlok keresése közben. Próbáld újra később.
     image_fetch_failed: Hiba történt a kiválasztott médiafájl letöltése közben. Próbáld újra később.
+    video_fetch_failed: Hiba történt a kiválasztott videó letöltése közben. Próbáld újra később.
+    video_too_large: A videó egyik változata sem fér bele a fájlméretkorlátba ({$size}).
+    video_play_failed: A videót nem sikerült lejátszani. Ettől még kiválaszthatod.
+
+  # YouTube panel of a Video field. Don’t localize “YouTube”
+  youtube:
+    enter_link: 'Illessz be egy YouTube-hivatkozást vagy videóazonosítót:'
+    # Status of the pasted value
+    checking: Videó ellenőrzése…
+    invalid: Ez nem YouTube-videóhivatkozás vagy -azonosító.
+    ready: A videó kiválasztva.
+    unverified: A videót nem sikerült ellenőrizni, valószínűleg hálózati probléma miatt. Ettől még beszúrhatod.
+    unavailable: Ez a videó nem létezik, privát, vagy nem ágyazható be.
+    # YouTube search, with the user’s own YouTube Data API key
+    search_heading: Keresés a YouTube-on
+    search_query: Keresőkifejezések
+    search: Keresés
+    no_api_key: Videók kereséséhez add meg a YouTube Data API-kulcsodat.
+    get_api_key: API-kulcs igénylése
+    results: Találatok a YouTube-ról
+    no_results: Nem található videó.
+    load_more: Továbbiak betöltése
+    terms: YouTube Általános Szerződési Feltételek
+    privacy: Google Adatvédelmi irányelvek
+    error_invalid_key: A YouTube elutasította az API-kulcsot. Ellenőrizd, hogy helyes-e, és a korlátozásai engedélyezik-e ezt a webhelyet.
+    error_quota: Az API-kulcs napi keresési kvótája elfogyott. Próbáld újra holnap, vagy illessz be inkább egy hivatkozást.
+    error_not_enabled: A YouTube Data API nincs engedélyezve az API-kulcs projektjében.
+    error_network: Nem sikerült elérni a YouTube-ot. Ellenőrizd a kapcsolatot, és próbáld újra.
+    error_failed: A keresés sikertelen. Próbáld újra később.
 
   # Stock photo panels
   available_images: Elérhető képek
+  available_videos: Elérhető videók
   available_files: Elérhető fájlok
+
+  # Stock videos
+  downloading_video: Videó letöltése…
+  video: Videó
+  # {$duration} is the length of a video, like 0:24
+  video_duration: Videó, {$duration}
 
   # URL entry option
   enter_url: URL megadása
   enter_file_url: 'Add meg a fájl URL-jét:'
   enter_image_url: 'Add meg a kép URL-jét:'
+  enter_video_url: 'Add meg a videó URL-jét:'
   # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
   retrieve_url: Lekérés, ha lehetséges
   retrieving_url: Lekérés…
@@ -2767,6 +3135,7 @@ assets_dialog:
     network: A fájlt nem sikerült lekérni, valószínűleg azért, mert a szervere nem engedi. Az URL-t így is beszúrhatod, vagy letöltheted a fájlt, majd feltöltheted.
     http: A szerver hibát adott vissza. Ellenőrizd az URL-t, és próbáld újra, vagy szúrd be az URL-t változtatás nélkül.
     image_type: Az URL nem képre mutat.
+    video_type: Az URL nem videóra mutat.
     file_type: Az URL weboldalra mutat, nem fájlra.
     size: A fájl mérete meghaladja a korlátot.
     timeout: A szerver válasza túl sokáig tartott. Próbáld újra később, vagy szúrd be az URL-t változtatás nélkül.
@@ -2786,6 +3155,7 @@ assets_dialog:
   # Photo credit dialog (stock photos)
   photo_credit:
     title: Fotó forrása
+    video_title: Videó forrása
     description: 'Ha lehetséges, használd a következő forrásmegjelölést:'
     # {$field} is the label of the Markdown field the credit is added to
     insert_to_field: 'Beszúrás ide: {$field}'
@@ -2833,6 +3203,13 @@ editor_components:
   title: Cím
   link: Hivatkozás
   caption: Képaláírás
+  # Divider marking where the excerpt of an entry ends, written as `<!--more-->`
+  more: Folytatás jelölő
+
+# DateTime field: labels of the properties saved with the `fields` option
+date_time_properties:
+  datetime: Dátum és időpont
+  timezone: Időzóna
 
 # Image field: labels of the properties saved along with the image
 image_properties:
@@ -2844,6 +3221,8 @@ image_properties:
   credit: Forrásmegjelölés
   width: Szélesség
   height: Magasság
+  # Length of a video in whole seconds
+  duration: Időtartam (másodperc)
   # Focal point of an image: the part kept in view when the image is cropped
   focus: Fókuszpont
   # When the photo was taken
@@ -2977,9 +3356,10 @@ config:
 
   # Error location prefixes
   error_locator:
-    # {$collection}, {$file}, {$component}, and {$field} are the offending config item names
+    # {$collection}, {$file}, {$folder}, {$component}, and {$field} are the offending config item names
     collection: '{$collection} gyűjtemény'
     file: '{$file} fájl'
+    folder: '{$folder} mappa'
     component: '{$component} komponens'
     # Don’t localize `{$field}`
     field: '`{$field}` mező'
@@ -3047,6 +3427,8 @@ config:
     invalid_sanitize_replacement: A `sanitize_replacement` beállítás értéke `{$replacement}`, de olyan karaktert tartalmaz, amely nem használható URL-azonosítóban, így nem szolgálhat helyettesítő karakterként.
     # {$option} is the option name (`site_url` or `display_url`) and {$url} is the configured value
     invalid_url_option: A beállítás (`{$option}`) értéke `{$url}`, de `https://` vagy `http://` előtaggal kezdődő abszolút URL-nek kell lennie.
+    # Don’t localize `per_page` and `pagination`
+    invalid_pagination_per_page: A `pagination` beállítás `per_page` értékének pozitív egész számnak kell lennie, például `50`.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: A `publish_mode` `stages` beállításának a `draft` szakasszal kell kezdődnie, és a szakaszokat `draft`, `pending_review`, `pending_publish` sorrendben kell felsorolnia, ismétlés nélkül.
     # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
@@ -3107,8 +3489,14 @@ config:
     option_field_not_found: A beállítás (`{$option}`) olyan mezőre hivatkozik (`{$name}`), amely nincs megadva.
     # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
     fieldset_not_found: A mezőkészlet („{$name}”) be van illesztve, de nincs megadva a `fieldsets` beállításban.
-    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
-    circular_fieldset: 'Egy mezőkészlet nem tartalmazhatja önmagát sem közvetlenül, sem egy másikon keresztül: {$path}.'
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`; Don’t localize `max_depth`
+    circular_fieldset: 'Egy mezőkészlet tartalmazza önmagát: {$path}. Ha bizonyos mélységig ismételni szeretnéd, add hozzá a `max_depth` beállítást ahhoz a beillesztéshez, amely bezárja a kört.'
+    # {$name} is the fieldset name and {$path} is the names of the fieldsets including each other, e.g. `card → card`
+    fieldset_in_own_list: 'A mezőkészlet („{$name}”) ugyanabban a mezőlistában tartalmazza önmagát: {$path}. Csak List vagy Object típusú mezőn belül ismételhető.'
+    # {$name} is the fieldset name, and {$min} and {$max} are numbers; Don’t localize `max_depth`
+    invalid_fieldset_max_depth: A mezőkészlet („{$name}”) beillesztésénél a `max_depth` beállítás értékének {$min} és {$max} közötti egész számnak kell lennie.
+    # {$name} is the fieldset name and {$max} is a formatted number; Don’t localize `max_depth`
+    fieldset_too_large: A mezőkészlet („{$name}”) ismétlődése után a konfigurációban több mint {$max} mező van. Csökkentsd a `max_depth` értékét, vagy illeszd be a mezőkészletet kevesebb helyre.
     # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
     fieldset_invalid_type: A mezőkészlet („{$fieldset}”) nem illeszthető be a `types` beállításba, mert az egyik mezője (`{$name}`) nem `fields` beállítással rendelkező Object típusú mező.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
@@ -3119,6 +3507,8 @@ config:
     invalid_regex: A beállítás (`{$option}`) érvénytelen reguláris kifejezést tartalmaz (`{$pattern}`), ezért figyelmen kívül marad.
     # {$name} is the group name from the configuration; Don’t localize `reorder`, `group` and `view_groups`
     invalid_reorder_group: A `reorder` beállítás olyan nézetcsoportra hivatkozik (`{$name}`), amely nincs megadva a `view_groups` beállításban.
+    # {$path} is the folder path from the configuration; Don’t localize `nested.folders`
+    duplicate_nested_folder_path: 'A `nested.folders` beállítás a következő mappát többször is felsorolja: `{$path}`.'
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit` and `fields`
     invalid_bulk_edit_field: A `bulk_edit` beállítás `fields` listája olyan mezőre hivatkozik (`{$name}`), amely nincs megadva legfelső szintű mezőként a gyűjteményben.
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit`, `fields` and `multiple`
@@ -3133,6 +3523,8 @@ config:
     invalid_view_group_field: A `view_groups` beállítás olyan mezőre hivatkozik (`{$name}`), amely nincs megadva a gyűjteményben.
     # {$name} is the field name from the configuration; Don’t localize `view_filters`
     invalid_view_filter_field: A `view_filters` beállítás olyan mezőre hivatkozik (`{$name}`), amely nincs megadva a gyűjteményben.
+    # {$name} is the field name from the configuration; Don’t localize `view_filters`, `pattern`, `Boolean`, `Relation`, `Select`, `String` and `List`
+    unsupported_view_filter_field: 'A `view_filters` beállítás nem tudja szűrési értékként felkínálni a következő mező értékeit: `{$name}`. `pattern` vagy összehasonlító beállítás nélkül csak almezők nélküli Boolean, Relation, Select, String vagy List típusú mező támogatott.'
     # {$count} is the 1-based view group index in the configuration array; Don’t localize `name`
     missing_view_group_name: A sorban {$count}. nézetcsoportnak nem üres karakterláncként megadott `name` beállítással kell rendelkeznie.
     # {$name} is the invalid or duplicate view group name
@@ -3140,6 +3532,8 @@ config:
     duplicate_view_group_name: 'A nézetcsoportok nevének egyedinek kell lennie, de a következő név többször is szerepel: `{$name}`.'
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: A sorban {$count}. nézetszűrőnek nem üres karakterláncként megadott `name` beállítással kell rendelkeznie.
+    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `label` and `pattern`
+    missing_view_filter_label: A sorban {$count}. nézetszűrőnek rendelkeznie kell a `label` beállítással, ha `pattern` vagy összehasonlító beállítása van.
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: 'Érvénytelen nézetszűrőnév: `{$name}`. Nem tartalmazhat különleges karaktereket.'
     duplicate_view_filter_name: 'A nézetszűrők nevének egyedinek kell lennie, de a következő név többször is szerepel: `{$name}`.'
@@ -3147,11 +3541,18 @@ config:
     invalid_view_group_default: A `view_groups` `default` beállításának értéke `{$name}`, de nincs ilyen nevű nézetcsoport.
     # {$name} is the default view filter name from the configuration; Don’t localize `default` and `view_filters`
     invalid_view_filter_default: A `view_filters` `default` beállításának értéke `{$name}`, de nincs ilyen nevű nézetszűrő.
+    # {$name} is the default view filter name from the configuration; Don’t localize `default`, `view_filters` and `pattern`
+    unsupported_view_filter_default: A `view_filters` `default` beállítása `{$name}` értékű, de a `pattern` vagy összehasonlító beállítás nélküli nézetszűrőnek nincs alapértelmezés szerint alkalmazható értéke.
     # {$count} is the 1-based collection index in the configuration array; Don’t localize `name`
     missing_collection_name: A sorban {$count}. gyűjteménynek nem üres karakterláncként megadott `name` beállítással kell rendelkeznie.
     # {$name} is the invalid or duplicate collection name
     invalid_collection_name: 'Érvénytelen gyűjteménynév: `{$name}`. Nem tartalmazhat különleges karaktereket.'
     duplicate_collection_name: 'A gyűjtemények nevének egyedinek kell lennie, de a következő név többször is szerepel: `{$name}`.'
+    # {$count} is the 1-based collection group index; Don’t localize `name`
+    missing_collection_group_name: A sorban {$count}. gyűjteménycsoportnak nem üres karakterláncként megadott `name` beállítással kell rendelkeznie.
+    # {$name} is the invalid or duplicate collection group name
+    invalid_collection_group_name: 'Érvénytelen gyűjteménycsoportnév: `{$name}`. Nem tartalmazhat különleges karaktereket.'
+    duplicate_collection_group_name: 'A gyűjteménycsoportok nevének egyedinek kell lennie, de a következő név többször is szerepel: `{$name}`.'
     # {$count} is the 1-based file index inside a file collection; Don’t localize `name`
     missing_collection_file_name: A sorban {$count}. gyűjteményfájlnak nem üres karakterláncként megadott `name` beállítással kell rendelkeznie.
     # {$name} is the invalid or duplicate collection file name
@@ -3161,6 +3562,30 @@ config:
     collection_no_fields: A gyűjteménynek rendelkeznie kell legalább egy mezőt tartalmazó `fields` vagy `field_groups` beállítással.
     # Don’t localize `fields` and `field_groups`
     collection_file_no_fields: A gyűjteményfájlnak rendelkeznie kell legalább egy mezőt tartalmazó `fields` vagy `field_groups` beállítással.
+    # {$count} is the 1-based companion file index; Don’t localize `name`
+    missing_companion_file_name: A sorban {$count}. kísérőfájlnak nem üres karakterláncként megadott `name` beállítással kell rendelkeznie.
+    # {$name} is the invalid or duplicate companion file name
+    invalid_companion_file_name: 'Érvénytelen kísérőfájlnév: `{$name}`. Nem tartalmazhat különleges karaktereket.'
+    duplicate_companion_file_name: 'A kísérőfájlok nevének egyedinek kell lennie, de a következő név többször is szerepel: `{$name}`.'
+    # Don’t localize `fields` and `field_groups`
+    companion_file_no_fields: A kísérőfájlnak rendelkeznie kell a `fields` vagy a `field_groups` beállítással, legalább egy mezővel.
+    # Don’t localize `path`
+    companion_file_no_path: A kísérőfájlnak rendelkeznie kell a `path` beállítással.
+    # {$path} is the option value; Don’t localize `path`
+    invalid_companion_file_path: 'A kísérőfájl `path` értéke érvénytelen: `{$path}`. A gyűjtemény mappájához viszonyított, fájlkiterjesztés nélküli elérési útnak kell lennie.'
+    # {$path} is the option value; Don’t localize `path` and `companion_files`. The curly brackets
+    # are escaped with backslashes for MessageFormat 2
+    invalid_companion_path_tag: 'A `path` beállítás érvénytelen: `{$path}`. A `companion_files` beállítással csak a `\{\{slug\}\}` sabloncímke támogatott.'
+    # {$path} is the option value; Don’t localize `path` and `companion_files`
+    companion_path_slug_required: 'A `path` beállítás érvénytelen: `{$path}`. A `companion_files` beállítással tartalmaznia kell a `\{\{slug\}\}` címkét.'
+    # {$path} is the option value
+    duplicate_companion_path: 'A következő elérési út megegyezik a bejegyzés egy másik fájljáéval: `{$path}`.'
+    # Don’t localize `i18n`, `locale` and `folder`
+    companion_file_i18n_required: Ha a `folder` elérési út a `locale` helyőrzőt használja, a kísérőfájlnak rendelkeznie kell az `i18n` beállítással.
+    # Don’t localize `companion_files`
+    unsupported_companion_files: A `companion_files` beállítás csak bejegyzésgyűjteményben támogatott.
+    # {$prop} is the option name; Don’t localize `companion_files`
+    companion_files_unsupported_option: A `companion_files` beállítás nem használható a `{$prop}` beállítással együtt.
     # Don’t localize `fields` and `field_groups`
     field_groups_with_fields: A `fields` és a `field_groups` beállítás nem használható együtt. A `field_groups` beállítás figyelmen kívül marad.
     # {$count} is the 1-based field group index; Don’t localize `name`
@@ -3194,6 +3619,8 @@ config:
     date_field_type: 'Az elavult Date mezőtípust a Sveltia CMS nem támogatja. Használd helyette a DateTime mezőtípust a `type: date` beállítással.'
     # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
     hidden_field_locale_without_i18n: Egy Hidden típusú mező `default` beállítása a `\{\{locale\}\}` helyőrzőt használja, de a gyűjteményben nincs engedélyezve az i18n, így a tartalomnak nincs nyelve, amellyel kitölthetné.
+    # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
+    compute_field_locale_without_i18n: Egy Compute típusú mező `value` beállítása a `\{\{locale\}\}` helyőrzőt használja, de az i18n nincs engedélyezve a gyűjteményben, így a tartalomnak nincs nyelve, amellyel kitölthető lenne.
     # {$timeZone} is the invalid IANA timezone identifier from the configuration
     invalid_timezone: 'Érvénytelen időzóna: {$timeZone}. Érvényes IANA-időzóna-azonosítónak kell lennie, például `America/New_York` vagy `Asia/Tokyo`.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
@@ -3208,12 +3635,34 @@ config:
     removed_yaml_quote: 'A `yaml_quote` gyűjteménybeállítást a Sveltia CMS 5.0 eltávolította. Használd helyette a globális `output.yaml` beállítások `quote` opcióját. A `yaml_quote: true` megfelel a `quote: double` értéknek.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: Az `allow_multiple` beállítást a Sveltia CMS nem támogatja. Használd helyette a `multiple` beállítást, amelynek alapértéke `false`.
-    # Don’t localize `field`, `fields`, and `types`
-    invalid_list_field: A List típusú mező nem használhatja együtt a `field`, a `fields` és a `types` beállítást.
+    # Don’t localize `condition`, `all` and `any`
+    condition_list: A `condition` beállítás nem lehet lista. A szabályok kombinálásához használd az `all` vagy az `any` kulcsot.
+    condition_all_and_any: A `condition` beállítás nem tartalmazhatja egyszerre az `all` és az `any` kulcsot.
+    condition_mixed: A `condition` beállítás nem tartalmazhat `all` vagy `any` kulcsot egy szabállyal együtt.
+    condition_nested: A `condition` beállítás `all` vagy `any` listájában lévő szabályok nem ágyazhatók egymásba.
+    condition_empty_list: A `condition` beállítás `all` vagy `any` listájában legalább egy szabálynak kell lennie.
+    # Don’t localize `condition` and `field`
+    condition_no_field: A `condition` beállítás minden szabályának rendelkeznie kell a `field` beállítással.
+    # {$field} is the field name from the configuration; Don’t localize `eq`, `in` and `empty`
+    condition_no_operator: A `{$field}` mező `condition` szabályának rendelkeznie kell operátorral, például `eq`, `in` vagy `empty`.
+    # {$name} is the field name from the configuration
+    condition_unknown_field: A `condition` beállítás `{$name}` nevű mezőre hivatkozik, de ilyen mező nincs megadva.
+    condition_wildcard: 'A `condition` beállítás nem használhat `*` karaktert, mint itt: `{$name}`.'
+    condition_list_path: A `condition` beállítás nem hivatkozhat listaelemekben lévő mezőre, mint a `{$name}`. Hivatkozz egy testvérmezőre vagy a teljes listára.
+    # {$path} is the fields referring to each other, e.g. `columns → display → columns`
+    circular_condition: 'Körkörös feltétel: {$path}.'
+    # Don’t localize `on_demand`, `output`, `unset_optional_fields` and `true`
+    on_demand_without_unset: Az `on_demand` beállításhoz a globális `output` beállításokban az `unset_optional_fields` értékének `true`-nak kell lennie.
+    # Don’t localize `on_demand`, `required` and `false`
+    on_demand_required: Az `on_demand` beállítás nem használható kötelező mezőn. Állítsd a `required` értékét `false`-ra.
+    # Don’t localize `on_demand`
+    on_demand_unsupported: Az `on_demand` beállítás ennél a mezőnél nem támogatott, mert a mező nem hagyható megadatlanul.
+    # Don’t localize `field`, `fields`, `field_groups` and `types`
+    invalid_list_field: A List típusú mező nem használhatja együtt a `field`, a `fields` (vagy `field_groups`) és a `types` beállítást.
     # {$widget} is the configured widget value of the invalid variable type; Don’t localize `widget` and `object`
     invalid_list_variable_type: A List típusú mező változótípusa érvénytelen. A `widget` beállítás értéke `{$widget}`, de `object` értékűnek kell lennie.
-    # Don’t localize `fields`, and `types`
-    invalid_object_field: Az Object típusú mező nem használhatja együtt a `fields` és a `types` beállítást.
+    # Don’t localize `fields`, `field_groups` and `types`
+    invalid_object_field: Az Object típusú mező nem használhatja együtt a `fields` (vagy `field_groups`) és a `types` beállítást.
     # {$min} and {$max} are option names such as `min` and `max` or `minlength` and `maxlength`
     invalid_range_options: A minimumot megadó beállítás (`{$min}`) nem lehet nagyobb a maximumot megadó beállításnál (`{$max}`).
     # {$step} is the configured value; Don’t localize `step`
@@ -3250,6 +3699,8 @@ config:
     list_field_map_key_option_not_string: A List típusú mező `map_key_field` beállítása egy almezőre hivatkozik (`{$name}`), de az almező opcióinak karakterlánc-értékekkel kell rendelkezniük, mivel minden kulcs karakterláncként tárolódik.
     # {$name} is the subfield name; Don’t localize `map_key_field` and `required`
     list_field_map_key_not_required: A List típusú mező `map_key_field` beállítása egy almezőre hivatkozik (`{$name}`), de az almezőnek kötelezőnek kell lennie, mivel minden elemnek kulcsra van szüksége. Távolítsd el a `required` beállítását.
+    # {$name} is the subfield name; Don’t localize `map_key_field` and `condition`
+    list_field_map_key_conditional: 'A List típusú mező `map_key_field` beállítása a következő almezőre hivatkozik: `{$name}`, de ez az almező nem lehet rejtett, mert minden elemnek kulcsra van szüksége. Távolítsd el a `condition` beállítását.'
     # {$name} is the subfield name; Don’t localize `map_key_field`, `i18n: false` and `i18n: duplicate`
     list_field_map_key_not_localized: 'A List típusú mező `map_key_field` beállítása egy almezőre hivatkozik (`{$name}`), de az almezőnél nem lehet `i18n: false`, mivel az elemeknek minden nyelven kulcsra van szükségük. Használd az `i18n: duplicate` beállítást, vagy távolítsd el a beállítást.'
     # Don’t localize `i18n`, `duplicate_if_empty`, `multiple` and `true`
@@ -3278,10 +3729,20 @@ config:
     object_field_no_subfields: Az Object típusú mező `fields` vagy `types` beállításának legalább egy elemet kell tartalmaznia.
     # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
     image_unknown_property: A beállítás (`{$option}`) tartalmaz egy elemet (`{$name}`), amely nem képtulajdonság. Add hozzá az elemhez a `property` beállítást, amely megadja, melyik tulajdonságot tárolja.
+    # {$option} is `fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    video_unknown_property: A `{$option}` beállításban van egy `{$name}` nevű elem, amely nem videótulajdonság. Add meg az elemnél a `property` beállítást, amely megmondja, melyik tulajdonságot tárolja.
     # {$option} is `fields` or `image_fields`; {$name} is the property name
     image_duplicate_property: 'A beállításban (`{$option}`) ez a tulajdonság nem szerepelhet egynél többször: `{$name}`.'
     # {$option} is `fields` or `image_fields`; Don’t localize `src`
     image_missing_src: A beállításnak (`{$option}`) tartalmaznia kell az `src` tulajdonságot.
+    # {$name} is the item’s name from the configuration; Don’t localize `fields` and `property`
+    date_time_unknown_property: A `fields` beállításban van egy `{$name}` nevű elem, amely nem DateTime-tulajdonság. Add meg az elemnél a `property` beállítást, amely megmondja, melyik tulajdonságot tárolja.
+    # {$name} is the property name; Don’t localize `fields`
+    date_time_duplicate_property: 'A `fields` beállításban ez a tulajdonság nem szerepelhet egynél többször: `{$name}`.'
+    # Don’t localize `fields` and `datetime`
+    date_time_missing_datetime: A `fields` beállításnak tartalmaznia kell a `datetime` tulajdonságot.
+    # Don’t localize `auto_now` and `fields`
+    date_time_auto_now_unsupported: Az `auto_now` beállítás nem használható a `fields` beállítással együtt.
     # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
     seo_unknown_property: A `fields` beállítás tartalmaz egy elemet (`{$name}`), amely nem SEO-tulajdonság. Add hozzá az elemhez a `property` beállítást, amely megadja, melyik tulajdonságot tárolja, vagy a `widget` beállítást, hogy közönséges mező legyen.
     # {$name} is the property name; Don’t localize `fields`
@@ -3290,11 +3751,21 @@ config:
     seo_invalid_length: Ennek a tulajdonságnak (`{$name}`) a `length` beállítása a karakterek minimális és maximális számát tartalmazó lista kell, hogy legyen, például `[50, 60]`.
     # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
     seo_ai_unsupported_property: 'A `use_ai` beállítás ennél a tulajdonságnál nem érhető el: `{$name}`. A `title` vagy a `description` tulajdonsággal használd.'
+    relation_field_no_collection: Egy kapcsolatnál meg kell adni a `collection` vagy a `collections` beállítást.
+    # Don’t localize `collection` and `collections`
+    relation_field_collection_and_collections: A `collection` és a `collections` beállítás nem használható együtt.
+    # Don’t localize `file` and `collections`
+    relation_field_file_with_collections: A `file` beállítás nem használható a `collections` beállítással. Add meg inkább a `collections` egy elemében.
+    # {$first} and {$second} are collection names, followed by a file name after a slash if any; Don’t localize `value_field` and `collection`
+    relation_field_value_collision: A `{$first}` és a `{$second}` gyűjtemény ugyanazt a `value_field` sablont használja, ezért az egyik bejegyzése összetéveszthető a másikéval. Adj hozzá `\{\{collection\}\}` címkét vagy egyedi előtagot.
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: A hivatkozott `{$collection}` gyűjtemény érvénytelen vagy nincs megadva.
     relation_field_invalid_collection_file: A hivatkozott `{$file}` fájl érvénytelen vagy nincs megadva.
     # Don’t localize `file`
     relation_field_missing_file_name: Fájlgyűjteményre mutató kapcsolat esetén meg kell adni a `file` beállítást.
+    # Don’t localize `slug_field`, `value_field` and `slug`
+    slug_field_conflict: A `slug_field` beállítás nem használhatja a `{$key}` tulajdonságot, mert azt a `{$option}` beállítás már használja.
+    relation_field_slug_field: A `{$field}` tulajdonság nem mentődik a `{$collection}` gyűjteményben, amely a `slug_field` beállítást használja. Használd helyette a `\{\{slug\}\}` címkét a `value_field` beállításban.
     relation_field_invalid_value_field: A hivatkozott `{$field}` értékmező érvénytelen vagy nincs megadva.
     # {$collection} is the referenced collection name; Don’t localize `file`, `value_field` and `slug`.
     # The curly brackets are escaped with backslashes for MessageFormat 2
@@ -3347,10 +3818,20 @@ config:
     invalid_library_folder: 'Az alapértelmezett médiatár `folders` beállítása ismeretlen mappát tartalmaz (`{$key}`). Az értéknek a következők egyikének kell lennie: `field`, `entry`, `file`, `collection`, `global` vagy `assets:`, utána egy médiagyűjtemény nevével.'
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: A beállítást (`{$prop}`) a Sveltia CMS nem támogatja. Figyelmen kívül marad.
+    # {$name} is the name of a stock photo service, such as “Unsplash”. {$option} is an option path from
+    # the configuration, such as `media_libraries.stock_assets.providers[0]`
+    retired_stock_provider: 'A(z) {$name} stockfotó-szolgáltató már nem támogatott. Figyelmen kívül marad. Távolítsd el innen: `{$option}`.'
     # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
     invalid_theme_option: A beállítás (`{$option}`) értéke `{$value}`, amely nem használható, ezért az alapértelmezett érték érvényes.
+    invalid_preview_size: 'A következő előnézetméret figyelmen kívül marad: `{$name}`. A `width` és a `height` értékének {$min} és {$max} közötti egész számnak kell lennie.'
+    # Don’t localize `editor.live_preview` and `preview_path`
+    live_preview_without_preview_path: Az `editor.live_preview` beállítás be van kapcsolva, de a `preview_path` nincs megadva, ezért a beépített előnézet látható.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: A `publish_mode` `stages` beállítása csak az `editorial_workflow` közzétételi módra vonatkozik, ezért `{$type}` mód esetén figyelmen kívül marad.
+    # Don’t localize `external_review`, `publish_mode`, `editorial_workflow` and `draft`
+    publish_mode_external_review_ignored: A `publish_mode` `external_review` beállítása csak az `editorial_workflow` közzétételi módban érvényes, ha van a `draft` utáni ellenőrzési szakasz, ezért figyelmen kívül marad.
+    # Don’t localize `direct_publish`, `publish_mode` and `external_review`
+    publish_mode_direct_publish_ignored: A `publish_mode` `direct_publish` beállítása figyelmen kívül marad, mert az `external_review` engedélyezve van.
     # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
     ai_provider_api_key_exposed: 'Az `ai_providers` beállításban a következő szolgáltató `apiKey` beállítása kulcsot tartalmaz: „{$provider}”, amelyet bárki láthat, aki a konfigurációt olvashatja. Figyelmen kívül marad. Add meg bemeneti változóként, például `$\{input:apiKey\}`, a kulcsot pedig az MI-beállításokban írd be.'
     # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
@@ -3361,6 +3842,14 @@ config:
     inline_component_multiline_pattern: Ennek a soron belüli komponensnek a `pattern` beállítása `m` vagy `s` jelzőt tartalmaz, vagy sortörésekre illeszkedik, de a soron belüli komponensek csak egy bekezdésen belül illeszkednek.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'A `{$option}` beállítás `{$name}` eleme figyelmen kívül marad, mivel a `multiline: false` beállítású mező csak soron belüli tartalmat tartalmazhat.'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_unsupported: A `toolbar_menus` beállítás `{$name}` eleme figyelmen kívül marad, mert nem helyezhető eszköztármenübe.
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_duplicate: A `{$name}` elem többször is szerepel a `toolbar_menus` beállításban, ezért csak az első előfordulása érvényes.
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`, `buttons` and `editor_components`
+    toolbar_menu_item_disabled: A `toolbar_menus` beállítás `{$name}` eleme nem jelenik meg, mert nincs engedélyezve a `buttons` vagy az `editor_components` beállítással.
+    # Don’t localize `math` and `toolbar_menus`
+    toolbar_menu_math_disabled: A `toolbar_menus` beállítás `math` eleme nem jelenik meg, mert a `math` beállítás nincs bekapcsolva.
     # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
     image_ai_unsupported_property: 'A `use_ai` beállítás ennél a tulajdonságnál nem érhető el: `{$name}`. Az `alt`, a `description` vagy a `focus` tulajdonsággal használd.'
     # RichText field: `image_fields` option given along with the options it replaces
@@ -3375,6 +3864,12 @@ config:
     compute_field_self_reference: A Compute típusú mező `value` beállítása `{$name}` formában önmagára hivatkozik, így az értéke minden számításkor megváltozik, és sosem állandósul.
     # {$name} is a template tag like `fields.total`; Don’t localize `value`
     compute_field_reference_cycle: A Compute típusú mező `value` beállítása egy mezőre hivatkozik (`{$name}`), amely egy másik Compute típusú mező, és közvetlenül vagy más mezőkön keresztül visszahivatkozik erre a mezőre, így az értékeik sosem állandósulnak.
+    # {$widget} is a field type name, {$option} is an option name and {$tag} is a template tag
+    unsupported_template_tag: Egy {$widget} típusú mező `{$option}` beállítása a `{$tag}` címkét használja, amely nem támogatott, ezért üres értéket ad.
+    # {$suggestion} is a template tag to use instead; see above for the others
+    unsupported_template_tag_suggestion: 'Egy {$widget} típusú mező `{$option}` beállítása a `{$tag}` címkét használja, amely nem támogatott, ezért üres értéket ad. Használd helyette ezt: `{$suggestion}`.'
+    # {$option} is an option name and {$tag} is a template tag; Don’t localize `fields.*`
+    hidden_field_unsupported_field_tag: Egy Hidden típusú mező `{$option}` beállítása a `{$tag}` címkét használja, amely nem támogatott, ezért üres értéket ad. Másik mezőre Compute típusú mezővel hivatkozz.
     # Don’t localize `localize_format`, `true` and `de`
     localize_format_without_i18n: A `localize_format` beállítás értéke `true`, de a gyűjteményben nincs engedélyezve az i18n, így az érték angol formátumban íródik ki. Állítsd inkább a beállítást egy nyelvkódra, például `de`.
     # {$locale} is the locale code from the configuration; Don’t localize `localize_format`
@@ -3385,16 +3880,28 @@ config:
     preview_path_date_field_not_found: A `preview_path_date_field` beállítás olyan mezőnévre hivatkozik (`{$name}`), amelyhez nincs megadva DateTime típusú mező, így az előnézeti hivatkozás nem jelenik meg.
     # {$name} is the template tag from the configuration; Don’t localize `preview_path`
     preview_path_field_not_found: A `preview_path` beállítás olyan mezőre hivatkozik (`{$name}`), amely nincs megadva a gyűjteményben, így az előnézeti hivatkozás nem jelenik meg.
+    # Don’t localize `link_path`
+    link_path_no_date_field: A `link_path` beállítás dátum- és időcímkéket használ, de a gyűjteményben nincs DateTime típusú mező, amelyből kiolvashatók lennének, így a bejegyzés nem jelenik meg hivatkozásjavaslatként.
+    # {$name} is the field name from the configuration; Don’t localize `preview_path_date_field`
+    link_path_date_field_not_found: A `preview_path_date_field` beállítás `{$name}` nevű mezőre hivatkozik, de nincs ilyen nevű DateTime típusú mező, így a bejegyzés nem jelenik meg hivatkozásjavaslatként.
+    # {$name} is the template tag from the configuration; Don’t localize `link_path`
+    link_path_field_not_found: A `link_path` beállítás `{$name}` elemre hivatkozik, de ilyen mező nincs megadva a gyűjteményben, így a bejegyzés nem jelenik meg hivatkozásjavaslatként.
     # {$name} is the default identifier field name; Don’t localize `identifier_field` and `slug`
     missing_identifier_field: A gyűjteményben nincs `{$name}` mező, amellyel az új bejegyzések elnevezhetők, ezért minden új bejegyzés véletlenszerű URL-azonosítót kap. Adj hozzá egy `{$name}` mezőt, vagy állítsd be az `identifier_field` vagy a `slug` beállítást.
     # Don’t localize `slug`, `i18n`, `multiple_files`, `multiple_folders` and `multiple_root_folders`
     slug_i18n_ineffective: A `slug` `i18n` beállításának nincs hatása, mert a gyűjtemény nem a `multiple_files`, `multiple_folders` vagy `multiple_root_folders` i18n-struktúrát használja, amelyben minden nyelvnek saját fájlja van.
     # Don’t localize `slug`, `template` and `auto_increment`
     slug_template_ignored: A `slug` `template` beállítása figyelmen kívül marad, mert az `auto_increment` beállítás számozza helyette az URL-azonosítókat.
+    # Don’t localize `slug_field`, `i18n` and `localize`
+    slug_field_not_localized: A `slug_field` beállításnak nincs hatása honosított URL-azonosítók nélkül. Engedélyezd az `i18n` slug-beállítását, vagy használd a `localize` jelzőt a slug-sablonban, olyan i18n-struktúrával együtt, amelyben minden nyelvnek saját fájlja van.
+    slug_field_nested: A `slug_field` beállításnak nincs hatása beágyazott bejegyzéseket tartalmazó gyűjteményben.
+    slug_field_field: A `slug_field` beállításnak nincs hatása, mert meg van adva egy `{$key}` nevű mező.
     # {$file} is the file path; Don’t localize `file`, `locale`, `i18n`, `false`,
     # `omit_default_locale_from_file_path` and the example paths. The curly brackets in the examples
     # are escaped with backslashes for MessageFormat 2
     locale_not_omitted_from_file_path: A `locale` helyőrző nem távolítható el a `file` elérési útból (`{$file}`), így az alapértelmezett nyelv benne marad az `omit_default_locale_from_file_path` i18n-beállítás ellenére. A nyelv kihagyásához használd a helyőrzőt teljes mappanévként, például `\{\{locale\}\}/about.md`, vagy a fájlnév és a kiterjesztés között, például `about.\{\{locale\}\}.md`. A megtartásához állítsd a beállítást `false` értékre a fájl `i18n` beállításában.
+    # Don’t localize `admin`
+    collection_file_admin_ignored: Az `admin` beállítás csak egyedi oldalaknál támogatott. Figyelmen kívül marad.
     # Don’t localize `i18n`
     i18n_not_configured: Az `i18n` beállítás engedélyezve van, de az i18n nincs konfigurálva sem a konfiguráció legfelső szintjén, sem a gyűjteményben, így a beállításnak nincs hatása.
     # Don’t localize `public_folder` and `media_folder`
@@ -3428,6 +3935,7 @@ config_editor:
     private_config: A konfiguráció itt nem szerkeszthető, mert egy része privát konfigurációs fájlban van.
     no_file_access: A konfiguráció ezzel a háttérrendszerrel nem szerkeszthető.
     read_only: Nem szerkesztheted a konfigurációt, mert nem módosíthatod a tárolót.
+    other_branch: A konfiguráció itt nem szerkeszthető, mert nem a beállított ágon dolgozol, miközben a webhely a saját konfigurációját szolgálja ki.
   # Finding the configuration file in the repository
   locating: Konfigurációs fájl keresése a tárolóban…
   # {$url} is the URL the configuration file is served at
@@ -3457,6 +3965,16 @@ config_editor:
   file_collection: Fájlgyűjtemény
   singleton: Egyedi oldal
   divider: Elválasztó
+  # Group of collections and singletons, shown under a heading in the collection list
+  collection_group: Gyűjteménycsoport
+  add_collection_group: Gyűjteménycsoport hozzáadása
+  # Item of the collection list standing for the settings of a collection group
+  group_settings: Csoportbeállítások
+  # Choice of the Collection Group list for an item that isn’t in a group
+  no_collection_group: Nincs
+  # Action to move the items of a collection group out of it and remove the group
+  ungroup_collections: Csoport felbontása
+  ungroup_collections_confirm: Kiveszed az elemeket ebből a csoportból? A csoport és beállításai törlődnek.
   # Label of a collection list item without a name
   unnamed: Névtelen
   add_item: Hozzáadás
@@ -3469,6 +3987,16 @@ config_editor:
   text: Szöveg
   # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
   list: Lista
+  # Choice of a value that is a number
+  number: Szám
+  # Actions on a list of values, e.g. of a Relation field filter
+  add_value: Érték hozzáadása
+  delete_value: Érték törlése
+  # Asked before a change of an option that would lose some of its settings; {$name} is the option name
+  discard_settings: Beállítások elvetése
+  discard_settings_confirm: A(z) „{$name}” néhány beállítása ezzel a választással nem tartható meg. Elveted őket?
+  # Shown in the Index File tab while the index file has no fields of its own
+  index_file_no_fields: Az indexfájl a gyűjtemény mezőit használja. Adj hozzá egy mezőt, hogy saját mezői legyenek.
   no_options: Nincs itt szerkeszthető elem.
   no_schema: A beállítások nem szerkeszthetők, mert a CMS ezen buildje nem tartalmazza a konfigurációs sémát.
   # Tabs of a collection or singleton
@@ -3476,6 +4004,16 @@ config_editor:
   fields: Mezők
   files: Fájlok
   add_file: Fájl hozzáadása
+  # Companion files: other files of each entry of an entry collection, edited in tabs
+  companion_files: Kísérőfájlok
+  add_companion_file: Kísérőfájl hozzáadása
+  # {$name} is the companion file label or name
+  delete_companion_file_confirm: 'Törlöd ezt: „{$name}”? A tartalomfájljai megmaradnak a tárolóban.'
+  # Don’t localize `nested`, `meta.path` and `file`
+  companion_files_unsupported: A kísérőfájlok nem használhatók a `nested`, a `meta.path` vagy a `file` beállítással.
+  # Below the input for the path of a new companion file. The curly brackets are escaped; Don’t localize `slug`
+  companion_path_description: A gyűjtemény mappájához viszonyított elérési út fájlkiterjesztés nélkül, például \{\{slug\}\}/details.
+  companion_path_error: 'Adj meg a gyűjtemény mappájához viszonyított elérési utat, amely tartalmazza ezt: \{\{slug\}\}.'
   # Field tree
   add_field: Mező hozzáadása
   add_subfield: Almező hozzáadása
@@ -3488,21 +4026,36 @@ config_editor:
   # Field groups, shown as tabs in the entry editor
   field_group: Mezőcsoport
   add_field_group: Mezőcsoport hozzáadása
-  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  # Action to put the fields of a collection, file or Object/List field in a field group, so more groups can be added
   group_fields: Mezők csoportosítása
   # Button submitting the dialog of the action above
   group: Csoportosítás
   ungroup_fields: Csoportosítás megszüntetése
   ungroup_fields_confirm: Kiveszed a mezőket a csoportjaikból? A csoportok és beállításaik törlődnek.
   # {$name} is the field group label or name
-  delete_field_group_confirm: 'Törlöd ezt és a mezőit: „{$name}”? A bennük megadott értékek megmaradnak a tartalomfájlokban.'
+  delete_field_group_confirm: 'Törlöd ezt és a mezőit: „{$name}”? A bennük megadott értékek megmaradnak a tartalomfájlokban, kivéve, ha mentéskor az eltávolításukat választod.'
   # Kind of an item standing for the fields defined together in the `fieldsets` option
   fieldset: Mezőkészlet
   fieldset_description: Ennek a mezőkészletnek a mezői a Mezőkészletek lapon vannak megadva. A módosításuk mindenhol érvényes, ahová a mezőkészlet be van illesztve.
   fieldset_missing: Ez a mezőkészlet nincs megadva.
   edit_fieldset: Mezőkészlet szerkesztése
+  # Shown below the input for the `max_depth` option of an include of a fieldset; Don’t localize `required` and `false`
+  fieldset_max_depth_description: 'Ahányszor a mezőkészlet egymásba ágyazható, a legkülsőt is beleszámítva. Az ezt ismétlő List típusú mezőnél `required: false` legyen, különben a legbelső üres lista nem menthető.'
   # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
   edit_in_field_list: Az elem szerkesztéséhez válaszd ki a mezők listájában.
+  # The `condition` option of a field, which shows it only when other fields have certain values.
+  # {$number} is the position of the rule
+  condition_rule: '{$number}. szabály'
+  condition_combinator: Szabályok kombinálása
+  condition_field: Mező
+  condition_operator: Operátor
+  condition_value: Érték
+  choose_field: Válassz mezőt
+  choose_value: Válassz értéket
+  add_rule: Szabály hozzáadása
+  delete_rule: Szabály törlése
+  condition_unsupported: Ez a feltétel itt nem szerkeszthető. Szerkeszd a konfigurációs fájlban.
+  delete_condition: Feltétel törlése
   # Fieldsets tab
   fieldsets: Mezőkészletek
   fieldsets_description: A mezőkészlet olyan mezők együttese, amely bármely gyűjteménybe vagy fájlba, illetve List, Object vagy SEO típusú mezőbe beilleszthető.
@@ -3512,6 +4065,8 @@ config_editor:
   # {$name} is the fieldset name
   delete_fieldset_confirm: 'Törlöd ezt: „{$name}”?'
   delete_used_fieldset_confirm: 'Törlöd ezt: „{$name}”? A mezői átmásolódnak azokra a helyekre, ahová be van illesztve.'
+  # {$name} is the fieldset name
+  recursive_fieldset_not_deletable: A(z) „{$name}” nem törölhető, amíg máshol be van illesztve, mert önmagát is tartalmazza. Előbb távolítsd el ezeket a beillesztéseket.
   # Choice between a new field or variable type, and including a fieldset
   add_kind: Mit szeretnél hozzáadni?
   new_field: Új mező
@@ -3524,16 +4079,21 @@ config_editor:
   # {$name} is the collection or singleton name
   delete_confirm: 'Törlöd ezt: „{$name}”? A tartalomfájljai megmaradnak a tárolóban.'
   delete_divider_confirm: Törlöd ezt az elválasztót?
+  # {$name} is the collection group label or name
+  delete_collection_group_confirm: 'Törlöd ezt és a teljes tartalmát: „{$name}”? A tartalomfájlok megmaradnak a tárolóban.'
   # {$name} is the field or variable type label or name
-  delete_field_confirm: 'Törlöd ezt: „{$name}”? A benne megadott értékek megmaradnak a tartalomfájlokban.'
+  delete_field_confirm: 'Törlöd ezt: „{$name}”? A benne megadott értékek megmaradnak a tartalomfájlokban, kivéve, ha mentéskor az eltávolításukat választod.'
   # {$name} is the file label or name
   delete_file_confirm: 'Törlöd ezt: „{$name}”? A tartalomfájlja megmarad a tárolóban.'
+  # {$name} is the name of an item in a list, e.g. a preview size
+  delete_item_confirm: 'Törlöd ezt: „{$name}”?'
   # Dialog to add a collection, a file of a file collection, or a singleton
   add_dialog_title:
     entry: Bejegyzésgyűjtemény hozzáadása
     file: Fájlgyűjtemény hozzáadása
     singleton: Egyedi oldal hozzáadása
     collection_file: Fájl hozzáadása
+    companion_file: Kísérőfájl hozzáadása
   name: Név
   label: Címke
   folder: Mappa
@@ -3551,6 +4111,59 @@ config_editor:
   conflict: A konfigurációs fájl megváltozott a tárolóban, mióta megnyitottad. Töltsd újra a CMS-t a legújabb verzió szerkesztéséhez.
   save_failed: A konfigurációt nem sikerült menteni.
   discard_confirm: Elveted a konfiguráción végzett módosításokat?
+  # Dialog shown on saving when fields have been renamed, removed or added, to update the content
+  # files along with the configuration
+  content_update:
+    title: Tartalom frissítése
+    # Title and button of the dialog when only options in the configuration are updated
+    save: Mentés
+    intro: Néhány mező megváltozott. Válaszd ki, mi frissüljön a tartalomfájlokban; ez a konfigurációval együtt kerül commitra.
+    # Headings of the groups of changes
+    type:
+      rename: Átnevezett mezők
+      rename_type: Átnevezett változótípusok
+      remove: Eltávolított mezők értékeinek törlése
+      fill: Új mezők alapértelmezett értékeinek hozzáadása
+    # {$name} is the collection or file name
+    index_file: '{$name} (indexfájl)'
+    references: A konfigurációban frissített beállítások
+    checking: Tartalomfájlok ellenőrzése…
+    none_selected: Semmi sincs kijelölve, ezért a tartalomfájlok változatlanok maradnak.
+    nothing: Egyetlen tartalomfájlt sem kell módosítani.
+    summary: |
+      .input {$count :integer}
+      .match $count
+        one {{ {$count} tartalomfájl frissül. }}
+        *   {{ {$count} tartalomfájl frissül. }}
+    check_failed: Nem sikerült ellenőrizni a tartalomfájlokat. Próbáld újra.
+    config_file: A konfigurációs fájl egyben tartalomfájl is, ezért nem frissül a tartalommal együtt.
+    skipped: |
+      .input {$count :integer}
+      .match $count
+        one {{ {$count} fájl változatlan marad. }}
+        *   {{ {$count} fájl változatlan marad. }}
+    # Why a file is left as it is
+    skip_reason:
+      conflict: Az új néven már létezik érték.
+      shared: Egy ugyanezt a fájlt használó másik gyűjteményben még megvan a mező.
+      body_field: A módosítás a fájl törzsét érinti.
+      read_only: A fájl nem módosítható.
+      data_loss: A fájl újbóli mentésekor adatainak egy része elveszne.
+      failed: A fájlt nem sikerült ellenőrizni. A részletekért nézd meg a böngésző konzolját.
+    # Shown after a shortened list of files; {$count} is the number of files not listed
+    more: |
+      .input {$count :integer}
+      .match $count
+        one {{ …és még {$count} fájl }}
+        *   {{ …és még {$count} fájl }}
+    removal_warning: A törölt értékek a CMS-ben nem állíthatók vissza. Visszaszerzésükhöz vond vissza (revert) a commitot a tárolóban.
+    note: A webhely sablonjai, az egyéni előnézeti sablonok és az eseménykezelők még a régi neveket használhatják. Ezek nem frissülnek, ahogy a nem mentett piszkozatok sem.
+    unpublished_note: A nem közzétett bejegyzések sem frissülnek, és ütközhetnek ezzel a módosítással.
+    # Buttons
+    ok_button: Mentés és tartalom frissítése
+    config_only: Csak a konfiguráció mentése
+    content_changed: A tartalom időközben megváltozott. Ellenőrizd, mi fog frissülni, majd mentsd újra.
+    save_failed: A konfigurációt és a tartalmat nem sikerült menteni.
   # Shown when the user comes back to the editor with changes not saved yet
   restored: A korábban végzett, még nem mentett módosításaid visszaállítva.
   # Infobars shown after saving to a Git repository
@@ -3590,6 +4203,55 @@ viewing_editorial_workflow_without_review: 'Most a szerkesztői munkafolyamat t�
 # page only lists the drafts
 viewing_preview_workflow: 'Most a Piszkozatok oldalt látod. Piszkozatok: {$draft}. Törlésre vár: {$deletion}.'
 
+change_set:
+  # Button on the Workflow page to start a group of changes reviewed together, and the title of the
+  # dialog asking for its name
+  new: Új módosításcsomag
+  # Label of the name field in that dialog
+  name: Módosításcsomag neve
+  create: Létrehozás
+  creating: Módosításcsomag létrehozása…
+  created: A módosításcsomag elkészült.
+  create_failed: Nem sikerült létrehozni a módosításcsomagot. Próbáld újra.
+  # Heading of the list of change sets on the Workflow page
+  change_sets: Módosításcsomagok
+  open: Megnyitás
+  # Accessible name of the Open button on a change set card
+  open_named: '{$name} megnyitása'
+  files: |
+    .input {$count :integer}
+    .match $count
+      one {{ {$count} fájl }}
+      *   {{ {$count} fájl }}
+  working_notice: A(z) „{$name}” módosításcsomagon dolgozol. A módosításaidat együtt ellenőrzik és teszik közzé.
+  review: Véleményezés
+  leave: Kilépés
+  preview: Előnézet megnyitása
+  publish: Közzététel
+  publish_title: Módosításcsomag közzététele
+  publish_message: A módosításcsomag összes módosítása együtt lesz közzétéve.
+  publish_failed: Nem sikerült közzétenni a módosításcsomagot. Próbáld újra.
+  # Warning in the dialog confirming the publishing, when the user has edits not saved yet
+  unsaved_drafts: Az ebben a módosításcsomagban lévő nem mentett piszkozataid nem lesznek közzétéve.
+  # Error notification when the changes are saved but no review can be started for them
+  open_request_failed: Nem sikerült ellenőrzési kérést nyitni ehhez a módosításcsomaghoz. A módosításaid mentve vannak. Az újrapróbáláshoz töltsd újra az oldalt.
+  discard_title: Módosításcsomag elvetése
+  discard_message: A módosításcsomag összes módosítása elvész. Ez nem vonható vissza.
+  discard_failed: Nem sikerült elvetni a módosításcsomagot. Próbáld újra.
+  status_failed: Nem sikerült módosítani az állapotot. Próbáld újra.
+  # Accessible name of the menu to move a change set to another stage
+  change_status: Módosításcsomag állapotának módosítása
+  empty: Még nincsenek módosítások. Szerkessz egy bejegyzést vagy médiafájlt, és mentsd, hogy bekerüljön ebbe a módosításcsomagba.
+  other_files: Egyéb fájlok
+  deleted: (törölve)
+  # Error notifications when publishing is refused: the set has been committed to since it was
+  # opened, or holds changes the CMS can’t show
+  publish_refused_changed: A módosításcsomag megváltozott, mióta megnyitottad. Töltsd újra az oldalt, és nézd át a legfrissebb verziót a közzététel előtt.
+  publish_refused_other: Ez a módosításcsomag itt nem tehető közzé, mert olyan módosítások is tartoznak hozzá, amelyeket a CMS nem tud megjeleníteni. Kérj meg egy fejlesztőt, hogy nézze át.
+  # Warning on the change set screen when someone else has added changes, and the button to load them
+  changed_elsewhere: Ezt a módosításcsomagot máshol módosították. Mielőtt folytatod, töltsd újra, és nézd át a legfrissebb verziót.
+  reload: Újratöltés
+
 # Workflow status names. `drafts` is the plural form used as a column heading,
 # while `draft` is the singular form used in the editor’s status button.
 status:
@@ -3606,6 +4268,137 @@ status:
   deploying: Telepítés folyamatban
 
 workflow:
+  # Reviews of unpublished entries
+  review:
+    # Warning notification when an entry has been moved to the Ready stage but the pull request
+    # couldn’t be approved on the Git service
+    approval_failed: Az állapot megváltozott, de a jóváhagyást nem sikerült rögzíteni a Git-szolgáltatásban.
+    # Error when the review has been sent but the status couldn’t be changed afterwards
+    submitted_but_not_moved: A véleményedet elküldtük, de az állapotot nem sikerült módosítani. Ne küldd el újra a véleményt; módosítsd kézzel az állapotot.
+    # Error when the same review or comment is already being sent
+    already_submitting: Ennek a küldése már folyamatban van.
+    # Error when the user isn’t permitted to do something with a review
+    not_allowed: Ezt nem teheted meg ezzel a véleménnyel.
+    # Button that opens the Review dialog, in the editor toolbar and the Review panel, and the title of
+    # that dialog
+    review: Véleményezés
+    # Button in the notice saying changes have been requested, which opens the Review panel
+    show: Vélemény megtekintése
+    # Buttons in the Review dialog that submit the review, and the button on a changed field that
+    # opens a text box to comment on it
+    comment: Hozzászólás
+    request_changes: Módosítás kérése
+    approve: Jóváhagyás
+    # Outcome of a review in the Review panel
+    verdict_approved: Jóváhagyva
+    verdict_changes_requested: Módosítást kért
+    verdict_commented: Hozzászólt
+    # A review posted through a shared account on behalf of someone. {$name} is who reviewed, {$login}
+    # is the shared account
+    author_via: '{$name} a következőn keresztül: {$login}'
+    # Stands for someone whose account no longer exists
+    unknown_author: Ismeretlen felhasználó
+    # Note on a review made before the entry was last changed
+    outdated: Elavult
+    # Note on a review that has been dismissed on the Git service
+    dismissed: Elvetve
+    # Note on a review or comment by someone who can’t make changes to the repository
+    outsider: Nincs írási hozzáférése
+    refresh: Frissítés
+    # Notes in the Review panel and dialog, for a public and a private repository, and for one that
+    # may be either. {$service} is the Git service name
+    visibility_public: 'A hozzászólások itt jelennek meg, ahol bárki elolvashatja őket: {$service}.'
+    visibility_private: 'A hozzászólások itt jelennek meg, ahol a tárolóhoz hozzáférők elolvashatják őket: {$service}.'
+    visibility_unknown: 'A hozzászólások itt jelennek meg: {$service}. Ha a tároló nyilvános, bárki elolvashatja őket.'
+    # Added to the notes above for a user whose reviews are posted through a shared account
+    visibility_signature: A véleményeid tartalmazzák a nevedet és a felhasználónevedet.
+    load_failed: Nem sikerült betölteni a véleményeket.
+    empty: Még nincsenek vélemények vagy hozzászólások.
+    # Label of the text box and button for a general comment in the Review panel
+    add_comment_label: Hozzászólás írása
+    add_comment: Hozzászólás
+    reply: Válasz
+    # Accessible name of the text box of a reply
+    reply_label: Válaszod
+    resolve: Megoldottnak jelölés
+    reopen: Újranyitás
+    # Heading of a collapsed resolved comment. {$label} is the field label
+    resolved_label: 'Megoldva: {$label}'
+    # Heading of a resolved discussion started on the Git service
+    resolved_thread: Megoldott beszélgetés
+    # Where a discussion started on the Git service is. {$path} is a file path, {$line} a line number
+    thread_line: '{$path}, {$line}. sor'
+    # Link to a discussion the CMS can’t reply to. {$service} is the Git service name
+    reply_on: 'Válasz itt: {$service}'
+    # Accessible name of the button with a field label that jumps to the field. {$label} is the label
+    go_to_field: 'Ugrás ide: {$label}'
+    comment_failed: Nem sikerült elküldeni a hozzászólást. Próbáld újra.
+    failed: Nem sikerült elküldeni a véleményedet. Próbáld újra.
+    submitted: A véleményedet elküldtük.
+    # Section of the Review panel listing who is asked to review
+    requested_reviewers: Felkért véleményezők
+    no_requested_reviewers: Még senkit sem kértek fel véleményezésre.
+    request_review: Véleményezés kérése
+    # Accessible name of the button to withdraw a review request. {$name} is the person
+    remove_reviewer: '{$name} eltávolítása'
+    no_candidates: Nincs más, akit fel lehetne kérni.
+    candidates_failed: Nem sikerült betölteni a személyek listáját.
+    reviewer_failed: Nem sikerült frissíteni a véleményezőket. Próbáld újra.
+    # Shown in the Review panel when the entry has no unpublished changes
+    nothing_to_review: Nincs mit véleményezni.
+    # Explains why the Review button is disabled
+    unsaved: Véleményezés előtt mentsd a módosításaidat.
+    # Accessible name of the Comment button of a changed field, file or entry. {$label} is the field
+    # label, with the language name if there are several, or the name of the file or entry
+    comment_on_field: 'Hozzászólás ehhez: {$label}'
+    comment_on_entry: Hozzászólás a teljes bejegyzéshez
+    # Label of a comment on a whole entry, which is also written to the Git service
+    whole_entry: Teljes bejegyzés
+    # Note on a comment not submitted yet
+    pending: Függőben
+    summary_label: Összefoglaló
+    # Heading of the changes in the Review dialog
+    changes: Módosítások
+    new_entry: Ez a bejegyzés még nincs közzétéve, ezért minden tartalma új.
+    # The same messages for one of the files of an entry made of several files
+    new_file: Ez a fájl még nincs közzétéve, ezért minden tartalma új.
+    deleted_file: Ez a fájl a bejegyzés közzétételekor törlődik.
+    diff_failed: Nem sikerült betölteni a módosításokat.
+    head_changed: A bejegyzés megváltozott, mióta megnyitottad a párbeszédpanelt. Küldés előtt nézd meg a legfrissebb módosításokat.
+    show_latest: Legfrissebb módosítások megjelenítése
+    # Warning on the change set page and in the Review dialog of asset files, when there are new
+    # changes
+    files_changed: A fájlok megváltoztak, mióta megnyitottad őket. Küldés előtt nézd meg a legfrissebb módosításokat.
+    # Kind of change of a file in the Review dialog of the files changed in the Asset Library
+    file_uploaded: Feltöltve
+    file_deleted: Törölve
+    file_metadata: Metaadatok módosítva
+    # Confirmation shown when the Review dialog is closed with text that hasn’t been sent
+    discard_title: Elveted a véleményt?
+    discard_message: Amit írtál, még nincs elküldve, és elvész.
+    discard: Elvetés
+    # Notice at the top of the entry editor. {$names} lists who asked for changes
+    changes_requested_by: 'Módosításkérés érkezett: {$names}.'
+    changes_requested_by_updated: 'Módosításkérés érkezett: {$names}. A bejegyzés azóta frissült.'
+  # Notifications in the global toolbar, shown above the title of the entry or change set, or the
+  # number of files
+  review_notifications:
+    # The signed-in user is asked to review the change
+    review_requested: A véleményedet kérik
+    # Reviewers have asked the signed-in user to revise their change. {$names} lists the reviewers
+    changes_requested: 'Módosításkérés: {$names}'
+  # Summary of the reviews of an unpublished entry, shown on the cards of the Editorial Workflow page
+  review_badge:
+    changes_requested: Módosítást kértek
+    approved: Jóváhagyva
+    # The signed-in user has been asked to review and hasn’t done so yet
+    review_requested: Véleményt kértek tőled
+    # Shown next to “Changes requested” or “Approved”. {$names} is the list of reviewers
+    by: '{$names} részéről'
+    # Shown next to “Changes requested” when changes have been made since they were asked for
+    updated_since: azóta frissült
+    # Stands for a reviewer whose account no longer exists
+    unknown_reviewer: ismeretlen felhasználó
   # Buttons on a pending deletion card, and their confirmation dialogs. The two actions are the
   # reverse of a normal card’s: one calls the removal off, the other carries it out. The card’s own
   # buttons are labelled “Cancel” and “Delete”; the dialog needs the longer form, because it already
@@ -3702,6 +4495,27 @@ workflow:
       *   {{ Közülük {$count} még nincs közzétéve, ezért a nem közzétett módosításaid elvesznek. Az esetleges közzétett verziók közzétéve maradnak. }}
   # Confirmation dialog shown before merging the pull request. Keep the wording free of Git jargon.
   confirm_publishing_entry_after_build: Biztosan közzéteszed ezt a bejegyzést? A módosításaid a webhely újraépítése után jelennek meg élesben.
+  # Publish dialogs of entries, change sets and asset requests: warning shown when reviewers have
+  # requested changes, which doesn’t prevent publishing. {$names} is the list of those reviewers
+  publish_changes_requested: 'Módosításkérés érkezett: {$names}.'
+  # Same as above, when changes have been made since they were requested
+  publish_changes_requested_updated: 'Módosításkérés érkezett: {$names}. Azóta további módosítások történtek.'
+  # Same place, when changes have been made since every approval. {$names} is the list of those who
+  # approved
+  publish_approval_outdated: 'Korábbi verzió jóváhagyása: {$names}. Azóta további módosítások történtek.'
+  # Publish and schedule dialogs: heading of the list of the files in the media folder that are
+  # published along with the entry, followed by the note on each file, next to its path
+  files_published_along: 'Ezek a fájlok a bejegyzéssel együtt lesznek közzétéve:'
+  file_new: Új
+  file_replaced: A közzétett fájl helyére kerül
+  # Notice shown in the entry editor when the entry has unpublished changes that someone else saved
+  # as a draft, which the user’s own changes are added to. {$name} is the name of that person and
+  # {$time} when the draft was last saved
+  existing_draft: '{$name} nem közzétett módosításokat végzett ezen a bejegyzésen, utolsó mentés: {$time}. Amit mentesz, az ezekhez adódik hozzá.'
+  compare_with_published: Összehasonlítás a közzétett verzióval
+  # Publish dialogs: warning shown when the entry has unpublished changes that someone else saved.
+  # {$name} is the name of that person
+  publishes_others_changes: Ezzel azok a módosítások is közzé lesznek téve, amelyeket {$name} mentett ehhez a bejegyzéshez.
   # Workflow page: toast notifications shown while an entry is being published from a card, and
   # once publishing has completed
   publishing_entry: Bejegyzés közzététele…
@@ -3720,12 +4534,24 @@ workflow:
   # Error notification when an entry can’t be published because its branch has been committed to
   # since the entry was opened, so what would be published isn’t what was reviewed
   publish_refused_entry_changed: A bejegyzés megváltozott, mióta megnyitottad. Töltsd újra az oldalt, és nézd át a legfrissebb verziót a közzététel előtt.
+  # Error notification when an entry can’t be published from the CMS, because it uses an SVG image
+  # in a field that doesn’t allow SVG images, as they can contain a script that would run on the
+  # site. Keep the wording free of Git jargon
+  publish_refused_svg_images: Ez a bejegyzés itt nem tehető közzé, mert SVG-képet használ, amely parancsfájlt tartalmazhat. Használj más képformátumot, vagy kérj meg egy fejlesztőt, hogy ellenőrizze a képet, és engedélyezze az SVG-képeket a mezőben.
   review_on_x: 'Áttekintés itt: {$service}'
   from_fork: Forkból
   fork_entry_editable: 'Ez a bejegyzés egy közreműködő pull requestjéből származik, amelyet a következő forkból nyitott: „{$fork}”. A módosításaidat az ő ágára mentjük. A pull requestet a Git-szolgáltatásban nézheted át és olvaszthatod be.'
   fork_entry_locked: 'Ez a bejegyzés egy közreműködő pull requestjéből származik, amelyet a következő forkból nyitott: „{$fork}”. A közreműködő nem engedélyezi, hogy a karbantartók szerkesszék, ezért itt csak megtekinthető.'
   fork_not_editable: A közreműködő nem engedélyezi, hogy a karbantartók szerkesszék ezt a pull requestet.
   fork_entry_gone: A közreműködő pull requestje már nincs nyitva, ezért a módosítások nem menthetők bele.
+  # Error shown in the save error dialog when Save and Publish would also change entries or files of
+  # collections whose changes have to be reviewed on the Git service. `{$collections}` is one
+  # collection name or a list of them
+  publish_changes_reviewed_externally: |
+    .input {$count :integer}
+    .match $count
+      one {{ Ez a módosítás a(z) „{$collections}” gyűjtemény bejegyzéseit vagy fájljait is frissíti, amelyeket itt kell ellenőrizni: {$service}, ezért nem tehető közzé azonnal. Mentsd inkább a bejegyzést ellenőrzésre. }}
+      *   {{ Ez a módosítás a következő gyűjtemények bejegyzéseit vagy fájljait is frissíti: {$collections}. Ezeket itt kell ellenőrizni: {$service}, ezért a módosítás nem tehető közzé azonnal. Mentsd inkább a bejegyzést ellenőrzésre. }}
   # Error shown in the save error dialog when an entry can’t be saved for review, because a request
   # the CMS doesn’t show is already open from the branch the entry would be saved to. `{$number}` is
   # the request number, e.g. `#12` on GitHub or `!12` on GitLab. Keep the wording free of Git jargon
@@ -3821,6 +4647,8 @@ prefs:
     api_key_saved: API-kulcs mentve.
     api_key_removed: API-kulcs eltávolítva.
     api_key_invalid: A megadott API-kulcs érvénytelen. Ellenőrizd, és próbáld újra.
+    model_saved: Modell mentve.
+    model_deleted: Modell törölve.
 
   # Preferences operation errors
   error:
@@ -3913,6 +4741,8 @@ prefs:
       # Photo credit attribution
       # {$service} is the stock photo service name
       credit: 'Fotók forrása: {$service}'
+      # {$service} is the stock video service name
+      video_credit: 'Videók forrása: {$service}'
       no_services: Nincs beállítva <a>stockfotó-szolgáltatás</a>.
     cloud_storage:
       api_keys:
@@ -3922,6 +4752,13 @@ prefs:
       # {$service} is the cloud storage service name
       field_label: '{$service} API-kulcs'
       no_services: Nincs beállítva <a>felhőtárhely-szolgáltatás</a>.
+    # YouTube search. Don’t localize “YouTube”
+    youtube:
+      api_keys:
+        title: YouTube API-kulcs
+        description: A <a>YouTube-keresés</a> API-kulcsának kezelése.
+      # API key input label. {$service} is “YouTube”
+      field_label: '{$service} API-kulcs'
 
   # AI panel
   ai:
@@ -3932,6 +4769,44 @@ prefs:
     # API key input label, e.g., “OpenAI GPT API Key”
     # {$service} is the AI service name
     field_label: '{$service} API-kulcs'
+
+    # Section to add models of the user’s own, such as one served by Ollama on their computer
+    custom_models:
+      title: Saját modellek
+      description: Adj hozzá saját modelleket, például olyat, amelyet az Ollama szolgál ki a számítógépeden. Csak ebben a böngészőben mentődnek.
+      add: Modell hozzáadása
+      edit: Modell szerkesztése
+      delete: Modell törlése
+      # {$model} is the model name
+      confirm_delete: Biztosan törlöd a(z) „{$model}” modellt? Ha ez az utolsó, a szolgáltatója is eltávolításra kerül.
+      # Provider step of the dialog
+      provider: Szolgáltató
+      provider_description: Válassz szolgáltatót, vagy adj hozzá egyéni végpontot, például Ollamát vagy egy LLM-átjárót.
+      new_provider: Új egyéni végpont
+      next: Tovább
+      provider_name: Szolgáltató neve
+      api_type: API típusa
+      api_type_default: Alapértelmezett
+      api_type_chat_completions: Chat Completions API
+      api_type_responses: Responses API
+      api_type_messages: Messages API
+      url: Végpont URL-címe
+      url_placeholder: http://localhost:11434
+      api_key: API-kulcs (nem kötelező)
+      # Model step of the dialog
+      model_id: Modellazonosító
+      model_name: Megjelenített név
+      model_url: Végpont URL-címe (nem kötelező)
+      vision: Képeket is fogad
+      thinking: Válaszadás előtt gondolkodik
+      max_output_tokens: Kimeneti tokenek maximális száma
+      error:
+        missing_name: Adj nevet a szolgáltatónak.
+        duplicate_name: Már létezik ilyen nevű szolgáltató.
+        invalid_url: Adj meg egy érvényes URL-t, amely http:// vagy https:// előtaggal kezdődik.
+        missing_id: Add meg a modellazonosítót.
+        duplicate_id: Ennél a szolgáltatónál már van ilyen azonosítójú modell.
+        missing_url: Add meg a modell vagy a szolgáltató végpontjának URL-címét.
 
   # Accessibility panel
   accessibility:
@@ -3986,6 +4861,25 @@ prefs:
         field_label: Authorization fejléc (pl. Bearer <token>) (nem kötelező)
         saved: Authorization fejléc mentve.
         removed: Authorization fejléc eltávolítva.
+    resave:
+      title: Tartalom újramentése
+      description: A konfiguráció módosítása, például a mezők sorrendjének megváltoztatása után mentsd újra az összes bejegyzést egyetlen commitban, hogy az új formátumban íródjanak ki. Maga a tartalom nem változik, és a Markdown-szöveg is változatlan marad, kivéve, hogy a szerkesztőkomponensek a jelenlegi kimenetükkel íródnak ki. A fájlokban lévő megjegyzések törlődnek, kivéve a fájl elején állókat és a mezők „comment” beállításával megadottakat.
+      button_label: Teljes tartalom újramentése
+      checking: Fájlok ellenőrzése…
+      nothing: Minden fájl már a jelenlegi formátumban van.
+      summary: |
+        .input {$count :integer}
+        .match $count
+          one {{ {$count} fájl frissül. }}
+          *   {{ {$count} fájl frissül. }}
+      failed: |
+        .input {$count :integer}
+        .match $count
+          one {{ {$count} fájl nem menthető újra, ezért változatlan marad. A részletekért nézd meg a böngésző konzolját. }}
+          *   {{ {$count} fájl nem menthető újra, ezért változatlan marad. A részletekért nézd meg a böngésző konzolját. }}
+      check_failed: Nem sikerült ellenőrizni a fájlokat. Próbáld újra.
+      save_failed: Nem sikerült újramenteni a tartalmat. Próbáld újra.
+      confirm_button: Újramentés
 
 # ==============================================================================
 # Keyboard Shortcuts
@@ -3996,6 +4890,8 @@ keyboard_shortcuts_:
   view_content_library: Tartalomtár megtekintése
   view_asset_library: Médiatár megtekintése
   search: Keresés a bejegyzések és médiafájlok között
+  next_page: Ugrás a lapozott lista következő oldalára
+  previous_page: Ugrás a lapozott lista előző oldalára
   create_entry: Új bejegyzés létrehozása
   save_entry: Bejegyzés mentése
   cancel_editing: Bejegyzés szerkesztésének megszakítása

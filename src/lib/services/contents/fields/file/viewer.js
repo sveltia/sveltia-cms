@@ -83,18 +83,18 @@ const describeAsset = (asset) => ({
 /**
  * Describe a file on an external location.
  * @param {string} url URL.
- * @param {boolean} isImageField Whether the value is that of an Image field.
+ * @param {AssetKind} [fieldKind] Kind of media the field takes, if limited to one.
  * @returns {ViewableFile} File.
  */
-const describeURL = (url, isImageField) => {
+const describeURL = (url, fieldKind) => {
   const name = getLinkedFileName(url);
   const type = mime.getType(name);
 
-  // The extension tells the kind, but an image URL doesn’t necessarily have one. It comes first, as
-  // any URL on a host like `images.example.com` is otherwise taken as an image
+  // The extension tells the kind, but an image or video URL doesn’t necessarily have one. It comes
+  // first, as any URL on a host like `images.example.com` is otherwise taken as an image
   const kind = type
     ? getAssetKind(name)
-    : (getMediaKindFromPath(url) ?? (isImageField ? 'image' : getAssetKind(name)));
+    : (getMediaKindFromPath(url) ?? fieldKind ?? getAssetKind(name));
 
   return {
     name,
@@ -112,12 +112,18 @@ const describeURL = (url, isImageField) => {
  * Get the file to be shown in the file viewer, if it can be previewed: a media file, a PDF document
  * or a plaintext file.
  * @param {FileSource | undefined} source Source of the file.
- * @param {boolean} [isImageField] Whether the value is that of an Image field.
+ * @param {AssetKind} [fieldKind] Kind of media the field takes, if limited to one.
  * @returns {ViewableFile | undefined} File, or `undefined` if there is no file or it can’t be
  * previewed.
  */
-export const getViewableFile = (source, isImageField = false) => {
-  const { file, asset, url } = source ?? {};
+export const getViewableFile = (source, fieldKind = undefined) => {
+  const { file, asset, url, youtube } = source ?? {};
+
+  // A YouTube video has a player of its own in the preview, and isn’t a file to view
+  if (youtube) {
+    return undefined;
+  }
+
   /** @type {ViewableFile | undefined} */
   let viewableFile;
 
@@ -126,7 +132,7 @@ export const getViewableFile = (source, isImageField = false) => {
   } else if (asset) {
     viewableFile = describeAsset(asset);
   } else if (url) {
-    viewableFile = describeURL(url, isImageField);
+    viewableFile = describeURL(url, fieldKind);
   }
 
   return viewableFile && canPreviewFile(viewableFile.kind, viewableFile.name)

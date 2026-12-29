@@ -119,8 +119,8 @@ export const getRetrievedFileName = (name, type) =>
  * @returns {boolean} Result.
  */
 export const isExpectedType = (type, kind) => {
-  if (kind === 'image') {
-    return type.startsWith('image/');
+  if (kind) {
+    return type.startsWith(`${kind}/`);
   }
 
   return !['text/html', 'application/xhtml+xml'].includes(type);
@@ -135,7 +135,7 @@ export const isExpectedType = (type, kind) => {
  */
 export const getRetrievalErrorKey = (error, kind) => {
   if (error === 'type') {
-    return kind === 'image' ? 'image_type' : 'file_type';
+    return `${kind ?? 'file'}_type`;
   }
 
   return error;

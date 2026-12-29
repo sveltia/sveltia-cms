@@ -30,34 +30,17 @@
     });
   });
 
-  /**
-   * @typedef {{ collectionLabel: string, items: EntryBacklink[] }} EntryBacklinkGroup
-   */
-
-  /** @type {EntryBacklinkGroup[]} */
-  const groupedEntries = $derived.by(() => {
-    /** @type {EntryBacklinkGroup[]} */
-    const groups = [];
-
-    backlinks.forEach((ref) => {
-      const existing = groups.find((g) => g.collectionLabel === ref.collectionLabel);
-
-      if (existing) {
-        existing.items.push(ref);
-      } else {
-        groups.push({ collectionLabel: ref.collectionLabel, items: [ref] });
-      }
-    });
-
-    return groups;
-  });
+  // Group by collection name, not by label, which two collections can share
+  const groupedEntries = $derived([
+    ...Map.groupBy(backlinks, ({ collectionName }) => collectionName),
+  ]);
 </script>
 
 <PanelContainer title={_('entry_sidebar.backlinks.title')}>
   {#if backlinks.length > 0}
-    {#each groupedEntries as { collectionLabel, items }, index (collectionLabel)}
+    {#each groupedEntries as [collectionName, items], index (collectionName)}
       <section class="collection" role="group" aria-labelledby="{id}-{index}-label">
-        <h4 id="{id}-{index}-label">{collectionLabel}</h4>
+        <h4 id="{id}-{index}-label">{items[0].collectionLabel}</h4>
         {#each items as ref (ref.entry.id)}
           <Button
             class="ref"

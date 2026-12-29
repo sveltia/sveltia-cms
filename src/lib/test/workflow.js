@@ -22,6 +22,14 @@ export const workflowService = {
   fetchUnchangedPaths: vi.fn(),
   publish: vi.fn(),
   discard: vi.fn(),
+  fetchReviewStates: vi.fn(),
+  fetchReviewActivity: vi.fn(),
+  submitReview: vi.fn(),
+  addReviewComment: vi.fn(),
+  replyToThread: vi.fn(),
+  resolveThread: vi.fn(),
+  fetchReviewerCandidates: vi.fn(),
+  setReviewerRequest: vi.fn(),
 };
 
 /**

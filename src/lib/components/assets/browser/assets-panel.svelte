@@ -33,7 +33,8 @@
    * @typedef {object} Props
    * @property {boolean} [multiple] Whether to allow selecting multiple assets.
    * @property {MediaLibraryAssetKind} [kind] Kind of the assets being picked, which names the
-   * list: images, or files of any kind if `undefined`.
+   * list: images or videos, or files of any kind if
+   * `undefined`.
    * @property {Asset[]} [assets] Asset list.
    * @property {ViewType} [viewType] View type.
    * @property {string} [searchTerms] Search terms for filtering assets.

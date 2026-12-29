@@ -7,24 +7,41 @@ import { changeSet, switchChangeSet } from '$lib/services/backends/branch-select
 import { getAllLocalDrafts } from '$lib/services/contents/draft/local-drafts';
 import { deployments, deployPollTimedOut, productionSHA } from '$lib/services/deployments';
 import { recheckDeployments } from '$lib/services/deployments/poll';
+import { getChangeSetStages } from '$lib/services/workflow/change-set-stages';
 import { changeSetRequests, reviewedHead } from '$lib/services/workflow/change-set-state';
 import {
   canDiscardChangeSet,
   canPublishChangeSet,
   canReviewChangeSetExternally,
   discardChangeSet,
-  getChangeSetStages,
   isChangeSetReviewedExternally,
   moveChangeSet,
   publishChangeSet,
   recoverChangeSetRequest,
 } from '$lib/services/workflow/change-sets';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
+import { submitRequestReview } from '$lib/services/workflow/operations';
+import { ReviewDraft } from '$lib/services/workflow/reviews/draft.svelte';
+import { buildReviewBody } from '$lib/services/workflow/reviews/records';
+import { requestDrafts, resetReviews } from '$lib/services/workflow/reviews/state';
 import { createMockEntry, initTestConfig, setEntries } from '$lib/test/config';
-import { waitForToastsToHide } from '$lib/test/toast';
+import { createItem, setActivity } from '$lib/test/review-ui';
+import { createReview, setReviews } from '$lib/test/reviews';
+import { getShownToastText, waitForToastsToHide } from '$lib/test/toast';
 
 import ChangeSetReview from './change-set-review.svelte';
 
+vi.mock('$lib/services/workflow/operations', () => ({
+  addReviewComment: vi.fn(),
+  fetchReviewerCandidates: vi.fn(),
+  loadReviewActivity: vi.fn(),
+  replyToComment: vi.fn(),
+  replyToThread: vi.fn(),
+  resolveComment: vi.fn(),
+  resolveThread: vi.fn(),
+  setReviewerRequest: vi.fn(),
+  submitRequestReview: vi.fn(),
+}));
 vi.mock('$lib/services/app/navigation', async (importOriginal) => ({
   ...(await importOriginal()),
   goto: vi.fn(),
@@ -45,6 +62,11 @@ vi.mock('$lib/services/deployments/poll', () => ({
   recheckDeployments: vi.fn(async () => {}),
   retainDeployPolling: vi.fn(() => () => {}),
 }));
+vi.mock('$lib/services/workflow/change-set-stages', async (importOriginal) => ({
+  ...(await importOriginal()),
+  getChangeSetStage: vi.fn(() => 'draft'),
+  getChangeSetStages: vi.fn(() => ['draft', 'pending_review', 'pending_publish']),
+}));
 vi.mock('$lib/services/workflow/change-sets', async (importOriginal) => ({
   getChangeSetContents: /** @type {typeof import('$lib/services/workflow/change-sets')} */ (
     await importOriginal()
@@ -54,8 +76,6 @@ vi.mock('$lib/services/workflow/change-sets', async (importOriginal) => ({
   canReviewChangeSetExternally: vi.fn(() => false),
   isChangeSetReviewedExternally: vi.fn(() => false),
   discardChangeSet: vi.fn(),
-  getChangeSetStage: vi.fn(() => 'draft'),
-  getChangeSetStages: vi.fn(() => ['draft', 'pending_review', 'pending_publish']),
   moveChangeSet: vi.fn(),
   publishChangeSet: vi.fn(),
   recoverChangeSetRequest: vi.fn(async () => {}),
@@ -162,6 +182,25 @@ describe('ChangeSetReview', () => {
 
     await expect.element(dialog.getByText('may run scripts', { exact: false })).toBeVisible();
     await expect.element(dialog.getByRole('listitem')).toHaveTextContent('static/logo.svg');
+  });
+
+  test('warns of requested changes before publishing', async () => {
+    setReviews(4, [createReview('Ann', 'changes_requested')]);
+    changeSetRequests.current = [
+      /** @type {any} */ ({
+        branch: BRANCH,
+        title: 'Spring',
+        number: 4,
+        files: [{ path: 'static/a.png' }],
+      }),
+    ];
+    await render(ChangeSetReview);
+    await page.getByRole('button', { name: 'Publish' }).click();
+
+    await expect
+      .element(page.getByRole('alertdialog').getByText(/requested changes/))
+      .toBeVisible();
+    resetReviews();
   });
 
   test('lists the changed entries and files', async () => {
@@ -335,5 +374,133 @@ describe('ChangeSetReview', () => {
     expect(page.getByRole('button', { name: /^Review on/ }).query() !== null).toBe(reviewable);
     vi.mocked(isChangeSetReviewedExternally).mockReturnValue(false);
     vi.mocked(canReviewChangeSetExternally).mockReturnValue(false);
+  });
+
+  describe('reviewing', () => {
+    const files = [
+      { path: 'content/posts/hello.md' },
+      { path: 'static/new.png', previousPath: 'static/old.png' },
+      { path: 'static/a.png', deleted: true },
+    ];
+
+    /**
+     * Render the review of a change set with a pull request.
+     * @param {any[]} [changed] Files of the pull request.
+     */
+    const renderWithNumber = async (changed = files) => {
+      changeSetRequests.current = [
+        /** @type {any} */ ({
+          number: 7,
+          branch: BRANCH,
+          title: 'Spring',
+          headSHA: 'abc',
+          files: changed,
+          updatedDate: new Date(),
+        }),
+      ];
+      await render(ChangeSetReview);
+    };
+
+    beforeEach(() => {
+      resetReviews();
+      setActivity();
+    });
+
+    test('has a comment button for each entry and file, and the conversation', async () => {
+      await renderWithNumber();
+
+      await expect.element(page.getByText('Requested Reviewers')).toBeVisible();
+      await expect.element(page.getByRole('button', { name: 'Approve' })).toBeEnabled();
+      await page.getByRole('button', { name: 'Comment on \u2068Hello\u2069' }).click();
+      await page.getByRole('button', { name: 'Comment on \u2068static/new.png\u2069' }).click();
+      await page.getByRole('button', { name: 'Comment on \u2068static/a.png\u2069' }).click();
+      await expect
+        .element(page.getByRole('textbox', { name: 'Comment on \u2068static/a.png\u2069' }))
+        .toBeVisible();
+      await expect
+        .element(page.getByRole('textbox', { name: 'Comment on \u2068Hello\u2069' }))
+        .toBeVisible();
+    });
+
+    test('comments on a renamed entry file with the entry only', async () => {
+      await renderWithNumber([
+        { path: 'content/posts/hello.md', previousPath: 'content/posts/old.md' },
+      ]);
+
+      await expect
+        .element(page.getByRole('button', { name: 'Comment on \u2068Hello\u2069' }))
+        .toBeVisible();
+      await expect
+        .element(
+          page.getByRole('button', { name: 'Comment on \u2068content/posts/hello.md\u2069' }),
+        )
+        .not.toBeInTheDocument();
+    });
+
+    test('opens or scrolls to what a comment is on, if it’s still changed', async () => {
+      setActivity({
+        reviews: [
+          createItem('r1', {
+            verdict: 'commented',
+            body: buildReviewBody({
+              verdict: 'commented',
+              commit: 'abc',
+              summary: '',
+              comments: [
+                { id: 'c1', path: 'content/posts/hello.md', label: 'Hello', body: 'A' },
+                { id: 'c2', path: 'static/a.png', label: 'a.png', body: 'B' },
+                { id: 'c3', path: 'static/gone.png', label: 'gone.png', body: 'C' },
+              ],
+            }),
+          }),
+        ],
+      });
+      await renderWithNumber();
+
+      await expect
+        .element(page.getByRole('button', { name: 'Go to \u2068gone.png\u2069' }))
+        .not.toBeInTheDocument();
+      await page.getByRole('button', { name: 'Go to \u2068Hello\u2069' }).click();
+      expect(goto).toHaveBeenCalledWith(expect.any(String), { transitionType: 'forwards' });
+      await page.getByRole('button', { name: 'Go to \u2068a.png\u2069' }).click();
+      await vi.waitFor(() =>
+        expect(document.activeElement?.getAttribute('data-path')).toBe('static/a.png'),
+      );
+    });
+
+    test('drops the comments on files no longer changed once the latest are shown', async () => {
+      const draft = new ReviewDraft();
+
+      ['content/posts/hello.md', 'static/a.png', 'static/gone.png'].forEach((path) => {
+        draft.edit({ path, label: path });
+        draft.comments[path].text = 'Old';
+        draft.save(path);
+      });
+      requestDrafts.set(BRANCH, { draft, headSHA: 'old' });
+      await renderWithNumber();
+
+      await page.getByRole('button', { name: 'Show Latest Changes' }).click();
+      expect(Object.keys(draft.comments)).toEqual(['content/posts/hello.md', 'static/a.png']);
+    });
+
+    test('approves through the stage move of the page, waiting with other actions', async () => {
+      const { promise, resolve } = Promise.withResolvers();
+
+      vi.mocked(submitRequestReview).mockImplementation(async ({ move }) => {
+        await move('pending_publish', { reviewBody: 'Good' });
+        await promise;
+      });
+      await renderWithNumber();
+      await page.getByRole('button', { name: 'Approve' }).click();
+
+      await expect.element(page.getByRole('button', { name: 'Discard' })).toBeDisabled();
+      expect(moveChangeSet).toHaveBeenCalledWith(
+        expect.objectContaining({ branch: BRANCH }),
+        'pending_publish',
+        { reviewBody: 'Good' },
+      );
+      resolve(undefined);
+      await expect.poll(() => getShownToastText()).toContain('Your review has been submitted.');
+    });
   });
 });

@@ -1,4 +1,5 @@
 import { getCollection } from '$lib/services/contents/collection';
+import { isCompanionCollectionName } from '$lib/services/contents/collection/companion-names';
 import { getCollectionFile } from '$lib/services/contents/collection/files';
 
 /**
@@ -24,7 +25,10 @@ import { getCollectionFile } from '$lib/services/contents/collection/files';
  * @throws {Error} If the collection, file or locale is unknown, or the file is missing.
  */
 export const resolveTarget = ({ collection: collectionName, file: fileName, locale }) => {
-  const collection = getCollection(collectionName);
+  // The internal name of a companion file isn’t part of the API
+  const collection = isCompanionCollectionName(collectionName)
+    ? undefined
+    : getCollection(collectionName);
 
   if (!collection) {
     throw new Error(`Unknown collection: "${collectionName}"`);

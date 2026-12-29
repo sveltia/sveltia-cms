@@ -1,7 +1,8 @@
 <!--
   @component
   Review the change set being worked on: its changed files, review stage and preview, with buttons
-  to publish or discard it. It takes the place of the board on the Editorial Workflow page.
+  to publish or discard it, and the reviews and comments on it. It takes the place of the board on
+  the Editorial Workflow page.
 -->
 <script>
   import { _ } from '@sveltia/i18n';
@@ -20,6 +21,9 @@
   import ActiveFilesWarning from '$lib/components/assets/shared/active-files-warning.svelte';
   import SpinnerIcon from '$lib/components/common/spinner-icon.svelte';
   import ExternalReviewButton from '$lib/components/workflow/external-review-button.svelte';
+  import ReviewWarning from '$lib/components/workflow/review-warning.svelte';
+  import RequestReview from '$lib/components/workflow/reviews/request-review.svelte';
+  import ReviewCommentField from '$lib/components/workflow/reviews/review-comment-field.svelte';
   import StatusBadge from '$lib/components/workflow/status-badge.svelte';
   import { goto } from '$lib/services/app/navigation';
   import { changeSet, switchChangeSet } from '$lib/services/backends/branch-selection';
@@ -29,6 +33,7 @@
   import { getBranchPreviewControl } from '$lib/services/deployments/control';
   import { recheckDeployments, retainDeployPolling } from '$lib/services/deployments/poll';
   import { openNewTab } from '$lib/services/utils/window';
+  import { getChangeSetStage, getChangeSetStages } from '$lib/services/workflow/change-set-stages';
   import {
     findChangeSetRequest,
     getChangeSetName,
@@ -40,8 +45,6 @@
     canReviewChangeSetExternally,
     discardChangeSet,
     getChangeSetContents,
-    getChangeSetStage,
-    getChangeSetStages,
     isChangeSetReviewedExternally,
     moveChangeSet,
     publishChangeSet,
@@ -53,6 +56,8 @@
 
   /**
    * @import { WorkflowPullRequest, WorkflowStatus } from '$lib/types/private';
+   * @import { ReviewDraft } from '$lib/services/workflow/reviews/draft.svelte';
+   * @import { FieldComment } from '$lib/services/workflow/reviews/records';
    */
 
   let showPublishDialog = $state(false);
@@ -68,6 +73,11 @@
   let itemsVersion = $state(0);
   /** Whether a manual re-check of the deployment is in flight. */
   let rechecking = $state(false);
+  /** Whether a review is being sent, which other actions wait for. */
+  let reviewing = $state(false);
+  let showSubmittedToast = $state(false);
+  /** @type {HTMLElement | undefined} */
+  let fileList = $state();
 
   const branch = $derived(changeSet.current?.branch ?? '');
   const request = $derived(findChangeSetRequest(branch));
@@ -97,6 +107,41 @@
   const changes = $derived(
     getChangeSetContents(/** @type {WorkflowPullRequest} */ (request).files, allEntries.current),
   );
+
+  // Only read while there’s a pull request with files
+  const entryFilePaths = $derived(new Set(changes.entries.flatMap(({ filePaths }) => filePaths)));
+  const commentPaths = $derived([
+    ...changes.entries.map(({ filePaths }) => filePaths[0]),
+    ...changes.others.map(({ path }) => path),
+  ]);
+
+  /**
+   * Get how to show what a comment is on: open the entry, or go to the file in the list.
+   * @param {FieldComment} comment Comment.
+   * @returns {(() => void) | undefined} Function, or `undefined` if it’s no longer changed.
+   */
+  const getItemHandler = ({ path }) => {
+    const entry = changes.entries.find(({ filePaths }) => filePaths.includes(path));
+
+    if (entry) {
+      return () => {
+        goto(entry.path, { transitionType: 'forwards' });
+      };
+    }
+
+    if (!changes.others.some((file) => file.path === path)) {
+      return undefined;
+    }
+
+    return () => {
+      const item = /** @type {HTMLElement} */ (
+        fileList?.querySelector(`[data-path="${CSS.escape(path)}"]`)
+      );
+
+      item.scrollIntoView({ block: 'nearest' });
+      item.focus();
+    };
+  };
 
   /* v8 ignore start -- reloading the page would tear the test down */
   /**
@@ -181,6 +226,72 @@
   };
 </script>
 
+{#snippet commentField(
+  /** @type {ReviewDraft} */ draft,
+  /** @type {string} */ path,
+  /** @type {string} */ label,
+)}
+  {const name = $derived(_('workflow.review.comment_on_field', { values: { label } }))}
+  <div role="none" class="comment">
+    <ReviewCommentField
+      {draft}
+      target={{ path, label }}
+      buttonLabel={_('workflow.review.comment')}
+      buttonName={name}
+      textLabel={name}
+    />
+  </div>
+{/snippet}
+
+{#snippet changeList(/** @type {ReviewDraft | undefined} */ draft = undefined)}
+  {#if changes.entries.length}
+    <div role="none">
+      <h4 role="none" id="change-set-entries">{_('entries')}</h4>
+      <ul aria-labelledby="change-set-entries">
+        {#each changes.entries as { key, label, path, filePaths } (key)}
+          <li>
+            <Button
+              variant="link"
+              {label}
+              onclick={() => {
+                goto(path, { transitionType: 'forwards' });
+              }}
+            />
+            {#if draft}
+              {@render commentField(draft, filePaths[0], label)}
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    </div>
+  {/if}
+  {#if changes.others.length}
+    <div role="none">
+      <h4 role="none" id="change-set-files">{_('change_set.other_files')}</h4>
+      <ul aria-labelledby="change-set-files" bind:this={fileList}>
+        {#each changes.others as { path, previousPath, deleted } (path)}
+          <li tabindex="-1" data-path={path}>
+            <span role="none">
+              {#if previousPath}
+                <bdi>{previousPath}</bdi>
+                <span aria-hidden="true">→</span>
+              {/if}
+              <bdi>{path}</bdi>
+              {#if deleted}
+                <span role="none" class="deleted">{_('change_set.deleted')}</span>
+              {/if}
+            </span>
+            <!-- A renamed file of an entry is commented on with the entry -->
+            {#if draft && !entryFilePaths.has(path)}
+              {@render commentField(draft, path, path)}
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    </div>
+  {/if}
+{/snippet}
+
 <div role="none" class="review">
   <h3 role="none"><bdi>{getChangeSetName(branch)}</bdi></h3>
   <div role="none" class="actions">
@@ -189,7 +300,7 @@
         variant="tertiary"
         label={statusName}
         aria-label={statusName}
-        disabled={busy || unseen}
+        disabled={busy || reviewing || unseen}
         popupPosition="bottom-left"
       >
         {#snippet popup()}
@@ -233,6 +344,7 @@
         variant="primary"
         label={_('change_set.publish')}
         disabled={busy ||
+          reviewing ||
           unseen ||
           readonly ||
           !request?.files.length ||
@@ -245,7 +357,7 @@
     <Button
       variant="secondary"
       label={_('discard')}
-      disabled={busy || unseen || readonly || !canDiscardChangeSet(request)}
+      disabled={busy || reviewing || unseen || readonly || !canDiscardChangeSet(request)}
       onclick={() => {
         showDiscardDialog = true;
       }}
@@ -277,40 +389,26 @@
     <EmptyState>
       <span role="none">{_('change_set.empty')}</span>
     </EmptyState>
+  {:else if request.number !== undefined && stages.length > 1}
+    {#key branch}
+      <RequestReview
+        pullRequest={request}
+        move={(status, options) => moveChangeSet(request, status, options)}
+        paths={commentPaths}
+        getFieldHandler={getItemHandler}
+        disabled={busy || unseen}
+        bind:submitting={reviewing}
+        onSubmitted={() => {
+          showSubmittedToast = true;
+        }}
+      >
+        {#snippet children(/** @type {ReviewDraft} */ draft)}
+          {@render changeList(draft)}
+        {/snippet}
+      </RequestReview>
+    {/key}
   {:else}
-    {#if changes.entries.length}
-      <h4 role="none" id="change-set-entries">{_('entries')}</h4>
-      <ul aria-labelledby="change-set-entries">
-        {#each changes.entries as { key, label, path } (key)}
-          <li>
-            <Button
-              variant="link"
-              {label}
-              onclick={() => {
-                goto(path, { transitionType: 'forwards' });
-              }}
-            />
-          </li>
-        {/each}
-      </ul>
-    {/if}
-    {#if changes.others.length}
-      <h4 role="none" id="change-set-files">{_('change_set.other_files')}</h4>
-      <ul aria-labelledby="change-set-files">
-        {#each changes.others as { path, previousPath, deleted } (path)}
-          <li>
-            {#if previousPath}
-              <bdi>{previousPath}</bdi>
-              <span aria-hidden="true">→</span>
-            {/if}
-            <bdi>{path}</bdi>
-            {#if deleted}
-              <span role="none" class="deleted">{_('change_set.deleted')}</span>
-            {/if}
-          </li>
-        {/each}
-      </ul>
-    {/if}
+    {@render changeList()}
   {/if}
 </div>
 
@@ -327,6 +425,7 @@
   }}
 >
   {_('change_set.publish_message')}
+  <ReviewWarning pullRequest={request} />
   <ActiveFilesWarning files={request?.files} />
   {#if unsavedDrafts.length}
     <Alert status="warning">{_('change_set.unsaved_drafts')}</Alert>
@@ -343,6 +442,10 @@
 >
   {_('change_set.discard_message')}
 </ConfirmationDialog>
+
+<Toast bind:show={showSubmittedToast}>
+  <Alert status="success">{_('workflow.review.submitted')}</Alert>
+</Toast>
 
 <Toast bind:show={showError}>
   <Alert status="error">{errorMessage}</Alert>
@@ -384,8 +487,17 @@
     list-style: none;
 
     li {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      column-gap: 8px;
       padding-block: 4px;
+      overflow-wrap: anywhere;
     }
+  }
+
+  .comment:has(:global(.pending-comment)) {
+    flex-basis: 100%;
   }
 
   .deleted {

@@ -41,13 +41,19 @@
   /** @type {Props} */
   let { fieldConfig, kind, multiple = false, hidden = false, onSelect } = $props();
 
-  /** @type {HTMLIFrameElement | null} */
-  let iframe = null;
+  /**
+   * Get the frame of the Cloudinary Media Library. It’s looked up each time, as the iframe
+   * component may render or replace the frame after this panel is mounted.
+   * @returns {HTMLIFrameElement | null} Frame, if rendered.
+   */
+  const getFrame = () => document.querySelector('iframe#cloudinary-iframe');
 
   /**
    * Send configuration message to the Cloudinary Media Library iframe.
    */
   const sendMessage = () => {
+    const iframe = getFrame();
+
     const data = {
       type: 'ML_WIDGET_SHOW',
       data: {
@@ -70,12 +76,7 @@
   const onMessage = (event) => {
     const data = parseMessage(event);
 
-    // Looked up each time, as the iframe component may render or replace the frame later
-    const frame = /** @type {HTMLIFrameElement | null} */ (
-      document.querySelector('iframe#cloudinary-iframe')
-    );
-
-    if (!data || !isExpectedSource(event, data.type, frame?.contentWindow)) {
+    if (!data || !isExpectedSource(event, data.type, getFrame()?.contentWindow)) {
       return;
     }
 
@@ -105,7 +106,6 @@
   };
 
   onMount(() => {
-    iframe = document.querySelector('iframe#cloudinary-iframe');
     window.addEventListener('message', onMessage);
 
     return () => {

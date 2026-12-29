@@ -7,7 +7,8 @@
   an Object or List field or a variable type, can be put in field groups, which are shown as the
   children of their holder in the tree. The toolbar of the tree groups the top-level fields; the
   fields of the selected item, or those of the holder of a selected nested group, are grouped from
-  the settings. Deleting a field leaves its values in the content files.
+  the settings. Deleting a field leaves its values in the content files, unless the user chooses to
+  remove them when saving.
 -->
 <script>
   import { _ } from '@sveltia/i18n';
@@ -18,6 +19,7 @@
   import ConditionInput from '$lib/components/admin/config-editor/condition-input.svelte';
   import ExtractFieldsetDialog from '$lib/components/admin/config-editor/extract-fieldset-dialog.svelte';
   import FieldTreeItem from '$lib/components/admin/config-editor/field-tree-item.svelte';
+  import GroupSelect from '$lib/components/admin/config-editor/group-select.svelte';
   import ListToolbar from '$lib/components/admin/config-editor/list-toolbar.svelte';
   import OptionRow from '$lib/components/admin/config-editor/option-row.svelte';
   import SchemaForm from '$lib/components/admin/config-editor/schema-form.svelte';
@@ -40,6 +42,7 @@
     groupFields,
     hasFieldGroups,
     moveFieldToGroup,
+    removeEmptyFieldLists,
     removeField,
     ungroupFields,
   } from '$lib/services/config/editor/field-tree';
@@ -82,10 +85,14 @@
    * @property {string} [fieldsetName] Name of the fieldset the fields are in, if any.
    * @property {(name: string) => void} onOpenFieldset Function called to edit a fieldset included
    * in the fields.
+   * @property {boolean} [optional] Whether the holder can do without fields, like an index file, so
+   * the options are removed once their last item is.
+   * @property {string} [emptyMessage] Message shown without any field. Default: “There are no
+   * fields.”.
    */
 
   /** @type {Props} */
-  let { holder, config, fieldsetName, onOpenFieldset } = $props();
+  let { holder, config, fieldsetName, onOpenFieldset, optional = false, emptyMessage } = $props();
 
   /**
    * The `max_depth` option given to a new include that closes a loop, which has to have one.
@@ -270,6 +277,10 @@
     if (selected) {
       removeField(holder, selected.item);
       selected = undefined;
+
+      if (optional) {
+        removeEmptyFieldLists(holder);
+      }
     }
   };
 
@@ -375,7 +386,7 @@
         {/each}
       </Tree>
     {:else}
-      <p>{_('config_editor.no_fields')}</p>
+      <p>{emptyMessage ?? _('config_editor.no_fields')}</p>
     {/if}
   </div>
   <div role="none" class="settings">
@@ -470,25 +481,19 @@
             </div>
           {/if}
           {#if ownGroup && ownGroup.groups.length > 1}
-            {const labelId = $derived(`${formId}-group-label`)}
-            <div role="none" class="type">
-              <span role="none" id={labelId}>{_('config_editor.field_group')}</span>
-              <Select
-                aria-labelledby={labelId}
-                value={ownGroup.group.name}
-                onChange={(event) => {
-                  moveFieldToGroup(ownGroup.holder, item, event.detail.value);
-                }}
-              >
-                {#each ownGroup.groups as group (group)}
-                  <Option
-                    value={group.name}
-                    label={getItemLabel(group)}
-                    selected={group === ownGroup.group}
-                  />
-                {/each}
-              </Select>
-            </div>
+            <GroupSelect
+              label={_('config_editor.field_group')}
+              groups={ownGroup.groups}
+              current={ownGroup.group}
+              onMove={(group) => {
+                // There’s no choice taking the field out of the groups
+                moveFieldToGroup(
+                  ownGroup.holder,
+                  item,
+                  /** @type {Record<string, any>} */ (group).name,
+                );
+              }}
+            />
           {/if}
           {#if nestedHolder}
             {const nestedGrouped = $derived(hasFieldGroups(nestedHolder))}
@@ -598,6 +603,10 @@
     }
 
     ungroupFields(/** @type {Record<string, any>} */ (groupingHolder));
+
+    if (optional && groupingHolder === holder) {
+      removeEmptyFieldLists(holder);
+    }
   }}
 >
   {_('config_editor.ungroup_fields_confirm')}

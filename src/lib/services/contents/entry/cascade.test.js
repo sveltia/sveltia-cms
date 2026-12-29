@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { lockedBranch } from '$lib/services/backends/branch-access';
+import { allEntries } from '$lib/services/contents';
 import { getPreviewPath } from '$lib/services/contents/entry';
 import {
   buildTargetChanges,
@@ -252,6 +253,18 @@ describe('getFieldBlockers()', () => {
     expect(blocker.fieldLabel).toBe('tag');
   });
 
+  test('labels a singleton with the localized label rather than the internal name', () => {
+    validateAnyField.mockReturnValue({ valid: false });
+
+    const [blocker] = getFieldBlockers({
+      ...baseArgs,
+      collection: { name: '_singletons', _type: 'singleton' },
+    });
+
+    expect(blocker.collectionName).toBe('_singletons');
+    expect(blocker.collectionLabel).toBe('files');
+  });
+
   test('checks each field', () => {
     validateAnyField.mockReturnValueOnce({ valid: true }).mockReturnValueOnce({ valid: false });
 
@@ -327,6 +340,36 @@ describe('buildTargetChanges()', () => {
     expect(buildEntryUpdateChanges).toHaveBeenCalledWith(
       expect.objectContaining({ entry: savingEntries[0] }),
     );
+  });
+
+  test('records the previous path only when asked to', async () => {
+    const collection = {
+      ...postsCollection,
+      preview_path: 'posts/{{slug}}/',
+      fields: [],
+      _i18n: { defaultLocale: 'en' },
+    };
+
+    const published = {
+      ...createPost('a'),
+      locales: { en: { slug: 'a', path: 'content/posts/a.md', content: { tag: 'x' } } },
+    };
+
+    const entry = {
+      ...published,
+      locales: { en: { ...published.locales.en, content: { tag: 'y' } } },
+    };
+
+    allEntries.current = [published];
+    getPreviewPath.mockImplementation(({ content }) => `posts/${content.tag}/`);
+
+    const targets = [{ entry, collection }];
+    const current = await buildTargetChanges({ targets });
+    const earlier = await buildTargetChanges({ targets, recordRedirects: false });
+
+    expect(current.savingEntries[0].locales.en.content['aliases.0']).toBe('/posts/x/');
+    expect(earlier.savingEntries[0].locales.en.content).toEqual({ tag: 'y' });
+    allEntries.current = [];
   });
 
   test('passes the collection file along', async () => {

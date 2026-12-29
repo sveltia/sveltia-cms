@@ -2,7 +2,7 @@ import { isDraftFieldHidden } from '$lib/services/contents/draft/conditions';
 import { updateFieldValue } from '$lib/services/contents/draft/update';
 import { getFieldLocaleAccess } from '$lib/services/contents/editor/locale';
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
-import { RICH_TEXT_FIELD_TYPES } from '$lib/services/contents/fields';
+import { MEDIA_FIELD_TYPES, RICH_TEXT_FIELD_TYPES } from '$lib/services/contents/fields';
 import {
   findComponentTextField,
   findNestedTextField,
@@ -191,15 +191,15 @@ export const insertCredit = ({ draft, locale, target, credit }) => {
 /**
  * Check whether the photo credits already in a field next to the given file field can be replaced,
  * because they can only belong to the photo the file field held before. That’s the case when the
- * file field takes a single file and is the only File or Image field there. Otherwise the credits
- * are kept, as they may belong to the photos still in the field, or in another file field.
+ * file field takes a single file and is the only File, Image or Video field there. Otherwise the
+ * credits are kept, as they may belong to the photos still in the field, or in another file field.
  * @param {Field[]} fields Fields the file field belongs to, along with the field taking credits.
  * @param {string} fileFieldName Name of the file field.
  * @returns {boolean} Result.
  */
 const canReplaceCredits = (fields, fileFieldName) => {
   const fileFields = /** @type {MediaField[]} */ (
-    fields.filter(({ widget }) => widget === 'file' || widget === 'image')
+    fields.filter(({ widget }) => MEDIA_FIELD_TYPES.includes(widget ?? ''))
   );
 
   const fileField = fileFields.find(({ name }) => name === fileFieldName);

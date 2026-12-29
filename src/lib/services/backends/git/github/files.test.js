@@ -8,6 +8,7 @@ import {
   fetchFileContents,
   fetchFileList,
   fetchFileMetadata,
+  fetchFilePaths,
   fetchFiles,
   fetchFilesAtCommit,
   fetchFileText,
@@ -69,6 +70,20 @@ describe('GitHub files service', () => {
     });
     vi.mocked(isOpenAuthoringConfigured).mockReturnValue(false);
     vi.mocked(getContentRepository).mockReturnValue({ owner: 'test-owner', repo: 'test-repo' });
+  });
+
+  describe('fetchFilePaths', () => {
+    test('gives the path of every file from the repository root', async () => {
+      vi.mocked(fetchAPI).mockResolvedValue({
+        tree: [
+          { type: 'blob', path: 'src/a.js', sha: '1' },
+          { type: 'tree', path: 'src', sha: '2' },
+        ],
+        truncated: false,
+      });
+
+      expect(await fetchFilePaths('abc')).toEqual(['src/a.js']);
+    });
   });
 
   describe('fetchFileList', () => {
@@ -783,6 +798,42 @@ describe('GitHub files service', () => {
   });
 
   describe('fetchBlob', () => {
+    test('fetches a file with no known blob ID by its path', async () => {
+      vi.mocked(fetchAPI).mockResolvedValue(
+        /** @type {any} */ ({ ok: true, blob: vi.fn().mockResolvedValue(new Blob(['x'])) }),
+      );
+
+      await fetchBlob(/** @type {any} */ ({ path: 'src/a b.png' }));
+
+      expect(fetchAPI).toHaveBeenCalledWith(
+        expect.stringMatching(/^\/repos\/test-owner\/test-repo\/contents\/src\/a%20b\.png\?ref=/),
+        { headers: { Accept: 'application/vnd.github.raw' }, responseType: 'raw' },
+      );
+    });
+
+    test('reads a file with no known blob ID from its workflow branch', async () => {
+      vi.mocked(fetchAPI).mockResolvedValue(
+        /** @type {any} */ ({ ok: true, blob: vi.fn().mockResolvedValue(new Blob(['x'])) }),
+      );
+
+      await fetchBlob(/** @type {any} */ ({ path: 'a.png', workflow: { branch: 'cms/posts/a' } }));
+
+      expect(fetchAPI).toHaveBeenCalledWith(
+        expect.stringMatching(/\?ref=cms%2Fposts%2Fa$/),
+        expect.anything(),
+      );
+    });
+
+    test('gives no file for a directory asked for by its path', async () => {
+      vi.mocked(fetchAPI).mockResolvedValue(
+        new Response('[]', { headers: { 'Content-Type': 'application/json; charset=utf-8' } }),
+      );
+
+      await expect(fetchBlob(/** @type {any} */ ({ path: 'src' }))).rejects.toMatchObject({
+        cause: { status: 404 },
+      });
+    });
+
     test('fetches blob as binary content', async () => {
       const asset = /** @type {any} */ ({
         sha: 'test-sha',

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { allAssets } from '$lib/services/assets/state';
 import { changeSet } from '$lib/services/backends/branch-selection';
+import { fileCacheRevision } from '$lib/services/backends/file-cache-revision';
 import { graphqlVars } from '$lib/services/backends/git/shared/api';
 import { gitConfigFiles } from '$lib/services/backends/git/shared/config';
 import { dataGeneration, repositoryHead } from '$lib/services/backends/git/shared/head';
@@ -30,6 +31,7 @@ vi.mock('$lib/services/contents', () => ({
   allEntries: { current: [] },
   dataLoaded: { current: false },
   entryParseErrors: { current: [] },
+  allEntryFolders: { current: [] },
 }));
 vi.mock('$lib/services/contents/file/process');
 // No collection uses a multi-file i18n structure, so each entry is made of a single file
@@ -1211,6 +1213,32 @@ describe('git/shared/fetch', () => {
       });
 
       expect(mockFetchFileContents).not.toHaveBeenCalled();
+    });
+
+    it('should signal once the fetched files have been cached', async () => {
+      vi.mocked(createFileList).mockReturnValue({
+        count: 0,
+        entryFiles: [],
+        assetFiles: [],
+        configFiles: [],
+        assetMetadataFiles: [],
+        entryTemplateFiles: [],
+        allFiles: [],
+      });
+      mockCacheDB.entries.mockResolvedValue([]);
+      mockMetaDB.entries.mockResolvedValue([]);
+
+      const revision = fileCacheRevision.current;
+
+      await fetchAndParseFiles({
+        repository: mockRepository,
+        fetchDefaultBranchName: mockFetchDefaultBranchName,
+        fetchLastCommit: mockFetchLastCommit,
+        fetchFileList: mockFetchFileList,
+        fetchFileContents: mockFetchFileContents,
+      });
+
+      expect(fileCacheRevision.current).toBe(revision + 1);
     });
 
     it('should call updateCache with correct parameters', async () => {

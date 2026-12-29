@@ -1,6 +1,7 @@
 import { _ } from '@sveltia/i18n';
 
 import { isConfigReadonly } from '$lib/services/config/readonly';
+import { getExistingCompanionFileEntries } from '$lib/services/contents/collection/companions';
 import { buildTargetChanges } from '$lib/services/contents/entry/cascade';
 import { getReadonlyEntryLabel, isEntryReadonly } from '$lib/services/contents/entry/readonly';
 import {
@@ -153,7 +154,11 @@ export const collectRenameTargets = ({
 
     collectCascadeTargets({
       relation,
-      excludeIds: new Set([originalEntry.id]),
+      // The entry’s own companion files are saved along with it
+      excludeIds: new Set([
+        originalEntry.id,
+        ...getExistingCompanionFileEntries(collection.name, [originalEntry]).map(({ id }) => id),
+      ]),
       targets,
       /**
        * Get the values identifying the renamed entry that change in the given locale.

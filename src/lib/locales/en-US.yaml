@@ -876,10 +876,18 @@ install_as_app: Install as App
 contents: Contents
 assets: Assets
 editorial_workflow: Editorial Workflow
+# Label and tooltip of the Editorial Workflow button in the page switcher when it has a badge with
+# the number of items in review. {$count} is that number
+editorial_workflow_in_review_count: 'Editorial Workflow ({$count :integer} in review)'
+# Same, but used when the workflow has no In Review stage, so the items in the Ready stage are
+# counted instead. {$count} is that number
+editorial_workflow_ready_count: 'Editorial Workflow ({$count :integer} ready)'
 # Name of the Editorial Workflow page when all the content uses Preview Workflow, which has no
 # review stages, so the page only lists the drafts
 drafts: Drafts
 cms_config: CMS Configuration
+# Administration section listing the singletons with the `admin` option
+site_settings: Site Settings
 # Mobile menu page title (shown only on small screens)
 menu: Menu
 # Mobile menu page section heading listing the custom pages registered by the site
@@ -947,7 +955,11 @@ publishing_changes_failed: Couldn’t publish changes. Please try again.
 
 # Notifications: button aria-labels and section headings
 show_notifications: Show Notifications
+# Same, but used when there are some. {$count} is the number of notifications
+show_notifications_count: 'Show Notifications ({$count :integer})'
 notifications: Notifications
+# Shown in the notifications menu when it’s empty
+no_notifications: You have no notifications.
 
 # Account menu: button aria-labels and section headings
 show_account_menu: Show Account Menu
@@ -1047,6 +1059,7 @@ asset_location:
   repository: Your Site
   external: External Locations
   stock_photos: Stock Photos
+  stock_videos: Stock Videos
   # Ways to create an image, such as a QR code
   new_image: New Image
 
@@ -1520,6 +1533,12 @@ copy_options: Copy Options
 edit_asset: Edit Asset
 # {$name} is the selected asset name
 edit_x: Edit {$name}
+# {$name} is the description of a stock video, which can be played in the Select Video dialog
+play_x: Play {$name}
+stop_x: Stop {$name}
+
+# Shown when the Asset Library’s dialogs, e.g. to select or upload assets, can’t be loaded
+asset_tools_load_failed: Couldn’t load the asset tools. Please try again.
 
 # Shown when the image editor or a panel to create an image can’t be loaded
 image_tools_load_failed: Couldn’t load the image tools. Please try again.
@@ -1635,8 +1654,10 @@ replace_x: Replace {$name}
 # File/Image field: labels of the Replace and Remove buttons
 replace_file: Replace File
 replace_image: Replace Image
+replace_video: Replace Video
 remove_file: Remove File
 remove_image: Remove Image
+remove_video: Remove Video
 
 # File selection prompts: drop zones and file pickers
 # Browse prompt shown when drag-and-drop is unavailable on desktop and pointer devices
@@ -2271,6 +2292,9 @@ field_groups: Field Groups
 # Short status indicator appended to field group names
 field_group_error_short: (error)
 
+# Accessible name of the tabs for the files an entry is made of, shown in the editor
+entry_files: Entry Files
+
 # Pane labels
 edit: Edit
 preview: Preview
@@ -2288,6 +2312,18 @@ preview_content: Preview Content
 
 # Preview iframe labels
 content_preview: Content Preview
+
+# Live preview in the preview pane
+live_preview:
+  connecting: Connecting to the live preview…
+  unavailable: Live preview isn’t available, so the built-in preview is shown.
+  unavailable_same_origin: Live preview isn’t available, so the built-in preview is shown. A page on the same origin as the CMS has no storage, and its scripts and fonts have to be served with CORS headers. See the browser console.
+  unavailable_redirected: The preview page was redirected to the CMS’s origin, so the built-in preview is shown. Check the `site_url` option.
+  out_of_date: The preview is out of date.
+  invalid_entry: The entry has invalid values, so the page can’t be rendered.
+  not_found: The site has no page for this entry.
+  render_failed: The page couldn’t be rendered.
+  no_url: The page address can’t be worked out yet. Fill in the fields it uses.
 
 # Locale content options
 # {$locale} is the localized language name for the content options menu, e.g., English
@@ -2582,6 +2618,10 @@ entry_sidebar:
     title: Slug
     generated_on_save: The slug is generated from the entry’s content when it’s saved. Any date and time in it will be those of the save.
     unavailable: This entry doesn’t have a slug.
+
+  # Review panel: shows the reviews and comments on an unpublished entry
+  review:
+    title: Review
 
   # History panel: shows entry commit history
   history:
@@ -3003,11 +3043,13 @@ assets_dialog:
   title:
     file: Select File
     image: Select Image
+    video: Select Video
     folder: Select Folder
 
   # Search input labels
   search_for_file: Search for Files
   search_for_image: Search for Images
+  search_for_video: Search for Videos
 
   # Locations panel aria-label
   locations: Locations
@@ -3040,15 +3082,52 @@ assets_dialog:
     invalid_key: Your API key is invalid or expired. Please double-check and try again.
     search_fetch_failed: There was an error while searching assets. Please try again later.
     image_fetch_failed: There was an error while downloading the selected asset. Please try again later.
+    video_fetch_failed: There was an error while downloading the selected video. Please try again later.
+    video_too_large: No version of this video fits the file size limit of {$size}.
+    video_play_failed: The video couldn’t be played. You can still select it.
+
+  # YouTube panel of a Video field. Don’t localize “YouTube”
+  youtube:
+    enter_link: 'Paste a YouTube link or video ID:'
+    # Status of the pasted value
+    checking: Checking the video…
+    invalid: This isn’t a YouTube video link or ID.
+    ready: The video is selected.
+    unverified: The video couldn’t be checked, probably because of a network problem. You can still insert it.
+    unavailable: This video doesn’t exist, is private or can’t be embedded.
+    # YouTube search, with the user’s own YouTube Data API key
+    search_heading: Search YouTube
+    search_query: Search terms
+    search: Search
+    no_api_key: Enter your YouTube Data API key to search for videos.
+    get_api_key: Get an API key
+    results: Results from YouTube
+    no_results: No videos found.
+    load_more: Load More
+    terms: YouTube Terms of Service
+    privacy: Google Privacy Policy
+    error_invalid_key: YouTube rejected the API key. Check that it’s correct and that its restrictions allow this site.
+    error_quota: The daily search quota of the API key has been used up. Try again tomorrow, or paste a link instead.
+    error_not_enabled: The YouTube Data API isn’t enabled for the project of the API key.
+    error_network: Couldn’t reach YouTube. Check your connection and try again.
+    error_failed: The search failed. Try again later.
 
   # Stock photo panels
   available_images: Available Images
+  available_videos: Available Videos
   available_files: Available Files
+
+  # Stock videos
+  downloading_video: Downloading the video…
+  video: Video
+  # {$duration} is the length of a video, like 0:24
+  video_duration: Video, {$duration}
 
   # URL entry option
   enter_url: Enter URL
   enter_file_url: 'Enter URL of the file:'
   enter_image_url: 'Enter URL of the image:'
+  enter_video_url: 'Enter URL of the video:'
   # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
   retrieve_url: Retrieve if Possible
   retrieving_url: Retrieving…
@@ -3056,6 +3135,7 @@ assets_dialog:
     network: The file couldn’t be retrieved, probably because its server doesn’t allow it. You can still insert the URL as is, or download the file and upload it.
     http: The server returned an error. Check the URL and try again, or insert the URL as is.
     image_type: The URL doesn’t point to an image.
+    video_type: The URL doesn’t point to a video.
     file_type: The URL points to a web page, not a file.
     size: The file exceeds the size limit.
     timeout: The server took too long to respond. Please try again later, or insert the URL as is.
@@ -3075,6 +3155,7 @@ assets_dialog:
   # Photo credit dialog (stock photos)
   photo_credit:
     title: Photo Credit
+    video_title: Video Credit
     description: 'Use the following credit if possible:'
     # {$field} is the label of the Markdown field the credit is added to
     insert_to_field: Insert to {$field}
@@ -3140,6 +3221,8 @@ image_properties:
   credit: Credit
   width: Width
   height: Height
+  # Length of a video in whole seconds
+  duration: Duration (Seconds)
   # Focal point of an image: the part kept in view when the image is cropped
   focus: Focal Point
   # When the photo was taken
@@ -3465,6 +3548,11 @@ config:
     # {$name} is the invalid or duplicate collection name
     invalid_collection_name: The collection name `{$name}` is invalid. It must not contain special characters.
     duplicate_collection_name: Collection names must be unique, but `{$name}` is used more than once.
+    # {$count} is the 1-based collection group index; Don’t localize `name`
+    missing_collection_group_name: The collection group {$count} must have the `name` option defined as a non-empty string.
+    # {$name} is the invalid or duplicate collection group name
+    invalid_collection_group_name: The collection group name `{$name}` is invalid. It must not contain special characters.
+    duplicate_collection_group_name: Collection group names must be unique, but `{$name}` is used more than once.
     # {$count} is the 1-based file index inside a file collection; Don’t localize `name`
     missing_collection_file_name: The collection file {$count} must have the `name` option defined as a non-empty string.
     # {$name} is the invalid or duplicate collection file name
@@ -3474,6 +3562,30 @@ config:
     collection_no_fields: The collection must have the `fields` or `field_groups` option defined with at least one field.
     # Don’t localize `fields` and `field_groups`
     collection_file_no_fields: The collection file must have the `fields` or `field_groups` option defined with at least one field.
+    # {$count} is the 1-based companion file index; Don’t localize `name`
+    missing_companion_file_name: The companion file {$count} must have the `name` option defined as a non-empty string.
+    # {$name} is the invalid or duplicate companion file name
+    invalid_companion_file_name: The companion file name `{$name}` is invalid. It must not contain special characters.
+    duplicate_companion_file_name: Companion file names must be unique, but `{$name}` is used more than once.
+    # Don’t localize `fields` and `field_groups`
+    companion_file_no_fields: The companion file must have the `fields` or `field_groups` option defined with at least one field.
+    # Don’t localize `path`
+    companion_file_no_path: The companion file must have the `path` option defined.
+    # {$path} is the option value; Don’t localize `path`
+    invalid_companion_file_path: The companion file `path` `{$path}` is invalid. It must be a path relative to the collection folder, without a file extension.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`. The curly brackets
+    # are escaped with backslashes for MessageFormat 2
+    invalid_companion_path_tag: The `path` option `{$path}` is invalid. The `\{\{slug\}\}` tag is the only template tag supported with the `companion_files` option.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`
+    companion_path_slug_required: The `path` option `{$path}` is invalid. It must contain the `\{\{slug\}\}` tag with the `companion_files` option.
+    # {$path} is the option value
+    duplicate_companion_path: The path `{$path}` is the same as that of another file of the entry.
+    # Don’t localize `i18n`, `locale` and `folder`
+    companion_file_i18n_required: The companion file must have the `i18n` option defined if the `locale` placeholder is used in the `folder` path.
+    # Don’t localize `companion_files`
+    unsupported_companion_files: The `companion_files` option is only supported in an entry collection.
+    # {$prop} is the option name; Don’t localize `companion_files`
+    companion_files_unsupported_option: The `companion_files` option can’t be used with the `{$prop}` option.
     # Don’t localize `fields` and `field_groups`
     field_groups_with_fields: The `fields` and `field_groups` options can’t be used together. The `field_groups` option is ignored.
     # {$count} is the 1-based field group index; Don’t localize `name`
@@ -3617,6 +3729,8 @@ config:
     object_field_no_subfields: The Object field’s `fields` or `types` option must have at least one item.
     # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
     image_unknown_property: The `{$option}` option has an item named `{$name}`, which isn’t an image property. Add the `property` option to the item to tell which property it holds.
+    # {$option} is `fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    video_unknown_property: The `{$option}` option has an item named `{$name}`, which isn’t a video property. Add the `property` option to the item to tell which property it holds.
     # {$option} is `fields` or `image_fields`; {$name} is the property name
     image_duplicate_property: The `{$option}` option must not have the `{$name}` property more than once.
     # {$option} is `fields` or `image_fields`; Don’t localize `src`
@@ -3649,6 +3763,9 @@ config:
     relation_field_invalid_collection_file: The referenced `{$file}` file is invalid or not defined.
     # Don’t localize `file`
     relation_field_missing_file_name: The `file` option must be defined for a relation to a file collection.
+    # Don’t localize `slug_field`, `value_field` and `slug`
+    slug_field_conflict: The `slug_field` option can’t use the `{$key}` property, which the `{$option}` option already uses.
+    relation_field_slug_field: The `{$field}` property isn’t saved in the `{$collection}` collection, which uses the `slug_field` option. Use `\{\{slug\}\}` in the `value_field` option instead.
     relation_field_invalid_value_field: The referenced value field `{$field}` is invalid or not defined.
     # {$collection} is the referenced collection name; Don’t localize `file`, `value_field` and `slug`.
     # The curly brackets are escaped with backslashes for MessageFormat 2
@@ -3707,6 +3824,8 @@ config:
     # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
     invalid_theme_option: The `{$option}` option is set to `{$value}`, which can’t be used, so the default is used instead.
     invalid_preview_size: The preview size `{$name}` is ignored. The `width` and `height` have to be integers from {$min} to {$max}.
+    # Don’t localize `editor.live_preview` and `preview_path`
+    live_preview_without_preview_path: The `editor.live_preview` option is on, but `preview_path` isn’t set, so the built-in preview is shown.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: The `stages` option of `publish_mode` only applies to the `editorial_workflow` publish mode, so it’s ignored with `{$type}`.
     # Don’t localize `external_review`, `publish_mode`, `editorial_workflow` and `draft`
@@ -3773,10 +3892,16 @@ config:
     slug_i18n_ineffective: The `i18n` option of `slug` has no effect, because the collection doesn’t use the `multiple_files`, `multiple_folders` or `multiple_root_folders` i18n structure, where each locale has a file of its own.
     # Don’t localize `slug`, `template` and `auto_increment`
     slug_template_ignored: The `template` option of `slug` is ignored, because the `auto_increment` option numbers the slugs instead.
+    # Don’t localize `slug_field`, `i18n` and `localize`
+    slug_field_not_localized: The `slug_field` option has no effect without localized slugs. Enable the `i18n` slug option or use the `localize` flag in the slug template, along with an i18n structure that has a file for each locale.
+    slug_field_nested: The `slug_field` option has no effect in a collection with nested entries.
+    slug_field_field: The `slug_field` option has no effect because a field named `{$key}` is defined.
     # {$file} is the file path; Don’t localize `file`, `locale`, `i18n`, `false`,
     # `omit_default_locale_from_file_path` and the example paths. The curly brackets in the examples
     # are escaped with backslashes for MessageFormat 2
     locale_not_omitted_from_file_path: The `locale` placeholder can’t be removed from the `file` path `{$file}`, so the default locale is kept in it despite the `omit_default_locale_from_file_path` i18n option. To leave the locale out, use the placeholder as a whole folder name, like `\{\{locale\}\}/about.md`, or between the file name and the extension, like `about.\{\{locale\}\}.md`. To keep it, set the option to `false` in the file’s `i18n` option.
+    # Don’t localize `admin`
+    collection_file_admin_ignored: The `admin` option is only supported for singletons. It will be ignored.
     # Don’t localize `i18n`
     i18n_not_configured: The `i18n` option is enabled, but i18n is not configured at the top level of the configuration or in the collection, so the option has no effect.
     # Don’t localize `public_folder` and `media_folder`
@@ -3840,6 +3965,16 @@ config_editor:
   file_collection: File Collection
   singleton: Singleton
   divider: Divider
+  # Group of collections and singletons, shown under a heading in the collection list
+  collection_group: Collection Group
+  add_collection_group: Add Collection Group
+  # Item of the collection list standing for the settings of a collection group
+  group_settings: Group Settings
+  # Choice of the Collection Group list for an item that isn’t in a group
+  no_collection_group: None
+  # Action to move the items of a collection group out of it and remove the group
+  ungroup_collections: Ungroup
+  ungroup_collections_confirm: Move the items of this group out of it? The group and its options are removed.
   # Label of a collection list item without a name
   unnamed: Unnamed
   add_item: Add
@@ -3852,6 +3987,16 @@ config_editor:
   text: Text
   # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
   list: List
+  # Choice of a value that is a number
+  number: Number
+  # Actions on a list of values, e.g. of a Relation field filter
+  add_value: Add Value
+  delete_value: Delete Value
+  # Asked before a change of an option that would lose some of its settings; {$name} is the option name
+  discard_settings: Discard Settings
+  discard_settings_confirm: Some settings of “{$name}” can’t be kept with this choice. Discard them?
+  # Shown in the Index File tab while the index file has no fields of its own
+  index_file_no_fields: The index file uses the fields of the collection. Add a field to give it fields of its own.
   no_options: There is nothing to edit here.
   no_schema: The options can’t be edited, as this build of the CMS doesn’t include the configuration schema.
   # Tabs of a collection or singleton
@@ -3859,6 +4004,16 @@ config_editor:
   fields: Fields
   files: Files
   add_file: Add File
+  # Companion files: other files of each entry of an entry collection, edited in tabs
+  companion_files: Companion Files
+  add_companion_file: Add Companion File
+  # {$name} is the companion file label or name
+  delete_companion_file_confirm: Delete “{$name}”? Its content files are kept in the repository.
+  # Don’t localize `nested`, `meta.path` and `file`
+  companion_files_unsupported: Companion files can’t be used with the `nested`, `meta.path` or `file` option.
+  # Below the input for the path of a new companion file. The curly brackets are escaped; Don’t localize `slug`
+  companion_path_description: The path relative to the collection folder, without a file extension, e.g. \{\{slug\}\}/details.
+  companion_path_error: Enter a path relative to the collection folder that contains \{\{slug\}\}.
   # Field tree
   add_field: Add Field
   add_subfield: Add Subfield
@@ -3878,7 +4033,7 @@ config_editor:
   ungroup_fields: Ungroup Fields
   ungroup_fields_confirm: Take the fields out of their groups? The groups and their options are removed.
   # {$name} is the field group label or name
-  delete_field_group_confirm: Delete “{$name}” and its fields? Values entered in them are kept in the content files.
+  delete_field_group_confirm: Delete “{$name}” and its fields? Values entered in them are kept in the content files unless you choose to remove them when saving.
   # Kind of an item standing for the fields defined together in the `fieldsets` option
   fieldset: Fieldset
   fieldset_description: The fields of this fieldset are defined in the Fieldsets tab. Changing them applies wherever the fieldset is included.
@@ -3924,16 +4079,21 @@ config_editor:
   # {$name} is the collection or singleton name
   delete_confirm: Delete “{$name}”? Its content files are kept in the repository.
   delete_divider_confirm: Delete this divider?
+  # {$name} is the collection group label or name
+  delete_collection_group_confirm: Delete “{$name}” and everything in it? Content files are kept in the repository.
   # {$name} is the field or variable type label or name
-  delete_field_confirm: Delete “{$name}”? Values entered in it are kept in the content files.
+  delete_field_confirm: Delete “{$name}”? Values entered in it are kept in the content files unless you choose to remove them when saving.
   # {$name} is the file label or name
   delete_file_confirm: Delete “{$name}”? Its content file is kept in the repository.
+  # {$name} is the name of an item in a list, e.g. a preview size
+  delete_item_confirm: Delete “{$name}”?
   # Dialog to add a collection, a file of a file collection, or a singleton
   add_dialog_title:
     entry: Add Entry Collection
     file: Add File Collection
     singleton: Add Singleton
     collection_file: Add File
+    companion_file: Add Companion File
   name: Name
   label: Label
   folder: Folder
@@ -3951,6 +4111,59 @@ config_editor:
   conflict: The configuration file has changed in the repository since you opened it. Reload the CMS to edit the latest version.
   save_failed: The configuration couldn’t be saved.
   discard_confirm: Discard the changes made to the configuration?
+  # Dialog shown on saving when fields have been renamed, removed or added, to update the content
+  # files along with the configuration
+  content_update:
+    title: Update Content
+    # Title and button of the dialog when only options in the configuration are updated
+    save: Save
+    intro: Some fields have changed. Choose what to update in your content files, which is committed along with the configuration.
+    # Headings of the groups of changes
+    type:
+      rename: Renamed Fields
+      rename_type: Renamed Variable Types
+      remove: Delete Values of Removed Fields
+      fill: Add Default Values of New Fields
+    # {$name} is the collection or file name
+    index_file: '{$name} (index file)'
+    references: Options Updated in the Configuration
+    checking: Checking the content files…
+    none_selected: Nothing is selected, so the content files stay as they are.
+    nothing: No content files need to be changed.
+    summary: |
+      .input {$count :integer}
+      .match $count
+        one {{ {$count} content file will be updated. }}
+        *   {{ {$count} content files will be updated. }}
+    check_failed: The content files couldn’t be checked. Please try again.
+    config_file: The configuration file is also a content file, so it isn’t updated along with the content.
+    skipped: |
+      .input {$count :integer}
+      .match $count
+        one {{ {$count} file will be left as it is. }}
+        *   {{ {$count} files will be left as they are. }}
+    # Why a file is left as it is
+    skip_reason:
+      conflict: A value already exists under the new name.
+      shared: Another collection using the same file still has the field.
+      body_field: The change involves the body of the file.
+      read_only: The file can’t be changed.
+      data_loss: Saving the file again would lose some of its data.
+      failed: The file couldn’t be checked. See the browser console for details.
+    # Shown after a shortened list of files; {$count} is the number of files not listed
+    more: |
+      .input {$count :integer}
+      .match $count
+        one {{ …and {$count} more file }}
+        *   {{ …and {$count} more files }}
+    removal_warning: Deleted values can’t be restored in the CMS. To get them back, revert the commit in your repository.
+    note: Your site’s templates, custom preview templates and event hooks may still use the old names. They aren’t updated, and neither are unsaved drafts.
+    unpublished_note: Unpublished entries aren’t updated either, and may conflict with this change.
+    # Buttons
+    ok_button: Save and Update Content
+    config_only: Save Configuration Only
+    content_changed: The content has changed in the meantime. Check what will be updated, then save again.
+    save_failed: The configuration and content couldn’t be saved.
   # Shown when the user comes back to the editor with changes not saved yet
   restored: The changes you made earlier and haven’t saved yet have been restored.
   # Infobars shown after saving to a Git repository
@@ -4055,6 +4268,137 @@ status:
   deploying: Deploying
 
 workflow:
+  # Reviews of unpublished entries
+  review:
+    # Warning notification when an entry has been moved to the Ready stage but the pull request
+    # couldn’t be approved on the Git service
+    approval_failed: The status has changed, but the approval couldn’t be recorded on the Git service.
+    # Error when the review has been sent but the status couldn’t be changed afterwards
+    submitted_but_not_moved: Your review has been submitted, but the status couldn’t be changed. Don’t submit the review again; change the status manually.
+    # Error when the same review or comment is already being sent
+    already_submitting: This is already being submitted.
+    # Error when the user isn’t permitted to do something with a review
+    not_allowed: You can’t do that with this review.
+    # Button that opens the Review dialog, in the editor toolbar and the Review panel, and the title of
+    # that dialog
+    review: Review
+    # Button in the notice saying changes have been requested, which opens the Review panel
+    show: View Review
+    # Buttons in the Review dialog that submit the review, and the button on a changed field that
+    # opens a text box to comment on it
+    comment: Comment
+    request_changes: Request Changes
+    approve: Approve
+    # Outcome of a review in the Review panel
+    verdict_approved: Approved
+    verdict_changes_requested: Changes requested
+    verdict_commented: Commented
+    # A review posted through a shared account on behalf of someone. {$name} is who reviewed, {$login}
+    # is the shared account
+    author_via: '{$name} via {$login}'
+    # Stands for someone whose account no longer exists
+    unknown_author: Unknown user
+    # Note on a review made before the entry was last changed
+    outdated: Outdated
+    # Note on a review that has been dismissed on the Git service
+    dismissed: Dismissed
+    # Note on a review or comment by someone who can’t make changes to the repository
+    outsider: No write access
+    refresh: Refresh
+    # Notes in the Review panel and dialog, for a public and a private repository, and for one that
+    # may be either. {$service} is the Git service name
+    visibility_public: Comments are posted on {$service}, where anyone can read them.
+    visibility_private: Comments are posted on {$service}, where anyone with access to the repository can read them.
+    visibility_unknown: Comments are posted on {$service}. If the repository is public, anyone can read them.
+    # Added to the notes above for a user whose reviews are posted through a shared account
+    visibility_signature: Your reviews include your name and username.
+    load_failed: Couldn’t load the reviews.
+    empty: No reviews or comments yet.
+    # Label of the text box and button for a general comment in the Review panel
+    add_comment_label: Add a comment
+    add_comment: Add Comment
+    reply: Reply
+    # Accessible name of the text box of a reply
+    reply_label: Your reply
+    resolve: Resolve
+    reopen: Reopen
+    # Heading of a collapsed resolved comment. {$label} is the field label
+    resolved_label: 'Resolved: {$label}'
+    # Heading of a resolved discussion started on the Git service
+    resolved_thread: Resolved thread
+    # Where a discussion started on the Git service is. {$path} is a file path, {$line} a line number
+    thread_line: '{$path}, line {$line}'
+    # Link to a discussion the CMS can’t reply to. {$service} is the Git service name
+    reply_on: Reply on {$service}
+    # Accessible name of the button with a field label that jumps to the field. {$label} is the label
+    go_to_field: Go to {$label}
+    comment_failed: Couldn’t post the comment. Please try again.
+    failed: Couldn’t send your review. Please try again.
+    submitted: Your review has been submitted.
+    # Section of the Review panel listing who is asked to review
+    requested_reviewers: Requested Reviewers
+    no_requested_reviewers: No one has been asked to review.
+    request_review: Request Review
+    # Accessible name of the button to withdraw a review request. {$name} is the person
+    remove_reviewer: Remove {$name}
+    no_candidates: There is no one else to ask.
+    candidates_failed: Couldn’t load the list of people.
+    reviewer_failed: Couldn’t update the reviewers. Please try again.
+    # Shown in the Review panel when the entry has no unpublished changes
+    nothing_to_review: There’s nothing to review.
+    # Explains why the Review button is disabled
+    unsaved: Save your changes before reviewing.
+    # Accessible name of the Comment button of a changed field, file or entry. {$label} is the field
+    # label, with the language name if there are several, or the name of the file or entry
+    comment_on_field: Comment on {$label}
+    comment_on_entry: Comment on the Whole Entry
+    # Label of a comment on a whole entry, which is also written to the Git service
+    whole_entry: Whole entry
+    # Note on a comment not submitted yet
+    pending: Pending
+    summary_label: Summary
+    # Heading of the changes in the Review dialog
+    changes: Changes
+    new_entry: This entry hasn’t been published yet, so everything in it is new.
+    # The same messages for one of the files of an entry made of several files
+    new_file: This file hasn’t been published yet, so everything in it is new.
+    deleted_file: This file will be deleted when the entry is published.
+    diff_failed: Couldn’t load the changes.
+    head_changed: This entry has been changed since you opened the dialog. Look at the latest changes before you submit.
+    show_latest: Show Latest Changes
+    # Warning on the change set page and in the Review dialog of asset files, when there are new
+    # changes
+    files_changed: The files have been changed since you opened them. Look at the latest changes before you submit.
+    # Kind of change of a file in the Review dialog of the files changed in the Asset Library
+    file_uploaded: Uploaded
+    file_deleted: Deleted
+    file_metadata: Metadata changed
+    # Confirmation shown when the Review dialog is closed with text that hasn’t been sent
+    discard_title: Discard Review?
+    discard_message: What you’ve written hasn’t been sent and will be lost.
+    discard: Discard
+    # Notice at the top of the entry editor. {$names} lists who asked for changes
+    changes_requested_by: '{$names} requested changes.'
+    changes_requested_by_updated: '{$names} requested changes. The entry has been updated since.'
+  # Notifications in the global toolbar, shown above the title of the entry or change set, or the
+  # number of files
+  review_notifications:
+    # The signed-in user is asked to review the change
+    review_requested: Your review is requested
+    # Reviewers have asked the signed-in user to revise their change. {$names} lists the reviewers
+    changes_requested: Changes requested by {$names}
+  # Summary of the reviews of an unpublished entry, shown on the cards of the Editorial Workflow page
+  review_badge:
+    changes_requested: Changes requested
+    approved: Approved
+    # The signed-in user has been asked to review and hasn’t done so yet
+    review_requested: Review requested
+    # Shown next to “Changes requested” or “Approved”. {$names} is the list of reviewers
+    by: by {$names}
+    # Shown next to “Changes requested” when changes have been made since they were asked for
+    updated_since: updated since
+    # Stands for a reviewer whose account no longer exists
+    unknown_reviewer: unknown user
   # Buttons on a pending deletion card, and their confirmation dialogs. The two actions are the
   # reverse of a normal card’s: one calls the removal off, the other carries it out. The card’s own
   # buttons are labelled “Cancel” and “Delete”; the dialog needs the longer form, because it already
@@ -4151,6 +4495,14 @@ workflow:
       *   {{ {$count} of them haven’t been published yet, so your unpublished changes will be discarded. Any published versions will remain published. }}
   # Confirmation dialog shown before merging the pull request. Keep the wording free of Git jargon.
   confirm_publishing_entry_after_build: Are you sure you want to publish this entry? Your changes will go live once your site has been rebuilt.
+  # Publish dialogs of entries, change sets and asset requests: warning shown when reviewers have
+  # requested changes, which doesn’t prevent publishing. {$names} is the list of those reviewers
+  publish_changes_requested: '{$names} requested changes.'
+  # Same as above, when changes have been made since they were requested
+  publish_changes_requested_updated: '{$names} requested changes. More changes have been made since.'
+  # Same place, when changes have been made since every approval. {$names} is the list of those who
+  # approved
+  publish_approval_outdated: '{$names} approved an earlier version. More changes have been made since.'
   # Publish and schedule dialogs: heading of the list of the files in the media folder that are
   # published along with the entry, followed by the note on each file, next to its path
   files_published_along: 'These files will be published along with the entry:'
@@ -4389,6 +4741,8 @@ prefs:
       # Photo credit attribution
       # {$service} is the stock photo service name
       credit: Photos provided by {$service}
+      # {$service} is the stock video service name
+      video_credit: Videos provided by {$service}
       no_services: No <a>stock photo services</a> are configured.
     cloud_storage:
       api_keys:
@@ -4398,6 +4752,13 @@ prefs:
       # {$service} is the cloud storage service name
       field_label: '{$service} API Key'
       no_services: No <a>cloud storage services</a> are configured.
+    # YouTube search. Don’t localize “YouTube”
+    youtube:
+      api_keys:
+        title: YouTube API Key
+        description: Manage the API key for <a>YouTube search</a>.
+      # API key input label. {$service} is “YouTube”
+      field_label: '{$service} API Key'
 
   # AI panel
   ai:

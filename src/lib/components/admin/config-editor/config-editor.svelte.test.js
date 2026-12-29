@@ -4,6 +4,11 @@ import { render } from 'vitest-browser-svelte';
 
 import { rawCmsConfig } from '$lib/services/config';
 import { keepDraft } from '$lib/services/config/editor/draft';
+import { getContentChanges } from '$lib/services/config/editor/migration/changes';
+import { markOrigins } from '$lib/services/config/editor/migration/origins';
+import { planMigration } from '$lib/services/config/editor/migration/plan';
+import { updateFieldReferences } from '$lib/services/config/editor/migration/references';
+import { saveMigration } from '$lib/services/config/editor/migration/save';
 import { ConfigFileConflictError, saveConfig } from '$lib/services/config/editor/save';
 import { openConfigFile, openConfigFileAt } from '$lib/services/config/editor/session';
 import { validateConfig } from '$lib/services/config/editor/validate';
@@ -33,6 +38,22 @@ vi.mock('$lib/services/config/editor/save', async (importOriginal) => ({
   saveConfig: vi.fn(),
 }));
 vi.mock('$lib/services/config/editor/validate', () => ({ validateConfig: vi.fn() }));
+vi.mock('$lib/services/config/editor/migration/origins', async (importOriginal) => ({
+  ...(await importOriginal()),
+  markOrigins: vi.fn(),
+}));
+vi.mock('$lib/services/config/editor/migration/changes', () => ({ getContentChanges: vi.fn() }));
+vi.mock('$lib/services/config/editor/migration/references', () => ({
+  updateFieldReferences: vi.fn(),
+}));
+vi.mock('$lib/services/config/editor/migration/plan', () => ({
+  planMigration: vi.fn(),
+  isSamePlan: vi.fn(),
+}));
+vi.mock('$lib/services/config/editor/migration/save', async (importOriginal) => ({
+  ...(await importOriginal()),
+  saveMigration: vi.fn(),
+}));
 vi.mock('$lib/services/config/schema/loader', async (importOriginal) => ({
   ...(await importOriginal()),
   getRawConfigSchema: vi.fn(),
@@ -112,7 +133,19 @@ const tryToLeave = () => {
 describe('ConfigEditor', () => {
   beforeEach(() => {
     vi.mocked(getRawConfigSchema).mockReturnValue(SCHEMA);
-    vi.mocked(validateConfig).mockReturnValue({ errors: [], warnings: [] });
+    vi.mocked(validateConfig).mockResolvedValue({ errors: [], warnings: [] });
+    vi.mocked(getContentChanges).mockReturnValue([]);
+    vi.mocked(updateFieldReferences).mockImplementation(({ config }) => ({
+      config,
+      references: [],
+    }));
+    vi.mocked(planMigration).mockResolvedValue({
+      changes: [{ action: 'update', path: 'content/a.md', data: 'a' }],
+      collections: [],
+      fileCount: 1,
+      skipped: [],
+    });
+    vi.mocked(saveMigration).mockReset();
     Object.assign(rawCmsConfig, { site_url: 'https://example.com' });
   });
 
@@ -315,7 +348,7 @@ describe('ConfigEditor', () => {
     await siteURL.fill('https://example.org');
     await expect.element(saveButton).toBeEnabled();
 
-    vi.mocked(validateConfig).mockReturnValueOnce({ errors: ['Bad thing.'], warnings: [] });
+    vi.mocked(validateConfig).mockResolvedValueOnce({ errors: ['Bad thing.'], warnings: [] });
     await saveButton.click();
     await expect
       .element(page.getByRole('alert').filter({ hasText: 'has errors' }))
@@ -411,7 +444,7 @@ describe('ConfigEditor', () => {
     await renderEditor(createReadySession());
     await siteURL.fill('https://example.org');
 
-    vi.mocked(validateConfig).mockReturnValueOnce({ errors: ['Bad thing.'], warnings: [] });
+    vi.mocked(validateConfig).mockResolvedValueOnce({ errors: ['Bad thing.'], warnings: [] });
     await saveButton.click();
     await expect.element(page.getByText('Bad thing.')).toBeVisible();
 
@@ -431,6 +464,34 @@ describe('ConfigEditor', () => {
     await expect.element(siteURL).toHaveValue('https://example.com');
     await expect.element(page.getByText('Bad thing.')).not.toBeInTheDocument();
     await expect.element(saveButton).toBeDisabled();
+  });
+
+  test('starts the global settings afresh once the changes are discarded', async () => {
+    vi.mocked(getRawConfigSchema).mockReturnValue({
+      definitions: {
+        ...SCHEMA.definitions,
+        CmsConfig: {
+          properties: { site_url: { type: 'string' }, note: { type: ['string', 'boolean'] } },
+        },
+      },
+    });
+    await renderEditor(createReadySession());
+
+    const note = page.getByRole('combobox', { name: 'note' });
+
+    // A choice kept by its input, not by the configuration
+    await siteURL.fill('https://example.org');
+    await note.click();
+    await page.getByRole('option', { name: 'Text' }).click();
+    await expect.element(page.getByRole('textbox', { name: 'note' })).toBeVisible();
+
+    await discardButton.click();
+    await page
+      .getByRole('alertdialog', { name: 'Discard' })
+      .getByRole('button', { name: 'Discard' })
+      .click();
+    await expect.element(note).toHaveTextContent('Default');
+    await expect.element(page.getByRole('textbox', { name: 'note' })).not.toBeInTheDocument();
   });
 
   test('asks before the page with changes is closed', async () => {
@@ -513,5 +574,72 @@ describe('ConfigEditor', () => {
     // But not for a file changed since
     await renderEditor(createReadySession({ text: 'site_url: x\n' }));
     await expect.element(siteURL).toHaveValue('https://example.com');
+  });
+
+  test('offers to update the content files along with the configuration', async () => {
+    const change = {
+      id: 'a',
+      type: /** @type {const} */ ('rename'),
+      collectionName: 'posts',
+      path: [],
+      key: 'a',
+      newKey: 'b',
+      label: 'a',
+      newLabel: 'b',
+    };
+
+    vi.mocked(getContentChanges).mockReturnValue([change]);
+    vi.mocked(updateFieldReferences).mockImplementation(({ config }) => ({
+      config: { ...config, app_title: 'Updated' },
+      references: [{ option: 'collections.posts.summary', from: '{{a}}', to: '{{b}}' }],
+    }));
+    await renderEditor(createReadySession({ hasComments: true }));
+    expect(markOrigins).toHaveBeenCalledOnce();
+    await siteURL.fill('https://example.org');
+    await saveButton.click();
+
+    const dialog = page.getByRole('dialog', { name: 'Update Content' });
+
+    await expect.element(dialog.getByText(/has comments, which will be lost/)).toBeVisible();
+    await expect.element(dialog.getByText('collections.posts.summary')).toBeVisible();
+    // The configuration checked and saved is the updated one
+    expect(validateConfig).toHaveBeenCalledWith(expect.objectContaining({ app_title: 'Updated' }));
+
+    // Saving reloads the CMS once it’s done, so it’s left pending
+    vi.mocked(saveMigration).mockReturnValueOnce(new Promise(() => {}));
+    await dialog.getByRole('button', { name: 'Save and Update Content' }).click();
+    await expect.poll(() => saveMigration).toHaveBeenCalledOnce();
+    expect(vi.mocked(saveMigration).mock.calls[0][0]).toMatchObject({
+      config: { app_title: 'Updated' },
+      changes: [change],
+    });
+    await expect.element(page.getByText('Saving the configuration…').first()).toBeInTheDocument();
+    expect(tryToLeave()).toBe(false);
+    expect(saveConfig).not.toHaveBeenCalled();
+  });
+
+  test('stays editable when the content can’t be saved, or saves the configuration only', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    vi.mocked(getContentChanges).mockReturnValue([
+      { id: 'a', type: 'rename', collectionName: 'posts', path: [], key: 'a', label: 'a' },
+    ]);
+    vi.mocked(saveMigration).mockRejectedValueOnce(new Error('No'));
+    await renderEditor(createReadySession());
+    await siteURL.fill('https://example.org');
+    await saveButton.click();
+
+    const dialog = page.getByRole('dialog', { name: 'Update Content' });
+
+    await dialog.getByRole('button', { name: 'Save and Update Content' }).click();
+    await expect
+      .element(dialog.getByRole('alert'))
+      .toMatchTextContent('The configuration and content couldn’t be saved.');
+    await expect.element(page.getByText('Saving the configuration…')).not.toBeInTheDocument();
+
+    vi.mocked(saveConfig).mockReturnValueOnce(new Promise(() => {}));
+    await dialog.getByRole('button', { name: 'Save Configuration Only' }).click();
+    await expect.poll(() => saveConfig).toHaveBeenCalledOnce();
+    consoleError.mockRestore();
   });
 });

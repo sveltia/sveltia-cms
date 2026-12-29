@@ -930,20 +930,18 @@
   }
 
   .wrapper {
-    border-inline-width: 2px;
+    border-width: 2px;
     border-color: var(--sui-color-border-secondary);
     border-radius: var(--sui-control-md-border-radius);
     width: 100%;
     color: var(--sui-color-text-secondary); /* Reset color within a link */
     background-color: var(--sui-color-background);
+    /* The same for the corners of the sticky toolbar of an editor in the component, which would
+      otherwise have the color of the dialog the component is in, if any */
+    --sui-text-editor-surface-color: var(--sui-color-background);
     white-space: normal;
     -webkit-user-select: none;
     user-select: none;
-
-    &.expanded,
-    &:has(:global(.summary)) {
-      border-bottom-width: 2px;
-    }
 
     &:focus {
       outline-color: var(--sui-focus-ring-color);

@@ -21,6 +21,16 @@ import {
 } from '$lib/services/backends/git/github/pull-requests';
 import { repository } from '$lib/services/backends/git/github/repository';
 import {
+  addReviewComment,
+  fetchReviewActivity,
+  fetchReviewerCandidates,
+  fetchReviewStates,
+  replyToThread,
+  resolveThread,
+  setReviewerRequest,
+  submitReview,
+} from '$lib/services/backends/git/github/reviews';
+import {
   fetchForkPullRequests,
   updateForkStatus,
 } from '$lib/services/backends/git/github/workflow-fork';
@@ -575,9 +585,11 @@ export const updateStatus = (pullRequest, status) =>
  * Approve the pull request on behalf of the signed-in user, pinned to the head commit the entry was
  * reviewed at.
  * @param {WorkflowPullRequest} pullRequest Pull request.
+ * @param {string} [body] Text of the review, if any.
  * @returns {Promise<void>}
  */
-export const approve = (pullRequest) => approvePullRequest(repository, pullRequest, 'APPROVE');
+export const approve = (pullRequest, body) =>
+  approvePullRequest(repository, pullRequest, 'APPROVE', body);
 
 /**
  * Message a review is dismissed with when the entry is moved back from the ready stage.
@@ -937,4 +949,12 @@ export default {
   createBranch,
   openRequest,
   deleteBranch,
+  fetchReviewStates,
+  fetchReviewActivity,
+  submitReview,
+  addReviewComment,
+  replyToThread,
+  resolveThread,
+  fetchReviewerCandidates,
+  setReviewerRequest,
 };

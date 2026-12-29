@@ -1,6 +1,8 @@
 import { _ } from '@sveltia/i18n';
 
 import { isConfigReadonly } from '$lib/services/config/readonly';
+import { allEntries } from '$lib/services/contents';
+import { getCollectionLabel } from '$lib/services/contents/collection';
 import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
 import { resolveCacheDB } from '$lib/services/contents/draft/save/file-changes';
 import { validateAnyField } from '$lib/services/contents/draft/validate/fields';
@@ -10,7 +12,7 @@ import {
   createSyntheticDraft,
 } from '$lib/services/contents/entry/changes';
 import { getListItemKeys } from '$lib/services/contents/entry/key-paths';
-import { refreshPermalinks } from '$lib/services/contents/entry/permalink';
+import { recordSitePaths } from '$lib/services/contents/entry/path-records';
 import { isEntryReadonly } from '$lib/services/contents/entry/readonly';
 import { getEntrySummary } from '$lib/services/contents/entry/summary';
 import { getFieldLabel } from '$lib/services/contents/i18n/options';
@@ -25,6 +27,7 @@ import { getFieldLabel } from '$lib/services/contents/i18n/options';
  * FlattenedEntryContent,
  * InternalCollection,
  * InternalCollectionFile,
+ * InternalEntryCollection,
  * InternalLocaleCode,
  * } from '$lib/types/private';
  * @import { Field, FieldKeyPath } from '$lib/types/public';
@@ -124,12 +127,15 @@ export const getFieldBlockers = ({
     }
 
     const collectionName = collection.name;
+    // A companion file’s own label tells which file of the entry holds the field
+    const companionLabel = /** @type {InternalEntryCollection} */ (collection)._companion?.label;
+    const fieldLabel = getFieldLabel({ config: fieldConfig });
 
     return [
       /** @type {CascadeDeleteBlocker} */ ({
         collectionName,
-        collectionLabel: collection.label || collectionName,
-        fieldLabel: getFieldLabel({ config: fieldConfig }),
+        collectionLabel: getCollectionLabel(collection),
+        fieldLabel: companionLabel ? `${companionLabel} › ${fieldLabel}` : fieldLabel,
         entry,
         summary: getEntrySummary(collection, entry),
         locale,
@@ -169,10 +175,12 @@ export const dedupeBlockers = (blockers) => {
  * @param {object} args Arguments.
  * @param {CascadeTarget[]} args.targets Cascade targets.
  * @param {IndexedDB} [args.cacheDB] Pre-opened file-cache database to reuse.
+ * @param {boolean} [args.recordRedirects] Whether to record the previous paths of the entries on
+ * the live site in their `aliases`. `false` reproduces the files earlier versions of the CMS wrote.
  * @returns {Promise<{ changes: FileChange[], savingEntries: Entry[] }>} Collected changes and the
  * entries to be saved.
  */
-export const buildTargetChanges = async ({ targets, cacheDB }) => {
+export const buildTargetChanges = async ({ targets, cacheDB, recordRedirects = true }) => {
   if (!targets.length) {
     return { changes: [], savingEntries: [] };
   }
@@ -187,7 +195,13 @@ export const buildTargetChanges = async ({ targets, cacheDB }) => {
       collectionFile,
       isIndexFile,
       // A field referenced by the `preview_path` option may have changed
-      entry: refreshPermalinks({ collection, isIndexFile, entry }),
+      entry: recordSitePaths({
+        collection,
+        isIndexFile,
+        originalEntry: allEntries.current.find(({ id }) => id === entry.id),
+        entry,
+        recordRedirects,
+      }),
     };
   });
 

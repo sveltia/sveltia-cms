@@ -129,6 +129,19 @@ describe('isFieldsetUsed()', () => {
   });
 });
 
+describe('fieldsets used in collection groups', () => {
+  test('are found and renamed there', () => {
+    const config = {
+      fieldsets: { link: [] },
+      collection_groups: [{ name: 'a', singletons: [{ fields: [{ include: 'link' }] }] }],
+    };
+
+    expect(isFieldsetUsed(config, 'link')).toBe(true);
+    renameFieldset(config, 'link', 'anchor');
+    expect(config.collection_groups[0].singletons[0].fields).toEqual([{ include: 'anchor' }]);
+  });
+});
+
 describe('renameFieldset()', () => {
   test('renames the fieldset in place, and every include of it', () => {
     const config = buildConfig();
@@ -158,6 +171,24 @@ describe('renameFieldset()', () => {
 
     renameFieldset(config, 'link', 'anchor');
     expect(config.singletons[0].fields[0].fields).toEqual(['title', { include: 'anchor' }]);
+  });
+});
+
+describe('companion files', () => {
+  test('have their includes found, renamed and replaced', () => {
+    /** @type {Record<string, any>} */
+    const config = {
+      fieldsets: { link: [{ name: 'url' }] },
+      collections: [{ name: 'a', companion_files: [{ name: 'b', fields: [{ include: 'link' }] }] }],
+    };
+
+    const [{ companion_files: files }] = config.collections;
+
+    expect(isFieldsetUsed(config, 'link')).toBe(true);
+    renameFieldset(config, 'link', 'url');
+    expect(files[0].fields).toEqual([{ include: 'url' }]);
+    removeFieldset(config, 'url');
+    expect(files[0].fields).toEqual([{ name: 'url' }]);
   });
 });
 
@@ -415,9 +446,9 @@ describe('closesFieldsetLoop()', () => {
 /**
  * Check a configuration whose collection includes the `b` fieldset.
  * @param {Record<string, any>} fieldsets Fieldsets.
- * @returns {string[]} Errors.
+ * @returns {Promise<string[]>} Errors.
  */
-const getErrors = (fieldsets) => {
+const getErrors = async (fieldsets) => {
   const collectors = {
     errors: new Set(),
     warnings: new Set(),
@@ -426,7 +457,7 @@ const getErrors = (fieldsets) => {
     formatLocales: new Set(),
   };
 
-  checkConfig(
+  await checkConfig(
     /** @type {any} */ ({
       backend: { name: 'github', repo: 'owner/repo' },
       media_folder: 'uploads',
@@ -434,6 +465,7 @@ const getErrors = (fieldsets) => {
       collections: [{ name: 'posts', folder: 'posts', fields: [{ include: 'b' }] }],
     }),
     collectors,
+    { validateSchema: vi.fn() },
   );
 
   return [...collectors.errors];
@@ -449,8 +481,10 @@ describe('includes added by the configuration editor', () => {
     b: [{ name: 'children', widget: 'list', required: false, fields: [{ name: 'note' }] }],
   });
 
-  test('are accepted with `max_depth` when they close a loop', () => {
-    ['a', 'b'].forEach((include) => {
+  test('are accepted with `max_depth` when they close a loop', async () => {
+    // One at a time, as the checks are asynchronous
+    // eslint-disable-next-line no-restricted-syntax
+    for (const include of ['a', 'b']) {
       const fieldsets = buildFieldsets();
       const list = fieldsets.b[0].fields;
 
@@ -462,14 +496,18 @@ describe('includes added by the configuration editor', () => {
       const added = /** @type {Record<string, any>} */ ({ include });
 
       list.push(added);
-      expect(getErrors(fieldsets)).toContainEqual(expect.stringContaining('circular_fieldset'));
+      // eslint-disable-next-line no-await-in-loop
+      expect(await getErrors(fieldsets)).toContainEqual(
+        expect.stringContaining('circular_fieldset'),
+      );
 
       added.max_depth = 3;
-      expect(getErrors(fieldsets)).toEqual([]);
-    });
+      // eslint-disable-next-line no-await-in-loop
+      expect(await getErrors(fieldsets)).toEqual([]);
+    }
   });
 
-  test('are accepted in a list of variable types', () => {
+  test('are accepted in a list of variable types', async () => {
     const hero = { name: 'hero', widget: 'object', fields: [{ name: 'heading' }] };
 
     const fieldsets = {
@@ -488,13 +526,13 @@ describe('includes added by the configuration editor', () => {
       'b',
     ]);
     list.push(/** @type {any} */ ({ include: 'b', max_depth: 3 }));
-    expect(getErrors(fieldsets)).toEqual([]);
+    expect(await getErrors(fieldsets)).toEqual([]);
   });
 
-  test('would not be accepted in the top-level list', () => {
+  test('would not be accepted in the top-level list', async () => {
     const fieldsets = { b: [{ name: 'title' }, { include: 'b', max_depth: 3 }] };
 
-    expect(getErrors(fieldsets)).toEqual([expect.stringContaining('fieldset_in_own_list')]);
+    expect(await getErrors(fieldsets)).toEqual([expect.stringContaining('fieldset_in_own_list')]);
   });
 });
 
@@ -742,5 +780,31 @@ describe('includes in field groups', () => {
         { list: [], isType: true },
       ),
     ).toEqual(['types']);
+  });
+});
+
+describe('fieldsets included in an index file', () => {
+  test('renames the includes, and copies the fields as the fieldset is removed', () => {
+    const config = {
+      fieldsets: { link: [{ name: 'url' }] },
+      collections: [
+        {
+          name: 'posts',
+          folder: 'posts',
+          fields: [],
+          index_file: {
+            field_groups: [{ name: 'main', fields: [{ include: 'link' }] }],
+          },
+        },
+      ],
+    };
+
+    const indexFile = config.collections[0].index_file;
+
+    expect(isFieldsetUsed(config, 'link')).toBe(true);
+    renameFieldset(config, 'link', 'anchor');
+    expect(indexFile.field_groups[0].fields).toEqual([{ include: 'anchor' }]);
+    removeFieldset(config, 'anchor');
+    expect(indexFile.field_groups[0].fields).toEqual([{ name: 'url' }]);
   });
 });

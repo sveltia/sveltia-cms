@@ -9,6 +9,8 @@
 <script>
   import { _ } from '@sveltia/i18n';
 
+  import { countEntries } from '$lib/services/contents/collection/companions';
+
   /**
    * @import { CascadeDeletePlan } from '$lib/types/private';
    */
@@ -41,7 +43,8 @@
 {:else if plan.targets.length}
   <div>
     {_(kind === 'asset' ? 'deleting_referenced_assets_note' : 'deleting_referenced_entries_note', {
-      values: { count: plan.targets.length },
+      // The files of an entry count as one
+      values: { count: countEntries(plan.targets.map(({ entry }) => entry)) },
     })}
   </div>
 {/if}

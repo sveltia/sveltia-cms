@@ -10,6 +10,7 @@
 
   import { goto } from '$lib/services/app/navigation';
   import { getCollectionLabel } from '$lib/services/contents/collection';
+  import { resolveMainEntries } from '$lib/services/contents/collection/companions';
   import { getListedCollections } from '$lib/services/contents/collection/entries';
   import { canCreateEntry } from '$lib/services/contents/collection/entries/creation';
   import {
@@ -40,9 +41,11 @@
    * no collection lists isn’t shown at all.
    */
   const usages = $derived(
-    entries
-      ?.map((entry) => ({ entry, collections: getListedCollections(entry) }))
-      .filter(({ collections }) => collections.length),
+    entries &&
+      // A companion file that uses the asset is listed as its main entry
+      resolveMainEntries(entries)
+        .map((entry) => ({ entry, collections: getListedCollections(entry) }))
+        .filter(({ collections }) => collections.length),
   );
 </script>
 

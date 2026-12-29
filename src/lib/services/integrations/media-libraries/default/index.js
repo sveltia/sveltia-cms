@@ -12,10 +12,14 @@ import {
 import { isAnimatedImage } from '$lib/services/utils/media/image/animation';
 import { sniffRasterImageFormat } from '$lib/services/utils/media/image/sniff';
 import { optimizeSVG, transformImage } from '$lib/services/utils/media/image/transform';
+import { SUPPORTED_VIDEO_TYPES } from '$lib/services/utils/media/video';
 import mime from '$lib/services/utils/mime';
 
 /**
- * @import { InternalImageTransformationOptions } from '$lib/types/private';
+ * @import {
+ * InternalImageTransformationOptions,
+ * MediaLibraryAssetKind,
+ * } from '$lib/types/private';
  * @import {
  * AssetMetadataField,
  * AssetMetadataOptions,
@@ -188,19 +192,28 @@ export const getAcceptedImageTypes = (transformations) =>
   canConvertHEIC(transformations) ? SUPPORTED_IMAGE_TYPES_WITH_HEIC : SUPPORTED_IMAGE_TYPES;
 
 /**
- * Get the file types a File/Image field or an asset picker accepts, as the value of the `accept`
- * attribute of a file input.
+ * Get the file types a File/Image/Video field or an asset picker accepts, as the value of the
+ * `accept` attribute of a file input.
  * @param {object} args Arguments.
  * @param {string} [args.accept] File types configured with the `accept` option, which take
  * precedence.
- * @param {boolean} args.image Whether images are picked, in which case the image types are given,
- * so the asset browser only offers images.
+ * @param {MediaLibraryAssetKind} [args.kind] Kind of the files picked, if limited to one, in which
+ * case the image or video types are given, so the asset browser only offers those.
  * @param {FileTransformations | undefined} args.transformations File transformation options. HEIC
  * photos are accepted only if they’re converted on upload.
  * @returns {string | undefined} Comma-separated file types, or `undefined` if any file is accepted.
  */
-export const getAcceptedFileTypes = ({ accept, image, transformations }) =>
-  accept ?? (image ? getAcceptedImageTypes(transformations).join(',') : undefined);
+export const getAcceptedFileTypes = ({ accept, kind, transformations }) => {
+  if (accept !== undefined) {
+    return accept;
+  }
+
+  if (kind === 'image') {
+    return getAcceptedImageTypes(transformations).join(',');
+  }
+
+  return kind === 'video' ? SUPPORTED_VIDEO_TYPES.join(',') : undefined;
+};
 
 /**
  * Check whether a file or an asset is one of the given file types, matched by extension or MIME

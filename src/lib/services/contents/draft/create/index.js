@@ -14,6 +14,7 @@ import {
 import { getSlugOptions, hasLocalizedSlugs } from '$lib/services/contents/collection/slug';
 import { revokeDraftFileURLs, STATIC_DRAFT_KEYS } from '$lib/services/contents/draft';
 import { cancelRestoreCheck, restoreBackupIfNeeded } from '$lib/services/contents/draft/backup';
+import { createCompanionFileDrafts } from '$lib/services/contents/draft/create/companion-files';
 import { applyProviderValues } from '$lib/services/contents/draft/create/default-values';
 import { normalizeContentMap } from '$lib/services/contents/draft/create/normalize';
 import { createProxy } from '$lib/services/contents/draft/create/proxy.svelte';
@@ -27,8 +28,10 @@ import {
 } from '$lib/services/contents/draft/create/unique-values';
 import { createValueMap } from '$lib/services/contents/draft/create/versioned-map.svelte';
 import { getDefaultValues } from '$lib/services/contents/draft/defaults';
+import { sharePendingEntries } from '$lib/services/contents/draft/file-drafts';
 import { latestDraft } from '$lib/services/contents/draft/state.svelte';
 import { resetCustomFieldValidation } from '$lib/services/contents/draft/validate/custom-fields';
+import { getSlugKey, getUrlSlug } from '$lib/services/contents/entry/slug-key';
 import { createState, getSnapshot } from '$lib/services/utils/state.svelte';
 import { isNonEmptyString } from '$lib/services/utils/string';
 import { isPendingDeletion } from '$lib/services/workflow';
@@ -233,16 +236,27 @@ export const buildDraft = ({
    * Get an editor option from the most specific configuration that sets it: the index file, the
    * collection file, the collection, or else the whole site.
    * @param {keyof EditorOptions} key Option name.
-   * @returns {any} Value. Default: `true`.
+   * @returns {any} Value, or `undefined` if it isn’t set anywhere.
    */
-  const getEditorOption = (key) =>
+  const findEditorOption = (key) =>
     indexFile?.editor?.[key] ??
     collectionFile?.editor?.[key] ??
     collection.editor?.[key] ??
-    cmsConfig.current?.editor?.[key] ??
-    true;
+    cmsConfig.current?.editor?.[key];
 
+  /**
+   * Get an editor option that’s turned on unless configured otherwise.
+   * @param {keyof EditorOptions} key Option name.
+   * @returns {any} Value. Default: `true`.
+   */
+  const getEditorOption = (key) => findEditorOption(key) ?? true;
   const canPreview = getEditorOption('preview');
+
+  // The page is found with the `preview_path` option, so there is nothing to show without it
+  const canLivePreview =
+    findEditorOption('live_preview') === true &&
+    !!(collectionFile ?? /** @type {InternalEntryCollection} */ (collection)).preview_path;
+
   const canShowSecondPane = getEditorOption('second_pane');
   const canUseAssistant = getEditorOption('assistant') !== false;
   // `getEditorOption()` gives `true` when the option isn’t set anywhere
@@ -270,6 +284,27 @@ export const buildDraft = ({
   );
 
   const originalPath = getOriginalPath({ collection, originalEntry, initialPath });
+  const slugKey = getSlugKey({ collection, isIndexFile });
+
+  /**
+   * Get the original slug of each locale with the `slug_field` option: the file name in the default
+   * locale, which names every file, and the slug in the URL in the others. A locale without a file
+   * has none yet.
+   * @returns {LocaleSlugMap} Slugs.
+   */
+  const getFieldSlugs = () =>
+    Object.fromEntries(
+      allLocales.map((locale) => {
+        const { slug, content } = locales?.[locale] ?? {};
+
+        return [
+          locale,
+          locale === defaultLocale
+            ? (slug ?? originalEntry.slug)
+            : getUrlSlug({ content, slugKey, slug }),
+        ];
+      }),
+    );
 
   // An entry can lack the default locale, as with Editorial Workflow when a pull request only
   // touches another locale, or when a localized file has lost the link to its counterparts. The
@@ -277,9 +312,11 @@ export const buildDraft = ({
   // @see https://github.com/sveltia/sveltia-cms/issues/984
   const originalSlugs = isNew
     ? {}
-    : canonicalSlugKey in (locales?.[defaultLocale]?.content ?? {})
-      ? Object.fromEntries(allLocales.map((locale) => [locale, locales?.[locale]?.slug]))
-      : { _: locales?.[defaultLocale]?.slug ?? originalEntry.slug };
+    : slugKey
+      ? getFieldSlugs()
+      : canonicalSlugKey in (locales?.[defaultLocale]?.content ?? {})
+        ? Object.fromEntries(allLocales.map((locale) => [locale, locales?.[locale]?.slug]))
+        : { _: locales?.[defaultLocale]?.slug ?? originalEntry.slug };
 
   /** @type {LocaleContentMap} */
   const originalValues = Object.fromEntries(
@@ -339,6 +376,7 @@ export const buildDraft = ({
       isNew,
       isIndexFile,
       canPreview,
+      canLivePreview,
       canShowSecondPane,
       canUseAssistant,
       previewSizes,
@@ -428,9 +466,11 @@ export const buildDraft = ({
  * @param {ProviderValues} [args.providerValues] See {@link buildDraft}.
  * @param {boolean} [args.restoreConfirmed] Whether to restore the backup of the draft, if any,
  * without asking, because the user has opened it from a list of drafts.
+ * @param {EntryDraft} [args.previousDraft] Draft of the same entry being replaced, whose view state
+ * the companion file drafts take over.
  * @returns {EntryDraft} Created draft.
  */
-export const createDraft = ({ entryDraft, restoreConfirmed, ...args }) => {
+export const createDraft = ({ entryDraft, restoreConfirmed, previousDraft, ...args }) => {
   const { originalEntry = {} } = args;
 
   // Custom field validation state is keyed by locale and key path only, so discard it to prevent
@@ -440,6 +480,19 @@ export const createDraft = ({ entryDraft, restoreConfirmed, ...args }) => {
   revokeDraftFileURLs(entryDraft.current);
 
   const draft = buildDraft(args);
+
+  const companionFiles = createCompanionFileDrafts({
+    draft,
+    buildDraft,
+    previous: previousDraft,
+    keepExtraValues: !!args.extraValues,
+  });
+
+  if (companionFiles) {
+    draft.companionFiles = companionFiles;
+    draft.activeFile = previousDraft?.activeFile ?? '';
+    sharePendingEntries(draft);
+  }
 
   entryDraft.current = draft;
   latestDraft.current = draft;
@@ -482,5 +535,6 @@ export const recreateDraft = ({ entryDraft, draft, originalEntry, extraValues })
     expanderStates,
     fieldGroupSelections,
     prefilled,
+    previousDraft: draft,
   });
 };

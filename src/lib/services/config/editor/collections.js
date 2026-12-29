@@ -1,18 +1,18 @@
 import { _ } from '@sveltia/i18n';
 
+import { COLLECTION_LIST_KEYS, getCollectionItems } from '$lib/services/config/collection-holders';
+import { dropEmptyCollectionList } from '$lib/services/config/editor/collection-groups';
 import { moveListItemBy } from '$lib/services/config/editor/list';
 import { checkNewName, getTakenNames } from '$lib/services/config/editor/names';
 import { isFieldsetInclude } from '$lib/services/config/fieldset-include';
 
 /**
- * Kind of an item in the `collections` or `singletons` list of the configuration.
- * @typedef {'entry' | 'file' | 'divider' | 'singleton'} CollectionItemKind
+ * @import { CollectionListKey } from '$lib/services/config/collection-holders';
  */
 
 /**
- * List of the configuration holding collections: `collections`, which holds entry and file
- * collections, or `singletons`. Both can hold dividers.
- * @typedef {'collections' | 'singletons'} CollectionListKey
+ * Kind of an item in the `collections` or `singletons` list of the configuration.
+ * @typedef {'entry' | 'file' | 'divider' | 'singleton'} CollectionItemKind
  */
 
 /**
@@ -68,20 +68,20 @@ export const getCollectionItemDefinition = (kind) =>
   })[kind];
 
 /**
- * Get the names taken by the collections and singletons of a configuration, which a new one can’t
- * use.
+ * Get the names taken by the collections and singletons of a configuration, including those in
+ * collection groups, which a new one can’t use.
  * @param {Record<string, any>} config Configuration.
  * @returns {Set<string>} Names.
  */
 export const getTakenCollectionNames = (config) =>
-  getTakenNames([config.collections ?? [], config.singletons ?? []]);
+  getTakenNames(COLLECTION_LIST_KEYS.map((listKey) => getCollectionItems(config, listKey)));
 
 /**
  * Check if a name can be used in the CMS URLs as it is: letters, digits, hyphens and underscores.
  * @param {string} name Name.
  * @returns {boolean} Result.
  */
-const isValidCollectionName = (name) => /^[\w-]+$/.test(name);
+export const isValidCollectionName = (name) => /^[\w-]+$/.test(name);
 
 /**
  * Check the name of a new collection or singleton.
@@ -114,7 +114,7 @@ export const checkNewCollectionFileName = (name, collection) =>
  * rename or replace it.
  * @returns {Record<string, any>[]} Fields.
  */
-const getDefaultFields = () => [{ name: 'title', label: 'Title', widget: 'string' }];
+export const getDefaultFields = () => [{ name: 'title', label: 'Title', widget: 'string' }];
 
 /**
  * Create a collection list item.
@@ -161,46 +161,44 @@ export const createDivider = () => ({ divider: true });
 
 /**
  * Add an item to the end of a collection list, creating the list if needed.
- * @param {Record<string, any>} config Configuration.
+ * @param {Record<string, any>} holder Configuration or collection group holding the list.
  * @param {CollectionListKey} listKey List.
  * @param {Record<string, any>} item Item.
  * @returns {number} Index of the new item.
  */
-export const addCollectionItem = (config, listKey, item) => {
-  config[listKey] ??= [];
-  config[listKey].push(item);
+export const addCollectionItem = (holder, listKey, item) => {
+  holder[listKey] ??= [];
+  holder[listKey].push(item);
 
-  return config[listKey].length - 1;
+  return holder[listKey].length - 1;
 };
 
 /**
  * Move an item of a collection list up or down by one.
- * @param {Record<string, any>} config Configuration.
+ * @param {Record<string, any>} holder Configuration or collection group holding the list.
  * @param {CollectionListKey} listKey List.
  * @param {number} index Index of the item.
  * @param {-1 | 1} offset Where to move the item: `-1` up, `1` down.
  * @returns {number} New index of the item, which is the same if it can’t be moved further.
  */
-export const moveCollectionItem = (config, listKey, index, offset) =>
-  moveListItemBy(config[listKey], index, offset);
+export const moveCollectionItem = (holder, listKey, index, offset) =>
+  moveListItemBy(holder[listKey], index, offset);
 
 /**
  * Remove an item from a collection list. The content files of a removed collection are left in the
- * repository. An empty `singletons` list is removed, while `collections` is kept, as the CMS
- * requires it.
- * @param {Record<string, any>} config Configuration.
+ * repository. An emptied list is removed, except the root `collections` list of a configuration
+ * without collection groups, as the CMS requires it.
+ * @param {Record<string, any>} holder Configuration or collection group holding the list.
  * @param {CollectionListKey} listKey List.
  * @param {number} index Index of the item.
+ * @param {Record<string, any>} config Configuration.
  */
-export const removeCollectionItem = (config, listKey, index) => {
+export const removeCollectionItem = (holder, listKey, index, config) => {
   /** @type {any[] | undefined} */
-  const list = config[listKey];
+  const list = holder[listKey];
 
   list?.splice(index, 1);
-
-  if (listKey === 'singletons' && list && !list.length) {
-    delete config.singletons;
-  }
+  dropEmptyCollectionList(config, holder, listKey);
 };
 
 /**

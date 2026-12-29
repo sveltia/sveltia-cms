@@ -32,6 +32,46 @@ import { createHash } from 'crypto';
  */
 
 /**
+ * @typedef {object} MockReview
+ * @property {number} id Review ID.
+ * @property {string} login User name of the reviewer.
+ * @property {'approved' | 'changes_requested' | 'commented' | 'dismissed'} state State.
+ * @property {string} [body] Text.
+ * @property {string} [commitId] SHA of the commit reviewed.
+ * @property {Date} [date] When it was submitted.
+ */
+
+/**
+ * @typedef {object} MockComment
+ * @property {number} id Comment ID.
+ * @property {string} login User name of the author.
+ * @property {string} body Text.
+ * @property {Date} date When it was posted.
+ */
+
+/**
+ * @typedef {object} MockThread
+ * @property {number} id Thread ID.
+ * @property {number} reviewId ID of the review holding the comments, on Gitea and Forgejo.
+ * @property {string} path File path.
+ * @property {number} line Line number.
+ * @property {boolean} resolved Whether the thread has been resolved.
+ * @property {MockComment[]} comments Comments, the oldest first.
+ */
+
+/**
+ * The reviews and comments kept on a pull request or merge request.
+ * @typedef {object} MockReviewable
+ * @property {{ id?: number, login: string, commitId?: string, sha?: string, body?: string,
+ * date?: Date }[]} [approvals] Approvals that still stand. Kept apart from the other reviews.
+ * @property {MockReview[]} [reviews] Reviews other than standing approvals.
+ * @property {MockComment[]} [comments] General comments.
+ * @property {MockThread[]} [threads] Threads on lines.
+ * @property {string[]} [requestedReviewers] User names asked for a review.
+ * @property {string[]} [requestedChanges] User names GitLab shows as having requested changes.
+ */
+
+/**
  * Calculate the Git blob SHA of a file, like `git hash-object` does, so the SHAs match what the CMS
  * calculates for the files it saves.
  * @param {Buffer} content File content.
@@ -140,6 +180,176 @@ export class MockGitRepository {
    * @type {{ owner: string, repo: string } | undefined}
    */
   fork = undefined;
+
+  /**
+   * Number of reviews submitted so far, which gives each one its ID.
+   */
+  reviewCount = 0;
+
+  /**
+   * Number of comments posted so far, which gives each one its ID.
+   */
+  commentCount = 0;
+
+  /**
+   * Users who can write to the repository, apart from the signed-in user and the colleague. What
+   * anyone else says on a pull request isn’t trusted by the CMS.
+   * @type {MockUser[]}
+   */
+  collaborators = [];
+
+  /**
+   * Get the users who can write to the repository.
+   * @returns {MockUser[]} Users.
+   */
+  getWriters() {
+    return [this.user, this.colleague, ...this.collaborators];
+  }
+
+  /**
+   * Find a user by name. Someone unknown is made up, as a stranger commenting on a public
+   * repository.
+   * @param {string} login User name.
+   * @returns {MockUser} User.
+   */
+  findUser(login) {
+    return (
+      this.getWriters().find((user) => user.login === login) ?? {
+        id: 100 + [...login].reduce((sum, char) => sum + char.charCodeAt(0), 0),
+        login,
+        name: login,
+        email: `${login}@example.com`,
+      }
+    );
+  }
+
+  /**
+   * Check whether a user can write to the repository.
+   * @param {string} login User name.
+   * @returns {boolean} Result.
+   */
+  isWriter(login) {
+    return this.getWriters().some((user) => user.login === login);
+  }
+
+  /**
+   * Add a review to a pull request, as a colleague would on the service. An approval is kept with
+   * the standing approvals, and any other review withdraws nothing. A review being given answers
+   * the request made to its author.
+   * @param {MockReviewable} target Pull request.
+   * @param {object} [review] Review.
+   * @param {string} [review.login] Reviewer.
+   * @param {MockReview['state']} [review.state] State.
+   * @param {string} [review.body] Text.
+   * @param {string} [review.commitId] SHA of the commit reviewed.
+   * @param {Date} [review.date] Date.
+   * @returns {number} Review ID.
+   */
+  addReview(
+    target,
+    { login = this.colleague.login, state = 'commented', body = '', commitId, date } = {},
+  ) {
+    this.reviewCount += 1;
+
+    const id = this.reviewCount;
+    const item = { id, login, body, commitId, date: date ?? new Date() };
+
+    if (state === 'approved') {
+      target.approvals = [...(target.approvals ?? []), item];
+    } else {
+      target.reviews = [...(target.reviews ?? []), { ...item, state }];
+    }
+
+    target.requestedReviewers = target.requestedReviewers?.filter((name) => name !== login);
+
+    return id;
+  }
+
+  /**
+   * Get every review of a pull request, the standing approvals included, the oldest first.
+   * @param {MockReviewable} target Pull request.
+   * @returns {MockReview[]} Reviews.
+   */
+  getReviews(target) {
+    return [
+      ...(target.approvals ?? []).map(
+        (approval) =>
+          /** @type {MockReview} */ ({ ...approval, id: approval.id ?? 0, state: 'approved' }),
+      ),
+      ...(target.reviews ?? []),
+    ].sort((a, b) => a.id - b.id);
+  }
+
+  /**
+   * Make a comment.
+   * @param {object} args Arguments.
+   * @param {string} [args.login] Author.
+   * @param {string} args.body Text.
+   * @param {Date} [args.date] Date.
+   * @returns {MockComment} Comment.
+   */
+  createComment({ login = this.colleague.login, body, date }) {
+    this.commentCount += 1;
+
+    return { id: this.commentCount, login, body, date: date ?? new Date() };
+  }
+
+  /**
+   * Add a general comment to a pull request.
+   * @param {MockReviewable} target Pull request.
+   * @param {{ login?: string, body: string, date?: Date }} comment Comment.
+   * @returns {MockComment} Comment added.
+   */
+  addComment(target, comment) {
+    const added = this.createComment(comment);
+
+    target.comments = [...(target.comments ?? []), added];
+
+    return added;
+  }
+
+  /**
+   * Start a thread on a line of a file.
+   * @param {MockReviewable} target Pull request.
+   * @param {object} args Arguments.
+   * @param {string} [args.login] Author.
+   * @param {string} args.path File path.
+   * @param {number} [args.line] Line number.
+   * @param {string} args.body Text.
+   * @param {boolean} [args.resolved] Whether it has been resolved.
+   * @returns {MockThread} Thread.
+   */
+  addThread(target, { login, path, line = 1, body, resolved = false }) {
+    const comment = this.createComment({ login, body });
+    // Gitea and Forgejo keep the comments on lines in a review, which may have no text of its own
+    const reviewId = this.addReview(target, { login: comment.login });
+    const thread = { id: comment.id, reviewId, path, line, resolved, comments: [comment] };
+
+    target.threads = [...(target.threads ?? []), thread];
+
+    return thread;
+  }
+
+  /**
+   * Add a reply to a thread.
+   * @param {MockThread} thread Thread.
+   * @param {{ login?: string, body: string }} comment Reply.
+   */
+  addThreadReply(thread, comment) {
+    thread.comments.push(this.createComment(comment));
+  }
+
+  /**
+   * Ask a user for a review, or withdraw the request.
+   * @param {MockReviewable} target Pull request.
+   * @param {string} login User name.
+   * @param {boolean} [requested] Whether to ask, rather than withdraw.
+   */
+  requestReview(target, login, requested = true) {
+    const others = (target.requestedReviewers ?? []).filter((name) => name !== login);
+
+    target.requestedReviewers = requested ? [...others, login] : others;
+  }
 
   /**
    * Create a repository with an empty initial commit on the default branch.

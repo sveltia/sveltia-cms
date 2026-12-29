@@ -2,6 +2,8 @@ import { describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
+import { initTestConfig, setEntries } from '$lib/test/config';
+
 import CascadeDeleteNote from './cascade-delete-note.svelte';
 
 /**
@@ -152,5 +154,51 @@ describe('CascadeDeleteNote', () => {
     await expect
       .element(page.getByText('These assets can’t be deleted', { exact: false }))
       .toBeVisible();
+  });
+
+  test('counts the files of an entry as one', async () => {
+    await initTestConfig(
+      /** @type {any} */ ({
+        collections: [
+          {
+            name: 'posts',
+            folder: 'content/posts',
+            path: '{{slug}}/index',
+            fields: [{ name: 'title' }],
+            companion_files: [{ name: 'meta', path: '{{slug}}/meta', fields: [{ name: 'x' }] }],
+          },
+        ],
+      }),
+    );
+
+    /**
+     * Build an entry stored at the given path.
+     * @param {string} id Entry ID.
+     * @param {string} subPath Path within the collection folder.
+     * @returns {any} Entry.
+     */
+    const createEntry = (id, subPath) => ({
+      id,
+      slug: 'a',
+      subPath,
+      locales: { _default: { slug: 'a', path: `content/posts/${subPath}.md`, content: {} } },
+    });
+
+    const main = createEntry('a', 'a/index');
+    const companion = createEntry('b', 'a/meta');
+
+    setEntries([main, companion]);
+
+    const { container } = await render(CascadeDeleteNote, {
+      plan: {
+        targets: /** @type {any} */ ([{ entry: main }, { entry: companion }]),
+        blockers: [],
+      },
+      count: 1,
+    });
+
+    expect(container.textContent?.trim()).toBe(
+      'The reference to it in another entry will be removed as well.',
+    );
   });
 });

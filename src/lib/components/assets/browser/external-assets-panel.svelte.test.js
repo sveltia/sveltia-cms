@@ -8,6 +8,7 @@ import { prepareExternalUploads } from '$lib/services/assets/external/data';
 import { selectAssetsView } from '$lib/services/contents/editor';
 import { env } from '$lib/services/user/env.svelte';
 import { prefs } from '$lib/services/user/prefs.svelte';
+import { createMockVideoStream } from '$lib/test/capture';
 import {
   createMockCloudService,
   createMockExternalAsset,
@@ -61,7 +62,7 @@ const getOption = (id) =>
  * @returns {import('vitest/browser').Locator} Locator.
  */
 const getAssetOptions = () =>
-  page.getByRole('listbox', { name: /^Available (Images|Files)$/ }).getByRole('option');
+  page.getByRole('listbox', { name: /^Available (Images|Videos|Files)$/ }).getByRole('option');
 
 /**
  * Wait for the list to be rendered.
@@ -1161,5 +1162,373 @@ describe('ExternalAssetsPanel', () => {
       expect(getFolderNames()).toEqual(['folder docs', 'folder images']);
       await waitForToastsToHide();
     });
+  });
+});
+
+describe('ExternalAssetsPanel with stock videos', () => {
+  /**
+   * Create a stock video asset.
+   * @param {string} id Asset ID.
+   * @param {Partial<import('$lib/types/private').ExternalAsset>} [asset] Other properties.
+   * @returns {import('$lib/types/private').ExternalAsset} Asset.
+   */
+  const createVideo = (id, asset = {}) => ({
+    id,
+    description: `clip ${id}`,
+    previewURL: `https://example.com/${id}.jpg`,
+    downloadURL: `https://example.com/${id}.mp4`,
+    fileName: `${id}.mp4`,
+    kind: 'video',
+    credit: `Video by ${id}`,
+    pageURL: `https://example.com/${id}`,
+    duration: 24,
+    renditions: [
+      { url: `https://example.com/${id}.mp4`, width: 1920, height: 1080, type: 'video/webm' },
+    ],
+    ...asset,
+  });
+
+  const videos = [createVideo('one'), createVideo('two', { duration: undefined })];
+  /** @type {{ url: string, signal: AbortSignal, respond: (response: Response) => void }[]} */
+  let requests = [];
+
+  beforeEach(async () => {
+    await initTestConfig();
+    env.isSmallScreen = false;
+    prefs.apiKeys = {};
+    selectAssetsView.current = { type: 'grid' };
+    requests = [];
+
+    const spy = vi.spyOn(window, 'fetch').mockImplementation(
+      (url, init) =>
+        new Promise((resolve, reject) => {
+          const signal = /** @type {AbortSignal} */ (init?.signal);
+
+          signal.addEventListener('abort', () => reject(signal.reason));
+          requests.push({ url: String(url), signal, respond: resolve });
+        }),
+    );
+
+    onTestFinished(() => spy.mockRestore());
+  });
+
+  /**
+   * Render the panel with the videos listed.
+   * @param {Record<string, any>} [props] Props to override.
+   * @returns {Promise<{ props: any, component: any, unmount: () => Promise<void> }>} Result.
+   */
+  const renderVideos = async (props = {}) => {
+    const state = $state({
+      kind: /** @type {const} */ ('video'),
+      serviceProps: createMockCloudService({
+        serviceType: 'stock_assets',
+        serviceId: 'pexels',
+        serviceLabel: 'Pexels',
+        license: { name: 'Pexels License', url: 'https://example.com/license' },
+        hotlinking: false,
+        list: vi.fn().mockResolvedValue(videos),
+      }),
+      selectedResources: /** @type {any[]} */ ([]),
+      ...props,
+    });
+
+    const { component, unmount } = await render(ExternalAssetsPanel, state);
+
+    await waitForList(2);
+
+    return { props: state, component, unmount };
+  };
+
+  /**
+   * Record a short video that the browser can play.
+   * @returns {Promise<string>} Object URL.
+   */
+  const recordVideo = async () => {
+    const { stream } = createMockVideoStream();
+    const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+
+    /** @type {Promise<Blob>} */
+    const recorded = new Promise((resolve) => {
+      recorder.addEventListener('dataavailable', ({ data }) => resolve(data), { once: true });
+    });
+
+    recorder.start();
+    await sleep(500);
+    recorder.stop();
+
+    const url = URL.createObjectURL(await recorded);
+
+    onTestFinished(() => {
+      stream.getTracks().forEach((track) => track.stop());
+      URL.revokeObjectURL(url);
+    });
+
+    return url;
+  };
+
+  /**
+   * Get the button to play or stop a video.
+   * @param {'Play' | 'Stop'} action Action.
+   * @param {string} id Asset ID.
+   * @returns {import('vitest/browser').Locator} Locator.
+   */
+  const getPlayButton = (action, id) =>
+    page.getByRole('button', { name: `${action} \u2068clip ${id}\u2069` });
+
+  /**
+   * Wait until a video is loaded, and pause it so it doesn’t end during the test.
+   * @returns {Promise<HTMLVideoElement>} Video.
+   */
+  const waitForVideo = async () => {
+    await expect.poll(() => document.querySelector('video')?.readyState ?? 0).toBeGreaterThan(0);
+
+    const video = /** @type {HTMLVideoElement} */ (document.querySelector('video'));
+
+    video.pause();
+
+    return video;
+  };
+
+  test.each(/** @type {const} */ (['grid', 'list']))(
+    'plays a video in place of the poster image in the %s view, one at a time',
+    async (type) => {
+      selectAssetsView.current = { type };
+
+      const url = await recordVideo();
+      /** @type {{ width: number, height: number, type: 'video/webm' }} */
+      const size = { width: 640, height: 360, type: 'video/webm' };
+
+      const { props } = await renderVideos({
+        multiple: true,
+        serviceProps: createMockCloudService({
+          serviceType: 'stock_assets',
+          serviceId: 'pexels',
+          list: vi
+            .fn()
+            .mockResolvedValue(
+              ['one', 'two'].map((id) => createVideo(id, { renditions: [{ url, ...size }] })),
+            ),
+          search: vi
+            .fn()
+            .mockResolvedValue(
+              ['one', 'two'].map((id) => createVideo(id, { renditions: [{ url, ...size }] })),
+            ),
+        }),
+      });
+
+      // The button covers the poster image rather than the checkbox
+      const button = getPlayButton('Play', 'one').element().getBoundingClientRect();
+      const poster = getOption('one').element().querySelector('.preview')?.getBoundingClientRect();
+
+      expect(button.left).toBeGreaterThanOrEqual(poster?.left ?? Infinity);
+      expect(button.right).toBeLessThanOrEqual(poster?.right ?? 0);
+      expect(button.bottom).toBeLessThanOrEqual(poster?.bottom ?? 0);
+
+      await getPlayButton('Play', 'one').click();
+
+      const video = await waitForVideo();
+
+      expect(getOption('one').element().contains(video)).toBe(true);
+      expect(video.src).toBe(url);
+
+      await getPlayButton('Play', 'two').click();
+      await expect.element(getPlayButton('Play', 'one')).toBeVisible();
+      await waitForVideo();
+      expect(document.querySelectorAll('video')).toHaveLength(1);
+
+      await getPlayButton('Stop', 'two').click();
+      await expect.poll(() => document.querySelector('video')).toBeNull();
+
+      // The poster image is back once the video ends
+      await getPlayButton('Play', 'one').click();
+      (await waitForVideo()).dispatchEvent(new Event('ended'));
+      await expect.poll(() => document.querySelector('video')).toBeNull();
+
+      // Playing isn’t selecting
+      expect(props.selectedResources).toEqual([]);
+      expect(requests).toHaveLength(0);
+
+      // A video listed again by a search doesn’t start on its own
+      await getPlayButton('Play', 'one').click();
+      await waitForVideo();
+      props.searchTerms = 'clip';
+      await expect.element(getPlayButton('Play', 'one')).toBeVisible();
+      expect(document.querySelector('video')).toBeNull();
+    },
+  );
+
+  test('reports a video that can’t be played', async () => {
+    const url = URL.createObjectURL(new Blob(['broken'], { type: 'video/webm' }));
+
+    onTestFinished(() => URL.revokeObjectURL(url));
+
+    await renderVideos({
+      serviceProps: createMockCloudService({
+        serviceType: 'stock_assets',
+        serviceId: 'pexels',
+        list: vi.fn().mockResolvedValue([
+          createVideo('one', {
+            renditions: [{ url, width: 640, height: 360, type: 'video/webm' }],
+          }),
+          createVideo('two'),
+        ]),
+      }),
+    });
+
+    await getPlayButton('Play', 'one').click();
+    await expect
+      .element(page.getByRole('alert'))
+      .toMatchTextContent('The video couldn’t be played. You can still select it.');
+    await expect.element(getPlayButton('Play', 'one')).toBeVisible();
+    expect(document.querySelector('video')).toBeNull();
+  });
+
+  test('shows the poster image with the duration, and doesn’t play on its own', async () => {
+    const { component } = await renderVideos();
+
+    await expect
+      .element(getOption('one'))
+      .toHaveAttribute('aria-description', 'Video, \u20680:24\u2069');
+    await expect.element(getOption('two')).toHaveAttribute('aria-description', 'Video');
+    expect(document.querySelector('video')).toBeNull();
+    await expect.element(getPlayButton('Play', 'one')).toMatchTextContent('0:24');
+    expect(component.isBusy()).toBe(false);
+    expect(requests).toHaveLength(0);
+  });
+
+  test('downloads the selected video, showing the progress', async () => {
+    const { props, component } = await renderVideos();
+
+    await getOption('one').click();
+    await expect.poll(() => requests.length).toBe(1);
+    await expect.element(page.getByText('Downloading the video…')).toBeVisible();
+    expect(component.isBusy()).toBe(true);
+    expect(props.selectedResources).toEqual([]);
+
+    /** @type {any} */
+    let controller;
+
+    const body = new ReadableStream({
+      /**
+       * Keep the controller to send the data with.
+       * @param {ReadableStreamDefaultController<Uint8Array>} c Controller.
+       */
+      start: (c) => {
+        controller = c;
+      },
+    });
+
+    requests[0].respond(new Response(body, { headers: { 'content-length': '4' } }));
+    await expect.poll(() => controller).toBeDefined();
+    controller.enqueue(new Uint8Array(2));
+    await expect
+      .element(page.getByRole('progressbar', { name: 'Downloading the video…' }))
+      .toHaveAttribute('aria-valuenow', '50');
+    controller.enqueue(new Uint8Array(2));
+    controller.close();
+
+    await expect.poll(() => props.selectedResources.length).toBe(1);
+
+    const [resource] = props.selectedResources;
+
+    expect(resource).toMatchObject({
+      url: 'https://example.com/one.mp4',
+      credit: 'Video by one',
+      source: { service: 'pexels', id: 'one', url: 'https://example.com/one' },
+      license: { name: 'Pexels License' },
+    });
+    expect(resource.file.name).toBe('one.webm');
+    expect(resource.file.type).toBe('video/webm');
+    expect(component.isBusy()).toBe(false);
+  });
+
+  test('aborts a download replaced, deselected or left behind', async () => {
+    const { unmount } = await renderVideos();
+
+    await getOption('one').click();
+    await expect.poll(() => requests.length).toBe(1);
+    await getOption('two').click();
+    await expect.poll(() => requests.length).toBe(2);
+    expect(requests[0].signal.aborted).toBe(true);
+    expect(requests[1].signal.aborted).toBe(false);
+    await unmount();
+    expect(requests[1].signal.aborted).toBe(true);
+  });
+
+  test('aborts a deselected download when several can be picked', async () => {
+    const { props, component } = await renderVideos({ multiple: true });
+
+    await getOption('one').click();
+    await getOption('two').click();
+    await expect.poll(() => requests.length).toBe(2);
+    await getOption('one').click();
+    await expect.poll(() => requests[0].signal.aborted).toBe(true);
+    expect(requests[1].signal.aborted).toBe(false);
+    requests[1].respond(new Response('ab'));
+    await expect.poll(() => props.selectedResources.length).toBe(1);
+    expect(component.isBusy()).toBe(false);
+  });
+
+  test('reports a video too large for the field, keeping the list', async () => {
+    await initTestConfig({ media_libraries: { all: { max_file_size: 1 } } });
+
+    const { props } = await renderVideos();
+
+    await getOption('one').click();
+    await expect.poll(() => requests.length).toBe(1);
+    requests[0].respond(new Response('too large'));
+    await expect
+      .element(page.getByText(/No version of this video fits the file size limit/))
+      .toBeVisible();
+    expect(props.selectedResources).toEqual([]);
+    expect(getAssetOptions().elements()).toHaveLength(2);
+  });
+
+  test('doesn’t download a huge video even if the site sets no limit', async () => {
+    const { props } = await renderVideos();
+
+    await getOption('one').click();
+    await expect.poll(() => requests.length).toBe(1);
+    requests[0].respond(new Response('ab', { headers: { 'content-length': '100000001' } }));
+    await expect
+      .element(page.getByText(/No version of this video fits the file size limit/))
+      .toBeVisible();
+    expect(props.selectedResources).toEqual([]);
+  });
+
+  test('reports a failed download', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const { props } = await renderVideos();
+
+    await getOption('one').click();
+    await expect.poll(() => requests.length).toBe(1);
+    requests[0].respond(new Response('', { status: 500 }));
+    await expect
+      .element(page.getByText(/error while downloading the selected video/))
+      .toBeVisible();
+    expect(props.selectedResources).toEqual([]);
+
+    // The video is no longer shown as selected, so it can be picked again
+    await expect.element(getOption('one')).toHaveAttribute('aria-selected', 'false');
+    await getOption('one').click();
+    await expect.poll(() => requests.length).toBe(2);
+    requests[1].respond(new Response('ab'));
+    await expect.poll(() => props.selectedResources.length).toBe(1);
+    await expect.element(getOption('one')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('only links to the video with the `video_output: url` option', async () => {
+    const fieldConfig = { name: 'v', widget: 'video' };
+
+    await initTestConfig({ media_libraries: { stock_assets: { video_output: 'url' } } });
+
+    const { props } = await renderVideos({ fieldConfig });
+
+    await getOption('one').click();
+    await expect
+      .poll(() => props.selectedResources)
+      .toEqual([{ url: 'https://example.com/one.mp4', credit: 'Video by one' }]);
+    expect(requests).toHaveLength(0);
   });
 });

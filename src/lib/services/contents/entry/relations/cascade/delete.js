@@ -1,5 +1,6 @@
 import { unique } from '@sveltia/utils/array';
 
+import { getExistingCompanionFileEntries } from '$lib/services/contents/collection/companions';
 import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
 import {
   buildTargetChanges,
@@ -254,7 +255,13 @@ export const planCascadeDelete = ({ collection, collectionFile, entries }) => {
 
   if (entries.length) {
     const versions = getDeletedVersions(entries);
-    const deletedIds = new Set(versions.map(({ id }) => id));
+
+    // The companion files of the entries are deleted with them
+    const deletedIds = new Set(
+      [...versions, ...getExistingCompanionFileEntries(collection.name, versions)].map(
+        ({ id }) => id,
+      ),
+    );
 
     getReferencingRelationFields({
       collectionName: collection.name,

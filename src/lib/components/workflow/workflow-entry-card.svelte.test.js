@@ -9,6 +9,7 @@ import { cmsConfig } from '$lib/services/config';
 import { deployments, productionSHA } from '$lib/services/deployments';
 import { openNewTab } from '$lib/services/utils/window';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
+import { resetReviews } from '$lib/services/workflow/reviews/state';
 import {
   createMockEntry,
   createMockForkPullRequest,
@@ -17,6 +18,7 @@ import {
   setEntries,
   TEST_IMAGE_URL,
 } from '$lib/test/config';
+import { createReview, setReviews } from '$lib/test/reviews';
 import { storeSchedule } from '$lib/test/schedules';
 
 import WorkflowEntryCard from './workflow-entry-card.svelte';
@@ -437,5 +439,19 @@ describe('WorkflowEntryCard', () => {
       .element(page.getByRole('button', { name: 'Publish Entry' }))
       .not.toBeInTheDocument();
     await expect.element(page.getByRole('button', { name: /^Review on/ })).toBeVisible();
+  });
+
+  test('shows what its reviews add up to, until the change is being deployed', async () => {
+    const entry = createEntry({ status: 'pending_review' });
+
+    entry.workflow.pullRequest = { ...entry.workflow.pullRequest, number: 5 };
+    setReviews(5, [createReview('Ann', 'approved')]);
+
+    const { rerender } = await render(WorkflowEntryCard, { entry });
+
+    await expect.element(page.getByText(/Approved/)).toBeVisible();
+    await rerender({ entry, deploying: true });
+    await expect.element(page.getByText(/Approved/)).not.toBeInTheDocument();
+    resetReviews();
   });
 });

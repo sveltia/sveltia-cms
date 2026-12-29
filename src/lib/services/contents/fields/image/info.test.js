@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { getAssetBlob, getAssetBlobURL } from '$lib/services/assets/info';
 import { getMediaFieldSource } from '$lib/services/assets/media-field';
 import { getDraftAssetMetadata } from '$lib/services/contents/draft/asset-metadata';
+import { fetchYouTubeVideoInfo } from '$lib/services/integrations/media-libraries/youtube';
 import { getSourceInfo } from '$lib/services/utils/media';
 import { readExifData } from '$lib/services/utils/media/image/exif';
 import { setSourceFile } from '$lib/services/utils/media/image/source-file';
@@ -12,7 +13,7 @@ import { getViewBoxSize } from '$lib/services/utils/media/image/svg';
 import { createImageTarget } from '$lib/test/image';
 
 import { fillImageProperties } from './fill';
-import { getImageInfo } from './info';
+import { getFileInfo, getImageInfo } from './info';
 
 vi.mock('$lib/services/assets/info', () => ({ getAssetBlob: vi.fn(), getAssetBlobURL: vi.fn() }));
 vi.mock('$lib/services/assets/media-field', () => ({ getMediaFieldSource: vi.fn() }));
@@ -20,6 +21,9 @@ vi.mock('$lib/services/contents/draft/asset-metadata', () => ({ getDraftAssetMet
 vi.mock('$lib/services/contents/entry/fields', async (importOriginal) => ({
   ...(await importOriginal()),
   getField: vi.fn(),
+}));
+vi.mock('$lib/services/integrations/media-libraries/youtube', () => ({
+  fetchYouTubeVideoInfo: vi.fn(),
 }));
 vi.mock('$lib/services/utils/media', () => ({ getSourceInfo: vi.fn() }));
 vi.mock('$lib/services/utils/media/image/exif', () => ({ readExifData: vi.fn() }));
@@ -199,5 +203,134 @@ describe('getImageInfo()', () => {
 
     vi.mocked(getMediaFieldSource).mockReturnValue(undefined);
     expect(await getImageInfo(target, { value: '/missing.jpg' })).toEqual({});
+  });
+});
+
+describe('getImageInfo() for a video', () => {
+  const fields = ['src', 'title', 'width', 'height', 'duration'];
+  const youtube = { id: 'dQw4w9WgXcQ' };
+  const url = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+
+  beforeEach(() => {
+    vi.mocked(getMediaFieldSource).mockReturnValue({ asset });
+    vi.mocked(getAssetBlobURL).mockResolvedValue('blob:asset');
+  });
+
+  test('reads the size and length, and nothing else', async () => {
+    vi.mocked(getSourceInfo).mockResolvedValue({
+      dimensions: { width: 1920, height: 1080 },
+      duration: 12.6,
+    });
+
+    const target = createImageTarget({ widget: 'video', fields, values: { en: {} } });
+    const info = await getImageInfo(target, { value: '/a.mp4' });
+
+    expect(info).toEqual({ dimensions: { width: 1920, height: 1080 }, duration: 13 });
+    expect(getSourceInfo).toHaveBeenCalledExactlyOnceWith('blob:asset', 'video');
+    expect(readExifData).not.toHaveBeenCalled();
+    expect(fetchYouTubeVideoInfo).not.toHaveBeenCalled();
+
+    fillImageProperties(target, info);
+    expect(target.draft.currentValues.en).toEqual({
+      'cover.width': 1920,
+      'cover.height': 1080,
+      'cover.duration': 13,
+    });
+  });
+
+  test('reads a file on an external location', async () => {
+    vi.mocked(getMediaFieldSource).mockReturnValue({ url: 'https://example.com/a.mp4' });
+    // A file with only sound, or a recording without its length
+    vi.mocked(getSourceInfo).mockResolvedValue({
+      dimensions: { width: 0, height: 0 },
+      duration: Infinity,
+    });
+
+    const target = createImageTarget({ widget: 'video', fields: ['src', 'duration'] });
+
+    expect(await getImageInfo(target, { value: 'https://example.com/a.mp4' })).toEqual({});
+    expect(getSourceInfo).toHaveBeenCalledWith('https://example.com/a.mp4', 'video');
+
+    // A file that can’t be decoded
+    vi.mocked(getSourceInfo).mockResolvedValue({});
+    expect(await getImageInfo(target, { value: 'https://example.com/a.mp4' })).toEqual({});
+  });
+
+  test.each(/** @type {const} */ (['image', 'video']))(
+    'gives up on a file that never loads: %s',
+    async (kind) => {
+      vi.useFakeTimers();
+
+      try {
+        vi.mocked(getSourceInfo).mockReturnValue(new Promise(() => {}));
+
+        const promise = getFileInfo({ url: 'blob:a' }, kind);
+
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(await promise).toEqual({});
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  test('has nothing to read if the file is missing', async () => {
+    vi.mocked(getMediaFieldSource).mockReturnValue(undefined);
+
+    const target = createImageTarget({ widget: 'video', fields });
+
+    expect(await getImageInfo(target, { value: '/missing.mp4' })).toEqual({});
+    expect(getSourceInfo).not.toHaveBeenCalled();
+  });
+
+  test('takes the title of a YouTube video, unless the user has written one', async () => {
+    vi.mocked(getMediaFieldSource).mockReturnValue({ url, youtube });
+    vi.mocked(fetchYouTubeVideoInfo).mockResolvedValue({
+      title: 'First',
+      authorName: '',
+      thumbnailURL: '',
+    });
+
+    const target = createImageTarget({
+      widget: 'video',
+      fields,
+      values: { en: { 'cover.width': 640, 'cover.duration': 5 } },
+    });
+
+    const { en } = target.draft.currentValues;
+
+    fillImageProperties(target, await getImageInfo(target, { value: url }));
+    // The size and length are unknown
+    expect(en).toEqual({
+      'cover.title': 'First',
+      'cover.width': null,
+      'cover.height': null,
+      'cover.duration': null,
+    });
+    expect(getSourceInfo).not.toHaveBeenCalled();
+
+    // The title that came with the previous video is replaced
+    vi.mocked(fetchYouTubeVideoInfo)
+      .mockResolvedValueOnce({ title: 'Second', authorName: '', thumbnailURL: '' })
+      .mockResolvedValueOnce({ title: 'First', authorName: '', thumbnailURL: '' });
+    fillImageProperties(target, await getImageInfo(target, { value: 'b', previousValue: 'a' }));
+    expect(en['cover.title']).toBe('Second');
+
+    en['cover.title'] = 'Mine';
+    fillImageProperties(target, await getImageInfo(target, { value: 'a', previousValue: 'b' }));
+    expect(en['cover.title']).toBe('Mine');
+  });
+
+  test('goes without the title if it can’t be looked up, or isn’t needed', async () => {
+    vi.mocked(getMediaFieldSource).mockReturnValue({ url, youtube });
+    vi.mocked(fetchYouTubeVideoInfo).mockRejectedValueOnce(new Error('Network'));
+
+    expect(
+      await getImageInfo(createImageTarget({ widget: 'video', fields }), { value: url }),
+    ).toEqual({});
+
+    vi.mocked(fetchYouTubeVideoInfo).mockClear();
+    await getImageInfo(createImageTarget({ widget: 'video', fields: ['src'] }), { value: url });
+    expect(fetchYouTubeVideoInfo).not.toHaveBeenCalled();
   });
 });

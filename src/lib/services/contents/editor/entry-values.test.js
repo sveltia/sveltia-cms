@@ -145,4 +145,23 @@ describe('getEditorEntryValues()', () => {
     expect(getValues('en')).toBeUndefined();
     expect(getSlug('en')).toBeUndefined();
   });
+
+  test('gives the default locale’s slug to every locale with the `slug_field` option', () => {
+    contexts['entry-draft'] = {
+      current: {
+        ...draft,
+        defaultLocale: 'en',
+        currentSlugs: { en: 'trip', ja: 'tabi' },
+        collection: {
+          _type: 'entry',
+          slug: { template: '{{title}}', i18n: true },
+          slug_field: true,
+          fields: [],
+          _i18n: { i18nEnabled: true, structureMap: {} },
+        },
+      },
+    };
+
+    expect(getEditorEntryValues().getSlug('ja')).toBe('trip');
+  });
 });

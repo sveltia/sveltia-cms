@@ -23,9 +23,13 @@ reorder: تغییر ترتیب
 # Dialog and form actions: confirmation and cancellation
 cancel: لغو
 done: انجام شد
+close: بستن
 save: ذخیره
 # Progress indicator shown on the save button while a save operation is in progress
 saving: در حال ذخیره…
+# Editor toolbar button label used instead of `save` with Preview Workflow, where a save makes a
+# draft rather than publishing the entry
+save_draft: ذخیره پیش‌نویس
 
 # Publishing actions: used when committing changes to the repository
 publish: انتشار
@@ -52,6 +56,17 @@ collapse_all: جمع کردن همه
 insert: درج
 restore: بازیابی
 discard: از بین بردن
+
+# Rich text editor equation dialog
+insert_equation: درج معادله
+edit_equation: ویرایش معادله
+# Accessible names of the TeX input and the inline/block choice; Don’t localize TeX
+equation_tex: TeX
+equation_display: نحوه نمایش
+equation_inline: درون‌خطی
+equation_block: بلوک
+# Error message below the TeX input; Don’t localize `$`
+equation_invalid: این عبارت را نمی‌توان بین علامت‌های دلار نوشت. بررسی کنید که `$` در آن باشد، که باید به صورت `\\$` نوشته شود.
 
 # ==============================================================================
 # Common UI Elements
@@ -184,6 +199,9 @@ sign_in_error:
   TOKEN_REQUEST_FAILED: درخواست توکن دسترسی ناموفق بود. لطفاً بعداً دوباره تلاش کنید.
   TOKEN_REFRESH_FAILED: بازآوری توکن دسترسی ناموفق بود. لطفاً بعداً دوباره تلاش کنید.
   MALFORMED_RESPONSE: سرور با داده‌های نامعتبر پاسخ داد. لطفاً بعداً دوباره تلاش کنید.
+  # Errors the Git host reports when it sends the user back from its authorization page. {$reason} is the untranslated reason it gave, e.g. “The requested scope is invalid, unknown, or malformed.” or an error code like invalid_scope
+  AUTH_REQUEST_DENIED: 'ورود لغو شد، یا میزبان Git آن را نپذیرفت: {$reason}'
+  AUTH_REQUEST_FAILED: 'میزبان Git نتوانست ورود را مجاز کند: {$reason}'
 
 # Backend and repository validation errors
 # Shown when the configured backend or repository is invalid or inaccessible
@@ -244,7 +262,7 @@ sign_in_with_mobile_instruction: کد QR زیر را با گوشی یا تبلت
 # Confirmation dialog shown when the CMS is opened with a sign-in link from the mobile sign-in
 # QR code. {$account} is the account name, {$service} is the Git service name, e.g. GitHub
 sign_in_with_link: ورود با لینک
-sign_in_with_link_confirmation: این لینک شما را به عنوان {$account} در {$service} وارد می‌کند و تنظیمات را از دستگاهی که لینک روی آن ایجاد شده است کپی می‌کند. فقط در صورتی ادامه دهید که خودتان این لینک را ایجاد کرده‌اید.
+sign_in_with_link_confirmation: این لینک شما را به عنوان {$account} در {$service} وارد می‌کند و تنظیمات را از دستگاهی که لینک روی آن ایجاد شده است کپی می‌کند. کلیدهای API و تنظیمات ذخیره‌شده در این دستگاه با موارد موجود در لینک جایگزین خواهند شد. فقط در صورتی ادامه دهید که خودتان این لینک را ایجاد کرده‌اید.
 
 # Sign-in with Sveltia CMS Additions, which manages its own user accounts instead of the Git
 # service’s. Don’t localize “Sveltia CMS Additions”
@@ -299,11 +317,21 @@ additions:
     password: رمز عبور
     # {$service} is the Git host, e.g. GitHub
     provider_only_no_password: حساب شما فقط با {$service} وارد می‌شود، بنابراین رمز عبوری برای تغییر ندارد. مدیر می‌تواند با بازنشانی رمز عبور، یک رمز به شما بدهد.
+  # Shown on the sign-in page to an admin while GitLab rejects the stored token
+  repair:
+    title: به توکن‌های جدید GitLab نیاز است
+    description: GitLab دیگر توکنی را که این سایت برای اتصال به آن استفاده می‌کند نمی‌پذیرد، بنابراین محتوا قابل بارگذاری نیست. برای ادامه، توکن‌های جدید وارد کنید. برای حفظ برنامه فعلی، فیلدهای OAuth را خالی بگذارید.
+    try_again: تلاش دوباره برای ورود
   setup:
     use_admin_secret: استفاده از رمز مدیر
     title: راه‌اندازی Sveltia CMS Additions
     secret_description: رمز مدیری را که در تنظیمات سرویس Sveltia CMS Additions خود تعیین کرده‌اید وارد کنید. این رمز فقط در طول راه‌اندازی در همین زبانه نگه داشته می‌شود.
     admin_secret: رمز مدیر
+    admin_secret_weak_warning: رمز مدیر تعیین‌شده در تنظیمات سرویس Sveltia CMS Additions شما تصادفی به نظر نمی‌رسد. هنوز کار می‌کند، اما آن را با خروجی `openssl rand -base64 32` جایگزین کنید، تنظیمات ذخیره‌شده را در اینجا با رمز قبلی باز کنید، سپس کلید داده را بچرخانید.
+    generate_secret: تولید رمز
+    generated_secret: رمز تولیدشده
+    copy_secret: کپی رمز
+    generate_secret_description: آن را کپی کنید، به عنوان `ADMIN_SECRET` در سرویس Sveltia CMS Additions خود تنظیم کنید (مثلاً به صورت یک secret در داشبورد Cloudflare)، در صورت نیاز پلتفرم دوباره استقرار دهید، سپس آن را اینجا وارد کنید. این رمز هیچ‌جا ذخیره نمی‌شود، پس یک نسخه از آن را در یک مدیر رمز عبور نگه دارید.
     continue: ادامه
     back: بازگشت به صفحه ورود
     admin_title: حساب مدیر
@@ -373,7 +401,13 @@ additions:
     previous_secret: رمز قبلی مدیر
     unlock: باز کردن قفل
     rekey: شروع از نو
-    rekey_confirmation: شروع از نو، اعتبارنامه‌های GitHub App و سایر رمزهای ذخیره‌شده را حذف می‌کند و همه را از حساب خارج می‌کند. رمزهای عبور حفظ می‌شوند. ادامه می‌دهید؟
+    rekey_confirmation: شروع از نو، اعتبارنامه‌های GitHub App و سایر رمزهای ذخیره‌شده را حذف می‌کند، همه را از حساب خارج می‌کند و پیوند حساب همه کاربران در میزبان Git را قطع می‌کند. مدیر باید هر کاربر را دوباره پیوند دهد. ثبت‌نام از طریق قوانین ثبت‌نام متوقف می‌شود تا زمانی که مدیر دوباره آن را فعال کند. رمزهای عبور حفظ می‌شوند. ادامه می‌دهید؟
+    data_key_title: کلید داده
+    data_key_description: کلید داده رمزهایی را که سرویس ذخیره می‌کند رمزگذاری می‌کند. تغییر رمز مدیر همان کلید داده را حفظ می‌کند، بنابراین اگر رمز ممکن است فاش شده باشد، آن را تغییر دهید و سپس کلید داده را اینجا بچرخانید.
+    rotate_data_key: چرخش کلید داده
+    rotate_data_key_confirmation: این کار تمام رمزهای ذخیره‌شده را با یک کلید داده جدید رمزگذاری می‌کند و همه، از جمله شما، را از حساب خارج می‌کند. اتصال‌ها، حساب‌های ارائه‌دهنده و رمزهای عبور حفظ می‌شوند. ادامه می‌دهید؟
+    data_key_rotated: کلید داده چرخانده شد و همه از حساب خارج شدند. هر چیزی که ممکن است قبلاً خوانده شده باشد همچنان در معرض خطر است، پس کلیدها و توکن‌های ذخیره‌شده را در میزبان Git و سایر سرویس‌ها نیز جایگزین کنید.
+    try_again: تلاش مجدد
     result:
       ok: GitHub متصل شد. اکنون می‌توانید وارد شوید.
       github_app_not_created: GitHub App ایجاد نشد. برای تلاش مجدد از رمز مدیر استفاده کنید.
@@ -544,6 +578,13 @@ additions:
       # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
       # Git host, e.g. GitLab
       rule_members_hidden: هیچ‌کس نمی‌تواند با این قانون ثبت‌نام کند، زیرا Sveltia CMS Additions نمی‌تواند ببیند چه کسانی در {$service} عضو آن هستند.
+      # Shown in the sign-up rules while they’re paused, e.g. after Start Over. {$service} is the
+      # Git host, e.g. GitHub
+      rules_paused_notice: ثبت‌نام از طریق این قوانین متوقف شده است. اگر از «شروع از نو» استفاده کرده‌اید، پیوند حساب {$service} همه کاربران قطع شده است. ابتدا حساب کاربران موجود را دوباره پیوند دهید و سپس ثبت‌نام را دوباره فعال کنید. در غیر این صورت، حساب‌های جدیدی دریافت می‌کنند، حتی اگر حساب‌های قدیمی‌شان غیرفعال بوده باشد.
+      # Label of the switch that pauses or resumes sign-ups through the rules
+      rules_enabled: اجازه ثبت‌نام با این قوانین
+      resume_rules: فعال‌سازی دوباره ثبت‌نام
+      rules_resumed: ثبت‌نام دوباره فعال شد.
       save: ذخیره تنظیمات ورود
       saved: تنظیمات ورود ذخیره شدند.
     domains_tab: دامنه‌ها
@@ -592,6 +633,8 @@ additions:
       oauth_on: تنظیم شده
       oauth_off: تنظیم نشده
       repository_tokens: توکن‌هایی که سرویس صادر می‌کند محدود به همین مخزن هستند.
+      # Shown for a Forgejo instance where the limit of tokens couldn’t be checked
+      repository_tokens_unverified: Sveltia CMS Additions نتوانست تأیید کند که توکن‌هایی که صادر می‌کند محدود به همین مخزن هستند. برای بررسی دوباره، اتصال زیر را جایگزین کنید. اگر این پیام همچنان نمایش داده شد، به Forgejo نسخه ۱۵ یا بالاتر ارتقا دهید و تا آن زمان به حساب‌های ربات فقط دسترسی به همین مخزن بدهید.
       # {$service} is the Git host, e.g. Gitea
       all_repositories: '{$service} نمی‌تواند توکن را به یک مخزن محدود کند، بنابراین به حساب‌های ربات فقط دسترسی به همین مخزن بدهید.'
       statuses:
@@ -639,6 +682,7 @@ additions:
     wrong_admin_secret: رمز مدیر اشتباه است.
     admin_secret_missing: رمز مدیر در تنظیمات سرویس Sveltia CMS Additions تعیین نشده است.
     admin_secret_too_short: رمز مدیر تعیین‌شده در تنظیمات سرویس Sveltia CMS Additions خیلی کوتاه است. حداقل از ۳۲ کاراکتر تصادفی استفاده کنید.
+    admin_secret_weak: رمز مدیر تعیین‌شده در تنظیمات سرویس Sveltia CMS Additions تصادفی به نظر نمی‌رسد. آن را با خروجی `openssl rand -base64 32` جایگزین کنید.
     wrong_previous_secret: رمز قبلی مدیر اشتباه است.
     not_an_admin: این کاربر مدیر نیست. نام کاربری دیگری انتخاب کنید.
     invalid_username: نام کاربری از ۳ تا ۳۰ حرف کوچک لاتین، رقم، نقطه، خط تیره یا زیرخط تشکیل می‌شود.
@@ -657,6 +701,8 @@ additions:
     invalid_credentials_input: 'ذخیره اعتبارنامه‌ها امکان‌پذیر نبود: {$detail}'
     user_disabled: این حساب غیرفعال است. از مدیر خود کمک بخواهید.
     too_many_attempts: تعداد تلاش‌ها بیش از حد مجاز است. لطفاً بعداً دوباره تلاش کنید.
+    too_many_comments: این ورودی یا این سایت نظرهای بیش از حدی دارد، بنابراین نمی‌توان نظر دیگری افزود.
+    body_too_large: حجم درخواست بیش از حد بود.
     wrong_password: رمز عبور فعلی اشتباه است.
     same_password: رمز عبور جدیدی انتخاب کنید که با رمز عبور فعلی متفاوت باشد.
     invalid_github_login: این یک نام کاربری معتبر GitHub نیست.
@@ -684,6 +730,7 @@ additions:
     rule_group_not_connected: Sveltia CMS Additions نمی‌تواند ببیند چه کسانی در {$provider} عضو گروه قانون ثبت‌نام هستند.
     provider_not_set_up: Sveltia CMS Additions هنوز به {$provider} متصل نشده است. از مدیر خود بخواهید راه‌اندازی را کامل کند.
     provider_sign_in_unavailable: ورود با {$provider} به یک برنامه OAuth نیاز دارد. ابتدا در بخش «میزبان Git» یک برنامه به اتصال اضافه کنید.
+    provider_access_required: حساب {$provider} شما دسترسی نوشتن به مخزن ندارد، بنابراین نمی‌توانید انتشار را زمان‌بندی کنید.
     invalid_url: در این آدرس URL هیچ نمونه Gitea یا Forgejo وجود ندارد. مطمئن شوید که با `https://` شروع می‌شود.
     invalid_repository: مخزن باید به شکل `owner/name` باشد.
     invalid_bot_credentials: میزبان Git نام کاربری و رمز عبور یک حساب ربات را نمی‌پذیرد. حساب ربات نمی‌تواند از احراز هویت دو مرحله‌ای استفاده کند.
@@ -702,6 +749,7 @@ additions:
     project_not_found: یک توکن نمی‌تواند پروژه را ببیند. مسیر پروژه و نقش توکن در آن را بررسی کنید.
     same_token: ویرایشگر و بیننده هر کدام به توکنی جداگانه از کاربران متفاوت نیاز دارند.
     data_key_locked: تا زمانی که یک مدیر تغییر رمز مدیر را کامل نکند، نمی‌توان از Sveltia CMS Additions استفاده کرد.
+    data_key_changed: کلید داده یا رمزهای ذخیره‌شده در حین این درخواست تغییر کرد، بنابراین درخواست کامل نشد. لطفاً دوباره تلاش کنید.
     not_configured: Sveltia CMS Additions به درستی پیکربندی نشده است. از مدیر خود کمک بخواهید.
     origin_not_allowed: این سایت مجاز به استفاده از Sveltia CMS Additions نیست. از مدیر خود بخواهید آن را به دامنه‌های مجاز اضافه کند.
     provider_mismatch: Sveltia CMS Additions به میزبان Git متفاوتی نسبت به آنچه این سایت استفاده می‌کند متصل است. از مدیر خود بخواهید پیکربندی را بررسی کند.
@@ -724,6 +772,8 @@ additions:
     invalid_email_provider: این ارائه‌دهنده ایمیل پشتیبانی نمی‌شود.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: رمز عبور شما بازنشانی شده است. با نام کاربری خود و رمز عبور موقتی که مدیرتان به شما داده است وارد شوید، سپس یک رمز عبور جدید انتخاب کنید.
+    # Shown to whoever can’t sign in as the Git host rejects the site’s stored token
+    git_token_rejected: GitLab دیگر توکنی را که این سایت برای اتصال به آن استفاده می‌کند نمی‌پذیرد. لطفاً از یک مدیر بخواهید وارد شود و توکن‌های جدید وارد کند.
     # {$url} is the URL of the service
     incompatible: این نسخه از Sveltia CMS با سرویس Sveltia CMS Additions در {$url} کار نمی‌کند.
     unreachable: دسترسی به Sveltia CMS Additions امکان‌پذیر نبود. لطفاً بعداً دوباره تلاش کنید.
@@ -826,10 +876,18 @@ install_as_app: نصب به عنوان برنامه
 contents: محتواها
 assets: دارایی‌ها
 editorial_workflow: گردش کار تحریریه
+# Label and tooltip of the Editorial Workflow button in the page switcher when it has a badge with
+# the number of items in review. {$count} is that number
+editorial_workflow_in_review_count: گردش کار تحریریه ({$count :integer} در حال بررسی)
+# Same, but used when the workflow has no In Review stage, so the items in the Ready stage are
+# counted instead. {$count} is that number
+editorial_workflow_ready_count: گردش کار تحریریه ({$count :integer} آماده)
 # Name of the Editorial Workflow page when all the content uses Preview Workflow, which has no
 # review stages, so the page only lists the drafts
 drafts: پیش‌نویس‌ها
 cms_config: پیکربندی CMS
+# Administration section listing the singletons with the `admin` option
+site_settings: تنظیمات سایت
 # Mobile menu page title (shown only on small screens)
 menu: منو
 # Mobile menu page section heading listing the custom pages registered by the site
@@ -897,7 +955,11 @@ publishing_changes_failed: انتشار تغییرات امکان‌پذیر ن�
 
 # Notifications: button aria-labels and section headings
 show_notifications: نمایش اعلان‌ها
+# Same, but used when there are some. {$count} is the number of notifications
+show_notifications_count: نمایش اعلان‌ها ({$count :integer})
 notifications: اعلان‌ها
+# Shown in the notifications menu when it’s empty
+no_notifications: هیچ اعلانی ندارید.
 
 # Account menu: button aria-labels and section headings
 show_account_menu: نمایش منوی حساب کاربری
@@ -908,10 +970,26 @@ account: حساب کاربری
 live_site: سایت آنلاین
 git_repository: مخزن Git
 settings: تنظیمات
+settings_load_failed: بارگذاری تنظیمات امکان‌پذیر نبود. لطفاً بعداً دوباره تلاش کنید.
 
 # Page for the people who look after the CMS, apart from the personal settings: user management
 # and the CMS configuration
 administration: مدیریت
+
+# Branch menu: button label and tooltip, and the states of its list
+switch_branch: تعویض شاخه
+# Branch menu: current branch fallback label and menu name
+branch_menu: شاخه
+loading_branches: در حال بارگذاری شاخه‌ها…
+no_branches: هیچ شاخه‌ای یافت نشد.
+# Toast notification shown when the branch requested with the `branch` URL parameter isn’t available
+# {$branch} is the branch name
+branch_not_available: شاخه «{$branch}» در دسترس نیست، بنابراین به جای آن از شاخه پیش‌فرض استفاده می‌شود.
+# Button on the sign-in error page that opens the CMS on the default branch when the branch requested with the `branch` URL parameter can’t be loaded
+back_to_default_branch: بازگشت به شاخه پیش‌فرض
+# Infobar shown on a small screen while the CMS works on a branch other than the configured one
+# {$branch} is the branch name
+other_branch_notice: شما در حال کار روی شاخه «{$branch}» هستید.
 
 # Help menu: button aria-labels and section headings
 show_help_menu: نمایش منوی راهنما
@@ -981,6 +1059,7 @@ asset_location:
   repository: سایت شما
   external: مکان‌های خارجی
   stock_photos: تصاویر استوک
+  stock_videos: ویدیوهای استوک
   # Ways to create an image, such as a QR code
   new_image: تصویر جدید
 
@@ -1042,6 +1121,47 @@ file_not_found: فایل یافت نشد.
 # {$selected} is the selected item count and {$total} is the total item count
 x_of_x_selected: '{$selected} از {$total} انتخاب شده'
 
+# Pagination of the entry list, shown below it
+# Accessible name of the pagination controls
+pagination: صفحه‌بندی
+previous_page: صفحه قبل
+next_page: صفحه بعد
+# Accessible name of the menu to pick a page
+page: صفحه
+# {$page} is a page number, as listed in the menu
+page_x: صفحه {$page :integer}
+# Accessible name of the menu to pick the number of items on a page
+items_per_page: تعداد موارد در هر صفحه
+# {$count} is the number of items on a page, as listed in the menu
+x_per_page: '{$count :integer} در هر صفحه'
+# Position of the items on the current page, e.g. “26–50 of 340”. {$first} and {$last} are the
+# positions of the first and last items, and {$total} is the total number of items
+page_range: '{$first :integer} تا {$last :integer} از {$total :integer}'
+# Announced to screen readers when the page changes. {$page} is the page number and {$count} is the
+# number of pages
+page_x_of_y: صفحه {$page :integer} از {$count :integer}
+# Banner shown above the entry list when every entry on the current page is selected, like Gmail’s.
+# {$count} is the number of entries on the page
+all_x_entries_on_page_selected: |
+  .input {$count :integer}
+  .match $count
+    one {{ {$count} ورودی در این صفحه انتخاب شده است. }}
+    *   {{ همه {$count} ورودی این صفحه انتخاب شده‌اند. }}
+# Button in the banner that selects the entries on the other pages too. {$count} is the total number
+# of entries
+select_all_x_entries: |
+  .input {$count :integer}
+  .match $count
+    one {{ انتخاب همه {$count} ورودی }}
+    *   {{ انتخاب همه {$count} ورودی }}
+# Banner shown once every entry on every page is selected. {$count} is the total number of entries
+all_x_entries_selected: |
+  .input {$count :integer}
+  .match $count
+    one {{ {$count} ورودی انتخاب شده است. }}
+    *   {{ همه {$count} ورودی انتخاب شده‌اند. }}
+clear_selection: پاک‌سازی انتخاب
+
 # View switcher: toggle between list and grid views
 switch_view: تعویض نما
 table_view: نمای جدولی
@@ -1099,6 +1219,18 @@ descending_number: '{$label}، از بزرگ به کوچک'
 # Filter menu: button labels and options
 filter: فیلتر
 filtering_options: گزینه‌های فیلتر
+# Value filter in the Filter menu: its label followed by the number of picked values, e.g.
+# “Category (2)”. {$label} is the filter label and {$count} is the number of picked values
+filter_label_with_count: '{$label} ({$count :integer})'
+# Filter menu item opening a dialog to pick from a long list of values: the filter label, followed
+# by the number of picked values if any. {$label} is the filter label and {$count} is the number of
+# picked values
+filter_label_dialog: '{$label}…'
+filter_label_with_count_dialog: '{$label} ({$count :integer})…'
+# Accessible name of the search box in the dialog listing the values of a filter
+search_values: جستجوی مقادیر
+# Filter menu item that turns every filter off
+clear_filters: پاک‌سازی فیلترها
 
 # Group menu: button labels and options
 group: گروه‌بندی
@@ -1199,6 +1331,20 @@ back_to_parent_folder: بازگشت به پوشه والد
 
 # Search page: headings and aria-labels
 search_results: نتایج جستجو
+# Accessible name of the dropdown that limits a search to a collection or an asset folder
+search_in: جستجو در
+# Dropdown option to search every collection
+all_contents: همه محتواها
+# Heading of the search results outside the collection the search has started from
+other_collections: مجموعه‌های دیگر
+# Heading of the search results outside the asset folder the search has started from
+other_folders: پوشه‌های دیگر
+# Buttons shown when nothing matches in the collection or folder being searched
+search_all_contents: جستجو در همه محتواها
+search_all_assets: جستجو در همه دارایی‌ها
+# Added to the screen reader announcement when a search is limited
+# {$target} is the name of a collection or an asset folder
+searching_in_x: در حال جستجو در {$target}.
 # {$terms} is the current search query text
 search_results_for_x: نتایج جستجو برای «{$terms}»
 
@@ -1387,6 +1533,15 @@ copy_options: گزینه‌های کپی
 edit_asset: ویرایش دارایی
 # {$name} is the selected asset name
 edit_x: ویرایش {$name}
+# {$name} is the description of a stock video, which can be played in the Select Video dialog
+play_x: پخش {$name}
+stop_x: توقف {$name}
+
+# Shown when the Asset Library’s dialogs, e.g. to select or upload assets, can’t be loaded
+asset_tools_load_failed: بارگذاری ابزارهای دارایی امکان‌پذیر نبود. لطفاً دوباره تلاش کنید.
+
+# Shown when the image editor or a panel to create an image can’t be loaded
+image_tools_load_failed: بارگذاری ابزارهای تصویر امکان‌پذیر نبود. لطفاً دوباره تلاش کنید.
 
 # Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
 # the Select Image dialog. The dialog title is the “edit_x” string above
@@ -1499,8 +1654,10 @@ replace_x: جایگزینی {$name}
 # File/Image field: labels of the Replace and Remove buttons
 replace_file: جایگزینی فایل
 replace_image: جایگزینی تصویر
+replace_video: جایگزینی ویدیو
 remove_file: حذف فایل
 remove_image: حذف تصویر
+remove_video: حذف ویدیو
 
 # File selection prompts: drop zones and file pickers
 # Browse prompt shown when drag-and-drop is unavailable on desktop and pointer devices
@@ -1828,6 +1985,47 @@ no_entries_created: این مجموعه هنوز هیچ ورودی ندارد.
 create_new_entry: ایجاد ورودی جدید
 # “Entry” option label in the create button menu
 entry: ورودی
+# Option in the create button menu to start an entry without a template
+blank_entry: ورودی خالی
+
+# Entry templates: menu item in the editor’s overflow menu to save the open entry as a template
+save_as_template: ذخیره به عنوان قالب…
+# Title of the dialog saving an entry as a template
+save_entry_as_template: ذخیره به عنوان قالب
+# Accessible name of the text field for the name of a template
+template_name: نام قالب
+# Description above the text field for the name of a template
+enter_template_name: نامی برای قالب وارد کنید.
+# Note shown when a template with the entered name exists
+template_replace_note: قالبی با این نام از قبل وجود دارد. جایگزین خواهد شد.
+# Note shown when some files or related entries of the entry can’t be part of the template
+template_assets_note: فایل‌هایی که ذخیره نشده‌اند یا فقط متعلق به همین ورودی هستند، و ارجاع به ورودی‌های ذخیره‌نشده، در قالب گنجانده نمی‌شوند.
+# Toast shown after an entry has been saved as a template
+template_saved: قالب ذخیره شد.
+# Error shown when a template couldn’t be saved
+saving_template_failed: ذخیره قالب امکان‌پذیر نبود. لطفاً دوباره تلاش کنید.
+# Option in the create button menu to rename or delete templates
+manage_templates: مدیریت قالب‌ها…
+# Title of the dialog listing templates, and the accessible name of the list
+manage_templates_title: مدیریت قالب‌ها
+# Text shown in the dialog listing templates when there are none
+no_templates: هیچ قالبی وجود ندارد.
+# Validation errors for the name of a template
+template_name_error:
+  empty: یک نام وارد کنید.
+  duplicate: قالب دیگری از قبل این نام را دارد.
+# Error shown when a template couldn’t be renamed
+renaming_template_failed: تغییر نام قالب امکان‌پذیر نبود. لطفاً دوباره تلاش کنید.
+# Title of the dialog confirming the deletion of a template
+delete_template: حذف قالب
+# Accessible name of the button deleting a template; {$name} is the template name
+delete_template_x: حذف {$name}
+# {$name} is the template name
+confirm_deleting_template: آیا مطمئن هستید که می‌خواهید قالب «{$name}» را حذف کنید؟
+# Added to `confirm_deleting_template` for the collection’s default template
+confirm_deleting_default_template: این قالب پیش‌فرض است، بنابراین ورودی‌های جدید خالی آغاز خواهند شد.
+# Error shown when a template couldn’t be deleted
+deleting_template_failed: حذف قالب امکان‌پذیر نبود. لطفاً دوباره تلاش کنید.
 
 # Special entry types
 # Fallback label for collection index files when no custom label is configured
@@ -1886,6 +2084,47 @@ assets_saved_and_published: |
   .match $count
     one {{ دارایی ذخیره و منتشر شد. }}
     *   {{ {$count} دارایی ذخیره و منتشر شدند. }}
+assets_submitted_for_review: |
+  .input {$count :integer}
+  .match $count
+    one {{ دارایی برای بررسی ارسال شد. }}
+    *   {{ {$count} دارایی برای بررسی ارسال شدند. }}
+assets_replacement_needs_direct_changes: این جایگزینی ورودی‌ها را نیز تغییر می‌دهد که هنوز نمی‌توان آن‌ها را از کتابخانه دارایی‌ها بررسی کرد. برای جایگزینی دارایی، `direct_asset_changes` را تنظیم کنید.
+assets_replacement_spans_reviews: فایل‌ها را نمی‌توان با هم جایگزین کرد، زیرا در درخواست‌های ادغام متفاوتی در انتظار بررسی هستند. ابتدا آن‌ها را منتشر کنید یا از بین ببرید.
+asset_awaiting_review: در انتظار بررسی
+asset_awaiting_review_note: این فایل برای بررسی ذخیره شده است و تا زمانی که منتشر نشود در سایت شما قرار ندارد.
+assets_publish_failed: انتشار فایل امکان‌پذیر نبود. لطفاً دوباره تلاش کنید.
+assets_discard_failed: از بین بردن فایل امکان‌پذیر نبود. لطفاً دوباره تلاش کنید.
+assets_publish_refused_changed: فایل‌ها پس از باز کردن آن‌ها توسط شما تغییر کرده‌اند. پیش از انتشار، صفحه را دوباره بارگذاری کنید تا آخرین نسخه را بررسی کنید.
+assets_publish_refused_other: این فایل‌ها را نمی‌توان در اینجا منتشر کرد، زیرا همراه با تغییرات دیگری هستند که CMS نمی‌تواند به شما نشان دهد. از یک توسعه‌دهنده بخواهید آن‌ها را بررسی کند.
+asset_request_title: |
+  .input {$count :integer}
+  .match $count
+    one {{ فایل تغییریافته }}
+    *   {{ {$count} فایل تغییریافته }}
+asset_discard_confirm_title: از بین بردن تغییرات
+asset_discard_confirm_uploads: فایل‌های بارگذاری‌شده حذف خواهند شد. این کار قابل بازگشت نیست.
+asset_discard_confirm_other: تغییرات در انتظار دور ریخته می‌شوند. فایل‌ها به همان شکل باقی می‌مانند.
+asset_publish_confirm_title: انتشار تغییرات
+asset_publish_confirm_upload: فایل‌های بارگذاری‌شده در سایت شما منتشر خواهند شد.
+asset_publish_confirm_delete: فایل‌های حذف‌شده از سایت شما برداشته خواهند شد.
+asset_publish_confirm_metadata: تغییرات فراداده منتشر خواهند شد.
+assets_pending_change: این فایل تغییراتی در انتظار بررسی دارد. ابتدا آن‌ها را منتشر کنید یا از بین ببرید.
+asset_request_not_allowed: اکنون نمی‌توان این کار را روی درخواست ادغام انجام داد. ممکن است مرحله آن یا مجوزهای شما تغییر کرده باشد.
+asset_request_move_next: انتقال به {$stage}
+asset_request_working: در حال به‌روزرسانی فایل‌ها…
+asset_request_published: فایل‌ها منتشر شدند.
+asset_request_discarded: فایل‌ها از بین رفتند.
+asset_awaiting_stage_note: پیش از انتشار، آن را در صفحه گردش کار تحریریه به {$stage} منتقل کنید.
+asset_awaiting_review_delete_note: حذف این فایل برای بررسی ذخیره شده است. فایل تا زمانی که حذف منتشر نشود در سایت شما باقی می‌ماند.
+asset_awaiting_review_metadata_note: تغییرات فراداده این فایل برای بررسی ذخیره شده‌اند و تا زمانی که منتشر نشوند در سایت شما قرار ندارند.
+asset_request_file_deleted: '{$path} (حذف‌شده)'
+asset_request_file_metadata: فراداده {$path}
+asset_request_metadata_unavailable: محتوا در دسترس نیست. درخواست ادغام را در سرویس Git بررسی کنید.
+# Warning in the dialog confirming that files are published, listing the ones that may be unsafe
+publish_active_files: 'این فایل‌ها رسانه یا سند معمولی نیستند و ممکن است در سایت شما اسکریپت اجرا کنند یا نحوه ساخت آن را تغییر دهند. فقط در صورتی منتشر کنید که به آن‌ها اعتماد دارید:'
+assets_deletion_needs_direct_changes: حذف این دارایی ورودی‌ها را نیز تغییر می‌دهد که هنوز نمی‌توان آن‌ها را از کتابخانه دارایی‌ها بررسی کرد. برای حذف دارایی، `direct_asset_changes` را تنظیم کنید.
+assets_deletion_now_used: ورودی‌ها اکنون از فایل‌هایی که قرار است حذف شوند استفاده می‌کنند، بنابراین حذف را نمی‌توان منتشر کرد. ورودی‌ها را به‌روزرسانی کنید یا حذف را از بین ببرید.
 asset_urls_copied: |
   .input {$count :integer}
   .match $count
@@ -2010,6 +2249,34 @@ editor_options: گزینه‌های ویرایشگر
 # Preview controls
 show_second_pane: نمایش قاب دوم
 show_preview: نمایش پیش‌نمایش
+preview_file: پیش‌نمایش {$name}
+# Responsive design mode of the preview pane, which shows the preview at the size of a device.
+# Label of the button that turns the mode on and off
+responsive_design_mode: حالت طراحی واکنش‌گرا
+# Accessible label of the bar of controls above the preview
+preview_size_controls: کنترل‌های اندازه پیش‌نمایش
+# Accessible label of the menu of viewport sizes
+preview_size: اندازه پیش‌نمایش
+# Names of the built-in viewport sizes
+preview_size_mobile: موبایل
+preview_size_tablet: تبلت
+preview_size_desktop: رایانه رومیزی
+# Choice shown in the size menu when the size isn’t one of those listed
+preview_size_custom: سفارشی
+# Accessible labels of the number inputs for the viewport size in pixels
+preview_width: عرض نما
+preview_height: ارتفاع نما
+# Placeholder of the height input when the preview fills the pane’s height
+preview_height_auto: خودکار
+# Button that swaps the width and height of the viewport
+rotate_preview: چرخش
+# Accessible label of the zoom menu
+preview_zoom: بزرگ‌نمایی
+# Zoom option that scales the preview down to fit the pane
+preview_zoom_fit: متناسب
+# Accessible labels of the handles dragged to resize the preview
+resize_preview_width: تغییر عرض پیش‌نمایش
+resize_preview_height: تغییر ارتفاع پیش‌نمایش
 
 # Editor settings
 sync_scrolling: پیمایش هم‌زمان
@@ -2024,6 +2291,9 @@ locale_content_error_short: (خطا)
 field_groups: گروه‌های فیلد
 # Short status indicator appended to field group names
 field_group_error_short: (خطا)
+
+# Accessible name of the tabs for the files an entry is made of, shown in the editor
+entry_files: فایل‌های ورودی
 
 # Pane labels
 edit: ویرایش
@@ -2042,6 +2312,18 @@ preview_content: پیش‌نمایش محتوا
 
 # Preview iframe labels
 content_preview: پیش‌نمایش محتوا
+
+# Live preview in the preview pane
+live_preview:
+  connecting: در حال اتصال به پیش‌نمایش زنده…
+  unavailable: پیش‌نمایش زنده در دسترس نیست، بنابراین پیش‌نمایش داخلی نمایش داده می‌شود.
+  unavailable_same_origin: پیش‌نمایش زنده در دسترس نیست، بنابراین پیش‌نمایش داخلی نمایش داده می‌شود. صفحه‌ای که همان origin را با CMS دارد فضای ذخیره‌سازی ندارد و اسکریپت‌ها و فونت‌های آن باید با سرآیندهای CORS ارائه شوند. کنسول مرورگر را ببینید.
+  unavailable_redirected: صفحه پیش‌نمایش به origin مربوط به CMS هدایت شد، بنابراین پیش‌نمایش داخلی نمایش داده می‌شود. گزینه `site_url` را بررسی کنید.
+  out_of_date: پیش‌نمایش قدیمی است.
+  invalid_entry: ورودی دارای مقادیر نامعتبر است، بنابراین نمی‌توان صفحه را رندر کرد.
+  not_found: سایت صفحه‌ای برای این ورودی ندارد.
+  render_failed: رندر صفحه امکان‌پذیر نبود.
+  no_url: هنوز نمی‌توان آدرس صفحه را تعیین کرد. فیلدهایی را که در آن به کار می‌روند پر کنید.
 
 # Locale content options
 # {$locale} is the localized language name for the content options menu, e.g., English
@@ -2106,12 +2388,43 @@ deploy_preview:
   # control is disabled meanwhile, because the live site holds the published version, or nothing at
   # all when the entry is new
   awaiting: در حال بررسی پیش‌نمایش
+  # Button label while the provider is building a preview of the changes in a change set. The
+  # button is disabled meanwhile
+  building_label: در حال ساخت پیش‌نمایش…
+  # Shown below the button to check again, when the provider reports no preview of the changes in a
+  # change set
+  not_found: هنوز پیش‌نمایشی برای این تغییرات یافت نشده است.
   # Short forms of the states above, used on the compact badge shown on an Editorial Workflow card,
   # where the full sentences don’t fit. A lookup in flight gets no badge, because it’s over in
   # moments
   short:
     building: در حال ساخت…
     failed: ساخت ناموفق بود
+
+# Indicator in the global toolbar that tells editors whether the change they saved is live on the
+# site. The state comes from the CI/CD provider connected to the Git backend. Keep the wording free
+# of CI jargon, as editors are often non-technical.
+site_status:
+  # Name of the popup opened from the indicator, read by screen readers
+  label: وضعیت سایت
+  # Button label in the toolbar while the site is being updated with the saved change
+  building: در حال ساخت…
+  # Button label once the saved change is live, shown for a few seconds
+  updated: سایت به‌روزرسانی شد
+  # Button label when the site couldn’t be updated with the saved change
+  failed: ساخت ناموفق بود
+  # Explanation in the popup while the site is being updated. The changes may be someone else’s, as
+  # the indicator also appears when a build is already running at sign-in
+  building_description: سایت در حال به‌روزرسانی با آخرین تغییرات است. این کار ممکن است چند دقیقه طول بکشد.
+  # Explanation in the popup once the change is live
+  updated_description: آخرین تغییرات اکنون در سایت منتشر شده‌اند.
+  # Explanation in the popup when the site couldn’t be updated. The failure may lie in the site’s own
+  # code rather than the change, so the editor is told not to assume it’s theirs, and who to ask
+  failed_description: آخرین تغییرات ذخیره شده‌اند، اما هنوز در سایت نمایش داده نمی‌شوند، زیرا به‌روزرسانی سایت امکان‌پذیر نبود. علت آن لزوماً تغییرات شما نیست. اگر مشکل ادامه داشت، با مدیر سایت خود تماس بگیرید.
+  # Button in the popup to ask the CI/CD provider again after a failure
+  check_again: بررسی مجدد
+  # Button in the popup to hide the indicator after a failure
+  dismiss: بستن
 
 # Content copying from other locales
 copy_from: کپی از…
@@ -2138,6 +2451,11 @@ revert_changes: بازگردانی تغییرات
 revert_all_changes: بازگردانی همه تغییرات
 restore_default: بازگردانی پیش‌فرض
 clear_all: پاک‌سازی همه
+unset: حذف مقدار
+set_value: تعیین مقدار
+not_set: تعیین نشده
+# Button showing a menu of the optional fields that can be added to an entry, object or list item
+add_field: افزودن فیلد
 confirm_reverting_changes: آیا مطمئن هستید که می‌خواهید همه تغییرات این ورودی را بازگردانی کنید؟
 # {$locale} is a locale name, e.g. French
 confirm_reverting_changes_x_locale: آیا مطمئن هستید که می‌خواهید همه تغییرات محتوای {$locale} را بازگردانی کنید؟
@@ -2301,6 +2619,10 @@ entry_sidebar:
     generated_on_save: اسلاگ هنگام ذخیره از محتوای ورودی ساخته می‌شود. هر تاریخ و زمانی در آن، تاریخ و زمان ذخیره خواهد بود.
     unavailable: این ورودی اسلاگ ندارد.
 
+  # Review panel: shows the reviews and comments on an unpublished entry
+  review:
+    title: بررسی
+
   # History panel: shows entry commit history
   history:
     title: تاریخچه
@@ -2322,6 +2644,10 @@ entry_sidebar:
     # Summary of the unsaved changes, shown as the newest revision
     unsaved: تغییرات ذخیره‌نشده
     unsaved_description: ویرایش‌های شما که هنوز ذخیره نشده‌اند
+    # Summary of the saved draft of an entry that hasn’t been published, shown as the newest revision
+    unpublished_changes: تغییرات منتشرنشده
+    # Label of a revision saved to a draft that hasn’t been published yet
+    unpublished: منتشرنشده
     restore: بازیابی این نسخه
     restore_from: بازیابی نسخه «از»
     show_unchanged: نمایش فیلدهای بدون تغییر
@@ -2532,6 +2858,9 @@ dimensions: ابعاد
 duration: مدت زمان
 # Short heading for a list of entries using the selected asset
 used_in: استفاده‌شده در
+# An entry template using the selected asset, shown in the “Used in” list. {$collection} is the
+# collection name and {$template} is the template name
+used_in_entry_template: '{$collection} › {$template} (قالب)'
 created_date: تاریخ ایجاد
 location: مکان
 
@@ -2714,11 +3043,13 @@ assets_dialog:
   title:
     file: انتخاب فایل
     image: انتخاب تصویر
+    video: انتخاب ویدیو
     folder: انتخاب پوشه
 
   # Search input labels
   search_for_file: جستجوی فایل‌ها
   search_for_image: جستجوی تصاویر
+  search_for_video: جستجوی ویدیوها
 
   # Locations panel aria-label
   locations: مکان‌ها
@@ -2751,15 +3082,52 @@ assets_dialog:
     invalid_key: کلید API شما نامعتبر یا منقضی شده است. لطفاً دوباره بررسی کرده و تلاش کنید.
     search_fetch_failed: خطایی هنگام جستجوی دارایی‌ها رخ داد. لطفاً بعداً دوباره تلاش کنید.
     image_fetch_failed: خطایی هنگام دانلود دارایی انتخاب‌شده رخ داد. لطفاً بعداً دوباره تلاش کنید.
+    video_fetch_failed: هنگام دانلود ویدیوی انتخاب‌شده خطایی رخ داد. لطفاً بعداً دوباره تلاش کنید.
+    video_too_large: هیچ نسخه‌ای از این ویدیو در محدودیت اندازه فایل {$size} جای نمی‌گیرد.
+    video_play_failed: پخش ویدیو امکان‌پذیر نبود. همچنان می‌توانید آن را انتخاب کنید.
+
+  # YouTube panel of a Video field. Don’t localize “YouTube”
+  youtube:
+    enter_link: 'یک لینک یا شناسه ویدیوی YouTube بچسبانید:'
+    # Status of the pasted value
+    checking: در حال بررسی ویدیو…
+    invalid: این لینک یا شناسه ویدیوی YouTube نیست.
+    ready: ویدیو انتخاب شد.
+    unverified: بررسی ویدیو امکان‌پذیر نبود، احتمالاً به دلیل مشکل شبکه. همچنان می‌توانید آن را درج کنید.
+    unavailable: این ویدیو وجود ندارد، خصوصی است یا قابل جاسازی نیست.
+    # YouTube search, with the user’s own YouTube Data API key
+    search_heading: جستجو در YouTube
+    search_query: عبارت‌های جستجو
+    search: جستجو
+    no_api_key: برای جستجوی ویدیوها، کلید API مربوط به YouTube Data خود را وارد کنید.
+    get_api_key: دریافت کلید API
+    results: نتایج YouTube
+    no_results: هیچ ویدیویی یافت نشد.
+    load_more: بارگذاری بیشتر
+    terms: شرایط خدمات YouTube
+    privacy: خط‌مشی حریم خصوصی Google
+    error_invalid_key: YouTube کلید API را نپذیرفت. بررسی کنید که کلید درست است و محدودیت‌های آن این سایت را مجاز می‌کند.
+    error_quota: سهمیه جستجوی روزانه کلید API تمام شده است. فردا دوباره تلاش کنید، یا به جای آن یک لینک بچسبانید.
+    error_not_enabled: YouTube Data API برای پروژه کلید API فعال نیست.
+    error_network: دسترسی به YouTube امکان‌پذیر نبود. اتصال خود را بررسی کرده و دوباره تلاش کنید.
+    error_failed: جستجو ناموفق بود. بعداً دوباره تلاش کنید.
 
   # Stock photo panels
   available_images: تصاویر موجود
+  available_videos: ویدیوهای موجود
   available_files: فایل‌های موجود
+
+  # Stock videos
+  downloading_video: در حال دانلود ویدیو…
+  video: ویدیو
+  # {$duration} is the length of a video, like 0:24
+  video_duration: ویدیو، {$duration}
 
   # URL entry option
   enter_url: ورود آدرس URL
   enter_file_url: 'آدرس URL فایل را وارد کنید:'
   enter_image_url: 'آدرس URL تصویر را وارد کنید:'
+  enter_video_url: 'آدرس URL ویدیو را وارد کنید:'
   # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
   retrieve_url: در صورت امکان دریافت شود
   retrieving_url: در حال دریافت…
@@ -2767,6 +3135,7 @@ assets_dialog:
     network: دریافت فایل امکان‌پذیر نبود، احتمالاً چون سرور آن اجازه نمی‌دهد. همچنان می‌توانید آدرس URL را به همان صورت درج کنید، یا فایل را دانلود کرده و بارگذاری کنید.
     http: سرور خطا برگرداند. آدرس URL را بررسی کرده و دوباره تلاش کنید، یا آدرس URL را به همان صورت درج کنید.
     image_type: آدرس URL به یک تصویر اشاره نمی‌کند.
+    video_type: آدرس URL به ویدیو اشاره نمی‌کند.
     file_type: آدرس URL به یک صفحه وب اشاره می‌کند، نه یک فایل.
     size: حجم فایل از حد مجاز بیشتر است.
     timeout: پاسخ سرور بیش از حد طول کشید. لطفاً بعداً دوباره تلاش کنید، یا آدرس URL را به همان صورت درج کنید.
@@ -2786,6 +3155,7 @@ assets_dialog:
   # Photo credit dialog (stock photos)
   photo_credit:
     title: اعتبار تصویر
+    video_title: اعتبار ویدیو
     description: 'در صورت امکان از اعتبار زیر استفاده کنید:'
     # {$field} is the label of the Markdown field the credit is added to
     insert_to_field: درج در {$field}
@@ -2833,6 +3203,13 @@ editor_components:
   title: عنوان
   link: لینک
   caption: زیرنویس
+  # Divider marking where the excerpt of an entry ends, written as `<!--more-->`
+  more: برچسب ادامه مطلب
+
+# DateTime field: labels of the properties saved with the `fields` option
+date_time_properties:
+  datetime: تاریخ و زمان
+  timezone: منطقه زمانی
 
 # Image field: labels of the properties saved along with the image
 image_properties:
@@ -2844,6 +3221,8 @@ image_properties:
   credit: اعتبار
   width: عرض
   height: ارتفاع
+  # Length of a video in whole seconds
+  duration: مدت (ثانیه)
   # Focal point of an image: the part kept in view when the image is cropped
   focus: نقطه کانونی
   # When the photo was taken
@@ -2977,9 +3356,10 @@ config:
 
   # Error location prefixes
   error_locator:
-    # {$collection}, {$file}, {$component}, and {$field} are the offending config item names
+    # {$collection}, {$file}, {$folder}, {$component}, and {$field} are the offending config item names
     collection: مجموعه {$collection}
     file: فایل {$file}
+    folder: پوشه {$folder}
     component: کامپوننت {$component}
     # Don’t localize `{$field}`
     field: فیلد `{$field}`
@@ -3047,6 +3427,8 @@ config:
     invalid_sanitize_replacement: گزینه `sanitize_replacement` روی `{$replacement}` تنظیم شده است، اما شامل کاراکتری است که در اسلاگ قابل استفاده نیست، بنابراین نمی‌تواند جایگزین آن شود.
     # {$option} is the option name (`site_url` or `display_url`) and {$url} is the configured value
     invalid_url_option: گزینه `{$option}` روی `{$url}` تنظیم شده است، اما باید یک آدرس URL مطلق باشد که با `https://` یا `http://` شروع شود.
+    # Don’t localize `per_page` and `pagination`
+    invalid_pagination_per_page: گزینه `per_page` در `pagination` باید یک عدد صحیح مثبت باشد، مانند `50`.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: گزینه `stages` در `publish_mode` باید با `draft` شروع شود و مراحل را به ترتیب `draft`، `pending_review`، `pending_publish` و بدون تکرار فهرست کند.
     # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
@@ -3107,8 +3489,14 @@ config:
     option_field_not_found: گزینه `{$option}` به `{$name}` ارجاع می‌دهد، اما چنین فیلدی تعریف نشده است.
     # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
     fieldset_not_found: فیلدست «{$name}» درج شده است، اما در گزینه `fieldsets` تعریف نشده است.
-    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
-    circular_fieldset: 'یک فیلدست نمی‌تواند خودش را، به طور مستقیم یا از طریق فیلدست دیگر، شامل شود: {$path}.'
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`; Don’t localize `max_depth`
+    circular_fieldset: 'یک فیلدست خودش را شامل می‌شود: {$path}. برای تکرار آن تا عمقی مشخص، گزینه `max_depth` را به include‌ای که حلقه را می‌بندد اضافه کنید.'
+    # {$name} is the fieldset name and {$path} is the names of the fieldsets including each other, e.g. `card → card`
+    fieldset_in_own_list: 'فیلدست «{$name}» خودش را در همان فهرست فیلدها شامل می‌شود: {$path}. فقط می‌توان آن را درون یک فیلد List یا Object تکرار کرد.'
+    # {$name} is the fieldset name, and {$min} and {$max} are numbers; Don’t localize `max_depth`
+    invalid_fieldset_max_depth: گزینه `max_depth` در include مربوط به «{$name}» باید یک عدد صحیح بین {$min} و {$max} باشد.
+    # {$name} is the fieldset name and {$max} is a formatted number; Don’t localize `max_depth`
+    fieldset_too_large: پس از تکرار فیلدست «{$name}»، پیکربندی بیش از {$max} فیلد دارد. مقدار گزینه `max_depth` را کاهش دهید، یا فیلدست را در جاهای کمتری درج کنید.
     # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
     fieldset_invalid_type: فیلدست «{$fieldset}» را نمی‌توان در گزینه `types` درج کرد، زیرا فیلد `{$name}` آن یک فیلد Object با گزینه `fields` نیست.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
@@ -3119,6 +3507,8 @@ config:
     invalid_regex: گزینه `{$option}` شامل عبارت باقاعده نامعتبر `{$pattern}` است که نادیده گرفته می‌شود.
     # {$name} is the group name from the configuration; Don’t localize `reorder`, `group` and `view_groups`
     invalid_reorder_group: گزینه `reorder` به گروه نمایی به نام `{$name}` ارجاع می‌دهد، اما چنین گروهی در گزینه `view_groups` تعریف نشده است.
+    # {$path} is the folder path from the configuration; Don’t localize `nested.folders`
+    duplicate_nested_folder_path: گزینه `nested.folders` پوشه `{$path}` را بیش از یک‌بار فهرست کرده است.
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit` and `fields`
     invalid_bulk_edit_field: فهرست `fields` در گزینه `bulk_edit` به فیلدی به نام `{$name}` ارجاع می‌دهد، اما چنین فیلد سطح بالایی در مجموعه تعریف نشده است.
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit`, `fields` and `multiple`
@@ -3133,6 +3523,8 @@ config:
     invalid_view_group_field: گزینه `view_groups` به فیلدی به نام `{$name}` ارجاع می‌دهد، اما چنین فیلدی در مجموعه تعریف نشده است.
     # {$name} is the field name from the configuration; Don’t localize `view_filters`
     invalid_view_filter_field: گزینه `view_filters` به فیلدی به نام `{$name}` ارجاع می‌دهد، اما چنین فیلدی در مجموعه تعریف نشده است.
+    # {$name} is the field name from the configuration; Don’t localize `view_filters`, `pattern`, `Boolean`, `Relation`, `Select`, `String` and `List`
+    unsupported_view_filter_field: گزینه `view_filters` نمی‌تواند مقادیر `{$name}` را برای فیلتر کردن ارائه دهد. بدون `pattern` یا گزینه مقایسه، فقط فیلدهای Boolean، Relation، Select، String یا List بدون زیرفیلد پشتیبانی می‌شوند.
     # {$count} is the 1-based view group index in the configuration array; Don’t localize `name`
     missing_view_group_name: گروه نمایی {$count} باید دارای گزینه `name` تعریف‌شده به عنوان رشته غیرخالی باشد.
     # {$name} is the invalid or duplicate view group name
@@ -3140,6 +3532,8 @@ config:
     duplicate_view_group_name: نام‌های گروه نمایی باید یکتا باشند، اما `{$name}` بیش از یک‌بار استفاده شده است.
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: فیلتر نمایی {$count} باید دارای گزینه `name` تعریف‌شده به عنوان رشته غیرخالی باشد.
+    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `label` and `pattern`
+    missing_view_filter_label: فیلتر نمای {$count} هنگامی که گزینه `pattern` یا گزینه مقایسه دارد، باید گزینه `label` را داشته باشد.
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: نام فیلتر نمایی `{$name}` نامعتبر است. نباید شامل کاراکترهای خاص باشد.
     duplicate_view_filter_name: نام‌های فیلتر نمایی باید یکتا باشند، اما `{$name}` بیش از یک‌بار استفاده شده است.
@@ -3147,11 +3541,18 @@ config:
     invalid_view_group_default: گزینه `default` در `view_groups` روی `{$name}` تنظیم شده است، اما هیچ گروه نمایی با این نام وجود ندارد.
     # {$name} is the default view filter name from the configuration; Don’t localize `default` and `view_filters`
     invalid_view_filter_default: گزینه `default` در `view_filters` روی `{$name}` تنظیم شده است، اما هیچ فیلتر نمایی با این نام وجود ندارد.
+    # {$name} is the default view filter name from the configuration; Don’t localize `default`, `view_filters` and `pattern`
+    unsupported_view_filter_default: گزینه `default` در `view_filters` روی `{$name}` تنظیم شده است، اما فیلتر نمایی بدون `pattern` یا گزینه مقایسه، مقداری برای اعمال پیش‌فرض ندارد.
     # {$count} is the 1-based collection index in the configuration array; Don’t localize `name`
     missing_collection_name: مجموعه {$count} باید دارای گزینه `name` تعریف‌شده به عنوان رشته غیرخالی باشد.
     # {$name} is the invalid or duplicate collection name
     invalid_collection_name: نام مجموعه `{$name}` نامعتبر است. نباید شامل کاراکترهای خاص باشد.
     duplicate_collection_name: نام‌های مجموعه باید یکتا باشند، اما `{$name}` بیش از یک‌بار استفاده شده است.
+    # {$count} is the 1-based collection group index; Don’t localize `name`
+    missing_collection_group_name: گروه مجموعه {$count} باید دارای گزینه `name` تعریف‌شده به عنوان رشته غیرخالی باشد.
+    # {$name} is the invalid or duplicate collection group name
+    invalid_collection_group_name: نام گروه مجموعه `{$name}` نامعتبر است. نباید شامل کاراکترهای خاص باشد.
+    duplicate_collection_group_name: نام‌های گروه مجموعه باید یکتا باشند، اما `{$name}` بیش از یک‌بار استفاده شده است.
     # {$count} is the 1-based file index inside a file collection; Don’t localize `name`
     missing_collection_file_name: فایل مجموعه {$count} باید دارای گزینه `name` تعریف‌شده به عنوان رشته غیرخالی باشد.
     # {$name} is the invalid or duplicate collection file name
@@ -3161,6 +3562,30 @@ config:
     collection_no_fields: مجموعه باید گزینه `fields` یا `field_groups` را با حداقل یک فیلد تعریف کرده باشد.
     # Don’t localize `fields` and `field_groups`
     collection_file_no_fields: فایل مجموعه باید گزینه `fields` یا `field_groups` را با حداقل یک فیلد تعریف کرده باشد.
+    # {$count} is the 1-based companion file index; Don’t localize `name`
+    missing_companion_file_name: فایل همراه {$count} باید دارای گزینه `name` تعریف‌شده به عنوان رشته غیرخالی باشد.
+    # {$name} is the invalid or duplicate companion file name
+    invalid_companion_file_name: نام فایل همراه `{$name}` نامعتبر است. نباید شامل کاراکترهای خاص باشد.
+    duplicate_companion_file_name: نام‌های فایل همراه باید یکتا باشند، اما `{$name}` بیش از یک‌بار استفاده شده است.
+    # Don’t localize `fields` and `field_groups`
+    companion_file_no_fields: فایل همراه باید گزینه `fields` یا `field_groups` را با دست‌کم یک فیلد داشته باشد.
+    # Don’t localize `path`
+    companion_file_no_path: فایل همراه باید گزینه `path` را داشته باشد.
+    # {$path} is the option value; Don’t localize `path`
+    invalid_companion_file_path: '`path` فایل همراه `{$path}` نامعتبر است. باید مسیری نسبت به پوشه مجموعه و بدون پسوند فایل باشد.'
+    # {$path} is the option value; Don’t localize `path` and `companion_files`. The curly brackets
+    # are escaped with backslashes for MessageFormat 2
+    invalid_companion_path_tag: گزینه `path` با مقدار `{$path}` نامعتبر است. برچسب `\{\{slug\}\}` تنها برچسب قالبی است که همراه با گزینه `companion_files` پشتیبانی می‌شود.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`
+    companion_path_slug_required: گزینه `path` با مقدار `{$path}` نامعتبر است. همراه با گزینه `companion_files` باید شامل برچسب `\{\{slug\}\}` باشد.
+    # {$path} is the option value
+    duplicate_companion_path: مسیر `{$path}` با مسیر فایل دیگری از همین ورودی یکسان است.
+    # Don’t localize `i18n`, `locale` and `folder`
+    companion_file_i18n_required: اگر جای‌نگهدار `locale` در مسیر `folder` استفاده شود، فایل همراه باید گزینه `i18n` را داشته باشد.
+    # Don’t localize `companion_files`
+    unsupported_companion_files: گزینه `companion_files` فقط در مجموعه ورودی پشتیبانی می‌شود.
+    # {$prop} is the option name; Don’t localize `companion_files`
+    companion_files_unsupported_option: گزینه `companion_files` را نمی‌توان همراه با گزینه `{$prop}` استفاده کرد.
     # Don’t localize `fields` and `field_groups`
     field_groups_with_fields: گزینه‌های `fields` و `field_groups` را نمی‌توان هم‌زمان استفاده کرد. گزینه `field_groups` نادیده گرفته می‌شود.
     # {$count} is the 1-based field group index; Don’t localize `name`
@@ -3194,6 +3619,8 @@ config:
     date_field_type: 'نوع فیلد منسوخ‌شده Date در Sveltia CMS پشتیبانی نمی‌شود. از نوع فیلد DateTime با گزینه `type: date` استفاده کنید.'
     # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
     hidden_field_locale_without_i18n: گزینه `default` یک فیلد Hidden از جانگهدار `\{\{locale\}\}` استفاده می‌کند، اما i18n برای مجموعه فعال نیست، بنابراین محتوا زبانی برای پر کردن آن ندارد.
+    # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
+    compute_field_locale_without_i18n: گزینه `value` در یک فیلد Compute از جای‌نگهدار `\{\{locale\}\}` استفاده می‌کند، اما i18n برای این مجموعه فعال نیست، بنابراین محتوا زبانی ندارد که آن را پر کند.
     # {$timeZone} is the invalid IANA timezone identifier from the configuration
     invalid_timezone: 'منطقه زمانی نامعتبر: {$timeZone}. باید یک شناسه منطقه زمانی معتبر IANA مانند `America/New_York` یا `Asia/Tokyo` باشد.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
@@ -3208,12 +3635,34 @@ config:
     removed_yaml_quote: 'گزینه `yaml_quote` مجموعه در Sveltia CMS 5.0 حذف شده است. به جای آن از گزینه `quote` در گزینه‌های سراسری `output.yaml` استفاده کنید. `yaml_quote: true` معادل `quote: double` است.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: گزینه `allow_multiple` در Sveltia CMS پشتیبانی نمی‌شود. به جای آن از گزینه `multiple` استفاده کنید که مقدار پیش‌فرض آن `false` است.
-    # Don’t localize `field`, `fields`, and `types`
-    invalid_list_field: فیلد List نمی‌تواند گزینه‌های `field`، `fields` و `types` را هم‌زمان داشته باشد.
+    # Don’t localize `condition`, `all` and `any`
+    condition_list: گزینه `condition` نمی‌تواند یک فهرست باشد. برای ترکیب قواعد از `all` یا `any` استفاده کنید.
+    condition_all_and_any: گزینه `condition` نمی‌تواند هم‌زمان `all` و `any` داشته باشد.
+    condition_mixed: گزینه `condition` نمی‌تواند `all` یا `any` را همراه با یک قاعده داشته باشد.
+    condition_nested: قواعد درون `all` یا `any` در گزینه `condition` نمی‌توانند تودرتو باشند.
+    condition_empty_list: فهرست `all` یا `any` در گزینه `condition` باید دست‌کم یک قاعده داشته باشد.
+    # Don’t localize `condition` and `field`
+    condition_no_field: هر قاعده در گزینه `condition` باید گزینه `field` را داشته باشد.
+    # {$field} is the field name from the configuration; Don’t localize `eq`, `in` and `empty`
+    condition_no_operator: قاعده `condition` برای `{$field}` باید یک عملگر داشته باشد، مانند `eq`، `in` یا `empty`.
+    # {$name} is the field name from the configuration
+    condition_unknown_field: گزینه `condition` به فیلدی با نام `{$name}` اشاره می‌کند، اما چنین فیلدی تعریف نشده است.
+    condition_wildcard: گزینه `condition` نمی‌تواند از `*` استفاده کند، مانند `{$name}`.
+    condition_list_path: گزینه `condition` نمی‌تواند به فیلدی در آیتم‌های فهرست، مانند `{$name}`، اشاره کند. به یک فیلد هم‌سطح یا کل فهرست اشاره کنید.
+    # {$path} is the fields referring to each other, e.g. `columns → display → columns`
+    circular_condition: 'شرط چرخشی: {$path}.'
+    # Don’t localize `on_demand`, `output`, `unset_optional_fields` and `true`
+    on_demand_without_unset: گزینه `on_demand` نیازمند آن است که گزینه `unset_optional_fields` در گزینه‌های سراسری `output` برابر `true` باشد.
+    # Don’t localize `on_demand`, `required` and `false`
+    on_demand_required: گزینه `on_demand` را نمی‌توان در فیلد الزامی استفاده کرد. گزینه `required` را روی `false` تنظیم کنید.
+    # Don’t localize `on_demand`
+    on_demand_unsupported: گزینه `on_demand` برای این فیلد پشتیبانی نمی‌شود، زیرا نمی‌توان آن را بدون مقدار گذاشت.
+    # Don’t localize `field`, `fields`, `field_groups` and `types`
+    invalid_list_field: فیلد List نمی‌تواند گزینه‌های `field`، `fields` (یا `field_groups`) و `types` را هم‌زمان داشته باشد.
     # {$widget} is the configured widget value of the invalid variable type; Don’t localize `widget` and `object`
     invalid_list_variable_type: نوع متغیر فیلد List نامعتبر است. گزینه `widget` روی `{$widget}` تنظیم شده است اما باید `object` باشد.
-    # Don’t localize `fields`, and `types`
-    invalid_object_field: فیلد Object نمی‌تواند گزینه‌های `fields` و `types` را هم‌زمان داشته باشد.
+    # Don’t localize `fields`, `field_groups` and `types`
+    invalid_object_field: فیلد Object نمی‌تواند گزینه‌های `fields` (یا `field_groups`) و `types` را هم‌زمان داشته باشد.
     # {$min} and {$max} are option names such as `min` and `max` or `minlength` and `maxlength`
     invalid_range_options: گزینه `{$min}` نباید بزرگ‌تر از گزینه `{$max}` باشد.
     # {$step} is the configured value; Don’t localize `step`
@@ -3250,6 +3699,8 @@ config:
     list_field_map_key_option_not_string: گزینه `map_key_field` فیلد List به `{$name}` ارجاع می‌دهد، اما گزینه‌های این زیرفیلد باید مقادیر رشته‌ای داشته باشند، زیرا هر کلید به صورت رشته ذخیره می‌شود.
     # {$name} is the subfield name; Don’t localize `map_key_field` and `required`
     list_field_map_key_not_required: گزینه `map_key_field` فیلد List به `{$name}` ارجاع می‌دهد، اما این زیرفیلد نمی‌تواند اختیاری باشد، زیرا هر آیتم به یک کلید نیاز دارد. گزینه `required` آن را حذف کنید.
+    # {$name} is the subfield name; Don’t localize `map_key_field` and `condition`
+    list_field_map_key_conditional: گزینه `map_key_field` در فیلد List به `{$name}` اشاره می‌کند، اما این زیرفیلد را نمی‌توان پنهان کرد، زیرا هر آیتم به یک کلید نیاز دارد. گزینه `condition` آن را حذف کنید.
     # {$name} is the subfield name; Don’t localize `map_key_field`, `i18n: false` and `i18n: duplicate`
     list_field_map_key_not_localized: 'گزینه `map_key_field` فیلد List به `{$name}` ارجاع می‌دهد، اما این زیرفیلد نمی‌تواند `i18n: false` داشته باشد، زیرا آیتم‌ها در هر زبان به یک کلید نیاز دارند. از `i18n: duplicate` استفاده کنید یا این گزینه را حذف کنید.'
     # Don’t localize `i18n`, `duplicate_if_empty`, `multiple` and `true`
@@ -3278,10 +3729,20 @@ config:
     object_field_no_subfields: گزینه `fields` یا `types` فیلد Object باید حداقل یک آیتم داشته باشد.
     # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
     image_unknown_property: گزینه `{$option}` آیتمی به نام `{$name}` دارد که یک ویژگی تصویر نیست. گزینه `property` را به آیتم اضافه کنید تا مشخص شود کدام ویژگی را نگه می‌دارد.
+    # {$option} is `fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    video_unknown_property: گزینه `{$option}` آیتمی با نام `{$name}` دارد که یک ویژگی ویدیو نیست. گزینه `property` را به آیتم اضافه کنید تا مشخص شود کدام ویژگی را نگه می‌دارد.
     # {$option} is `fields` or `image_fields`; {$name} is the property name
     image_duplicate_property: گزینه `{$option}` نباید ویژگی `{$name}` را بیش از یک بار داشته باشد.
     # {$option} is `fields` or `image_fields`; Don’t localize `src`
     image_missing_src: گزینه `{$option}` باید ویژگی `src` را شامل شود.
+    # {$name} is the item’s name from the configuration; Don’t localize `fields` and `property`
+    date_time_unknown_property: گزینه `fields` آیتمی با نام `{$name}` دارد که یک ویژگی DateTime نیست. گزینه `property` را به آیتم اضافه کنید تا مشخص شود کدام ویژگی را نگه می‌دارد.
+    # {$name} is the property name; Don’t localize `fields`
+    date_time_duplicate_property: گزینه `fields` نباید ویژگی `{$name}` را بیش از یک‌بار داشته باشد.
+    # Don’t localize `fields` and `datetime`
+    date_time_missing_datetime: گزینه `fields` باید ویژگی `datetime` را شامل شود.
+    # Don’t localize `auto_now` and `fields`
+    date_time_auto_now_unsupported: گزینه `auto_now` را نمی‌توان همراه با گزینه `fields` استفاده کرد.
     # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
     seo_unknown_property: گزینه `fields` آیتمی به نام `{$name}` دارد که یک ویژگی SEO نیست. گزینه `property` را به آیتم اضافه کنید تا مشخص شود کدام ویژگی را نگه می‌دارد، یا گزینه `widget` را اضافه کنید تا یک فیلد معمولی شود.
     # {$name} is the property name; Don’t localize `fields`
@@ -3290,11 +3751,21 @@ config:
     seo_invalid_length: گزینه `length` ویژگی `{$name}` باید فهرستی از حداقل و حداکثر تعداد کاراکترها باشد، مانند `[50, 60]`.
     # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
     seo_ai_unsupported_property: گزینه `use_ai` برای ویژگی `{$name}` در دسترس نیست. از آن با `title` یا `description` استفاده کنید.
+    relation_field_no_collection: برای یک رابطه باید گزینه `collection` یا `collections` تعریف شود.
+    # Don’t localize `collection` and `collections`
+    relation_field_collection_and_collections: گزینه‌های `collection` و `collections` را نمی‌توان با هم استفاده کرد.
+    # Don’t localize `file` and `collections`
+    relation_field_file_with_collections: گزینه `file` را نمی‌توان همراه با گزینه `collections` استفاده کرد. به جای آن، آن را در یکی از آیتم‌های `collections` تعریف کنید.
+    # {$first} and {$second} are collection names, followed by a file name after a slash if any; Don’t localize `value_field` and `collection`
+    relation_field_value_collision: مجموعه‌های `{$first}` و `{$second}` قالب `value_field` یکسانی دارند، بنابراین ممکن است ورودی یکی با ورودی دیگری اشتباه گرفته شود. برچسب `\{\{collection\}\}` یا یک پیشوند متمایز به آن اضافه کنید.
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: مجموعه ارجاع‌شده `{$collection}` نامعتبر است یا تعریف نشده است.
     relation_field_invalid_collection_file: فایل ارجاع‌شده `{$file}` نامعتبر است یا تعریف نشده است.
     # Don’t localize `file`
     relation_field_missing_file_name: گزینه `file` باید برای ارتباط با یک مجموعه فایل تعریف شود.
+    # Don’t localize `slug_field`, `value_field` and `slug`
+    slug_field_conflict: گزینه `slug_field` نمی‌تواند از ویژگی `{$key}` استفاده کند، زیرا گزینه `{$option}` از قبل از آن استفاده می‌کند.
+    relation_field_slug_field: ویژگی `{$field}` در مجموعه `{$collection}`، که از گزینه `slug_field` استفاده می‌کند، ذخیره نمی‌شود. به جای آن در گزینه `value_field` از `\{\{slug\}\}` استفاده کنید.
     relation_field_invalid_value_field: فیلد مقدار ارجاع‌شده `{$field}` نامعتبر است یا تعریف نشده است.
     # {$collection} is the referenced collection name; Don’t localize `file`, `value_field` and `slug`.
     # The curly brackets are escaped with backslashes for MessageFormat 2
@@ -3347,10 +3818,20 @@ config:
     invalid_library_folder: گزینه `folders` کتابخانه رسانه پیش‌فرض شامل پوشه ناشناخته `{$key}` است. باید `field`، `entry`، `file`، `collection`، `global` یا `assets:` به همراه نام یک مجموعه دارایی باشد.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: گزینه `{$prop}` در Sveltia CMS پشتیبانی نمی‌شود. این گزینه نادیده گرفته خواهد شد.
+    # {$name} is the name of a stock photo service, such as “Unsplash”. {$option} is an option path from
+    # the configuration, such as `media_libraries.stock_assets.providers[0]`
+    retired_stock_provider: ارائه‌دهنده تصاویر استوک {$name} دیگر پشتیبانی نمی‌شود و نادیده گرفته خواهد شد. آن را از `{$option}` حذف کنید.
     # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
     invalid_theme_option: گزینه `{$option}` روی `{$value}` تنظیم شده است که قابل استفاده نیست، بنابراین به جای آن مقدار پیش‌فرض استفاده می‌شود.
+    invalid_preview_size: اندازه پیش‌نمایش `{$name}` نادیده گرفته شد. `width` و `height` باید اعداد صحیح از {$min} تا {$max} باشند.
+    # Don’t localize `editor.live_preview` and `preview_path`
+    live_preview_without_preview_path: گزینه `editor.live_preview` فعال است، اما `preview_path` تنظیم نشده است، بنابراین پیش‌نمایش داخلی نمایش داده می‌شود.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: گزینه `stages` در `publish_mode` فقط برای حالت انتشار `editorial_workflow` اعمال می‌شود، بنابراین با `{$type}` نادیده گرفته می‌شود.
+    # Don’t localize `external_review`, `publish_mode`, `editorial_workflow` and `draft`
+    publish_mode_external_review_ignored: گزینه `external_review` در `publish_mode` فقط برای حالت انتشار `editorial_workflow` با یک مرحله بررسی پس از `draft` اعمال می‌شود، بنابراین نادیده گرفته شد.
+    # Don’t localize `direct_publish`, `publish_mode` and `external_review`
+    publish_mode_direct_publish_ignored: گزینه `direct_publish` در `publish_mode` نادیده گرفته شد، زیرا `external_review` فعال است.
     # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
     ai_provider_api_key_exposed: گزینه `apiKey` ارائه‌دهنده «{$provider}» در گزینه `ai_providers` حاوی کلیدی است که هر کسی که بتواند پیکربندی را بخواند آن را می‌بیند. این کلید نادیده گرفته می‌شود. آن را به صورت متغیر ورودی مانند `$\{input:apiKey\}` بنویسید و کلید را در تنظیمات هوش مصنوعی وارد کنید.
     # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
@@ -3361,6 +3842,14 @@ config:
     inline_component_multiline_pattern: '`pattern` این کامپوننت درون‌خطی دارای پرچم `m` یا `s` است یا با شکستگی خط مطابقت دارد، اما کامپوننت درون‌خطی فقط درون یک پاراگراف تطبیق داده می‌شود.'
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'آیتم `{$name}` از گزینه `{$option}` نادیده گرفته می‌شود، زیرا فیلدی با `multiline: false` فقط می‌تواند محتوای درون‌خطی نگه دارد.'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_unsupported: آیتم `{$name}` در گزینه `toolbar_menus` نادیده گرفته شد، زیرا نمی‌توان آن را در منوی نوار ابزار قرار داد.
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_duplicate: آیتم `{$name}` بیش از یک‌بار در گزینه `toolbar_menus` فهرست شده است، بنابراین فقط مورد اول استفاده می‌شود.
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`, `buttons` and `editor_components`
+    toolbar_menu_item_disabled: آیتم `{$name}` در گزینه `toolbar_menus` نمایش داده نمی‌شود، زیرا با گزینه `buttons` یا `editor_components` فعال نشده است.
+    # Don’t localize `math` and `toolbar_menus`
+    toolbar_menu_math_disabled: آیتم `math` در گزینه `toolbar_menus` نمایش داده نمی‌شود، زیرا گزینه `math` فعال نیست.
     # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
     image_ai_unsupported_property: گزینه `use_ai` برای ویژگی `{$name}` در دسترس نیست. از آن با `alt`، `description` یا `focus` استفاده کنید.
     # RichText field: `image_fields` option given along with the options it replaces
@@ -3375,6 +3864,12 @@ config:
     compute_field_self_reference: گزینه `value` فیلد Compute با `{$name}` به خود فیلد ارجاع می‌دهد، بنابراین مقدار آن با هر بار محاسبه تغییر می‌کند و هرگز ثابت نمی‌شود.
     # {$name} is a template tag like `fields.total`; Don’t localize `value`
     compute_field_reference_cycle: گزینه `value` فیلد Compute به `{$name}` ارجاع می‌دهد، که فیلد Compute دیگری است که به طور مستقیم یا از طریق فیلدهای دیگر به این فیلد ارجاع می‌دهد، بنابراین مقادیر آن‌ها هرگز ثابت نمی‌شوند.
+    # {$widget} is a field type name, {$option} is an option name and {$tag} is a template tag
+    unsupported_template_tag: گزینه `{$option}` در یک فیلد {$widget} از `{$tag}` استفاده می‌کند که پشتیبانی نمی‌شود، بنابراین به هیچ مقداری تبدیل نمی‌شود.
+    # {$suggestion} is a template tag to use instead; see above for the others
+    unsupported_template_tag_suggestion: گزینه `{$option}` در یک فیلد {$widget} از `{$tag}` استفاده می‌کند که پشتیبانی نمی‌شود، بنابراین به هیچ مقداری تبدیل نمی‌شود. به جای آن از `{$suggestion}` استفاده کنید.
+    # {$option} is an option name and {$tag} is a template tag; Don’t localize `fields.*`
+    hidden_field_unsupported_field_tag: گزینه `{$option}` در یک فیلد Hidden از `{$tag}` استفاده می‌کند که پشتیبانی نمی‌شود، بنابراین به هیچ مقداری تبدیل نمی‌شود. برای اشاره به فیلد دیگر از یک فیلد Compute استفاده کنید.
     # Don’t localize `localize_format`, `true` and `de`
     localize_format_without_i18n: گزینه `localize_format` برابر `true` است، اما i18n برای مجموعه فعال نیست، بنابراین مقدار به انگلیسی نوشته می‌شود. به جای آن، گزینه را روی یک کد زبان مانند `de` تنظیم کنید.
     # {$locale} is the locale code from the configuration; Don’t localize `localize_format`
@@ -3385,16 +3880,28 @@ config:
     preview_path_date_field_not_found: گزینه `preview_path_date_field` به فیلدی به نام `{$name}` ارجاع می‌دهد، اما هیچ فیلد DateTime با این نام تعریف نشده است، بنابراین لینک پیش‌نمایش نمایش داده نخواهد شد.
     # {$name} is the template tag from the configuration; Don’t localize `preview_path`
     preview_path_field_not_found: گزینه `preview_path` به `{$name}` ارجاع می‌دهد، اما چنین فیلدی در مجموعه تعریف نشده است، بنابراین لینک پیش‌نمایش نمایش داده نخواهد شد.
+    # Don’t localize `link_path`
+    link_path_no_date_field: گزینه `link_path` از برچسب‌های تاریخ و زمان استفاده می‌کند، اما مجموعه فیلد DateTime‌ای برای خواندن آن‌ها ندارد، بنابراین ورودی به عنوان لینک پیشنهاد نمی‌شود.
+    # {$name} is the field name from the configuration; Don’t localize `preview_path_date_field`
+    link_path_date_field_not_found: گزینه `preview_path_date_field` به فیلدی با نام `{$name}` اشاره می‌کند، اما فیلد DateTime‌ای با این نام تعریف نشده است، بنابراین ورودی به عنوان لینک پیشنهاد نمی‌شود.
+    # {$name} is the template tag from the configuration; Don’t localize `link_path`
+    link_path_field_not_found: گزینه `link_path` به `{$name}` اشاره می‌کند، اما چنین فیلدی در مجموعه تعریف نشده است، بنابراین ورودی به عنوان لینک پیشنهاد نمی‌شود.
     # {$name} is the default identifier field name; Don’t localize `identifier_field` and `slug`
     missing_identifier_field: مجموعه هیچ فیلد `{$name}` برای نام‌گذاری ورودی‌های جدید ندارد، بنابراین هر ورودی جدید یک اسلاگ تصادفی می‌گیرد. یک فیلد `{$name}` اضافه کنید، یا گزینه `identifier_field` یا `slug` را تنظیم کنید.
     # Don’t localize `slug`, `i18n`, `multiple_files`, `multiple_folders` and `multiple_root_folders`
     slug_i18n_ineffective: گزینه `i18n` در `slug` هیچ تأثیری ندارد، زیرا مجموعه از ساختار i18n از نوع `multiple_files`، `multiple_folders` یا `multiple_root_folders` استفاده نمی‌کند که در آن هر زبان فایل خود را دارد.
     # Don’t localize `slug`, `template` and `auto_increment`
     slug_template_ignored: گزینه `template` در `slug` نادیده گرفته می‌شود، زیرا گزینه `auto_increment` به جای آن اسلاگ‌ها را شماره‌گذاری می‌کند.
+    # Don’t localize `slug_field`, `i18n` and `localize`
+    slug_field_not_localized: گزینه `slug_field` بدون اسلاگ‌های بومی‌سازی‌شده تأثیری ندارد. گزینه اسلاگ در `i18n` را فعال کنید یا از پرچم `localize` در قالب اسلاگ استفاده کنید، همراه با ساختار i18n‌ای که برای هر زبان یک فایل دارد.
+    slug_field_nested: گزینه `slug_field` در مجموعه‌ای با ورودی‌های تودرتو تأثیری ندارد.
+    slug_field_field: گزینه `slug_field` تأثیری ندارد، زیرا فیلدی با نام `{$key}` تعریف شده است.
     # {$file} is the file path; Don’t localize `file`, `locale`, `i18n`, `false`,
     # `omit_default_locale_from_file_path` and the example paths. The curly brackets in the examples
     # are escaped with backslashes for MessageFormat 2
     locale_not_omitted_from_file_path: جانگهدار `locale` را نمی‌توان از مسیر `file` با مقدار `{$file}` حذف کرد، بنابراین با وجود گزینه i18n با نام `omit_default_locale_from_file_path`، زبان پیش‌فرض در آن باقی می‌ماند. برای حذف زبان، از جانگهدار به عنوان نام کامل یک پوشه استفاده کنید، مانند `\{\{locale\}\}/about.md`، یا آن را بین نام فایل و پسوند قرار دهید، مانند `about.\{\{locale\}\}.md`. برای حفظ آن، گزینه را در گزینه `i18n` فایل روی `false` تنظیم کنید.
+    # Don’t localize `admin`
+    collection_file_admin_ignored: گزینه `admin` فقط برای تک نسخه‌ها پشتیبانی می‌شود و نادیده گرفته خواهد شد.
     # Don’t localize `i18n`
     i18n_not_configured: گزینه `i18n` فعال است، اما i18n در سطح بالای پیکربندی یا در مجموعه پیکربندی نشده است، بنابراین این گزینه هیچ تأثیری ندارد.
     # Don’t localize `public_folder` and `media_folder`
@@ -3428,6 +3935,7 @@ config_editor:
     private_config: پیکربندی را نمی‌توان اینجا ویرایش کرد، زیرا بخشی از آن در یک فایل پیکربندی خصوصی است.
     no_file_access: با این بک‌اند نمی‌توان پیکربندی را ویرایش کرد.
     read_only: نمی‌توانید پیکربندی را ویرایش کنید، زیرا امکان ایجاد تغییر در مخزن را ندارید.
+    other_branch: پیکربندی را نمی‌توان در اینجا ویرایش کرد، زیرا شما روی شاخه‌ای غیر از شاخه پیکربندی‌شده کار می‌کنید، در حالی که سایت پیکربندی خودش را ارائه می‌دهد.
   # Finding the configuration file in the repository
   locating: در حال جستجوی فایل پیکربندی در مخزن…
   # {$url} is the URL the configuration file is served at
@@ -3457,6 +3965,16 @@ config_editor:
   file_collection: مجموعه فایل‌ها
   singleton: تک نسخه
   divider: جداکننده
+  # Group of collections and singletons, shown under a heading in the collection list
+  collection_group: گروه مجموعه
+  add_collection_group: افزودن گروه مجموعه
+  # Item of the collection list standing for the settings of a collection group
+  group_settings: تنظیمات گروه
+  # Choice of the Collection Group list for an item that isn’t in a group
+  no_collection_group: هیچ‌کدام
+  # Action to move the items of a collection group out of it and remove the group
+  ungroup_collections: لغو گروه‌بندی
+  ungroup_collections_confirm: موارد این گروه از آن خارج شوند؟ گروه و گزینه‌های آن حذف می‌شوند.
   # Label of a collection list item without a name
   unnamed: بدون نام
   add_item: افزودن
@@ -3469,6 +3987,16 @@ config_editor:
   text: متن
   # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
   list: فهرست
+  # Choice of a value that is a number
+  number: عدد
+  # Actions on a list of values, e.g. of a Relation field filter
+  add_value: افزودن مقدار
+  delete_value: حذف مقدار
+  # Asked before a change of an option that would lose some of its settings; {$name} is the option name
+  discard_settings: دور ریختن تنظیمات
+  discard_settings_confirm: برخی تنظیمات «{$name}» با این انتخاب قابل حفظ نیستند. دور ریخته شوند؟
+  # Shown in the Index File tab while the index file has no fields of its own
+  index_file_no_fields: فایل شاخص از فیلدهای مجموعه استفاده می‌کند. برای اینکه فیلدهای خودش را داشته باشد، یک فیلد اضافه کنید.
   no_options: چیزی برای ویرایش در اینجا وجود ندارد.
   no_schema: گزینه‌ها قابل ویرایش نیستند، زیرا این نسخه ساخته‌شده از CMS طرحواره پیکربندی را شامل نمی‌شود.
   # Tabs of a collection or singleton
@@ -3476,6 +4004,16 @@ config_editor:
   fields: فیلدها
   files: فایل‌ها
   add_file: افزودن فایل
+  # Companion files: other files of each entry of an entry collection, edited in tabs
+  companion_files: فایل‌های همراه
+  add_companion_file: افزودن فایل همراه
+  # {$name} is the companion file label or name
+  delete_companion_file_confirm: «{$name}» حذف شود؟ فایل‌های محتوای آن در مخزن حفظ می‌شوند.
+  # Don’t localize `nested`, `meta.path` and `file`
+  companion_files_unsupported: فایل‌های همراه را نمی‌توان همراه با گزینه `nested`، `meta.path` یا `file` استفاده کرد.
+  # Below the input for the path of a new companion file. The curly brackets are escaped; Don’t localize `slug`
+  companion_path_description: مسیر نسبت به پوشه مجموعه، بدون پسوند فایل، مثلاً \{\{slug\}\}/details.
+  companion_path_error: مسیری نسبت به پوشه مجموعه وارد کنید که شامل \{\{slug\}\} باشد.
   # Field tree
   add_field: افزودن فیلد
   add_subfield: افزودن زیرفیلد
@@ -3488,21 +4026,36 @@ config_editor:
   # Field groups, shown as tabs in the entry editor
   field_group: گروه فیلد
   add_field_group: افزودن گروه فیلد
-  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  # Action to put the fields of a collection, file or Object/List field in a field group, so more groups can be added
   group_fields: گروه‌بندی فیلدها
   # Button submitting the dialog of the action above
   group: گروه‌بندی
   ungroup_fields: لغو گروه‌بندی فیلدها
   ungroup_fields_confirm: فیلدها از گروه‌هایشان خارج شوند؟ گروه‌ها و گزینه‌های آن‌ها حذف می‌شوند.
   # {$name} is the field group label or name
-  delete_field_group_confirm: «{$name}» و فیلدهای آن حذف شوند؟ مقادیر واردشده در آن‌ها در فایل‌های محتوا حفظ می‌شوند.
+  delete_field_group_confirm: «{$name}» و فیلدهای آن حذف شوند؟ مقادیر واردشده در آن‌ها در فایل‌های محتوا حفظ می‌شوند، مگر اینکه هنگام ذخیره، حذف آن‌ها را انتخاب کنید.
   # Kind of an item standing for the fields defined together in the `fieldsets` option
   fieldset: فیلدست
   fieldset_description: فیلدهای این فیلدست در زبانه «فیلدست‌ها» تعریف شده‌اند. تغییر آن‌ها در هر جایی که فیلدست درج شده باشد اعمال می‌شود.
   fieldset_missing: این فیلدست تعریف نشده است.
   edit_fieldset: ویرایش فیلدست
+  # Shown below the input for the `max_depth` option of an include of a fieldset; Don’t localize `required` and `false`
+  fieldset_max_depth_description: 'تعداد دفعاتی که فیلدست می‌تواند تودرتو شود، با احتساب بیرونی‌ترین آن. فیلد List‌ای که آن را تکرار می‌کند باید `required: false` داشته باشد، وگرنه درونی‌ترین فهرست خالی قابل ذخیره نیست.'
   # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
   edit_in_field_list: برای ویرایش این آیتم، آن را در فهرست فیلدها انتخاب کنید.
+  # The `condition` option of a field, which shows it only when other fields have certain values.
+  # {$number} is the position of the rule
+  condition_rule: قاعده {$number}
+  condition_combinator: ترکیب قواعد با
+  condition_field: فیلد
+  condition_operator: عملگر
+  condition_value: مقدار
+  choose_field: یک فیلد انتخاب کنید
+  choose_value: یک مقدار انتخاب کنید
+  add_rule: افزودن قاعده
+  delete_rule: حذف قاعده
+  condition_unsupported: این شرط را نمی‌توان در اینجا ویرایش کرد. آن را در فایل پیکربندی ویرایش کنید.
+  delete_condition: حذف شرط
   # Fieldsets tab
   fieldsets: فیلدست‌ها
   fieldsets_description: فیلدست مجموعه‌ای از فیلدهاست که می‌توان آن را در هر مجموعه یا فایلی، یا در یک فیلد List، Object یا SEO درج کرد.
@@ -3512,6 +4065,8 @@ config_editor:
   # {$name} is the fieldset name
   delete_fieldset_confirm: «{$name}» حذف شود؟
   delete_used_fieldset_confirm: «{$name}» حذف شود؟ فیلدهای آن در جاهایی که درج شده است کپی می‌شوند.
+  # {$name} is the fieldset name
+  recursive_fieldset_not_deletable: «{$name}» تا زمانی که در جای دیگری درج شده باشد قابل حذف نیست، زیرا خودش را شامل می‌شود. ابتدا آن include‌ها را حذف کنید.
   # Choice between a new field or variable type, and including a fieldset
   add_kind: چه چیزی اضافه شود
   new_field: فیلد جدید
@@ -3524,16 +4079,21 @@ config_editor:
   # {$name} is the collection or singleton name
   delete_confirm: «{$name}» حذف شود؟ فایل‌های محتوای آن در مخزن حفظ می‌شوند.
   delete_divider_confirm: این جداکننده حذف شود؟
+  # {$name} is the collection group label or name
+  delete_collection_group_confirm: «{$name}» و همه محتویات آن حذف شوند؟ فایل‌های محتوا در مخزن حفظ می‌شوند.
   # {$name} is the field or variable type label or name
-  delete_field_confirm: «{$name}» حذف شود؟ مقادیر واردشده در آن در فایل‌های محتوا حفظ می‌شوند.
+  delete_field_confirm: «{$name}» حذف شود؟ مقادیر واردشده در آن در فایل‌های محتوا حفظ می‌شوند، مگر اینکه هنگام ذخیره، حذف آن‌ها را انتخاب کنید.
   # {$name} is the file label or name
   delete_file_confirm: «{$name}» حذف شود؟ فایل محتوای آن در مخزن حفظ می‌شود.
+  # {$name} is the name of an item in a list, e.g. a preview size
+  delete_item_confirm: «{$name}» حذف شود؟
   # Dialog to add a collection, a file of a file collection, or a singleton
   add_dialog_title:
     entry: افزودن مجموعه ورودی‌ها
     file: افزودن مجموعه فایل‌ها
     singleton: افزودن تک نسخه
     collection_file: افزودن فایل
+    companion_file: افزودن فایل همراه
   name: نام
   label: برچسب
   folder: پوشه
@@ -3551,6 +4111,59 @@ config_editor:
   conflict: فایل پیکربندی پس از باز کردن آن توسط شما در مخزن تغییر کرده است. برای ویرایش آخرین نسخه، CMS را دوباره بارگذاری کنید.
   save_failed: ذخیره پیکربندی امکان‌پذیر نبود.
   discard_confirm: تغییرات اعمال‌شده روی پیکربندی از بین برود؟
+  # Dialog shown on saving when fields have been renamed, removed or added, to update the content
+  # files along with the configuration
+  content_update:
+    title: به‌روزرسانی محتوا
+    # Title and button of the dialog when only options in the configuration are updated
+    save: ذخیره
+    intro: برخی فیلدها تغییر کرده‌اند. انتخاب کنید چه چیزی در فایل‌های محتوای شما به‌روزرسانی شود؛ این تغییرات همراه با پیکربندی کامیت می‌شوند.
+    # Headings of the groups of changes
+    type:
+      rename: فیلدهای تغییرنام‌یافته
+      rename_type: انواع متغیر تغییرنام‌یافته
+      remove: حذف مقادیر فیلدهای حذف‌شده
+      fill: افزودن مقادیر پیش‌فرض فیلدهای جدید
+    # {$name} is the collection or file name
+    index_file: '{$name} (فایل شاخص)'
+    references: گزینه‌های به‌روزشده در پیکربندی
+    checking: در حال بررسی فایل‌های محتوا…
+    none_selected: چیزی انتخاب نشده است، بنابراین فایل‌های محتوا به همان شکل باقی می‌مانند.
+    nothing: هیچ فایل محتوایی نیاز به تغییر ندارد.
+    summary: |
+      .input {$count :integer}
+      .match $count
+        one {{ {$count} فایل محتوا به‌روزرسانی خواهد شد. }}
+        *   {{ {$count} فایل محتوا به‌روزرسانی خواهند شد. }}
+    check_failed: بررسی فایل‌های محتوا امکان‌پذیر نبود. لطفاً دوباره تلاش کنید.
+    config_file: فایل پیکربندی یک فایل محتوا نیز هست، بنابراین همراه با محتوا به‌روزرسانی نمی‌شود.
+    skipped: |
+      .input {$count :integer}
+      .match $count
+        one {{ {$count} فایل به همان شکل باقی خواهد ماند. }}
+        *   {{ {$count} فایل به همان شکل باقی خواهند ماند. }}
+    # Why a file is left as it is
+    skip_reason:
+      conflict: مقداری از قبل با نام جدید وجود دارد.
+      shared: مجموعه دیگری که از همین فایل استفاده می‌کند هنوز این فیلد را دارد.
+      body_field: این تغییر به متن اصلی فایل مربوط می‌شود.
+      read_only: این فایل قابل تغییر نیست.
+      data_loss: ذخیره دوباره فایل باعث از دست رفتن بخشی از داده‌های آن می‌شود.
+      failed: بررسی فایل امکان‌پذیر نبود. برای جزئیات، کنسول مرورگر را ببینید.
+    # Shown after a shortened list of files; {$count} is the number of files not listed
+    more: |
+      .input {$count :integer}
+      .match $count
+        one {{ …و {$count} فایل دیگر }}
+        *   {{ …و {$count} فایل دیگر }}
+    removal_warning: مقادیر حذف‌شده را نمی‌توان در CMS بازیابی کرد. برای بازگرداندن آن‌ها، کامیت را در مخزن خود برگردانید (revert).
+    note: قالب‌های سایت، قالب‌های پیش‌نمایش سفارشی و هوک‌های رویداد شما ممکن است هنوز از نام‌های قدیمی استفاده کنند. آن‌ها و همچنین پیش‌نویس‌های ذخیره‌نشده به‌روزرسانی نمی‌شوند.
+    unpublished_note: ورودی‌های منتشرنشده نیز به‌روزرسانی نمی‌شوند و ممکن است با این تغییر تداخل داشته باشند.
+    # Buttons
+    ok_button: ذخیره و به‌روزرسانی محتوا
+    config_only: فقط ذخیره پیکربندی
+    content_changed: محتوا در این فاصله تغییر کرده است. بررسی کنید چه چیزی به‌روزرسانی می‌شود، سپس دوباره ذخیره کنید.
+    save_failed: ذخیره پیکربندی و محتوا امکان‌پذیر نبود.
   # Shown when the user comes back to the editor with changes not saved yet
   restored: تغییراتی که قبلاً ایجاد کرده و هنوز ذخیره نکرده‌اید بازیابی شدند.
   # Infobars shown after saving to a Git repository
@@ -3590,6 +4203,55 @@ viewing_editorial_workflow_without_review: 'شما اکنون در حال مشا
 # page only lists the drafts
 viewing_preview_workflow: 'شما اکنون در حال مشاهده صفحه پیش‌نویس‌ها هستید. پیش‌نویس‌ها: {$draft}. در انتظار حذف: {$deletion}.'
 
+change_set:
+  # Button on the Workflow page to start a group of changes reviewed together, and the title of the
+  # dialog asking for its name
+  new: مجموعه تغییرات جدید
+  # Label of the name field in that dialog
+  name: نام مجموعه تغییرات
+  create: ایجاد
+  creating: در حال ایجاد مجموعه تغییرات…
+  created: مجموعه تغییرات آماده است.
+  create_failed: ایجاد مجموعه تغییرات امکان‌پذیر نبود. لطفاً دوباره تلاش کنید.
+  # Heading of the list of change sets on the Workflow page
+  change_sets: مجموعه‌های تغییرات
+  open: باز کردن
+  # Accessible name of the Open button on a change set card
+  open_named: باز کردن {$name}
+  files: |
+    .input {$count :integer}
+    .match $count
+      one {{ {$count} فایل }}
+      *   {{ {$count} فایل }}
+  working_notice: شما در حال کار روی مجموعه تغییرات «{$name}» هستید. تغییرات شما با هم بررسی و منتشر می‌شوند.
+  review: بررسی
+  leave: خروج
+  preview: باز کردن پیش‌نمایش
+  publish: انتشار
+  publish_title: انتشار مجموعه تغییرات
+  publish_message: همه تغییرات این مجموعه تغییرات با هم منتشر خواهند شد.
+  publish_failed: انتشار مجموعه تغییرات امکان‌پذیر نبود. لطفاً دوباره تلاش کنید.
+  # Warning in the dialog confirming the publishing, when the user has edits not saved yet
+  unsaved_drafts: پیش‌نویس‌های ذخیره‌نشده شما در این مجموعه تغییرات منتشر نمی‌شوند.
+  # Error notification when the changes are saved but no review can be started for them
+  open_request_failed: باز کردن درخواست بررسی برای این مجموعه تغییرات امکان‌پذیر نبود. تغییرات شما ذخیره شده‌اند. برای تلاش دوباره، صفحه را مجدداً بارگذاری کنید.
+  discard_title: از بین بردن مجموعه تغییرات
+  discard_message: همه تغییرات این مجموعه تغییرات از دست خواهند رفت. این کار قابل بازگشت نیست.
+  discard_failed: از بین بردن مجموعه تغییرات امکان‌پذیر نبود. لطفاً دوباره تلاش کنید.
+  status_failed: تغییر وضعیت امکان‌پذیر نبود. لطفاً دوباره تلاش کنید.
+  # Accessible name of the menu to move a change set to another stage
+  change_status: تغییر وضعیت مجموعه تغییرات
+  empty: هنوز تغییری وجود ندارد. یک ورودی یا دارایی را ویرایش و ذخیره کنید تا به این مجموعه تغییرات اضافه شود.
+  other_files: فایل‌های دیگر
+  deleted: (حذف‌شده)
+  # Error notifications when publishing is refused: the set has been committed to since it was
+  # opened, or holds changes the CMS can’t show
+  publish_refused_changed: این مجموعه تغییرات پس از باز کردن آن توسط شما تغییر کرده است. پیش از انتشار، صفحه را دوباره بارگذاری کنید تا آخرین نسخه را بررسی کنید.
+  publish_refused_other: این مجموعه تغییرات را نمی‌توان در اینجا منتشر کرد، زیرا همراه با تغییراتی است که CMS نمی‌تواند به شما نشان دهد. از یک توسعه‌دهنده بخواهید آن را بررسی کند.
+  # Warning on the change set screen when someone else has added changes, and the button to load them
+  changed_elsewhere: این مجموعه تغییرات در جای دیگری تغییر کرده است. پیش از ادامه، دوباره بارگذاری کنید تا آخرین نسخه را بررسی کنید.
+  reload: بارگذاری مجدد
+
 # Workflow status names. `drafts` is the plural form used as a column heading,
 # while `draft` is the singular form used in the editor’s status button.
 status:
@@ -3606,6 +4268,137 @@ status:
   deploying: در حال استقرار
 
 workflow:
+  # Reviews of unpublished entries
+  review:
+    # Warning notification when an entry has been moved to the Ready stage but the pull request
+    # couldn’t be approved on the Git service
+    approval_failed: وضعیت تغییر کرد، اما ثبت تأیید در سرویس Git امکان‌پذیر نبود.
+    # Error when the review has been sent but the status couldn’t be changed afterwards
+    submitted_but_not_moved: بررسی شما ثبت شد، اما تغییر وضعیت امکان‌پذیر نبود. بررسی را دوباره ارسال نکنید؛ وضعیت را به صورت دستی تغییر دهید.
+    # Error when the same review or comment is already being sent
+    already_submitting: این مورد از قبل در حال ارسال است.
+    # Error when the user isn’t permitted to do something with a review
+    not_allowed: نمی‌توانید این کار را با این بررسی انجام دهید.
+    # Button that opens the Review dialog, in the editor toolbar and the Review panel, and the title of
+    # that dialog
+    review: بررسی
+    # Button in the notice saying changes have been requested, which opens the Review panel
+    show: مشاهده بررسی
+    # Buttons in the Review dialog that submit the review, and the button on a changed field that
+    # opens a text box to comment on it
+    comment: ثبت نظر
+    request_changes: درخواست تغییرات
+    approve: تأیید
+    # Outcome of a review in the Review panel
+    verdict_approved: تأیید شد
+    verdict_changes_requested: تغییرات درخواست شد
+    verdict_commented: نظر داده شد
+    # A review posted through a shared account on behalf of someone. {$name} is who reviewed, {$login}
+    # is the shared account
+    author_via: '{$name} از طریق {$login}'
+    # Stands for someone whose account no longer exists
+    unknown_author: کاربر ناشناس
+    # Note on a review made before the entry was last changed
+    outdated: قدیمی
+    # Note on a review that has been dismissed on the Git service
+    dismissed: نادیده گرفته شده
+    # Note on a review or comment by someone who can’t make changes to the repository
+    outsider: بدون دسترسی نوشتن
+    refresh: تازه‌سازی
+    # Notes in the Review panel and dialog, for a public and a private repository, and for one that
+    # may be either. {$service} is the Git service name
+    visibility_public: نظرات در {$service} ثبت می‌شوند، جایی که هر کسی می‌تواند آن‌ها را بخواند.
+    visibility_private: نظرات در {$service} ثبت می‌شوند، جایی که هر کسی که به مخزن دسترسی دارد می‌تواند آن‌ها را بخواند.
+    visibility_unknown: نظرات در {$service} ثبت می‌شوند. اگر مخزن عمومی باشد، هر کسی می‌تواند آن‌ها را بخواند.
+    # Added to the notes above for a user whose reviews are posted through a shared account
+    visibility_signature: بررسی‌های شما شامل نام و نام کاربری شما هستند.
+    load_failed: بارگذاری بررسی‌ها امکان‌پذیر نبود.
+    empty: هنوز هیچ بررسی یا نظری ثبت نشده است.
+    # Label of the text box and button for a general comment in the Review panel
+    add_comment_label: افزودن نظر
+    add_comment: افزودن نظر
+    reply: پاسخ
+    # Accessible name of the text box of a reply
+    reply_label: پاسخ شما
+    resolve: حل کردن
+    reopen: باز کردن دوباره
+    # Heading of a collapsed resolved comment. {$label} is the field label
+    resolved_label: 'حل‌شده: {$label}'
+    # Heading of a resolved discussion started on the Git service
+    resolved_thread: رشته گفتگوی حل‌شده
+    # Where a discussion started on the Git service is. {$path} is a file path, {$line} a line number
+    thread_line: '{$path}، خط {$line}'
+    # Link to a discussion the CMS can’t reply to. {$service} is the Git service name
+    reply_on: پاسخ در {$service}
+    # Accessible name of the button with a field label that jumps to the field. {$label} is the label
+    go_to_field: رفتن به {$label}
+    comment_failed: ثبت نظر امکان‌پذیر نبود. لطفاً دوباره تلاش کنید.
+    failed: ارسال بررسی شما امکان‌پذیر نبود. لطفاً دوباره تلاش کنید.
+    submitted: بررسی شما ثبت شد.
+    # Section of the Review panel listing who is asked to review
+    requested_reviewers: بررسی‌کنندگان درخواست‌شده
+    no_requested_reviewers: از کسی درخواست بررسی نشده است.
+    request_review: درخواست بررسی
+    # Accessible name of the button to withdraw a review request. {$name} is the person
+    remove_reviewer: حذف {$name}
+    no_candidates: فرد دیگری برای درخواست وجود ندارد.
+    candidates_failed: بارگذاری فهرست افراد امکان‌پذیر نبود.
+    reviewer_failed: به‌روزرسانی بررسی‌کنندگان امکان‌پذیر نبود. لطفاً دوباره تلاش کنید.
+    # Shown in the Review panel when the entry has no unpublished changes
+    nothing_to_review: چیزی برای بررسی وجود ندارد.
+    # Explains why the Review button is disabled
+    unsaved: پیش از بررسی، تغییرات خود را ذخیره کنید.
+    # Accessible name of the Comment button of a changed field, file or entry. {$label} is the field
+    # label, with the language name if there are several, or the name of the file or entry
+    comment_on_field: نظر درباره {$label}
+    comment_on_entry: نظر درباره کل ورودی
+    # Label of a comment on a whole entry, which is also written to the Git service
+    whole_entry: کل ورودی
+    # Note on a comment not submitted yet
+    pending: در انتظار
+    summary_label: خلاصه
+    # Heading of the changes in the Review dialog
+    changes: تغییرات
+    new_entry: این ورودی هنوز منتشر نشده است، بنابراین همه چیز در آن جدید است.
+    # The same messages for one of the files of an entry made of several files
+    new_file: این فایل هنوز منتشر نشده است، بنابراین همه چیز در آن جدید است.
+    deleted_file: این فایل هنگام انتشار ورودی حذف خواهد شد.
+    diff_failed: بارگذاری تغییرات امکان‌پذیر نبود.
+    head_changed: این ورودی پس از باز کردن پنجره توسط شما تغییر کرده است. پیش از ارسال، آخرین تغییرات را ببینید.
+    show_latest: نمایش آخرین تغییرات
+    # Warning on the change set page and in the Review dialog of asset files, when there are new
+    # changes
+    files_changed: فایل‌ها پس از باز کردن آن‌ها توسط شما تغییر کرده‌اند. پیش از ارسال، آخرین تغییرات را ببینید.
+    # Kind of change of a file in the Review dialog of the files changed in the Asset Library
+    file_uploaded: بارگذاری شده
+    file_deleted: حذف شده
+    file_metadata: فراداده تغییر کرد
+    # Confirmation shown when the Review dialog is closed with text that hasn’t been sent
+    discard_title: بررسی از بین برود؟
+    discard_message: آنچه نوشته‌اید ارسال نشده است و از دست خواهد رفت.
+    discard: از بین بردن
+    # Notice at the top of the entry editor. {$names} lists who asked for changes
+    changes_requested_by: تغییرات از سوی {$names} درخواست شده است.
+    changes_requested_by_updated: تغییرات از سوی {$names} درخواست شده است. ورودی از آن زمان به‌روزرسانی شده است.
+  # Notifications in the global toolbar, shown above the title of the entry or change set, or the
+  # number of files
+  review_notifications:
+    # The signed-in user is asked to review the change
+    review_requested: از شما درخواست بررسی شده است
+    # Reviewers have asked the signed-in user to revise their change. {$names} lists the reviewers
+    changes_requested: درخواست تغییرات از سوی {$names}
+  # Summary of the reviews of an unpublished entry, shown on the cards of the Editorial Workflow page
+  review_badge:
+    changes_requested: تغییرات درخواست شد
+    approved: تأیید شده
+    # The signed-in user has been asked to review and hasn’t done so yet
+    review_requested: بررسی درخواست شد
+    # Shown next to “Changes requested” or “Approved”. {$names} is the list of reviewers
+    by: توسط {$names}
+    # Shown next to “Changes requested” when changes have been made since they were asked for
+    updated_since: پس از آن به‌روزرسانی شده
+    # Stands for a reviewer whose account no longer exists
+    unknown_reviewer: کاربر ناشناس
   # Buttons on a pending deletion card, and their confirmation dialogs. The two actions are the
   # reverse of a normal card’s: one calls the removal off, the other carries it out. The card’s own
   # buttons are labelled “Cancel” and “Delete”; the dialog needs the longer form, because it already
@@ -3702,6 +4495,27 @@ workflow:
       *   {{ {$count} مورد از آن‌ها هنوز منتشر نشده‌اند، بنابراین تغییرات منتشرنشده شما از بین خواهند رفت. هر نسخه منتشرشده‌ای منتشرشده باقی خواهند ماند. }}
   # Confirmation dialog shown before merging the pull request. Keep the wording free of Git jargon.
   confirm_publishing_entry_after_build: آیا مطمئن هستید که می‌خواهید این ورودی را منتشر کنید؟ تغییرات شما پس از بازسازی سایت آنلاین خواهند شد.
+  # Publish dialogs of entries, change sets and asset requests: warning shown when reviewers have
+  # requested changes, which doesn’t prevent publishing. {$names} is the list of those reviewers
+  publish_changes_requested: تغییرات از سوی {$names} درخواست شده است.
+  # Same as above, when changes have been made since they were requested
+  publish_changes_requested_updated: تغییرات از سوی {$names} درخواست شده است. از آن زمان تغییرات بیشتری ایجاد شده است.
+  # Same place, when changes have been made since every approval. {$names} is the list of those who
+  # approved
+  publish_approval_outdated: یک نسخه پیشین از سوی {$names} تأیید شده است. از آن زمان تغییرات بیشتری ایجاد شده است.
+  # Publish and schedule dialogs: heading of the list of the files in the media folder that are
+  # published along with the entry, followed by the note on each file, next to its path
+  files_published_along: 'این فایل‌ها همراه با ورودی منتشر خواهند شد:'
+  file_new: جدید
+  file_replaced: جایگزین فایل منتشرشده می‌شود
+  # Notice shown in the entry editor when the entry has unpublished changes that someone else saved
+  # as a draft, which the user’s own changes are added to. {$name} is the name of that person and
+  # {$time} when the draft was last saved
+  existing_draft: '{$name} تغییرات منتشرنشده‌ای در این ورودی دارد که آخرین‌بار {$time} ذخیره شده است. هر چه ذخیره کنید به آن‌ها افزوده می‌شود.'
+  compare_with_published: مقایسه با نسخه منتشرشده
+  # Publish dialogs: warning shown when the entry has unpublished changes that someone else saved.
+  # {$name} is the name of that person
+  publishes_others_changes: این کار تغییراتی را که {$name} در این ورودی ذخیره کرده است نیز منتشر می‌کند.
   # Workflow page: toast notifications shown while an entry is being published from a card, and
   # once publishing has completed
   publishing_entry: در حال انتشار ورودی…
@@ -3720,12 +4534,24 @@ workflow:
   # Error notification when an entry can’t be published because its branch has been committed to
   # since the entry was opened, so what would be published isn’t what was reviewed
   publish_refused_entry_changed: ورودی پس از باز کردن آن توسط شما تغییر کرده است. صفحه را دوباره بارگذاری کنید تا پیش از انتشار، آخرین نسخه را بررسی کنید.
+  # Error notification when an entry can’t be published from the CMS, because it uses an SVG image
+  # in a field that doesn’t allow SVG images, as they can contain a script that would run on the
+  # site. Keep the wording free of Git jargon
+  publish_refused_svg_images: این ورودی را نمی‌توان در اینجا منتشر کرد، زیرا از یک تصویر SVG استفاده می‌کند که ممکن است دارای اسکریپت باشد. از قالب تصویر دیگری استفاده کنید، یا از یک توسعه‌دهنده بخواهید تصویر را بررسی کرده و تصاویر SVG را در این فیلد مجاز کند.
   review_on_x: بررسی در {$service}
   from_fork: از یک فورک
   fork_entry_editable: این ورودی از درخواست ادغام یک مشارکت‌کننده می‌آید که از «{$fork}» باز شده است. تغییرات شما در شاخه او ذخیره می‌شوند. درخواست ادغام را در سرویس Git بررسی و ادغام کنید.
   fork_entry_locked: این ورودی از درخواست ادغام یک مشارکت‌کننده می‌آید که از «{$fork}» باز شده است. مشارکت‌کننده اجازه ویرایش آن را به نگه‌دارندگان نمی‌دهد، بنابراین در اینجا فقط قابل مشاهده است.
   fork_not_editable: مشارکت‌کننده اجازه ویرایش این درخواست ادغام را به نگه‌دارندگان نمی‌دهد.
   fork_entry_gone: درخواست ادغام مشارکت‌کننده دیگر باز نیست، بنابراین تغییرات را نمی‌توان در آن ذخیره کرد.
+  # Error shown in the save error dialog when Save and Publish would also change entries or files of
+  # collections whose changes have to be reviewed on the Git service. `{$collections}` is one
+  # collection name or a list of them
+  publish_changes_reviewed_externally: |
+    .input {$count :integer}
+    .match $count
+      one {{ این تغییر ورودی‌ها یا فایل‌هایی در مجموعه «{$collections}» را نیز به‌روزرسانی می‌کند که باید در {$service} بررسی شوند، بنابراین نمی‌توان آن را فوراً منتشر کرد. به جای آن، ورودی را برای بررسی ذخیره کنید. }}
+      *   {{ این تغییر ورودی‌ها یا فایل‌هایی در این مجموعه‌ها را نیز به‌روزرسانی می‌کند: {$collections}. آن‌ها باید در {$service} بررسی شوند، بنابراین نمی‌توان تغییر را فوراً منتشر کرد. به جای آن، ورودی را برای بررسی ذخیره کنید. }}
   # Error shown in the save error dialog when an entry can’t be saved for review, because a request
   # the CMS doesn’t show is already open from the branch the entry would be saved to. `{$number}` is
   # the request number, e.g. `#12` on GitHub or `!12` on GitLab. Keep the wording free of Git jargon
@@ -3821,6 +4647,8 @@ prefs:
     api_key_saved: کلید API ذخیره شد.
     api_key_removed: کلید API حذف شد.
     api_key_invalid: کلید API ارائه شده نامعتبر است. لطفاً دوباره بررسی کرده و تلاش کنید.
+    model_saved: مدل ذخیره شد.
+    model_deleted: مدل حذف شد.
 
   # Preferences operation errors
   error:
@@ -3913,6 +4741,8 @@ prefs:
       # Photo credit attribution
       # {$service} is the stock photo service name
       credit: تصاویر ارائه شده توسط {$service}
+      # {$service} is the stock video service name
+      video_credit: ویدیوها توسط {$service} ارائه شده‌اند
       no_services: هیچ <a>سرویس تصویر استوکی</a> پیکربندی نشده است.
     cloud_storage:
       api_keys:
@@ -3922,6 +4752,13 @@ prefs:
       # {$service} is the cloud storage service name
       field_label: کلید API سرویس {$service}
       no_services: هیچ <a>سرویس ذخیره‌سازی ابری</a> پیکربندی نشده است.
+    # YouTube search. Don’t localize “YouTube”
+    youtube:
+      api_keys:
+        title: کلید API مربوط به YouTube
+        description: مدیریت کلید API برای <a>جستجوی YouTube</a>.
+      # API key input label. {$service} is “YouTube”
+      field_label: کلید API سرویس {$service}
 
   # AI panel
   ai:
@@ -3932,6 +4769,44 @@ prefs:
     # API key input label, e.g., “OpenAI GPT API Key”
     # {$service} is the AI service name
     field_label: کلید API سرویس {$service}
+
+    # Section to add models of the user’s own, such as one served by Ollama on their computer
+    custom_models:
+      title: مدل‌های خودتان
+      description: مدل‌های خودتان را اضافه کنید، مانند مدلی که Ollama روی رایانه شما ارائه می‌دهد. این مدل‌ها فقط در همین مرورگر ذخیره می‌شوند.
+      add: افزودن مدل
+      edit: ویرایش مدل
+      delete: حذف مدل
+      # {$model} is the model name
+      confirm_delete: آیا مطمئن هستید که می‌خواهید مدل «{$model}» را حذف کنید؟ اگر آخرین مدل باشد، ارائه‌دهنده آن نیز حذف می‌شود.
+      # Provider step of the dialog
+      provider: ارائه‌دهنده
+      provider_description: یک ارائه‌دهنده انتخاب کنید، یا یک نقطه پایانی سفارشی مانند Ollama یا یک درگاه LLM اضافه کنید.
+      new_provider: نقطه پایانی سفارشی جدید
+      next: بعدی
+      provider_name: نام ارائه‌دهنده
+      api_type: نوع API
+      api_type_default: پیش‌فرض
+      api_type_chat_completions: Chat Completions API
+      api_type_responses: Responses API
+      api_type_messages: Messages API
+      url: آدرس URL نقطه پایانی
+      url_placeholder: http://localhost:11434
+      api_key: کلید API (اختیاری)
+      # Model step of the dialog
+      model_id: شناسه مدل
+      model_name: نام نمایشی
+      model_url: آدرس URL نقطه پایانی (اختیاری)
+      vision: تصویر می‌پذیرد
+      thinking: پیش از پاسخ دادن فکر می‌کند
+      max_output_tokens: حداکثر توکن خروجی
+      error:
+        missing_name: نامی برای ارائه‌دهنده وارد کنید.
+        duplicate_name: ارائه‌دهنده‌ای با این نام از قبل وجود دارد.
+        invalid_url: یک آدرس URL معتبر که با http:// یا https:// آغاز شود وارد کنید.
+        missing_id: شناسه مدل را وارد کنید.
+        duplicate_id: این ارائه‌دهنده از قبل مدلی با این شناسه دارد.
+        missing_url: آدرس URL نقطه پایانی مدل یا ارائه‌دهنده را وارد کنید.
 
   # Accessibility panel
   accessibility:
@@ -3986,6 +4861,25 @@ prefs:
         field_label: هدر احراز هویت (مثلاً Bearer <token>) (اختیاری)
         saved: هدر احراز هویت ذخیره شد.
         removed: هدر احراز هویت حذف شد.
+    resave:
+      title: ذخیره دوباره محتوا
+      description: پس از تغییر پیکربندی، مانند ترتیب فیلدها، همه ورودی‌های خود را دوباره ذخیره کنید تا در یک کامیت و با قالب جدید نوشته شوند. خود محتوا تغییر نمی‌کند و متن Markdown به همان شکل باقی می‌ماند، جز اینکه اجزای ویرایشگر با خروجی فعلی‌شان نوشته می‌شوند. توضیحات (comment) در فایل‌ها حذف می‌شوند، جز توضیحات ابتدای فایل و مواردی که با گزینه فیلد «comment» تنظیم شده‌اند.
+      button_label: ذخیره دوباره همه محتوا
+      checking: در حال بررسی فایل‌ها…
+      nothing: همه فایل‌ها از قبل در قالب فعلی هستند.
+      summary: |
+        .input {$count :integer}
+        .match $count
+          one {{ {$count} فایل به‌روزرسانی خواهد شد. }}
+          *   {{ {$count} فایل به‌روزرسانی خواهند شد. }}
+      failed: |
+        .input {$count :integer}
+        .match $count
+          one {{ {$count} فایل را نمی‌توان دوباره ذخیره کرد و به همان شکل باقی خواهد ماند. برای جزئیات، کنسول مرورگر را ببینید. }}
+          *   {{ {$count} فایل را نمی‌توان دوباره ذخیره کرد و به همان شکل باقی خواهند ماند. برای جزئیات، کنسول مرورگر را ببینید. }}
+      check_failed: بررسی فایل‌ها امکان‌پذیر نبود. لطفاً دوباره تلاش کنید.
+      save_failed: ذخیره دوباره محتوا امکان‌پذیر نبود. لطفاً دوباره تلاش کنید.
+      confirm_button: ذخیره دوباره
 
 # ==============================================================================
 # Keyboard Shortcuts
@@ -3996,6 +4890,8 @@ keyboard_shortcuts_:
   view_content_library: مشاهده کتابخانه محتوا
   view_asset_library: مشاهده کتابخانه دارایی‌ها
   search: جستجو برای ورودی‌ها و دارایی‌ها
+  next_page: رفتن به صفحه بعد در فهرست صفحه‌بندی‌شده
+  previous_page: رفتن به صفحه قبل در فهرست صفحه‌بندی‌شده
   create_entry: ایجاد یک ورودی جدید
   save_entry: ذخیره یک ورودی
   cancel_editing: لغو ویرایش ورودی

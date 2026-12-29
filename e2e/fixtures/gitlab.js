@@ -25,6 +25,11 @@ import { getBlobSHA, MockGitRepository } from './git.js';
  * @property {Date} updatedAt Last update date.
  * @property {{ login: string, sha?: string }[]} [approvals] Approvals the merge request has been
  * given.
+ * @property {import('./git.js').MockReview[]} [reviews] Not used: GitLab keeps reviews as notes.
+ * @property {import('./git.js').MockComment[]} [comments] General comments.
+ * @property {import('./git.js').MockThread[]} [threads] Threads on lines.
+ * @property {string[]} [requestedReviewers] User names asked for a review.
+ * @property {string[]} [requestedChanges] User names shown as having requested changes.
  * @property {string} [lastHead] Head of the source branch when the merge request was closed or
  * merged, which stays known after the branch is deleted.
  * @property {string} [mergeCommit] SHA of the commit that merged the merge request.
@@ -597,13 +602,34 @@ export class MockGitLab extends MockGitRepository {
         Object.assign(mergeRequest, { state: 'opened', lastHead: undefined });
       }
 
+      // `[0]` removes everyone, as GitLab takes an empty list for no change
+      if (body?.reviewer_ids) {
+        const ids = /** @type {number[]} */ (body.reviewer_ids);
+
+        mergeRequest.requestedReviewers = this.getWriters()
+          .filter(({ id, login }) => ids.includes(id) && login !== mergeRequest.author.login)
+          .map(({ login }) => login);
+      }
+
       mergeRequest.updatedAt = new Date();
 
-      return { json: this.toMergeRequestItem(mergeRequest) };
+      return {
+        json: {
+          ...this.toMergeRequestItem(mergeRequest),
+          reviewers: (mergeRequest.requestedReviewers ?? []).map((login) => ({
+            id: this.findUser(login).id,
+            username: login,
+          })),
+        },
+      };
     }
 
     if (method === 'PUT' && segments[1] === 'merge') {
       return this.handleMerge(mergeRequest, body ?? {});
+    }
+
+    if (segments[1] === 'notes' || segments[1] === 'discussions') {
+      return this.handleNoteRequest(method, mergeRequest, segments.slice(1), body);
     }
 
     if (method === 'GET' && segments[1] === 'approvals') {
@@ -620,6 +646,11 @@ export class MockGitLab extends MockGitRepository {
 
     if (method === 'POST' && segments[1] === 'approve') {
       const sha = body?.sha;
+
+      // Like GitLab with “Prevent approval by merge request creator” turned on
+      if (mergeRequest.author.login === this.user.login) {
+        return { status: 401, json: { message: '401 Unauthorized' } };
+      }
 
       // Like GitLab, refuse an approval pinned to a commit the merge request is no longer at, and a
       // second approval from the same user
@@ -900,6 +931,19 @@ export class MockGitLab extends MockGitRepository {
       return { status: 201, json: { id: this.dispatches.length, ref: body?.ref } };
     }
 
+    if (method === 'GET' && pathname === `${projectPath}/members/all`) {
+      return {
+        json: this.getWriters().map(({ id, login, name }) => ({
+          id,
+          username: login,
+          name,
+          state: 'active',
+          access_level: 30,
+          avatar_url: '',
+        })),
+      };
+    }
+
     if (pathname.startsWith(`${projectPath}/merge_requests`)) {
       return this.handleMergeRequestRequest(
         method,
@@ -1130,6 +1174,12 @@ export class MockGitLab extends MockGitRepository {
       return { data: { project: null } };
     }
 
+    const reviewResponse = this.handleReviewGraphQL(query, variables);
+
+    if (reviewResponse) {
+      return reviewResponse;
+    }
+
     if (query.includes('userPermissions')) {
       return { data: { project: { userPermissions: { pushCode: this.canWrite } } } };
     }
@@ -1254,6 +1304,285 @@ export class MockGitLab extends MockGitRepository {
           },
         },
       };
+    }
+
+    return undefined;
+  }
+
+  /**
+   * Add a review to a merge request the way GitLab keeps it: a note with the text, and an approval
+   * or a reviewer’s request for changes.
+   * @param {MockMergeRequest} mergeRequest Merge request.
+   * @param {Parameters<MockGitRepository['addReview']>[1]} [review] Review.
+   * @returns {number} ID of the note or approval.
+   */
+  addReview(mergeRequest, review = {}) {
+    const { login = this.colleague.login, state, body, date } = review;
+    let id = 0;
+
+    if (body) {
+      ({ id } = this.addComment(mergeRequest, { login, body, date }));
+    }
+
+    if (state === 'approved') {
+      mergeRequest.approvals = [...(mergeRequest.approvals ?? []), { login }];
+    } else if (state === 'changes_requested') {
+      mergeRequest.requestedChanges = [...(mergeRequest.requestedChanges ?? []), login];
+    }
+
+    return id;
+  }
+
+  /**
+   * Answer the queries and mutations about reviews.
+   * @param {string} query Query.
+   * @param {Record<string, any>} variables Variables.
+   * @returns {Record<string, any> | undefined} Response body, or `undefined` if the query isn’t
+   * about reviews.
+   */
+  handleReviewGraphQL(query, variables) {
+    /**
+     * Find a merge request.
+     * @param {string} iid `iid`.
+     * @returns {MockMergeRequest | undefined} Merge request.
+     */
+    const find = (iid) => this.mergeRequests.find((mr) => String(mr.iid) === iid);
+
+    if (query.includes('mergeRequestRequestChanges')) {
+      const mergeRequest = find(variables.iid);
+
+      // Like GitLab, only let a reviewer of someone else’s merge request request changes
+      const errors =
+        !mergeRequest ||
+        mergeRequest.author.login === this.user.login ||
+        !mergeRequest.requestedReviewers?.includes(this.user.login)
+          ? ['Reviewer not found']
+          : [];
+
+      if (!errors.length && mergeRequest) {
+        mergeRequest.requestedChanges = [...(mergeRequest.requestedChanges ?? []), this.user.login];
+      }
+
+      return { data: { mergeRequestRequestChanges: { errors } } };
+    }
+
+    if (query.includes('allowsMultipleReviewers')) {
+      const mergeRequest = find(variables.iid);
+
+      return {
+        data: {
+          project: {
+            mergeRequest: mergeRequest
+              ? {
+                  allowsMultipleReviewers: true,
+                  reviewers: {
+                    nodes: (mergeRequest.requestedReviewers ?? []).map((login) => ({
+                      id: `gid://gitlab/User/${this.findUser(login).id}`,
+                    })),
+                  },
+                }
+              : null,
+          },
+        },
+      };
+    }
+
+    if (!query.includes('mergeRequestInteraction')) {
+      return undefined;
+    }
+
+    if (query.includes('mergeRequests(iids:')) {
+      return {
+        data: {
+          project: {
+            visibility: 'private',
+            mergeRequests: {
+              nodes: /** @type {string[]} */ (variables.iids).flatMap((iid) => {
+                const mergeRequest = find(iid);
+
+                return mergeRequest
+                  ? [
+                      {
+                        ...this.toReviewNode(mergeRequest),
+                        notes: {
+                          nodes: this.toDiscussions(mergeRequest).flatMap(
+                            ({ notes }) => notes.nodes,
+                          ),
+                        },
+                      },
+                    ]
+                  : [];
+              }),
+            },
+          },
+        },
+      };
+    }
+
+    const mergeRequest = find(variables.iid);
+
+    return {
+      data: {
+        project: {
+          visibility: 'private',
+          mergeRequest: mergeRequest
+            ? {
+                ...this.toReviewNode(mergeRequest),
+                discussions: {
+                  pageInfo: { hasPreviousPage: false, startCursor: '' },
+                  nodes: this.toDiscussions(mergeRequest),
+                },
+              }
+            : null,
+        },
+      },
+    };
+  }
+
+  /**
+   * Make a GraphQL user node.
+   * @param {string} login User name.
+   * @returns {Record<string, any>} Node.
+   */
+  toUserNode(login) {
+    const { id, name } = this.findUser(login);
+
+    return { id: `gid://gitlab/User/${id}`, username: login, name, avatarUrl: null };
+  }
+
+  /**
+   * Make the fields of a GraphQL `MergeRequest` about its reviewers.
+   * @param {MockMergeRequest} mergeRequest Merge request.
+   * @returns {Record<string, any>} Fields.
+   */
+  toReviewNode(mergeRequest) {
+    const { iid, author, approvals = [] } = mergeRequest;
+    const { requestedReviewers = [], requestedChanges = [] } = mergeRequest;
+
+    return {
+      iid: String(iid),
+      author: { username: author.login },
+      approvedBy: { nodes: approvals.map(({ login }) => this.toUserNode(login)) },
+      reviewers: {
+        nodes: [...new Set([...requestedReviewers, ...requestedChanges])].map((login) => ({
+          ...this.toUserNode(login),
+          mergeRequestInteraction: {
+            reviewState: requestedChanges.includes(login) ? 'REQUESTED_CHANGES' : 'UNREVIEWED',
+          },
+        })),
+      },
+    };
+  }
+
+  /**
+   * Make the discussions of a merge request: one for each general comment, and one for each
+   * thread on a line.
+   * @param {MockMergeRequest} mergeRequest Merge request.
+   * @returns {Record<string, any>[]} Discussions.
+   */
+  toDiscussions({ iid, comments = [], threads = [] }) {
+    /**
+     * Make a note.
+     * @param {import('./git.js').MockComment} comment Comment.
+     * @param {Record<string, any>} [position] Position on a line.
+     * @returns {Record<string, any>} Note.
+     */
+    const toNote = ({ id, login, body, date }, position) => ({
+      id: `gid://gitlab/Note/${id}`,
+      body,
+      url: `https://gitlab.com/${this.owner}/${this.repo}/-/merge_requests/${iid}#note_${id}`,
+      createdAt: date.toISOString(),
+      system: false,
+      internal: false,
+      maxAccessLevelOfAuthor: this.isWriter(login) ? 'Developer' : 'Guest',
+      author: this.toUserNode(login),
+      position: position ?? null,
+    });
+
+    return [
+      ...comments.map((comment) => ({
+        id: `gid://gitlab/Discussion/d${comment.id}`,
+        resolvable: false,
+        resolved: false,
+        userPermissions: { resolveNote: false },
+        notes: { nodes: [toNote(comment)] },
+      })),
+      ...threads.map(({ id, path, line, resolved, comments: notes }) => ({
+        id: `gid://gitlab/Discussion/d${id}`,
+        resolvable: true,
+        resolved,
+        userPermissions: { resolveNote: this.canWrite },
+        notes: {
+          nodes: notes.map((comment) =>
+            toNote(comment, { filePath: path, newPath: path, newLine: line }),
+          ),
+        },
+      })),
+    ];
+  }
+
+  /**
+   * Answer a request about the notes and discussions of a merge request.
+   * @param {string} method HTTP method.
+   * @param {MockMergeRequest} mergeRequest Merge request.
+   * @param {string[]} segments URL path segments after the merge request’s `iid`.
+   * @param {Record<string, any> | null} body Request body.
+   * @returns {MockResponse | undefined} Response, or `undefined` if the request isn’t mocked.
+   */
+  handleNoteRequest(method, mergeRequest, segments, body) {
+    const [resource, discussionId, child] = segments;
+
+    if (method === 'POST' && resource === 'notes' && !discussionId) {
+      const { id } = this.addComment(mergeRequest, { login: this.user.login, body: body?.body });
+
+      return { status: 201, json: { id } };
+    }
+
+    if (resource !== 'discussions') {
+      return undefined;
+    }
+
+    let thread = mergeRequest.threads?.find(({ id }) => `d${id}` === discussionId);
+
+    if (method === 'POST' && child === 'notes') {
+      const comment = mergeRequest.comments?.find(({ id }) => `d${id}` === discussionId);
+
+      // Like GitLab, a comment that is replied to becomes a thread, in the same discussion
+      if (comment) {
+        this.addThreadReply(
+          (thread = {
+            id: comment.id,
+            reviewId: 0,
+            path: '',
+            line: 1,
+            resolved: false,
+            comments: [comment],
+          }),
+          { login: this.user.login, body: body?.body },
+        );
+        mergeRequest.comments = mergeRequest.comments?.filter((other) => other !== comment);
+        mergeRequest.threads = [...(mergeRequest.threads ?? []), thread];
+
+        return { status: 201, json: {} };
+      }
+
+      if (!thread) {
+        return { status: 404, json: { message: '404 Not found' } };
+      }
+
+      this.addThreadReply(thread, { login: this.user.login, body: body?.body });
+
+      return { status: 201, json: {} };
+    }
+
+    if (method === 'PUT' && !child) {
+      if (!thread) {
+        return { status: 404, json: { message: '404 Not found' } };
+      }
+
+      thread.resolved = !!body?.resolved;
+
+      return { json: {} };
     }
 
     return undefined;

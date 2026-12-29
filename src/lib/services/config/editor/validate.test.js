@@ -1,20 +1,31 @@
-import { describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { validateConfig } from './validate';
 
-const { mockValidateConfigSchema, mockParseCmsConfig } = vi.hoisted(() => ({
+const { mockValidateConfigSchema, mockParseCmsConfig, mockGetConfigSchemas } = vi.hoisted(() => ({
+  mockGetConfigSchemas: vi.fn(),
   mockValidateConfigSchema: vi.fn(),
   mockParseCmsConfig: vi.fn(),
 }));
 
 vi.mock('$lib/services/config/schema', () => ({
-  getConfigSchemas: vi.fn(() => 'schemas'),
+  getConfigSchemas: mockGetConfigSchemas,
   validateConfigSchema: mockValidateConfigSchema,
+}));
+vi.mock('@sveltia/i18n', async (importOriginal) => ({
+  ...(await importOriginal()),
+  _: vi.fn((key) => key),
 }));
 vi.mock('$lib/services/config/parser', () => ({ parseCmsConfig: mockParseCmsConfig }));
 
 describe('validateConfig()', () => {
-  test('collects the messages of the schema and the parser without changing the config', () => {
+  beforeEach(() => {
+    mockGetConfigSchemas.mockReturnValue('schemas');
+    mockParseCmsConfig.mockReset();
+    mockValidateConfigSchema.mockReset();
+  });
+
+  test('collects the messages of the schema and the parser without changing the config', async () => {
     const config = { slug: { encoding: 'unicode' }, collections: [{ summary: '{{ title }}' }] };
 
     mockValidateConfigSchema.mockImplementation(({ collectors }) => {
@@ -27,7 +38,7 @@ describe('validateConfig()', () => {
       collectors.errors.add('Invalid option');
     });
 
-    expect(validateConfig(config)).toEqual({
+    expect(await validateConfig(config)).toEqual({
       errors: ['Invalid option'],
       warnings: ['Unknown option'],
     });
@@ -37,12 +48,28 @@ describe('validateConfig()', () => {
     expect(config.collections[0].summary).toBe('{{ title }}');
   });
 
-  test('reports an unexpected failure as an error', () => {
+  test('reports an unexpected failure as an error', async () => {
     mockValidateConfigSchema.mockImplementation(() => {});
     mockParseCmsConfig.mockImplementation(() => {
       throw new Error('Boom');
     });
 
-    expect(validateConfig({})).toEqual({ errors: ['Boom'], warnings: [] });
+    expect(await validateConfig({})).toEqual({ errors: ['Boom'], warnings: [] });
+  });
+
+  test('counts a configuration the schema couldn’t check as invalid', async () => {
+    mockValidateConfigSchema.mockReturnValue('failed');
+
+    expect(await validateConfig({})).toEqual({
+      errors: ['config.error.unexpected'],
+      warnings: [],
+    });
+  });
+
+  test('doesn’t fail without a schema to check against', async () => {
+    mockGetConfigSchemas.mockReturnValue(undefined);
+    mockValidateConfigSchema.mockReturnValue('failed');
+
+    expect(await validateConfig({})).toEqual({ errors: [], warnings: [] });
   });
 });

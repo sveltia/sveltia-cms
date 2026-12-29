@@ -17,8 +17,8 @@ import {
   buildEntryUpdateChanges,
   createSyntheticDraft,
 } from '$lib/services/contents/entry/changes';
+import { recordSitePaths } from '$lib/services/contents/entry/path-records';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
-import { refreshPermalinks } from '$lib/services/contents/entry/permalink';
 import { isEntryReadonly } from '$lib/services/contents/entry/readonly';
 import { removeHiddenValues } from '$lib/services/contents/fields/condition';
 import { hasAnyCondition } from '$lib/services/contents/fields/condition-shape';
@@ -403,16 +403,18 @@ export const buildBulkEditChanges = async ({ collection, entries, edits }) => {
 
   const savingEntries = entries
     .filter((entry) => !!edits[entry.id] && currentEntries.has(entry.id))
-    .map((entry) =>
-      refreshPermalinks({
+    .map((entry) => {
+      const originalEntry = /** @type {Entry} */ (currentEntries.get(entry.id));
+
+      const editedEntry = applyBulkEdits({
         collection,
-        entry: applyBulkEdits({
-          collection,
-          entry: /** @type {Entry} */ (currentEntries.get(entry.id)),
-          entryEdits: edits[entry.id],
-        }),
-      }),
-    );
+        entry: originalEntry,
+        entryEdits: edits[entry.id],
+      });
+
+      // A field referenced by the `preview_path` option may have changed
+      return recordSitePaths({ collection, originalEntry, entry: editedEntry });
+    });
 
   const draft = createSyntheticDraft({ collection });
   const cacheDB = resolveCacheDB();

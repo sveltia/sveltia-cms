@@ -1,8 +1,13 @@
 import { createLinkedCredit } from '$lib/services/integrations/media-libraries/stock/credit';
 import {
+  combineStockFetchers,
   createStockFetchers,
   getSupportedLocale,
 } from '$lib/services/integrations/media-libraries/stock/utils';
+import {
+  createStockVideo,
+  getRendition,
+} from '$lib/services/integrations/media-libraries/stock/video';
 import { getBaseName } from '$lib/services/utils/file';
 
 /**
@@ -20,6 +25,26 @@ import { getBaseName } from '$lib/services/utils/file';
  * @property {string} pageURL Page URL.
  * @property {string} tags Tags.
  * @property {string} user User name.
+ */
+
+/**
+ * @typedef {object} VideoFile
+ * @property {string} [url] File URL, empty if the size isn’t offered.
+ * @property {number} [width] Width.
+ * @property {number} [height] Height.
+ * @property {number} [size] File size in bytes.
+ * @property {string} [thumbnail] Poster image URL.
+ */
+
+/**
+ * @typedef {object} VideoFetchResult
+ * @property {number} [id] Asset ID.
+ * @property {string} [pageURL] Page URL.
+ * @property {string} [tags] Tags.
+ * @property {number} [duration] Duration in seconds.
+ * @property {string} [user] User name.
+ * @property {{ large?: VideoFile, medium?: VideoFile, small?: VideoFile, tiny?: VideoFile }}
+ * [videos] Files.
  */
 
 /**
@@ -68,17 +93,46 @@ export const parseResults = (results) =>
   );
 
 /**
+ * Parse video API results into ExternalAsset format. A video without a usable file is left out.
+ * @param {VideoFetchResult[]} results API results.
+ * @returns {ExternalAsset[]} Assets.
+ */
+export const parseVideoResults = (results) =>
+  results.flatMap(({ id, pageURL, tags, duration, user, videos = {} }) => {
+    const { large, medium, small, tiny } = videos;
+
+    // The large file may come with an empty URL and a size of 0
+    const renditions = [large, medium, small, tiny].flatMap((file) =>
+      file ? getRendition(file) : [],
+    );
+
+    const name = user?.trim() || 'an unknown author';
+
+    return createStockVideo({
+      id,
+      description: tags,
+      // The smallest image that’s still sharp enough for the grid
+      posterURL: [tiny, small, medium, large].find((file) => file?.thumbnail)?.thumbnail,
+      pageURL,
+      duration,
+      renditions,
+      fileName: `pixabay-${id}`,
+      /**
+       * Create the credit.
+       * @param {string} url Page URL.
+       * @returns {string} Credit HTML.
+       */
+      credit: (url) => createLinkedCredit({ name, serviceLabel: 'Pixabay', url, medium: 'Video' }),
+    });
+  });
+
+/**
  * Get the best matching locale supported by Pixabay API.
  * @returns {string} Locale code.
  */
 export const getLocale = () => getSupportedLocale(SUPPORTED_LOCALES, 'en');
 
-/**
- * Fetch curated pictures, or search images.
- * @see https://pixabay.com/api/docs/
- * @todo Support video files.
- */
-export const { list, search } = createStockFetchers({
+const photos = createStockFetchers({
   listURL: `${ENDPOINT}/`,
   searchURL: `${ENDPOINT}/`,
   /**
@@ -108,6 +162,48 @@ export const { list, search } = createStockFetchers({
   parseResults,
 });
 
+/** @type {Record<string, any>} */
+const VIDEO_PARAMS = {
+  safesearch: true,
+  per_page: 150,
+};
+
+const videos = createStockFetchers({
+  listURL: `${ENDPOINT}/videos/`,
+  searchURL: `${ENDPOINT}/videos/`,
+  /**
+   * Get the query parameters to list editors’ choice videos.
+   * @param {string} apiKey API key.
+   * @returns {Record<string, any>} Parameters.
+   */
+  getListParams: (apiKey) => ({
+    ...VIDEO_PARAMS,
+    key: apiKey,
+    lang: getLocale(),
+    editors_choice: String(true),
+  }),
+  /**
+   * Get the query parameters to search videos.
+   * @param {string} query Search query.
+   * @param {string} apiKey API key.
+   * @returns {Record<string, any>} Parameters.
+   */
+  getSearchParams: (query, apiKey) => ({
+    ...VIDEO_PARAMS,
+    key: apiKey,
+    lang: getLocale(),
+    q: query,
+  }),
+  resultsKey: 'hits',
+  parseResults: parseVideoResults,
+});
+
+/**
+ * Fetch editors’ choice photos or videos, or search them.
+ * @see https://pixabay.com/api/docs/
+ */
+export const { list, search } = combineStockFetchers({ photos, videos });
+
 /**
  * @type {MediaLibraryService}
  */
@@ -119,6 +215,7 @@ export default {
   license: { name: 'Pixabay Content License', url: 'https://pixabay.com/service/license-summary/' },
   showServiceLink: true,
   hotlinking: false,
+  kinds: ['image', 'video'],
   authType: 'api_key',
   developerURL: 'https://pixabay.com/service/about/api/',
   apiKeyURL: 'https://pixabay.com/api/docs/#api_key',

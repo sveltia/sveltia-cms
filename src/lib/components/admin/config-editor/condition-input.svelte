@@ -142,6 +142,7 @@
               labelId={fieldLabelId}
               value={rule.field}
               values={[...names.keys()]}
+              strings
               text
               emptyLabel={_('config_editor.choose_field')}
               onChange={(value) => {

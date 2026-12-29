@@ -157,4 +157,26 @@ describe('FilePreviewItem', () => {
     });
     expect(container.querySelector('img')?.getAttribute('src')).toBe(fastURL);
   });
+
+  test('shows a video field URL without an extension as a video', async () => {
+    const url = 'https://example.com/video/123';
+    const container = await renderItem(url, { widget: 'video' });
+
+    await expect.poll(() => container.querySelector('video')?.getAttribute('src')).toBe(url);
+  });
+});
+
+describe('FilePreviewItem with a YouTube video', () => {
+  test.each([
+    'https://youtu.be/dQw4w9WgXcQ',
+    'dQw4w9WgXcQ',
+    '<iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe>',
+  ])('embeds our own player for %s', async (value) => {
+    const container = await renderItem(value, { name: 'video', widget: 'video' });
+
+    await expect
+      .poll(() => container.querySelector('iframe')?.getAttribute('src'))
+      .toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+    expect(container.querySelector('video')).toBeNull();
+  });
 });

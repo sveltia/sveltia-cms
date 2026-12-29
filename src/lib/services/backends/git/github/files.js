@@ -376,6 +376,40 @@ export const fetchFiles = async ({ lastCommit } = {}) => {
 };
 
 /**
+ * Request the content of an asset. A file the CMS doesn’t manage has no known blob ID, so it’s
+ * requested by its path, on the workflow branch of the asset or else the branch being worked on.
+ * @param {object} args Arguments.
+ * @param {string} args.owner Repository owner.
+ * @param {string} args.repo Repository name.
+ * @param {string} args.sha Blob ID, if known.
+ * @param {string} args.path File path.
+ * @param {string} [args.branch] Workflow branch.
+ * @returns {Promise<Response>} Response.
+ */
+const requestAssetBlob = async ({ owner, repo, sha, path, branch }) => {
+  if (sha) {
+    return /** @type {Promise<Response>} */ (
+      requestBlob({ owner, repo, sha, responseType: 'raw' })
+    );
+  }
+
+  const ref = branch ?? String(resolveWorkingRepository(repository).branch);
+
+  const response = /** @type {Response} */ (
+    await fetchAPI(
+      `${getRepositoryPath({ owner, repo })}/contents/${encodePathSegments(path)}` +
+        `?ref=${encodeURIComponent(ref)}`,
+      { headers: { Accept: 'application/vnd.github.raw' }, responseType: 'raw' },
+    )
+  );
+
+  // A directory is listed as JSON even when the raw content is asked for, so there’s no such file
+  return response.headers?.get('Content-Type')?.startsWith('application/json')
+    ? new Response(null, { status: 404 })
+    : response;
+};
+
+/**
  * Fetch an asset as a Blob via the API.
  * @param {Asset} asset Asset to retrieve the file content.
  * @returns {Promise<Blob>} Blob data.
@@ -387,11 +421,9 @@ export const fetchBlob = async (asset) => {
     ? getContentRepository()
     : resolveWorkingRepository(repository);
 
-  const { sha } = asset;
-
-  const response = /** @type {Response} */ (
-    await requestBlob({ owner, repo, sha, responseType: 'raw' })
-  );
+  const { sha, path } = asset;
+  const branch = asset.workflow?.branch;
+  const response = await requestAssetBlob({ owner, repo, sha, path, branch });
 
   // A `raw` response skips the shared error handling, so an error body would otherwise be returned
   // as the file content, and moving or renaming the asset would commit it in place of the file
@@ -492,3 +524,12 @@ export const fetchFilesAtCommit = async (sha, paths, workflowRef) => {
     return blob.text ?? undefined;
   });
 };
+
+/**
+ * List the paths of all the files in the repository.
+ * @param {string} [commit] Commit to list the files at. Default: the branch.
+ * @returns {Promise<string[]>} Paths from the repository root, of the files in the `root_dir` if
+ * one is configured.
+ */
+export const fetchFilePaths = async (commit) =>
+  (await fetchFileList(commit)).map(({ path }) => path);

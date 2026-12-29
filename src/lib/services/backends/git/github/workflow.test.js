@@ -100,6 +100,14 @@ describe('GitHub Editorial Workflow service', () => {
       createBranch: expect.any(Function),
       openRequest: expect.any(Function),
       deleteBranch: expect.any(Function),
+      fetchReviewStates: expect.any(Function),
+      fetchReviewActivity: expect.any(Function),
+      submitReview: expect.any(Function),
+      addReviewComment: expect.any(Function),
+      replyToThread: expect.any(Function),
+      resolveThread: expect.any(Function),
+      fetchReviewerCandidates: expect.any(Function),
+      setReviewerRequest: expect.any(Function),
     });
   });
 
@@ -1003,6 +1011,15 @@ describe('GitHub Editorial Workflow service', () => {
   });
 
   describe('approve', () => {
+    test('sends the text of the review, if any', async () => {
+      await approve(/** @type {any} */ ({ number: 1, headSHA: 'abc' }), 'Looks good');
+
+      expect(fetchAPI).toHaveBeenCalledWith('/repos/owner/repo/pulls/1/reviews', {
+        method: 'POST',
+        body: { event: 'APPROVE', commit_id: 'abc', body: 'Looks good' },
+      });
+    });
+
     test('approves the pull request pinned to its head commit', async () => {
       await approve(/** @type {any} */ ({ number: 1, headSHA: 'abc' }));
 

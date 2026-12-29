@@ -18,6 +18,7 @@ import { createDerivedState, createRawState } from '$lib/services/utils/state.sv
  * Entry,
  * EntryFolderInfo,
  * InternalCollection,
+ * InternalEntryCollection,
  * } from '$lib/types/private';
  * @import { FieldKeyPath } from '$lib/types/public';
  */
@@ -290,7 +291,14 @@ const getForeignEntriesInFolder = (collection, ownEntries) => {
   const ownEntrySet = new Set(ownEntries);
 
   return allEntries.current.flatMap((entry) => {
-    if (ownEntrySet.has(entry)) {
+    // A companion file of this collection goes with one of its entries, not against one
+    if (
+      ownEntrySet.has(entry) ||
+      getAssociatedCollections(entry).some(
+        (c) =>
+          /** @type {InternalEntryCollection} */ (c)._companion?.collectionName === collection.name,
+      )
+    ) {
       return [];
     }
 

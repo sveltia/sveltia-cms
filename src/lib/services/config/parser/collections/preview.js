@@ -5,7 +5,7 @@ import { findDateTimeField } from '$lib/services/contents/entry/date-time';
 
 /**
  * @import { ConfigParserCollectors, ConfigParserContext } from '$lib/types/private';
- * @import { Field } from '$lib/types/public';
+ * @import { EditorOptions, Field } from '$lib/types/public';
  */
 
 /**
@@ -103,4 +103,27 @@ export const checkPreviewPath = ({
 export const checkPathOptions = ({ previewPath, linkPath, ...args }) => {
   checkPreviewPath({ ...args, pathTemplate: previewPath });
   checkPreviewPath({ ...args, pathTemplate: linkPath, option: 'link_path' });
+};
+
+/**
+ * Warn if the `editor.live_preview` option is turned on where the `preview_path` option, which
+ * tells the page to show, isn’t set, as the built-in preview is then used without explanation. Only
+ * the level that sets the option is checked: an inherited value silently uses the built-in preview,
+ * as not everything has a page, e.g. a data file.
+ * @param {object} args Arguments.
+ * @param {EditorOptions} [args.editor] The `editor` option at the level being checked.
+ * @param {string} [args.previewPath] The `preview_path` option value, or one of those the level
+ * covers.
+ * @param {ConfigParserContext} args.context Context.
+ * @param {ConfigParserCollectors} args.collectors Collectors.
+ */
+export const checkLivePreview = ({ editor, previewPath, context, collectors }) => {
+  if (editor?.live_preview === true && !previewPath) {
+    addMessage({
+      type: 'warning',
+      strKey: 'live_preview_without_preview_path',
+      context,
+      collectors,
+    });
+  }
 };

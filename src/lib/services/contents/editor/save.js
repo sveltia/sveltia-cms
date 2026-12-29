@@ -1,12 +1,15 @@
 import { clearSaveProgress, startPreparing } from '$lib/services/backends/commit-progress';
 import { isCommitCancelled } from '$lib/services/backends/commit-prompt';
 import { hasSingletonList } from '$lib/services/contents/collection';
+import { isAdminSingleton } from '$lib/services/contents/collection/admin-singletons';
 import { isSingletonCollection } from '$lib/services/contents/collection/predicates';
 import { duplicateDraft } from '$lib/services/contents/draft/create/duplicate';
+import { getFilesToValidate } from '$lib/services/contents/draft/entry-modified';
+import { getFileDrafts } from '$lib/services/contents/draft/file-drafts';
 import { saveEntry } from '$lib/services/contents/draft/save';
 import { validateDraft } from '$lib/services/contents/draft/validate';
 import {
-  countInvalidFields,
+  countEntryInvalidFields,
   getEntryErrorMessages,
 } from '$lib/services/contents/draft/validate/reveal';
 import { getChatKey, moveChat } from '$lib/services/contents/editor/assistant/storage';
@@ -95,7 +98,12 @@ export const saveEntryDraftFlow = async ({
       return { type: 'skipped' };
     }
 
-    startPreparing(Object.keys(draft.files ?? {}).length);
+    startPreparing(
+      getFileDrafts(draft).reduce(
+        (total, { draft: fileDraft }) => total + Object.keys(fileDraft.files ?? {}).length,
+        0,
+      ),
+    );
 
     let savedEntry = await saveEntry({ draft, skipCI, overwrite, publish });
 
@@ -154,9 +162,13 @@ export const saveEntryDraftFlow = async ({
      */
     const isReadyForReview = async () => {
       try {
-        const { valid } = await validateDraft({ draft });
+        const results = await Promise.all(
+          getFilesToValidate(draft).map((file) => validateDraft({ draft: file.draft })),
+        );
 
-        return valid && isDraftOpen() && !!getUnmovedEntry(savedDraft);
+        return (
+          results.every(({ valid }) => valid) && isDraftOpen() && !!getUnmovedEntry(savedDraft)
+        );
       } catch (ex) {
         // The entry is saved all the same
         // eslint-disable-next-line no-console
@@ -196,8 +208,14 @@ export const saveEntryDraftFlow = async ({
     // A singleton has no entry list of its own unless singletons are all there is, so its editor
     // stays open: closing it would only go back to wherever it was opened from, or without such a
     // page, to the first collection, which has nothing to do with it. A small screen shows the
-    // collection list instead, which lists the singletons too
-    const hasList = !isSingletonCollection(collection) || env.isSmallScreen || hasSingletonList();
+    // collection list instead, which lists the singletons too. One with the `admin` option is
+    // listed on the Administration page
+    const hasList =
+      !isSingletonCollection(collection) ||
+      env.isSmallScreen ||
+      hasSingletonList() ||
+      isAdminSingleton(collection.name, collectionFile);
+
     // The entry itself is saved, so a failed status change leaves the editor open rather than
     // navigating away from something the user may want to retry from the status menu. When the
     // editor stays open, the draft is reset: the next save compares the draft’s original entry with
@@ -217,7 +235,7 @@ export const saveEntryDraftFlow = async ({
     if (failure.type === 'validation') {
       return {
         type: 'invalid',
-        errorCount: countInvalidFields(draft.validities),
+        errorCount: countEntryInvalidFields(draft),
         entryErrorMessages: getEntryErrorMessages(draft.validities),
       };
     }

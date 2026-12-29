@@ -7,7 +7,9 @@ import {
   getScheduleKey,
   scheduleEntry,
 } from '$lib/services/additions/schedules.svelte';
+import { resetReviews } from '$lib/services/workflow/reviews/state';
 import { createMockDraft, renderWithDraft } from '$lib/test/draft';
+import { createReview, setReviews } from '$lib/test/reviews';
 import { createEntry, storeSchedule } from '$lib/test/schedules';
 import { waitForToastsToHide } from '$lib/test/toast';
 
@@ -64,6 +66,14 @@ afterEach(async () => {
 });
 
 describe('ScheduleDialog', () => {
+  test('warns about a reviewer asking for changes', async () => {
+    setReviews(7, [createReview('Jane', 'changes_requested')]);
+    await renderDialog();
+
+    await expect.element(page.getByText(/requested changes/)).toBeVisible();
+    resetReviews();
+  });
+
   test('schedules a pending deletion, with no date to set', async () => {
     await renderDialog({ entry: createEntry({}, 'pending_deletion'), save: vi.fn() }, [DATE_FIELD]);
 

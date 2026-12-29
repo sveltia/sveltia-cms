@@ -1,10 +1,10 @@
 import { backend } from '$lib/services/backends';
-import { compareEntries } from '$lib/services/contents/draft/save/conflict';
+import { compareCompanionFiles, compareEntries } from '$lib/services/contents/draft/save/conflict';
 import { getUnpublishedEntryByDraft } from '$lib/services/workflow';
 import { reloadUnpublishedEntries } from '$lib/services/workflow/operations';
 
 /**
- * @import { EntryDraft, UnpublishedEntry } from '$lib/types/private';
+ * @import { Entry, EntryDraft, UnpublishedEntry } from '$lib/types/private';
  * @import { EntryConflict } from '$lib/services/contents/draft/save/conflict';
  */
 
@@ -68,8 +68,12 @@ export const detectWorkflowConflict = async (draft) => {
     return undefined;
   }
 
-  return compareEntries(
-    originalEntry,
-    getUnpublishedEntryByDraft({ collectionName, fileName, originalEntry }),
+  const current = getUnpublishedEntryByDraft({ collectionName, fileName, originalEntry });
+
+  return (
+    compareEntries(originalEntry, current) ??
+    // The companion files the pull request holds can have been changed as well. A missing entry
+    // has been reported by then
+    compareCompanionFiles(draft, /** @type {Entry} */ (current))
   );
 };

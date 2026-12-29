@@ -7,6 +7,7 @@ import { BACKEND_LABEL, BACKEND_NAME } from '$lib/services/backends/git/gitlab/c
 import {
   fetchBlob,
   fetchDirSHA,
+  fetchFilePaths,
   fetchFiles,
   fetchFilesAtCommit,
   fetchFileText,
@@ -34,6 +35,7 @@ vi.mock('$lib/services/backends/git/gitlab/commits', () => ({
 }));
 vi.mock('$lib/services/backends/git/gitlab/files', () => ({
   fetchBlob: vi.fn(),
+  fetchFilePaths: vi.fn(),
   fetchFileText: vi.fn(),
   fetchDirSHA: vi.fn(),
   fetchFiles: vi.fn(),
@@ -390,6 +392,7 @@ describe('GitLab backend service', () => {
         init,
         signIn,
         signOut,
+        fetchFilePaths,
         fetchFiles,
         fetchLastCommit,
         fetchBlob,

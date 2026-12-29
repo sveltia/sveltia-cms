@@ -71,6 +71,7 @@
     {labelId}
     {value}
     values={input.choices}
+    strings
     text
     emptyLabel={_('config_editor.choose_value')}
     onChange={(newValue) => {

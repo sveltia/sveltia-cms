@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { fetchExternalAssetBlob } from '$lib/services/assets/external/data';
 import { getAssetBlob, getAssetBlobURL } from '$lib/services/assets/info';
 import { getMediaFieldSource } from '$lib/services/assets/media-field';
+import { getMediaFieldKind } from '$lib/services/contents/fields';
 
 import { getFileSource } from './source';
 import { getViewableFile } from './viewer';
@@ -28,7 +29,7 @@ const getSource = (value, args = {}) =>
  * @returns {any} File.
  */
 const get = (value, args = {}) =>
-  getViewableFile(getSource(value, args), args.fieldConfig?.widget === 'image');
+  getViewableFile(getSource(value, args), getMediaFieldKind(args.fieldConfig?.widget));
 
 describe('getViewableFile', () => {
   beforeEach(() => {
@@ -128,6 +129,12 @@ describe('getViewableFile', () => {
     expect(get(url, { fieldConfig: { widget: 'file' } })).toBeUndefined();
   });
 
+  test('takes a URL without an extension as a video for a Video field', () => {
+    const url = 'https://example.com/video/123';
+
+    expect(get(url, { fieldConfig: { widget: 'video' } })).toMatchObject({ kind: 'video' });
+  });
+
   test('goes by the extension on an image host', () => {
     expect(get('https://images.example.com/report.pdf')).toMatchObject({
       kind: 'document',
@@ -138,5 +145,13 @@ describe('getViewableFile', () => {
 
   test('describes a data URL without a name', () => {
     expect(get('data:image/png;base64,AAAA')).toMatchObject({ name: '', kind: 'image' });
+  });
+});
+
+describe('getViewableFile() with a YouTube video', () => {
+  test('has nothing to view', () => {
+    const source = { url: 'https://youtu.be/dQw4w9WgXcQ', youtube: { id: 'dQw4w9WgXcQ' } };
+
+    expect(getViewableFile(source, 'video')).toBeUndefined();
   });
 });

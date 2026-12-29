@@ -3,6 +3,7 @@ import { getOtherEntries } from '$lib/services/contents/draft/validate/slugs';
 import { isFieldMultiple } from '$lib/services/contents/entry/fields';
 import { isPerEntryField } from '$lib/services/contents/entry/per-entry';
 import { MEDIA_FIELD_TYPES } from '$lib/services/contents/fields';
+import { parseYouTubeVideo } from '$lib/services/utils/media/video/youtube';
 
 /**
  * @import { EntryDraft, InternalLocaleCode } from '$lib/types/private';
@@ -25,14 +26,15 @@ const UNIQUE_FIELD_TYPES = [
   'select',
   'string',
   'text',
+  'video',
 ];
 
 /**
  * Normalize a field value so that values meaning the same thing compare equal: a number is compared
  * by its numeric value, so `1`, `'1'` and `'01'` are the same in a Number field, a color regardless
  * of case, so `#FF0000` and `#ff0000` are the same, and any other value as a string with its
- * surrounding whitespace trimmed. A file just uploaded to a File or Image field, stored as a blob
- * URL until the entry is saved, is a new file, so it can’t be the same as another entry’s.
+ * surrounding whitespace trimmed. A file just uploaded to a File, Image or Video field, stored as
+ * a blob URL until the entry is saved, is a new file, so it can’t be the same as another entry’s.
  * @param {any} value Value.
  * @param {string} fieldType Field type.
  * @returns {string | number | undefined} Normalized value, or `undefined` if the value is empty or
@@ -61,6 +63,13 @@ export const normalizeUniqueValue = (value, fieldType) => {
 
   if (MEDIA_FIELD_TYPES.includes(fieldType) && trimmed.startsWith('blob:')) {
     return undefined;
+  }
+
+  // The same YouTube video can be stored as a link, an embed code or an ID
+  const youtube = fieldType === 'video' ? parseYouTubeVideo(trimmed, { allowId: true }) : undefined;
+
+  if (youtube) {
+    return `youtube:${youtube.id}`;
   }
 
   return trimmed;

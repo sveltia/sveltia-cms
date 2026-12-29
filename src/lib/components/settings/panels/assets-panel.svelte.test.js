@@ -80,3 +80,30 @@ describe('AssetsPanel', () => {
     expect(onChange).toHaveBeenCalledWith({ message: 'API key saved.', status: 'success' });
   });
 });
+
+describe('AssetsPanel YouTube API key', () => {
+  test('is offered only if a Video field can use YouTube', async () => {
+    await initTestConfig({
+      collections: [
+        {
+          name: 'posts',
+          folder: 'content/posts',
+          fields: [{ name: 'video', widget: 'video' }],
+        },
+      ],
+    });
+    await render(AssetsPanel, {});
+    await expect
+      .element(page.getByRole('heading', { name: 'YouTube API Key' }))
+      .toBeInTheDocument();
+    await expect
+      .element(page.getByRole('textbox', { name: '\u2068YouTube\u2069 API Key' }))
+      .toBeInTheDocument();
+  });
+
+  test('is left out otherwise', async () => {
+    await initTestConfig();
+    await render(AssetsPanel, {});
+    expect(page.getByRole('heading', { name: 'YouTube API Key' }).elements()).toHaveLength(0);
+  });
+});

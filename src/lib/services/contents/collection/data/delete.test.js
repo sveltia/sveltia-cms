@@ -21,6 +21,9 @@ vi.mock('$lib/services/contents', () => ({
   allEntries: { current: [] },
 }));
 
+vi.mock('$lib/services/contents/collection/companions', () => ({
+  getExistingCompanionFileEntries: vi.fn(() => []),
+}));
 vi.mock('$lib/services/contents/collection', () => ({
   selectedCollection: { current: null },
 }));

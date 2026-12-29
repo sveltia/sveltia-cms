@@ -1,6 +1,7 @@
 import equal from 'fast-deep-equal';
 import { untrack } from 'svelte';
 
+import { customEntrySummaryRegistry } from '$lib/services/api/registries';
 import { initViewSettingsStorage } from '$lib/services/common/view';
 import { selectedCollection } from '$lib/services/contents/collection';
 import { hasConfiguredTableColumns } from '$lib/services/contents/collection/view/table';
@@ -33,20 +34,24 @@ export const currentView = createRawState({});
  * Get the view types offered for an entry collection, the first one being the default, which
  * applies until the user picks one. The table view is only offered if the collection has its
  * columns configured with the `table_columns` option, or its alias `summary_fields`, and the grid
- * view if its entries have thumbnails.
+ * view if its entries have thumbnails, or a custom entry summary, which can make up the whole tile,
+ * is registered for it with `CMS.registerEntrySummary()`. The registry is reactive.
  * @param {InternalEntryCollection | undefined} collection Entry collection.
  * @returns {ViewType[]} View types.
  */
 export const getEntryViewTypes = (collection) => [
   ...(collection && hasConfiguredTableColumns(collection) ? /** @type {const} */ (['table']) : []),
   'list',
-  ...(collection?._thumbnailFieldNames.length ? /** @type {const} */ (['grid']) : []),
+  ...(collection &&
+  (collection._thumbnailFieldNames.length || customEntrySummaryRegistry.has(collection.name))
+    ? /** @type {const} */ (['grid'])
+    : []),
 ];
 
 /**
  * Pick the view type to show among those offered: the one the user has picked, or the first one,
  * which is the default, if there is none or it isn’t offered anymore, e.g. the grid view of a
- * collection that no longer has thumbnails.
+ * collection that no longer has thumbnails or a custom entry summary.
  * @param {ViewType | undefined} type View type the user has picked, if any.
  * @param {ViewType[]} types View types offered, the first one being the default.
  * @returns {ViewType} View type.
@@ -57,8 +62,8 @@ export const pickOfferedViewType = (type, types) =>
 /**
  * Get the view type the entry list is shown in. The default applies until the user picks one, and
  * also to a saved view that isn’t offered anymore, e.g. the grid view of a collection that no
- * longer has thumbnails. The list view is used instead of the table view on a screen too small for
- * it, and always in reorder mode.
+ * longer has thumbnails or a custom entry summary. The list view is used instead of the table view
+ * on a screen too small for it, and always in reorder mode.
  * @param {object} args Arguments.
  * @param {ViewType} [args.type] View type the user has picked, if any.
  * @param {ViewType[]} args.types View types offered. See {@link getEntryViewTypes}.

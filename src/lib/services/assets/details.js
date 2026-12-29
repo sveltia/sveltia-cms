@@ -5,13 +5,15 @@ import { getEntriesByAssets } from '$lib/services/assets/references';
 import { findTemplatesByAssets } from '$lib/services/assets/template-usage';
 import { backend } from '$lib/services/backends';
 import { allEntries } from '$lib/services/contents';
+import { getExistingCompanionFileEntries } from '$lib/services/contents/collection/companions';
 import { getOrCreateAsync } from '$lib/services/utils/cache';
 import { getMediaMetadata } from '$lib/services/utils/media';
 import { encodePathSegments } from '$lib/services/utils/url';
 import { getPublishedVersion, unpublishedEntries } from '$lib/services/workflow';
+import { getWorkflowFileEntries } from '$lib/services/workflow/predicates';
 
 /**
- * @import { Asset, AssetDetails, Entry } from '$lib/types/private';
+ * @import { Asset, AssetDetails, Entry, UnpublishedEntry } from '$lib/types/private';
  * @import { TemplateUsage } from '$lib/services/assets/template-usage';
  */
 
@@ -125,15 +127,38 @@ export const getAssetDetails = async (asset) => {
 export const getAssetUsedEntries = async (asset, { includeDrafts = false } = {}) => {
   const drafts = includeDrafts ? unpublishedEntries.current : [];
 
-  const [entries] = await getEntriesByAssets([getAssetReferenceTarget(asset)], {
-    entries: drafts.length ? [...allEntries.current, ...drafts] : allEntries.current,
+  // The companion files a pull request holds stand for its entry
+  const fileDrafts = new Map(
+    drafts.flatMap((draft) => getWorkflowFileEntries(draft).map((file) => [file, draft])),
+  );
+
+  const [found] = await getEntriesByAssets([getAssetReferenceTarget(asset)], {
+    entries: drafts.length
+      ? [...allEntries.current, ...drafts, ...fileDrafts.keys()]
+      : allEntries.current,
   });
 
   if (!drafts.length) {
-    return entries;
+    return found;
   }
 
-  const replaced = new Set(entries.map(getPublishedVersion).filter(Boolean));
+  const entries = [...new Set(found.map((entry) => fileDrafts.get(entry) ?? entry))];
+
+  // The published version of a draft, along with its companion files, is the same entry
+  const replaced = new Set(
+    entries.flatMap((entry) => {
+      const published = getPublishedVersion(entry);
+      const { collectionName } = /** @type {Partial<UnpublishedEntry>} */ (entry).workflow ?? {};
+
+      if (!published) {
+        return [];
+      }
+
+      return collectionName
+        ? [published, ...getExistingCompanionFileEntries(collectionName, [published])]
+        : [published];
+    }),
+  );
 
   return entries.filter((entry) => !replaced.has(entry));
 };

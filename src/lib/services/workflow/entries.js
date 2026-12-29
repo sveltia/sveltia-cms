@@ -7,6 +7,7 @@ import { isInRootDir } from '$lib/services/backends/root-dir';
 import { isReadonly } from '$lib/services/config/readonly';
 import { allEntries, findEntryByPaths } from '$lib/services/contents';
 import { getCollection } from '$lib/services/contents/collection';
+import { isCompanionCollectionName } from '$lib/services/contents/collection/companion-names';
 import {
   getEntriesByCollection,
   matchesCollectionFilter,
@@ -18,6 +19,10 @@ import { prepareEntries } from '$lib/services/contents/file/process';
 import { getEntryFoldersByPath } from '$lib/services/contents/folders';
 import { usesMultiFileStructure } from '$lib/services/contents/i18n/config';
 import { parseBranchName } from '$lib/services/workflow/branch';
+import {
+  getCompanionFileVersions,
+  readCompanionFiles,
+} from '$lib/services/workflow/companion-files';
 import { getUpstreamBranchName } from '$lib/services/workflow/forks';
 
 /**
@@ -26,6 +31,7 @@ import { getUpstreamBranchName } from '$lib/services/workflow/forks';
  * BaseEntryListItem,
  * BaseFileListItemProps,
  * CompanionEntry,
+ * CompanionFileVersion,
  * Entry,
  * InternalEntryCollection,
  * EntryFolderInfo,
@@ -226,6 +232,8 @@ const parseCompanions = async (entryFiles, collectionName, deletedPaths) => {
 
     return (
       folder.collectionName !== collectionName &&
+      // The companion files of an entry are part of it rather than entries of their own
+      !isCompanionCollectionName(folder.collectionName) &&
       folder.fileName === undefined &&
       text !== undefined &&
       collection?._type === 'entry' &&
@@ -347,6 +355,42 @@ const findOwnEntries = ({ entries, slug, pullRequest, previousPaths: vacatedPath
 };
 
 /**
+ * Add the published entries whose companion files the pull request changes to those its main files
+ * stand for. Without a main file of its own entry, the files of the collection the pull request
+ * holds, if any, are rewrites made along with it, so only the new ones are kept.
+ * @param {object} args Arguments.
+ * @param {Entry[]} args.ownEntries Entries the main files stand for.
+ * @param {Entry[]} args.mainEntries Published entries whose companion files the pull request
+ * changes.
+ * @param {string} args.slug Entry slug the branch name carries.
+ * @param {string[]} args.previousPaths Paths of the collection’s entry files the pull request
+ * renames or deletes.
+ * @returns {Entry[]} Entries of the pull request.
+ */
+const addCompanionFileOwners = ({ ownEntries, mainEntries, slug, previousPaths }) => {
+  const vacated = new Set(previousPaths);
+
+  // An entry whose own file is removed or renamed is dealt with by that file
+  const owners = mainEntries.filter(
+    (entry) => !getEntryPaths(entry).some((path) => vacated.has(path)),
+  );
+
+  const branchOwners = owners.filter((entry) => entry.slug === slug);
+
+  if (
+    branchOwners.length &&
+    !ownEntries.some(
+      (entry) => entry.slug === slug || findEntryByPaths(getEntryPaths(entry))?.slug === slug,
+    )
+  ) {
+    return [...branchOwners, ...ownEntries.filter((e) => !findEntryByPaths(getEntryPaths(e)))];
+  }
+
+  // A branch named otherwise, e.g. by another CMS
+  return ownEntries.length || previousPaths.length ? ownEntries : owners;
+};
+
+/**
  * Contents of one or more pull requests.
  * @typedef {object} PullRequestContents
  * @property {UnpublishedEntry[]} entries Unpublished entries.
@@ -362,6 +406,8 @@ const findOwnEntries = ({ entries, slug, pullRequest, previousPaths: vacatedPath
  * @param {string} [args.fileName] Collection file name. File/singleton collection only.
  * @param {string[]} [args.previousPaths] Paths the entry occupied before the pull request.
  * @param {CompanionEntry[]} [args.companions] New entries of other collections in the pull request.
+ * @param {CompanionFileVersion[]} [args.companionFiles] Versions of the companion files of the
+ * entry the pull request holds.
  * @returns {UnpublishedEntryProps} Properties.
  */
 export const createUnpublishedEntryProps = ({
@@ -370,6 +416,7 @@ export const createUnpublishedEntryProps = ({
   fileName,
   previousPaths,
   companions = [],
+  companionFiles = [],
 }) => ({
   pullRequest,
   status: pullRequest.status,
@@ -377,6 +424,7 @@ export const createUnpublishedEntryProps = ({
   fileName,
   previousPaths,
   ...(companions.length ? { companions } : {}),
+  ...(companionFiles.length ? { companionFiles } : {}),
 });
 
 /**
@@ -501,9 +549,12 @@ const parsePullRequestContents = async (pullRequest) => {
   const parsed = parseBranchName(getUpstreamBranchName(pullRequest.branch));
 
   // A branch named without the root directory belongs to the site only if all its files are in the
-  // directory; otherwise it’s another site’s in the monorepo, or a change the CMS can’t show
+  // directory; otherwise it’s another site’s in the monorepo, or a change the CMS can’t show. Nor
+  // does the CMS name a branch after the internal collection of a companion file, whose content
+  // couldn’t be opened in the editor before it’s published
   if (
     !parsed ||
+    isCompanionCollectionName(parsed.collectionName) ||
     (parsed.rootDirMissing &&
       pullRequest.files.some(
         ({ path, previousPath }) =>
@@ -568,8 +619,10 @@ const parsePullRequestContents = async (pullRequest) => {
     targetFiles = targetFiles.filter(({ path }) => !handedOverFolders.has(path));
   }
 
+  const companionFiles = await readCompanionFiles({ entryFiles, pullRequest, collectionName });
+
   // Other entries of the collection the CMS rewrote along with the entry are left out
-  const ownEntries = targetFiles.length
+  const parsedOwnEntries = targetFiles.length
     ? findOwnEntries({
         entries: parsedEntries.filter((entry) => !handedOverEntries.has(entry)),
         slug: parsed.slug,
@@ -577,6 +630,40 @@ const parsePullRequestContents = async (pullRequest) => {
         previousPaths,
       })
     : [];
+
+  // A pull request can change nothing but the companion files of an entry
+  const ownEntries = companionFiles
+    ? addCompanionFileOwners({
+        ownEntries: parsedOwnEntries,
+        mainEntries: companionFiles.mainEntries,
+        slug: parsed.slug,
+        previousPaths,
+      })
+    : parsedOwnEntries;
+
+  /**
+   * Add the versions of the companion files held in the pull request to the given entry, unless the
+   * whole entry is being deleted.
+   * @param {UnpublishedEntry} entry Unpublished entry.
+   * @returns {UnpublishedEntry} Entry.
+   */
+  const addCompanionFiles = (entry) => {
+    if (!companionFiles || entry.workflow.status === 'pending_deletion') {
+      return entry;
+    }
+
+    const versions = getCompanionFileVersions({
+      companionFiles,
+      entry,
+      publishedEntry: findPublishedEntry({ entry, previousPaths, collectionName }),
+      collectionName,
+      pullRequest,
+    });
+
+    return versions.length
+      ? { ...entry, workflow: { ...entry.workflow, companionFiles: versions } }
+      : entry;
+  };
 
   // A pull request that only removes entry files has nothing to parse
   if (!ownEntries.length) {
@@ -587,27 +674,29 @@ const parsePullRequestContents = async (pullRequest) => {
         fileName: vacatedEntryFiles[0]?.folder.fileName,
         previousPaths,
         deletedPaths,
-      }),
+      }).map(addCompanionFiles),
       assets,
     };
   }
 
   const ownPaths = new Set(ownEntries.flatMap((entry) => getEntryPaths(entry)));
   const ownFile = targetFiles.find(({ path }) => ownPaths.has(path)) ?? targetFiles[0];
-  const { fileName } = ownFile.folder;
+  const fileName = ownFile?.folder.fileName;
   const companions = await parseCompanions(entryFiles, collectionName, deletedPaths);
 
   return {
-    entries: ownEntries.map((entry) => ({
-      ...completeEntry({ entry, previousPaths, deletedPaths, collectionName, fileName }),
-      workflow: createUnpublishedEntryProps({
-        pullRequest,
-        collectionName,
-        fileName,
-        previousPaths,
-        companions,
+    entries: ownEntries.map((entry) =>
+      addCompanionFiles({
+        ...completeEntry({ entry, previousPaths, deletedPaths, collectionName, fileName }),
+        workflow: createUnpublishedEntryProps({
+          pullRequest,
+          collectionName,
+          fileName,
+          previousPaths,
+          companions,
+        }),
       }),
-    })),
+    ),
     assets,
   };
 };

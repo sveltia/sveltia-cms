@@ -10,6 +10,7 @@ import {
   lastAdminSectionKey,
 } from '$lib/services/app/admin';
 import { backendName } from '$lib/services/backends';
+import { cmsConfig } from '$lib/services/config';
 import { hasLocalConfigFile } from '$lib/services/config/editor-availability';
 import { user } from '$lib/services/user/account.svelte';
 import { prefs } from '$lib/services/user/prefs.svelte';
@@ -43,6 +44,7 @@ vi.mock('$lib/services/user/prefs.svelte', () => ({ prefs: { devModeEnabled: fal
 vi.mock('$lib/services/config/editor-availability', () => ({
   hasLocalConfigFile: { current: false },
 }));
+vi.mock('$lib/services/config', () => ({ cmsConfig: { current: undefined } }));
 vi.mock('$lib/services/backends', () => ({ backendName: { current: undefined } }));
 
 describe('getAdminSections()', () => {
@@ -52,6 +54,35 @@ describe('getAdminSections()', () => {
     backendName.current = undefined;
     hasLocalConfigFile.current = false;
     setAdditions(false);
+  });
+
+  test('lists the site settings first, for those who can see any of them', () => {
+    const site = { key: 'site', labelKey: 'site_settings', icon: 'tune' };
+    const file = { name: 'site', file: 'site.yml', fields: [] };
+
+    cmsConfig.current = /** @type {any} */ ({ singletons: [file] });
+    expect(getAdminSections()).toEqual([]);
+
+    cmsConfig.current = /** @type {any} */ ({ singletons: [{ ...file, admin: true }] });
+    expect(getAdminSections()).toEqual([site]);
+
+    prefs.devModeEnabled = true;
+    expect(getAdminSections().map(({ key }) => key)).toEqual(['site', 'config']);
+
+    setAdditions(true);
+    user.account = /** @type {any} */ ({ role: 'admin' });
+    expect(getAdminSections().map(({ key }) => key)).toEqual([
+      'site',
+      'users',
+      'domains',
+      'config',
+    ]);
+
+    // The role is read each time, as it can change while the user is signed in
+    user.account = /** @type {any} */ ({ role: 'editor' });
+    expect(getAdminSections().map(({ key }) => key)).toEqual(['config']);
+
+    cmsConfig.current = undefined;
   });
 
   test('has nothing for most users', () => {

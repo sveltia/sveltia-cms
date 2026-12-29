@@ -1,5 +1,5 @@
 import { createElement } from 'react';
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
 import { previews } from '$lib/components/contents/details/fields';
@@ -130,6 +130,31 @@ describe('FieldPreview', () => {
     expect(getMargins('#video')).toEqual(['-16px', '-16px']);
     // A paragraph of text keeps the padding
     expect(getMargins('p:not([id])')).not.toEqual(['-16px', '-16px']);
+  });
+
+  test('makes the YouTube player of a Video field full-width on a small screen', async () => {
+    await page.viewport(414, 896);
+
+    const container = await renderPreview({
+      fieldConfig: { name: 'intro', widget: 'video' },
+      values: { intro: 'dQw4w9WgXcQ' },
+    });
+
+    // The markup around a top-level field
+    const parent = /** @type {HTMLElement} */ (container.parentElement);
+
+    container.setAttribute('data-lazy-key-path', 'intro');
+    parent.classList.add('entry-preview');
+    parent.style.setProperty('--entry-preview-padding-inline', '16px');
+    onTestFinished(() => parent.classList.remove('entry-preview'));
+
+    await expect.poll(() => container.querySelector('section > p iframe')).not.toBeNull();
+
+    const section = /** @type {HTMLElement} */ (container.querySelector('section'));
+    const paragraph = /** @type {HTMLElement} */ (section.querySelector('p'));
+
+    expect(getComputedStyle(paragraph).marginInlineStart).toBe('-16px');
+    expect(getComputedStyle(section).overflow).toBe('visible');
   });
 
   test('tints only the innermost field under the pointer', async () => {

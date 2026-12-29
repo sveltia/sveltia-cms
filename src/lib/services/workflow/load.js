@@ -25,12 +25,14 @@ import { changeSetRequests } from '$lib/services/workflow/change-set-state';
 import { WORKFLOW_CHECK_INTERVAL } from '$lib/services/workflow/constants';
 import { convertPullRequests } from '$lib/services/workflow/entries';
 import { getReadyWorkflow, startLoadingPullRequests } from '$lib/services/workflow/ready';
+import { loadReviewStates } from '$lib/services/workflow/reviews/load';
 
 /**
  * @import {
  * Asset,
  * BackendService,
  * CompanionEntry,
+ * CompanionFileVersion,
  * UnpublishedEntry,
  * WorkflowPullRequest,
  * } from '$lib/types/private';
@@ -121,6 +123,8 @@ export const loadUnpublishedEntries = async (pullRequests = startLoadingPullRequ
   } finally {
     if (!isStale()) {
       finishLoadingUnpublishedEntries();
+      // Not awaited, as the entries don’t depend on the reviews
+      loadReviewStates();
     }
   }
 };
@@ -168,6 +172,20 @@ const carryOverCompanions = (fetched, existing = []) => {
 };
 
 /**
+ * Give the new companion files read afresh from a pull request the IDs of the ones already in the
+ * store, like {@link carryOverCompanions} does for the entries riding along.
+ * @param {CompanionFileVersion[] | undefined} fetched Versions read from the pull request.
+ * @param {CompanionFileVersion[] | undefined} existing Versions in the store.
+ * @returns {CompanionFileVersion[] | undefined} Versions.
+ */
+const carryOverCompanionFiles = (fetched, existing = []) =>
+  fetched?.map((version) => {
+    const id = existing.find(({ name }) => name === version.name)?.entry?.id;
+
+    return id && version.entry ? { ...version, entry: { ...version.entry, id } } : version;
+  });
+
+/**
  * Bring the entries read afresh from a pull request in line with the ones already in the store, so
  * the board and the editor don’t lose track of them: each keeps the ID of the entry it replaces,
  * along with those of the new entries riding along with it, and an entry that hasn’t changed at all
@@ -189,11 +207,26 @@ const carryOverEntries = (fetched, existing) => {
     const carried = {
       ...entry,
       id: previous.id,
-      ...(workflow.companions
+      ...(workflow.companions || workflow.companionFiles
         ? {
             workflow: {
               ...workflow,
-              companions: carryOverCompanions(workflow.companions, previous.workflow.companions),
+              ...(workflow.companions
+                ? {
+                    companions: carryOverCompanions(
+                      workflow.companions,
+                      previous.workflow.companions,
+                    ),
+                  }
+                : {}),
+              ...(workflow.companionFiles
+                ? {
+                    companionFiles: carryOverCompanionFiles(
+                      workflow.companionFiles,
+                      previous.workflow.companionFiles,
+                    ),
+                  }
+                : {}),
             },
           }
         : {}),
@@ -418,9 +451,17 @@ export const reloadUnpublishedEntries = async ({ fresh = false } = {}) => {
   }
 
   if (!pendingReload) {
-    pendingReload = reload(workflow).finally(() => {
-      pendingReload = undefined;
-    });
+    pendingReload = reload(workflow)
+      .then((changed) => {
+        // Read again even when nothing has changed, as a review doesn’t move the branch. Not
+        // awaited, as the entries don’t depend on the reviews
+        loadReviewStates();
+
+        return changed;
+      })
+      .finally(() => {
+        pendingReload = undefined;
+      });
   }
 
   return pendingReload;

@@ -261,6 +261,32 @@ describe('normalizeConfigTemplates()', () => {
     });
   });
 
+  test('normalizes the tags of companion files', () => {
+    /** @type {any} */
+    const config = {
+      backend: { name: 'github' },
+      collections: [
+        {
+          name: 'posts',
+          companion_files: [
+            null,
+            {
+              path: '{{ slug }}/validity',
+              fields: [{ name: 'lang', widget: 'hidden', default: '{{ locale }}' }],
+            },
+          ],
+        },
+      ],
+    };
+
+    normalizeConfigTemplates(config);
+
+    const [, companion] = config.collections[0].companion_files;
+
+    expect(companion.path).toBe('{{slug}}/validity');
+    expect(companion.fields[0].default).toBe('{{locale}}');
+  });
+
   test('ignores invalid values', () => {
     /** @type {any} */
     const config = {

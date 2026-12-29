@@ -200,6 +200,33 @@ describe('getEntryThumbnail', () => {
     },
   };
 
+  test('skips a linked video, which can’t be shown as an image', async () => {
+    mockGetField.mockImplementation(({ keyPath }) => ({
+      widget: keyPath === 'image' ? 'video' : 'image',
+    }));
+    mockGetMediaFieldSource.mockImplementation(({ value }) => ({ url: value }));
+    mockGetMediaFieldURL.mockImplementation(async ({ value }) => value);
+
+    const entry = {
+      ...mockEntry,
+      locales: {
+        en: {
+          ...mockEntry.locales.en,
+          content: { image: 'https://youtu.be/abc', thumbnail: 'https://example.com/a.png' },
+        },
+      },
+    };
+
+    await expect(getEntryThumbnail(mockCollection, entry)).resolves.toEqual({
+      src: 'https://example.com/a.png',
+      owned: false,
+    });
+
+    mockGetField.mockReset();
+    mockGetMediaFieldSource.mockReset();
+    mockGetMediaFieldURL.mockReset();
+  });
+
   test('returns undefined when entry has no content', async () => {
     const entryWithoutContent = {
       ...mockEntry,
@@ -1868,6 +1895,31 @@ describe('getEntryRelativeAssets', () => {
       expect(
         getEntriesRelativeAssets({ entries: [original, copy], collectionName: 'posts' }),
       ).toEqual([[], []]);
+    });
+  });
+});
+
+describe('getEntryThumbnail() with a YouTube video', () => {
+  test('takes the thumbnail image of a Video field', async () => {
+    mockGetField.mockReturnValue({ name: 'image', widget: 'video' });
+    mockGetMediaFieldSource.mockReturnValue({
+      url: 'https://youtu.be/dQw4w9WgXcQ',
+      youtube: { id: 'dQw4w9WgXcQ' },
+    });
+
+    const collection = /** @type {any} */ ({
+      name: 'posts',
+      _i18n: { defaultLocale: 'en' },
+      _thumbnailFieldNames: ['image'],
+    });
+
+    const entry = /** @type {any} */ ({
+      locales: { en: { content: { image: 'https://youtu.be/dQw4w9WgXcQ' } } },
+    });
+
+    await expect(getEntryThumbnail(collection, entry)).resolves.toEqual({
+      src: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
+      owned: false,
     });
   });
 });

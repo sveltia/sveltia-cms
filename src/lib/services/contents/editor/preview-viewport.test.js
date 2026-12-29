@@ -46,6 +46,10 @@ describe('getPreviewViewportState', () => {
     expect(getPreviewViewportState(draft, pane).available).toBe(false);
   });
 
+  test('is available with a live preview', () => {
+    expect(getPreviewViewportState({ ...draft, canLivePreview: true }, pane).available).toBe(true);
+  });
+
   test('is available with a template for the collection or file', () => {
     customPreviewTemplateRegistry.set(
       'posts',

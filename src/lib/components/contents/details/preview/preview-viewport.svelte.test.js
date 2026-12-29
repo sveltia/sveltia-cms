@@ -28,7 +28,12 @@ vi.mock('$lib/services/app/dependencies', () => ({
   getLeafletMarkerIconURL: vi.fn(async () => ''),
   loadModule: vi.fn(() => import('immutable')),
   getChunkURLs: vi.fn(() => []),
-  loadChunk: vi.fn(() => import('$lib/chunks/react-dom.js')),
+  loadChunk: vi.fn((name) =>
+    // The test configuration is validated against the schema
+    name === 'config-schema'
+      ? import('$lib/chunks/config-schema')
+      : import('$lib/chunks/react-dom.js'),
+  ),
 }));
 
 const fields = [{ name: 'title', label: 'Title', widget: 'string' }];

@@ -23,9 +23,13 @@ reorder: Reordena
 # Dialog and form actions: confirmation and cancellation
 cancel: Cancel·la
 done: Fet
+close: Tanca
 save: Desa
 # Progress indicator shown on the save button while a save operation is in progress
 saving: S’està desant…
+# Editor toolbar button label used instead of `save` with Preview Workflow, where a save makes a
+# draft rather than publishing the entry
+save_draft: Desa l’esborrany
 
 # Publishing actions: used when committing changes to the repository
 publish: Publica
@@ -52,6 +56,17 @@ collapse_all: Replega-ho tot
 insert: Insereix
 restore: Restaura
 discard: Descarta
+
+# Rich text editor equation dialog
+insert_equation: Insereix una equació
+edit_equation: Edita l’equació
+# Accessible names of the TeX input and the inline/block choice; Don’t localize TeX
+equation_tex: TeX
+equation_display: Visualització
+equation_inline: En línia
+equation_block: En bloc
+# Error message below the TeX input; Don’t localize `$`
+equation_invalid: Això no es pot escriure entre signes de dòlar. Comproveu si hi ha un `$`, que s’ha d’escriure com a `\\$`.
 
 # ==============================================================================
 # Common UI Elements
@@ -184,6 +199,9 @@ sign_in_error:
   TOKEN_REQUEST_FAILED: No s’ha pogut demanar un testimoni d’accés. Proveu-ho de nou més tard.
   TOKEN_REFRESH_FAILED: No s’ha pogut renovar el testimoni d’accés. Proveu-ho de nou més tard.
   MALFORMED_RESPONSE: El servidor ha respost amb dades mal formades. Proveu-ho de nou més tard.
+  # Errors the Git host reports when it sends the user back from its authorization page. {$reason} is the untranslated reason it gave, e.g. “The requested scope is invalid, unknown, or malformed.” or an error code like invalid_scope
+  AUTH_REQUEST_DENIED: 'S’ha cancel·lat l’inici de sessió, o bé l’amfitrió de Git l’ha rebutjat: {$reason}'
+  AUTH_REQUEST_FAILED: 'L’amfitrió de Git no ha pogut autoritzar l’inici de sessió: {$reason}'
 
 # Backend and repository validation errors
 # Shown when the configured backend or repository is invalid or inaccessible
@@ -244,7 +262,7 @@ sign_in_with_mobile_instruction: Escanegeu el codi QR següent amb el telèfon o
 # Confirmation dialog shown when the CMS is opened with a sign-in link from the mobile sign-in
 # QR code. {$account} is the account name, {$service} is the Git service name, e.g. GitHub
 sign_in_with_link: Inicia la sessió amb un enllaç
-sign_in_with_link_confirmation: Aquest enllaç inicia la vostra sessió com a {$account} a {$service} i copia la configuració del dispositiu on es va crear. Continueu només si heu creat l’enllaç vosaltres mateixos.
+sign_in_with_link_confirmation: Aquest enllaç inicia la vostra sessió com a {$account} a {$service} i copia la configuració del dispositiu on es va crear. Les claus API i la configuració desades en aquest dispositiu se substituiran per les de l’enllaç. Continueu només si heu creat l’enllaç vosaltres mateixos.
 
 # Sign-in with Sveltia CMS Additions, which manages its own user accounts instead of the Git
 # service’s. Don’t localize “Sveltia CMS Additions”
@@ -299,11 +317,21 @@ additions:
     password: Contrasenya
     # {$service} is the Git host, e.g. GitHub
     provider_only_no_password: El vostre compte només inicia la sessió amb {$service}, de manera que no té cap contrasenya per canviar. Un administrador us en pot donar una restablint la contrasenya.
+  # Shown on the sign-in page to an admin while GitLab rejects the stored token
+  repair:
+    title: Calen tokens nous de GitLab
+    description: GitLab ja no accepta el token que aquest lloc usa per connectar-s’hi, de manera que no es pot carregar el contingut. Introduïu tokens nous per continuar. Deixeu buits els camps OAuth per conservar l’aplicació actual.
+    try_again: Torna a provar d’iniciar la sessió
   setup:
     use_admin_secret: Usa el secret d’administrador
     title: Configura Sveltia CMS Additions
     secret_description: Introduïu el secret d’administrador definit a la configuració del vostre servei de Sveltia CMS Additions. Només es conserva en aquesta pestanya mentre feu la configuració.
     admin_secret: Secret d’administrador
+    admin_secret_weak_warning: El secret d’administrador definit a la configuració del vostre servei de Sveltia CMS Additions no sembla aleatori. Continua funcionant, però substituïu-lo per la sortida d’`openssl rand -base64 32`, desbloquegeu aquí la configuració emmagatzemada amb el secret anterior i després renoveu la clau de dades.
+    generate_secret: Genera un secret
+    generated_secret: Secret generat
+    copy_secret: Copia el secret
+    generate_secret_description: Copieu-lo, definiu-lo com a `ADMIN_SECRET` al vostre servei de Sveltia CMS Additions, p. ex., com a secret al tauler de Cloudflare, torneu a desplegar si la vostra plataforma ho requereix i després introduïu-lo aquí. No es desa enlloc, així que guardeu-ne una còpia en un gestor de contrasenyes.
     continue: Continua
     back: Torna a l’inici de sessió
     admin_title: Compte d’administrador
@@ -373,7 +401,13 @@ additions:
     previous_secret: Secret d’administrador anterior
     unlock: Desbloqueja
     rekey: Torna a començar
-    rekey_confirmation: Tornar a començar suprimeix les credencials de la GitHub App i els altres secrets emmagatzemats, i tanca la sessió de tothom. Les contrasenyes es conserven. Voleu continuar?
+    rekey_confirmation: Tornar a començar suprimeix les credencials de la GitHub App i els altres secrets emmagatzemats, tanca la sessió de tothom i desvincula el compte de l’amfitrió de Git de tothom. Un administrador ha de tornar a vincular cada usuari. Els registres mitjançant les regles de registre queden en pausa fins que un administrador els torni a activar. Les contrasenyes es conserven. Voleu continuar?
+    data_key_title: Clau de dades
+    data_key_description: La clau de dades encripta els secrets que emmagatzema el servei. Canviar el secret d’administrador conserva la mateixa clau de dades; per tant, si el secret s’ha pogut filtrar, canvieu-lo i després renoveu aquí la clau de dades.
+    rotate_data_key: Renova la clau de dades
+    rotate_data_key_confirmation: Això encripta tots els secrets emmagatzemats amb una clau de dades nova i tanca la sessió de tothom, inclosa la vostra. Les connexions, els comptes del proveïdor i les contrasenyes es conserven. Voleu continuar?
+    data_key_rotated: S’ha renovat la clau de dades i s’ha tancat la sessió de tothom. Tot el que ja s’hagi pogut llegir continua exposat, així que substituïu també les claus i els tokens emmagatzemats al vostre amfitrió de Git i a la resta de serveis.
+    try_again: Torna-ho a provar
     result:
       ok: GitHub està connectat. Ara podeu iniciar la sessió.
       github_app_not_created: No s’ha creat la GitHub App. Useu el secret d’administrador per tornar-ho a provar.
@@ -544,6 +578,13 @@ additions:
       # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
       # Git host, e.g. GitLab
       rule_members_hidden: Ningú no s’hi pot registrar amb aquesta regla, ja que Sveltia CMS Additions no pot veure qui en forma part a {$service}.
+      # Shown in the sign-up rules while they’re paused, e.g. after Start Over. {$service} is the
+      # Git host, e.g. GitHub
+      rules_paused_notice: Els registres mitjançant aquestes regles estan en pausa. Si heu usat Torna a començar, s’ha desvinculat el compte de {$service} de tothom. Primer torneu a vincular els comptes dels usuaris existents i després torneu a activar els registres. En cas contrari, rebrien comptes nous, fins i tot si els antics estaven desactivats.
+      # Label of the switch that pauses or resumes sign-ups through the rules
+      rules_enabled: Permet que la gent es registri amb aquestes regles
+      resume_rules: Torna a activar els registres
+      rules_resumed: S’han tornat a activar els registres.
       save: Desa la configuració d’inici de sessió
       saved: S’ha desat la configuració d’inici de sessió.
     domains_tab: Dominis
@@ -592,6 +633,8 @@ additions:
       oauth_on: Configurat
       oauth_off: No configurat
       repository_tokens: Els tokens que reparteix el servei es limiten al repositori.
+      # Shown for a Forgejo instance where the limit of tokens couldn’t be checked
+      repository_tokens_unverified: Sveltia CMS Additions no ha pogut confirmar que els tokens que reparteix estiguin limitats a aquest repositori. Substituïu la connexió a sota per tornar-ho a comprovar. Si aquest missatge continua apareixent, actualitzeu a Forgejo 15 o posterior i, mentrestant, doneu als comptes de bot accés només a aquest repositori.
       # {$service} is the Git host, e.g. Gitea
       all_repositories: '{$service} no pot limitar un token a un sol repositori, de manera que doneu als comptes de bot accés només a aquest repositori.'
       statuses:
@@ -639,6 +682,7 @@ additions:
     wrong_admin_secret: El secret d’administrador no és correcte.
     admin_secret_missing: El secret d’administrador no està definit a la configuració del servei de Sveltia CMS Additions.
     admin_secret_too_short: El secret d’administrador definit a la configuració del servei de Sveltia CMS Additions és massa curt. Useu almenys 32 caràcters aleatoris.
+    admin_secret_weak: El secret d’administrador definit a la configuració del servei de Sveltia CMS Additions no sembla aleatori. Substituïu-lo per la sortida d’`openssl rand -base64 32`.
     wrong_previous_secret: El secret d’administrador anterior no és correcte.
     not_an_admin: Aquest usuari no és administrador. Trieu un altre nom d’usuari.
     invalid_username: Un nom d’usuari ha de tenir de 3 a 30 lletres minúscules, xifres, punts, guionets o guions baixos.
@@ -657,6 +701,8 @@ additions:
     invalid_credentials_input: 'No s’han pogut desar les credencials: {$detail}'
     user_disabled: Aquest compte està desactivat. Demaneu ajuda al vostre administrador.
     too_many_attempts: Massa intents. Torneu-ho a provar més tard.
+    too_many_comments: Aquesta entrada o aquest lloc té massa comentaris, de manera que no se’n poden afegir més.
+    body_too_large: La sol·licitud era massa gran.
     wrong_password: La contrasenya actual no és correcta.
     same_password: Trieu una contrasenya nova que sigui diferent de l’actual.
     invalid_github_login: Aquest no és un nom d’usuari de GitHub vàlid.
@@ -684,6 +730,7 @@ additions:
     rule_group_not_connected: Sveltia CMS Additions no pot veure qui forma part del grup d’una regla de registre a {$provider}.
     provider_not_set_up: Sveltia CMS Additions encara no està connectat a {$provider}. Demaneu al vostre administrador que acabi la configuració.
     provider_sign_in_unavailable: L’inici de sessió amb {$provider} necessita una aplicació OAuth. Afegiu-ne una a la connexió de la secció Amfitrió de Git primer.
+    provider_access_required: El vostre compte de {$provider} no té accés d’escriptura al repositori, de manera que no podeu programar publicacions.
     invalid_url: No hi ha cap instància de Gitea o Forgejo en aquesta URL. Assegureu-vos que comença per `https://`.
     invalid_repository: El repositori ha de tenir el format `owner/name`.
     invalid_bot_credentials: L’amfitrió de Git no accepta el nom d’usuari i la contrasenya d’un compte de bot. Un compte de bot no pot usar l’autenticació en dos passos.
@@ -702,6 +749,7 @@ additions:
     project_not_found: Un token no pot veure el projecte. Comproveu-ne el camí i el rol del token.
     same_token: L’editor i el lector necessiten un token cadascun, d’usuaris diferents.
     data_key_locked: Sveltia CMS Additions no es pot usar fins que un administrador acabi de canviar-ne el secret d’administrador.
+    data_key_changed: La clau de dades o els secrets emmagatzemats han canviat durant aquesta sol·licitud, de manera que no s’ha completat. Torneu-ho a provar.
     not_configured: Sveltia CMS Additions no està configurat correctament. Demaneu ajuda al vostre administrador.
     origin_not_allowed: Aquest lloc no té permís per usar Sveltia CMS Additions. Demaneu al vostre administrador que l’afegeixi als dominis permesos.
     provider_mismatch: Sveltia CMS Additions està connectat a un amfitrió de Git diferent del que usa aquest lloc. Demaneu al vostre administrador que comprovi la configuració.
@@ -724,6 +772,8 @@ additions:
     invalid_email_provider: Aquest proveïdor de correu no s’admet.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: S’ha restablert la vostra contrasenya. Inicieu la sessió amb el vostre nom d’usuari i la contrasenya temporal que us ha donat l’administrador i després trieu-ne una de nova.
+    # Shown to whoever can’t sign in as the Git host rejects the site’s stored token
+    git_token_rejected: GitLab ja no accepta el token que aquest lloc usa per connectar-s’hi. Demaneu a un administrador que iniciï la sessió i introdueixi tokens nous.
     # {$url} is the URL of the service
     incompatible: Aquesta versió de Sveltia CMS no funciona amb el servei de Sveltia CMS Additions a {$url}.
     unreachable: No s’ha pogut connectar amb Sveltia CMS Additions. Torneu-ho a provar més tard.
@@ -826,10 +876,18 @@ install_as_app: Instal·la com a aplicació
 contents: Continguts
 assets: Recursos
 editorial_workflow: Flux editorial
+# Label and tooltip of the Editorial Workflow button in the page switcher when it has a badge with
+# the number of items in review. {$count} is that number
+editorial_workflow_in_review_count: Flux editorial ({$count :integer} en revisió)
+# Same, but used when the workflow has no In Review stage, so the items in the Ready stage are
+# counted instead. {$count} is that number
+editorial_workflow_ready_count: Flux editorial ({$count :integer} llestes)
 # Name of the Editorial Workflow page when all the content uses Preview Workflow, which has no
 # review stages, so the page only lists the drafts
 drafts: Esborranys
 cms_config: Configuració del CMS
+# Administration section listing the singletons with the `admin` option
+site_settings: Configuració del lloc
 # Mobile menu page title (shown only on small screens)
 menu: Menú
 # Mobile menu page section heading listing the custom pages registered by the site
@@ -897,7 +955,11 @@ publishing_changes_failed: No s’han pogut publicar els canvis. Torneu-ho a pro
 
 # Notifications: button aria-labels and section headings
 show_notifications: Mostra les notificacions
+# Same, but used when there are some. {$count} is the number of notifications
+show_notifications_count: Mostra les notificacions ({$count :integer})
 notifications: Notificacions
+# Shown in the notifications menu when it’s empty
+no_notifications: No teniu cap notificació.
 
 # Account menu: button aria-labels and section headings
 show_account_menu: Mostra el menú del compte
@@ -908,10 +970,26 @@ account: Compte
 live_site: Lloc en línia
 git_repository: Repositori Git
 settings: Configuració
+settings_load_failed: No s’ha pogut carregar la configuració. Torneu-ho a provar més tard.
 
 # Page for the people who look after the CMS, apart from the personal settings: user management
 # and the CMS configuration
 administration: Administració
+
+# Branch menu: button label and tooltip, and the states of its list
+switch_branch: Canvia de branca
+# Branch menu: current branch fallback label and menu name
+branch_menu: Branca
+loading_branches: S’estan carregant les branques…
+no_branches: No s’ha trobat cap branca.
+# Toast notification shown when the branch requested with the `branch` URL parameter isn’t available
+# {$branch} is the branch name
+branch_not_available: La branca «{$branch}» no està disponible, de manera que s’usa la branca per defecte.
+# Button on the sign-in error page that opens the CMS on the default branch when the branch requested with the `branch` URL parameter can’t be loaded
+back_to_default_branch: Torna a la branca per defecte
+# Infobar shown on a small screen while the CMS works on a branch other than the configured one
+# {$branch} is the branch name
+other_branch_notice: Esteu treballant a la branca «{$branch}».
 
 # Help menu: button aria-labels and section headings
 show_help_menu: Mostra el menú d’ajuda
@@ -981,6 +1059,7 @@ asset_location:
   repository: El vostre lloc
   external: Ubicacions externes
   stock_photos: Banc d’imatges
+  stock_videos: Banc de vídeos
   # Ways to create an image, such as a QR code
   new_image: Imatge nova
 
@@ -1042,6 +1121,47 @@ file_not_found: No s’ha trobat el fitxer.
 # {$selected} is the selected item count and {$total} is the total item count
 x_of_x_selected: '{$selected} de {$total} seleccionats'
 
+# Pagination of the entry list, shown below it
+# Accessible name of the pagination controls
+pagination: Paginació
+previous_page: Pàgina anterior
+next_page: Pàgina següent
+# Accessible name of the menu to pick a page
+page: Pàgina
+# {$page} is a page number, as listed in the menu
+page_x: Pàgina {$page :integer}
+# Accessible name of the menu to pick the number of items on a page
+items_per_page: Elements per pàgina
+# {$count} is the number of items on a page, as listed in the menu
+x_per_page: '{$count :integer} per pàgina'
+# Position of the items on the current page, e.g. “26–50 of 340”. {$first} and {$last} are the
+# positions of the first and last items, and {$total} is the total number of items
+page_range: '{$first :integer}–{$last :integer} de {$total :integer}'
+# Announced to screen readers when the page changes. {$page} is the page number and {$count} is the
+# number of pages
+page_x_of_y: Pàgina {$page :integer} de {$count :integer}
+# Banner shown above the entry list when every entry on the current page is selected, like Gmail’s.
+# {$count} is the number of entries on the page
+all_x_entries_on_page_selected: |
+  .input {$count :integer}
+  .match $count
+    one {{ S’ha seleccionat {$count} entrada d’aquesta pàgina. }}
+    *   {{ S’han seleccionat les {$count} entrades d’aquesta pàgina. }}
+# Button in the banner that selects the entries on the other pages too. {$count} is the total number
+# of entries
+select_all_x_entries: |
+  .input {$count :integer}
+  .match $count
+    one {{ Selecciona {$count} entrada }}
+    *   {{ Selecciona les {$count} entrades }}
+# Banner shown once every entry on every page is selected. {$count} is the total number of entries
+all_x_entries_selected: |
+  .input {$count :integer}
+  .match $count
+    one {{ S’ha seleccionat {$count} entrada. }}
+    *   {{ S’han seleccionat les {$count} entrades. }}
+clear_selection: Neteja la selecció
+
 # View switcher: toggle between list and grid views
 switch_view: Canvia la vista
 table_view: Vista de taula
@@ -1099,6 +1219,18 @@ descending_number: '{$label}, de gran a petit'
 # Filter menu: button labels and options
 filter: Filtra
 filtering_options: Opcions de filtratge
+# Value filter in the Filter menu: its label followed by the number of picked values, e.g.
+# “Category (2)”. {$label} is the filter label and {$count} is the number of picked values
+filter_label_with_count: '{$label} ({$count :integer})'
+# Filter menu item opening a dialog to pick from a long list of values: the filter label, followed
+# by the number of picked values if any. {$label} is the filter label and {$count} is the number of
+# picked values
+filter_label_dialog: '{$label}…'
+filter_label_with_count_dialog: '{$label} ({$count :integer})…'
+# Accessible name of the search box in the dialog listing the values of a filter
+search_values: Cerca valors
+# Filter menu item that turns every filter off
+clear_filters: Neteja els filtres
 
 # Group menu: button labels and options
 group: Agrupa
@@ -1199,6 +1331,20 @@ back_to_parent_folder: Torna a la carpeta superior
 
 # Search page: headings and aria-labels
 search_results: Resultats de la cerca
+# Accessible name of the dropdown that limits a search to a collection or an asset folder
+search_in: Cerca a
+# Dropdown option to search every collection
+all_contents: Tots els continguts
+# Heading of the search results outside the collection the search has started from
+other_collections: Altres col·leccions
+# Heading of the search results outside the asset folder the search has started from
+other_folders: Altres carpetes
+# Buttons shown when nothing matches in the collection or folder being searched
+search_all_contents: Cerca a tots els continguts
+search_all_assets: Cerca a tots els recursos
+# Added to the screen reader announcement when a search is limited
+# {$target} is the name of a collection or an asset folder
+searching_in_x: S’està cercant a {$target}.
 # {$terms} is the current search query text
 search_results_for_x: Resultats de la cerca de «{$terms}»
 
@@ -1387,6 +1533,15 @@ copy_options: Opcions de còpia
 edit_asset: Edita el recurs
 # {$name} is the selected asset name
 edit_x: Edita {$name}
+# {$name} is the description of a stock video, which can be played in the Select Video dialog
+play_x: Reprodueix {$name}
+stop_x: Atura {$name}
+
+# Shown when the Asset Library’s dialogs, e.g. to select or upload assets, can’t be loaded
+asset_tools_load_failed: No s’han pogut carregar les eines de recursos. Torneu-ho a provar.
+
+# Shown when the image editor or a panel to create an image can’t be loaded
+image_tools_load_failed: No s’han pogut carregar les eines d’imatge. Torneu-ho a provar.
 
 # Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
 # the Select Image dialog. The dialog title is the “edit_x” string above
@@ -1499,8 +1654,10 @@ replace_x: Reemplaça {$name}
 # File/Image field: labels of the Replace and Remove buttons
 replace_file: Reemplaça el fitxer
 replace_image: Reemplaça la imatge
+replace_video: Reemplaça el vídeo
 remove_file: Suprimeix el fitxer
 remove_image: Suprimeix la imatge
+remove_video: Suprimeix el vídeo
 
 # File selection prompts: drop zones and file pickers
 # Browse prompt shown when drag-and-drop is unavailable on desktop and pointer devices
@@ -1828,6 +1985,47 @@ no_entries_created: Aquesta col·lecció encara no té cap entrada.
 create_new_entry: Crea una entrada nova
 # “Entry” option label in the create button menu
 entry: Entrada
+# Option in the create button menu to start an entry without a template
+blank_entry: Entrada en blanc
+
+# Entry templates: menu item in the editor’s overflow menu to save the open entry as a template
+save_as_template: Desa com a plantilla…
+# Title of the dialog saving an entry as a template
+save_entry_as_template: Desa com a plantilla
+# Accessible name of the text field for the name of a template
+template_name: Nom de la plantilla
+# Description above the text field for the name of a template
+enter_template_name: Introduïu un nom per a la plantilla.
+# Note shown when a template with the entered name exists
+template_replace_note: Ja existeix una plantilla amb aquest nom. Se substituirà.
+# Note shown when some files or related entries of the entry can’t be part of the template
+template_assets_note: No s’hi inclouran els fitxers que no s’hagin desat o que només pertanyin a aquesta entrada, ni les referències a entrades que no s’hagin desat.
+# Toast shown after an entry has been saved as a template
+template_saved: Plantilla desada.
+# Error shown when a template couldn’t be saved
+saving_template_failed: No s’ha pogut desar la plantilla. Torneu-ho a provar.
+# Option in the create button menu to rename or delete templates
+manage_templates: Gestiona les plantilles…
+# Title of the dialog listing templates, and the accessible name of the list
+manage_templates_title: Gestiona les plantilles
+# Text shown in the dialog listing templates when there are none
+no_templates: No hi ha cap plantilla.
+# Validation errors for the name of a template
+template_name_error:
+  empty: Introduïu un nom.
+  duplicate: Ja hi ha una altra plantilla amb aquest nom.
+# Error shown when a template couldn’t be renamed
+renaming_template_failed: No s’ha pogut canviar el nom de la plantilla. Torneu-ho a provar.
+# Title of the dialog confirming the deletion of a template
+delete_template: Suprimeix la plantilla
+# Accessible name of the button deleting a template; {$name} is the template name
+delete_template_x: Suprimeix {$name}
+# {$name} is the template name
+confirm_deleting_template: Segur que voleu suprimir la plantilla «{$name}»?
+# Added to `confirm_deleting_template` for the collection’s default template
+confirm_deleting_default_template: És la plantilla per defecte, de manera que les entrades noves començaran en blanc.
+# Error shown when a template couldn’t be deleted
+deleting_template_failed: No s’ha pogut suprimir la plantilla. Torneu-ho a provar.
 
 # Special entry types
 # Fallback label for collection index files when no custom label is configured
@@ -1886,6 +2084,47 @@ assets_saved_and_published: |
   .match $count
     one {{ Recurs desat i publicat. }}
     *   {{ {$count} recursos desats i publicats. }}
+assets_submitted_for_review: |
+  .input {$count :integer}
+  .match $count
+    one {{ Recurs enviat a revisió. }}
+    *   {{ {$count} recursos enviats a revisió. }}
+assets_replacement_needs_direct_changes: Aquesta substitució també modifica entrades, que encara no es poden revisar des de la biblioteca de recursos. Definiu `direct_asset_changes` per reemplaçar el recurs.
+assets_replacement_spans_reviews: Els fitxers no es poden substituir alhora perquè estan pendents de revisió en sol·licituds d’incorporació diferents. Primer publiqueu-los o descarteu-los.
+asset_awaiting_review: Pendent de revisió
+asset_awaiting_review_note: Aquest fitxer s’ha desat per a revisió i no serà al vostre lloc fins que es publiqui.
+assets_publish_failed: No s’ha pogut publicar el fitxer. Torneu-ho a provar.
+assets_discard_failed: No s’ha pogut descartar el fitxer. Torneu-ho a provar.
+assets_publish_refused_changed: Els fitxers s’han modificat des que els vau obrir. Torneu a carregar la pàgina per revisar-ne la versió més recent abans de publicar-los.
+assets_publish_refused_other: Aquests fitxers no es poden publicar aquí perquè inclouen altres canvis que el CMS no us pot mostrar. Demaneu a un desenvolupador que els revisi.
+asset_request_title: |
+  .input {$count :integer}
+  .match $count
+    one {{ Fitxer modificat }}
+    *   {{ {$count} fitxers modificats }}
+asset_discard_confirm_title: Descarta els canvis
+asset_discard_confirm_uploads: Els fitxers pujats se suprimiran. Aquesta acció no es pot desfer.
+asset_discard_confirm_other: Els canvis pendents es descartaran. Els fitxers es queden tal com estan.
+asset_publish_confirm_title: Publica els canvis
+asset_publish_confirm_upload: Els fitxers pujats es publicaran al vostre lloc.
+asset_publish_confirm_delete: Els fitxers suprimits s’eliminaran del vostre lloc.
+asset_publish_confirm_metadata: Es publicaran els canvis a les metadades.
+assets_pending_change: El fitxer té canvis pendents de revisió. Primer publiqueu-los o descarteu-los.
+asset_request_not_allowed: Ara això no es pot fer a la sol·licitud d’incorporació. És possible que n’hagi canviat l’etapa o els vostres permisos.
+asset_request_move_next: Mou a «{$stage}»
+asset_request_working: S’estan actualitzant els fitxers…
+asset_request_published: Els fitxers s’han publicat.
+asset_request_discarded: Els fitxers s’han descartat.
+asset_awaiting_stage_note: Moveu-lo a «{$stage}» a la pàgina del flux editorial abans de publicar-lo.
+asset_awaiting_review_delete_note: La supressió d’aquest fitxer s’ha desat per a revisió. El fitxer continuarà al vostre lloc fins que es publiqui la supressió.
+asset_awaiting_review_metadata_note: Els canvis a les metadades d’aquest fitxer s’han desat per a revisió i no seran al vostre lloc fins que es publiquin.
+asset_request_file_deleted: '{$path} (suprimit)'
+asset_request_file_metadata: Metadades de {$path}
+asset_request_metadata_unavailable: El contingut no està disponible. Reviseu la sol·licitud d’incorporació al servei Git.
+# Warning in the dialog confirming that files are published, listing the ones that may be unsafe
+publish_active_files: 'Aquests fitxers no són fitxers multimèdia ni documents corrents, i poden executar scripts al vostre lloc o canviar com es genera. Publiqueu-los només si hi confieu:'
+assets_deletion_needs_direct_changes: Suprimir aquest recurs també modifica entrades, que encara no es poden revisar des de la biblioteca de recursos. Definiu `direct_asset_changes` per suprimir el recurs.
+assets_deletion_now_used: Ara hi ha entrades que usen els fitxers que s’han de suprimir, de manera que la supressió no es pot publicar. Actualitzeu les entrades o descarteu la supressió.
 asset_urls_copied: |
   .input {$count :integer}
   .match $count
@@ -2010,6 +2249,34 @@ editor_options: Opcions de l’editor
 # Preview controls
 show_second_pane: Mostra el segon panell
 show_preview: Mostra la previsualització
+preview_file: Previsualitza {$name}
+# Responsive design mode of the preview pane, which shows the preview at the size of a device.
+# Label of the button that turns the mode on and off
+responsive_design_mode: Mode de disseny adaptable
+# Accessible label of the bar of controls above the preview
+preview_size_controls: Controls de la mida de la previsualització
+# Accessible label of the menu of viewport sizes
+preview_size: Mida de la previsualització
+# Names of the built-in viewport sizes
+preview_size_mobile: Mòbil
+preview_size_tablet: Tauleta
+preview_size_desktop: Escriptori
+# Choice shown in the size menu when the size isn’t one of those listed
+preview_size_custom: Personalitzada
+# Accessible labels of the number inputs for the viewport size in pixels
+preview_width: Amplada de la finestra gràfica
+preview_height: Alçada de la finestra gràfica
+# Placeholder of the height input when the preview fills the pane’s height
+preview_height_auto: Automàtica
+# Button that swaps the width and height of the viewport
+rotate_preview: Gira
+# Accessible label of the zoom menu
+preview_zoom: Zoom
+# Zoom option that scales the preview down to fit the pane
+preview_zoom_fit: Ajusta
+# Accessible labels of the handles dragged to resize the preview
+resize_preview_width: Redimensiona l’amplada de la previsualització
+resize_preview_height: Redimensiona l’alçada de la previsualització
 
 # Editor settings
 sync_scrolling: Sincronitza el desplaçament
@@ -2024,6 +2291,9 @@ locale_content_error_short: (error)
 field_groups: Grups de camps
 # Short status indicator appended to field group names
 field_group_error_short: (error)
+
+# Accessible name of the tabs for the files an entry is made of, shown in the editor
+entry_files: Fitxers de l’entrada
 
 # Pane labels
 edit: Edita
@@ -2042,6 +2312,18 @@ preview_content: Previsualitza el contingut
 
 # Preview iframe labels
 content_preview: Previsualització del contingut
+
+# Live preview in the preview pane
+live_preview:
+  connecting: S’està connectant amb la previsualització en directe…
+  unavailable: La previsualització en directe no està disponible, de manera que es mostra la previsualització integrada.
+  unavailable_same_origin: La previsualització en directe no està disponible, de manera que es mostra la previsualització integrada. Una pàgina amb el mateix origen que el CMS no té emmagatzematge, i els seus scripts i tipus de lletra s’han de servir amb capçaleres CORS. Vegeu la consola del navegador.
+  unavailable_redirected: La pàgina de previsualització s’ha redirigit a l’origen del CMS, de manera que es mostra la previsualització integrada. Comproveu l’opció `site_url`.
+  out_of_date: La previsualització està desactualitzada.
+  invalid_entry: L’entrada té valors no vàlids, de manera que la pàgina no es pot renderitzar.
+  not_found: El lloc no té cap pàgina per a aquesta entrada.
+  render_failed: No s’ha pogut renderitzar la pàgina.
+  no_url: Encara no es pot determinar l’adreça de la pàgina. Empleneu els camps que usa.
 
 # Locale content options
 # {$locale} is the localized language name for the content options menu, e.g., English
@@ -2106,12 +2388,43 @@ deploy_preview:
   # control is disabled meanwhile, because the live site holds the published version, or nothing at
   # all when the entry is new
   awaiting: S’està cercant una previsualització
+  # Button label while the provider is building a preview of the changes in a change set. The
+  # button is disabled meanwhile
+  building_label: S’està generant la previsualització…
+  # Shown below the button to check again, when the provider reports no preview of the changes in a
+  # change set
+  not_found: Encara no s’ha trobat cap previsualització d’aquests canvis.
   # Short forms of the states above, used on the compact badge shown on an Editorial Workflow card,
   # where the full sentences don’t fit. A lookup in flight gets no badge, because it’s over in
   # moments
   short:
     building: S’està generant…
     failed: Ha fallat la generació
+
+# Indicator in the global toolbar that tells editors whether the change they saved is live on the
+# site. The state comes from the CI/CD provider connected to the Git backend. Keep the wording free
+# of CI jargon, as editors are often non-technical.
+site_status:
+  # Name of the popup opened from the indicator, read by screen readers
+  label: Estat del lloc
+  # Button label in the toolbar while the site is being updated with the saved change
+  building: S’està generant…
+  # Button label once the saved change is live, shown for a few seconds
+  updated: Lloc actualitzat
+  # Button label when the site couldn’t be updated with the saved change
+  failed: Ha fallat la generació
+  # Explanation in the popup while the site is being updated. The changes may be someone else’s, as
+  # the indicator also appears when a build is already running at sign-in
+  building_description: El lloc s’està actualitzant amb els darrers canvis. Això pot trigar uns quants minuts.
+  # Explanation in the popup once the change is live
+  updated_description: Els darrers canvis ja són visibles al lloc.
+  # Explanation in the popup when the site couldn’t be updated. The failure may lie in the site’s own
+  # code rather than the change, so the editor is told not to assume it’s theirs, and who to ask
+  failed_description: Els darrers canvis s’han desat, però encara no són visibles perquè no s’ha pogut actualitzar el lloc. No necessàriament és a causa dels vostres canvis. Si el problema persisteix, poseu-vos en contacte amb l’administrador del lloc.
+  # Button in the popup to ask the CI/CD provider again after a failure
+  check_again: Torna a comprovar
+  # Button in the popup to hide the indicator after a failure
+  dismiss: Ignora
 
 # Content copying from other locales
 copy_from: Copia de…
@@ -2138,6 +2451,11 @@ revert_changes: Reverteix els canvis
 revert_all_changes: Reverteix tots els canvis
 restore_default: Restaura els valors per defecte
 clear_all: Neteja-ho tot
+unset: Deixa sense definir
+set_value: Defineix un valor
+not_set: Sense definir
+# Button showing a menu of the optional fields that can be added to an entry, object or list item
+add_field: Afegeix un camp
 confirm_reverting_changes: Segur que voleu revertir tots els canvis fets en aquesta entrada?
 # {$locale} is a locale name, e.g. French
 confirm_reverting_changes_x_locale: Segur que voleu revertir tots els canvis fets en el contingut en {$locale}?
@@ -2301,6 +2619,10 @@ entry_sidebar:
     generated_on_save: El slug es genera a partir del contingut de l’entrada quan es desa. Qualsevol data i hora que contingui seran les del moment del desament.
     unavailable: Aquesta entrada no té slug.
 
+  # Review panel: shows the reviews and comments on an unpublished entry
+  review:
+    title: Revisió
+
   # History panel: shows entry commit history
   history:
     title: Historial
@@ -2322,6 +2644,10 @@ entry_sidebar:
     # Summary of the unsaved changes, shown as the newest revision
     unsaved: Canvis no desats
     unsaved_description: Les vostres edicions que encara no s’han desat
+    # Summary of the saved draft of an entry that hasn’t been published, shown as the newest revision
+    unpublished_changes: Canvis no publicats
+    # Label of a revision saved to a draft that hasn’t been published yet
+    unpublished: No publicada
     restore: Restaura aquesta revisió
     restore_from: Restaura la revisió «Des de»
     show_unchanged: Mostra els camps sense canvis
@@ -2532,6 +2858,9 @@ dimensions: Dimensions
 duration: Durada
 # Short heading for a list of entries using the selected asset
 used_in: Usat a
+# An entry template using the selected asset, shown in the “Used in” list. {$collection} is the
+# collection name and {$template} is the template name
+used_in_entry_template: '{$collection} › {$template} (plantilla)'
 created_date: Data de creació
 location: Ubicació
 
@@ -2714,11 +3043,13 @@ assets_dialog:
   title:
     file: Selecciona un fitxer
     image: Selecciona una imatge
+    video: Selecciona un vídeo
     folder: Selecciona una carpeta
 
   # Search input labels
   search_for_file: Cerca fitxers
   search_for_image: Cerca imatges
+  search_for_video: Cerca vídeos
 
   # Locations panel aria-label
   locations: Ubicacions
@@ -2751,15 +3082,52 @@ assets_dialog:
     invalid_key: La vostra clau API no és vàlida o ha caducat. Comproveu-la i torneu-ho a provar.
     search_fetch_failed: S’ha produït un error en cercar recursos. Proveu-ho de nou més tard.
     image_fetch_failed: S’ha produït un error en baixar el recurs seleccionat. Proveu-ho de nou més tard.
+    video_fetch_failed: S’ha produït un error en baixar el vídeo seleccionat. Proveu-ho de nou més tard.
+    video_too_large: Cap versió d’aquest vídeo no respecta el límit de mida de fitxer de {$size}.
+    video_play_failed: No s’ha pogut reproduir el vídeo. Encara el podeu seleccionar.
+
+  # YouTube panel of a Video field. Don’t localize “YouTube”
+  youtube:
+    enter_link: 'Enganxeu un enllaç o un ID de vídeo de YouTube:'
+    # Status of the pasted value
+    checking: S’està comprovant el vídeo…
+    invalid: Això no és cap enllaç ni ID de vídeo de YouTube.
+    ready: El vídeo està seleccionat.
+    unverified: No s’ha pogut comprovar el vídeo, probablement per un problema de xarxa. Encara el podeu inserir.
+    unavailable: Aquest vídeo no existeix, és privat o no es pot incrustar.
+    # YouTube search, with the user’s own YouTube Data API key
+    search_heading: Cerca a YouTube
+    search_query: Termes de cerca
+    search: Cerca
+    no_api_key: Introduïu la vostra clau de l’API YouTube Data per cercar vídeos.
+    get_api_key: Obtén una clau API
+    results: Resultats de YouTube
+    no_results: No s’ha trobat cap vídeo.
+    load_more: Carrega’n més
+    terms: Condicions del servei de YouTube
+    privacy: Política de privadesa de Google
+    error_invalid_key: YouTube ha rebutjat la clau API. Comproveu que sigui correcta i que les seves restriccions permetin aquest lloc.
+    error_quota: S’ha esgotat la quota diària de cerques de la clau API. Torneu-ho a provar demà o enganxeu un enllaç.
+    error_not_enabled: L’API YouTube Data no està habilitada per al projecte de la clau API.
+    error_network: No s’ha pogut connectar amb YouTube. Comproveu la connexió i torneu-ho a provar.
+    error_failed: La cerca ha fallat. Torneu-ho a provar més tard.
 
   # Stock photo panels
   available_images: Imatges disponibles
+  available_videos: Vídeos disponibles
   available_files: Fitxers disponibles
+
+  # Stock videos
+  downloading_video: S’està baixant el vídeo…
+  video: Vídeo
+  # {$duration} is the length of a video, like 0:24
+  video_duration: Vídeo, {$duration}
 
   # URL entry option
   enter_url: Introduïu una URL
   enter_file_url: 'Introduïu l’URL del fitxer:'
   enter_image_url: 'Introduïu l’URL de la imatge:'
+  enter_video_url: 'Introduïu l’URL del vídeo:'
   # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
   retrieve_url: Recupera si és possible
   retrieving_url: S’està recuperant…
@@ -2767,6 +3135,7 @@ assets_dialog:
     network: No s’ha pogut recuperar el fitxer, probablement perquè el seu servidor no ho permet. Encara podeu inserir l’URL tal com és, o baixar el fitxer i pujar-lo.
     http: El servidor ha retornat un error. Comproveu l’URL i torneu-ho a provar, o inseriu l’URL tal com és.
     image_type: L’URL no apunta a cap imatge.
+    video_type: L’URL no apunta a cap vídeo.
     file_type: L’URL apunta a una pàgina web, no a un fitxer.
     size: El fitxer supera el límit de mida.
     timeout: El servidor ha trigat massa a respondre. Torneu-ho a provar més tard, o inseriu l’URL tal com és.
@@ -2786,6 +3155,7 @@ assets_dialog:
   # Photo credit dialog (stock photos)
   photo_credit:
     title: Crèdit de la foto
+    video_title: Crèdit del vídeo
     description: 'Useu el crèdit següent si és possible:'
     # {$field} is the label of the Markdown field the credit is added to
     insert_to_field: Insereix a {$field}
@@ -2833,6 +3203,13 @@ editor_components:
   title: Títol
   link: Enllaç
   caption: Llegenda
+  # Divider marking where the excerpt of an entry ends, written as `<!--more-->`
+  more: Etiqueta «more»
+
+# DateTime field: labels of the properties saved with the `fields` option
+date_time_properties:
+  datetime: Data i hora
+  timezone: Zona horària
 
 # Image field: labels of the properties saved along with the image
 image_properties:
@@ -2844,6 +3221,8 @@ image_properties:
   credit: Crèdit
   width: Amplada
   height: Alçada
+  # Length of a video in whole seconds
+  duration: Durada (segons)
   # Focal point of an image: the part kept in view when the image is cropped
   focus: Punt focal
   # When the photo was taken
@@ -2977,9 +3356,10 @@ config:
 
   # Error location prefixes
   error_locator:
-    # {$collection}, {$file}, {$component}, and {$field} are the offending config item names
+    # {$collection}, {$file}, {$folder}, {$component}, and {$field} are the offending config item names
     collection: col·lecció {$collection}
     file: fitxer {$file}
+    folder: carpeta {$folder}
     component: component {$component}
     # Don’t localize `{$field}`
     field: camp `{$field}`
@@ -3047,6 +3427,8 @@ config:
     invalid_sanitize_replacement: L’opció `sanitize_replacement` està definida com a `{$replacement}`, però conté un caràcter que no es pot usar en un slug, de manera que no pot substituir-ne cap.
     # {$option} is the option name (`site_url` or `display_url`) and {$url} is the configured value
     invalid_url_option: L’opció `{$option}` està definida com a `{$url}`, però ha de ser una URL absoluta que comenci per `https://` o `http://`.
+    # Don’t localize `per_page` and `pagination`
+    invalid_pagination_per_page: L’opció `per_page` de `pagination` ha de ser un nombre enter positiu, com ara `50`.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: L’opció `stages` de `publish_mode` ha de començar amb `draft` i llistar les etapes en l’ordre `draft`, `pending_review`, `pending_publish`, sense repetir-ne cap.
     # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
@@ -3107,8 +3489,14 @@ config:
     option_field_not_found: L’opció `{$option}` fa referència a `{$name}`, però no hi ha cap camp amb aquest nom definit.
     # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
     fieldset_not_found: El conjunt de camps «{$name}» s’inclou, però no està definit a l’opció `fieldsets`.
-    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
-    circular_fieldset: 'Un conjunt de camps no es pot incloure a si mateix, ni directament ni a través d’un altre: {$path}.'
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`; Don’t localize `max_depth`
+    circular_fieldset: 'Un conjunt de camps s’inclou a si mateix: {$path}. Per repetir-lo fins a una profunditat determinada, afegiu l’opció `max_depth` a la inclusió que tanca el bucle.'
+    # {$name} is the fieldset name and {$path} is the names of the fieldsets including each other, e.g. `card → card`
+    fieldset_in_own_list: 'El conjunt de camps «{$name}» s’inclou a si mateix a la mateixa llista de camps: {$path}. Només es pot repetir dins d’un camp List o Object.'
+    # {$name} is the fieldset name, and {$min} and {$max} are numbers; Don’t localize `max_depth`
+    invalid_fieldset_max_depth: L’opció `max_depth` de la inclusió de «{$name}» ha de ser un nombre enter entre {$min} i {$max}.
+    # {$name} is the fieldset name and {$max} is a formatted number; Don’t localize `max_depth`
+    fieldset_too_large: La configuració té més de {$max} camps un cop es repeteix el conjunt de camps «{$name}». Reduïu l’opció `max_depth` o incloeu el conjunt de camps en menys llocs.
     # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
     fieldset_invalid_type: El conjunt de camps «{$fieldset}» no es pot incloure a l’opció `types`, perquè el seu camp `{$name}` no és un camp Object amb l’opció `fields`.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
@@ -3119,6 +3507,8 @@ config:
     invalid_regex: L’opció `{$option}` conté una expressió regular no vàlida, `{$pattern}`, que s’ignora.
     # {$name} is the group name from the configuration; Don’t localize `reorder`, `group` and `view_groups`
     invalid_reorder_group: L’opció `reorder` fa referència a un grup de visualització anomenat `{$name}`, però no hi ha cap grup amb aquest nom definit a l’opció `view_groups`.
+    # {$path} is the folder path from the configuration; Don’t localize `nested.folders`
+    duplicate_nested_folder_path: L’opció `nested.folders` llista la carpeta `{$path}` més d’una vegada.
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit` and `fields`
     invalid_bulk_edit_field: La llista `fields` de l’opció `bulk_edit` fa referència a un camp anomenat `{$name}`, però no hi ha cap camp de nivell superior amb aquest nom definit a la col·lecció.
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit`, `fields` and `multiple`
@@ -3133,6 +3523,8 @@ config:
     invalid_view_group_field: L’opció `view_groups` fa referència a un camp anomenat `{$name}`, però no hi ha cap camp amb aquest nom definit a la col·lecció.
     # {$name} is the field name from the configuration; Don’t localize `view_filters`
     invalid_view_filter_field: L’opció `view_filters` fa referència a un camp anomenat `{$name}`, però no hi ha cap camp amb aquest nom definit a la col·lecció.
+    # {$name} is the field name from the configuration; Don’t localize `view_filters`, `pattern`, `Boolean`, `Relation`, `Select`, `String` and `List`
+    unsupported_view_filter_field: L’opció `view_filters` no pot oferir els valors de `{$name}` per filtrar. Sense cap `pattern` ni opció de comparació, només s’admet un camp Boolean, Relation, Select, String o List sense subcamps.
     # {$count} is the 1-based view group index in the configuration array; Don’t localize `name`
     missing_view_group_name: El grup de visualització {$count} ha de tenir l’opció `name` definida com a cadena no buida.
     # {$name} is the invalid or duplicate view group name
@@ -3140,6 +3532,8 @@ config:
     duplicate_view_group_name: Els noms dels grups de visualització han de ser únics, però `{$name}` s’usa més d’una vegada.
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: El filtre de visualització {$count} ha de tenir l’opció `name` definida com a cadena no buida.
+    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `label` and `pattern`
+    missing_view_filter_label: El filtre de visualització {$count} ha de tenir l’opció `label` quan té una opció `pattern` o una opció de comparació.
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: El nom del filtre de visualització `{$name}` no és vàlid. No pot contenir caràcters especials.
     duplicate_view_filter_name: Els noms dels filtres de visualització han de ser únics, però `{$name}` s’usa més d’una vegada.
@@ -3147,11 +3541,18 @@ config:
     invalid_view_group_default: L’opció `default` de `view_groups` està definida com a `{$name}`, però cap grup de vista no té aquest nom.
     # {$name} is the default view filter name from the configuration; Don’t localize `default` and `view_filters`
     invalid_view_filter_default: L’opció `default` de `view_filters` està definida com a `{$name}`, però cap filtre de vista no té aquest nom.
+    # {$name} is the default view filter name from the configuration; Don’t localize `default`, `view_filters` and `pattern`
+    unsupported_view_filter_default: L’opció `default` de `view_filters` està definida com a `{$name}`, però un filtre de visualització sense `pattern` ni opció de comparació no té cap valor per aplicar per defecte.
     # {$count} is the 1-based collection index in the configuration array; Don’t localize `name`
     missing_collection_name: La col·lecció {$count} ha de tenir l’opció `name` definida com a cadena no buida.
     # {$name} is the invalid or duplicate collection name
     invalid_collection_name: El nom de la col·lecció `{$name}` no és vàlid. No pot contenir caràcters especials.
     duplicate_collection_name: Els noms de les col·leccions han de ser únics, però `{$name}` s’usa més d’una vegada.
+    # {$count} is the 1-based collection group index; Don’t localize `name`
+    missing_collection_group_name: El grup de col·leccions {$count} ha de tenir l’opció `name` definida com a cadena no buida.
+    # {$name} is the invalid or duplicate collection group name
+    invalid_collection_group_name: El nom del grup de col·leccions `{$name}` no és vàlid. No pot contenir caràcters especials.
+    duplicate_collection_group_name: Els noms dels grups de col·leccions han de ser únics, però `{$name}` s’usa més d’una vegada.
     # {$count} is the 1-based file index inside a file collection; Don’t localize `name`
     missing_collection_file_name: El fitxer de col·lecció {$count} ha de tenir l’opció `name` definida com a cadena no buida.
     # {$name} is the invalid or duplicate collection file name
@@ -3161,6 +3562,30 @@ config:
     collection_no_fields: La col·lecció ha de tenir l’opció `fields` o `field_groups` definida amb almenys un camp.
     # Don’t localize `fields` and `field_groups`
     collection_file_no_fields: El fitxer de col·lecció ha de tenir l’opció `fields` o `field_groups` definida amb almenys un camp.
+    # {$count} is the 1-based companion file index; Don’t localize `name`
+    missing_companion_file_name: El fitxer complementari {$count} ha de tenir l’opció `name` definida com a cadena no buida.
+    # {$name} is the invalid or duplicate companion file name
+    invalid_companion_file_name: El nom del fitxer complementari `{$name}` no és vàlid. No pot contenir caràcters especials.
+    duplicate_companion_file_name: Els noms dels fitxers complementaris han de ser únics, però `{$name}` s’usa més d’una vegada.
+    # Don’t localize `fields` and `field_groups`
+    companion_file_no_fields: El fitxer complementari ha de tenir l’opció `fields` o `field_groups` definida amb almenys un camp.
+    # Don’t localize `path`
+    companion_file_no_path: El fitxer complementari ha de tenir definida l’opció `path`.
+    # {$path} is the option value; Don’t localize `path`
+    invalid_companion_file_path: El `path` del fitxer complementari `{$path}` no és vàlid. Ha de ser un camí relatiu a la carpeta de la col·lecció, sense extensió de fitxer.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`. The curly brackets
+    # are escaped with backslashes for MessageFormat 2
+    invalid_companion_path_tag: L’opció `path` `{$path}` no és vàlida. L’etiqueta `\{\{slug\}\}` és l’única etiqueta de plantilla admesa amb l’opció `companion_files`.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`
+    companion_path_slug_required: L’opció `path` `{$path}` no és vàlida. Ha de contenir l’etiqueta `\{\{slug\}\}` amb l’opció `companion_files`.
+    # {$path} is the option value
+    duplicate_companion_path: El camí `{$path}` és el mateix que el d’un altre fitxer de l’entrada.
+    # Don’t localize `i18n`, `locale` and `folder`
+    companion_file_i18n_required: El fitxer complementari ha de tenir definida l’opció `i18n` si el marcador `locale` s’usa al camí `folder`.
+    # Don’t localize `companion_files`
+    unsupported_companion_files: L’opció `companion_files` només s’admet en una col·lecció d’entrades.
+    # {$prop} is the option name; Don’t localize `companion_files`
+    companion_files_unsupported_option: L’opció `companion_files` no es pot usar amb l’opció `{$prop}`.
     # Don’t localize `fields` and `field_groups`
     field_groups_with_fields: Les opcions `fields` i `field_groups` no es poden usar alhora. L’opció `field_groups` s’ignora.
     # {$count} is the 1-based field group index; Don’t localize `name`
@@ -3194,6 +3619,8 @@ config:
     date_field_type: 'El tipus de camp Date obsolet no és compatible amb Sveltia CMS. Useu el tipus de camp DateTime amb l’opció `type: date` en el seu lloc.'
     # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
     hidden_field_locale_without_i18n: L’opció `default` d’un camp Hidden usa el marcador `\{\{locale\}\}`, però la i18n no està habilitada per a la col·lecció, de manera que el contingut no té cap llengua amb què emplenar-lo.
+    # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
+    compute_field_locale_without_i18n: L’opció `value` d’un camp Compute usa el marcador `\{\{locale\}\}`, però la i18n no està habilitada per a la col·lecció, de manera que el contingut no té cap llengua amb què emplenar-lo.
     # {$timeZone} is the invalid IANA timezone identifier from the configuration
     invalid_timezone: 'Zona horària no vàlida: {$timeZone}. Ha de ser un identificador de zona horària IANA vàlid com `America/New_York` o `Asia/Tokyo`.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
@@ -3208,12 +3635,34 @@ config:
     removed_yaml_quote: 'L’opció de col·lecció `yaml_quote` s’ha eliminat a Sveltia CMS 5.0. Useu l’opció `quote` de les opcions globals `output.yaml` en el seu lloc. `yaml_quote: true` equival a `quote: double`.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: L’opció `allow_multiple` no és compatible amb Sveltia CMS. Useu l’opció `multiple`, que per defecte és `false`.
-    # Don’t localize `field`, `fields`, and `types`
-    invalid_list_field: El camp List no pot tenir alhora les opcions `field`, `fields` i `types`.
+    # Don’t localize `condition`, `all` and `any`
+    condition_list: L’opció `condition` no pot ser una llista. Useu `all` o `any` per combinar regles.
+    condition_all_and_any: L’opció `condition` no pot tenir alhora `all` i `any`.
+    condition_mixed: L’opció `condition` no pot tenir `all` o `any` juntament amb una regla.
+    condition_nested: Les regles d’`all` o `any` de l’opció `condition` no es poden imbricar.
+    condition_empty_list: La llista `all` o `any` de l’opció `condition` ha de tenir almenys una regla.
+    # Don’t localize `condition` and `field`
+    condition_no_field: Cada regla de l’opció `condition` ha de tenir l’opció `field`.
+    # {$field} is the field name from the configuration; Don’t localize `eq`, `in` and `empty`
+    condition_no_operator: La regla `condition` de `{$field}` ha de tenir un operador, com ara `eq`, `in` o `empty`.
+    # {$name} is the field name from the configuration
+    condition_unknown_field: L’opció `condition` fa referència a un camp anomenat `{$name}`, però no hi ha cap camp amb aquest nom definit.
+    condition_wildcard: L’opció `condition` no pot usar `*`, com a `{$name}`.
+    condition_list_path: L’opció `condition` no pot fer referència a un camp dels elements d’una llista, com `{$name}`. Feu referència a un camp germà o a tota la llista.
+    # {$path} is the fields referring to each other, e.g. `columns → display → columns`
+    circular_condition: 'Condició circular: {$path}.'
+    # Don’t localize `on_demand`, `output`, `unset_optional_fields` and `true`
+    on_demand_without_unset: L’opció `on_demand` requereix que l’opció `unset_optional_fields` de les opcions globals `output` sigui `true`.
+    # Don’t localize `on_demand`, `required` and `false`
+    on_demand_required: L’opció `on_demand` no es pot usar en un camp obligatori. Definiu l’opció `required` com a `false`.
+    # Don’t localize `on_demand`
+    on_demand_unsupported: L’opció `on_demand` no s’admet per a aquest camp, ja que no es pot deixar sense definir.
+    # Don’t localize `field`, `fields`, `field_groups` and `types`
+    invalid_list_field: El camp List no pot tenir alhora les opcions `field`, `fields` (o `field_groups`) i `types`.
     # {$widget} is the configured widget value of the invalid variable type; Don’t localize `widget` and `object`
     invalid_list_variable_type: El tipus variable del camp List no és vàlid. L’opció `widget` està definida com a `{$widget}` però ha de ser `object`.
-    # Don’t localize `fields`, and `types`
-    invalid_object_field: El camp Object no pot tenir alhora les opcions `fields` i `types`.
+    # Don’t localize `fields`, `field_groups` and `types`
+    invalid_object_field: El camp Object no pot tenir alhora les opcions `fields` (o `field_groups`) i `types`.
     # {$min} and {$max} are option names such as `min` and `max` or `minlength` and `maxlength`
     invalid_range_options: L’opció `{$min}` no pot ser superior a l’opció `{$max}`.
     # {$step} is the configured value; Don’t localize `step`
@@ -3250,6 +3699,8 @@ config:
     list_field_map_key_option_not_string: L’opció `map_key_field` del camp List fa referència a `{$name}`, però les opcions del subcamp han de tenir valors de cadena, ja que cada clau s’emmagatzema com a cadena.
     # {$name} is the subfield name; Don’t localize `map_key_field` and `required`
     list_field_map_key_not_required: L’opció `map_key_field` del camp List fa referència a `{$name}`, però el subcamp no pot ser opcional, ja que cada element necessita una clau. Suprimiu-ne l’opció `required`.
+    # {$name} is the subfield name; Don’t localize `map_key_field` and `condition`
+    list_field_map_key_conditional: L’opció `map_key_field` del camp List fa referència a `{$name}`, però el subcamp no es pot amagar, ja que cada element necessita una clau. Suprimiu-ne l’opció `condition`.
     # {$name} is the subfield name; Don’t localize `map_key_field`, `i18n: false` and `i18n: duplicate`
     list_field_map_key_not_localized: 'L’opció `map_key_field` del camp List fa referència a `{$name}`, però el subcamp no pot tenir `i18n: false`, ja que els elements necessiten una clau en cada llengua. Useu `i18n: duplicate` o suprimiu l’opció.'
     # Don’t localize `i18n`, `duplicate_if_empty`, `multiple` and `true`
@@ -3278,10 +3729,20 @@ config:
     object_field_no_subfields: L’opció `fields` o `types` del camp Object ha de tenir almenys un element.
     # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
     image_unknown_property: L’opció `{$option}` té un element anomenat `{$name}`, que no és una propietat d’imatge. Afegiu l’opció `property` a l’element per indicar quina propietat conté.
+    # {$option} is `fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    video_unknown_property: L’opció `{$option}` té un element anomenat `{$name}`, que no és una propietat de vídeo. Afegiu l’opció `property` a l’element per indicar quina propietat conté.
     # {$option} is `fields` or `image_fields`; {$name} is the property name
     image_duplicate_property: L’opció `{$option}` no pot tenir la propietat `{$name}` més d’una vegada.
     # {$option} is `fields` or `image_fields`; Don’t localize `src`
     image_missing_src: L’opció `{$option}` ha d’incloure la propietat `src`.
+    # {$name} is the item’s name from the configuration; Don’t localize `fields` and `property`
+    date_time_unknown_property: L’opció `fields` té un element anomenat `{$name}`, que no és una propietat DateTime. Afegiu l’opció `property` a l’element per indicar quina propietat conté.
+    # {$name} is the property name; Don’t localize `fields`
+    date_time_duplicate_property: L’opció `fields` no pot tenir la propietat `{$name}` més d’una vegada.
+    # Don’t localize `fields` and `datetime`
+    date_time_missing_datetime: L’opció `fields` ha d’incloure la propietat `datetime`.
+    # Don’t localize `auto_now` and `fields`
+    date_time_auto_now_unsupported: L’opció `auto_now` no es pot usar juntament amb l’opció `fields`.
     # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
     seo_unknown_property: L’opció `fields` té un element anomenat `{$name}`, que no és una propietat SEO. Afegiu l’opció `property` a l’element per indicar quina propietat conté, o l’opció `widget` per convertir-lo en un camp normal.
     # {$name} is the property name; Don’t localize `fields`
@@ -3290,11 +3751,21 @@ config:
     seo_invalid_length: L’opció `length` de la propietat `{$name}` ha de ser una llista amb el nombre mínim i màxim de caràcters, com ara `[50, 60]`.
     # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
     seo_ai_unsupported_property: L’opció `use_ai` no està disponible per a la propietat `{$name}`. Useu-la amb `title` o `description`.
+    relation_field_no_collection: Cal definir l’opció `collection` o `collections` per a una relació.
+    # Don’t localize `collection` and `collections`
+    relation_field_collection_and_collections: Les opcions `collection` i `collections` no es poden usar alhora.
+    # Don’t localize `file` and `collections`
+    relation_field_file_with_collections: L’opció `file` no es pot usar amb l’opció `collections`. Definiu-la en un element de `collections`.
+    # {$first} and {$second} are collection names, followed by a file name after a slash if any; Don’t localize `value_field` and `collection`
+    relation_field_value_collision: Les col·leccions `{$first}` i `{$second}` comparteixen la mateixa plantilla `value_field`, de manera que una entrada d’una es pot confondre amb una entrada de l’altra. Afegiu-hi l’etiqueta `\{\{collection\}\}` o un prefix diferenciat.
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: La col·lecció referenciada `{$collection}` no és vàlida o no està definida.
     relation_field_invalid_collection_file: El fitxer referenciat `{$file}` no és vàlid o no està definit.
     # Don’t localize `file`
     relation_field_missing_file_name: L’opció `file` ha de estar definida per a una relació amb una col·lecció de fitxers.
+    # Don’t localize `slug_field`, `value_field` and `slug`
+    slug_field_conflict: L’opció `slug_field` no pot usar la propietat `{$key}`, que ja usa l’opció `{$option}`.
+    relation_field_slug_field: La propietat `{$field}` no es desa a la col·lecció `{$collection}`, que usa l’opció `slug_field`. Useu `\{\{slug\}\}` a l’opció `value_field`.
     relation_field_invalid_value_field: El camp de valor referenciat `{$field}` no és vàlid o no està definit.
     # {$collection} is the referenced collection name; Don’t localize `file`, `value_field` and `slug`.
     # The curly brackets are escaped with backslashes for MessageFormat 2
@@ -3347,10 +3818,20 @@ config:
     invalid_library_folder: L’opció `folders` de la biblioteca multimèdia per defecte conté una carpeta `{$key}` desconeguda. Ha de ser `field`, `entry`, `file`, `collection`, `global` o `assets:` seguit del nom d’una col·lecció de recursos.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: L’opció `{$prop}` no és compatible amb Sveltia CMS. S’ignorarà.
+    # {$name} is the name of a stock photo service, such as “Unsplash”. {$option} is an option path from
+    # the configuration, such as `media_libraries.stock_assets.providers[0]`
+    retired_stock_provider: El proveïdor de fotos d’estoc {$name} ja no s’admet. S’ignorarà. Traieu-lo de `{$option}`.
     # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
     invalid_theme_option: L’opció `{$option}` està definida com a `{$value}`, que no es pot usar, de manera que s’usa el valor per defecte.
+    invalid_preview_size: La mida de previsualització `{$name}` s’ignora. `width` i `height` han de ser nombres enters de {$min} a {$max}.
+    # Don’t localize `editor.live_preview` and `preview_path`
+    live_preview_without_preview_path: L’opció `editor.live_preview` està activada, però `preview_path` no està definida, de manera que es mostra la previsualització integrada.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: L’opció `stages` de `publish_mode` només s’aplica al mode de publicació `editorial_workflow`, de manera que s’ignora amb `{$type}`.
+    # Don’t localize `external_review`, `publish_mode`, `editorial_workflow` and `draft`
+    publish_mode_external_review_ignored: L’opció `external_review` de `publish_mode` només s’aplica al mode de publicació `editorial_workflow` amb una etapa de revisió després de `draft`, de manera que s’ignora.
+    # Don’t localize `direct_publish`, `publish_mode` and `external_review`
+    publish_mode_direct_publish_ignored: L’opció `direct_publish` de `publish_mode` s’ignora perquè `external_review` està habilitada.
     # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
     ai_provider_api_key_exposed: L’opció `apiKey` del proveïdor «{$provider}» de l’opció `ai_providers` conté una clau, que pot veure tothom qui pugui llegir la configuració. S’ignora. Escriviu-la com a variable d’entrada, com ara `$\{input:apiKey\}`, i introduïu la clau a la configuració de la IA.
     # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
@@ -3361,6 +3842,14 @@ config:
     inline_component_multiline_pattern: El `pattern` d’aquest component en línia té el marcador `m` o `s` o coincideix amb salts de línia, però un component en línia només es cerca dins d’un paràgraf.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'L’element `{$name}` de l’opció `{$option}` s’ignora, ja que un camp amb `multiline: false` només pot contenir contingut en línia.'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_unsupported: L’element `{$name}` de l’opció `toolbar_menus` s’ignora, ja que no es pot col·locar en un menú de la barra d’eines.
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_duplicate: L’element `{$name}` apareix més d’una vegada a l’opció `toolbar_menus`, de manera que només s’usa el primer.
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`, `buttons` and `editor_components`
+    toolbar_menu_item_disabled: L’element `{$name}` de l’opció `toolbar_menus` no es mostra, ja que no està habilitat amb l’opció `buttons` o `editor_components`.
+    # Don’t localize `math` and `toolbar_menus`
+    toolbar_menu_math_disabled: L’element `math` de l’opció `toolbar_menus` no es mostra, ja que l’opció `math` no està activada.
     # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
     image_ai_unsupported_property: L’opció `use_ai` no està disponible per a la propietat `{$name}`. Useu-la amb `alt`, `description` o `focus`.
     # RichText field: `image_fields` option given along with the options it replaces
@@ -3375,6 +3864,12 @@ config:
     compute_field_self_reference: L’opció `value` del camp Compute fa referència al mateix camp com a `{$name}`, de manera que el seu valor canvia cada vegada que es calcula i no s’estabilitza mai.
     # {$name} is a template tag like `fields.total`; Don’t localize `value`
     compute_field_reference_cycle: L’opció `value` del camp Compute fa referència a `{$name}`, un altre camp Compute que fa referència a aquest camp, directament o a través d’altres camps, de manera que els seus valors no s’estabilitzen mai.
+    # {$widget} is a field type name, {$option} is an option name and {$tag} is a template tag
+    unsupported_template_tag: L’opció `{$option}` d’un camp {$widget} usa `{$tag}`, que no s’admet, de manera que no es resol en res.
+    # {$suggestion} is a template tag to use instead; see above for the others
+    unsupported_template_tag_suggestion: L’opció `{$option}` d’un camp {$widget} usa `{$tag}`, que no s’admet, de manera que no es resol en res. Useu `{$suggestion}` en el seu lloc.
+    # {$option} is an option name and {$tag} is a template tag; Don’t localize `fields.*`
+    hidden_field_unsupported_field_tag: L’opció `{$option}` d’un camp Hidden usa `{$tag}`, que no s’admet, de manera que no es resol en res. Useu un camp Compute per fer referència a un altre camp.
     # Don’t localize `localize_format`, `true` and `de`
     localize_format_without_i18n: L’opció `localize_format` és `true`, però la i18n no està habilitada per a la col·lecció, de manera que el valor s’escriu en anglès. Definiu l’opció amb un codi de llengua com ara `de` en el seu lloc.
     # {$locale} is the locale code from the configuration; Don’t localize `localize_format`
@@ -3385,16 +3880,28 @@ config:
     preview_path_date_field_not_found: L’opció `preview_path_date_field` fa referència a un camp anomenat `{$name}`, però no hi ha cap camp DateTime definit amb aquest nom, de manera que no es mostrarà l’enllaç de previsualització.
     # {$name} is the template tag from the configuration; Don’t localize `preview_path`
     preview_path_field_not_found: L’opció `preview_path` fa referència a `{$name}`, però no hi ha cap camp amb aquest nom definit a la col·lecció, de manera que no es mostrarà l’enllaç de previsualització.
+    # Don’t localize `link_path`
+    link_path_no_date_field: L’opció `link_path` usa etiquetes de data i hora, però la col·lecció no té cap camp DateTime d’on llegir-les, de manera que l’entrada no se suggerirà com a enllaç.
+    # {$name} is the field name from the configuration; Don’t localize `preview_path_date_field`
+    link_path_date_field_not_found: L’opció `preview_path_date_field` fa referència a un camp anomenat `{$name}`, però no hi ha cap camp DateTime definit amb aquest nom, de manera que l’entrada no se suggerirà com a enllaç.
+    # {$name} is the template tag from the configuration; Don’t localize `link_path`
+    link_path_field_not_found: L’opció `link_path` fa referència a `{$name}`, però no hi ha cap camp amb aquest nom definit a la col·lecció, de manera que l’entrada no se suggerirà com a enllaç.
     # {$name} is the default identifier field name; Don’t localize `identifier_field` and `slug`
     missing_identifier_field: La col·lecció no té cap camp `{$name}` per anomenar les entrades noves, de manera que cada entrada nova rep un slug aleatori. Afegiu un camp `{$name}` o definiu l’opció `identifier_field` o `slug`.
     # Don’t localize `slug`, `i18n`, `multiple_files`, `multiple_folders` and `multiple_root_folders`
     slug_i18n_ineffective: L’opció `i18n` de `slug` no té cap efecte, perquè la col·lecció no usa l’estructura i18n `multiple_files`, `multiple_folders` o `multiple_root_folders`, on cada llengua té el seu propi fitxer.
     # Don’t localize `slug`, `template` and `auto_increment`
     slug_template_ignored: L’opció `template` de `slug` s’ignora, perquè l’opció `auto_increment` numera els slugs en el seu lloc.
+    # Don’t localize `slug_field`, `i18n` and `localize`
+    slug_field_not_localized: L’opció `slug_field` no té cap efecte sense slugs localitzats. Habiliteu l’opció de slug `i18n` o useu el marcador `localize` a la plantilla del slug, juntament amb una estructura i18n que tingui un fitxer per a cada llengua.
+    slug_field_nested: L’opció `slug_field` no té cap efecte en una col·lecció amb entrades imbricades.
+    slug_field_field: L’opció `slug_field` no té cap efecte perquè hi ha definit un camp anomenat `{$key}`.
     # {$file} is the file path; Don’t localize `file`, `locale`, `i18n`, `false`,
     # `omit_default_locale_from_file_path` and the example paths. The curly brackets in the examples
     # are escaped with backslashes for MessageFormat 2
     locale_not_omitted_from_file_path: El marcador `locale` no es pot treure del camí `file` `{$file}`, de manera que la llengua per defecte s’hi manté malgrat l’opció i18n `omit_default_locale_from_file_path`. Per ometre la llengua, useu el marcador com a nom de carpeta complet, com ara `\{\{locale\}\}/about.md`, o entre el nom del fitxer i l’extensió, com ara `about.\{\{locale\}\}.md`. Per mantenir-la, definiu l’opció com a `false` a l’opció `i18n` del fitxer.
+    # Don’t localize `admin`
+    collection_file_admin_ignored: L’opció `admin` només s’admet per als singletons. S’ignorarà.
     # Don’t localize `i18n`
     i18n_not_configured: L’opció `i18n` està habilitada, però la i18n no està configurada al nivell superior de la configuració ni a la col·lecció, de manera que l’opció no té cap efecte.
     # Don’t localize `public_folder` and `media_folder`
@@ -3428,6 +3935,7 @@ config_editor:
     private_config: La configuració no es pot editar aquí perquè una part és en un fitxer de configuració privat.
     no_file_access: La configuració no es pot editar amb aquest rerefons.
     read_only: No podeu editar la configuració perquè no podeu fer canvis al repositori.
+    other_branch: La configuració no es pot editar aquí perquè esteu treballant en una branca diferent de la configurada, mentre que el lloc serveix la seva pròpia configuració.
   # Finding the configuration file in the repository
   locating: S’està buscant el fitxer de configuració al repositori…
   # {$url} is the URL the configuration file is served at
@@ -3457,6 +3965,16 @@ config_editor:
   file_collection: Col·lecció de fitxers
   singleton: Singleton
   divider: Separador
+  # Group of collections and singletons, shown under a heading in the collection list
+  collection_group: Grup de col·leccions
+  add_collection_group: Afegeix un grup de col·leccions
+  # Item of the collection list standing for the settings of a collection group
+  group_settings: Configuració del grup
+  # Choice of the Collection Group list for an item that isn’t in a group
+  no_collection_group: Cap
+  # Action to move the items of a collection group out of it and remove the group
+  ungroup_collections: Desagrupa
+  ungroup_collections_confirm: Voleu treure els elements d’aquest grup? El grup i les seves opcions se suprimeixen.
   # Label of a collection list item without a name
   unnamed: Sense nom
   add_item: Afegeix
@@ -3469,6 +3987,16 @@ config_editor:
   text: Text
   # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
   list: Llista
+  # Choice of a value that is a number
+  number: Número
+  # Actions on a list of values, e.g. of a Relation field filter
+  add_value: Afegeix un valor
+  delete_value: Suprimeix el valor
+  # Asked before a change of an option that would lose some of its settings; {$name} is the option name
+  discard_settings: Descarta la configuració
+  discard_settings_confirm: Algunes opcions de «{$name}» no es poden conservar amb aquesta elecció. Voleu descartar-les?
+  # Shown in the Index File tab while the index file has no fields of its own
+  index_file_no_fields: El fitxer índex usa els camps de la col·lecció. Afegiu un camp per donar-li camps propis.
   no_options: No hi ha res per editar aquí.
   no_schema: Les opcions no es poden editar perquè aquesta versió del CMS no inclou l’esquema de configuració.
   # Tabs of a collection or singleton
@@ -3476,6 +4004,16 @@ config_editor:
   fields: Camps
   files: Fitxers
   add_file: Afegeix un fitxer
+  # Companion files: other files of each entry of an entry collection, edited in tabs
+  companion_files: Fitxers complementaris
+  add_companion_file: Afegeix un fitxer complementari
+  # {$name} is the companion file label or name
+  delete_companion_file_confirm: Voleu suprimir «{$name}»? Els seus fitxers de contingut es conserven al repositori.
+  # Don’t localize `nested`, `meta.path` and `file`
+  companion_files_unsupported: Els fitxers complementaris no es poden usar amb l’opció `nested`, `meta.path` o `file`.
+  # Below the input for the path of a new companion file. The curly brackets are escaped; Don’t localize `slug`
+  companion_path_description: El camí relatiu a la carpeta de la col·lecció, sense extensió de fitxer, p. ex., \{\{slug\}\}/details.
+  companion_path_error: Introduïu un camí relatiu a la carpeta de la col·lecció que contingui \{\{slug\}\}.
   # Field tree
   add_field: Afegeix un camp
   add_subfield: Afegeix un subcamp
@@ -3488,21 +4026,36 @@ config_editor:
   # Field groups, shown as tabs in the entry editor
   field_group: Grup de camps
   add_field_group: Afegeix un grup de camps
-  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  # Action to put the fields of a collection, file or Object/List field in a field group, so more groups can be added
   group_fields: Agrupa els camps
   # Button submitting the dialog of the action above
   group: Agrupa
   ungroup_fields: Desagrupa els camps
   ungroup_fields_confirm: Voleu treure els camps dels seus grups? Els grups i les seves opcions se suprimeixen.
   # {$name} is the field group label or name
-  delete_field_group_confirm: Voleu suprimir «{$name}» i els seus camps? Els valors introduïts s’hi conserven als fitxers de contingut.
+  delete_field_group_confirm: Voleu suprimir «{$name}» i els seus camps? Els valors introduïts s’hi conserven als fitxers de contingut, tret que trieu suprimir-los en desar.
   # Kind of an item standing for the fields defined together in the `fieldsets` option
   fieldset: Conjunt de camps
   fieldset_description: Els camps d’aquest conjunt de camps es defineixen a la pestanya Conjunts de camps. Els canvis que hi feu s’apliquen allà on s’inclogui el conjunt.
   fieldset_missing: Aquest conjunt de camps no està definit.
   edit_fieldset: Edita el conjunt de camps
+  # Shown below the input for the `max_depth` option of an include of a fieldset; Don’t localize `required` and `false`
+  fieldset_max_depth_description: 'El nombre de vegades que es pot imbricar el conjunt de camps, comptant el més exterior. Un camp List que el repeteixi ha de tenir `required: false`; altrament, la llista buida més interior no es pot desar.'
   # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
   edit_in_field_list: Per editar aquest element, seleccioneu-lo a la llista de camps.
+  # The `condition` option of a field, which shows it only when other fields have certain values.
+  # {$number} is the position of the rule
+  condition_rule: Regla {$number}
+  condition_combinator: Combina les regles amb
+  condition_field: Camp
+  condition_operator: Operador
+  condition_value: Valor
+  choose_field: Trieu un camp
+  choose_value: Trieu un valor
+  add_rule: Afegeix una regla
+  delete_rule: Suprimeix la regla
+  condition_unsupported: Aquesta condició no es pot editar aquí. Editeu-la al fitxer de configuració.
+  delete_condition: Suprimeix la condició
   # Fieldsets tab
   fieldsets: Conjunts de camps
   fieldsets_description: Un conjunt de camps és un grup de camps que es pot incloure a qualsevol col·lecció o fitxer, o en un camp List, Object o SEO.
@@ -3512,6 +4065,8 @@ config_editor:
   # {$name} is the fieldset name
   delete_fieldset_confirm: Voleu suprimir «{$name}»?
   delete_used_fieldset_confirm: Voleu suprimir «{$name}»? Els seus camps es copien als llocs on s’inclou.
+  # {$name} is the fieldset name
+  recursive_fieldset_not_deletable: «{$name}» no es pot suprimir mentre s’inclogui en altres llocs, perquè s’inclou a si mateix. Primer traieu aquestes inclusions.
   # Choice between a new field or variable type, and including a fieldset
   add_kind: Què voleu afegir
   new_field: Camp nou
@@ -3524,16 +4079,21 @@ config_editor:
   # {$name} is the collection or singleton name
   delete_confirm: Voleu suprimir «{$name}»? Els seus fitxers de contingut es conserven al repositori.
   delete_divider_confirm: Voleu suprimir aquest separador?
+  # {$name} is the collection group label or name
+  delete_collection_group_confirm: Voleu suprimir «{$name}» i tot el que conté? Els fitxers de contingut es conserven al repositori.
   # {$name} is the field or variable type label or name
-  delete_field_confirm: Voleu suprimir «{$name}»? Els valors introduïts s’hi conserven als fitxers de contingut.
+  delete_field_confirm: Voleu suprimir «{$name}»? Els valors introduïts s’hi conserven als fitxers de contingut, tret que trieu suprimir-los en desar.
   # {$name} is the file label or name
   delete_file_confirm: Voleu suprimir «{$name}»? El seu fitxer de contingut es conserva al repositori.
+  # {$name} is the name of an item in a list, e.g. a preview size
+  delete_item_confirm: Voleu suprimir «{$name}»?
   # Dialog to add a collection, a file of a file collection, or a singleton
   add_dialog_title:
     entry: Afegeix una col·lecció d’entrades
     file: Afegeix una col·lecció de fitxers
     singleton: Afegeix un singleton
     collection_file: Afegeix un fitxer
+    companion_file: Afegeix un fitxer complementari
   name: Nom
   label: Etiqueta
   folder: Carpeta
@@ -3551,6 +4111,59 @@ config_editor:
   conflict: El fitxer de configuració ha canviat al repositori des que el vau obrir. Recarregueu el CMS per editar la versió més recent.
   save_failed: No s’ha pogut desar la configuració.
   discard_confirm: Voleu descartar els canvis fets a la configuració?
+  # Dialog shown on saving when fields have been renamed, removed or added, to update the content
+  # files along with the configuration
+  content_update:
+    title: Actualitza el contingut
+    # Title and button of the dialog when only options in the configuration are updated
+    save: Desa
+    intro: Alguns camps han canviat. Trieu què voleu actualitzar als vostres fitxers de contingut; es confirmarà juntament amb la configuració.
+    # Headings of the groups of changes
+    type:
+      rename: Camps reanomenats
+      rename_type: Tipus variables reanomenats
+      remove: Suprimeix els valors dels camps eliminats
+      fill: Afegeix els valors per defecte dels camps nous
+    # {$name} is the collection or file name
+    index_file: '{$name} (fitxer índex)'
+    references: Opcions actualitzades a la configuració
+    checking: S’estan comprovant els fitxers de contingut…
+    none_selected: No hi ha res seleccionat, de manera que els fitxers de contingut es queden tal com estan.
+    nothing: No cal canviar cap fitxer de contingut.
+    summary: |
+      .input {$count :integer}
+      .match $count
+        one {{ S’actualitzarà {$count} fitxer de contingut. }}
+        *   {{ S’actualitzaran {$count} fitxers de contingut. }}
+    check_failed: No s’han pogut comprovar els fitxers de contingut. Torneu-ho a provar.
+    config_file: El fitxer de configuració també és un fitxer de contingut, de manera que no s’actualitza juntament amb el contingut.
+    skipped: |
+      .input {$count :integer}
+      .match $count
+        one {{ {$count} fitxer es deixarà tal com està. }}
+        *   {{ {$count} fitxers es deixaran tal com estan. }}
+    # Why a file is left as it is
+    skip_reason:
+      conflict: Ja existeix un valor amb el nom nou.
+      shared: Una altra col·lecció que usa el mateix fitxer encara té el camp.
+      body_field: El canvi afecta el cos del fitxer.
+      read_only: El fitxer no es pot modificar.
+      data_loss: Si es tornés a desar el fitxer, se’n perdrien algunes dades.
+      failed: No s’ha pogut comprovar el fitxer. Vegeu la consola del navegador per a més detalls.
+    # Shown after a shortened list of files; {$count} is the number of files not listed
+    more: |
+      .input {$count :integer}
+      .match $count
+        one {{ …i {$count} fitxer més }}
+        *   {{ …i {$count} fitxers més }}
+    removal_warning: Els valors suprimits no es poden restaurar al CMS. Per recuperar-los, revertiu la confirmació al vostre repositori.
+    note: És possible que les plantilles del lloc, les plantilles de previsualització personalitzades i els ganxos d’esdeveniments encara usin els noms antics. No s’actualitzen, i tampoc els esborranys no desats.
+    unpublished_note: Les entrades no publicades tampoc no s’actualitzen, i poden entrar en conflicte amb aquest canvi.
+    # Buttons
+    ok_button: Desa i actualitza el contingut
+    config_only: Desa només la configuració
+    content_changed: Mentrestant, el contingut ha canviat. Comproveu què s’actualitzarà i torneu a desar.
+    save_failed: No s’han pogut desar la configuració i el contingut.
   # Shown when the user comes back to the editor with changes not saved yet
   restored: S’han restaurat els canvis que heu fet abans i encara no heu desat.
   # Infobars shown after saving to a Git repository
@@ -3590,6 +4203,55 @@ viewing_editorial_workflow_without_review: 'Ara esteu veient el tauler del flux 
 # page only lists the drafts
 viewing_preview_workflow: 'Ara esteu veient la pàgina d’esborranys. Esborranys: {$draft}. Pendents de supressió: {$deletion}.'
 
+change_set:
+  # Button on the Workflow page to start a group of changes reviewed together, and the title of the
+  # dialog asking for its name
+  new: Conjunt de canvis nou
+  # Label of the name field in that dialog
+  name: Nom del conjunt de canvis
+  create: Crea
+  creating: S’està creant el conjunt de canvis…
+  created: El conjunt de canvis està a punt.
+  create_failed: No s’ha pogut crear el conjunt de canvis. Torneu-ho a provar.
+  # Heading of the list of change sets on the Workflow page
+  change_sets: Conjunts de canvis
+  open: Obre
+  # Accessible name of the Open button on a change set card
+  open_named: Obre {$name}
+  files: |
+    .input {$count :integer}
+    .match $count
+      one {{ {$count} fitxer }}
+      *   {{ {$count} fitxers }}
+  working_notice: Esteu treballant en el conjunt de canvis «{$name}». Els vostres canvis es revisen i es publiquen junts.
+  review: Revisa
+  leave: Surt
+  preview: Obre la previsualització
+  publish: Publica
+  publish_title: Publica el conjunt de canvis
+  publish_message: Tots els canvis d’aquest conjunt es publicaran junts.
+  publish_failed: No s’ha pogut publicar el conjunt de canvis. Torneu-ho a provar.
+  # Warning in the dialog confirming the publishing, when the user has edits not saved yet
+  unsaved_drafts: Els esborranys no desats d’aquest conjunt de canvis no es publicaran.
+  # Error notification when the changes are saved but no review can be started for them
+  open_request_failed: No s’ha pogut obrir una sol·licitud de revisió per a aquest conjunt de canvis. Els vostres canvis s’han desat. Torneu a carregar la pàgina per tornar-ho a provar.
+  discard_title: Descarta el conjunt de canvis
+  discard_message: Es perdran tots els canvis d’aquest conjunt. Aquesta acció no es pot desfer.
+  discard_failed: No s’ha pogut descartar el conjunt de canvis. Torneu-ho a provar.
+  status_failed: No s’ha pogut canviar l’estat. Torneu-ho a provar.
+  # Accessible name of the menu to move a change set to another stage
+  change_status: Canvia l’estat del conjunt de canvis
+  empty: Encara no hi ha canvis. Editeu una entrada o un recurs i deseu-lo per afegir-lo a aquest conjunt de canvis.
+  other_files: Altres fitxers
+  deleted: (suprimit)
+  # Error notifications when publishing is refused: the set has been committed to since it was
+  # opened, or holds changes the CMS can’t show
+  publish_refused_changed: Aquest conjunt de canvis s’ha modificat des que el vau obrir. Torneu a carregar la pàgina per revisar-ne la versió més recent abans de publicar-lo.
+  publish_refused_other: Aquest conjunt de canvis no es pot publicar aquí perquè inclou canvis que el CMS no us pot mostrar. Demaneu a un desenvolupador que el revisi.
+  # Warning on the change set screen when someone else has added changes, and the button to load them
+  changed_elsewhere: Aquest conjunt de canvis s’ha modificat en un altre lloc. Torneu a carregar-lo per revisar-ne la versió més recent abans de continuar.
+  reload: Torna a carregar
+
 # Workflow status names. `drafts` is the plural form used as a column heading,
 # while `draft` is the singular form used in the editor’s status button.
 status:
@@ -3606,6 +4268,137 @@ status:
   deploying: En desplegament
 
 workflow:
+  # Reviews of unpublished entries
+  review:
+    # Warning notification when an entry has been moved to the Ready stage but the pull request
+    # couldn’t be approved on the Git service
+    approval_failed: L’estat ha canviat, però l’aprovació no s’ha pogut registrar al servei Git.
+    # Error when the review has been sent but the status couldn’t be changed afterwards
+    submitted_but_not_moved: La vostra revisió s’ha enviat, però no s’ha pogut canviar l’estat. No torneu a enviar la revisió; canvieu l’estat manualment.
+    # Error when the same review or comment is already being sent
+    already_submitting: Això ja s’està enviant.
+    # Error when the user isn’t permitted to do something with a review
+    not_allowed: No podeu fer això amb aquesta revisió.
+    # Button that opens the Review dialog, in the editor toolbar and the Review panel, and the title of
+    # that dialog
+    review: Revisa
+    # Button in the notice saying changes have been requested, which opens the Review panel
+    show: Mostra la revisió
+    # Buttons in the Review dialog that submit the review, and the button on a changed field that
+    # opens a text box to comment on it
+    comment: Comenta
+    request_changes: Sol·licita canvis
+    approve: Aprova
+    # Outcome of a review in the Review panel
+    verdict_approved: Aprovat
+    verdict_changes_requested: Canvis sol·licitats
+    verdict_commented: Comentat
+    # A review posted through a shared account on behalf of someone. {$name} is who reviewed, {$login}
+    # is the shared account
+    author_via: '{$name} mitjançant {$login}'
+    # Stands for someone whose account no longer exists
+    unknown_author: Usuari desconegut
+    # Note on a review made before the entry was last changed
+    outdated: Desactualitzada
+    # Note on a review that has been dismissed on the Git service
+    dismissed: Desestimada
+    # Note on a review or comment by someone who can’t make changes to the repository
+    outsider: Sense accés d’escriptura
+    refresh: Actualitza
+    # Notes in the Review panel and dialog, for a public and a private repository, and for one that
+    # may be either. {$service} is the Git service name
+    visibility_public: Els comentaris es publiquen a {$service}, on qualsevol els pot llegir.
+    visibility_private: Els comentaris es publiquen a {$service}, on qualsevol persona amb accés al repositori els pot llegir.
+    visibility_unknown: Els comentaris es publiquen a {$service}. Si el repositori és públic, qualsevol els pot llegir.
+    # Added to the notes above for a user whose reviews are posted through a shared account
+    visibility_signature: Les vostres revisions inclouen el vostre nom i nom d’usuari.
+    load_failed: No s’han pogut carregar les revisions.
+    empty: Encara no hi ha cap revisió ni comentari.
+    # Label of the text box and button for a general comment in the Review panel
+    add_comment_label: Afegeix un comentari
+    add_comment: Afegeix el comentari
+    reply: Respon
+    # Accessible name of the text box of a reply
+    reply_label: La vostra resposta
+    resolve: Resol
+    reopen: Reobre
+    # Heading of a collapsed resolved comment. {$label} is the field label
+    resolved_label: 'Resolt: {$label}'
+    # Heading of a resolved discussion started on the Git service
+    resolved_thread: Fil resolt
+    # Where a discussion started on the Git service is. {$path} is a file path, {$line} a line number
+    thread_line: '{$path}, línia {$line}'
+    # Link to a discussion the CMS can’t reply to. {$service} is the Git service name
+    reply_on: Respon a {$service}
+    # Accessible name of the button with a field label that jumps to the field. {$label} is the label
+    go_to_field: Ves a {$label}
+    comment_failed: No s’ha pogut publicar el comentari. Torneu-ho a provar.
+    failed: No s’ha pogut enviar la vostra revisió. Torneu-ho a provar.
+    submitted: La vostra revisió s’ha enviat.
+    # Section of the Review panel listing who is asked to review
+    requested_reviewers: Revisors sol·licitats
+    no_requested_reviewers: No s’ha demanat cap revisió a ningú.
+    request_review: Sol·licita una revisió
+    # Accessible name of the button to withdraw a review request. {$name} is the person
+    remove_reviewer: Treu {$name}
+    no_candidates: No hi ha ningú més a qui demanar-ho.
+    candidates_failed: No s’ha pogut carregar la llista de persones.
+    reviewer_failed: No s’han pogut actualitzar els revisors. Torneu-ho a provar.
+    # Shown in the Review panel when the entry has no unpublished changes
+    nothing_to_review: No hi ha res per revisar.
+    # Explains why the Review button is disabled
+    unsaved: Deseu els canvis abans de revisar.
+    # Accessible name of the Comment button of a changed field, file or entry. {$label} is the field
+    # label, with the language name if there are several, or the name of the file or entry
+    comment_on_field: Comenta {$label}
+    comment_on_entry: Comenta l’entrada sencera
+    # Label of a comment on a whole entry, which is also written to the Git service
+    whole_entry: Entrada sencera
+    # Note on a comment not submitted yet
+    pending: Pendent
+    summary_label: Resum
+    # Heading of the changes in the Review dialog
+    changes: Canvis
+    new_entry: Aquesta entrada encara no s’ha publicat, de manera que tot el que conté és nou.
+    # The same messages for one of the files of an entry made of several files
+    new_file: Aquest fitxer encara no s’ha publicat, de manera que tot el que conté és nou.
+    deleted_file: Aquest fitxer se suprimirà quan es publiqui l’entrada.
+    diff_failed: No s’han pogut carregar els canvis.
+    head_changed: Aquesta entrada ha canviat des que heu obert el diàleg. Mireu els darrers canvis abans d’enviar.
+    show_latest: Mostra els darrers canvis
+    # Warning on the change set page and in the Review dialog of asset files, when there are new
+    # changes
+    files_changed: Els fitxers han canviat des que els vau obrir. Mireu els darrers canvis abans d’enviar.
+    # Kind of change of a file in the Review dialog of the files changed in the Asset Library
+    file_uploaded: Pujat
+    file_deleted: Suprimit
+    file_metadata: Metadades modificades
+    # Confirmation shown when the Review dialog is closed with text that hasn’t been sent
+    discard_title: Voleu descartar la revisió?
+    discard_message: El que heu escrit no s’ha enviat i es perdrà.
+    discard: Descarta
+    # Notice at the top of the entry editor. {$names} lists who asked for changes
+    changes_requested_by: Canvis sol·licitats per {$names}.
+    changes_requested_by_updated: Canvis sol·licitats per {$names}. L’entrada s’ha actualitzat des de llavors.
+  # Notifications in the global toolbar, shown above the title of the entry or change set, or the
+  # number of files
+  review_notifications:
+    # The signed-in user is asked to review the change
+    review_requested: Se sol·licita la vostra revisió
+    # Reviewers have asked the signed-in user to revise their change. {$names} lists the reviewers
+    changes_requested: Canvis sol·licitats per {$names}
+  # Summary of the reviews of an unpublished entry, shown on the cards of the Editorial Workflow page
+  review_badge:
+    changes_requested: Canvis sol·licitats
+    approved: Aprovat
+    # The signed-in user has been asked to review and hasn’t done so yet
+    review_requested: Revisió sol·licitada
+    # Shown next to “Changes requested” or “Approved”. {$names} is the list of reviewers
+    by: per {$names}
+    # Shown next to “Changes requested” when changes have been made since they were asked for
+    updated_since: actualitzat des de llavors
+    # Stands for a reviewer whose account no longer exists
+    unknown_reviewer: usuari desconegut
   # Buttons on a pending deletion card, and their confirmation dialogs. The two actions are the
   # reverse of a normal card’s: one calls the removal off, the other carries it out. The card’s own
   # buttons are labelled “Cancel” and “Delete”; the dialog needs the longer form, because it already
@@ -3702,6 +4495,27 @@ workflow:
       *   {{ {$count} d’elles encara no s’han publicat, de manera que els canvis no publicats es descartaran. Qualsevol versió publicada continuarà publicada. }}
   # Confirmation dialog shown before merging the pull request. Keep the wording free of Git jargon.
   confirm_publishing_entry_after_build: Segur que voleu publicar aquesta entrada? Els vostres canvis seran visibles un cop s’hagi tornat a generar el lloc.
+  # Publish dialogs of entries, change sets and asset requests: warning shown when reviewers have
+  # requested changes, which doesn’t prevent publishing. {$names} is the list of those reviewers
+  publish_changes_requested: Canvis sol·licitats per {$names}.
+  # Same as above, when changes have been made since they were requested
+  publish_changes_requested_updated: Canvis sol·licitats per {$names}. Des de llavors s’han fet més canvis.
+  # Same place, when changes have been made since every approval. {$names} is the list of those who
+  # approved
+  publish_approval_outdated: Versió anterior aprovada per {$names}. Des de llavors s’han fet més canvis.
+  # Publish and schedule dialogs: heading of the list of the files in the media folder that are
+  # published along with the entry, followed by the note on each file, next to its path
+  files_published_along: 'Aquests fitxers es publicaran juntament amb l’entrada:'
+  file_new: Nou
+  file_replaced: Substitueix el fitxer publicat
+  # Notice shown in the entry editor when the entry has unpublished changes that someone else saved
+  # as a draft, which the user’s own changes are added to. {$name} is the name of that person and
+  # {$time} when the draft was last saved
+  existing_draft: '{$name} té canvis no publicats en aquesta entrada, desats per última vegada el {$time}. Tot el que deseu s’hi afegirà.'
+  compare_with_published: Compara amb la versió publicada
+  # Publish dialogs: warning shown when the entry has unpublished changes that someone else saved.
+  # {$name} is the name of that person
+  publishes_others_changes: Això també publicarà els canvis que {$name} ha desat en aquesta entrada.
   # Workflow page: toast notifications shown while an entry is being published from a card, and
   # once publishing has completed
   publishing_entry: S’està publicant l’entrada…
@@ -3720,12 +4534,24 @@ workflow:
   # Error notification when an entry can’t be published because its branch has been committed to
   # since the entry was opened, so what would be published isn’t what was reviewed
   publish_refused_entry_changed: L’entrada s’ha modificat des que la vau obrir. Torneu a carregar la pàgina per revisar-ne la versió més recent abans de publicar-la.
+  # Error notification when an entry can’t be published from the CMS, because it uses an SVG image
+  # in a field that doesn’t allow SVG images, as they can contain a script that would run on the
+  # site. Keep the wording free of Git jargon
+  publish_refused_svg_images: Aquesta entrada no es pot publicar aquí perquè usa una imatge SVG, que pot contenir un script. Useu un altre format d’imatge o demaneu a un desenvolupador que comprovi la imatge i permeti les imatges SVG al camp.
   review_on_x: Revisa a {$service}
   from_fork: Des d’una bifurcació
   fork_entry_editable: Aquesta entrada prové d’una sol·licitud d’incorporació d’un col·laborador oberta des de «{$fork}». Els vostres canvis es desen a la seva branca. Reviseu i fusioneu la sol·licitud d’incorporació al servei Git.
   fork_entry_locked: Aquesta entrada prové d’una sol·licitud d’incorporació d’un col·laborador oberta des de «{$fork}». El col·laborador no permet que els mantenidors l’editin, de manera que aquí només es pot veure.
   fork_not_editable: El col·laborador no permet que els mantenidors editin aquesta sol·licitud d’incorporació.
   fork_entry_gone: La sol·licitud d’incorporació del col·laborador ja no està oberta, de manera que els canvis no s’hi poden desar.
+  # Error shown in the save error dialog when Save and Publish would also change entries or files of
+  # collections whose changes have to be reviewed on the Git service. `{$collections}` is one
+  # collection name or a list of them
+  publish_changes_reviewed_externally: |
+    .input {$count :integer}
+    .match $count
+    one {{ Aquest canvi també actualitza entrades o fitxers de la col·lecció «{$collections}», que s’han de revisar a {$service}, de manera que no es pot publicar de seguida. Deseu l’entrada per a revisió. }}
+    *   {{ Aquest canvi també actualitza entrades o fitxers d’aquestes col·leccions: {$collections}. S’han de revisar a {$service}, de manera que no es pot publicar de seguida. Deseu l’entrada per a revisió. }}
   # Error shown in the save error dialog when an entry can’t be saved for review, because a request
   # the CMS doesn’t show is already open from the branch the entry would be saved to. `{$number}` is
   # the request number, e.g. `#12` on GitHub or `!12` on GitLab. Keep the wording free of Git jargon
@@ -3821,6 +4647,8 @@ prefs:
     api_key_saved: Clau API desada.
     api_key_removed: Clau API suprimida.
     api_key_invalid: La clau API proporcionada no és vàlida. Comproveu-la i torneu-ho a provar.
+    model_saved: Model desat.
+    model_deleted: Model suprimit.
 
   # Preferences operation errors
   error:
@@ -3913,6 +4741,8 @@ prefs:
       # Photo credit attribution
       # {$service} is the stock photo service name
       credit: Fotos proporcionades per {$service}
+      # {$service} is the stock video service name
+      video_credit: Vídeos proporcionats per {$service}
       no_services: No hi ha cap <a>servei de banc d’imatges</a> configurat.
     cloud_storage:
       api_keys:
@@ -3922,6 +4752,13 @@ prefs:
       # {$service} is the cloud storage service name
       field_label: Clau API de {$service}
       no_services: No hi ha cap <a>servei d’emmagatzematge al núvol</a> configurat.
+    # YouTube search. Don’t localize “YouTube”
+    youtube:
+      api_keys:
+        title: Clau API de YouTube
+        description: Gestionar la clau API per a la <a>cerca a YouTube</a>.
+      # API key input label. {$service} is “YouTube”
+      field_label: Clau API de {$service}
 
   # AI panel
   ai:
@@ -3932,6 +4769,44 @@ prefs:
     # API key input label, e.g., “OpenAI GPT API Key”
     # {$service} is the AI service name
     field_label: Clau API de {$service}
+
+    # Section to add models of the user’s own, such as one served by Ollama on their computer
+    custom_models:
+      title: Els vostres models
+      description: Afegiu models propis, com ara un que serveixi Ollama al vostre ordinador. Només es desen en aquest navegador.
+      add: Afegeix un model
+      edit: Edita el model
+      delete: Suprimeix el model
+      # {$model} is the model name
+      confirm_delete: Segur que voleu suprimir el model «{$model}»? Si és l’últim, també se’n suprimirà el proveïdor.
+      # Provider step of the dialog
+      provider: Proveïdor
+      provider_description: Seleccioneu un proveïdor o afegiu un punt de connexió personalitzat, com ara Ollama o una passarel·la de LLM.
+      new_provider: Punt de connexió personalitzat nou
+      next: Següent
+      provider_name: Nom del proveïdor
+      api_type: Tipus d’API
+      api_type_default: Per defecte
+      api_type_chat_completions: API de Chat Completions
+      api_type_responses: API de Responses
+      api_type_messages: API de Messages
+      url: URL del punt de connexió
+      url_placeholder: http://localhost:11434
+      api_key: Clau API (opcional)
+      # Model step of the dialog
+      model_id: ID del model
+      model_name: Nom visible
+      model_url: URL del punt de connexió (opcional)
+      vision: Accepta imatges
+      thinking: Raona abans de respondre
+      max_output_tokens: Nombre màxim de tokens de sortida
+      error:
+        missing_name: Introduïu un nom per al proveïdor.
+        duplicate_name: Ja existeix un proveïdor amb aquest nom.
+        invalid_url: Introduïu una URL vàlida que comenci per http:// o https://.
+        missing_id: Introduïu l’ID del model.
+        duplicate_id: Aquest proveïdor ja té un model amb aquest ID.
+        missing_url: Introduïu l’URL del punt de connexió del model o del proveïdor.
 
   # Accessibility panel
   accessibility:
@@ -3986,6 +4861,25 @@ prefs:
         field_label: Capçalera d’autorització (p. ex., Bearer <testimoni>) (opcional)
         saved: Capçalera d’autorització desada.
         removed: Capçalera d’autorització suprimida.
+    resave:
+      title: Torna a desar el contingut
+      description: Després de canviar la configuració, com ara l’ordre dels camps, torneu a desar totes les entrades perquè s’escriguin amb el format nou, en una sola confirmació. El contingut no canvia i el text Markdown es deixa tal com està, excepte que els components de l’editor s’escriuen amb la seva sortida actual. Els comentaris dels fitxers se suprimeixen, excepte els de la part superior i els definits amb l’opció de camp «comment».
+      button_label: Torna a desar tot el contingut
+      checking: S’estan comprovant els fitxers…
+      nothing: Tots els fitxers ja tenen el format actual.
+      summary: |
+        .input {$count :integer}
+        .match $count
+          one {{ S’actualitzarà {$count} fitxer. }}
+          *   {{ S’actualitzaran {$count} fitxers. }}
+      failed: |
+        .input {$count :integer}
+        .match $count
+          one {{ {$count} fitxer no es pot tornar a desar i es deixarà tal com està. Vegeu la consola del navegador per a més detalls. }}
+          *   {{ {$count} fitxers no es poden tornar a desar i es deixaran tal com estan. Vegeu la consola del navegador per a més detalls. }}
+      check_failed: No s’han pogut comprovar els fitxers. Torneu-ho a provar.
+      save_failed: No s’ha pogut tornar a desar el contingut. Torneu-ho a provar.
+      confirm_button: Torna a desar
 
 # ==============================================================================
 # Keyboard Shortcuts
@@ -3996,6 +4890,8 @@ keyboard_shortcuts_:
   view_content_library: Mostra la biblioteca de continguts
   view_asset_library: Mostra la biblioteca de recursos
   search: Cerca entrades i recursos
+  next_page: Ves a la pàgina següent d’una llista paginada
+  previous_page: Ves a la pàgina anterior d’una llista paginada
   create_entry: Crea una entrada nova
   save_entry: Desa una entrada
   cancel_editing: Cancel·la l’edició de l’entrada

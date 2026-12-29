@@ -23,6 +23,7 @@ import {
   groupFields,
   hasFieldGroups,
   moveFieldToGroup,
+  removeEmptyFieldLists,
   removeField,
   ungroupFields,
 } from './field-tree';
@@ -958,5 +959,19 @@ describe('nested field groups', () => {
       changeFieldType(single, 'object');
       expect(single).toEqual({ name: 'a', widget: 'object', field_groups: groups() });
     });
+  });
+});
+
+describe('removeEmptyFieldLists()', () => {
+  test('removes the empty lists only', () => {
+    const holder = { fields: [], field_groups: [], label: 'Index' };
+
+    removeEmptyFieldLists(holder);
+    expect(holder).toEqual({ label: 'Index' });
+
+    const other = { fields: [{ name: 'title' }], field_groups: 'x' };
+
+    removeEmptyFieldLists(other);
+    expect(other).toEqual({ fields: [{ name: 'title' }], field_groups: 'x' });
   });
 });

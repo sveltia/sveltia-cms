@@ -2,6 +2,7 @@ import { beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
+import { backendName } from '$lib/services/backends';
 import { getCollection, selectedCollection } from '$lib/services/contents/collection';
 import { searchMode } from '$lib/services/search';
 import { env } from '$lib/services/user/env.svelte';
@@ -95,6 +96,26 @@ describe('PrimarySidebar', () => {
     await expect
       .element(page.getByRole('tree', { name: 'Collection List' }))
       .not.toHaveAttribute('aria-controls');
+  });
+
+  test('has the notifications on a small screen, which shows no global toolbar', async () => {
+    await initTestConfig({
+      ...config,
+      backend: { name: 'github', repo: 'me/site' },
+      publish_mode: 'editorial_workflow',
+    });
+    backendName.current = 'github';
+
+    try {
+      const { container } = await render(PrimarySidebar, {});
+
+      expect(container.querySelector('[aria-label="Show Notifications"]')).toBeNull();
+      env.isSmallScreen = true;
+      await expect.element(page.getByRole('button', { name: 'Show Notifications' })).toBeVisible();
+    } finally {
+      backendName.current = undefined;
+      await initTestConfig(config);
+    }
   });
 
   test('searches from the small-screen search bar', async () => {
@@ -207,6 +228,122 @@ describe('PrimarySidebar', () => {
 
       await expect.poll(() => tree.getByRole('treeitem').elements().length).toBe(2);
       expect(tree.element().querySelectorAll('[role="separator"]')).toHaveLength(1);
+    } finally {
+      await initTestConfig(config);
+    }
+  });
+
+  /**
+   * Get the headings and the tree items of the collection list.
+   * @param {Element} tree Tree element.
+   * @returns {{ headings: (string | undefined)[], items: (string | undefined)[] }} Texts.
+   */
+  const readTree = (tree) => ({
+    headings: [...tree.querySelectorAll('[role="group"] > .label')].map((el) =>
+      el.textContent?.trim(),
+    ),
+    items: [...tree.querySelectorAll('[role="treeitem"]')].map((el) =>
+      el.textContent?.replace(/\s+/g, ' ').trim(),
+    ),
+  });
+
+  /**
+   * Field list for a collection.
+   * @type {any}
+   */
+  const fields = [{ name: 'title', widget: 'string' }];
+
+  test.each([false, true])(
+    'shows a heading per collection group (small screen: %s)',
+    async (small) => {
+      env.isSmallScreen = small;
+      await initTestConfig({
+        collections: [{ name: 'posts', label: 'Posts', folder: 'content/posts', fields }],
+        collection_groups: [
+          {
+            name: 'about',
+            label: 'About Page',
+            collections: [
+              { name: 'team', label: 'Team', folder: 'content/team', fields },
+              { divider: true },
+            ],
+            singletons: [{ name: 'intro', label: 'Intro', file: 'data/intro.yml', fields }],
+          },
+          {
+            name: 'empty',
+            collections: [{ name: 'hidden', hide: true, folder: 'content/hidden', fields }],
+          },
+          { name: 'docs', collections: [{ name: 'guides', folder: 'content/guides', fields }] },
+        ],
+        singletons: [{ name: 'site', label: 'Site', file: 'data/site.yml', fields }],
+      });
+
+      try {
+        await render(PrimarySidebar, {});
+
+        const tree = page.getByRole('tree', { name: 'Collection List' });
+
+        await expect.poll(() => tree.getByRole('treeitem').elements().length).toBe(5);
+        expect(readTree(tree.element())).toEqual({
+          headings: ['Collections', 'About Page', 'docs', 'Files'],
+          items: [
+            'bookmark_manager Posts 2',
+            'bookmark_manager Team 0',
+            'edit_document Intro',
+            'bookmark_manager guides 0',
+            'edit_document Site',
+          ],
+        });
+        expect(tree.element().querySelectorAll('[role="separator"]')).toHaveLength(1);
+      } finally {
+        await initTestConfig(config);
+      }
+    },
+  );
+
+  test('leaves out the singletons with the `admin` option', async () => {
+    await initTestConfig({
+      ...config,
+      singletons: [
+        { name: 'about', label: 'About', file: 'data/about.yml', fields },
+        { name: 'site', label: 'Site Settings', file: 'data/site.yml', fields, admin: true },
+      ],
+    });
+
+    try {
+      await render(PrimarySidebar, {});
+
+      const tree = page.getByRole('tree', { name: 'Collection List' });
+
+      await expect.element(tree.getByRole('treeitem', { name: /About/ })).toBeVisible();
+      expect(tree.getByRole('treeitem', { name: /Site Settings/ }).elements()).toHaveLength(0);
+    } finally {
+      await initTestConfig(config);
+    }
+  });
+
+  test('shows the groups when there are only singletons', async () => {
+    await initTestConfig({
+      collections: [],
+      collection_groups: [
+        {
+          name: 'about',
+          label: 'About Page',
+          singletons: [{ name: 'intro', label: 'Intro', file: 'data/intro.yml', fields }],
+        },
+      ],
+    });
+
+    try {
+      await render(PrimarySidebar, {});
+
+      const tree = page.getByRole('tree', { name: 'Collection List' });
+
+      await expect.poll(() => tree.getByRole('treeitem').elements().length).toBe(1);
+      expect(readTree(tree.element())).toEqual({
+        headings: ['About Page'],
+        items: ['edit_document Intro'],
+      });
     } finally {
       await initTestConfig(config);
     }

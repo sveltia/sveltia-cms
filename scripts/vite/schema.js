@@ -187,17 +187,18 @@ export const generateSchema = async () => {
   // CMS doesn’t use them, so they can hold YAML anchors and the like
   schema.definitions.CmsConfig.patternProperties = { '^(?:x-|_)': {} };
 
-  // Require at least one of `collections` or `singletons`
+  // Require at least one of `collections`, `singletons` or `collection_groups`
   schema.definitions.CmsConfig.anyOf = [
     { required: ['collections'] },
     { required: ['singletons'] },
+    { required: ['collection_groups'] },
   ];
 
   // Require either `fields` or `field_groups` where the groups can replace the fields, which the
   // types can only make optional. Having both is reported by the configuration parser. The rule is
   // wrapped in `allOf`, as an `anyOf` would make the object a union, whose branches are told apart
   // by what they require, e.g. a file collection by `files`
-  ['EntryCollection', 'CollectionFile'].forEach((name) => {
+  ['EntryCollection', 'CollectionFile', 'CompanionFile'].forEach((name) => {
     schema.definitions[name].allOf = [
       { anyOf: [{ required: ['fields'] }, { required: ['field_groups'] }] },
     ];

@@ -23,9 +23,13 @@ reorder: 排序
 # Dialog and form actions: confirmation and cancellation
 cancel: 取消
 done: 完成
+close: 關閉
 save: 儲存
 # Progress indicator shown on the save button while a save operation is in progress
 saving: 儲存中……
+# Editor toolbar button label used instead of `save` with Preview Workflow, where a save makes a
+# draft rather than publishing the entry
+save_draft: 儲存草稿
 
 # Publishing actions: used when committing changes to the repository
 publish: 發布
@@ -52,6 +56,17 @@ collapse_all: 全部收合
 insert: 插入
 restore: 還原
 discard: 捨棄
+
+# Rich text editor equation dialog
+insert_equation: 插入方程式
+edit_equation: 編輯方程式
+# Accessible names of the TeX input and the inline/block choice; Don’t localize TeX
+equation_tex: TeX
+equation_display: 顯示方式
+equation_inline: 行內
+equation_block: 區塊
+# Error message below the TeX input; Don’t localize `$`
+equation_invalid: 此內容無法寫在錢字號之間。請檢查其中是否有 `$`，該符號必須寫成 `\\$`。
 
 # ==============================================================================
 # Common UI Elements
@@ -184,6 +199,9 @@ sign_in_error:
   TOKEN_REQUEST_FAILED: 請求存取權杖失敗。請稍後再試。
   TOKEN_REFRESH_FAILED: 更新存取權杖失敗。請稍後再試。
   MALFORMED_RESPONSE: 伺服器傳回的資料格式錯誤。請稍後再試。
+  # Errors the Git host reports when it sends the user back from its authorization page. {$reason} is the untranslated reason it gave, e.g. “The requested scope is invalid, unknown, or malformed.” or an error code like invalid_scope
+  AUTH_REQUEST_DENIED: 登入已取消，或 Git 主機拒絕了登入：{$reason}
+  AUTH_REQUEST_FAILED: Git 主機無法授權登入：{$reason}
 
 # Backend and repository validation errors
 # Shown when the configured backend or repository is invalid or inaccessible
@@ -243,7 +261,7 @@ sign_in_with_mobile_instruction: 使用手機或平板掃描下方的 QR 碼即�
 # Confirmation dialog shown when the CMS is opened with a sign-in link from the mobile sign-in
 # QR code. {$account} is the account name, {$service} is the Git service name, e.g. GitHub
 sign_in_with_link: 使用連結登入
-sign_in_with_link_confirmation: 此連結會讓您以 {$account} 身分登入 {$service}，並從建立連結的裝置複製設定。請僅在連結是您自己建立時才繼續。
+sign_in_with_link_confirmation: 此連結會讓您以 {$account} 身分登入 {$service}，並從建立連結的裝置複製設定。儲存在此裝置上的 API 金鑰和設定將被連結中的內容取代。請僅在連結是您自己建立時才繼續。
 
 # Sign-in with Sveltia CMS Additions, which manages its own user accounts instead of the Git
 # service’s. Don’t localize “Sveltia CMS Additions”
@@ -298,11 +316,21 @@ additions:
     password: 密碼
     # {$service} is the Git host, e.g. GitHub
     provider_only_no_password: 您的帳號只能使用 {$service} 登入，因此沒有可變更的密碼。管理員可以透過重設密碼為您建立密碼。
+  # Shown on the sign-in page to an admin while GitLab rejects the stored token
+  repair:
+    title: 需要新的 GitLab 權杖
+    description: GitLab 已不再接受此網站用來連線的權杖，因此無法載入內容。請輸入新的權杖以繼續。將 OAuth 欄位留空即可保留目前的應用程式。
+    try_again: 再次嘗試登入
   setup:
     use_admin_secret: 使用管理員金鑰
     title: 設定 Sveltia CMS Additions
     secret_description: 請輸入在 Sveltia CMS Additions 服務設定中設定的管理員金鑰。它只會在設定期間保留在此分頁中。
     admin_secret: 管理員金鑰
+    admin_secret_weak_warning: Sveltia CMS Additions 服務設定中的管理員金鑰看起來不是隨機產生的。它仍可使用，但請將它替換為 `openssl rand -base64 32` 的輸出，在此使用先前的管理員金鑰解鎖已儲存的設定，然後輪替資料金鑰。
+    generate_secret: 產生金鑰
+    generated_secret: 產生的金鑰
+    copy_secret: 複製金鑰
+    generate_secret_description: 請複製此金鑰，在 Sveltia CMS Additions 服務上將它設為 `ADMIN_SECRET`（例如在 Cloudflare 儀表板中設為 secret），如您的平台需要請重新部署，然後在此輸入。它不會儲存在任何地方，因此請在密碼管理工具中保留一份。
     continue: 繼續
     back: 返回登入
     admin_title: 管理員帳號
@@ -372,7 +400,13 @@ additions:
     previous_secret: 先前的管理員金鑰
     unlock: 解鎖
     rekey: 重新開始
-    rekey_confirmation: 重新開始會刪除 GitHub App 憑證和其他已儲存的金鑰，並登出所有人。密碼會保留。要繼續嗎？
+    rekey_confirmation: 重新開始會刪除 GitHub App 憑證和其他已儲存的金鑰、登出所有人，並取消所有人在 Git 主機上的帳號連結。管理員必須重新連結每位使用者。透過註冊規則進行的註冊將暫停，直到管理員重新開啟為止。密碼會保留。要繼續嗎？
+    data_key_title: 資料金鑰
+    data_key_description: 資料金鑰用於加密服務所儲存的機密資料。變更管理員金鑰不會改變資料金鑰，因此若管理員金鑰可能已外洩，請先變更管理員金鑰，再於此輪替資料金鑰。
+    rotate_data_key: 輪替資料金鑰
+    rotate_data_key_confirmation: 此操作會使用新的資料金鑰加密所有已儲存的機密資料，並登出所有人（包括您）。連線、供應商帳號和密碼會保留。要繼續嗎？
+    data_key_rotated: 資料金鑰已輪替，所有人都已登出。先前可能已被讀取的內容仍然處於外洩狀態，因此也請更換您在 Git 主機和其他服務上儲存的金鑰和權杖。
+    try_again: 再試一次
     result:
       ok: 已連線到 GitHub。您現在可以登入了。
       github_app_not_created: 未建立 GitHub App。請使用管理員金鑰再試一次。
@@ -541,6 +575,13 @@ additions:
       # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
       # Git host, e.g. GitLab
       rule_members_hidden: 由於 Sveltia CMS Additions 無法查看 {$service} 上的成員名單，沒有人能透過此規則註冊。
+      # Shown in the sign-up rules while they’re paused, e.g. after Start Over. {$service} is the
+      # Git host, e.g. GitHub
+      rules_paused_notice: 透過這些規則的註冊已暫停。如果您使用過「重新開始」，它已取消所有人的 {$service} 帳號連結。請先重新連結現有使用者的帳號，再重新開啟註冊。否則他們會取得新帳號，就算舊帳號已被停用也一樣。
+      # Label of the switch that pauses or resumes sign-ups through the rules
+      rules_enabled: 允許使用者依這些規則註冊
+      resume_rules: 重新開啟註冊
+      rules_resumed: 註冊已重新開啟。
       save: 儲存登入設定
       saved: 登入設定已儲存。
     domains_tab: 網域
@@ -589,6 +630,8 @@ additions:
       oauth_on: 已設定
       oauth_off: 未設定
       repository_tokens: 服務發出的權杖僅限用於此儲存庫。
+      # Shown for a Forgejo instance where the limit of tokens couldn’t be checked
+      repository_tokens_unverified: Sveltia CMS Additions 無法確認它發出的權杖僅限用於此儲存庫。請在下方取代連線以重新檢查。若此訊息仍然出現，請升級至 Forgejo 15 或更新版本，在此之前請只授予機器人帳號此儲存庫的存取權。
       # {$service} is the Git host, e.g. Gitea
       all_repositories: '{$service} 無法將權杖限制在單一儲存庫，因此請只授予機器人帳號此儲存庫的存取權。'
       statuses:
@@ -636,6 +679,7 @@ additions:
     wrong_admin_secret: 管理員金鑰不正確。
     admin_secret_missing: Sveltia CMS Additions 服務的設定中未設定管理員金鑰。
     admin_secret_too_short: Sveltia CMS Additions 服務設定中的管理員金鑰太短。請至少使用 32 個隨機字元。
+    admin_secret_weak: Sveltia CMS Additions 服務設定中的管理員金鑰看起來不是隨機產生的。請將它替換為 `openssl rand -base64 32` 的輸出。
     wrong_previous_secret: 先前的管理員金鑰不正確。
     not_an_admin: 此使用者不是管理員。請選擇其他使用者名稱。
     invalid_username: 使用者名稱須為 3 到 30 個小寫字母、數字、點、連字號或底線。
@@ -654,6 +698,8 @@ additions:
     invalid_credentials_input: 無法儲存憑證：{$detail}
     user_disabled: 此帳號已停用。請向管理員尋求協助。
     too_many_attempts: 嘗試次數過多。請稍後再試。
+    too_many_comments: 此項目或此網站的留言過多，無法再新增。
+    body_too_large: 要求內容過大。
     wrong_password: 目前的密碼不正確。
     same_password: 請選擇與目前密碼不同的新密碼。
     invalid_github_login: 這不是有效的 GitHub 使用者名稱。
@@ -681,6 +727,7 @@ additions:
     rule_group_not_connected: Sveltia CMS Additions 無法查看 {$provider} 上某個註冊規則所指群組的成員。
     provider_not_set_up: Sveltia CMS Additions 尚未連線到 {$provider}。請聯絡管理員完成設定。
     provider_sign_in_unavailable: 使用 {$provider} 登入需要 OAuth 應用程式。請先在「Git 主機」區段的連線中新增。
+    provider_access_required: 您的 {$provider} 帳號沒有儲存庫的寫入權限，因此無法排程發布。
     invalid_url: 此 URL 沒有 Gitea 或 Forgejo 執行個體。請確認它以 `https://` 開頭。
     invalid_repository: 儲存庫必須使用 `owner/name` 格式。
     invalid_bot_credentials: Git 主機不接受某個機器人帳號的使用者名稱和密碼。機器人帳號不能啟用雙重驗證。
@@ -699,6 +746,7 @@ additions:
     project_not_found: 某個權杖看不到該專案。請檢查專案路徑和權杖在其中的角色。
     same_token: 編輯者和檢視者需要分屬不同使用者的權杖。
     data_key_locked: 在管理員完成變更管理員金鑰之前，無法使用 Sveltia CMS Additions。
+    data_key_changed: 在此要求進行期間，資料金鑰或已儲存的機密資料已變更，因此要求未完成。請再試一次。
     not_configured: Sveltia CMS Additions 設定不正確。請向管理員尋求協助。
     origin_not_allowed: 此網站不允許使用 Sveltia CMS Additions。請聯絡管理員將其加入允許的網域。
     provider_mismatch: Sveltia CMS Additions 連線的 Git 主機與此網站使用的不同。請聯絡管理員檢查設定。
@@ -721,6 +769,8 @@ additions:
     invalid_email_provider: 不支援此電子郵件服務供應商。
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: 您的密碼已重設。請使用您的使用者名稱和管理員提供的臨時密碼登入，然後設定新密碼。
+    # Shown to whoever can’t sign in as the Git host rejects the site’s stored token
+    git_token_rejected: GitLab 已不再接受此網站用來連線的權杖。請聯絡管理員登入並輸入新的權杖。
     # {$url} is the URL of the service
     incompatible: 此版本的 Sveltia CMS 無法與位於 {$url} 的 Sveltia CMS Additions 服務搭配使用。
     unreachable: 無法連線到 Sveltia CMS Additions。請稍後再試。
@@ -823,10 +873,18 @@ install_as_app: 安裝成應用程式
 contents: 內容
 assets: 媒體
 editorial_workflow: 編輯工作流程
+# Label and tooltip of the Editorial Workflow button in the page switcher when it has a badge with
+# the number of items in review. {$count} is that number
+editorial_workflow_in_review_count: 編輯工作流程（{$count :integer} 個審核中）
+# Same, but used when the workflow has no In Review stage, so the items in the Ready stage are
+# counted instead. {$count} is that number
+editorial_workflow_ready_count: 編輯工作流程（{$count :integer} 個可發布）
 # Name of the Editorial Workflow page when all the content uses Preview Workflow, which has no
 # review stages, so the page only lists the drafts
 drafts: 草稿
 cms_config: CMS 設定
+# Administration section listing the singletons with the `admin` option
+site_settings: 網站設定
 # Mobile menu page title (shown only on small screens)
 menu: 選單
 # Mobile menu page section heading listing the custom pages registered by the site
@@ -894,7 +952,11 @@ publishing_changes_failed: 無法發布變更。請再試一次。
 
 # Notifications: button aria-labels and section headings
 show_notifications: 顯示通知
+# Same, but used when there are some. {$count} is the number of notifications
+show_notifications_count: 顯示通知（{$count :integer}）
 notifications: 通知
+# Shown in the notifications menu when it’s empty
+no_notifications: 您沒有任何通知。
 
 # Account menu: button aria-labels and section headings
 show_account_menu: 顯示帳號選單
@@ -905,10 +967,26 @@ account: 帳號
 live_site: 線上網站
 git_repository: Git 儲存庫
 settings: 設定
+settings_load_failed: 無法載入設定。請稍後再試。
 
 # Page for the people who look after the CMS, apart from the personal settings: user management
 # and the CMS configuration
 administration: 管理
+
+# Branch menu: button label and tooltip, and the states of its list
+switch_branch: 切換分支
+# Branch menu: current branch fallback label and menu name
+branch_menu: 分支
+loading_branches: 正在載入分支……
+no_branches: 找不到分支。
+# Toast notification shown when the branch requested with the `branch` URL parameter isn’t available
+# {$branch} is the branch name
+branch_not_available: 「{$branch}」分支無法使用，因此改用預設分支。
+# Button on the sign-in error page that opens the CMS on the default branch when the branch requested with the `branch` URL parameter can’t be loaded
+back_to_default_branch: 返回預設分支
+# Infobar shown on a small screen while the CMS works on a branch other than the configured one
+# {$branch} is the branch name
+other_branch_notice: 您正在「{$branch}」分支上作業。
 
 # Help menu: button aria-labels and section headings
 show_help_menu: 顯示說明選單
@@ -978,6 +1056,7 @@ asset_location:
   repository: 您的網站
   external: 外部位置
   stock_photos: 圖庫照片
+  stock_videos: 圖庫影片
   # Ways to create an image, such as a QR code
   new_image: 新圖片
 
@@ -1037,6 +1116,44 @@ file_not_found: 找不到檔案。
 # {$selected} is the selected item count and {$total} is the total item count
 x_of_x_selected: 已選取 {$selected} / {$total} 個
 
+# Pagination of the entry list, shown below it
+# Accessible name of the pagination controls
+pagination: 分頁導覽
+previous_page: 上一頁
+next_page: 下一頁
+# Accessible name of the menu to pick a page
+page: 頁面
+# {$page} is a page number, as listed in the menu
+page_x: 第 {$page :integer} 頁
+# Accessible name of the menu to pick the number of items on a page
+items_per_page: 每頁項目數
+# {$count} is the number of items on a page, as listed in the menu
+x_per_page: 每頁 {$count :integer} 個
+# Position of the items on the current page, e.g. “26–50 of 340”. {$first} and {$last} are the
+# positions of the first and last items, and {$total} is the total number of items
+page_range: 第 {$first :integer}–{$last :integer} 個，共 {$total :integer} 個
+# Announced to screen readers when the page changes. {$page} is the page number and {$count} is the
+# number of pages
+page_x_of_y: 第 {$page :integer} 頁，共 {$count :integer} 頁
+# Banner shown above the entry list when every entry on the current page is selected, like Gmail’s.
+# {$count} is the number of entries on the page
+all_x_entries_on_page_selected: |
+  .input {$count :integer}
+  .match $count
+    * {{ 本頁的 {$count} 個項目已全部選取。 }}
+# Button in the banner that selects the entries on the other pages too. {$count} is the total number
+# of entries
+select_all_x_entries: |
+  .input {$count :integer}
+  .match $count
+    * {{ 選取全部 {$count} 個項目 }}
+# Banner shown once every entry on every page is selected. {$count} is the total number of entries
+all_x_entries_selected: |
+  .input {$count :integer}
+  .match $count
+    * {{ 已選取全部 {$count} 個項目。 }}
+clear_selection: 清除選取
+
 # View switcher: toggle between list and grid views
 switch_view: 切換檢視
 table_view: 表格檢視
@@ -1094,6 +1211,18 @@ descending_number: '{$label}（由大到小）'
 # Filter menu: button labels and options
 filter: 篩選
 filtering_options: 篩選選項
+# Value filter in the Filter menu: its label followed by the number of picked values, e.g.
+# “Category (2)”. {$label} is the filter label and {$count} is the number of picked values
+filter_label_with_count: '{$label}（{$count :integer}）'
+# Filter menu item opening a dialog to pick from a long list of values: the filter label, followed
+# by the number of picked values if any. {$label} is the filter label and {$count} is the number of
+# picked values
+filter_label_dialog: '{$label}……'
+filter_label_with_count_dialog: '{$label}（{$count :integer}）……'
+# Accessible name of the search box in the dialog listing the values of a filter
+search_values: 搜尋值
+# Filter menu item that turns every filter off
+clear_filters: 清除篩選器
 
 # Group menu: button labels and options
 group: 分組
@@ -1189,6 +1318,20 @@ back_to_parent_folder: 返回上層資料夾
 
 # Search page: headings and aria-labels
 search_results: 搜尋結果
+# Accessible name of the dropdown that limits a search to a collection or an asset folder
+search_in: 搜尋範圍
+# Dropdown option to search every collection
+all_contents: 所有內容
+# Heading of the search results outside the collection the search has started from
+other_collections: 其他集合
+# Heading of the search results outside the asset folder the search has started from
+other_folders: 其他資料夾
+# Buttons shown when nothing matches in the collection or folder being searched
+search_all_contents: 搜尋所有內容
+search_all_assets: 搜尋所有媒體
+# Added to the screen reader announcement when a search is limited
+# {$target} is the name of a collection or an asset folder
+searching_in_x: 正在 {$target} 中搜尋。
 # {$terms} is the current search query text
 search_results_for_x: 「{$terms}」的搜尋結果
 
@@ -1371,6 +1514,15 @@ copy_options: 複製選項
 edit_asset: 編輯媒體檔案
 # {$name} is the selected asset name
 edit_x: 編輯 {$name}
+# {$name} is the description of a stock video, which can be played in the Select Video dialog
+play_x: 播放 {$name}
+stop_x: 停止播放 {$name}
+
+# Shown when the Asset Library’s dialogs, e.g. to select or upload assets, can’t be loaded
+asset_tools_load_failed: 無法載入媒體工具。請再試一次。
+
+# Shown when the image editor or a panel to create an image can’t be loaded
+image_tools_load_failed: 無法載入圖片工具。請再試一次。
 
 # Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
 # the Select Image dialog. The dialog title is the “edit_x” string above
@@ -1479,8 +1631,10 @@ replace_x: 替換 {$name}
 # File/Image field: labels of the Replace and Remove buttons
 replace_file: 替換檔案
 replace_image: 替換圖片
+replace_video: 替換影片
 remove_file: 移除檔案
 remove_image: 移除圖片
+remove_video: 移除影片
 
 # File selection prompts: drop zones and file pickers
 # Browse prompt shown when drag-and-drop is unavailable on desktop and pointer devices
@@ -1781,6 +1935,47 @@ no_entries_created: 此集合目前沒有項目。
 create_new_entry: 建立新項目
 # “Entry” option label in the create button menu
 entry: 項目
+# Option in the create button menu to start an entry without a template
+blank_entry: 空白項目
+
+# Entry templates: menu item in the editor’s overflow menu to save the open entry as a template
+save_as_template: 另存為範本……
+# Title of the dialog saving an entry as a template
+save_entry_as_template: 另存為範本
+# Accessible name of the text field for the name of a template
+template_name: 範本名稱
+# Description above the text field for the name of a template
+enter_template_name: 請輸入範本名稱。
+# Note shown when a template with the entered name exists
+template_replace_note: 已有同名的範本，它將被取代。
+# Note shown when some files or related entries of the entry can’t be part of the template
+template_assets_note: 尚未儲存或僅屬於此項目的檔案，以及對尚未儲存項目的參照，都不會包含在內。
+# Toast shown after an entry has been saved as a template
+template_saved: 範本已儲存。
+# Error shown when a template couldn’t be saved
+saving_template_failed: 無法儲存範本。請再試一次。
+# Option in the create button menu to rename or delete templates
+manage_templates: 管理範本……
+# Title of the dialog listing templates, and the accessible name of the list
+manage_templates_title: 管理範本
+# Text shown in the dialog listing templates when there are none
+no_templates: 沒有任何範本。
+# Validation errors for the name of a template
+template_name_error:
+  empty: 請輸入名稱。
+  duplicate: 另一個範本已使用此名稱。
+# Error shown when a template couldn’t be renamed
+renaming_template_failed: 無法重新命名範本。請再試一次。
+# Title of the dialog confirming the deletion of a template
+delete_template: 刪除範本
+# Accessible name of the button deleting a template; {$name} is the template name
+delete_template_x: 刪除 {$name}
+# {$name} is the template name
+confirm_deleting_template: 您確定要刪除範本「{$name}」嗎？
+# Added to `confirm_deleting_template` for the collection’s default template
+confirm_deleting_default_template: 它是預設範本，刪除後新項目將從空白開始。
+# Error shown when a template couldn’t be deleted
+deleting_template_failed: 無法刪除範本。請再試一次。
 
 # Special entry types
 # Fallback label for collection index files when no custom label is configured
@@ -1833,6 +2028,45 @@ assets_saved_and_published: |
   .input {$count :integer}
   .match $count
     * {{ 媒體檔案已儲存並發布。 }}
+assets_submitted_for_review: |
+  .input {$count :integer}
+  .match $count
+    * {{ 已將 {$count} 個媒體檔案送出審核。 }}
+assets_replacement_needs_direct_changes: 此替換操作也會變更項目，目前無法從媒體庫審核。請設定 `direct_asset_changes` 以替換媒體檔案。
+assets_replacement_spans_reviews: 這些檔案分屬不同的提取要求等待審核，因此無法一起替換。請先發布或捨棄它們。
+asset_awaiting_review: 等待審核
+asset_awaiting_review_note: 此檔案已儲存待審核，在發布之前不會出現在您的網站上。
+assets_publish_failed: 無法發布檔案。請再試一次。
+assets_discard_failed: 無法捨棄檔案。請再試一次。
+assets_publish_refused_changed: 在您開啟之後，這些檔案已被變更。請重新載入頁面，檢查最新版本後再發布。
+assets_publish_refused_other: 無法在此發布這些檔案，因為它們附帶了 CMS 無法顯示給您的其他變更。請聯絡開發人員檢查。
+asset_request_title: |
+  .input {$count :integer}
+  .match $count
+    * {{ {$count} 個已變更的檔案 }}
+asset_discard_confirm_title: 捨棄變更
+asset_discard_confirm_uploads: 上傳的檔案將被刪除。此操作無法復原。
+asset_discard_confirm_other: 待處理的變更將被捨棄。檔案會維持原狀。
+asset_publish_confirm_title: 發布變更
+asset_publish_confirm_upload: 上傳的檔案將發布到您的網站。
+asset_publish_confirm_delete: 已刪除的檔案將從您的網站移除。
+asset_publish_confirm_metadata: 中繼資料的變更將會發布。
+assets_pending_change: 此檔案有等待審核的變更。請先發布或捨棄這些變更。
+asset_request_not_allowed: 目前無法對此提取要求執行此操作。其階段或您的權限可能已變更。
+asset_request_move_next: 移至「{$stage}」
+asset_request_working: 正在更新檔案……
+asset_request_published: 檔案已發布。
+asset_request_discarded: 檔案已捨棄。
+asset_awaiting_stage_note: 發布前，請先在編輯工作流程頁面將它移至「{$stage}」。
+asset_awaiting_review_delete_note: 此檔案的刪除已儲存待審核。在刪除發布之前，該檔案仍會保留在您的網站上。
+asset_awaiting_review_metadata_note: 此檔案中繼資料的變更已儲存待審核，在發布之前不會出現在您的網站上。
+asset_request_file_deleted: '{$path}（已刪除）'
+asset_request_file_metadata: '{$path} 的中繼資料'
+asset_request_metadata_unavailable: 無法取得內容。請在 Git 服務上檢查該提取要求。
+# Warning in the dialog confirming that files are published, listing the ones that may be unsafe
+publish_active_files: 這些檔案不是一般的媒體或文件，可能會在您的網站上執行指令碼，或改變網站的建置方式。請僅在信任它們時發布：
+assets_deletion_needs_direct_changes: 刪除此媒體檔案也會變更項目，目前無法從媒體庫審核。請設定 `direct_asset_changes` 以刪除該媒體檔案。
+assets_deletion_now_used: 目前有項目正在使用要刪除的檔案，因此無法發布刪除。請更新這些項目，或捨棄該刪除。
 asset_urls_copied: |
   .input {$count :integer}
   .match $count
@@ -1949,6 +2183,34 @@ editor_options: 編輯器選項
 # Preview controls
 show_second_pane: 顯示第二個面板
 show_preview: 顯示預覽
+preview_file: 預覽 {$name}
+# Responsive design mode of the preview pane, which shows the preview at the size of a device.
+# Label of the button that turns the mode on and off
+responsive_design_mode: 回應式設計模式
+# Accessible label of the bar of controls above the preview
+preview_size_controls: 預覽尺寸控制項
+# Accessible label of the menu of viewport sizes
+preview_size: 預覽尺寸
+# Names of the built-in viewport sizes
+preview_size_mobile: 手機
+preview_size_tablet: 平板
+preview_size_desktop: 桌機
+# Choice shown in the size menu when the size isn’t one of those listed
+preview_size_custom: 自訂
+# Accessible labels of the number inputs for the viewport size in pixels
+preview_width: 可視區域寬度
+preview_height: 可視區域高度
+# Placeholder of the height input when the preview fills the pane’s height
+preview_height_auto: 自動
+# Button that swaps the width and height of the viewport
+rotate_preview: 旋轉
+# Accessible label of the zoom menu
+preview_zoom: 縮放
+# Zoom option that scales the preview down to fit the pane
+preview_zoom_fit: 符合大小
+# Accessible labels of the handles dragged to resize the preview
+resize_preview_width: 調整預覽寬度
+resize_preview_height: 調整預覽高度
 
 # Editor settings
 sync_scrolling: 同步捲動
@@ -1963,6 +2225,9 @@ locale_content_error_short: (錯誤)
 field_groups: 欄位群組
 # Short status indicator appended to field group names
 field_group_error_short: （錯誤）
+
+# Accessible name of the tabs for the files an entry is made of, shown in the editor
+entry_files: 項目檔案
 
 # Pane labels
 edit: 編輯
@@ -1981,6 +2246,18 @@ preview_content: 預覽內容
 
 # Preview iframe labels
 content_preview: 內容預覽
+
+# Live preview in the preview pane
+live_preview:
+  connecting: 正在連線到即時預覽……
+  unavailable: 即時預覽無法使用，因此顯示內建預覽。
+  unavailable_same_origin: 即時預覽無法使用，因此顯示內建預覽。與 CMS 同一來源的頁面沒有儲存空間，且其指令碼和字型必須以 CORS 標頭提供。請查看瀏覽器主控台。
+  unavailable_redirected: 預覽頁面被重新導向到 CMS 的來源，因此顯示內建預覽。請檢查 `site_url` 選項。
+  out_of_date: 預覽內容已過時。
+  invalid_entry: 項目含有無效的值，因此無法轉譯頁面。
+  not_found: 網站上沒有此項目的頁面。
+  render_failed: 無法轉譯頁面。
+  no_url: 目前還無法判斷頁面位址。請填寫位址所使用的欄位。
 
 # Locale content options
 # {$locale} is the localized language name for the content options menu, e.g., English
@@ -2045,12 +2322,43 @@ deploy_preview:
   # control is disabled meanwhile, because the live site holds the published version, or nothing at
   # all when the entry is new
   awaiting: 檢查預覽中
+  # Button label while the provider is building a preview of the changes in a change set. The
+  # button is disabled meanwhile
+  building_label: 正在建置預覽……
+  # Shown below the button to check again, when the provider reports no preview of the changes in a
+  # change set
+  not_found: 尚未找到這些變更的預覽。
   # Short forms of the states above, used on the compact badge shown on an Editorial Workflow card,
   # where the full sentences don’t fit. A lookup in flight gets no badge, because it’s over in
   # moments
   short:
     building: 建置中……
     failed: 建置失敗
+
+# Indicator in the global toolbar that tells editors whether the change they saved is live on the
+# site. The state comes from the CI/CD provider connected to the Git backend. Keep the wording free
+# of CI jargon, as editors are often non-technical.
+site_status:
+  # Name of the popup opened from the indicator, read by screen readers
+  label: 網站狀態
+  # Button label in the toolbar while the site is being updated with the saved change
+  building: 建置中……
+  # Button label once the saved change is live, shown for a few seconds
+  updated: 網站已更新
+  # Button label when the site couldn’t be updated with the saved change
+  failed: 建置失敗
+  # Explanation in the popup while the site is being updated. The changes may be someone else’s, as
+  # the indicator also appears when a build is already running at sign-in
+  building_description: 網站正在以最新變更進行更新，可能需要幾分鐘。
+  # Explanation in the popup once the change is live
+  updated_description: 最新變更已在網站上線。
+  # Explanation in the popup when the site couldn’t be updated. The failure may lie in the site’s own
+  # code rather than the change, so the editor is told not to assume it’s theirs, and who to ask
+  failed_description: 最新變更已儲存，但因網站無法更新，尚未上線。這不一定是您的變更造成的。若問題持續發生，請聯絡網站管理員。
+  # Button in the popup to ask the CI/CD provider again after a failure
+  check_again: 再次檢查
+  # Button in the popup to hide the indicator after a failure
+  dismiss: 關閉
 
 # Content copying from other locales
 copy_from: 從其他語言複製……
@@ -2076,6 +2384,11 @@ revert_changes: 復原變更
 revert_all_changes: 復原所有變更
 restore_default: 還原預設值
 clear_all: 全部清除
+unset: 取消設定
+set_value: 設定值
+not_set: 未設定
+# Button showing a menu of the optional fields that can be added to an entry, object or list item
+add_field: 新增欄位
 confirm_reverting_changes: 您確定要復原對此項目所做的所有變更嗎？
 # {$locale} is a locale name, e.g. French
 confirm_reverting_changes_x_locale: 您確定要復原對 {$locale} 內容所做的所有變更嗎？
@@ -2231,6 +2544,10 @@ entry_sidebar:
     generated_on_save: 網址代號會在儲存時根據項目內容產生。其中的日期和時間將為儲存時的日期和時間。
     unavailable: 此項目沒有網址代號。
 
+  # Review panel: shows the reviews and comments on an unpublished entry
+  review:
+    title: 審核
+
   # History panel: shows entry commit history
   history:
     title: 歷史
@@ -2252,6 +2569,10 @@ entry_sidebar:
     # Summary of the unsaved changes, shown as the newest revision
     unsaved: 未儲存的變更
     unsaved_description: 您尚未儲存的編輯內容
+    # Summary of the saved draft of an entry that hasn’t been published, shown as the newest revision
+    unpublished_changes: 未發布的變更
+    # Label of a revision saved to a draft that hasn’t been published yet
+    unpublished: 未發布
     restore: 還原此修訂版本
     restore_from: 還原「起始」修訂版本
     show_unchanged: 顯示未變更的欄位
@@ -2458,6 +2779,9 @@ dimensions: 尺寸
 duration: 長度
 # Short heading for a list of entries using the selected asset
 used_in: 使用於
+# An entry template using the selected asset, shown in the “Used in” list. {$collection} is the
+# collection name and {$template} is the template name
+used_in_entry_template: '{$collection} › {$template}（範本）'
 created_date: 建立日期
 location: 位置
 
@@ -2638,11 +2962,13 @@ assets_dialog:
   title:
     file: 選擇檔案
     image: 選擇圖片
+    video: 選擇影片
     folder: 選擇資料夾
 
   # Search input labels
   search_for_file: 搜尋檔案
   search_for_image: 搜尋圖片
+  search_for_video: 搜尋影片
 
   # Locations panel aria-label
   locations: 位置
@@ -2674,15 +3000,52 @@ assets_dialog:
     invalid_key: 您的 API 金鑰無效或已過期。請檢查後再試一次。
     search_fetch_failed: 搜尋媒體檔案時發生錯誤。請稍後再試。
     image_fetch_failed: 下載所選媒體檔案時發生錯誤。請稍後再試。
+    video_fetch_failed: 下載所選影片時發生錯誤。請稍後再試。
+    video_too_large: 此影片的所有版本都超過 {$size} 的檔案大小限制。
+    video_play_failed: 無法播放此影片，但您仍可以選擇它。
+
+  # YouTube panel of a Video field. Don’t localize “YouTube”
+  youtube:
+    enter_link: 貼上 YouTube 連結或影片 ID：
+    # Status of the pasted value
+    checking: 正在檢查影片……
+    invalid: 這不是 YouTube 影片連結或 ID。
+    ready: 已選擇影片。
+    unverified: 無法檢查此影片，可能是網路問題。您仍可以插入它。
+    unavailable: 此影片不存在、為私人影片或無法嵌入。
+    # YouTube search, with the user’s own YouTube Data API key
+    search_heading: 搜尋 YouTube
+    search_query: 搜尋字詞
+    search: 搜尋
+    no_api_key: 輸入您的 YouTube Data API 金鑰以搜尋影片。
+    get_api_key: 取得 API 金鑰
+    results: 來自 YouTube 的結果
+    no_results: 找不到影片。
+    load_more: 載入更多
+    terms: YouTube 服務條款
+    privacy: Google 隱私權政策
+    error_invalid_key: YouTube 拒絕了此 API 金鑰。請確認金鑰正確，且其限制允許此網站使用。
+    error_quota: 此 API 金鑰的每日搜尋配額已用完。請明天再試，或改貼上連結。
+    error_not_enabled: 此 API 金鑰所屬的專案未啟用 YouTube Data API。
+    error_network: 無法連線到 YouTube。請檢查您的網路連線後再試一次。
+    error_failed: 搜尋失敗。請稍後再試。
 
   # Stock photo panels
   available_images: 可用的圖片
+  available_videos: 可用的影片
   available_files: 可用的檔案
+
+  # Stock videos
+  downloading_video: 正在下載影片……
+  video: 影片
+  # {$duration} is the length of a video, like 0:24
+  video_duration: 影片，{$duration}
 
   # URL entry option
   enter_url: 輸入 URL
   enter_file_url: 輸入檔案的 URL：
   enter_image_url: 輸入圖片的 URL：
+  enter_video_url: 輸入影片的 URL：
   # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
   retrieve_url: 嘗試擷取檔案
   retrieving_url: 擷取中……
@@ -2690,6 +3053,7 @@ assets_dialog:
     network: 無法擷取檔案，可能是其伺服器不允許。您仍可直接插入該 URL，或下載檔案後上傳。
     http: 伺服器傳回錯誤。請檢查 URL 後再試一次，或直接插入該 URL。
     image_type: 此 URL 指向的不是圖片。
+    video_type: 此 URL 並非指向影片。
     file_type: 此 URL 指向網頁，而非檔案。
     size: 檔案超過大小限制。
     timeout: 伺服器回應逾時。請稍後再試，或直接插入該 URL。
@@ -2709,6 +3073,7 @@ assets_dialog:
   # Photo credit dialog (stock photos)
   photo_credit:
     title: 圖片來源
+    video_title: 影片來源
     description: 請盡可能使用以下出處標示：
     # {$field} is the label of the Markdown field the credit is added to
     insert_to_field: 插入到{$field}
@@ -2753,6 +3118,13 @@ editor_components:
   title: 標題
   link: 連結
   caption: 說明文字
+  # Divider marking where the excerpt of an entry ends, written as `<!--more-->`
+  more: More 標記
+
+# DateTime field: labels of the properties saved with the `fields` option
+date_time_properties:
+  datetime: 日期和時間
+  timezone: 時區
 
 # Image field: labels of the properties saved along with the image
 image_properties:
@@ -2764,6 +3136,8 @@ image_properties:
   credit: 版權標示
   width: 寬度
   height: 高度
+  # Length of a video in whole seconds
+  duration: 長度（秒）
   # Focal point of an image: the part kept in view when the image is cropped
   focus: 焦點
   # When the photo was taken
@@ -2896,9 +3270,10 @@ config:
 
   # Error location prefixes
   error_locator:
-    # {$collection}, {$file}, {$component}, and {$field} are the offending config item names
+    # {$collection}, {$file}, {$folder}, {$component}, and {$field} are the offending config item names
     collection: '{$collection} 集合'
     file: '{$file} 檔案'
+    folder: '{$folder} 資料夾'
     component: '{$component} 元件'
     # Don’t localize `{$field}`
     field: '`{$field}` 欄位'
@@ -2965,6 +3340,8 @@ config:
     invalid_sanitize_replacement: '`sanitize_replacement` 選項設為 `{$replacement}`，但其中含有無法用於網址代號的字元，因此無法用來替代字元。'
     # {$option} is the option name (`site_url` or `display_url`) and {$url} is the configured value
     invalid_url_option: '`{$option}` 選項設為 `{$url}`，但它必須是以 `https://` 或 `http://` 開頭的絕對 URL。'
+    # Don’t localize `per_page` and `pagination`
+    invalid_pagination_per_page: '`pagination` 的 `per_page` 選項必須是正整數，例如 `50`。'
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: '`publish_mode` 的 `stages` 選項必須以 `draft` 開頭，並依 `draft`、`pending_review`、`pending_publish` 的順序列出階段，且不得重複。'
     # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
@@ -3025,8 +3402,14 @@ config:
     option_field_not_found: '`{$option}` 選項指向 `{$name}`，但未定義該欄位。'
     # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
     fieldset_not_found: 引用了「{$name}」欄位集，但 `fieldsets` 選項中未定義它。
-    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
-    circular_fieldset: 欄位集不能直接或透過其他欄位集包含自己：{$path}。
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`; Don’t localize `max_depth`
+    circular_fieldset: 欄位集引用了自己：{$path}。若要重複到特定深度，請在形成循環的引用中加入 `max_depth` 選項。
+    # {$name} is the fieldset name and {$path} is the names of the fieldsets including each other, e.g. `card → card`
+    fieldset_in_own_list: 「{$name}」欄位集在同一份欄位清單中引用了自己：{$path}。它只能在 List 或 Object 欄位內重複。
+    # {$name} is the fieldset name, and {$min} and {$max} are numbers; Don’t localize `max_depth`
+    invalid_fieldset_max_depth: 引用「{$name}」時的 `max_depth` 選項必須是 {$min} 到 {$max} 之間的整數。
+    # {$name} is the fieldset name and {$max} is a formatted number; Don’t localize `max_depth`
+    fieldset_too_large: 重複「{$name}」欄位集後，設定中的欄位超過 {$max} 個。請調低 `max_depth` 選項，或減少引用該欄位集的位置。
     # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
     fieldset_invalid_type: 「{$fieldset}」欄位集無法納入 `types` 選項，因為其 `{$name}` 欄位不是設有 `fields` 選項的 Object 欄位。
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
@@ -3037,6 +3420,8 @@ config:
     invalid_regex: '`{$option}` 選項包含無效的正規表示式 `{$pattern}`，將會被忽略。'
     # {$name} is the group name from the configuration; Don’t localize `reorder`, `group` and `view_groups`
     invalid_reorder_group: '`reorder` 選項指向名為 `{$name}` 的檢視分組，但 `view_groups` 選項中未定義該分組。'
+    # {$path} is the folder path from the configuration; Don’t localize `nested.folders`
+    duplicate_nested_folder_path: '`nested.folders` 選項將 `{$path}` 資料夾列出多次。'
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit` and `fields`
     invalid_bulk_edit_field: '`bulk_edit` 選項的 `fields` 清單指向名為 `{$name}` 的欄位，但集合中未定義該最上層欄位。'
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit`, `fields` and `multiple`
@@ -3051,6 +3436,8 @@ config:
     invalid_view_group_field: '`view_groups` 選項指向名為 `{$name}` 的欄位，但集合中未定義該欄位。'
     # {$name} is the field name from the configuration; Don’t localize `view_filters`
     invalid_view_filter_field: '`view_filters` 選項指向名為 `{$name}` 的欄位，但集合中未定義該欄位。'
+    # {$name} is the field name from the configuration; Don’t localize `view_filters`, `pattern`, `Boolean`, `Relation`, `Select`, `String` and `List`
+    unsupported_view_filter_field: '`view_filters` 選項無法提供 `{$name}` 的值作為篩選條件。若沒有 `pattern` 或比較選項，僅支援 Boolean、Relation、Select、String 或沒有子欄位的 List 欄位。'
     # {$count} is the 1-based view group index in the configuration array; Don’t localize `name`
     missing_view_group_name: 第 {$count} 個檢視分組必須將 `name` 選項定義為非空白字串。
     # {$name} is the invalid or duplicate view group name
@@ -3058,6 +3445,8 @@ config:
     duplicate_view_group_name: 檢視分組名稱必須是唯一的，但 `{$name}` 被使用了多次。
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: 第 {$count} 個檢視篩選器必須將 `name` 選項定義為非空白字串。
+    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `label` and `pattern`
+    missing_view_filter_label: 檢視篩選器 {$count} 設有 `pattern` 選項或比較選項時，必須設定 `label` 選項。
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: 檢視篩選器名稱 `{$name}` 無效。名稱不得包含特殊字元。
     duplicate_view_filter_name: 檢視篩選器名稱必須是唯一的，但 `{$name}` 被使用了多次。
@@ -3065,11 +3454,18 @@ config:
     invalid_view_group_default: '`view_groups` 的 `default` 選項設為 `{$name}`，但沒有該名稱的檢視分組。'
     # {$name} is the default view filter name from the configuration; Don’t localize `default` and `view_filters`
     invalid_view_filter_default: '`view_filters` 的 `default` 選項設為 `{$name}`，但沒有該名稱的檢視篩選器。'
+    # {$name} is the default view filter name from the configuration; Don’t localize `default`, `view_filters` and `pattern`
+    unsupported_view_filter_default: '`view_filters` 的 `default` 選項設為 `{$name}`，但沒有 `pattern` 或比較選項的檢視篩選器沒有可預設套用的值。'
     # {$count} is the 1-based collection index in the configuration array; Don’t localize `name`
     missing_collection_name: 集合 {$count} 必須將 `name` 選項定義為非空字串。
     # {$name} is the invalid or duplicate collection name
     invalid_collection_name: 集合名稱 `{$name}` 無效。不能包含特殊字元。
     duplicate_collection_name: 集合名稱必須唯一，但 `{$name}` 使用了多次。
+    # {$count} is the 1-based collection group index; Don’t localize `name`
+    missing_collection_group_name: 集合群組 {$count} 必須將 `name` 選項定義為非空字串。
+    # {$name} is the invalid or duplicate collection group name
+    invalid_collection_group_name: 集合群組名稱 `{$name}` 無效。名稱不得包含特殊字元。
+    duplicate_collection_group_name: 集合群組名稱必須唯一，但 `{$name}` 使用了多次。
     # {$count} is the 1-based file index inside a file collection; Don’t localize `name`
     missing_collection_file_name: 集合檔案 {$count} 必須將 `name` 選項定義為非空字串。
     # {$name} is the invalid or duplicate collection file name
@@ -3079,6 +3475,30 @@ config:
     collection_no_fields: 集合必須設定 `fields` 或 `field_groups` 選項，並定義至少一個欄位。
     # Don’t localize `fields` and `field_groups`
     collection_file_no_fields: 集合檔案必須設定 `fields` 或 `field_groups` 選項，並定義至少一個欄位。
+    # {$count} is the 1-based companion file index; Don’t localize `name`
+    missing_companion_file_name: 附屬檔案 {$count} 必須將 `name` 選項定義為非空字串。
+    # {$name} is the invalid or duplicate companion file name
+    invalid_companion_file_name: 附屬檔案名稱 `{$name}` 無效。名稱不得包含特殊字元。
+    duplicate_companion_file_name: 附屬檔案名稱必須唯一，但 `{$name}` 使用了多次。
+    # Don’t localize `fields` and `field_groups`
+    companion_file_no_fields: 附屬檔案必須設定 `fields` 或 `field_groups` 選項，並定義至少一個欄位。
+    # Don’t localize `path`
+    companion_file_no_path: 附屬檔案必須設定 `path` 選項。
+    # {$path} is the option value; Don’t localize `path`
+    invalid_companion_file_path: 附屬檔案的 `path` `{$path}` 無效。它必須是相對於集合資料夾的路徑，且不含副檔名。
+    # {$path} is the option value; Don’t localize `path` and `companion_files`. The curly brackets
+    # are escaped with backslashes for MessageFormat 2
+    invalid_companion_path_tag: '`path` 選項 `{$path}` 無效。搭配 `companion_files` 選項時，僅支援 `\{\{slug\}\}` 模板標記。'
+    # {$path} is the option value; Don’t localize `path` and `companion_files`
+    companion_path_slug_required: '`path` 選項 `{$path}` 無效。搭配 `companion_files` 選項時，它必須包含 `\{\{slug\}\}` 標記。'
+    # {$path} is the option value
+    duplicate_companion_path: 路徑 `{$path}` 與此項目另一個檔案的路徑相同。
+    # Don’t localize `i18n`, `locale` and `folder`
+    companion_file_i18n_required: 如果 `folder` 路徑中使用了 `locale` 佔位符，附屬檔案就必須設定 `i18n` 選項。
+    # Don’t localize `companion_files`
+    unsupported_companion_files: '`companion_files` 選項僅在項目集合中受支援。'
+    # {$prop} is the option name; Don’t localize `companion_files`
+    companion_files_unsupported_option: '`companion_files` 選項無法與 `{$prop}` 選項一起使用。'
     # Don’t localize `fields` and `field_groups`
     field_groups_with_fields: '`fields` 和 `field_groups` 選項不能同時使用。`field_groups` 選項會被忽略。'
     # {$count} is the 1-based field group index; Don’t localize `name`
@@ -3112,6 +3532,8 @@ config:
     date_field_type: 'Sveltia CMS 不支援已棄用的 Date 欄位類型。請改用帶有 `type: date` 選項的 DateTime 欄位類型。'
     # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
     hidden_field_locale_without_i18n: Hidden 欄位的 `default` 選項使用了 `\{\{locale\}\}` 佔位符，但集合未啟用國際化，因此內容沒有可填入的語言。
+    # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
+    compute_field_locale_without_i18n: Compute 欄位的 `value` 選項使用了 `\{\{locale\}\}` 佔位符，但集合未啟用國際化，因此內容沒有可填入的語言。
     # {$timeZone} is the invalid IANA timezone identifier from the configuration
     invalid_timezone: 無效的時區：{$timeZone}。必須是有效的 IANA 時區識別碼，如 `America/New_York` 或 `Asia/Tokyo`。
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
@@ -3126,12 +3548,34 @@ config:
     removed_yaml_quote: '集合選項 `yaml_quote` 已在 Sveltia CMS 5.0 中移除。請改用全域 `output.yaml` 選項中的 `quote` 選項。`yaml_quote: true` 等同於 `quote: double`。'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: Sveltia CMS 不支援 `allow_multiple` 選項。請改用 `multiple` 選項，其預設值為 `false`。
-    # Don’t localize `field`, `fields`, and `types`
-    invalid_list_field: List 欄位不能同時設定 `field`、`fields` 和 `types` 選項。
+    # Don’t localize `condition`, `all` and `any`
+    condition_list: '`condition` 選項不能是清單。請使用 `all` 或 `any` 組合規則。'
+    condition_all_and_any: '`condition` 選項不能同時包含 `all` 和 `any`。'
+    condition_mixed: '`condition` 選項不能將 `all` 或 `any` 與規則並用。'
+    condition_nested: '`condition` 選項的 `all` 或 `any` 中的規則不能巢狀。'
+    condition_empty_list: '`condition` 選項的 `all` 或 `any` 清單必須至少包含一條規則。'
+    # Don’t localize `condition` and `field`
+    condition_no_field: '`condition` 選項的每條規則都必須設定 `field` 選項。'
+    # {$field} is the field name from the configuration; Don’t localize `eq`, `in` and `empty`
+    condition_no_operator: '`{$field}` 的 `condition` 規則必須包含運算子，例如 `eq`、`in` 或 `empty`。'
+    # {$name} is the field name from the configuration
+    condition_unknown_field: '`condition` 選項引用了名為 `{$name}` 的欄位，但未定義該欄位。'
+    condition_wildcard: '`condition` 選項無法使用 `*`（如 `{$name}`）。'
+    condition_list_path: '`condition` 選項無法引用清單項目中的欄位，例如 `{$name}`。請改為引用同層欄位或整個清單。'
+    # {$path} is the fields referring to each other, e.g. `columns → display → columns`
+    circular_condition: 循環條件：{$path}。
+    # Don’t localize `on_demand`, `output`, `unset_optional_fields` and `true`
+    on_demand_without_unset: 使用 `on_demand` 選項時，全域 `output` 選項中的 `unset_optional_fields` 選項必須為 `true`。
+    # Don’t localize `on_demand`, `required` and `false`
+    on_demand_required: 必填欄位無法使用 `on_demand` 選項。請將 `required` 選項設為 `false`。
+    # Don’t localize `on_demand`
+    on_demand_unsupported: 此欄位不支援 `on_demand` 選項，因為它無法保持未設定狀態。
+    # Don’t localize `field`, `fields`, `field_groups` and `types`
+    invalid_list_field: List 欄位不能同時設定 `field`、`fields`（或 `field_groups`）和 `types` 選項。
     # {$widget} is the configured widget value of the invalid variable type; Don’t localize `widget` and `object`
     invalid_list_variable_type: List 欄位的變數類型無效。`widget` 選項設定為 `{$widget}`，但必須是 `object`。
-    # Don’t localize `fields`, and `types`
-    invalid_object_field: Object 欄位不能同時設定 `fields` 和 `types` 選項。
+    # Don’t localize `fields`, `field_groups` and `types`
+    invalid_object_field: Object 欄位不能同時設定 `fields`（或 `field_groups`）和 `types` 選項。
     # {$min} and {$max} are option names such as `min` and `max` or `minlength` and `maxlength`
     invalid_range_options: '`{$min}` 選項不能大於 `{$max}` 選項。'
     # {$step} is the configured value; Don’t localize `step`
@@ -3168,6 +3612,8 @@ config:
     list_field_map_key_option_not_string: List 欄位的 `map_key_field` 選項指向 `{$name}`，但該子欄位的選項必須是字串值，因為每個鍵都以字串儲存。
     # {$name} is the subfield name; Don’t localize `map_key_field` and `required`
     list_field_map_key_not_required: List 欄位的 `map_key_field` 選項指向 `{$name}`，但該子欄位不能是選填的，因為每個項目都需要鍵。請移除其 `required` 選項。
+    # {$name} is the subfield name; Don’t localize `map_key_field` and `condition`
+    list_field_map_key_conditional: List 欄位的 `map_key_field` 選項指向 `{$name}`，但該子欄位不能被隱藏，因為每個項目都需要鍵。請移除其 `condition` 選項。
     # {$name} is the subfield name; Don’t localize `map_key_field`, `i18n: false` and `i18n: duplicate`
     list_field_map_key_not_localized: 'List 欄位的 `map_key_field` 選項指向 `{$name}`，但該子欄位不能設定 `i18n: false`，因為每個語言中的項目都需要鍵。請使用 `i18n: duplicate` 或移除此選項。'
     # Don’t localize `i18n`, `duplicate_if_empty`, `multiple` and `true`
@@ -3196,10 +3642,20 @@ config:
     object_field_no_subfields: Object 欄位的 `fields` 或 `types` 選項必須至少包含一個項目。
     # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
     image_unknown_property: '`{$option}` 選項中有名為 `{$name}` 的項目，但它不是圖片屬性。請在該項目中加入 `property` 選項，指明它存放哪個屬性。'
+    # {$option} is `fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    video_unknown_property: '`{$option}` 選項中有名為 `{$name}` 的項目，但它不是影片屬性。請在該項目中加入 `property` 選項，指明它儲存哪個屬性。'
     # {$option} is `fields` or `image_fields`; {$name} is the property name
     image_duplicate_property: '`{$option}` 選項中的 `{$name}` 屬性不可出現超過一次。'
     # {$option} is `fields` or `image_fields`; Don’t localize `src`
     image_missing_src: '`{$option}` 選項必須包含 `src` 屬性。'
+    # {$name} is the item’s name from the configuration; Don’t localize `fields` and `property`
+    date_time_unknown_property: '`fields` 選項中有名為 `{$name}` 的項目，但它不是 DateTime 屬性。請在該項目中加入 `property` 選項，指明它儲存哪個屬性。'
+    # {$name} is the property name; Don’t localize `fields`
+    date_time_duplicate_property: '`fields` 選項中的 `{$name}` 屬性不得出現超過一次。'
+    # Don’t localize `fields` and `datetime`
+    date_time_missing_datetime: '`fields` 選項必須包含 `datetime` 屬性。'
+    # Don’t localize `auto_now` and `fields`
+    date_time_auto_now_unsupported: '`auto_now` 選項無法與 `fields` 選項一起使用。'
     # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
     seo_unknown_property: '`fields` 選項中有名為 `{$name}` 的項目，但它不是 SEO 屬性。請在該項目中加入 `property` 選項指明它存放哪個屬性，或加入 `widget` 選項使其成為一般欄位。'
     # {$name} is the property name; Don’t localize `fields`
@@ -3208,11 +3664,21 @@ config:
     seo_invalid_length: '`{$name}` 屬性的 `length` 選項必須是包含最小和最大字元數的清單，例如 `[50, 60]`。'
     # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
     seo_ai_unsupported_property: '`{$name}` 屬性不支援 `use_ai` 選項。請用於 `title` 或 `description`。'
+    relation_field_no_collection: 關聯必須定義 `collection` 或 `collections` 選項。
+    # Don’t localize `collection` and `collections`
+    relation_field_collection_and_collections: '`collection` 和 `collections` 選項無法一起使用。'
+    # Don’t localize `file` and `collections`
+    relation_field_file_with_collections: '`file` 選項無法與 `collections` 選項一起使用。請改在 `collections` 的項目中定義它。'
+    # {$first} and {$second} are collection names, followed by a file name after a slash if any; Don’t localize `value_field` and `collection`
+    relation_field_value_collision: '`{$first}` 和 `{$second}` 集合使用相同的 `value_field` 模板，因此一個集合的項目可能會被誤認為另一個集合的項目。請在其中加入 `\{\{collection\}\}` 標記或不同的前置字串。'
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: 引用的集合 `{$collection}` 無效或未定義。
     relation_field_invalid_collection_file: 引用的檔案 `{$file}` 無效或未定義。
     # Don’t localize `file`
     relation_field_missing_file_name: 關聯檔案集合時必須定義 `file` 選項。
+    # Don’t localize `slug_field`, `value_field` and `slug`
+    slug_field_conflict: '`slug_field` 選項無法使用 `{$key}` 屬性，因為 `{$option}` 選項已使用它。'
+    relation_field_slug_field: '`{$collection}` 集合使用了 `slug_field` 選項，因此其中不會儲存 `{$field}` 屬性。請改在 `value_field` 選項中使用 `\{\{slug\}\}`。'
     relation_field_invalid_value_field: 引用的值欄位 `{$field}` 無效或未定義。
     # {$collection} is the referenced collection name; Don’t localize `file`, `value_field` and `slug`.
     # The curly brackets are escaped with backslashes for MessageFormat 2
@@ -3265,10 +3731,20 @@ config:
     invalid_library_folder: 預設媒體庫的 `folders` 選項包含未知的 `{$key}` 資料夾。它必須是 `field`、`entry`、`file`、`collection`、`global`，或 `assets:` 後接媒體集合的名稱。
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: Sveltia CMS 不支援 `{$prop}` 選項。該選項將會被忽略。
+    # {$name} is the name of a stock photo service, such as “Unsplash”. {$option} is an option path from
+    # the configuration, such as `media_libraries.stock_assets.providers[0]`
+    retired_stock_provider: 已不再支援 {$name} 圖庫照片供應商，系統將忽略它。請將它從 `{$option}` 中移除。
     # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
     invalid_theme_option: '`{$option}` 選項設為 `{$value}`，但此值無法使用，因此改用預設值。'
+    invalid_preview_size: 預覽尺寸 `{$name}` 已忽略。`width` 和 `height` 必須是 {$min} 到 {$max} 之間的整數。
+    # Don’t localize `editor.live_preview` and `preview_path`
+    live_preview_without_preview_path: '`editor.live_preview` 選項已開啟，但未設定 `preview_path`，因此顯示內建預覽。'
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: '`publish_mode` 的 `stages` 選項僅適用於 `editorial_workflow` 發布模式，因此在 `{$type}` 下會被忽略。'
+    # Don’t localize `external_review`, `publish_mode`, `editorial_workflow` and `draft`
+    publish_mode_external_review_ignored: '`publish_mode` 的 `external_review` 選項僅適用於在 `draft` 之後設有審核階段的 `editorial_workflow` 發布模式，因此已忽略。'
+    # Don’t localize `direct_publish`, `publish_mode` and `external_review`
+    publish_mode_direct_publish_ignored: 由於已啟用 `external_review`，`publish_mode` 的 `direct_publish` 選項已忽略。
     # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
     ai_provider_api_key_exposed: '`ai_providers` 選項中「{$provider}」供應商的 `apiKey` 選項包含金鑰，任何能讀取設定的人都能看到。它會被忽略。請改寫成 `$\{input:apiKey\}` 之類的輸入變數，並在 AI 設定中輸入金鑰。'
     # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
@@ -3279,6 +3755,14 @@ config:
     inline_component_multiline_pattern: 此行內元件的 `pattern` 具有 `m` 或 `s` 旗標，或會比對換行，但行內元件只會在段落內進行比對。
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: '`{$option}` 選項的 `{$name}` 項目會被忽略，因為設定了 `multiline: false` 的欄位只能容納行內內容。'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_unsupported: '`toolbar_menus` 選項中的 `{$name}` 項目無法放入工具列選單，因此已忽略。'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_duplicate: '`{$name}` 項目在 `toolbar_menus` 選項中列出多次，因此僅使用第一個。'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`, `buttons` and `editor_components`
+    toolbar_menu_item_disabled: '`toolbar_menus` 選項中的 `{$name}` 項目未顯示，因為它未透過 `buttons` 或 `editor_components` 選項啟用。'
+    # Don’t localize `math` and `toolbar_menus`
+    toolbar_menu_math_disabled: '`toolbar_menus` 選項中的 `math` 項目未顯示，因為 `math` 選項未開啟。'
     # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
     image_ai_unsupported_property: '`{$name}` 屬性不支援 `use_ai` 選項。請用於 `alt`、`description` 或 `focus`。'
     # RichText field: `image_fields` option given along with the options it replaces
@@ -3293,6 +3777,12 @@ config:
     compute_field_self_reference: Compute 欄位的 `value` 選項以 `{$name}` 指向欄位本身，因此每次計算時其值都會改變，永遠不會穩定。
     # {$name} is a template tag like `fields.total`; Don’t localize `value`
     compute_field_reference_cycle: Compute 欄位的 `value` 選項指向 `{$name}`，而這個 Compute 欄位又直接或透過其他欄位指回此欄位，因此它們的值永遠不會穩定。
+    # {$widget} is a field type name, {$option} is an option name and {$tag} is a template tag
+    unsupported_template_tag: '{$widget} 欄位的 `{$option}` 選項使用了不受支援的 `{$tag}`，因此它不會解析出任何內容。'
+    # {$suggestion} is a template tag to use instead; see above for the others
+    unsupported_template_tag_suggestion: '{$widget} 欄位的 `{$option}` 選項使用了不受支援的 `{$tag}`，因此它不會解析出任何內容。請改用 `{$suggestion}`。'
+    # {$option} is an option name and {$tag} is a template tag; Don’t localize `fields.*`
+    hidden_field_unsupported_field_tag: Hidden 欄位的 `{$option}` 選項使用了不受支援的 `{$tag}`，因此它不會解析出任何內容。若要引用其他欄位，請使用 Compute 欄位。
     # Don’t localize `localize_format`, `true` and `de`
     localize_format_without_i18n: '`localize_format` 選項為 `true`，但集合未啟用國際化，因此值會以英文寫入。請改將此選項設為 `de` 之類的語言代碼。'
     # {$locale} is the locale code from the configuration; Don’t localize `localize_format`
@@ -3303,16 +3793,28 @@ config:
     preview_path_date_field_not_found: '`preview_path_date_field` 選項指向名為 `{$name}` 的欄位，但沒有定義該名稱的 DateTime 欄位，因此不會顯示預覽連結。'
     # {$name} is the template tag from the configuration; Don’t localize `preview_path`
     preview_path_field_not_found: '`preview_path` 選項指向 `{$name}`，但集合中未定義該欄位，因此不會顯示預覽連結。'
+    # Don’t localize `link_path`
+    link_path_no_date_field: '`link_path` 選項使用了日期與時間標記，但集合中沒有可讀取的 DateTime 欄位，因此不會將此項目建議為連結。'
+    # {$name} is the field name from the configuration; Don’t localize `preview_path_date_field`
+    link_path_date_field_not_found: '`preview_path_date_field` 選項指向名為 `{$name}` 的欄位，但沒有定義該名稱的 DateTime 欄位，因此不會將此項目建議為連結。'
+    # {$name} is the template tag from the configuration; Don’t localize `link_path`
+    link_path_field_not_found: '`link_path` 選項指向 `{$name}`，但集合中未定義該欄位，因此不會將此項目建議為連結。'
     # {$name} is the default identifier field name; Don’t localize `identifier_field` and `slug`
     missing_identifier_field: 集合沒有可用來命名新項目的 `{$name}` 欄位，因此每個新項目都會獲得隨機的網址代號。請新增 `{$name}` 欄位，或設定 `identifier_field` 或 `slug` 選項。
     # Don’t localize `slug`, `i18n`, `multiple_files`, `multiple_folders` and `multiple_root_folders`
     slug_i18n_ineffective: '`slug` 的 `i18n` 選項沒有作用，因為此集合未使用每個語言各有獨立檔案的 `multiple_files`、`multiple_folders` 或 `multiple_root_folders` 國際化結構。'
     # Don’t localize `slug`, `template` and `auto_increment`
     slug_template_ignored: '`slug` 的 `template` 選項會被忽略，因為 `auto_increment` 選項會改為以編號產生網址代號。'
+    # Don’t localize `slug_field`, `i18n` and `localize`
+    slug_field_not_localized: 沒有在地化網址代號時，`slug_field` 選項沒有作用。請啟用 `i18n` 網址代號選項，或在網址代號模板中使用 `localize` 旗標，並搭配每個語言各有一個檔案的 i18n 結構。
+    slug_field_nested: '`slug_field` 選項在含巢狀項目的集合中沒有作用。'
+    slug_field_field: '`slug_field` 選項沒有作用，因為已定義名為 `{$key}` 的欄位。'
     # {$file} is the file path; Don’t localize `file`, `locale`, `i18n`, `false`,
     # `omit_default_locale_from_file_path` and the example paths. The curly brackets in the examples
     # are escaped with backslashes for MessageFormat 2
     locale_not_omitted_from_file_path: 無法從 `file` 路徑 `{$file}` 中移除 `locale` 佔位符，因此儘管設定了 `omit_default_locale_from_file_path` 國際化選項，預設語言仍會保留在路徑中。若要省略語言，請將佔位符作為完整的資料夾名稱使用（例如 `\{\{locale\}\}/about.md`），或放在檔名和副檔名之間（例如 `about.\{\{locale\}\}.md`）。若要保留，請在該檔案的 `i18n` 選項中將此選項設為 `false`。
+    # Don’t localize `admin`
+    collection_file_admin_ignored: '`admin` 選項僅支援獨立項目，系統將忽略它。'
     # Don’t localize `i18n`
     i18n_not_configured: 已啟用 `i18n` 選項，但設定的最上層或集合中都未設定國際化，因此此選項沒有作用。
     # Don’t localize `public_folder` and `media_folder`
@@ -3346,6 +3848,7 @@ config_editor:
     private_config: 無法在此編輯設定，因為部分設定位於私有設定檔中。
     no_file_access: 使用此後端時無法編輯設定。
     read_only: 您無法編輯設定，因為您無法對儲存庫進行變更。
+    other_branch: 無法在此編輯設定，因為您正在非設定中指定的分支上作業，而網站使用的是它自己的設定。
   # Finding the configuration file in the repository
   locating: 正在儲存庫中尋找設定檔……
   # {$url} is the URL the configuration file is served at
@@ -3375,6 +3878,16 @@ config_editor:
   file_collection: 檔案集合
   singleton: 獨立項目
   divider: 分隔線
+  # Group of collections and singletons, shown under a heading in the collection list
+  collection_group: 集合群組
+  add_collection_group: 新增集合群組
+  # Item of the collection list standing for the settings of a collection group
+  group_settings: 群組設定
+  # Choice of the Collection Group list for an item that isn’t in a group
+  no_collection_group: 無
+  # Action to move the items of a collection group out of it and remove the group
+  ungroup_collections: 取消分組
+  ungroup_collections_confirm: 要將項目移出此群組嗎？群組及其選項將會移除。
   # Label of a collection list item without a name
   unnamed: 未命名
   add_item: 新增
@@ -3387,6 +3900,16 @@ config_editor:
   text: 文字
   # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
   list: 清單
+  # Choice of a value that is a number
+  number: 數字
+  # Actions on a list of values, e.g. of a Relation field filter
+  add_value: 新增值
+  delete_value: 刪除值
+  # Asked before a change of an option that would lose some of its settings; {$name} is the option name
+  discard_settings: 捨棄設定
+  discard_settings_confirm: 改用此選擇後，「{$name}」的部分設定無法保留。要捨棄它們嗎？
+  # Shown in the Index File tab while the index file has no fields of its own
+  index_file_no_fields: 索引檔案使用集合的欄位。新增欄位即可讓它擁有自己的欄位。
   no_options: 這裡沒有可編輯的內容。
   no_schema: 無法編輯選項，因為此版本的 CMS 組建未包含設定結構描述。
   # Tabs of a collection or singleton
@@ -3394,6 +3917,16 @@ config_editor:
   fields: 欄位
   files: 檔案
   add_file: 新增檔案
+  # Companion files: other files of each entry of an entry collection, edited in tabs
+  companion_files: 附屬檔案
+  add_companion_file: 新增附屬檔案
+  # {$name} is the companion file label or name
+  delete_companion_file_confirm: 要刪除「{$name}」嗎？其內容檔案仍會保留在儲存庫中。
+  # Don’t localize `nested`, `meta.path` and `file`
+  companion_files_unsupported: 附屬檔案無法與 `nested`、`meta.path` 或 `file` 選項一起使用。
+  # Below the input for the path of a new companion file. The curly brackets are escaped; Don’t localize `slug`
+  companion_path_description: 相對於集合資料夾的路徑，不含副檔名，例如 \{\{slug\}\}/details。
+  companion_path_error: 請輸入相對於集合資料夾且包含 \{\{slug\}\} 的路徑。
   # Field tree
   add_field: 新增欄位
   add_subfield: 新增子欄位
@@ -3406,21 +3939,36 @@ config_editor:
   # Field groups, shown as tabs in the entry editor
   field_group: 欄位群組
   add_field_group: 新增欄位群組
-  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  # Action to put the fields of a collection, file or Object/List field in a field group, so more groups can be added
   group_fields: 將欄位分組
   # Button submitting the dialog of the action above
   group: 分組
   ungroup_fields: 取消欄位分組
   ungroup_fields_confirm: 要將欄位移出其群組嗎？群組及其選項將會移除。
   # {$name} is the field group label or name
-  delete_field_group_confirm: 要刪除「{$name}」及其欄位嗎？在其中輸入的值仍會保留在內容檔案中。
+  delete_field_group_confirm: 要刪除「{$name}」及其欄位嗎？除非您在儲存時選擇移除，否則在其中輸入的值仍會保留在內容檔案中。
   # Kind of an item standing for the fields defined together in the `fieldsets` option
   fieldset: 欄位集
   fieldset_description: 此欄位集的欄位定義於「欄位集」分頁。變更後會套用到所有引用此欄位集的位置。
   fieldset_missing: 此欄位集未定義。
   edit_fieldset: 編輯欄位集
+  # Shown below the input for the `max_depth` option of an include of a fieldset; Don’t localize `required` and `false`
+  fieldset_max_depth_description: '欄位集可巢狀的次數（包含最外層）。重複它的 List 欄位應設定 `required: false`，否則最內層的空白清單將無法儲存。'
   # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
   edit_in_field_list: 若要編輯此項目，請在欄位清單中選取它。
+  # The `condition` option of a field, which shows it only when other fields have certain values.
+  # {$number} is the position of the rule
+  condition_rule: 規則 {$number}
+  condition_combinator: 規則組合方式
+  condition_field: 欄位
+  condition_operator: 運算子
+  condition_value: 值
+  choose_field: 選擇欄位
+  choose_value: 選擇值
+  add_rule: 新增規則
+  delete_rule: 刪除規則
+  condition_unsupported: 此條件無法在這裡編輯。請在設定檔中編輯。
+  delete_condition: 刪除條件
   # Fieldsets tab
   fieldsets: 欄位集
   fieldsets_description: 欄位集是一組欄位，可納入任何集合或檔案，或 List、Object、SEO 欄位中。
@@ -3430,6 +3978,8 @@ config_editor:
   # {$name} is the fieldset name
   delete_fieldset_confirm: 要刪除「{$name}」嗎？
   delete_used_fieldset_confirm: 要刪除「{$name}」嗎？其欄位會複製到引用它的位置。
+  # {$name} is the fieldset name
+  recursive_fieldset_not_deletable: 「{$name}」引用了自己，因此在其他位置仍引用它時無法刪除。請先移除那些引用。
   # Choice between a new field or variable type, and including a fieldset
   add_kind: 要新增的項目
   new_field: 新欄位
@@ -3442,16 +3992,21 @@ config_editor:
   # {$name} is the collection or singleton name
   delete_confirm: 要刪除「{$name}」嗎？其內容檔案仍會保留在儲存庫中。
   delete_divider_confirm: 要刪除此分隔線嗎？
+  # {$name} is the collection group label or name
+  delete_collection_group_confirm: 要刪除「{$name}」及其中的所有內容嗎？內容檔案仍會保留在儲存庫中。
   # {$name} is the field or variable type label or name
-  delete_field_confirm: 要刪除「{$name}」嗎？在其中輸入的值仍會保留在內容檔案中。
+  delete_field_confirm: 要刪除「{$name}」嗎？除非您在儲存時選擇移除，否則在其中輸入的值仍會保留在內容檔案中。
   # {$name} is the file label or name
   delete_file_confirm: 要刪除「{$name}」嗎？其內容檔案仍會保留在儲存庫中。
+  # {$name} is the name of an item in a list, e.g. a preview size
+  delete_item_confirm: 要刪除「{$name}」嗎？
   # Dialog to add a collection, a file of a file collection, or a singleton
   add_dialog_title:
     entry: 新增項目集合
     file: 新增檔案集合
     singleton: 新增獨立項目
     collection_file: 新增檔案
+    companion_file: 新增附屬檔案
   name: 名稱
   label: 標籤
   folder: 資料夾
@@ -3469,6 +4024,56 @@ config_editor:
   conflict: 在您開啟之後，儲存庫中的設定檔已有變更。請重新載入 CMS 以編輯最新版本。
   save_failed: 無法儲存設定。
   discard_confirm: 要捨棄對設定所做的變更嗎？
+  # Dialog shown on saving when fields have been renamed, removed or added, to update the content
+  # files along with the configuration
+  content_update:
+    title: 更新內容
+    # Title and button of the dialog when only options in the configuration are updated
+    save: 儲存
+    intro: 部分欄位已變更。請選擇要在內容檔案中更新的項目，這些更新將與設定一起提交。
+    # Headings of the groups of changes
+    type:
+      rename: 重新命名的欄位
+      rename_type: 重新命名的變數類型
+      remove: 刪除已移除欄位的值
+      fill: 加入新欄位的預設值
+    # {$name} is the collection or file name
+    index_file: '{$name}（索引檔案）'
+    references: 設定中更新的選項
+    checking: 正在檢查內容檔案……
+    none_selected: 未選取任何項目，因此內容檔案會維持原狀。
+    nothing: 沒有需要變更的內容檔案。
+    summary: |
+      .input {$count :integer}
+      .match $count
+        * {{ 將更新 {$count} 個內容檔案。 }}
+    check_failed: 無法檢查內容檔案。請再試一次。
+    config_file: 設定檔本身也是內容檔案，因此不會隨內容一起更新。
+    skipped: |
+      .input {$count :integer}
+      .match $count
+        * {{ {$count} 個檔案將維持原狀。 }}
+    # Why a file is left as it is
+    skip_reason:
+      conflict: 新名稱下已存在值。
+      shared: 使用同一檔案的另一個集合仍有此欄位。
+      body_field: 此變更涉及檔案的內文。
+      read_only: 此檔案無法變更。
+      data_loss: 重新儲存此檔案會遺失部分資料。
+      failed: 無法檢查此檔案。詳情請查看瀏覽器主控台。
+    # Shown after a shortened list of files; {$count} is the number of files not listed
+    more: |
+      .input {$count :integer}
+      .match $count
+        * {{ ……以及另外 {$count} 個檔案 }}
+    removal_warning: 已刪除的值無法在 CMS 中還原。若要找回，請在您的儲存庫中還原該提交。
+    note: 您網站的模板、自訂預覽範本和事件 Hook 可能仍使用舊名稱。這些以及未儲存的草稿都不會更新。
+    unpublished_note: 未發布的項目也不會更新，且可能與此變更衝突。
+    # Buttons
+    ok_button: 儲存並更新內容
+    config_only: 僅儲存設定
+    content_changed: 內容在此期間已變更。請確認將更新的項目，然後重新儲存。
+    save_failed: 無法儲存設定和內容。
   # Shown when the user comes back to the editor with changes not saved yet
   restored: 您先前所做但尚未儲存的變更已還原。
   # Infobars shown after saving to a Git repository
@@ -3508,6 +4113,54 @@ viewing_editorial_workflow_without_review: 您正在瀏覽編輯工作流程看�
 # page only lists the drafts
 viewing_preview_workflow: 您正在瀏覽草稿頁面。草稿：{$draft}。待刪除：{$deletion}。
 
+change_set:
+  # Button on the Workflow page to start a group of changes reviewed together, and the title of the
+  # dialog asking for its name
+  new: 新增變更集
+  # Label of the name field in that dialog
+  name: 變更集名稱
+  create: 建立
+  creating: 正在建立變更集……
+  created: 變更集已就緒。
+  create_failed: 無法建立變更集。請再試一次。
+  # Heading of the list of change sets on the Workflow page
+  change_sets: 變更集
+  open: 開啟
+  # Accessible name of the Open button on a change set card
+  open_named: 開啟 {$name}
+  files: |
+    .input {$count :integer}
+    .match $count
+      * {{ {$count} 個檔案 }}
+  working_notice: 您正在「{$name}」變更集上作業。您的變更會一起審核並發布。
+  review: 審核
+  leave: 離開
+  preview: 開啟預覽
+  publish: 發布
+  publish_title: 發布變更集
+  publish_message: 此變更集中的所有變更將一起發布。
+  publish_failed: 無法發布變更集。請再試一次。
+  # Warning in the dialog confirming the publishing, when the user has edits not saved yet
+  unsaved_drafts: 此變更集中您未儲存的草稿不會發布。
+  # Error notification when the changes are saved but no review can be started for them
+  open_request_failed: 無法為此變更集開啟審核要求。您的變更已儲存。請重新載入頁面後再試一次。
+  discard_title: 捨棄變更集
+  discard_message: 此變更集中的所有變更都將遺失。此操作無法復原。
+  discard_failed: 無法捨棄變更集。請再試一次。
+  status_failed: 無法變更狀態。請再試一次。
+  # Accessible name of the menu to move a change set to another stage
+  change_status: 更改變更集的狀態
+  empty: 尚無任何變更。編輯項目或媒體檔案並儲存，即可將其加入此變更集。
+  other_files: 其他檔案
+  deleted: （已刪除）
+  # Error notifications when publishing is refused: the set has been committed to since it was
+  # opened, or holds changes the CMS can’t show
+  publish_refused_changed: 在您開啟之後，此變更集已被變更。請重新載入頁面，檢查最新版本後再發布。
+  publish_refused_other: 無法在此發布這個變更集，因為它附帶了 CMS 無法顯示給您的變更。請聯絡開發人員檢查。
+  # Warning on the change set screen when someone else has added changes, and the button to load them
+  changed_elsewhere: 此變更集已在其他地方變更。請重新載入並檢查最新版本後再繼續。
+  reload: 重新載入
+
 # Workflow status names. `drafts` is the plural form used as a column heading,
 # while `draft` is the singular form used in the editor’s status button.
 status:
@@ -3524,6 +4177,137 @@ status:
   deploying: 部署中
 
 workflow:
+  # Reviews of unpublished entries
+  review:
+    # Warning notification when an entry has been moved to the Ready stage but the pull request
+    # couldn’t be approved on the Git service
+    approval_failed: 狀態已變更，但無法在 Git 服務上記錄核准。
+    # Error when the review has been sent but the status couldn’t be changed afterwards
+    submitted_but_not_moved: 您的審核已送出，但無法變更狀態。請勿重複送出審核；請手動變更狀態。
+    # Error when the same review or comment is already being sent
+    already_submitting: 此內容正在送出中。
+    # Error when the user isn’t permitted to do something with a review
+    not_allowed: 您無法對此審核執行該操作。
+    # Button that opens the Review dialog, in the editor toolbar and the Review panel, and the title of
+    # that dialog
+    review: 審核
+    # Button in the notice saying changes have been requested, which opens the Review panel
+    show: 檢視審核
+    # Buttons in the Review dialog that submit the review, and the button on a changed field that
+    # opens a text box to comment on it
+    comment: 留言
+    request_changes: 要求修改
+    approve: 核准
+    # Outcome of a review in the Review panel
+    verdict_approved: 已核准
+    verdict_changes_requested: 已要求修改
+    verdict_commented: 已留言
+    # A review posted through a shared account on behalf of someone. {$name} is who reviewed, {$login}
+    # is the shared account
+    author_via: '{$name}（透過 {$login}）'
+    # Stands for someone whose account no longer exists
+    unknown_author: 未知使用者
+    # Note on a review made before the entry was last changed
+    outdated: 已過時
+    # Note on a review that has been dismissed on the Git service
+    dismissed: 已撤銷
+    # Note on a review or comment by someone who can’t make changes to the repository
+    outsider: 無寫入權限
+    refresh: 重新整理
+    # Notes in the Review panel and dialog, for a public and a private repository, and for one that
+    # may be either. {$service} is the Git service name
+    visibility_public: 留言會發布在 {$service} 上，任何人都可以閱讀。
+    visibility_private: 留言會發布在 {$service} 上，任何有權存取儲存庫的人都可以閱讀。
+    visibility_unknown: 留言會發布在 {$service} 上。若儲存庫為公開，任何人都可以閱讀。
+    # Added to the notes above for a user whose reviews are posted through a shared account
+    visibility_signature: 您的審核會包含您的名稱和使用者名稱。
+    load_failed: 無法載入審核。
+    empty: 尚無任何審核或留言。
+    # Label of the text box and button for a general comment in the Review panel
+    add_comment_label: 新增留言
+    add_comment: 新增留言
+    reply: 回覆
+    # Accessible name of the text box of a reply
+    reply_label: 您的回覆
+    resolve: 解決
+    reopen: 重新開啟
+    # Heading of a collapsed resolved comment. {$label} is the field label
+    resolved_label: 已解決：{$label}
+    # Heading of a resolved discussion started on the Git service
+    resolved_thread: 已解決的討論串
+    # Where a discussion started on the Git service is. {$path} is a file path, {$line} a line number
+    thread_line: '{$path}，第 {$line} 行'
+    # Link to a discussion the CMS can’t reply to. {$service} is the Git service name
+    reply_on: 在 {$service} 上回覆
+    # Accessible name of the button with a field label that jumps to the field. {$label} is the label
+    go_to_field: 前往 {$label}
+    comment_failed: 無法發布留言。請再試一次。
+    failed: 無法送出您的審核。請再試一次。
+    submitted: 您的審核已送出。
+    # Section of the Review panel listing who is asked to review
+    requested_reviewers: 受邀審核者
+    no_requested_reviewers: 尚未要求任何人審核。
+    request_review: 要求審核
+    # Accessible name of the button to withdraw a review request. {$name} is the person
+    remove_reviewer: 移除 {$name}
+    no_candidates: 沒有其他可以邀請的人。
+    candidates_failed: 無法載入人員清單。
+    reviewer_failed: 無法更新審核者。請再試一次。
+    # Shown in the Review panel when the entry has no unpublished changes
+    nothing_to_review: 沒有需要審核的內容。
+    # Explains why the Review button is disabled
+    unsaved: 審核前請先儲存您的變更。
+    # Accessible name of the Comment button of a changed field, file or entry. {$label} is the field
+    # label, with the language name if there are several, or the name of the file or entry
+    comment_on_field: 對「{$label}」留言
+    comment_on_entry: 對整個項目留言
+    # Label of a comment on a whole entry, which is also written to the Git service
+    whole_entry: 整個項目
+    # Note on a comment not submitted yet
+    pending: 待送出
+    summary_label: 摘要
+    # Heading of the changes in the Review dialog
+    changes: 變更
+    new_entry: 此項目尚未發布，因此其中所有內容都是新的。
+    # The same messages for one of the files of an entry made of several files
+    new_file: 此檔案尚未發布，因此其中所有內容都是新的。
+    deleted_file: 發布此項目時，此檔案將被刪除。
+    diff_failed: 無法載入變更。
+    head_changed: 在您開啟對話框之後，此項目已被變更。送出前請先查看最新變更。
+    show_latest: 顯示最新變更
+    # Warning on the change set page and in the Review dialog of asset files, when there are new
+    # changes
+    files_changed: 在您開啟之後，這些檔案已被變更。送出前請先查看最新變更。
+    # Kind of change of a file in the Review dialog of the files changed in the Asset Library
+    file_uploaded: 已上傳
+    file_deleted: 已刪除
+    file_metadata: 中繼資料已變更
+    # Confirmation shown when the Review dialog is closed with text that hasn’t been sent
+    discard_title: 要捨棄審核嗎？
+    discard_message: 您撰寫的內容尚未送出，將會遺失。
+    discard: 捨棄
+    # Notice at the top of the entry editor. {$names} lists who asked for changes
+    changes_requested_by: '{$names} 要求修改。'
+    changes_requested_by_updated: '{$names} 要求修改。該項目在此之後已更新。'
+  # Notifications in the global toolbar, shown above the title of the entry or change set, or the
+  # number of files
+  review_notifications:
+    # The signed-in user is asked to review the change
+    review_requested: 請您審核
+    # Reviewers have asked the signed-in user to revise their change. {$names} lists the reviewers
+    changes_requested: '{$names} 要求修改'
+  # Summary of the reviews of an unpublished entry, shown on the cards of the Editorial Workflow page
+  review_badge:
+    changes_requested: 已要求修改
+    approved: 已核准
+    # The signed-in user has been asked to review and hasn’t done so yet
+    review_requested: 請您審核
+    # Shown next to “Changes requested” or “Approved”. {$names} is the list of reviewers
+    by: 審核者：{$names}
+    # Shown next to “Changes requested” when changes have been made since they were asked for
+    updated_since: 之後已更新
+    # Stands for a reviewer whose account no longer exists
+    unknown_reviewer: 未知使用者
   # Buttons on a pending deletion card, and their confirmation dialogs. The two actions are the
   # reverse of a normal card’s: one calls the removal off, the other carries it out. The card’s own
   # buttons are labelled “Cancel” and “Delete”; the dialog needs the longer form, because it already
@@ -3616,6 +4400,27 @@ workflow:
       * {{ 其中有 {$count} 個尚未發布，因此您未發布的變更將被捨棄。已發布的版本則會維持發布狀態。 }}
   # Confirmation dialog shown before merging the pull request. Keep the wording free of Git jargon.
   confirm_publishing_entry_after_build: 確定要發布這個項目嗎？網站重新建置完成後，您的變更就會上線。
+  # Publish dialogs of entries, change sets and asset requests: warning shown when reviewers have
+  # requested changes, which doesn’t prevent publishing. {$names} is the list of those reviewers
+  publish_changes_requested: '{$names} 要求修改。'
+  # Same as above, when changes have been made since they were requested
+  publish_changes_requested_updated: '{$names} 要求修改。在此之後又有其他變更。'
+  # Same place, when changes have been made since every approval. {$names} is the list of those who
+  # approved
+  publish_approval_outdated: '{$names} 核准的是先前版本。在此之後又有其他變更。'
+  # Publish and schedule dialogs: heading of the list of the files in the media folder that are
+  # published along with the entry, followed by the note on each file, next to its path
+  files_published_along: 下列檔案將與項目一起發布：
+  file_new: 新檔案
+  file_replaced: 取代已發布的檔案
+  # Notice shown in the entry editor when the entry has unpublished changes that someone else saved
+  # as a draft, which the user’s own changes are added to. {$name} is the name of that person and
+  # {$time} when the draft was last saved
+  existing_draft: '{$name} 對此項目有未發布的變更，上次儲存時間：{$time}。您儲存的內容會加到這些變更上。'
+  compare_with_published: 與已發布版本比較
+  # Publish dialogs: warning shown when the entry has unpublished changes that someone else saved.
+  # {$name} is the name of that person
+  publishes_others_changes: 這也會發布 {$name} 儲存到此項目的變更。
   # Workflow page: toast notifications shown while an entry is being published from a card, and
   # once publishing has completed
   publishing_entry: 正在發布項目……
@@ -3634,12 +4439,24 @@ workflow:
   # Error notification when an entry can’t be published because its branch has been committed to
   # since the entry was opened, so what would be published isn’t what was reviewed
   publish_refused_entry_changed: 在您開啟此項目後，它已被變更。請重新載入頁面，檢查最新版本後再發布。
+  # Error notification when an entry can’t be published from the CMS, because it uses an SVG image
+  # in a field that doesn’t allow SVG images, as they can contain a script that would run on the
+  # site. Keep the wording free of Git jargon
+  publish_refused_svg_images: 無法在此發布這個項目，因為它使用了 SVG 圖片，而 SVG 圖片可能包含指令碼。請使用其他圖片格式，或請開發人員檢查該圖片並允許此欄位使用 SVG 圖片。
   review_on_x: 在 {$service} 上審核
   from_fork: 來自 fork
   fork_entry_editable: 此項目來自貢獻者從「{$fork}」開啟的提取要求。您的變更會儲存到對方的分支。請在 Git 服務上審核並合併該提取要求。
   fork_entry_locked: 此項目來自貢獻者從「{$fork}」開啟的提取要求。該貢獻者不允許維護者編輯，因此在此只能檢視。
   fork_not_editable: 該貢獻者不允許維護者編輯此提取要求。
   fork_entry_gone: 該貢獻者的提取要求已不再開啟，因此無法將變更儲存到其中。
+  # Error shown in the save error dialog when Save and Publish would also change entries or files of
+  # collections whose changes have to be reviewed on the Git service. `{$collections}` is one
+  # collection name or a list of them
+  publish_changes_reviewed_externally: |
+    .input {$count :integer}
+    .match $count
+      1 {{ 此變更也會更新「{$collections}」集合中的項目或檔案，這些內容必須在 {$service} 上審核，因此無法立即發布。請改為將項目儲存以供審核。 }}
+      * {{ 此變更也會更新下列集合中的項目或檔案：{$collections}。這些內容必須在 {$service} 上審核，因此無法立即發布。請改為將項目儲存以供審核。 }}
   # Error shown in the save error dialog when an entry can’t be saved for review, because a request
   # the CMS doesn’t show is already open from the branch the entry would be saved to. `{$number}` is
   # the request number, e.g. `#12` on GitHub or `!12` on GitLab. Keep the wording free of Git jargon
@@ -3735,6 +4552,8 @@ prefs:
     api_key_saved: API 金鑰已儲存。
     api_key_removed: API 金鑰已移除。
     api_key_invalid: 提供的 API 金鑰無效。請檢查後再試一次。
+    model_saved: 模型已儲存。
+    model_deleted: 模型已刪除。
 
   # Preferences operation errors
   error:
@@ -3827,6 +4646,8 @@ prefs:
       # Photo credit attribution
       # {$service} is the stock photo service name
       credit: 照片由 {$service} 提供
+      # {$service} is the stock video service name
+      video_credit: 影片由 {$service} 提供
       no_services: 未設定<a>圖庫照片服務</a>。
     cloud_storage:
       api_keys:
@@ -3836,6 +4657,13 @@ prefs:
       # {$service} is the cloud storage service name
       field_label: '{$service} API 金鑰'
       no_services: 未設定<a>雲端儲存服務</a>。
+    # YouTube search. Don’t localize “YouTube”
+    youtube:
+      api_keys:
+        title: YouTube API 金鑰
+        description: 管理用於 <a>YouTube 搜尋</a>的 API 金鑰。
+      # API key input label. {$service} is “YouTube”
+      field_label: '{$service} API 金鑰'
 
   # AI panel
   ai:
@@ -3846,6 +4674,44 @@ prefs:
     # API key input label, e.g., “OpenAI GPT API Key”
     # {$service} is the AI service name
     field_label: '{$service} API 金鑰'
+
+    # Section to add models of the user’s own, such as one served by Ollama on their computer
+    custom_models:
+      title: 您自己的模型
+      description: 加入您自己的模型，例如由您電腦上的 Ollama 提供的模型。這些模型僅儲存在此瀏覽器中。
+      add: 新增模型
+      edit: 編輯模型
+      delete: 刪除模型
+      # {$model} is the model name
+      confirm_delete: 您確定要刪除「{$model}」模型嗎？如果它是該供應商的最後一個模型，供應商也會一併移除。
+      # Provider step of the dialog
+      provider: 供應商
+      provider_description: 選擇供應商，或新增自訂端點，例如 Ollama 或 LLM 閘道。
+      new_provider: 新的自訂端點
+      next: 下一步
+      provider_name: 供應商名稱
+      api_type: API 類型
+      api_type_default: 預設
+      api_type_chat_completions: Chat Completions API
+      api_type_responses: Responses API
+      api_type_messages: Messages API
+      url: 端點 URL
+      url_placeholder: http://localhost:11434
+      api_key: API 金鑰（選填）
+      # Model step of the dialog
+      model_id: 模型 ID
+      model_name: 顯示名稱
+      model_url: 端點 URL（選填）
+      vision: 接受圖片
+      thinking: 回答前先思考
+      max_output_tokens: 輸出權杖數上限
+      error:
+        missing_name: 請輸入供應商名稱。
+        duplicate_name: 已有同名的供應商。
+        invalid_url: 請輸入以 http:// 或 https:// 開頭的有效 URL。
+        missing_id: 請輸入模型 ID。
+        duplicate_id: 此供應商已有使用此 ID 的模型。
+        missing_url: 請輸入模型或供應商的端點 URL。
 
   # Accessibility panel
   accessibility:
@@ -3900,6 +4766,23 @@ prefs:
         field_label: Authorization 標頭（例如 Bearer <token>）（選填）
         saved: Authorization 標頭已儲存。
         removed: Authorization 標頭已移除。
+    resave:
+      title: 重新儲存內容
+      description: 變更設定（例如欄位順序）後，重新儲存所有項目，使其以新格式寫入，並合併為一次提交。內容本身不會變更，Markdown 文字維持原樣，但編輯器元件會以目前的輸出寫入。檔案中的註解會移除，但最上方的註解和以「comment」欄位選項設定的註解除外。
+      button_label: 重新儲存所有內容
+      checking: 正在檢查檔案……
+      nothing: 所有檔案都已是目前的格式。
+      summary: |
+        .input {$count :integer}
+        .match $count
+          * {{ 將更新 {$count} 個檔案。 }}
+      failed: |
+        .input {$count :integer}
+        .match $count
+          * {{ 有 {$count} 個檔案無法重新儲存，將維持原狀。詳情請查看瀏覽器主控台。 }}
+      check_failed: 無法檢查檔案。請再試一次。
+      save_failed: 無法重新儲存內容。請再試一次。
+      confirm_button: 重新儲存
 
 # ==============================================================================
 # Keyboard Shortcuts
@@ -3910,6 +4793,8 @@ keyboard_shortcuts_:
   view_content_library: 檢視內容庫
   view_asset_library: 檢視媒體庫
   search: 搜尋項目和媒體
+  next_page: 前往分頁清單的下一頁
+  previous_page: 前往分頁清單的上一頁
   create_entry: 建立新項目
   save_entry: 儲存項目
   cancel_editing: 取消編輯項目

@@ -1,6 +1,6 @@
 <!--
   @component
-  Implement the preview for the File and Image field types.
+  Implement the preview for the File, Image and Video field types.
   @see https://decapcms.org/docs/widgets/#File
   @see https://decapcms.org/docs/widgets/#Image
   @see https://sveltiacms.app/docs/fields/file

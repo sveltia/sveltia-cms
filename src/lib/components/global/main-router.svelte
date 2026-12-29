@@ -2,11 +2,8 @@
   import { onMount } from 'svelte';
 
   import AdminPage from '$lib/components/admin/admin-page.svelte';
-  import AssetsPage from '$lib/components/assets/assets-page.svelte';
-  import CloudinaryIframe from '$lib/components/assets/browser/cloudinary-iframe.svelte';
-  import ImagekitIframe from '$lib/components/assets/browser/imagekit-iframe.svelte';
   import AssetUpdatesToast from '$lib/components/assets/shared/asset-updates-toast.svelte';
-  import UploadAssetsConfirmDialog from '$lib/components/assets/shared/upload-assets-confirm-dialog.svelte';
+  import UploadAssetsConfirmDialog from '$lib/components/assets/shared/upload-assets-confirm-dialog-loader.svelte';
   import UploadAssetsDialog from '$lib/components/assets/shared/upload-assets-dialog.svelte';
   import ContentsPage from '$lib/components/contents/contents-page.svelte';
   import TranslatorApiKeyDialog from '$lib/components/contents/details/editor/translator-api-key-dialog.svelte';
@@ -21,15 +18,15 @@
   import OtherBranchInfobar from '$lib/components/global/infobars/other-branch-infobar.svelte';
   import PendingConfigInfobar from '$lib/components/global/infobars/pending-config-infobar.svelte';
   import LocalGitNoticeToast from '$lib/components/global/local-git-notice-toast.svelte';
+  import MediaLibraryWidgetsLoader from '$lib/components/global/media-library-widgets-loader.svelte';
   import NotFoundPage from '$lib/components/global/not-found-page.svelte';
+  import PageLoader from '$lib/components/global/page-loader.svelte';
   import RejectedBranchToast from '$lib/components/global/rejected-branch-toast.svelte';
-  import SettingsPageLoader from '$lib/components/global/settings-page-loader.svelte';
   import BottomNavigation from '$lib/components/global/toolbar/bottom-navigation.svelte';
   import GlobalToolbar from '$lib/components/global/toolbar/global-toolbar.svelte';
   import MenuPage from '$lib/components/menu/menu-page.svelte';
   import MobileSignInDialog from '$lib/components/menu/mobile-sign-in-dialog.svelte';
   import SearchPage from '$lib/components/search/search-page.svelte';
-  import WorkflowPageLoader from '$lib/components/workflow/workflow-page-loader.svelte';
   import { getAdditions } from '$lib/services/app/additions';
   import { getAdminSections } from '$lib/services/app/admin';
   import { getCustomPageId, selectedCustomPageId } from '$lib/services/app/custom-pages';
@@ -44,27 +41,34 @@
   import { env } from '$lib/services/user/env.svelte';
 
   /**
+   * @import { Component, ComponentProps } from 'svelte';
+   */
+
+  /**
    * Page name used while the URL matches none of the routes below. It’s deliberately not a route
    * itself, so `#/not-found` is a dead link like any other unknown path.
    */
   const NOT_FOUND_PAGE_NAME = 'not-found';
 
-  /** @type {Record<string, any>} */
+  /**
+   * Component of each page, or the name of a page {@link PageLoader} renders.
+   * @type {Record<string, Component<any> | ComponentProps<typeof PageLoader>['name']>}
+   */
   const pages = $derived({
     collections: ContentsPage,
-    assets: AssetsPage,
+    assets: 'assets',
     search: env.isSmallScreen
       ? SearchPage
       : searchMode.current
-        ? { contents: ContentsPage, assets: AssetsPage }[searchMode.current]
+        ? /** @type {const} */ ({ contents: ContentsPage, assets: 'assets' })[searchMode.current]
         : SearchPage,
-    workflow: WorkflowPageLoader,
+    workflow: 'workflow',
     pages: CustomPage,
     // Only for those who can see any of its sections; for anyone else, it’s a dead link
     ...(getAdminSections().length ? { admin: AdminPage } : {}),
     // For small screens
     menu: MenuPage,
-    settings: SettingsPageLoader,
+    settings: 'settings',
   });
 
   const SelectedPage = $derived.by(() => {
@@ -151,7 +155,11 @@
 {/if}
 
 <div role="none" class="page-root">
-  <SelectedPage />
+  {#if typeof SelectedPage === 'string'}
+    <PageLoader name={SelectedPage} />
+  {:else}
+    <SelectedPage />
+  {/if}
 </div>
 
 {#if env.isSmallScreen}
@@ -167,8 +175,7 @@
 <LocalGitNoticeToast />
 <RejectedBranchToast />
 <DemoWelcomeDialog />
-<CloudinaryIframe />
-<ImagekitIframe />
+<MediaLibraryWidgetsLoader />
 
 <style>
   .page-root {

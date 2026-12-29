@@ -1,7 +1,7 @@
 import { getStoredFocalPoint } from '$lib/services/assets/focal-point';
 import { getAltTextForLocale } from '$lib/services/contents/fields/file/alt';
 import { getFilePropertyValue, getImageInfo } from '$lib/services/contents/fields/image/info';
-import { getImageProperty } from '$lib/services/contents/fields/image/properties';
+import { getImageProperty, getImageSrcField } from '$lib/services/contents/fields/image/properties';
 
 /**
  * @import { EntryDraft, InternalLocaleCode } from '$lib/types/private';
@@ -27,7 +27,7 @@ export const getInsertedImageProps = async ({
   component: { id: componentName, fields = [] },
   image: { credit, ...image },
 }) => {
-  const srcField = fields.find((field) => getImageProperty(field) === 'src');
+  const srcField = getImageSrcField(fields);
 
   if (!srcField) {
     return image;

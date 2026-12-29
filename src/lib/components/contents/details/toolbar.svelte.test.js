@@ -87,6 +87,7 @@ vi.mock('$lib/services/workflow/operations', async (importOriginal) => ({
   discardWorkflowEntry: vi.fn(),
   discardWorkflowEntries: vi.fn(),
   deleteWorkflowEntries: vi.fn(),
+  loadReviewActivity: vi.fn(async () => undefined),
 }));
 
 const fields = [{ name: 'title', widget: 'string' }];
@@ -1673,6 +1674,21 @@ describe('Toolbar', () => {
       await expect
         .element(page.getByRole('menuitem', { name: 'Save and Publish', exact: true }))
         .not.toHaveAttribute('aria-disabled', 'true');
+
+      // Referenced from a companion file of the entry
+      entryDraft.current.companionFiles = [
+        {
+          name: 'validity',
+          label: 'Validity',
+          draft: { ...entryDraft.current, extraValues: { _default: { ref: 'x' } } },
+        },
+      ];
+      await expect.element(item).toHaveAttribute('aria-disabled', 'true');
+
+      entryDraft.current.companionFiles = undefined;
+      await expect
+        .element(page.getByRole('menuitem', { name: 'Save and Publish', exact: true }))
+        .not.toHaveAttribute('aria-disabled', 'true');
     });
 
     test('saves a draft as usual when direct publishing is enabled', async () => {
@@ -2224,6 +2240,15 @@ describe('Toolbar', () => {
       expect(menu.getByRole('menuitem', { name: /Discard|Delete/ }).elements()).toHaveLength(0);
     });
 
+    test('offers a review to someone other than the author', async () => {
+      await renderExisting();
+
+      const toolbar = page.getByRole('toolbar', { name: 'Primary' });
+      const review = toolbar.getByRole('button', { name: 'Review', exact: true });
+
+      await expect.element(review).toBeEnabled();
+    });
+
     test('moves the actions into the menu on a small screen', async () => {
       env.isSmallScreen = true;
       env.isLargeScreen = false;
@@ -2246,6 +2271,7 @@ describe('Toolbar', () => {
         'View on Live Site',
         'Validation',
         'History',
+        'Review',
         'Slug',
         'Backlinks',
         'AI Assistant',

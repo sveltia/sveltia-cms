@@ -74,6 +74,7 @@ export const editors = {
   string: StringEditor,
   text: TextEditor,
   uuid: UuidEditor,
+  video: FileEditor, // alias
 };
 
 /**
@@ -99,6 +100,7 @@ export const previews = {
   string: StringPreview,
   text: TextPreview,
   uuid: UuidPreview,
+  video: FilePreview, // alias
 };
 
 /**

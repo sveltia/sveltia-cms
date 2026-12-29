@@ -7,8 +7,10 @@
   import { _, locale as appLocale } from '@sveltia/i18n';
   import { Checkbox, GridCell, Icon, TruncatedText } from '@sveltia/ui';
 
+  import EntryCustomSummary from '$lib/components/contents/list/entry-custom-summary.svelte';
   import EntryStatusCell from '$lib/components/contents/list/entry-status-cell.svelte';
   import EntryThumbnail from '$lib/components/contents/shared/entry-thumbnail.svelte';
+  import { customEntrySummaryRegistry } from '$lib/services/api/registries';
   import { selectedEntryIdSet } from '$lib/services/contents/collection/entries';
   import {
     getIndexFile,
@@ -54,6 +56,10 @@
     showPreviewLink = false,
   } = $props();
 
+  // Component registered with `CMS.registerEntrySummary()`, which replaces the text of the summary.
+  // The registry is reactive, so one registered late is applied right away
+  const customSummary = $derived(customEntrySummaryRegistry.get(collection.name));
+
   /* v8 ignore start -- the app locale is always set once the UI strings are loaded */
   // Plain-text summary naming the selection checkbox, so a screen reader hears which entry it
   // selects rather than an unlabelled checkbox. `appLocale.current` is a key, because the summary
@@ -62,19 +68,34 @@
   /* v8 ignore stop */
 </script>
 
+{#snippet summaryText()}
+  {#key appLocale.current}
+    <bdi>
+      {@html getEntrySummary(collection, entry, { useTemplate: true, allowMarkdown: true })}
+    </bdi>
+  {/key}
+{/snippet}
+
+{#snippet homeIcon()}
+  {#if isCollectionIndexFile(collection, entry)}
+    <Icon name={getIndexFile(collection)?.icon} class="home" />
+  {/if}
+{/snippet}
+
 {#snippet title()}
   <GridCell class="title">
-    <div role="none" class="label">
-      <TruncatedText lines={2}>
-        {#key appLocale.current}
-          <bdi>
-            {@html getEntrySummary(collection, entry, { useTemplate: true, allowMarkdown: true })}
-          </bdi>
-        {/key}
-        {#if isCollectionIndexFile(collection, entry)}
-          <Icon name={getIndexFile(collection)?.icon} class="home" />
-        {/if}
-      </TruncatedText>
+    <div role="none" class={['label', { 'custom-summary': customSummary }]}>
+      {#if customSummary}
+        <EntryCustomSummary {collection} {entry} {viewType} component={customSummary}>
+          <TruncatedText lines={2}>{@render summaryText()}</TruncatedText>
+        </EntryCustomSummary>
+        {@render homeIcon()}
+      {:else}
+        <TruncatedText lines={2}>
+          {@render summaryText()}
+          {@render homeIcon()}
+        </TruncatedText>
+      {/if}
     </div>
   </GridCell>
 {/snippet}
@@ -121,6 +142,12 @@
 <EntryStatusCell {collection} subPath={entry.subPath} {entry} {showPreviewLink} />
 
 <style>
+  .label.custom-summary {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
   .label {
     :global {
       .icon.home {

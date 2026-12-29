@@ -6,12 +6,17 @@ import { isObject } from '@sveltia/utils/object';
 import { parseCollectionFiles } from '$lib/services/config/parser/collection-files';
 import { checkArrayFileOptions } from '$lib/services/config/parser/collections/array-file';
 import { checkBulkEditFields } from '$lib/services/config/parser/collections/bulk-edit';
+import { checkCompanionFiles } from '$lib/services/config/parser/collections/companion-files';
 import { checkCollectionFilter } from '$lib/services/config/parser/collections/filter';
 import { checkBodyField, isFormatMismatch } from '$lib/services/config/parser/collections/format';
 import { checkIdentifierField } from '$lib/services/config/parser/collections/identifier';
 import { checkNestedFolders } from '$lib/services/config/parser/collections/nested';
-import { checkPathOptions } from '$lib/services/config/parser/collections/preview';
+import {
+  checkLivePreview,
+  checkPathOptions,
+} from '$lib/services/config/parser/collections/preview';
 import { checkSlugOptions } from '$lib/services/config/parser/collections/slug';
+import { checkSlugField } from '$lib/services/config/parser/collections/slug-field';
 import {
   checkCollectionTemplates,
   checkSummaryTemplate,
@@ -135,6 +140,9 @@ export const parseEntryCollection = (context, collectors) => {
   // Validate the `slug` option itself
   checkSlugOptions({ collection, context, collectors });
 
+  // Validate the `slug_field` option
+  checkSlugField({ collection, context, collectors });
+
   // Validate the `slug`, `path`, `summary` and `thumbnail` options against the fields
   checkCollectionTemplates({ collection, context, collectors });
 
@@ -170,6 +178,12 @@ export const parseEntryCollection = (context, collectors) => {
     if (isObject(index_file)) {
       parseEditorOptions({
         editor: /** @type {CollectionIndexFile} */ (index_file).editor,
+        context: indexFileContext,
+        collectors,
+      });
+      checkLivePreview({
+        editor: /** @type {CollectionIndexFile} */ (index_file).editor,
+        previewPath: collection.preview_path,
         context: indexFileContext,
         collectors,
       });
@@ -245,6 +259,13 @@ export const parseEntryCollection = (context, collectors) => {
     collectors,
   });
 
+  checkLivePreview({
+    editor: /** @type {EntryCollection} */ (collection).editor,
+    previewPath: preview_path,
+    context,
+    collectors,
+  });
+
   // Validate the `sortable_fields`, `view_groups` and `view_filters` options, including the fields
   // they refer to and the view group and filter names
   checkViewOptions(context, collectors);
@@ -253,6 +274,8 @@ export const parseEntryCollection = (context, collectors) => {
   checkNestedFolders(context, collectors);
 
   parsePagination({ value: collection.pagination, context, collectors });
+
+  checkCompanionFiles(context, collectors);
 };
 
 /**
@@ -324,6 +347,14 @@ export const parseCollection = ({ cmsConfig, collection }, collectors) => {
   });
 
   if (hasFiles) {
+    if ('companion_files' in collection) {
+      addMessage({
+        strKey: 'unsupported_companion_files',
+        context: { cmsConfig, collection: /** @type {Collection} */ (collection) },
+        collectors,
+      });
+    }
+
     parseCollectionFiles({ cmsConfig, collection }, collectors);
   } else if (hasFolder || hasFile) {
     parseEntryCollection({ cmsConfig, collection }, collectors);
@@ -349,10 +380,11 @@ export const parseCollections = (cmsConfig, collectors) => {
   // Validate that at least one collection is visible in the sidebar. A config where every
   // collection is hidden with the `hide` option — or where the list contains nothing but dividers —
   // leaves the user with an empty UI, which looks like a broken CMS rather than a configuration
-  // mistake. Singletons are always visible, so they satisfy the requirement on their own.
+  // mistake. Singletons are visible, so they satisfy the requirement on their own, except those
+  // with the `admin` option, which are on the Administration page instead.
   const hasVisibleCollection =
     !!collections?.some((collection) => !('divider' in collection) && !collection.hide) ||
-    !!singletons?.length;
+    !!singletons?.some((file) => !('divider' in file) && file.admin !== true);
 
   if (!hasVisibleCollection) {
     errors.add(_('config.error.no_visible_collection'));

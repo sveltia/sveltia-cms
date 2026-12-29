@@ -202,7 +202,8 @@ const devChunkLoaders =
  * Load a chunk of the CMS bundle: a part of the app that’s built separately and only fetched when
  * it’s needed, such as `react-dom` for the Netlify/Decap CMS-compatible API, `qrcode` for the
  * mobile sign-in dialog and the QR Code panel, `git` for the local backend’s Git commits, `gitlab`
- * and `gitea` for those backends, `map` for the Map field, `fs` for the local and test backends, or
+ * and `gitea` for those backends, `map` for the Map field, `fs` for the local and test backends,
+ * `assets` for the Asset Library, `config-schema` for validating the configuration, or
  * `cloud-storage` for the cloud storage services.
  * @param {string} name Chunk name, e.g. `react-dom`.
  * @returns {Promise<any>} Module.

@@ -42,11 +42,31 @@ describe('forEachFieldHolder()', () => {
     ]);
   });
 
+  test('goes through the collections and singletons of collection groups', () => {
+    const posts = { name: 'posts', fields: [] };
+    const team = { name: 'team', fields: [] };
+    const intro = { name: 'intro', fields: [] };
+    const callback = vi.fn();
+
+    forEachFieldHolder(
+      {
+        collections: [posts],
+        collection_groups: [null, { collections: [team], singletons: [intro] }],
+      },
+      callback,
+    );
+    expect(callback.mock.calls).toEqual([
+      [posts, { collection: posts }],
+      [team, { collection: team }],
+      [intro, { collectionFile: intro }],
+    ]);
+  });
+
   test('skips the lists that aren’t lists', () => {
     const callback = vi.fn();
 
     forEachFieldHolder({}, callback);
-    forEachFieldHolder({ collections: {}, singletons: 'home' }, callback);
+    forEachFieldHolder({ collections: {}, singletons: 'home', collection_groups: {} }, callback);
     expect(callback).not.toHaveBeenCalled();
   });
 });

@@ -7,6 +7,7 @@ import {
 import { getOwnedEntryFolderPath } from '$lib/services/assets/entry-folder';
 import { getAssetFoldersByPath } from '$lib/services/assets/folders';
 import { getBranchAssetMetadataFile, parseAssetMetadata } from '$lib/services/assets/metadata';
+import { getBaseCollectionName } from '$lib/services/contents/collection/companion-names';
 import { getDraftFieldArgs, getField, getTypedKeyPath } from '$lib/services/contents/entry/fields';
 import { getEntryLocaleFile } from '$lib/services/contents/entry/paths';
 import { MEDIA_FIELD_TYPES, RICH_TEXT_FIELD_TYPES } from '$lib/services/contents/fields';
@@ -111,7 +112,12 @@ export const copyEntryRelativeAssets = async ({ draft, currentValues }) => {
 
     if (
       !getAssetFoldersByPath(asset.path).some(
-        (f) => f.collectionName === collectionName && f.fileName === fileName && f.entryRelative,
+        (f) =>
+          // A companion file has the folders of its parent collection
+          (f.collectionName === collectionName ||
+            f.collectionName === getBaseCollectionName(collectionName)) &&
+          f.fileName === fileName &&
+          f.entryRelative,
       )
     ) {
       return undefined;

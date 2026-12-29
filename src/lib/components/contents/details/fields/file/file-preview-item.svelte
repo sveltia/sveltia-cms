@@ -1,7 +1,11 @@
 <script>
   import AssetPreview from '$lib/components/assets/shared/asset-preview.svelte';
+  import YouTubeEmbed from '$lib/components/contents/details/fields/string/youtube-embed.svelte';
+  import { getMediaFieldSource } from '$lib/services/assets/media-field';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
+  import { getMediaFieldKind } from '$lib/services/contents/fields';
   import { watchMediaFieldPreview } from '$lib/services/contents/fields/file/preview-state.svelte';
+  import { formatYouTubeVideo } from '$lib/services/utils/media/video/youtube';
 
   /**
    * @import { InternalLocaleCode } from '$lib/types/private';
@@ -23,7 +27,7 @@
   let { value, fieldConfig, typedKeyPath = undefined, locale = undefined } = $props();
 
   const { widget: fieldType } = $derived(fieldConfig);
-  const isImageField = $derived(fieldType === 'image');
+  const fieldKind = $derived(getMediaFieldKind(fieldType));
   const entry = $derived(entryDraft.current?.originalEntry);
   /* v8 ignore start -- the preview is only rendered while the draft is there */
   const collectionName = $derived(entryDraft.current?.collectionName ?? '');
@@ -33,8 +37,8 @@
   const preview = watchMediaFieldPreview(
     () => value,
     () => ({
-      // Skip the detection if it’s an Image field because we already know it’s an image
-      kind: isImageField ? 'image' : undefined,
+      // Skip the detection for an Image or Video field, as we already know the kind
+      kind: fieldKind,
       entry,
       collectionName,
       fileName,
@@ -45,9 +49,28 @@
   );
 
   const { kind, src } = $derived(preview);
+
+  /** YouTube video of a Video field, which is shown in the player of its own. */
+  const youtube = $derived(
+    fieldKind === 'video' && typeof value === 'string'
+      ? getMediaFieldSource({
+          value,
+          entry,
+          collectionName,
+          fileName,
+          fieldConfig,
+          typedKeyPath,
+          locale,
+        })?.youtube
+      : undefined,
+  );
 </script>
 
-{#if kind && src}
+{#if youtube}
+  <p>
+    <YouTubeEmbed url={formatYouTubeVideo(youtube, 'embed_url')} />
+  </p>
+{:else if kind && src}
   <p>
     <AssetPreview {kind} {src} controls={['audio', 'video'].includes(kind)} />
   </p>

@@ -447,6 +447,30 @@ describe('Collection Files Parser', () => {
       );
     });
 
+    describe('`admin` option', () => {
+      it.each([
+        ['_singletons', true, 0],
+        ['_singletons', undefined, 0],
+        ['settings', true, 1],
+        ['settings', false, 1],
+        ['settings', undefined, 0],
+      ])('should warn in the %s collection with %s: %i', async (name, admin, count) => {
+        const { parseCollectionFile } = await import('.');
+        const collectionFile = { name: 'site', file: 'site.yml', fields: [{ name: 'a' }], admin };
+
+        parseCollectionFile(
+          /** @type {any} */ ({ cmsConfig: {}, collection: { name }, collectionFile }),
+          createCollectors(),
+        );
+
+        expect(
+          mockAddMessage.mock.calls.filter(
+            ([{ strKey }]) => strKey === 'collection_file_admin_ignored',
+          ),
+        ).toHaveLength(count);
+      });
+    });
+
     describe('locale placeholder with the default locale omitted from the file path', () => {
       /**
        * Parse a collection file with the given `file` path and i18n options.

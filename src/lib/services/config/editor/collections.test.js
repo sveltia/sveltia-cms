@@ -75,6 +75,16 @@ describe('getTakenCollectionNames()', () => {
   });
 });
 
+describe('getTakenCollectionNames() with collection groups', () => {
+  test('collects the names in the groups too', () => {
+    expect(
+      getTakenCollectionNames({
+        collection_groups: [{ collections: [{ name: 'a' }], singletons: [{ name: 'b' }] }],
+      }),
+    ).toEqual(new Set(['a', 'b']));
+  });
+});
+
 describe('checkNewCollectionName()', () => {
   const config = { collections: [{ name: 'posts' }] };
 
@@ -142,12 +152,12 @@ describe('list operations', () => {
     /** @type {Record<string, any>} */
     const config = { collections: [{ name: 'a' }], singletons: [{ name: 'b' }] };
 
-    removeCollectionItem(config, 'collections', 0);
-    removeCollectionItem(config, 'singletons', 0);
+    removeCollectionItem(config, 'collections', 0, config);
+    removeCollectionItem(config, 'singletons', 0, config);
 
     expect(config).toEqual({ collections: [] });
 
-    removeCollectionItem(config, 'singletons', 0);
+    removeCollectionItem(config, 'singletons', 0, config);
 
     expect(config).toEqual({ collections: [] });
   });
@@ -201,5 +211,15 @@ describe('removeCollectionFile()', () => {
 
     removeCollectionFile(empty, 0);
     expect(empty).toEqual({ name: 'pages' });
+  });
+});
+
+describe('removeCollectionItem() in a collection group', () => {
+  test('removes an item and the emptied list of the group', () => {
+    const group = { name: 'a', collections: [{ name: 'x' }] };
+    const config = { collection_groups: [group] };
+
+    removeCollectionItem(group, 'collections', 0, config);
+    expect(group).toEqual({ name: 'a' });
   });
 });

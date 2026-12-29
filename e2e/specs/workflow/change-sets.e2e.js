@@ -87,7 +87,7 @@ const toForkSetBranch = (branch, owner, repo) =>
  */
 const handOverAndTakeBack = async (page) => {
   await page.getByRole('button', { name: 'Review' }).click();
-  await expect(page.getByRole('button', { name: 'Hello' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Hello', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Publish', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: /^Status:/ }).click();
   await expect(page.getByRole('menuitemradio', { name: 'Ready' })).toHaveCount(0);
@@ -149,8 +149,8 @@ const waitForPreviewButton = async (page, name) => {
  */
 const publishChangeSet = async (page) => {
   await page.getByRole('button', { name: 'Review' }).click();
-  await expect(page.getByRole('button', { name: 'Hello' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Guides' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Hello', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Guides', exact: true })).toBeVisible();
   await page.getByRole('button', { name: /^Status:/ }).click();
   await page.getByRole('menuitemradio', { name: 'Ready' }).click();
   await expect(page.getByRole('button', { name: /^Status:.*Ready/ })).toBeEnabled();

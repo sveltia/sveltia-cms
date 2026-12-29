@@ -1,7 +1,24 @@
+import { compare } from '@sveltia/utils/string';
+
 import { createAssetMoveChanges } from '$lib/services/assets/data/move-change';
 import { getOwnedEntryFolderPath } from '$lib/services/assets/entry-folder';
 import { getAssetFolder } from '$lib/services/assets/folders';
 import { allAssets } from '$lib/services/assets/state';
+import { getCollection } from '$lib/services/contents/collection';
+import { isCompanionCollection } from '$lib/services/contents/collection/companion-config';
+import { getBaseCollectionName } from '$lib/services/contents/collection/companion-names';
+import {
+  getMovedFolders,
+  getPathInMovedFolder,
+} from '$lib/services/contents/draft/save/moved-folders';
+import { getSlugKey } from '$lib/services/contents/entry/slug-key';
+import {
+  createPath,
+  foldFileName,
+  getBaseName,
+  getDirName,
+  renameIfNeeded,
+} from '$lib/services/utils/file';
 import { getEntryAssetVersion } from '$lib/services/workflow/assets';
 
 /**
@@ -9,48 +26,151 @@ import { getEntryAssetVersion } from '$lib/services/workflow/assets';
  */
 
 /**
- * Work out which folders the entry has vacated, keyed by the folder it left behind. With a
- * multi-folder i18n structure each locale has a folder of its own, so there can be more than one.
+ * A companion file of an entry that has been written, whose folder may have moved.
+ * @typedef {object} CompanionFileMove
+ * @property {InternalCollection} collection Companion collection.
+ * @property {Entry} originalEntry Companion entry as it was before the save.
+ * @property {Entry} savingEntry Companion entry being saved.
+ */
+
+/**
+ * What happens to the assets in the folders an entry is leaving.
+ * @typedef {object} EntryAssetMovePlan
+ * @property {Map<string, string>} movedFolders Folders the entry is leaving, from
+ * {@link getMovedFolders}.
+ * @property {{ asset: Asset, path: string }[]} moves Assets to be moved, each with its new path.
+ * @property {Asset[]} deletions Assets to be deleted.
+ */
+
+/**
+ * Check whether the folders an entry is leaving can be merged into one, with the `slug_field`
+ * option of its collection. The files are then renamed where needed. A companion file is named
+ * after the slugs of the main file, so the option of the parent collection applies to it.
+ * @param {object} args Arguments.
+ * @param {InternalCollection} args.collection Collection the entry belongs to.
+ * @param {boolean} [args.isIndexFile] Whether the entry is the collection’s index file.
+ * @returns {boolean} Result.
+ */
+export const canMergeFolders = ({ collection, isIndexFile }) =>
+  !!getSlugKey({
+    collection: isCompanionCollection(collection)
+      ? /** @type {InternalCollection} */ (getCollection(getBaseCollectionName(collection.name)))
+      : collection,
+    isIndexFile,
+  });
+
+/**
+ * Plan what happens to the assets in the folders an entry is leaving. The save commits the plan,
+ * the references are rewritten after it, the live preview follows it, and publishing a pull request
+ * accepts it alone, so it has to come out the same from the same assets.
+ *
+ * With the `slug_field` option, the folders named after localized slugs are merged into the default
+ * locale’s on the next save. A file whose name is already in use there is dropped if it’s identical
+ * to the one there, and otherwise moved under a free name, rather than overwriting the other one.
  * @param {object} args Arguments.
  * @param {InternalCollection} args.collection Collection the entry belongs to.
  * @param {Entry} args.originalEntry Entry as it is stored now.
  * @param {Entry} args.savingEntry Same entry with its new paths.
- * @returns {Map<string, string>} Key is the old folder path, value is the new one.
+ * @param {Set<string>} args.takenPaths Paths the save writes to apart from the moves.
+ * @param {CompanionFileMove[]} [args.companionMoves] Companion files written along with the entry,
+ * whose folders are left as well. A folder two files share is only moved once.
+ * @returns {EntryAssetMovePlan} Plan.
  */
-export const getMovedFolders = ({ collection, originalEntry, savingEntry }) => {
-  /** @type {Map<string, string>} */
-  const movedFolders = new Map();
+export const planEntryAssetMoves = ({
+  collection,
+  originalEntry,
+  savingEntry,
+  takenPaths,
+  companionMoves = [],
+}) => {
+  const files = [{ collection, originalEntry, savingEntry }, ...companionMoves];
+  const movedFolders = new Map(files.flatMap((file) => [...getMovedFolders(file)]));
 
-  Object.entries(savingEntry.locales).forEach(([locale, { path }]) => {
-    const previousPath = originalEntry.locales[locale]?.path;
+  if (!movedFolders.size) {
+    return { movedFolders, moves: [], deletions: [] };
+  }
 
-    if (!previousPath) {
-      return;
-    }
+  // Only the versions of the assets this entry has: another pull request’s file isn’t moved along
+  const assets = /** @type {Asset[]} */ (
+    allAssets.current.map((asset) => getEntryAssetVersion(asset, originalEntry)).filter(Boolean)
+  );
 
-    const oldFolderPath = getOwnedEntryFolderPath(collection, previousPath);
-    const newFolderPath = getOwnedEntryFolderPath(collection, path);
+  /** @type {{ asset: Asset, path: string }[]} */
+  const moves = [];
+  /** @type {Asset[]} */
+  const deletions = [];
 
-    if (oldFolderPath && newFolderPath && oldFolderPath !== newFolderPath) {
-      movedFolders.set(oldFolderPath, newFolderPath);
-    }
+  // Files at each path, ignoring case, to tell folders being merged
+  const occupied = canMergeFolders({ collection })
+    ? new Map(assets.map(({ path, sha }) => [foldFileName(path), { path, sha }]))
+    : undefined;
+
+  let folders = [...movedFolders];
+
+  if (occupied) {
+    // The default locale’s files come first, keeping their names, and the rest in a fixed order
+    const { defaultLocale } = collection._i18n;
+
+    const defaultFolders = files.map((file) => {
+      const path = file.originalEntry.locales[defaultLocale]?.path;
+
+      return path && getOwnedEntryFolderPath(file.collection, path);
+    });
+
+    // An empty string sorts before any path
+    folders = folders
+      .map(([from, to]) => ({ from, to, rank: defaultFolders.includes(from) ? '' : from }))
+      .sort((a, b) => compare(a.rank, b.rank))
+      .map(({ from, to }) => [from, to]);
+    assets.sort((a, b) => compare(a.path, b.path));
+  }
+
+  /** @type {Set<string>} */
+  const handledPaths = new Set();
+
+  folders.forEach(([oldFolderPath, newFolderPath]) => {
+    assets.forEach((asset) => {
+      let path = getPathInMovedFolder(asset.path, oldFolderPath, newFolderPath);
+
+      // An asset can be below more than one of the folders, when one is inside another
+      if (path === undefined || handledPaths.has(asset.path)) {
+        return;
+      }
+
+      handledPaths.add(asset.path);
+
+      const occupant = occupied?.get(foldFileName(path));
+
+      // The destination is already being written in this save, typically because the user
+      // replaced the file while moving the entry. Drop the stale copy rather than overwriting the
+      // new one with it
+      const stale = occupant
+        ? occupant.path === path && occupant.sha === asset.sha
+        : takenPaths.has(path);
+
+      if (stale) {
+        deletions.push(asset);
+
+        return;
+      }
+
+      if (occupant && occupied) {
+        const folderPath = getDirName(path);
+
+        const names = [...[...occupied.values()].map((file) => file.path), ...takenPaths]
+          .filter((filePath) => getDirName(filePath) === folderPath)
+          .map(getBaseName);
+
+        path = createPath([folderPath, renameIfNeeded(getBaseName(path), names)]);
+      }
+
+      occupied?.set(foldFileName(path), { path, sha: asset.sha });
+      moves.push({ asset, path });
+    });
   });
 
-  return movedFolders;
+  return { movedFolders, moves, deletions };
 };
-
-/**
- * Get the path a file goes to when the folder holding it moves, along with the entry that owns the
- * folder.
- * @param {string} path File path.
- * @param {string} oldFolderPath Path of the folder being moved.
- * @param {string} newFolderPath Path the folder is moved to.
- * @returns {string | undefined} New path, or `undefined` if the file isn’t in the folder.
- */
-export const getPathInMovedFolder = (path, oldFolderPath, newFolderPath) =>
-  path.startsWith(`${oldFolderPath}/`)
-    ? `${newFolderPath}${path.slice(oldFolderPath.length)}`
-    : undefined;
 
 /**
  * Build the file changes that take an entry’s relative assets along when the entry itself is filed
@@ -69,6 +189,8 @@ export const getPathInMovedFolder = (path, oldFolderPath, newFolderPath) =>
  * @param {Entry} args.savingEntry Entry being saved.
  * @param {FileChange[]} args.changes Changes collected so far, which are left untouched. An asset
  * the save already writes to the entry’s new folder wins over the one being moved there.
+ * @param {EntryAssetMovePlan} [args.plan] Plan made beforehand for an entry with companion files,
+ * which the references have been rewritten after. It’s made from the other arguments by default.
  * @returns {Promise<{ changes: FileChange[], savingAssets: Asset[] }>} Collected changes and the
  * assets to be saved.
  */
@@ -78,6 +200,7 @@ export const buildEntryAssetMoveChanges = async ({
   originalEntry,
   savingEntry,
   changes,
+  plan,
 }) => {
   /** @type {{ changes: FileChange[], savingAssets: Asset[] }} */
   const noChanges = { changes: [], savingAssets: [] };
@@ -90,46 +213,35 @@ export const buildEntryAssetMoveChanges = async ({
     return noChanges;
   }
 
-  const movedFolders = getMovedFolders({ collection, originalEntry, savingEntry });
-
-  if (!movedFolders.size) {
-    return noChanges;
-  }
-
-  const takenPaths = new Set(changes.map(({ path }) => path));
-
-  // Only the versions of the assets this entry has: another pull request’s file isn’t moved along
-  const assets = /** @type {Asset[]} */ (
-    allAssets.current.map((asset) => getEntryAssetVersion(asset, originalEntry)).filter(Boolean)
-  );
+  const { moves, deletions } =
+    plan ??
+    planEntryAssetMoves({
+      collection,
+      originalEntry,
+      savingEntry,
+      takenPaths: new Set(changes.map(({ path }) => path)),
+    });
 
   /** @type {FileChange[]} */
-  const deleteChanges = [];
-  /** @type {{ asset: Asset, path: string }[]} */
-  const moves = [];
-
-  movedFolders.forEach((newFolderPath, oldFolderPath) => {
-    assets.forEach((asset) => {
-      const path = getPathInMovedFolder(asset.path, oldFolderPath, newFolderPath);
-
-      if (path === undefined) {
-        return;
-      }
-
-      // The destination is already being written in this save, typically because the user
-      // replaced the file while moving the entry. Drop the stale copy rather than overwriting the
-      // new one with it
-      if (takenPaths.has(path)) {
-        deleteChanges.push({ action: 'delete', path: asset.path, previousSha: asset.sha });
-      } else {
-        moves.push({ asset, path });
-      }
-    });
-  });
+  const deleteChanges = deletions.map(({ path, sha }) => ({
+    action: 'delete',
+    path,
+    previousSha: sha,
+  }));
 
   // The assets are read a few at a time, if the backend needs their bytes at all
-  const moveChanges = [...deleteChanges, ...(await createAssetMoveChanges(moves))];
-  const savingAssets = moves.map(({ asset, path }) => ({ ...asset, path }));
+  const moveChanges = [
+    ...deleteChanges,
+    ...(await createAssetMoveChanges(
+      moves.map(({ asset, path }) => ({ asset, path, name: getBaseName(path) })),
+    )),
+  ];
+
+  const savingAssets = moves.map(({ asset, path }) => ({
+    ...asset,
+    path,
+    name: getBaseName(path),
+  }));
 
   return { changes: moveChanges, savingAssets };
 };

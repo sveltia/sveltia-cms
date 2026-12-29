@@ -1,4 +1,5 @@
 import { getAssetReferences } from '$lib/services/assets/references';
+import { getWorkflowFileEntries } from '$lib/services/workflow/predicates';
 import { isSuitableAsset } from '$lib/services/workflow/publishable-assets';
 
 /**
@@ -25,7 +26,11 @@ export const getDisplayedAssetPaths = async (entry, companions, paths, test = ()
   const references = await getAssetReferences(
     paths.map((path) => ({ asset: /** @type {Asset} */ ({ path }) })),
     {
-      entries: [entry, ...companions.map(({ entry: companion }) => companion)],
+      entries: [
+        entry,
+        ...getWorkflowFileEntries(entry),
+        ...companions.map(({ entry: companion }) => companion),
+      ],
       displayedOnly: true,
     },
   );

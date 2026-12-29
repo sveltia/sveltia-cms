@@ -4,6 +4,7 @@ import { version } from '$lib/services/app';
 import { CACHE_NAME, TIMESTAMP_PARAM } from '$lib/services/app/service-worker/constants';
 import { isCdnFile } from '$lib/services/app/service-worker/requests';
 import { settingsChunk } from '$lib/services/app/settings-loader';
+import { assetsChunk } from '$lib/services/assets/assets-loader';
 import { imageToolsChunk } from '$lib/services/assets/image-tools-loader';
 import { getConfigLinks, getConfigPath } from '$lib/services/config/loader';
 
@@ -136,10 +137,10 @@ const register = async (path) => {
 
   precache();
 
-  // The settings and the image tools work offline, but their chunks are only fetched once the user
-  // opens them, so load them now to have them kept as well. That can take a while, so the files
-  // above don’t wait for them
-  await Promise.allSettled([settingsChunk.load(), imageToolsChunk.load()]);
+  // The settings, the asset tools and the image tools work offline, but their chunks are only
+  // fetched once the user opens them, so load them now to have them kept as well. That can take a
+  // while, so the files above don’t wait for them
+  await Promise.allSettled([settingsChunk.load(), assetsChunk.load(), imageToolsChunk.load()]);
 
   // The service worker may have been unregistered in the meantime, and its cache deleted
   if ((await LocalStorage.get(STORAGE_KEY)) === url) {

@@ -33,6 +33,7 @@
    * limits the repository folders to those that can be browsed by subfolder.
    * @property {[string, MediaLibraryService][]} cloudServiceEntries Cloud storage services offered.
    * @property {boolean} showURLInput Whether to offer Enter URL.
+   * @property {boolean} [showYouTube] Whether to offer YouTube.
    * @property {[string, MediaLibraryService][]} stockAssetProviderEntries Stock asset providers
    * offered.
    * @property {ImageCreationMethod[]} [imageCreationMethods] Ways to create an image offered.
@@ -49,6 +50,7 @@
     selectFolder,
     cloudServiceEntries,
     showURLInput,
+    showYouTube = false,
     stockAssetProviderEntries,
     imageCreationMethods = [],
     controlsId,
@@ -101,7 +103,7 @@
       {/each}
     </OptionGroup>
   {/if}
-  {#if showURLInput || !!cloudServiceEntries.length}
+  {#if showURLInput || showYouTube || !!cloudServiceEntries.length}
     <OptionGroup label={_('asset_location.external')}>
       {#each cloudServiceEntries as [, { serviceId, serviceLabel }] (serviceId)}
         {@render locationOption({
@@ -118,6 +120,9 @@
           },
         })}
       {/each}
+      {#if showYouTube}
+        {@render locationOption({ name: 'youtube', label: 'YouTube', icon: 'smart_display' })}
+      {/if}
       {#if showURLInput}
         {@render locationOption({
           name: 'enter-url',
@@ -128,7 +133,14 @@
     </OptionGroup>
   {/if}
   {#if stockAssetProviderEntries.length}
-    <OptionGroup label={_('asset_location.stock_photos')}>
+    <!-- Only videos are listed for a Video field, whose providers have the `video` kind -->
+    <OptionGroup
+      label={_(
+        stockAssetProviderEntries.every(([, { offeredKind }]) => offeredKind === 'video')
+          ? 'asset_location.stock_videos'
+          : 'asset_location.stock_photos',
+      )}
+    >
       {#each stockAssetProviderEntries as [serviceId, { serviceLabel }] (serviceId)}
         {@render locationOption({
           name: serviceId,

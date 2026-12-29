@@ -28,6 +28,7 @@ pnpm check:duplicates # copy-paste detection with jscpd, configured in `.jscpd.j
 pnpm find:similar     # report functions that look alike, which jscpd misses once they have drifted
 pnpm check:imports    # custom script, more accurate than standard unused-import tools
 pnpm check:audit
+pnpm audit:package    # audit the built npm package as a site installs it, without our overrides (`pnpm build` first)
 
 pnpm test                      # unit + component tests
 pnpm test:unit                 # Vitest `unit` and `unit-tz` projects: Node (or happy-dom) tests
@@ -70,7 +71,7 @@ Chunks: code only some sites need is split into on-demand chunks (`package/dist/
 
 ## CI
 
-`.github/workflows/tests.yml` runs on every push, using the `.nvmrc` Node version and pnpm: Check, Test (three shards each of the unit and component tests and six of the end-to-end tests, the latter two with Chromium) and Build in parallel, except the end-to-end tests, which wait for Build and run against the bundle it uploads. A PR must pass ESLint, Prettier, all tests, Svelte compiler checks, the production build, and the unused-imports check.
+`.github/workflows/tests.yml` runs on every push, using the `.nvmrc` Node version and pnpm: Check, Test (three shards each of the unit and component tests and six of the end-to-end tests, the latter two with Chromium) and Build in parallel, except the end-to-end tests and the audit of the npm package, which wait for Build and run against the bundle it uploads. A PR must pass ESLint, Prettier, all tests, Svelte compiler checks, the production build, and the unused-imports check.
 
 ## Workflow
 

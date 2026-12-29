@@ -3,7 +3,6 @@
  * reviewed and published as a whole with one pull request.
  */
 
-import { unique } from '@sveltia/utils/array';
 import { generateUUID } from '@sveltia/utils/crypto';
 
 import { callEventHooks } from '$lib/services/api/events';
@@ -17,20 +16,25 @@ import { saveChanges } from '$lib/services/backends/save';
 import { cmsConfig } from '$lib/services/config';
 import { getPublicRawConfig } from '$lib/services/config/init';
 import { getPrivateConfigFile } from '$lib/services/config/private-path';
-import { allEntries, allEntryFolders } from '$lib/services/contents';
-import { getCollection } from '$lib/services/contents/collection';
-import { matchesCollectionFilter } from '$lib/services/contents/collection/entries';
+import { allEntries } from '$lib/services/contents';
+import { isCompanionCollectionName } from '$lib/services/contents/collection/companion-names';
+import { getMainEntry } from '$lib/services/contents/collection/companions';
 import { getCollectionFile } from '$lib/services/contents/collection/files';
 import { getEntryEditorPath } from '$lib/services/contents/editor/route';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { getEntrySummary } from '$lib/services/contents/entry/summary';
-import { getEntryFoldersByPath } from '$lib/services/contents/folders';
 import { isEntryTemplatePath } from '$lib/services/contents/templates';
-import { getOrCreate, memoizeOnSources, shareInFlight } from '$lib/services/utils/cache';
-import { getChangedPaths } from '$lib/services/utils/file-changes';
+import { shareInFlight } from '$lib/services/utils/cache';
 import { canMergePullRequest } from '$lib/services/workflow';
 import { getChangeSetBranchName, truncateSlugBytes } from '$lib/services/workflow/branch';
 import { upsertByBranch } from '$lib/services/workflow/branch-list';
+import {
+  getChangedCollections,
+  getChangeSetStage,
+  getChangeSetStages,
+  getExternalAssetCollections,
+  getFileCollections,
+} from '$lib/services/workflow/change-set-stages';
 import {
   changeSetRequests,
   findChangeSetRequest,
@@ -43,11 +47,7 @@ import {
   saveChangeSetName,
 } from '$lib/services/workflow/change-set-state';
 import { getPublishModeOptions, isWorkflowMode } from '$lib/services/workflow/config';
-import { OPEN_AUTHORING_STAGES, WORKFLOW_STAGES } from '$lib/services/workflow/constants';
-import {
-  getAssetCollectionNames,
-  isExternalReviewCollection,
-} from '$lib/services/workflow/external-review';
+import { isExternalReviewCollection } from '$lib/services/workflow/external-review';
 import { reloadUnpublishedEntries } from '$lib/services/workflow/load';
 import { assertListedFiles, assertMergeable } from '$lib/services/workflow/merge-rules';
 import { openAuthoring } from '$lib/services/workflow/open-authoring';
@@ -57,8 +57,7 @@ import {
   runPrePublishHook,
 } from '$lib/services/workflow/publish-update';
 import { getWorkflowService } from '$lib/services/workflow/service';
-import { getWorkflowStages, resolveStage } from '$lib/services/workflow/stages';
-import { reviewPullRequest } from '$lib/services/workflow/status';
+import { reviewPullRequest, verifyBeforeApproval } from '$lib/services/workflow/status';
 import { applyCommitToFiles } from '$lib/services/workflow/unpublished-store';
 import { classifyPath } from '$lib/services/workflow/verify';
 
@@ -67,7 +66,6 @@ import { classifyPath } from '$lib/services/workflow/verify';
  * CommitResults,
  * Entry,
  * FileChange,
- * EntryFolderInfo,
  * InternalCollection,
  * WorkflowFile,
  * WorkflowMergeState,
@@ -180,113 +178,6 @@ export const syncChangeSetRequest = async (commit, { previousHead } = {}) => {
     await reloadUnpublishedEntries({ fresh: true });
   }
 };
-
-/**
- * Get the collection of a file in a change set. Collections sharing a folder are told apart by
- * their filters, which takes the entry.
- * @param {string} path File path.
- * @param {Entry} [entry] Entry of the file, if loaded.
- * @returns {{ folder: EntryFolderInfo, collection: InternalCollection }[]} The collection the entry
- * belongs to, or every collection it may belong to when that can’t be told, e.g. for a deleted
- * file.
- */
-const getFileCollections = (path, entry) => {
-  const candidates = getEntryFoldersByPath(path).flatMap((folder) => {
-    const collection = getCollection(folder.collectionName);
-
-    return collection ? [{ folder, collection }] : [];
-  });
-
-  const matched = entry
-    ? candidates.find(({ collection }) => matchesCollectionFilter(collection, entry))
-    : undefined;
-
-  return matched ? [matched] : candidates;
-};
-
-/**
- * Entries by path, and the collections each change set changes, keyed by its file list, which is
- * replaced when the set changes. Both start over once the entries or the collections are loaded
- * again: a set can change many files of a site with many entries, and the review screen asks for
- * the collections several times.
- */
-const getChangedCollectionCache = memoizeOnSources(
-  () => [allEntries.current, allEntryFolders.current],
-  (entries) => ({
-    entryMap: new Map(
-      entries.flatMap((entry) => getEntryPaths(entry).map((path) => [path, entry])),
-    ),
-    /** @type {WeakMap<WorkflowFile[], InternalCollection[]>} */
-    collections: new WeakMap(),
-  }),
-);
-
-/**
- * Get the collections a change set changes, including those a file is renamed from.
- * @param {WorkflowPullRequest} request Pull request.
- * @returns {InternalCollection[]} Collections.
- */
-const getChangedCollections = (request) => {
-  const { entryMap, collections } = getChangedCollectionCache();
-
-  return getOrCreate(collections, request.files, () =>
-    unique(
-      getChangedPaths(request.files).flatMap((path) =>
-        getFileCollections(path, entryMap.get(path)).map(({ collection }) => collection),
-      ),
-    ),
-  );
-};
-
-/**
- * Get the externally reviewed collections whose media folders a change set changes files in. The
- * folders are matched by path, as a file the set deletes is no longer on the asset list.
- * @param {WorkflowPullRequest} request Pull request.
- * @returns {InternalCollection[]} Collections.
- */
-const getExternalAssetCollections = (request) =>
-  unique(
-    getChangedPaths(request.files)
-      .flatMap(getAssetCollectionNames)
-      .map((name) => (name ? getCollection(name) : undefined))
-      .filter((collection) => !!collection)
-      .filter(isExternalReviewCollection),
-  );
-
-/**
- * Get the review stages of a change set: those of the site-level publish mode, and of every
- * collection under review it changes, including one whose assets are reviewed externally. An Open
- * Authoring contributor only gets the stages open to them.
- * @param {WorkflowPullRequest} [request] Pull request.
- * @returns {WorkflowStatus[]} Stages.
- */
-export const getChangeSetStages = (request) => {
-  if (openAuthoring.current) {
-    return OPEN_AUTHORING_STAGES;
-  }
-
-  const stages = new Set([
-    ...getWorkflowStages(undefined),
-    ...(request
-      ? [...getChangedCollections(request), ...getExternalAssetCollections(request)]
-      : []
-    ).flatMap((collection) => {
-      const options = getPublishModeOptions({ cmsConfig: cmsConfig.current, collection });
-
-      return isWorkflowMode(options.type) ? options.stages : [];
-    }),
-  ]);
-
-  return WORKFLOW_STAGES.filter((stage) => stages.has(stage));
-};
-
-/**
- * Get the stage a change set is in.
- * @param {WorkflowPullRequest} request Pull request.
- * @returns {WorkflowStatus} Stage.
- */
-export const getChangeSetStage = (request) =>
-  resolveStage(request.status, getChangeSetStages(request));
 
 /**
  * Check whether a change set is reviewed externally: the site is, or any collection whose entries
@@ -414,12 +305,14 @@ export const verifyChangeSet = (request, state) => {
  * Move a change set to another stage.
  * @param {WorkflowPullRequest} request Pull request.
  * @param {WorkflowStatus} status New stage.
+ * @param {object} [options] Options.
+ * @param {string} [options.reviewBody] Text of a review approving the set, submitted with the
+ * approval the move to the ready stage makes.
  * @returns {Promise<WorkflowPullRequest>} Updated pull request.
- * @throws {Error} When the set can’t be moved, or, with a `PUBLISH_REFUSED` message, when it has
- * been committed to elsewhere, or it has moved to the ready stage but its pull request isn’t
- * approved; see {@link reviewPullRequest}.
+ * @throws {Error} When the set can’t be moved, including, with a `PUBLISH_REFUSED` message, when it
+ * has been committed to elsewhere, or can’t be approved; see {@link verifyBeforeApproval}.
  */
-export const moveChangeSet = async (request, status) => {
+export const moveChangeSet = async (request, status, { reviewBody } = {}) => {
   // Marking the set ready approves it
   if (status === 'pending_publish') {
     assertSeen(request);
@@ -435,6 +328,17 @@ export const moveChangeSet = async (request, status) => {
       : request;
 
   const workflow = getWorkflowService();
+
+  const verified =
+    status === 'pending_publish'
+      ? await verifyBeforeApproval(request, async () => {
+          const state = await workflow.fetchMergeState(request);
+
+          assertSeen(request);
+          verifyChangeSet(request, state);
+        })
+      : undefined;
+
   const updated = await workflow.updateStatus(current, status);
   const next = { ...current, ...updated, status, files: request.files };
 
@@ -444,14 +348,7 @@ export const moveChangeSet = async (request, status) => {
 
   if (status === 'pending_publish') {
     // Pinned to the commit the user has seen, not whatever the backend reports now
-    const seen = { ...next, headSHA: request.headSHA };
-
-    await reviewPullRequest(seen, true, async () => {
-      const state = await workflow.fetchMergeState(seen);
-
-      assertSeen(request);
-      verifyChangeSet(seen, state);
-    });
+    await reviewPullRequest({ ...next, headSHA: request.headSHA }, true, verified, reviewBody);
   } else if (previous === 'pending_publish') {
     await reviewPullRequest(next, false);
   }
@@ -472,7 +369,8 @@ const getHookArgs = (request) => {
     const path = getEntryPaths(entry).find((p) => paths.has(p));
     const match = path ? getFileCollections(path, entry)[0] : undefined;
 
-    if (!match) {
+    // The hooks only see the main file of an entry with companion files
+    if (!match || isCompanionCollectionName(match.folder.collectionName)) {
       return [];
     }
 
@@ -671,41 +569,60 @@ export const discardChangeSet = async () => {
 
 /**
  * Split what the pull request of a change set changes into the entries, listed by title with a link
- * to the editor, and the other files.
+ * to the editor, and the other files. A companion file is listed as part of its entry.
  * @param {WorkflowFile[]} files Files of the pull request.
  * @param {Entry[]} branchEntries Entries on the branch of the set.
- * @returns {{ entries: { key: string, label: string, path: string }[], others: WorkflowFile[] }}
- * Changes.
+ * @returns {{
+ * entries: { key: string, label: string, path: string, filePaths: string[] }[],
+ * others: WorkflowFile[],
+ * }} Changes.
  */
 export const getChangeSetContents = (files, branchEntries) => {
   const paths = new Set(files.map(({ path }) => path));
   /** @type {Set<string>} */
   const entryPaths = new Set();
+  /** @type {Map<string, { key: string, label: string, path: string, filePaths: string[] }>} */
+  const listed = new Map();
 
-  const entries = branchEntries.flatMap((entry) => {
+  branchEntries.forEach((entry) => {
     const own = getEntryPaths(entry).filter((path) => paths.has(path));
-    const match = own.length ? getFileCollections(own[0], entry)[0] : undefined;
 
-    if (!match) {
-      return [];
+    if (!own.length) {
+      return;
+    }
+
+    let main = /** @type {Entry | undefined} */ (entry);
+    /** @type {ReturnType<typeof getFileCollections>[number] | undefined} */
+    let match = getFileCollections(own[0], entry)[0];
+
+    if (match && isCompanionCollectionName(match.folder.collectionName)) {
+      main = getMainEntry(match.folder.collectionName, entry);
+      match = main && getFileCollections(getEntryPaths(main)[0], main)[0];
+    }
+
+    if (!main || !match) {
+      return;
     }
 
     const { folder, collection } = match;
 
     own.forEach((path) => entryPaths.add(path));
 
-    return [
-      {
-        key: entry.id,
-        label: getEntrySummary(collection, entry),
-        path: getEntryEditorPath(folder.collectionName, folder.fileName ?? entry.subPath),
-      },
-    ];
+    const listedPaths = listed.get(main.id)?.filePaths ?? [];
+
+    listed.set(main.id, {
+      key: main.id,
+      label: getEntrySummary(collection, main),
+      path: getEntryEditorPath(folder.collectionName, folder.fileName ?? main.subPath),
+      // Comments on the entry are kept with the first of its files the set changes, the main file
+      // before a companion file
+      filePaths: main === entry ? [...own, ...listedPaths] : [...listedPaths, ...own],
+    });
   });
 
   // A renamed file is listed even as part of an entry, as its old path is taken off the site
   return {
-    entries,
+    entries: [...listed.values()],
     others: files.filter(({ path, previousPath }) => !!previousPath || !entryPaths.has(path)),
   };
 };

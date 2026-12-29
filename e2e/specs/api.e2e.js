@@ -1445,3 +1445,70 @@ test.describe('CMS.registerCustomPage()', () => {
     await expect(page.getByRole('button', { name: 'Clicked 0' })).toBeHidden();
   });
 });
+
+test.describe('CMS.registerEntrySummary()', () => {
+  test.use({
+    config: {
+      ...BASE_CONFIG,
+      collections: [
+        {
+          name: 'people',
+          label: 'People',
+          folder: 'content/people',
+          create: true,
+          thumbnail: false,
+          fields: [
+            { name: 'title', label: 'Name' },
+            { name: 'portrait', label: 'Portrait', widget: 'image' },
+          ],
+        },
+      ],
+    },
+  });
+
+  test('replaces the text of the entries in the list and grid views', async ({ cms, page }) => {
+    await addScripts(page, {
+      after: `
+        CMS.registerEntrySummary({
+          collection: 'people',
+          component: ({ data, viewType, getAsset }) => html\`
+            <div class="person">
+              <img src=\${getAsset(data.portrait)?.url} alt="" width="48" height="48" />
+              <strong>\${data.title} (\${viewType})</strong>
+              <a href="#/collections/people?from=summary">Website</a>
+            </div>
+          \`,
+        });
+      `,
+    });
+    await cms.open();
+    await cms.seed({
+      'content/people/ann.md': '---\ntitle: Ann\nportrait: /images/ann.png\n---\n',
+      'static/images/ann.png': createPNG({ size: 48 }),
+    });
+    await cms.signIn();
+
+    const row = page.getByRole('row', { name: 'Ann' });
+    const person = row.locator('.person');
+
+    await expect(person.locator('strong')).toHaveText('Ann (list)');
+    await expect(person.locator('img')).toHaveAttribute('src', /^blob:/);
+
+    // A link is followed, without opening the entry
+    await row.getByRole('link', { name: 'Website' }).click();
+    await expect(page).toHaveURL(/#\/collections\/people\?from=summary$/);
+    await row.getByRole('link', { name: 'Website' }).press('Enter');
+    await expect(page).toHaveURL(/#\/collections\/people\?from=summary$/);
+
+    // The grid view is offered without thumbnails
+    await page.getByRole('radio', { name: 'Grid View' }).click();
+    await expect(person.locator('strong')).toHaveText('Ann (grid)');
+
+    // Anything else opens the entry, as does Enter on the row
+    await person.locator('strong').click();
+    await expect(page).toHaveURL(/#\/collections\/people\/entries\/ann$/);
+    await page.goBack();
+    await row.press('Enter');
+    await expect(page).toHaveURL(/#\/collections\/people\/entries\/ann$/);
+  });
+});

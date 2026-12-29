@@ -10,6 +10,7 @@ import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import { backupToastState } from '$lib/services/contents/draft/backup';
 import { deleteBackup, getBackups } from '$lib/services/contents/draft/backup/storage';
 import { deployments, productionSHA } from '$lib/services/deployments';
+import { user } from '$lib/services/user/account.svelte';
 import {
   allUnpublishedEntries,
   publishingBranches,
@@ -28,6 +29,7 @@ import { reloadUnpublishedEntries } from '$lib/services/workflow/load';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 import { publishReviewedEntry } from '$lib/services/workflow/publish';
 import { discardWorkflowEntry } from '$lib/services/workflow/removal';
+import { resetReviews } from '$lib/services/workflow/reviews/state';
 import { isUnscheduledByMove } from '$lib/services/workflow/schedule';
 import { updateWorkflowStatus } from '$lib/services/workflow/status';
 import { canMoveToStatus, canPublish } from '$lib/services/workflow/validate';
@@ -37,6 +39,7 @@ import {
   initTestConfig,
   setEntries,
 } from '$lib/test/config';
+import { createReview, setReviews } from '$lib/test/reviews';
 import { waitForToastsToHide } from '$lib/test/toast';
 
 import WorkflowPage from './workflow-page.svelte';
@@ -54,10 +57,12 @@ vi.mock('$lib/services/deployments/poll', () => ({
 vi.mock('$lib/services/deployments/resolve', () => ({
   canResolveDeployments: vi.fn(() => true),
 }));
-vi.mock('$lib/services/workflow/change-sets', () => ({
-  createChangeSet: vi.fn(),
+vi.mock('$lib/services/workflow/change-set-stages', () => ({
   getChangeSetStage: vi.fn(() => 'draft'),
   getChangeSetStages: vi.fn(() => []),
+}));
+vi.mock('$lib/services/workflow/change-sets', () => ({
+  createChangeSet: vi.fn(),
   canPublishChangeSet: vi.fn(() => false),
   canReviewChangeSetExternally: vi.fn(() => false),
   isChangeSetReviewedExternally: vi.fn(() => false),
@@ -85,6 +90,10 @@ vi.mock('$lib/services/workflow/asset-requests', () => ({
   moveAssetRequest: vi.fn(),
   publishAssetRequest: vi.fn(),
   discardAssetRequest: vi.fn(),
+}));
+vi.mock('$lib/services/workflow/reviews/load', () => ({
+  loadReviewActivity: vi.fn(),
+  loadReviewStates: vi.fn(),
 }));
 vi.mock('$lib/services/workflow/schedule', () => ({ isUnscheduledByMove: vi.fn(() => false) }));
 vi.mock('$lib/services/workflow/validate', () => ({
@@ -194,6 +203,36 @@ describe('WorkflowPage', () => {
     );
   });
 
+  test('leaves out a singleton with the `admin` option the user can’t see', async () => {
+    await initTestConfig({
+      publish_mode: 'editorial_workflow',
+      singletons: [
+        { name: 'site', file: 'data/site.yml', fields: [{ name: 'title' }], admin: true },
+      ],
+    });
+    unpublishedEntriesLoaded.current = true;
+    allUnpublishedEntries.current = [
+      createEntry('draft-1', 'draft'),
+      createMockWorkflowEntry({
+        slug: 'site',
+        collectionName: '_singletons',
+        workflow: { fileName: 'site' },
+      }),
+    ];
+    user.account = /** @type {any} */ ({ role: 'editor' });
+
+    try {
+      const { container } = await render(WorkflowPage);
+
+      await expect.poll(() => container.querySelectorAll('.card').length).toBe(1);
+
+      user.account = /** @type {any} */ ({ role: 'admin' });
+      await expect.poll(() => container.querySelectorAll('.card').length).toBe(2);
+    } finally {
+      user.account = undefined;
+    }
+  });
+
   test('moves an entry to another stage by dragging', async () => {
     const { container } = await render(WorkflowPage);
 
@@ -289,6 +328,65 @@ describe('WorkflowPage', () => {
       await expect.element(dialog).not.toBeInTheDocument();
 
       expect(updateWorkflowStatus).not.toHaveBeenCalled();
+    } finally {
+      vi.mocked(isUnscheduledByMove).mockReturnValue(false);
+    }
+  });
+
+  test('keeps asking about the first of two scheduled entries moved in a row', async () => {
+    const first = Promise.withResolvers();
+    const second = Promise.withResolvers();
+
+    vi.mocked(isUnscheduledByMove).mockReturnValue(true);
+    vi.mocked(canMoveToStatus).mockImplementation(
+      ({ entry }) => /** @type {any} */ ((entry.slug === 'ready-1' ? first : second).promise),
+    );
+
+    try {
+      const { container } = await render(WorkflowPage);
+
+      await expect.poll(() => container.querySelectorAll('.card').length).toBe(5);
+
+      /**
+       * Drag the card of an entry to a column.
+       * @param {string} slug Entry slug.
+       * @param {string} name Column label.
+       */
+      const move = (slug, name) => {
+        dragTo(
+          /** @type {HTMLElement} */ (
+            [...container.querySelectorAll('.card')].find((el) => el.textContent?.includes(slug))
+          ),
+          /** @type {HTMLElement} */ (page.getByRole('list', { name }).element()),
+        );
+      };
+
+      // Both are dropped before either has been validated, so no dialog is in the way yet
+      move('ready-1', 'In Review');
+      move('review-1', 'Drafts');
+      first.resolve(true);
+
+      const dialog = page.getByRole('alertdialog', { name: 'Unschedule and Move' });
+
+      await expect.element(dialog).toBeVisible();
+      second.resolve(true);
+      await vi.waitFor(() =>
+        expect(isUnscheduledByMove).toHaveBeenCalledWith(
+          expect.objectContaining({ slug: 'review-1' }),
+          'draft',
+        ),
+      );
+
+      await expect
+        .element(dialog)
+        .toMatchTextContent(/Moving it to \u2068In Review\u2069 unschedules it\./);
+      await dialog.getByRole('button', { name: 'Move and Unschedule' }).click();
+      await expect.element(dialog).not.toBeInTheDocument();
+
+      expect(updateWorkflowStatus).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ slug: 'ready-1' }),
+        'pending_review',
+      );
     } finally {
       vi.mocked(isUnscheduledByMove).mockReturnValue(false);
     }
@@ -1123,6 +1221,28 @@ describe('WorkflowPage', () => {
       await vi.waitFor(() => expect(moveAssetRequest).toHaveBeenCalledTimes(1));
     });
 
+    test('opens and closes the Review dialog of the files', async () => {
+      openRequest('draft');
+      assetRequests.current[0].number = 7;
+      await render(WorkflowPage);
+
+      const reviewButton = page
+        .getByRole('list', { name: 'Drafts' })
+        .getByRole('button', { name: 'Review' });
+
+      const dialog = page.getByRole('dialog', { name: 'Review' });
+
+      await reviewButton.click();
+
+      await expect.element(dialog.getByRole('list', { name: 'Changes' })).toBeVisible();
+      await dialog.getByRole('button', { name: 'Close' }).click();
+      await expect.element(dialog).not.toBeInTheDocument();
+
+      // The dialog can be opened again once closed
+      await reviewButton.click();
+      await expect.element(dialog.getByRole('list', { name: 'Changes' })).toBeVisible();
+    });
+
     test('discards the files after confirmation', async () => {
       openRequest('draft');
       await render(WorkflowPage);
@@ -1244,5 +1364,27 @@ describe('WorkflowPage', () => {
         .element(page.getByRole('button', { name: 'New Change Set' }))
         .not.toBeInTheDocument();
     });
+  });
+
+  test('warns of requested changes before publishing', async () => {
+    const ready = createMockWorkflowEntry({
+      slug: 'ready-1',
+      status: 'pending_publish',
+      content: { _default: { title: 'ready-1' } },
+      pullRequest: { number: 9, updatedDate: new Date() },
+    });
+
+    allUnpublishedEntries.current = [ready];
+    setReviews(9, [createReview('Ann', 'changes_requested')]);
+    await render(WorkflowPage);
+    await page
+      .getByRole('list', { name: 'Ready' })
+      .getByRole('button', { name: 'Publish Entry' })
+      .click();
+
+    await expect
+      .element(page.getByRole('alertdialog').getByText(/requested changes/))
+      .toBeVisible();
+    resetReviews();
   });
 });

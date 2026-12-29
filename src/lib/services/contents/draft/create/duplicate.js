@@ -14,11 +14,14 @@ import {
   fillUuidValues,
   getRenewedUniqueValue,
 } from '$lib/services/contents/draft/create/unique-values';
+import { sharePendingEntries } from '$lib/services/contents/draft/file-drafts';
+import { setHostDraft } from '$lib/services/contents/draft/host-draft';
 import { showDuplicateToast } from '$lib/services/contents/editor';
 import { getAliasesKey, removeAliases } from '$lib/services/contents/entry/aliases';
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
 import { isArrayItemKeyPath } from '$lib/services/contents/entry/key-paths';
 import { getEntryDisplayLocale } from '$lib/services/contents/entry/paths';
+import { getSlugKey } from '$lib/services/contents/entry/slug-key';
 import { pickSubtree } from '$lib/services/contents/entry/subtree';
 import { findHiddenField } from '$lib/services/contents/fields/hidden/helpers';
 import { getInitialValue as getInitialUuidValue } from '$lib/services/contents/fields/uuid/helpers';
@@ -30,6 +33,7 @@ import { createState, getSnapshot } from '$lib/services/utils/state.svelte';
 /**
  * @import { EntryDraftState } from '$lib/services/contents/draft/state.svelte';
  * @import {
+ * CompanionFileDraft,
  * EntryDraft,
  * FlattenedEntryContent,
  * GetFieldArgs,
@@ -54,6 +58,8 @@ import { createState, getSnapshot } from '$lib/services/utils/state.svelte';
  * values from: the default locale, unless the entry doesn’t exist in it (see `duplicateDraft()`).
  * @param {FlattenedEntryContent} args.valueMap Detached copy of the locale’s values.
  * @param {string} args.canonicalSlugKey Property name of the canonical slug.
+ * @param {string} [args.slugKey] Property name of the localized slug, if the collection
+ * uses the `slug_field` option.
  * @param {string | undefined} args.aliasesKey Property name of the entry’s URL aliases.
  * @param {string | undefined} args.orderFieldKey Property name of the entry order field.
  * @param {FlattenedEntryContent} [args.providedValues] Values of the default value providers for
@@ -70,6 +76,7 @@ export const resetUniqueValues = ({
   sourceLocale = defaultLocale,
   valueMap,
   canonicalSlugKey,
+  slugKey,
   aliasesKey,
   orderFieldKey,
   providedValues = {},
@@ -81,6 +88,11 @@ export const resetUniqueValues = ({
 
   // Remove the canonical slug
   delete valueMap[canonicalSlugKey];
+
+  // The duplicate gets slugs of its own
+  if (slugKey) {
+    delete valueMap[slugKey];
+  }
 
   // Remove any redirects from the original entry’s previous paths, which must not be claimed by
   // more than one entry
@@ -300,26 +312,16 @@ const getDuplicateDefaultValues = async (draft, signal) => {
 };
 
 /**
- * Duplicate the entry draft open in the editor, replacing it with the duplicate.
- * @param {EntryDraftState} entryDraft Entry draft state.
- * @param {object} [options] Options.
- * @param {AbortSignal} [options.signal] Signal aborted once the editor is closed. The draft is kept
- * then, so it doesn’t tell.
- * @returns {Promise<EntryDraft | undefined>} Duplicated draft, or `undefined` if the editor was
- * closed or given another draft while the default values were being provided or the original’s
- * assets copied.
+ * Make the values and files of a duplicate from those of the given draft.
+ * @param {object} args Arguments.
+ * @param {EntryDraft} args.draft Draft of the original entry, or of one of its companion files.
+ * @param {LocaleContentMap} [args.defaultValues] Values of the default value providers for the
+ * duplicate.
+ * @returns {Promise<{ currentValues: LocaleContentMap, files: EntryDraft['files'] }>} Values and
+ * files of the duplicate.
  */
-export const duplicateDraft = async (
-  entryDraft,
-  { signal = new AbortController().signal } = {},
-) => {
-  const draft = /** @type {EntryDraft} */ (entryDraft.current);
+const getDuplicateContent = async ({ draft, defaultValues }) => {
   const { collection, fields } = draft;
-  const defaultValues = await getDuplicateDefaultValues(draft, signal);
-
-  if (signal.aborted || entryDraft.current !== draft) {
-    return undefined;
-  }
 
   const {
     defaultLocale,
@@ -329,6 +331,7 @@ export const duplicateDraft = async (
   const getFieldArgs = getDraftFieldArgs(draft);
   const orderFieldKey = getOrderFieldKey(collection);
   const aliasesKey = getAliasesKey({ collection, fields });
+  const slugKey = getSlugKey({ collection, isIndexFile: draft.isIndexFile });
 
   // Work on detached copies of the values: the duplicate gets value proxies of its own below, and
   // changing the original draft’s values here would needlessly run their revalidation
@@ -360,6 +363,7 @@ export const duplicateDraft = async (
       sourceLocale,
       valueMap,
       canonicalSlugKey,
+      slugKey,
       aliasesKey,
       orderFieldKey,
       providedValues: defaultValues?.[locale],
@@ -382,11 +386,72 @@ export const duplicateDraft = async (
   // @see https://github.com/sveltia/sveltia-cms/issues/526
   const files = { ...draft.files, ...(await copyEntryRelativeAssets({ draft, currentValues })) };
 
+  return { currentValues, files };
+};
+
+/**
+ * Create the drafts of the companion files of a duplicate, which hold copies of the values of the
+ * original’s. A file the original doesn’t have starts from its defaults, as its draft does.
+ * @param {object} args Arguments.
+ * @param {EntryDraft} args.draft Draft of the original entry.
+ * @param {{ currentValues: LocaleContentMap, files: EntryDraft['files'] }[]} args.contents Values
+ * and files of the duplicate of each companion file, in the order of the drafts.
+ * @returns {CompanionFileDraft[] | undefined} Companion file drafts.
+ */
+const createDuplicateCompanionDrafts = ({ draft, contents }) =>
+  draft.companionFiles?.map(({ name, label, draft: fileDraft }, index) => {
+    const newDraft = createDuplicateDraftState({ draft: fileDraft, ...contents[index] });
+
+    // The slug is that of the main file
+    newDraft.slugEditor = Object.fromEntries(
+      Object.keys(newDraft.slugEditor).map((locale) => [locale, false]),
+    );
+
+    return { name, label, draft: newDraft };
+  });
+
+/**
+ * Duplicate the entry draft open in the editor, replacing it with the duplicate.
+ * @param {EntryDraftState} entryDraft Entry draft state.
+ * @param {object} [options] Options.
+ * @param {AbortSignal} [options.signal] Signal aborted once the editor is closed. The draft is kept
+ * then, so it doesn’t tell.
+ * @returns {Promise<EntryDraft | undefined>} Duplicated draft, or `undefined` if the editor was
+ * closed or given another draft while the default values were being provided or the original’s
+ * assets copied.
+ */
+export const duplicateDraft = async (
+  entryDraft,
+  { signal = new AbortController().signal } = {},
+) => {
+  const draft = /** @type {EntryDraft} */ (entryDraft.current);
+  const defaultValues = await getDuplicateDefaultValues(draft, signal);
+
   if (signal.aborted || entryDraft.current !== draft) {
     return undefined;
   }
 
-  const newDraft = createDuplicateDraftState({ draft, currentValues, files, defaultValues });
+  const content = await getDuplicateContent({ draft, defaultValues });
+
+  // The default value providers are only run for the main file
+  const companionContents = await Promise.all(
+    (draft.companionFiles ?? []).map(({ draft: fileDraft }) =>
+      getDuplicateContent({ draft: fileDraft }),
+    ),
+  );
+
+  if (signal.aborted || entryDraft.current !== draft) {
+    return undefined;
+  }
+
+  const newDraft = createDuplicateDraftState({ draft, ...content, defaultValues });
+  const companionFiles = createDuplicateCompanionDrafts({ draft, contents: companionContents });
+
+  if (companionFiles) {
+    newDraft.companionFiles = companionFiles;
+    newDraft.companionFiles.forEach(({ draft: fileDraft }) => setHostDraft(fileDraft, newDraft));
+    sharePendingEntries(newDraft);
+  }
 
   entryDraft.current = newDraft;
   showDuplicateToast.current = true;

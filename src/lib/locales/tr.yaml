@@ -23,9 +23,13 @@ reorder: Yeniden Sırala
 # Dialog and form actions: confirmation and cancellation
 cancel: İptal
 done: Bitti
+close: Kapat
 save: Kaydet
 # Progress indicator shown on the save button while a save operation is in progress
 saving: Kaydediliyor…
+# Editor toolbar button label used instead of `save` with Preview Workflow, where a save makes a
+# draft rather than publishing the entry
+save_draft: Taslağı Kaydet
 
 # Publishing actions: used when committing changes to the repository
 publish: Yayınla
@@ -52,6 +56,17 @@ collapse_all: Tümünü Daralt
 insert: Ekle
 restore: Geri Yükle
 discard: Vazgeç
+
+# Rich text editor equation dialog
+insert_equation: Denklem Ekle
+edit_equation: Denklemi Düzenle
+# Accessible names of the TeX input and the inline/block choice; Don’t localize TeX
+equation_tex: TeX
+equation_display: Görüntüleme
+equation_inline: Satır İçi
+equation_block: Blok
+# Error message below the TeX input; Don’t localize `$`
+equation_invalid: Bu ifade dolar işaretleri arasına yazılamaz. İçinde `$` olup olmadığını kontrol edin; bunun `\\$` olarak yazılması gerekir.
 
 # ==============================================================================
 # Common UI Elements
@@ -184,6 +199,9 @@ sign_in_error:
   TOKEN_REQUEST_FAILED: Erişim token’ı talep edilemedi. Lütfen daha sonra tekrar deneyin.
   TOKEN_REFRESH_FAILED: Erişim token’ı yenilenemedi. Lütfen daha sonra tekrar deneyin.
   MALFORMED_RESPONSE: Sunucu bozuk veri ile yanıt verdi. Lütfen daha sonra tekrar deneyin.
+  # Errors the Git host reports when it sends the user back from its authorization page. {$reason} is the untranslated reason it gave, e.g. “The requested scope is invalid, unknown, or malformed.” or an error code like invalid_scope
+  AUTH_REQUEST_DENIED: 'Giriş iptal edildi veya Git sunucusu girişi reddetti: {$reason}'
+  AUTH_REQUEST_FAILED: 'Git sunucusu girişi yetkilendiremedi: {$reason}'
 
 # Backend and repository validation errors
 # Shown when the configured backend or repository is invalid or inaccessible
@@ -243,7 +261,7 @@ sign_in_with_mobile_instruction: Şifresiz giriş yapmak için aşağıdaki QR k
 # Confirmation dialog shown when the CMS is opened with a sign-in link from the mobile sign-in
 # QR code. {$account} is the account name, {$service} is the Git service name, e.g. GitHub
 sign_in_with_link: Bağlantı ile Giriş Yap
-sign_in_with_link_confirmation: Bu bağlantı sizi {$service} üzerinde {$account} olarak giriş yaptırır ve ayarları bağlantının oluşturulduğu cihazdan kopyalar. Yalnızca bağlantıyı kendiniz oluşturduysanız devam edin.
+sign_in_with_link_confirmation: Bu bağlantı sizi {$service} üzerinde {$account} olarak giriş yaptırır ve ayarları bağlantının oluşturulduğu cihazdan kopyalar. Bu cihazda kayıtlı API key’leri ve ayarlar, bağlantıdakilerle değiştirilecek. Yalnızca bağlantıyı kendiniz oluşturduysanız devam edin.
 
 # Sign-in with Sveltia CMS Additions, which manages its own user accounts instead of the Git
 # service’s. Don’t localize “Sveltia CMS Additions”
@@ -298,11 +316,21 @@ additions:
     password: Şifre
     # {$service} is the Git host, e.g. GitHub
     provider_only_no_password: Hesabınız yalnızca {$service} ile giriş yapıyor, bu nedenle değiştirilecek bir şifresi yok. Bir yönetici şifrenizi sıfırlayarak size bir şifre verebilir.
+  # Shown on the sign-in page to an admin while GitLab rejects the stored token
+  repair:
+    title: Yeni GitLab Token’ları Gerekiyor
+    description: GitLab, bu sitenin kendisine bağlanmak için kullandığı token’ı artık kabul etmiyor; bu nedenle içerik yüklenemiyor. Devam etmek için yeni token’lar girin. Mevcut uygulamayı korumak için OAuth alanlarını boş bırakın.
+    try_again: Yeniden Giriş Yapmayı Dene
   setup:
     use_admin_secret: Yönetici Gizli Anahtarını Kullan
     title: Sveltia CMS Additions’ı Kur
     secret_description: Sveltia CMS Additions servisinizin ayarlarında belirlenen yönetici gizli anahtarını girin. Anahtar yalnızca kurulum sırasında bu sekmede tutulur.
     admin_secret: Yönetici gizli anahtarı
+    admin_secret_weak_warning: Sveltia CMS Additions servisinizin ayarlarında belirlenen yönetici gizli anahtarı rastgele görünmüyor. Yine de çalışıyor; ancak onu `openssl rand -base64 32` komutunun çıktısıyla değiştirin, burada kayıtlı ayarların kilidini önceki anahtarla açın ve ardından veri anahtarını yenileyin.
+    generate_secret: Gizli Anahtar Oluştur
+    generated_secret: Oluşturulan gizli anahtar
+    copy_secret: Gizli Anahtarı Kopyala
+    generate_secret_description: Anahtarı kopyalayın, Sveltia CMS Additions servisinizde `ADMIN_SECRET` olarak (örneğin Cloudflare panelinde bir gizli değişken olarak) ayarlayın, platformunuz gerektiriyorsa yeniden dağıtın ve ardından buraya girin. Hiçbir yere kaydedilmez, bu yüzden bir kopyasını parola yöneticisinde saklayın.
     continue: Devam Et
     back: Girişe Geri Dön
     admin_title: Yönetici Hesabı
@@ -372,7 +400,13 @@ additions:
     previous_secret: Önceki yönetici gizli anahtarı
     unlock: Kilidi Aç
     rekey: Baştan Başla
-    rekey_confirmation: Baştan başlamak GitHub App kimlik bilgilerini ve kayıtlı diğer gizli anahtarları siler ve herkesin oturumunu kapatır. Şifreler korunur. Devam edilsin mi?
+    rekey_confirmation: Baştan başlamak GitHub App kimlik bilgilerini ve kayıtlı diğer gizli anahtarları siler, herkesin oturumunu kapatır ve herkesin Git sunucusundaki hesabının bağlantısını kaldırır. Bir yöneticinin her kullanıcıyı yeniden bağlaması gerekir. Kayıt kuralları üzerinden yeni kayıtlar, bir yönetici tekrar açana kadar duraklatılır. Şifreler korunur. Devam edilsin mi?
+    data_key_title: Veri Anahtarı
+    data_key_description: Veri anahtarı, servisin sakladığı gizli anahtarları şifreler. Yönetici gizli anahtarını değiştirmek aynı veri anahtarını korur; bu nedenle gizli anahtar sızmış olabilirse önce onu değiştirin, ardından veri anahtarını buradan yenileyin.
+    rotate_data_key: Veri Anahtarını Yenile
+    rotate_data_key_confirmation: Bu işlem kayıtlı tüm gizli anahtarları yeni bir veri anahtarıyla şifreler ve siz dahil herkesin oturumunu kapatır. Bağlantılar, sağlayıcı hesapları ve şifreler korunur. Devam edilsin mi?
+    data_key_rotated: Veri anahtarı yenilendi ve herkesin oturumu kapatıldı. Daha önce okunmuş olabilecek her şey açığa çıkmış durumda kalır; bu nedenle Git sunucunuzdaki ve diğer servislerdeki kayıtlı key ve token’ları da değiştirin.
+    try_again: Tekrar Dene
     result:
       ok: GitHub bağlandı. Artık giriş yapabilirsiniz.
       github_app_not_created: GitHub App oluşturulmadı. Tekrar denemek için yönetici gizli anahtarını kullanın.
@@ -543,6 +577,13 @@ additions:
       # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
       # Git host, e.g. GitLab
       rule_members_hidden: Sveltia CMS Additions {$service} üzerinde bu gruba kimlerin üye olduğunu göremediği için bu kuralla kimse kayıt olamaz.
+      # Shown in the sign-up rules while they’re paused, e.g. after Start Over. {$service} is the
+      # Git host, e.g. GitHub
+      rules_paused_notice: Bu kurallarla yapılan kayıtlar duraklatıldı. “Baştan Başla” seçeneğini kullandıysanız herkesin {$service} hesabının bağlantısı kaldırılmıştır. Önce mevcut kullanıcılarınızın hesaplarını yeniden bağlayın, ardından kayıtları tekrar açın. Aksi takdirde, eski hesapları devre dışı bırakılmış olsa bile kullanıcılar yeni hesaplar alır.
+      # Label of the switch that pauses or resumes sign-ups through the rules
+      rules_enabled: Bu kurallarla kayıt olunmasına izin ver
+      resume_rules: Kayıtları Tekrar Aç
+      rules_resumed: Kayıtlar tekrar açıldı.
       save: Giriş Ayarlarını Kaydet
       saved: Giriş ayarları kaydedildi.
     domains_tab: Alan Adları
@@ -591,6 +632,8 @@ additions:
       oauth_on: Ayarlandı
       oauth_off: Ayarlanmadı
       repository_tokens: Servisin verdiği token’lar bu repo ile sınırlıdır.
+      # Shown for a Forgejo instance where the limit of tokens couldn’t be checked
+      repository_tokens_unverified: Sveltia CMS Additions, verdiği token’ların bu repo ile sınırlı olduğunu doğrulayamadı. Tekrar kontrol etmek için aşağıdan bağlantıyı değiştirin. Bu mesaj yine görünürse Forgejo 15 veya üzerine yükseltin; o zamana kadar bot hesaplarına yalnızca bu repoya erişim verin.
       # {$service} is the Git host, e.g. Gitea
       all_repositories: '{$service} bir token’ı tek bir repo ile sınırlayamadığı için bot hesaplarına yalnızca bu repoya erişim verin.'
       statuses:
@@ -638,6 +681,7 @@ additions:
     wrong_admin_secret: Yönetici gizli anahtarı yanlış.
     admin_secret_missing: Yönetici gizli anahtarı Sveltia CMS Additions servisinin ayarlarında belirlenmemiş.
     admin_secret_too_short: Sveltia CMS Additions servisinin ayarlarında belirlenen yönetici gizli anahtarı çok kısa. En az 32 rastgele karakter kullanın.
+    admin_secret_weak: Sveltia CMS Additions servisinin ayarlarında belirlenen yönetici gizli anahtarı rastgele görünmüyor. Onu `openssl rand -base64 32` komutunun çıktısıyla değiştirin.
     wrong_previous_secret: Önceki yönetici gizli anahtarı yanlış.
     not_an_admin: Bu kullanıcı yönetici değil. Başka bir kullanıcı adı seçin.
     invalid_username: Kullanıcı adı 3 ila 30 küçük harf, rakam, nokta, kısa çizgi veya alt çizgiden oluşur.
@@ -656,6 +700,8 @@ additions:
     invalid_credentials_input: 'Kimlik bilgileri kaydedilemedi: {$detail}'
     user_disabled: Bu hesap devre dışı. Yardım için yöneticinize başvurun.
     too_many_attempts: Çok fazla deneme yapıldı. Lütfen daha sonra tekrar deneyin.
+    too_many_comments: Bu içerikte veya sitede çok fazla yorum olduğundan yenisi eklenemiyor.
+    body_too_large: İstek çok büyük.
     wrong_password: Mevcut şifre yanlış.
     same_password: Mevcut şifrenizden farklı yeni bir şifre seçin.
     invalid_github_login: Bu geçerli bir GitHub kullanıcı adı değil.
@@ -683,6 +729,7 @@ additions:
     rule_group_not_connected: Sveltia CMS Additions, {$provider} üzerinde bir kayıt kuralındaki gruba kimlerin üye olduğunu göremiyor.
     provider_not_set_up: Sveltia CMS Additions henüz {$provider} hizmetine bağlı değil. Kurulumu tamamlaması için yöneticinize başvurun.
     provider_sign_in_unavailable: '{$provider} ile giriş için bir OAuth uygulaması gerekir. Önce Git Sunucusu bölümünde bağlantıya bir uygulama ekleyin.'
+    provider_access_required: '{$provider} hesabınızın repoya yazma erişimi olmadığından yayınlamayı zamanlayamazsınız.'
     invalid_url: Bu URL’de bir Gitea veya Forgejo sunucusu yok. URL’in `https://` ile başladığından emin olun.
     invalid_repository: Repo `owner/name` biçiminde olmalıdır.
     invalid_bot_credentials: Git sunucusu bir bot hesabının kullanıcı adını ve şifresini kabul etmiyor. Bot hesapları iki faktörlü kimlik doğrulama kullanamaz.
@@ -701,6 +748,7 @@ additions:
     project_not_found: Token’lardan biri projeyi göremiyor. Proje yolunu ve token’ın projedeki rolünü kontrol edin.
     same_token: Editör ve görüntüleyicinin her biri için farklı kullanıcılara ait ayrı bir token gerekir.
     data_key_locked: Bir yönetici, yönetici gizli anahtarını değiştirme işlemini tamamlayana kadar Sveltia CMS Additions kullanılamaz.
+    data_key_changed: Bu istek sırasında veri anahtarı veya kayıtlı gizli anahtarlar değiştiği için işlem tamamlanmadı. Lütfen tekrar deneyin.
     not_configured: Sveltia CMS Additions düzgün yapılandırılmamış. Yardım için yöneticinize başvurun.
     origin_not_allowed: Bu sitenin Sveltia CMS Additions’ı kullanmasına izin verilmiyor. Siteyi izin verilen alan adlarına eklemesi için yöneticinize başvurun.
     provider_mismatch: Sveltia CMS Additions, bu sitenin kullandığından farklı bir Git sunucusuna bağlı. Yöneticinizden yapılandırmayı kontrol etmesini isteyin.
@@ -723,6 +771,8 @@ additions:
     invalid_email_provider: Bu e-posta sağlayıcısı desteklenmiyor.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: Şifreniz sıfırlandı. Kullanıcı adınız ve yöneticinizin size verdiği geçici şifreyle giriş yapın, ardından yeni bir şifre belirleyin.
+    # Shown to whoever can’t sign in as the Git host rejects the site’s stored token
+    git_token_rejected: GitLab, bu sitenin kendisine bağlanmak için kullandığı token’ı artık kabul etmiyor. Lütfen bir yöneticiden giriş yapıp yeni token’lar girmesini isteyin.
     # {$url} is the URL of the service
     incompatible: Sveltia CMS’in bu versiyonu, {$url} adresindeki Sveltia CMS Additions servisiyle çalışmıyor.
     unreachable: Sveltia CMS Additions’a ulaşılamadı. Lütfen daha sonra tekrar deneyin.
@@ -825,10 +875,18 @@ install_as_app: Uygulama Olarak Yükle
 contents: İçerikler
 assets: Medya Dosyaları
 editorial_workflow: Editöryal Akış
+# Label and tooltip of the Editorial Workflow button in the page switcher when it has a badge with
+# the number of items in review. {$count} is that number
+editorial_workflow_in_review_count: Editöryal Akış ({$count :integer} incelemede)
+# Same, but used when the workflow has no In Review stage, so the items in the Ready stage are
+# counted instead. {$count} is that number
+editorial_workflow_ready_count: Editöryal Akış ({$count :integer} hazır)
 # Name of the Editorial Workflow page when all the content uses Preview Workflow, which has no
 # review stages, so the page only lists the drafts
 drafts: Taslaklar
 cms_config: CMS Yapılandırması
+# Administration section listing the singletons with the `admin` option
+site_settings: Site Ayarları
 # Mobile menu page title (shown only on small screens)
 menu: Menü
 # Mobile menu page section heading listing the custom pages registered by the site
@@ -896,7 +954,11 @@ publishing_changes_failed: Değişiklikler yayınlanamadı. Lütfen tekrar deney
 
 # Notifications: button aria-labels and section headings
 show_notifications: Bildirimleri Göster
+# Same, but used when there are some. {$count} is the number of notifications
+show_notifications_count: Bildirimleri Göster ({$count :integer})
 notifications: Bildirimler
+# Shown in the notifications menu when it’s empty
+no_notifications: Hiç bildiriminiz yok.
 
 # Account menu: button aria-labels and section headings
 show_account_menu: Hesap Menüsünü Göster
@@ -907,10 +969,26 @@ account: Hesap
 live_site: Canlı Site
 git_repository: Git Reposu
 settings: Ayarlar
+settings_load_failed: Ayarlar yüklenemedi. Lütfen daha sonra tekrar deneyin.
 
 # Page for the people who look after the CMS, apart from the personal settings: user management
 # and the CMS configuration
 administration: Yönetim
+
+# Branch menu: button label and tooltip, and the states of its list
+switch_branch: Branch Değiştir
+# Branch menu: current branch fallback label and menu name
+branch_menu: Branch
+loading_branches: Branch’ler yükleniyor…
+no_branches: Branch bulunamadı.
+# Toast notification shown when the branch requested with the `branch` URL parameter isn’t available
+# {$branch} is the branch name
+branch_not_available: “{$branch}” branch’i kullanılamadığı için bunun yerine varsayılan branch kullanılıyor.
+# Button on the sign-in error page that opens the CMS on the default branch when the branch requested with the `branch` URL parameter can’t be loaded
+back_to_default_branch: Varsayılan Branch’e Geri Dön
+# Infobar shown on a small screen while the CMS works on a branch other than the configured one
+# {$branch} is the branch name
+other_branch_notice: “{$branch}” branch’inde çalışıyorsunuz.
 
 # Help menu: button aria-labels and section headings
 show_help_menu: Yardım Menüsünü Göster
@@ -980,6 +1058,7 @@ asset_location:
   repository: Siteniz
   external: Harici Konumlar
   stock_photos: Stok Fotoğraflar
+  stock_videos: Stok Videolar
   # Ways to create an image, such as a QR code
   new_image: Yeni Görsel
 
@@ -1039,6 +1118,47 @@ file_not_found: Dosya bulunamadı.
 # {$selected} is the selected item count and {$total} is the total item count
 x_of_x_selected: '{$total} öğeden {$selected} tanesi seçildi'
 
+# Pagination of the entry list, shown below it
+# Accessible name of the pagination controls
+pagination: Sayfalama
+previous_page: Önceki Sayfa
+next_page: Sonraki Sayfa
+# Accessible name of the menu to pick a page
+page: Sayfa
+# {$page} is a page number, as listed in the menu
+page_x: Sayfa {$page :integer}
+# Accessible name of the menu to pick the number of items on a page
+items_per_page: Sayfa Başına Öğe
+# {$count} is the number of items on a page, as listed in the menu
+x_per_page: Sayfa başına {$count :integer}
+# Position of the items on the current page, e.g. “26–50 of 340”. {$first} and {$last} are the
+# positions of the first and last items, and {$total} is the total number of items
+page_range: '{$first :integer}–{$last :integer} / {$total :integer}'
+# Announced to screen readers when the page changes. {$page} is the page number and {$count} is the
+# number of pages
+page_x_of_y: Sayfa {$page :integer}/{$count :integer}
+# Banner shown above the entry list when every entry on the current page is selected, like Gmail’s.
+# {$count} is the number of entries on the page
+all_x_entries_on_page_selected: |
+  .input {$count :integer}
+  .match $count
+    one {{ Bu sayfadaki {$count} içerik seçildi. }}
+    *   {{ Bu sayfadaki {$count} içeriğin tümü seçildi. }}
+# Button in the banner that selects the entries on the other pages too. {$count} is the total number
+# of entries
+select_all_x_entries: |
+  .input {$count :integer}
+  .match $count
+    one {{ {$count} içeriği seç }}
+    *   {{ {$count} içeriğin tümünü seç }}
+# Banner shown once every entry on every page is selected. {$count} is the total number of entries
+all_x_entries_selected: |
+  .input {$count :integer}
+  .match $count
+    one {{ {$count} içerik seçildi. }}
+    *   {{ {$count} içeriğin tümü seçildi. }}
+clear_selection: Seçimi Temizle
+
 # View switcher: toggle between list and grid views
 switch_view: Görünümü Değiştir
 table_view: Tablo Görünümü
@@ -1096,6 +1216,18 @@ descending_number: '{$label}, büyükten küçüğe'
 # Filter menu: button labels and options
 filter: Filtrele
 filtering_options: Filtreleme Seçenekleri
+# Value filter in the Filter menu: its label followed by the number of picked values, e.g.
+# “Category (2)”. {$label} is the filter label and {$count} is the number of picked values
+filter_label_with_count: '{$label} ({$count :integer})'
+# Filter menu item opening a dialog to pick from a long list of values: the filter label, followed
+# by the number of picked values if any. {$label} is the filter label and {$count} is the number of
+# picked values
+filter_label_dialog: '{$label}…'
+filter_label_with_count_dialog: '{$label} ({$count :integer})…'
+# Accessible name of the search box in the dialog listing the values of a filter
+search_values: Değerlerde Ara
+# Filter menu item that turns every filter off
+clear_filters: Filtreleri Temizle
 
 # Group menu: button labels and options
 group: Grupla
@@ -1192,6 +1324,20 @@ back_to_parent_folder: Üst Klasöre Geri Dön
 
 # Search page: headings and aria-labels
 search_results: Arama Sonuçları
+# Accessible name of the dropdown that limits a search to a collection or an asset folder
+search_in: Arama Yeri
+# Dropdown option to search every collection
+all_contents: Tüm İçerikler
+# Heading of the search results outside the collection the search has started from
+other_collections: Diğer Koleksiyonlar
+# Heading of the search results outside the asset folder the search has started from
+other_folders: Diğer Klasörler
+# Buttons shown when nothing matches in the collection or folder being searched
+search_all_contents: Tüm İçeriklerde Ara
+search_all_assets: Tüm Medya Dosyalarında Ara
+# Added to the screen reader announcement when a search is limited
+# {$target} is the name of a collection or an asset folder
+searching_in_x: '{$target} içinde aranıyor.'
 # {$terms} is the current search query text
 search_results_for_x: “{$terms}” için Arama Sonuçları
 
@@ -1376,6 +1522,15 @@ copy_options: Kopyalama Seçenekleri
 edit_asset: Medya Dosyasını Düzenle
 # {$name} is the selected asset name
 edit_x: '{$name} Öğesini Düzenle'
+# {$name} is the description of a stock video, which can be played in the Select Video dialog
+play_x: '{$name} Videosunu Oynat'
+stop_x: '{$name} Videosunu Durdur'
+
+# Shown when the Asset Library’s dialogs, e.g. to select or upload assets, can’t be loaded
+asset_tools_load_failed: Medya araçları yüklenemedi. Lütfen tekrar deneyin.
+
+# Shown when the image editor or a panel to create an image can’t be loaded
+image_tools_load_failed: Görsel araçları yüklenemedi. Lütfen tekrar deneyin.
 
 # Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
 # the Select Image dialog. The dialog title is the “edit_x” string above
@@ -1487,8 +1642,10 @@ replace_x: '{$name} Öğesini Değiştir'
 # File/Image field: labels of the Replace and Remove buttons
 replace_file: Dosyayı Değiştir
 replace_image: Görseli Değiştir
+replace_video: Videoyu Değiştir
 remove_file: Dosyayı Kaldır
 remove_image: Görseli Kaldır
+remove_video: Videoyu Kaldır
 
 # File selection prompts: drop zones and file pickers
 # Browse prompt shown when drag-and-drop is unavailable on desktop and pointer devices
@@ -1815,6 +1972,47 @@ no_entries_created: Bu koleksiyonda henüz içerik yok.
 create_new_entry: Yeni İçerik Oluştur
 # “Entry” option label in the create button menu
 entry: İçerik
+# Option in the create button menu to start an entry without a template
+blank_entry: Boş İçerik
+
+# Entry templates: menu item in the editor’s overflow menu to save the open entry as a template
+save_as_template: Şablon Olarak Kaydet…
+# Title of the dialog saving an entry as a template
+save_entry_as_template: Şablon Olarak Kaydet
+# Accessible name of the text field for the name of a template
+template_name: Şablon Adı
+# Description above the text field for the name of a template
+enter_template_name: Şablon için bir ad girin.
+# Note shown when a template with the entered name exists
+template_replace_note: Bu ada sahip bir şablon zaten var. Üzerine yazılacak.
+# Note shown when some files or related entries of the entry can’t be part of the template
+template_assets_note: Kaydedilmemiş veya yalnızca bu içeriğe ait dosyalar ile kaydedilmemiş içeriklere yapılan referanslar dahil edilmeyecek.
+# Toast shown after an entry has been saved as a template
+template_saved: Şablon kaydedildi.
+# Error shown when a template couldn’t be saved
+saving_template_failed: Şablon kaydedilemedi. Lütfen tekrar deneyin.
+# Option in the create button menu to rename or delete templates
+manage_templates: Şablonları Yönet…
+# Title of the dialog listing templates, and the accessible name of the list
+manage_templates_title: Şablonları Yönet
+# Text shown in the dialog listing templates when there are none
+no_templates: Hiç şablon yok.
+# Validation errors for the name of a template
+template_name_error:
+  empty: Bir ad girin.
+  duplicate: Başka bir şablon bu adı zaten kullanıyor.
+# Error shown when a template couldn’t be renamed
+renaming_template_failed: Şablon yeniden adlandırılamadı. Lütfen tekrar deneyin.
+# Title of the dialog confirming the deletion of a template
+delete_template: Şablonu Sil
+# Accessible name of the button deleting a template; {$name} is the template name
+delete_template_x: '{$name} Şablonunu Sil'
+# {$name} is the template name
+confirm_deleting_template: “{$name}” şablonunu silmek istediğinizden emin misiniz?
+# Added to `confirm_deleting_template` for the collection’s default template
+confirm_deleting_default_template: Bu varsayılan şablon; bu nedenle yeni içerikler boş başlayacak.
+# Error shown when a template couldn’t be deleted
+deleting_template_failed: Şablon silinemedi. Lütfen tekrar deneyin.
 
 # Special entry types
 # Fallback label for collection index files when no custom label is configured
@@ -1868,6 +2066,47 @@ assets_saved_and_published: |
   .input {$count :integer}
   .match $count
     *   {{ {$count} medya dosyası kaydedildi ve yayınlandı. }}
+assets_submitted_for_review: |
+  .input {$count :integer}
+  .match $count
+    one {{ Medya dosyası incelemeye gönderildi. }}
+    *   {{ {$count} medya dosyası incelemeye gönderildi. }}
+assets_replacement_needs_direct_changes: Bu değiştirme işlemi içerikleri de değiştiriyor; bunlar henüz Medya Kütüphanesi’nden incelenemiyor. Medya dosyasını değiştirmek için `direct_asset_changes` seçeneğini ayarlayın.
+assets_replacement_spans_reviews: Dosyalar farklı pull request’lerde inceleme beklediği için birlikte değiştirilemiyor. Önce bunları yayınlayın veya vazgeçin.
+asset_awaiting_review: İnceleme Bekliyor
+asset_awaiting_review_note: Bu dosya inceleme için kaydedildi ve yayınlanana kadar sitenizde yer almayacak.
+assets_publish_failed: Dosya yayınlanamadı. Lütfen tekrar deneyin.
+assets_discard_failed: Dosyadan vazgeçilemedi. Lütfen tekrar deneyin.
+assets_publish_refused_changed: Dosyalar siz açtıktan sonra değiştirildi. Yayınlamadan önce en son sürümü incelemek için sayfayı yeniden yükleyin.
+assets_publish_refused_other: Bu dosyalar burada yayınlanamaz, çünkü CMS’in size gösteremediği başka değişiklikler de içeriyor. Bir geliştiriciden incelemesini isteyin.
+asset_request_title: |
+  .input {$count :integer}
+  .match $count
+    one {{ Değiştirilen dosya }}
+    *   {{ {$count} dosya değiştirildi }}
+asset_discard_confirm_title: Değişikliklerden Vazgeç
+asset_discard_confirm_uploads: Yüklenen dosyalar silinecek. Bu işlem geri alınamaz.
+asset_discard_confirm_other: Bekleyen değişiklikler atılacak. Dosyalar olduğu gibi kalacak.
+asset_publish_confirm_title: Değişiklikleri Yayınla
+asset_publish_confirm_upload: Yüklenen dosyalar sitenizde yayınlanacak.
+asset_publish_confirm_delete: Silinen dosyalar sitenizden kaldırılacak.
+asset_publish_confirm_metadata: Üst verilerdeki değişiklikler yayınlanacak.
+assets_pending_change: Dosyada inceleme bekleyen değişiklikler var. Önce bunları yayınlayın veya vazgeçin.
+asset_request_not_allowed: Bu işlem şu anda pull request üzerinde yapılamaz. Aşaması veya izinleriniz değişmiş olabilir.
+asset_request_move_next: “{$stage}” Aşamasına Taşı
+asset_request_working: Dosyalar güncelleniyor…
+asset_request_published: Dosyalar yayınlandı.
+asset_request_discarded: Dosyalardan vazgeçildi.
+asset_awaiting_stage_note: Yayınlamadan önce Editöryal Akış sayfasında “{$stage}” aşamasına taşıyın.
+asset_awaiting_review_delete_note: Bu dosyanın silinmesi inceleme için kaydedildi. Silme işlemi yayınlanana kadar dosya sitenizde kalacak.
+asset_awaiting_review_metadata_note: Bu dosyanın üst verilerindeki değişiklikler inceleme için kaydedildi ve yayınlanana kadar sitenizde yer almayacak.
+asset_request_file_deleted: '{$path} (silindi)'
+asset_request_file_metadata: '{$path} dosyasının üst verileri'
+asset_request_metadata_unavailable: İçerik görüntülenemiyor. Pull request’i Git servisinde inceleyin.
+# Warning in the dialog confirming that files are published, listing the ones that may be unsafe
+publish_active_files: 'Bu dosyalar sıradan medya dosyaları veya dokümanlar değil; sitenizde betik çalıştırabilir veya sitenin derlenme şeklini değiştirebilir. Yalnızca güveniyorsanız yayınlayın:'
+assets_deletion_needs_direct_changes: Bu medya dosyasını silmek içerikleri de değiştiriyor; bunlar henüz Medya Kütüphanesi’nden incelenemiyor. Dosyayı silmek için `direct_asset_changes` seçeneğini ayarlayın.
+assets_deletion_now_used: İçerikler artık silinecek dosyaları kullanıyor; bu nedenle silme işlemi yayınlanamıyor. İçerikleri güncelleyin veya silmekten vazgeçin.
 asset_urls_copied: |
   .input {$count :integer}
   .match $count
@@ -1984,6 +2223,34 @@ editor_options: Düzenleyici Seçenekleri
 # Preview controls
 show_second_pane: İkinci Bölmeyi Göster
 show_preview: Önizlemeyi Göster
+preview_file: '{$name} Dosyasını Önizle'
+# Responsive design mode of the preview pane, which shows the preview at the size of a device.
+# Label of the button that turns the mode on and off
+responsive_design_mode: Duyarlı Tasarım Modu
+# Accessible label of the bar of controls above the preview
+preview_size_controls: Önizleme Boyutu Denetimleri
+# Accessible label of the menu of viewport sizes
+preview_size: Önizleme Boyutu
+# Names of the built-in viewport sizes
+preview_size_mobile: Mobil
+preview_size_tablet: Tablet
+preview_size_desktop: Masaüstü
+# Choice shown in the size menu when the size isn’t one of those listed
+preview_size_custom: Özel
+# Accessible labels of the number inputs for the viewport size in pixels
+preview_width: Görünüm Alanı Genişliği
+preview_height: Görünüm Alanı Yüksekliği
+# Placeholder of the height input when the preview fills the pane’s height
+preview_height_auto: Otomatik
+# Button that swaps the width and height of the viewport
+rotate_preview: Döndür
+# Accessible label of the zoom menu
+preview_zoom: Yakınlaştırma
+# Zoom option that scales the preview down to fit the pane
+preview_zoom_fit: Sığdır
+# Accessible labels of the handles dragged to resize the preview
+resize_preview_width: Önizleme Genişliğini Ayarla
+resize_preview_height: Önizleme Yüksekliğini Ayarla
 
 # Editor settings
 sync_scrolling: Eşzamanlı Kaydırma
@@ -1998,6 +2265,9 @@ locale_content_error_short: (hata)
 field_groups: Alan Grupları
 # Short status indicator appended to field group names
 field_group_error_short: (hata)
+
+# Accessible name of the tabs for the files an entry is made of, shown in the editor
+entry_files: İçerik Dosyaları
 
 # Pane labels
 edit: Düzenle
@@ -2016,6 +2286,18 @@ preview_content: İçeriği Önizle
 
 # Preview iframe labels
 content_preview: İçerik Önizlemesi
+
+# Live preview in the preview pane
+live_preview:
+  connecting: Canlı önizlemeye bağlanılıyor…
+  unavailable: Canlı önizleme kullanılamadığı için yerleşik önizleme gösteriliyor.
+  unavailable_same_origin: Canlı önizleme kullanılamadığı için yerleşik önizleme gösteriliyor. CMS ile aynı kaynaktaki (origin) bir sayfanın depolama alanı yoktur; betikleri ve yazı tipleri CORS başlıklarıyla sunulmalıdır. Tarayıcı konsoluna bakın.
+  unavailable_redirected: Önizleme sayfası CMS’in kaynağına (origin) yönlendirildiği için yerleşik önizleme gösteriliyor. `site_url` seçeneğini kontrol edin.
+  out_of_date: Önizleme güncel değil.
+  invalid_entry: İçerikte geçersiz değerler olduğu için sayfa oluşturulamıyor.
+  not_found: Sitede bu içeriğe ait bir sayfa yok.
+  render_failed: Sayfa oluşturulamadı.
+  no_url: Sayfa adresi henüz belirlenemiyor. Adresin kullandığı alanları doldurun.
 
 # Locale content options
 # {$locale} is the localized language name for the content options menu, e.g., English
@@ -2080,12 +2362,43 @@ deploy_preview:
   # control is disabled meanwhile, because the live site holds the published version, or nothing at
   # all when the entry is new
   awaiting: Önizleme Kontrol Ediliyor
+  # Button label while the provider is building a preview of the changes in a change set. The
+  # button is disabled meanwhile
+  building_label: Önizleme Oluşturuluyor…
+  # Shown below the button to check again, when the provider reports no preview of the changes in a
+  # change set
+  not_found: Bu değişiklikler için henüz bir önizleme bulunamadı.
   # Short forms of the states above, used on the compact badge shown on an Editorial Workflow card,
   # where the full sentences don’t fit. A lookup in flight gets no badge, because it’s over in
   # moments
   short:
     building: Oluşturuluyor…
     failed: Derleme Başarısız
+
+# Indicator in the global toolbar that tells editors whether the change they saved is live on the
+# site. The state comes from the CI/CD provider connected to the Git backend. Keep the wording free
+# of CI jargon, as editors are often non-technical.
+site_status:
+  # Name of the popup opened from the indicator, read by screen readers
+  label: Site Durumu
+  # Button label in the toolbar while the site is being updated with the saved change
+  building: Güncelleniyor…
+  # Button label once the saved change is live, shown for a few seconds
+  updated: Site Güncellendi
+  # Button label when the site couldn’t be updated with the saved change
+  failed: Güncelleme Başarısız
+  # Explanation in the popup while the site is being updated. The changes may be someone else’s, as
+  # the indicator also appears when a build is already running at sign-in
+  building_description: Site en son değişikliklerle güncelleniyor. Bu birkaç dakika sürebilir.
+  # Explanation in the popup once the change is live
+  updated_description: En son değişiklikler artık sitede yayında.
+  # Explanation in the popup when the site couldn’t be updated. The failure may lie in the site’s own
+  # code rather than the change, so the editor is told not to assume it’s theirs, and who to ask
+  failed_description: En son değişiklikler kaydedildi, ancak site güncellenemediği için henüz yayında değil. Bu durum mutlaka değişikliklerinizden kaynaklanmıyor. Sorun devam ederse site yöneticinize başvurun.
+  # Button in the popup to ask the CI/CD provider again after a failure
+  check_again: Tekrar Kontrol Et
+  # Button in the popup to hide the indicator after a failure
+  dismiss: Kapat
 
 # Content copying from other locales
 copy_from: Şuradan kopyala…
@@ -2112,6 +2425,11 @@ revert_changes: Değişiklikleri Geri Al
 revert_all_changes: Tüm Değişiklikleri Geri Al
 restore_default: Varsayılanı Geri Yükle
 clear_all: Tümünü Temizle
+unset: Değeri Kaldır
+set_value: Değer Ata
+not_set: Ayarlanmadı
+# Button showing a menu of the optional fields that can be added to an entry, object or list item
+add_field: Alan Ekle
 confirm_reverting_changes: Bu içerikte yapılan tüm değişiklikleri geri almak istediğinizden emin misiniz?
 # {$locale} is a locale name, e.g. French
 confirm_reverting_changes_x_locale: '{$locale} içeriğinde yapılan tüm değişiklikleri geri almak istediğinizden emin misiniz?'
@@ -2267,6 +2585,10 @@ entry_sidebar:
     generated_on_save: Slug, içerik kaydedildiğinde içeriğinden oluşturulur. İçindeki tarih ve saat, kaydetme anına ait olur.
     unavailable: Bu içeriğin slug’ı yok.
 
+  # Review panel: shows the reviews and comments on an unpublished entry
+  review:
+    title: İnceleme
+
   # History panel: shows entry commit history
   history:
     title: Geçmiş
@@ -2288,6 +2610,10 @@ entry_sidebar:
     # Summary of the unsaved changes, shown as the newest revision
     unsaved: Kaydedilmemiş değişiklikler
     unsaved_description: Henüz kaydedilmemiş düzenlemeleriniz
+    # Summary of the saved draft of an entry that hasn’t been published, shown as the newest revision
+    unpublished_changes: Yayınlanmamış değişiklikler
+    # Label of a revision saved to a draft that hasn’t been published yet
+    unpublished: Yayınlanmamış
     restore: Bu Revizyonu Geri Yükle
     restore_from: “Başlangıç” Revizyonunu Geri Yükle
     show_unchanged: Değişmeyen alanları göster
@@ -2498,6 +2824,9 @@ dimensions: Boyutlar
 duration: Süre
 # Short heading for a list of entries using the selected asset
 used_in: Kullanıldığı yerler
+# An entry template using the selected asset, shown in the “Used in” list. {$collection} is the
+# collection name and {$template} is the template name
+used_in_entry_template: '{$collection} › {$template} (şablon)'
 created_date: Oluşturulma Tarihi
 location: Konum
 
@@ -2680,11 +3009,13 @@ assets_dialog:
   title:
     file: Dosya Seç
     image: Görsel Seç
+    video: Video Seç
     folder: Klasör Seç
 
   # Search input labels
   search_for_file: Dosyalarda Ara
   search_for_image: Görsellerde Ara
+  search_for_video: Videolarda Ara
 
   # Locations panel aria-label
   locations: Konumlar
@@ -2716,15 +3047,52 @@ assets_dialog:
     invalid_key: API key’iniz geçersiz veya süresi dolmuş. Lütfen kontrol edip tekrar deneyin.
     search_fetch_failed: Medya dosyaları aranırken bir hata oluştu. Lütfen daha sonra tekrar deneyin.
     image_fetch_failed: Seçilen medya dosyası indirilirken bir hata oluştu. Lütfen daha sonra tekrar deneyin.
+    video_fetch_failed: Seçilen video indirilirken bir hata oluştu. Lütfen daha sonra tekrar deneyin.
+    video_too_large: Bu videonun hiçbir sürümü {$size} dosya boyutu sınırına uymuyor.
+    video_play_failed: Video oynatılamadı. Yine de seçebilirsiniz.
+
+  # YouTube panel of a Video field. Don’t localize “YouTube”
+  youtube:
+    enter_link: 'Bir YouTube bağlantısı veya video kimliği yapıştırın:'
+    # Status of the pasted value
+    checking: Video kontrol ediliyor…
+    invalid: Bu bir YouTube video bağlantısı veya kimliği değil.
+    ready: Video seçildi.
+    unverified: Video muhtemelen bir ağ sorunu nedeniyle kontrol edilemedi. Yine de ekleyebilirsiniz.
+    unavailable: Bu video mevcut değil, gizli veya yerleştirilemiyor.
+    # YouTube search, with the user’s own YouTube Data API key
+    search_heading: YouTube’da Ara
+    search_query: Arama terimleri
+    search: Ara
+    no_api_key: Video aramak için YouTube Data API key’inizi girin.
+    get_api_key: API key alın
+    results: YouTube sonuçları
+    no_results: Video bulunamadı.
+    load_more: Daha Fazla Yükle
+    terms: YouTube Hizmet Şartları
+    privacy: Google Gizlilik Politikası
+    error_invalid_key: YouTube API key’i reddetti. Key’in doğru olduğunu ve kısıtlamalarının bu siteye izin verdiğini kontrol edin.
+    error_quota: API key’in günlük arama kotası doldu. Yarın tekrar deneyin veya bunun yerine bir bağlantı yapıştırın.
+    error_not_enabled: YouTube Data API, API key’in projesinde etkinleştirilmemiş.
+    error_network: YouTube’a ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.
+    error_failed: Arama başarısız oldu. Daha sonra tekrar deneyin.
 
   # Stock photo panels
   available_images: Kullanılabilir Görseller
+  available_videos: Kullanılabilir Videolar
   available_files: Kullanılabilir Dosyalar
+
+  # Stock videos
+  downloading_video: Video indiriliyor…
+  video: Video
+  # {$duration} is the length of a video, like 0:24
+  video_duration: Video, {$duration}
 
   # URL entry option
   enter_url: URL Girin
   enter_file_url: 'Dosya URL’ini girin:'
   enter_image_url: 'Görsel URL’ini girin:'
+  enter_video_url: 'Videonun URL’ini girin:'
   # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
   retrieve_url: Mümkünse Dosyayı Al
   retrieving_url: Alınıyor…
@@ -2732,6 +3100,7 @@ assets_dialog:
     network: Dosya, muhtemelen sunucusu izin vermediği için alınamadı. URL’i olduğu gibi ekleyebilir veya dosyayı indirip yükleyebilirsiniz.
     http: Sunucu bir hata döndürdü. URL’i kontrol edip tekrar deneyin veya URL’i olduğu gibi ekleyin.
     image_type: URL bir görsele işaret etmiyor.
+    video_type: URL bir videoya işaret etmiyor.
     file_type: URL bir dosyaya değil, bir web sayfasına işaret ediyor.
     size: Dosya boyut sınırını aşıyor.
     timeout: Sunucunun yanıt vermesi çok uzun sürdü. Lütfen daha sonra tekrar deneyin veya URL’i olduğu gibi ekleyin.
@@ -2751,6 +3120,7 @@ assets_dialog:
   # Photo credit dialog (stock photos)
   photo_credit:
     title: Fotoğraf Telifi
+    video_title: Video Telifi
     description: 'Mümkünse aşağıdaki telif bilgisini kullanın:'
     # {$field} is the label of the Markdown field the credit is added to
     insert_to_field: '{$field} Alanına Ekle'
@@ -2795,6 +3165,13 @@ editor_components:
   title: Başlık
   link: Bağlantı
   caption: Açıklama
+  # Divider marking where the excerpt of an entry ends, written as `<!--more-->`
+  more: Devamı Etiketi
+
+# DateTime field: labels of the properties saved with the `fields` option
+date_time_properties:
+  datetime: Tarih ve Saat
+  timezone: Saat Dilimi
 
 # Image field: labels of the properties saved along with the image
 image_properties:
@@ -2806,6 +3183,8 @@ image_properties:
   credit: Telif Bilgisi
   width: Genişlik
   height: Yükseklik
+  # Length of a video in whole seconds
+  duration: Süre (Saniye)
   # Focal point of an image: the part kept in view when the image is cropped
   focus: Odak Noktası
   # When the photo was taken
@@ -2939,9 +3318,10 @@ config:
 
   # Error location prefixes
   error_locator:
-    # {$collection}, {$file}, {$component}, and {$field} are the offending config item names
+    # {$collection}, {$file}, {$folder}, {$component}, and {$field} are the offending config item names
     collection: “{$collection}” koleksiyonu
     file: “{$file}” dosyası
+    folder: “{$folder}” klasörü
     component: “{$component}” bileşeni
     # Don’t localize `{$field}`
     field: '`{$field}` alanı'
@@ -3009,6 +3389,8 @@ config:
     invalid_sanitize_replacement: '`sanitize_replacement` seçeneği `{$replacement}` olarak ayarlanmış, ancak slug’da kullanılamayan bir karakter içerdiği için bu tür bir karakterin yerine geçemez.'
     # {$option} is the option name (`site_url` or `display_url`) and {$url} is the configured value
     invalid_url_option: '`{$option}` seçeneği `{$url}` olarak ayarlanmış, ancak `https://` veya `http://` ile başlayan mutlak bir URL olmalıdır.'
+    # Don’t localize `per_page` and `pagination`
+    invalid_pagination_per_page: '`pagination` seçeneğinin `per_page` seçeneği `50` gibi pozitif bir tam sayı olmalıdır.'
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: '`publish_mode` seçeneğinin `stages` seçeneği `draft` ile başlamalı ve aşamaları tekrar etmeden `draft`, `pending_review`, `pending_publish` sırasıyla listelemelidir.'
     # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
@@ -3069,8 +3451,14 @@ config:
     option_field_not_found: '`{$option}` seçeneği `{$name}` öğesine başvuruyor, ancak böyle bir alan tanımlanmamış.'
     # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
     fieldset_not_found: “{$name}” alan kümesi dahil edilmiş, ancak `fieldsets` seçeneğinde tanımlanmamış.
-    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
-    circular_fieldset: 'Bir alan kümesi, doğrudan veya başka bir küme aracılığıyla kendisini içeremez: {$path}.'
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`; Don’t localize `max_depth`
+    circular_fieldset: 'Bir alan kümesi kendisini içeriyor: {$path}. Belirli bir derinliğe kadar tekrarlamak için döngüyü kapatan dahil etmeye `max_depth` seçeneğini ekleyin.'
+    # {$name} is the fieldset name and {$path} is the names of the fieldsets including each other, e.g. `card → card`
+    fieldset_in_own_list: '“{$name}” alan kümesi aynı alan listesinde kendisini içeriyor: {$path}. Yalnızca bir List veya Object alanı içinde tekrarlanabilir.'
+    # {$name} is the fieldset name, and {$min} and {$max} are numbers; Don’t localize `max_depth`
+    invalid_fieldset_max_depth: “{$name}” dahil etmesinin `max_depth` seçeneği {$min} ile {$max} arasında bir tam sayı olmalıdır.
+    # {$name} is the fieldset name and {$max} is a formatted number; Don’t localize `max_depth`
+    fieldset_too_large: “{$name}” alan kümesi tekrarlandığında yapılandırmada {$max} alandan fazlası oluşuyor. `max_depth` seçeneğini düşürün veya alan kümesini daha az yere dahil edin.
     # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
     fieldset_invalid_type: “{$fieldset}” alan kümesi `types` seçeneğine dahil edilemez, çünkü `{$name}` alanı `fields` seçeneğine sahip bir Object alanı değil.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
@@ -3081,6 +3469,8 @@ config:
     invalid_regex: '`{$option}` seçeneği geçersiz bir `{$pattern}` düzenli ifadesi içeriyor; bu ifade yoksayılır.'
     # {$name} is the group name from the configuration; Don’t localize `reorder`, `group` and `view_groups`
     invalid_reorder_group: '`reorder` seçeneği `{$name}` adlı bir görünüm grubuna başvuruyor, ancak `view_groups` seçeneğinde böyle bir grup tanımlanmamış.'
+    # {$path} is the folder path from the configuration; Don’t localize `nested.folders`
+    duplicate_nested_folder_path: '`nested.folders` seçeneği `{$path}` klasörünü birden fazla kez listeliyor.'
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit` and `fields`
     invalid_bulk_edit_field: '`bulk_edit` seçeneğinin `fields` listesi `{$name}` adlı bir alana başvuruyor, ancak koleksiyonda böyle bir üst düzey alan tanımlanmamış.'
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit`, `fields` and `multiple`
@@ -3095,6 +3485,8 @@ config:
     invalid_view_group_field: '`view_groups` seçeneği `{$name}` adlı bir alana başvuruyor, ancak koleksiyonda böyle bir alan tanımlanmamış.'
     # {$name} is the field name from the configuration; Don’t localize `view_filters`
     invalid_view_filter_field: '`view_filters` seçeneği `{$name}` adlı bir alana başvuruyor, ancak koleksiyonda böyle bir alan tanımlanmamış.'
+    # {$name} is the field name from the configuration; Don’t localize `view_filters`, `pattern`, `Boolean`, `Relation`, `Select`, `String` and `List`
+    unsupported_view_filter_field: '`view_filters` seçeneği, filtreleme için `{$name}` değerlerini sunamıyor. `pattern` veya karşılaştırma seçeneği olmadan yalnızca Boolean, Relation, Select, String veya alt alanı olmayan List alanları desteklenir.'
     # {$count} is the 1-based view group index in the configuration array; Don’t localize `name`
     missing_view_group_name: Görünüm grubu {$count} için `name` seçeneği boş olmayan bir metin olarak tanımlanmalıdır.
     # {$name} is the invalid or duplicate view group name
@@ -3102,6 +3494,8 @@ config:
     duplicate_view_group_name: Görünüm grubu adları benzersiz olmalıdır, ancak `{$name}` birden fazla kez kullanılmış.
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: Görünüm filtresi {$count} için `name` seçeneği boş olmayan bir metin olarak tanımlanmalıdır.
+    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `label` and `pattern`
+    missing_view_filter_label: Görünüm filtresi {$count}, `pattern` seçeneğine veya bir karşılaştırma seçeneğine sahipse `label` seçeneğine de sahip olmalıdır.
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: '`{$name}` görünüm filtresi adı geçersiz. Özel karakterler içermemelidir.'
     duplicate_view_filter_name: Görünüm filtresi adları benzersiz olmalıdır, ancak `{$name}` birden fazla kez kullanılmış.
@@ -3109,11 +3503,18 @@ config:
     invalid_view_group_default: '`view_groups` seçeneğinin `default` seçeneği `{$name}` olarak ayarlanmış, ancak bu ada sahip bir görünüm grubu yok.'
     # {$name} is the default view filter name from the configuration; Don’t localize `default` and `view_filters`
     invalid_view_filter_default: '`view_filters` seçeneğinin `default` seçeneği `{$name}` olarak ayarlanmış, ancak bu ada sahip bir görünüm filtresi yok.'
+    # {$name} is the default view filter name from the configuration; Don’t localize `default`, `view_filters` and `pattern`
+    unsupported_view_filter_default: '`view_filters` seçeneğinin `default` seçeneği `{$name}` olarak ayarlanmış, ancak `pattern` veya karşılaştırma seçeneği olmayan bir görünüm filtresinin varsayılan olarak uygulanacak bir değeri yoktur.'
     # {$count} is the 1-based collection index in the configuration array; Don’t localize `name`
     missing_collection_name: Koleksiyon {$count} için `name` seçeneği boş olmayan bir metin olarak tanımlanmalıdır.
     # {$name} is the invalid or duplicate collection name
     invalid_collection_name: Koleksiyon adı `{$name}` geçersiz. Özel karakterler içeremez.
     duplicate_collection_name: Koleksiyon adları benzersiz olmalıdır, ancak `{$name}` birden fazla kez kullanılmış.
+    # {$count} is the 1-based collection group index; Don’t localize `name`
+    missing_collection_group_name: Koleksiyon grubu {$count} için `name` seçeneği boş olmayan bir metin olarak tanımlanmalıdır.
+    # {$name} is the invalid or duplicate collection group name
+    invalid_collection_group_name: '`{$name}` koleksiyon grubu adı geçersiz. Özel karakterler içermemelidir.'
+    duplicate_collection_group_name: Koleksiyon grubu adları benzersiz olmalıdır, ancak `{$name}` birden fazla kez kullanılmış.
     # {$count} is the 1-based file index inside a file collection; Don’t localize `name`
     missing_collection_file_name: Koleksiyon dosyası {$count} için `name` seçeneği boş olmayan bir metin olarak tanımlanmalıdır.
     # {$name} is the invalid or duplicate collection file name
@@ -3123,6 +3524,30 @@ config:
     collection_no_fields: Koleksiyon için `fields` veya `field_groups` seçeneği en az bir alan içerecek şekilde tanımlanmalıdır.
     # Don’t localize `fields` and `field_groups`
     collection_file_no_fields: Koleksiyon dosyası için `fields` veya `field_groups` seçeneği en az bir alan içerecek şekilde tanımlanmalıdır.
+    # {$count} is the 1-based companion file index; Don’t localize `name`
+    missing_companion_file_name: Yardımcı dosya {$count} için `name` seçeneği boş olmayan bir metin olarak tanımlanmalıdır.
+    # {$name} is the invalid or duplicate companion file name
+    invalid_companion_file_name: '`{$name}` yardımcı dosya adı geçersiz. Özel karakterler içermemelidir.'
+    duplicate_companion_file_name: Yardımcı dosya adları benzersiz olmalıdır, ancak `{$name}` birden fazla kez kullanılmış.
+    # Don’t localize `fields` and `field_groups`
+    companion_file_no_fields: Yardımcı dosya için `fields` veya `field_groups` seçeneği en az bir alan içerecek şekilde tanımlanmalıdır.
+    # Don’t localize `path`
+    companion_file_no_path: Yardımcı dosya için `path` seçeneği tanımlanmalıdır.
+    # {$path} is the option value; Don’t localize `path`
+    invalid_companion_file_path: Yardımcı dosyanın `path` `{$path}` değeri geçersiz. Koleksiyon klasörüne göreli, dosya uzantısı olmayan bir yol olmalıdır.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`. The curly brackets
+    # are escaped with backslashes for MessageFormat 2
+    invalid_companion_path_tag: '`path` seçeneği `{$path}` geçersiz. `companion_files` seçeneğiyle desteklenen tek şablon etiketi `\{\{slug\}\}` etiketidir.'
+    # {$path} is the option value; Don’t localize `path` and `companion_files`
+    companion_path_slug_required: '`path` seçeneği `{$path}` geçersiz. `companion_files` seçeneğiyle `\{\{slug\}\}` etiketini içermelidir.'
+    # {$path} is the option value
+    duplicate_companion_path: '`{$path}` yolu, içeriğin başka bir dosyasının yoluyla aynı.'
+    # Don’t localize `i18n`, `locale` and `folder`
+    companion_file_i18n_required: '`folder` yolunda `locale` yer tutucusu kullanılıyorsa yardımcı dosya için `i18n` seçeneği tanımlanmalıdır.'
+    # Don’t localize `companion_files`
+    unsupported_companion_files: '`companion_files` seçeneği yalnızca bir içerik koleksiyonunda desteklenir.'
+    # {$prop} is the option name; Don’t localize `companion_files`
+    companion_files_unsupported_option: '`companion_files` seçeneği `{$prop}` seçeneğiyle birlikte kullanılamaz.'
     # Don’t localize `fields` and `field_groups`
     field_groups_with_fields: '`fields` ve `field_groups` seçenekleri birlikte kullanılamaz. `field_groups` seçeneği yoksayılır.'
     # {$count} is the 1-based field group index; Don’t localize `name`
@@ -3156,6 +3581,8 @@ config:
     date_field_type: 'Kullanımdan kaldırılan Date alan türü Sveltia CMS’te desteklenmiyor. Bunun yerine `type: date` seçeneği ile DateTime alan türünü kullanın.'
     # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
     hidden_field_locale_without_i18n: Bir Hidden alanının `default` seçeneği `\{\{locale\}\}` yer tutucusunu kullanıyor, ancak koleksiyon için i18n etkin olmadığından içerikte bunu dolduracak bir dil yok.
+    # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
+    compute_field_locale_without_i18n: Bir Compute alanının `value` seçeneği `\{\{locale\}\}` yer tutucusunu kullanıyor, ancak koleksiyon için i18n etkin olmadığından içerikte bunu dolduracak bir dil yok.
     # {$timeZone} is the invalid IANA timezone identifier from the configuration
     invalid_timezone: 'Geçersiz saat dilimi: {$timeZone}. `America/New_York` veya `Asia/Tokyo` gibi geçerli bir IANA saat dilimi tanımlayıcısı olmalıdır.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
@@ -3170,12 +3597,34 @@ config:
     removed_yaml_quote: '`yaml_quote` koleksiyon seçeneği Sveltia CMS 5.0’da kaldırıldı. Bunun yerine genel `output.yaml` seçeneklerindeki `quote` seçeneğini kullanın. `yaml_quote: true`, `quote: double` ile eşdeğerdir.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: '`allow_multiple` seçeneği Sveltia CMS’te desteklenmiyor. Varsayılanı `false` olan `multiple` seçeneğini kullanın.'
-    # Don’t localize `field`, `fields`, and `types`
-    invalid_list_field: List alanı `field`, `fields` ve `types` seçeneklerini birlikte içeremez.
+    # Don’t localize `condition`, `all` and `any`
+    condition_list: '`condition` seçeneği bir liste olamaz. Kuralları birleştirmek için `all` veya `any` kullanın.'
+    condition_all_and_any: '`condition` seçeneği hem `all` hem de `any` içeremez.'
+    condition_mixed: '`condition` seçeneği `all` veya `any` ile birlikte bir kural içeremez.'
+    condition_nested: '`condition` seçeneğinin `all` veya `any` listesindeki kurallar iç içe olamaz.'
+    condition_empty_list: '`condition` seçeneğinin `all` veya `any` listesinde en az bir kural olmalıdır.'
+    # Don’t localize `condition` and `field`
+    condition_no_field: '`condition` seçeneğinin her kuralında `field` seçeneği bulunmalıdır.'
+    # {$field} is the field name from the configuration; Don’t localize `eq`, `in` and `empty`
+    condition_no_operator: '`{$field}` için `condition` kuralında `eq`, `in` veya `empty` gibi bir operatör bulunmalıdır.'
+    # {$name} is the field name from the configuration
+    condition_unknown_field: '`condition` seçeneği `{$name}` adlı bir alana başvuruyor, ancak böyle bir alan tanımlanmamış.'
+    condition_wildcard: '`condition` seçeneği `{$name}` örneğindeki gibi `*` kullanamaz.'
+    condition_list_path: '`condition` seçeneği `{$name}` gibi liste öğelerindeki bir alana başvuramaz. Kardeş bir alana veya listenin tamamına başvurun.'
+    # {$path} is the fields referring to each other, e.g. `columns → display → columns`
+    circular_condition: 'Döngüsel koşul: {$path}.'
+    # Don’t localize `on_demand`, `output`, `unset_optional_fields` and `true`
+    on_demand_without_unset: '`on_demand` seçeneği, genel `output` seçeneklerindeki `unset_optional_fields` seçeneğinin `true` olmasını gerektirir.'
+    # Don’t localize `on_demand`, `required` and `false`
+    on_demand_required: '`on_demand` seçeneği zorunlu bir alanda kullanılamaz. `required` seçeneğini `false` olarak ayarlayın.'
+    # Don’t localize `on_demand`
+    on_demand_unsupported: '`on_demand` seçeneği bu alan için desteklenmiyor, çünkü alan değersiz bırakılamaz.'
+    # Don’t localize `field`, `fields`, `field_groups` and `types`
+    invalid_list_field: List alanı `field`, `fields` (veya `field_groups`) ve `types` seçeneklerini birlikte içeremez.
     # {$widget} is the configured widget value of the invalid variable type; Don’t localize `widget` and `object`
     invalid_list_variable_type: List alanının değişken türü geçersiz. `widget` seçeneği `{$widget}` olarak ayarlanmış ancak `object` olmalıdır.
-    # Don’t localize `fields`, and `types`
-    invalid_object_field: Object alanı `fields` ve `types` seçeneklerini birlikte içeremez.
+    # Don’t localize `fields`, `field_groups` and `types`
+    invalid_object_field: Object alanı `fields` (veya `field_groups`) ve `types` seçeneklerini birlikte içeremez.
     # {$min} and {$max} are option names such as `min` and `max` or `minlength` and `maxlength`
     invalid_range_options: '`{$min}` seçeneği `{$max}` seçeneğinden büyük olmamalıdır.'
     # {$step} is the configured value; Don’t localize `step`
@@ -3212,6 +3661,8 @@ config:
     list_field_map_key_option_not_string: List alanının `map_key_field` seçeneği `{$name}` alanına başvuruyor, ancak her key metin olarak saklandığından alt alanın seçenekleri metin değerlerine sahip olmalıdır.
     # {$name} is the subfield name; Don’t localize `map_key_field` and `required`
     list_field_map_key_not_required: List alanının `map_key_field` seçeneği `{$name}` alanına başvuruyor, ancak her öğe bir key gerektirdiğinden alt alan isteğe bağlı olamaz. Alt alanın `required` seçeneğini kaldırın.
+    # {$name} is the subfield name; Don’t localize `map_key_field` and `condition`
+    list_field_map_key_conditional: List alanının `map_key_field` seçeneği `{$name}` alanına başvuruyor, ancak her öğe bir key gerektirdiğinden alt alan gizlenemez. Alt alanın `condition` seçeneğini kaldırın.
     # {$name} is the subfield name; Don’t localize `map_key_field`, `i18n: false` and `i18n: duplicate`
     list_field_map_key_not_localized: 'List alanının `map_key_field` seçeneği `{$name}` alanına başvuruyor, ancak öğelerin her dilde bir key’e ihtiyacı olduğundan alt alan `i18n: false` içeremez. `i18n: duplicate` kullanın veya seçeneği kaldırın.'
     # Don’t localize `i18n`, `duplicate_if_empty`, `multiple` and `true`
@@ -3240,10 +3691,20 @@ config:
     object_field_no_subfields: Object alanının `fields` veya `types` seçeneğinde en az bir öğe olmalıdır.
     # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
     image_unknown_property: '`{$option}` seçeneğinde bir görsel özelliği olmayan `{$name}` adlı bir öğe var. Hangi özelliği tuttuğunu belirtmek için öğeye `property` seçeneğini ekleyin.'
+    # {$option} is `fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    video_unknown_property: '`{$option}` seçeneğinde bir video özelliği olmayan `{$name}` adlı bir öğe var. Hangi özelliği tuttuğunu belirtmek için öğeye `property` seçeneğini ekleyin.'
     # {$option} is `fields` or `image_fields`; {$name} is the property name
     image_duplicate_property: '`{$option}` seçeneği `{$name}` özelliğini birden fazla kez içermemelidir.'
     # {$option} is `fields` or `image_fields`; Don’t localize `src`
     image_missing_src: '`{$option}` seçeneği `src` özelliğini içermelidir.'
+    # {$name} is the item’s name from the configuration; Don’t localize `fields` and `property`
+    date_time_unknown_property: '`fields` seçeneğinde bir DateTime özelliği olmayan `{$name}` adlı bir öğe var. Hangi özelliği tuttuğunu belirtmek için öğeye `property` seçeneğini ekleyin.'
+    # {$name} is the property name; Don’t localize `fields`
+    date_time_duplicate_property: '`fields` seçeneği `{$name}` özelliğini birden fazla kez içermemelidir.'
+    # Don’t localize `fields` and `datetime`
+    date_time_missing_datetime: '`fields` seçeneği `datetime` özelliğini içermelidir.'
+    # Don’t localize `auto_now` and `fields`
+    date_time_auto_now_unsupported: '`auto_now` seçeneği `fields` seçeneğiyle birlikte kullanılamaz.'
     # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
     seo_unknown_property: '`fields` seçeneğinde bir SEO özelliği olmayan `{$name}` adlı bir öğe var. Hangi özelliği tuttuğunu belirtmek için öğeye `property` seçeneğini veya sıradan bir alan yapmak için `widget` seçeneğini ekleyin.'
     # {$name} is the property name; Don’t localize `fields`
@@ -3252,11 +3713,21 @@ config:
     seo_invalid_length: '`{$name}` özelliğinin `length` seçeneği, `[50, 60]` gibi en az ve en fazla karakter sayılarını içeren bir liste olmalıdır.'
     # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
     seo_ai_unsupported_property: '`use_ai` seçeneği `{$name}` özelliği için kullanılamaz. `title` veya `description` ile kullanın.'
+    relation_field_no_collection: Bir bağıntı için `collection` veya `collections` seçeneğinden biri tanımlanmalıdır.
+    # Don’t localize `collection` and `collections`
+    relation_field_collection_and_collections: '`collection` ve `collections` seçenekleri birlikte kullanılamaz.'
+    # Don’t localize `file` and `collections`
+    relation_field_file_with_collections: '`file` seçeneği `collections` seçeneğiyle birlikte kullanılamaz. Bunun yerine `collections` öğelerinden birinde tanımlayın.'
+    # {$first} and {$second} are collection names, followed by a file name after a slash if any; Don’t localize `value_field` and `collection`
+    relation_field_value_collision: '`{$first}` ve `{$second}` koleksiyonları aynı `value_field` şablonunu paylaşıyor; bu nedenle birinin içeriği diğerinin içeriğiyle karıştırılabilir. Şablona `\{\{collection\}\}` etiketi veya farklı bir ön ek ekleyin.'
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: Referans verilen `{$collection}` koleksiyonu geçersiz veya tanımlanmamış.
     relation_field_invalid_collection_file: Referans verilen `{$file}` dosyası geçersiz veya tanımlanmamış.
     # Don’t localize `file`
     relation_field_missing_file_name: Bir dosya koleksiyonuna bağıntı kurulması için `file` seçeneği tanımlanmalıdır.
+    # Don’t localize `slug_field`, `value_field` and `slug`
+    slug_field_conflict: '`slug_field` seçeneği, `{$option}` seçeneğinin zaten kullandığı `{$key}` özelliğini kullanamaz.'
+    relation_field_slug_field: '`{$field}` özelliği, `slug_field` seçeneğini kullanan `{$collection}` koleksiyonunda kaydedilmiyor. Bunun yerine `value_field` seçeneğinde `\{\{slug\}\}` kullanın.'
     relation_field_invalid_value_field: Referans verilen değer alanı `{$field}` geçersiz veya tanımlanmamış.
     # {$collection} is the referenced collection name; Don’t localize `file`, `value_field` and `slug`.
     # The curly brackets are escaped with backslashes for MessageFormat 2
@@ -3309,10 +3780,20 @@ config:
     invalid_library_folder: Varsayılan medya kütüphanesinin `folders` seçeneği bilinmeyen bir `{$key}` klasörü içeriyor. Bu değer `field`, `entry`, `file`, `collection`, `global` veya ardından bir medya koleksiyonunun adı gelen `assets:` olmalıdır.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: '`{$prop}` seçeneği Sveltia CMS’te desteklenmiyor. Yoksayılacaktır.'
+    # {$name} is the name of a stock photo service, such as “Unsplash”. {$option} is an option path from
+    # the configuration, such as `media_libraries.stock_assets.providers[0]`
+    retired_stock_provider: '{$name} stok fotoğraf sağlayıcısı artık desteklenmiyor. Yoksayılacaktır. `{$option}` seçeneğinden kaldırın.'
     # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
     invalid_theme_option: '`{$option}` seçeneği kullanılamayan `{$value}` değerine ayarlanmış, bu nedenle bunun yerine varsayılan değer kullanılıyor.'
+    invalid_preview_size: '`{$name}` önizleme boyutu yoksayılıyor. `width` ve `height` değerleri {$min} ile {$max} arasında tam sayılar olmalıdır.'
+    # Don’t localize `editor.live_preview` and `preview_path`
+    live_preview_without_preview_path: '`editor.live_preview` seçeneği açık, ancak `preview_path` ayarlanmadığı için yerleşik önizleme gösteriliyor.'
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: '`publish_mode` seçeneğinin `stages` seçeneği yalnızca `editorial_workflow` yayın modu için geçerlidir; bu nedenle `{$type}` ile yoksayılır.'
+    # Don’t localize `external_review`, `publish_mode`, `editorial_workflow` and `draft`
+    publish_mode_external_review_ignored: '`publish_mode` seçeneğinin `external_review` seçeneği yalnızca `draft` aşamasından sonra bir inceleme aşaması olan `editorial_workflow` yayın modu için geçerlidir; bu nedenle yoksayılıyor.'
+    # Don’t localize `direct_publish`, `publish_mode` and `external_review`
+    publish_mode_direct_publish_ignored: '`external_review` etkin olduğu için `publish_mode` seçeneğinin `direct_publish` seçeneği yoksayılıyor.'
     # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
     ai_provider_api_key_exposed: '`ai_providers` seçeneğindeki “{$provider}” sağlayıcısının `apiKey` seçeneği bir key içeriyor; yapılandırmayı okuyabilen herkes bunu görebilir. Bu değer yoksayılıyor. Bunun yerine `$\{input:apiKey\}` gibi bir girdi değişkeni olarak yazın ve key’i Yapay Zekâ ayarlarından girin.'
     # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
@@ -3323,6 +3804,14 @@ config:
     inline_component_multiline_pattern: Bu satır içi bileşenin `pattern` değeri `m` veya `s` bayrağına sahip ya da satır sonlarıyla eşleşiyor, ancak satır içi bileşenler yalnızca bir paragraf içinde eşleştirilir.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: '`{$option}` seçeneğinin `{$name}` öğesi yoksayılıyor, çünkü `multiline: false` olan bir alan yalnızca satır içi içerik tutabilir.'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_unsupported: '`toolbar_menus` seçeneğinin `{$name}` öğesi, araç çubuğu menüsüne yerleştirilemediği için yoksayılıyor.'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_duplicate: '`{$name}` öğesi `toolbar_menus` seçeneğinde birden fazla kez listelendiği için yalnızca ilki kullanılıyor.'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`, `buttons` and `editor_components`
+    toolbar_menu_item_disabled: '`toolbar_menus` seçeneğinin `{$name}` öğesi, `buttons` veya `editor_components` seçeneğiyle etkinleştirilmediği için gösterilmiyor.'
+    # Don’t localize `math` and `toolbar_menus`
+    toolbar_menu_math_disabled: '`math` seçeneği açık olmadığı için `toolbar_menus` seçeneğinin `math` öğesi gösterilmiyor.'
     # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
     image_ai_unsupported_property: '`use_ai` seçeneği `{$name}` özelliği için kullanılamaz. `alt`, `description` veya `focus` ile kullanın.'
     # RichText field: `image_fields` option given along with the options it replaces
@@ -3337,6 +3826,12 @@ config:
     compute_field_self_reference: Compute alanının `value` seçeneği alanın kendisine `{$name}` olarak başvuruyor; bu nedenle değeri her hesaplandığında değişir ve hiçbir zaman sabitlenmez.
     # {$name} is a template tag like `fields.total`; Don’t localize `value`
     compute_field_reference_cycle: Compute alanının `value` seçeneği, doğrudan veya diğer alanlar aracılığıyla bu alana geri başvuran başka bir Compute alanı olan `{$name}` öğesine başvuruyor; bu nedenle değerleri hiçbir zaman sabitlenmez.
+    # {$widget} is a field type name, {$option} is an option name and {$tag} is a template tag
+    unsupported_template_tag: Bir {$widget} alanının `{$option}` seçeneği, desteklenmeyen `{$tag}` etiketini kullanıyor; bu nedenle etiket boş sonuç verir.
+    # {$suggestion} is a template tag to use instead; see above for the others
+    unsupported_template_tag_suggestion: Bir {$widget} alanının `{$option}` seçeneği, desteklenmeyen `{$tag}` etiketini kullanıyor; bu nedenle etiket boş sonuç verir. Bunun yerine `{$suggestion}` kullanın.
+    # {$option} is an option name and {$tag} is a template tag; Don’t localize `fields.*`
+    hidden_field_unsupported_field_tag: Bir Hidden alanının `{$option}` seçeneği, desteklenmeyen `{$tag}` etiketini kullanıyor; bu nedenle etiket boş sonuç verir. Başka bir alana başvurmak için Compute alanı kullanın.
     # Don’t localize `localize_format`, `true` and `de`
     localize_format_without_i18n: '`localize_format` seçeneği `true`, ancak koleksiyon için i18n etkin olmadığından değer İngilizce yazılır. Bunun yerine seçeneği `de` gibi bir dil koduna ayarlayın.'
     # {$locale} is the locale code from the configuration; Don’t localize `localize_format`
@@ -3347,16 +3842,28 @@ config:
     preview_path_date_field_not_found: '`preview_path_date_field` seçeneği `{$name}` adlı bir alana başvuruyor, ancak bu ada sahip bir DateTime alanı tanımlanmamış; bu nedenle önizleme bağlantısı gösterilmeyecek.'
     # {$name} is the template tag from the configuration; Don’t localize `preview_path`
     preview_path_field_not_found: '`preview_path` seçeneği `{$name}` alanına başvuruyor, ancak koleksiyonda böyle bir alan tanımlanmamış; bu nedenle önizleme bağlantısı gösterilmeyecek.'
+    # Don’t localize `link_path`
+    link_path_no_date_field: '`link_path` seçeneği tarih ve saat etiketleri kullanıyor, ancak koleksiyonda bunların okunacağı bir DateTime alanı yok; bu nedenle içerik bağlantı olarak önerilmeyecek.'
+    # {$name} is the field name from the configuration; Don’t localize `preview_path_date_field`
+    link_path_date_field_not_found: '`preview_path_date_field` seçeneği `{$name}` adlı bir alana başvuruyor, ancak bu ada sahip bir DateTime alanı tanımlanmamış; bu nedenle içerik bağlantı olarak önerilmeyecek.'
+    # {$name} is the template tag from the configuration; Don’t localize `link_path`
+    link_path_field_not_found: '`link_path` seçeneği `{$name}` alanına başvuruyor, ancak koleksiyonda böyle bir alan tanımlanmamış; bu nedenle içerik bağlantı olarak önerilmeyecek.'
     # {$name} is the default identifier field name; Don’t localize `identifier_field` and `slug`
     missing_identifier_field: Koleksiyonda yeni içerikleri adlandırmak için bir `{$name}` alanı yok; bu nedenle her yeni içerik rastgele bir slug alır. Bir `{$name}` alanı ekleyin veya `identifier_field` ya da `slug` seçeneğini ayarlayın.
     # Don’t localize `slug`, `i18n`, `multiple_files`, `multiple_folders` and `multiple_root_folders`
     slug_i18n_ineffective: '`slug` seçeneğinin `i18n` seçeneğinin bir etkisi yok, çünkü koleksiyon, her dilin kendi dosyasına sahip olduğu `multiple_files`, `multiple_folders` veya `multiple_root_folders` i18n yapısını kullanmıyor.'
     # Don’t localize `slug`, `template` and `auto_increment`
     slug_template_ignored: '`slug` seçeneğinin `template` seçeneği yoksayılıyor, çünkü slug’lar bunun yerine `auto_increment` seçeneğiyle numaralandırılıyor.'
+    # Don’t localize `slug_field`, `i18n` and `localize`
+    slug_field_not_localized: Yerelleştirilmiş slug’lar olmadan `slug_field` seçeneğinin bir etkisi yok. Her dil için bir dosyaya sahip bir i18n yapısıyla birlikte `i18n` slug seçeneğini etkinleştirin veya slug şablonunda `localize` işaretini kullanın.
+    slug_field_nested: İç içe içeriklere sahip bir koleksiyonda `slug_field` seçeneğinin bir etkisi yok.
+    slug_field_field: '`{$key}` adlı bir alan tanımlandığı için `slug_field` seçeneğinin bir etkisi yok.'
     # {$file} is the file path; Don’t localize `file`, `locale`, `i18n`, `false`,
     # `omit_default_locale_from_file_path` and the example paths. The curly brackets in the examples
     # are escaped with backslashes for MessageFormat 2
     locale_not_omitted_from_file_path: '`locale` yer tutucusu `{$file}` `file` yolundan kaldırılamıyor; bu nedenle `omit_default_locale_from_file_path` i18n seçeneğine rağmen varsayılan dil yolda kalıyor. Dili yoldan çıkarmak için yer tutucuyu `\{\{locale\}\}/about.md` gibi tam bir klasör adı olarak veya `about.\{\{locale\}\}.md` gibi dosya adı ile uzantı arasında kullanın. Dili korumak için dosyanın `i18n` seçeneğinde bu seçeneği `false` olarak ayarlayın.'
+    # Don’t localize `admin`
+    collection_file_admin_ignored: '`admin` seçeneği yalnızca tekil öğeler için desteklenir. Yoksayılacaktır.'
     # Don’t localize `i18n`
     i18n_not_configured: '`i18n` seçeneği etkin, ancak i18n yapılandırmanın üst düzeyinde veya koleksiyonda yapılandırılmamış; bu nedenle seçeneğin bir etkisi yok.'
     # Don’t localize `public_folder` and `media_folder`
@@ -3390,6 +3897,7 @@ config_editor:
     private_config: Yapılandırmanın bir kısmı özel bir yapılandırma dosyasında olduğu için burada düzenlenemiyor.
     no_file_access: Yapılandırma bu backend ile düzenlenemiyor.
     read_only: Repoda değişiklik yapamadığınız için yapılandırmayı düzenleyemezsiniz.
+    other_branch: Yapılandırılan branch dışında bir branch’te çalıştığınız ve site kendi yapılandırmasını sunduğu için yapılandırma burada düzenlenemiyor.
   # Finding the configuration file in the repository
   locating: Yapılandırma dosyası repoda aranıyor…
   # {$url} is the URL the configuration file is served at
@@ -3419,6 +3927,16 @@ config_editor:
   file_collection: Dosya Koleksiyonu
   singleton: Tekil Öğe
   divider: Ayırıcı
+  # Group of collections and singletons, shown under a heading in the collection list
+  collection_group: Koleksiyon Grubu
+  add_collection_group: Koleksiyon Grubu Ekle
+  # Item of the collection list standing for the settings of a collection group
+  group_settings: Grup Ayarları
+  # Choice of the Collection Group list for an item that isn’t in a group
+  no_collection_group: Yok
+  # Action to move the items of a collection group out of it and remove the group
+  ungroup_collections: Grubu Çöz
+  ungroup_collections_confirm: Bu grubun öğeleri gruptan çıkarılsın mı? Grup ve seçenekleri kaldırılır.
   # Label of a collection list item without a name
   unnamed: Adsız
   add_item: Ekle
@@ -3431,6 +3949,16 @@ config_editor:
   text: Metin
   # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
   list: Liste
+  # Choice of a value that is a number
+  number: Sayı
+  # Actions on a list of values, e.g. of a Relation field filter
+  add_value: Değer Ekle
+  delete_value: Değeri Sil
+  # Asked before a change of an option that would lose some of its settings; {$name} is the option name
+  discard_settings: Ayarlardan Vazgeç
+  discard_settings_confirm: “{$name}” seçeneğinin bazı ayarları bu seçimle korunamıyor. Bu ayarlardan vazgeçilsin mi?
+  # Shown in the Index File tab while the index file has no fields of its own
+  index_file_no_fields: İndeks dosyası koleksiyonun alanlarını kullanır. Kendi alanları olması için bir alan ekleyin.
   no_options: Burada düzenlenecek bir şey yok.
   no_schema: CMS’in bu derlemesi yapılandırma şemasını içermediği için seçenekler düzenlenemiyor.
   # Tabs of a collection or singleton
@@ -3438,6 +3966,16 @@ config_editor:
   fields: Alanlar
   files: Dosyalar
   add_file: Dosya Ekle
+  # Companion files: other files of each entry of an entry collection, edited in tabs
+  companion_files: Yardımcı Dosyalar
+  add_companion_file: Yardımcı Dosya Ekle
+  # {$name} is the companion file label or name
+  delete_companion_file_confirm: “{$name}” silinsin mi? İçerik dosyaları repoda korunur.
+  # Don’t localize `nested`, `meta.path` and `file`
+  companion_files_unsupported: Yardımcı dosyalar `nested`, `meta.path` veya `file` seçeneğiyle kullanılamaz.
+  # Below the input for the path of a new companion file. The curly brackets are escaped; Don’t localize `slug`
+  companion_path_description: Koleksiyon klasörüne göreli, dosya uzantısı olmayan yol; örneğin \{\{slug\}\}/details.
+  companion_path_error: Koleksiyon klasörüne göreli ve \{\{slug\}\} içeren bir yol girin.
   # Field tree
   add_field: Alan Ekle
   add_subfield: Alt Alan Ekle
@@ -3450,21 +3988,36 @@ config_editor:
   # Field groups, shown as tabs in the entry editor
   field_group: Alan Grubu
   add_field_group: Alan Grubu Ekle
-  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  # Action to put the fields of a collection, file or Object/List field in a field group, so more groups can be added
   group_fields: Alanları Grupla
   # Button submitting the dialog of the action above
   group: Grupla
   ungroup_fields: Alan Gruplarını Çöz
   ungroup_fields_confirm: Alanlar gruplarından çıkarılsın mı? Gruplar ve seçenekleri kaldırılır.
   # {$name} is the field group label or name
-  delete_field_group_confirm: “{$name}” ve alanları silinsin mi? Bunlara girilen değerler içerik dosyalarında korunur.
+  delete_field_group_confirm: “{$name}” ve alanları silinsin mi? Bunlara girilen değerler, kaydederken kaldırmayı seçmediğiniz sürece içerik dosyalarında korunur.
   # Kind of an item standing for the fields defined together in the `fieldsets` option
   fieldset: Alan Kümesi
   fieldset_description: Bu alan kümesinin alanları Alan Kümeleri sekmesinde tanımlanır. Alanlarda yapılan değişiklikler kümenin dahil edildiği her yere uygulanır.
   fieldset_missing: Bu alan kümesi tanımlanmamış.
   edit_fieldset: Alan Kümesini Düzenle
+  # Shown below the input for the `max_depth` option of an include of a fieldset; Don’t localize `required` and `false`
+  fieldset_max_depth_description: 'Alan kümesinin, en dıştaki dahil olmak üzere kaç kez iç içe yerleştirilebileceği. Kümeyi tekrarlayan bir List alanında `required: false` olmalıdır; aksi takdirde en içteki boş liste kaydedilemez.'
   # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
   edit_in_field_list: Bu öğeyi düzenlemek için alan listesinden seçin.
+  # The `condition` option of a field, which shows it only when other fields have certain values.
+  # {$number} is the position of the rule
+  condition_rule: Kural {$number}
+  condition_combinator: Kuralları Birleştirme Biçimi
+  condition_field: Alan
+  condition_operator: Operatör
+  condition_value: Değer
+  choose_field: Bir alan seçin
+  choose_value: Bir değer seçin
+  add_rule: Kural Ekle
+  delete_rule: Kuralı Sil
+  condition_unsupported: Bu koşul burada düzenlenemiyor. Yapılandırma dosyasında düzenleyin.
+  delete_condition: Koşulu Sil
   # Fieldsets tab
   fieldsets: Alan Kümeleri
   fieldsets_description: Alan kümesi, herhangi bir koleksiyona veya dosyaya ya da bir List, Object veya SEO alanına dahil edilebilen bir alanlar kümesidir.
@@ -3474,6 +4027,8 @@ config_editor:
   # {$name} is the fieldset name
   delete_fieldset_confirm: “{$name}” silinsin mi?
   delete_used_fieldset_confirm: “{$name}” silinsin mi? Alanları, kümenin dahil edildiği yerlere kopyalanır.
+  # {$name} is the fieldset name
+  recursive_fieldset_not_deletable: “{$name}” kendisini içerdiği için başka yerlere dahil edildiği sürece silinemez. Önce bu dahil etmeleri kaldırın.
   # Choice between a new field or variable type, and including a fieldset
   add_kind: Ne Eklenecek
   new_field: Yeni Alan
@@ -3486,16 +4041,21 @@ config_editor:
   # {$name} is the collection or singleton name
   delete_confirm: “{$name}” silinsin mi? İçerik dosyaları repoda korunur.
   delete_divider_confirm: Bu ayırıcı silinsin mi?
+  # {$name} is the collection group label or name
+  delete_collection_group_confirm: “{$name}” ve içindeki her şey silinsin mi? İçerik dosyaları repoda korunur.
   # {$name} is the field or variable type label or name
-  delete_field_confirm: “{$name}” silinsin mi? Girilen değerler içerik dosyalarında korunur.
+  delete_field_confirm: “{$name}” silinsin mi? Girilen değerler, kaydederken kaldırmayı seçmediğiniz sürece içerik dosyalarında korunur.
   # {$name} is the file label or name
   delete_file_confirm: “{$name}” silinsin mi? İçerik dosyası repoda korunur.
+  # {$name} is the name of an item in a list, e.g. a preview size
+  delete_item_confirm: “{$name}” silinsin mi?
   # Dialog to add a collection, a file of a file collection, or a singleton
   add_dialog_title:
     entry: İçerik Koleksiyonu Ekle
     file: Dosya Koleksiyonu Ekle
     singleton: Tekil Öğe Ekle
     collection_file: Dosya Ekle
+    companion_file: Yardımcı Dosya Ekle
   name: Ad
   label: Etiket
   folder: Klasör
@@ -3513,6 +4073,59 @@ config_editor:
   conflict: Yapılandırma dosyası, siz açtıktan sonra repoda değişti. En son sürümü düzenlemek için CMS’i yeniden yükleyin.
   save_failed: Yapılandırma kaydedilemedi.
   discard_confirm: Yapılandırmada yapılan değişikliklerden vazgeçilsin mi?
+  # Dialog shown on saving when fields have been renamed, removed or added, to update the content
+  # files along with the configuration
+  content_update:
+    title: İçeriği Güncelle
+    # Title and button of the dialog when only options in the configuration are updated
+    save: Kaydet
+    intro: Bazı alanlar değişti. İçerik dosyalarınızda nelerin güncelleneceğini seçin; bu güncellemeler yapılandırmayla birlikte commit edilir.
+    # Headings of the groups of changes
+    type:
+      rename: Yeniden Adlandırılan Alanlar
+      rename_type: Yeniden Adlandırılan Değişken Türleri
+      remove: Kaldırılan Alanların Değerlerini Sil
+      fill: Yeni Alanların Varsayılan Değerlerini Ekle
+    # {$name} is the collection or file name
+    index_file: '{$name} (indeks dosyası)'
+    references: Yapılandırmada Güncellenen Seçenekler
+    checking: İçerik dosyaları kontrol ediliyor…
+    none_selected: Hiçbir şey seçilmedi; bu nedenle içerik dosyaları olduğu gibi kalacak.
+    nothing: Değiştirilmesi gereken içerik dosyası yok.
+    summary: |
+      .input {$count :integer}
+      .match $count
+        one {{ {$count} içerik dosyası güncellenecek. }}
+        *   {{ {$count} içerik dosyası güncellenecek. }}
+    check_failed: İçerik dosyaları kontrol edilemedi. Lütfen tekrar deneyin.
+    config_file: Yapılandırma dosyası aynı zamanda bir içerik dosyası olduğundan içerikle birlikte güncellenmiyor.
+    skipped: |
+      .input {$count :integer}
+      .match $count
+        one {{ {$count} dosya olduğu gibi bırakılacak. }}
+        *   {{ {$count} dosya olduğu gibi bırakılacak. }}
+    # Why a file is left as it is
+    skip_reason:
+      conflict: Yeni ad altında zaten bir değer var.
+      shared: Aynı dosyayı kullanan başka bir koleksiyonda alan hâlâ var.
+      body_field: Değişiklik dosyanın gövdesini ilgilendiriyor.
+      read_only: Dosya değiştirilemiyor.
+      data_loss: Dosyayı yeniden kaydetmek bazı verilerinin kaybolmasına yol açar.
+      failed: Dosya kontrol edilemedi. Ayrıntılar için tarayıcı konsoluna bakın.
+    # Shown after a shortened list of files; {$count} is the number of files not listed
+    more: |
+      .input {$count :integer}
+      .match $count
+        one {{ …ve {$count} dosya daha }}
+        *   {{ …ve {$count} dosya daha }}
+    removal_warning: Silinen değerler CMS’te geri yüklenemez. Geri almak için reponuzda commit’i geri alın (revert).
+    note: Sitenizin şablonları, özel önizleme şablonları ve olay kancaları (event hook) hâlâ eski adları kullanıyor olabilir. Bunlar ve kaydedilmemiş taslaklar güncellenmez.
+    unpublished_note: Yayınlanmamış içerikler de güncellenmez ve bu değişiklikle çakışabilir.
+    # Buttons
+    ok_button: Kaydet ve İçeriği Güncelle
+    config_only: Yalnızca Yapılandırmayı Kaydet
+    content_changed: Bu arada içerik değişti. Nelerin güncelleneceğini kontrol edip tekrar kaydedin.
+    save_failed: Yapılandırma ve içerik kaydedilemedi.
   # Shown when the user comes back to the editor with changes not saved yet
   restored: Daha önce yaptığınız ve henüz kaydetmediğiniz değişiklikler geri yüklendi.
   # Infobars shown after saving to a Git repository
@@ -3552,6 +4165,55 @@ viewing_editorial_workflow_without_review: 'Şu anda editöryal akış panosunu 
 # page only lists the drafts
 viewing_preview_workflow: 'Şu anda Taslaklar sayfasını görüntülüyorsunuz. Taslaklar: {$draft}. Silinmeyi Bekleyen: {$deletion}.'
 
+change_set:
+  # Button on the Workflow page to start a group of changes reviewed together, and the title of the
+  # dialog asking for its name
+  new: Yeni Değişiklik Seti
+  # Label of the name field in that dialog
+  name: Değişiklik seti adı
+  create: Oluştur
+  creating: Değişiklik seti oluşturuluyor…
+  created: Değişiklik seti hazır.
+  create_failed: Değişiklik seti oluşturulamadı. Lütfen tekrar deneyin.
+  # Heading of the list of change sets on the Workflow page
+  change_sets: Değişiklik Setleri
+  open: Aç
+  # Accessible name of the Open button on a change set card
+  open_named: '{$name} Setini Aç'
+  files: |
+    .input {$count :integer}
+    .match $count
+      one {{ {$count} dosya }}
+      *   {{ {$count} dosya }}
+  working_notice: “{$name}” değişiklik setinde çalışıyorsunuz. Değişiklikleriniz birlikte incelenir ve yayınlanır.
+  review: İncele
+  leave: Ayrıl
+  preview: Önizlemeyi Aç
+  publish: Yayınla
+  publish_title: Değişiklik Setini Yayınla
+  publish_message: Bu değişiklik setindeki tüm değişiklikler birlikte yayınlanacak.
+  publish_failed: Değişiklik seti yayınlanamadı. Lütfen tekrar deneyin.
+  # Warning in the dialog confirming the publishing, when the user has edits not saved yet
+  unsaved_drafts: Bu değişiklik setindeki kaydedilmemiş taslaklarınız yayınlanmayacak.
+  # Error notification when the changes are saved but no review can be started for them
+  open_request_failed: Bu değişiklik seti için inceleme isteği açılamadı. Değişiklikleriniz kaydedildi. Tekrar denemek için sayfayı yeniden yükleyin.
+  discard_title: Değişiklik Setinden Vazgeç
+  discard_message: Bu değişiklik setindeki tüm değişiklikler kaybolacak. Bu işlem geri alınamaz.
+  discard_failed: Değişiklik setinden vazgeçilemedi. Lütfen tekrar deneyin.
+  status_failed: Durum değiştirilemedi. Lütfen tekrar deneyin.
+  # Accessible name of the menu to move a change set to another stage
+  change_status: Değişiklik Setinin Durumunu Değiştir
+  empty: Henüz değişiklik yok. Bir içerik veya medya dosyasını bu değişiklik setine eklemek için düzenleyip kaydedin.
+  other_files: Diğer Dosyalar
+  deleted: (silindi)
+  # Error notifications when publishing is refused: the set has been committed to since it was
+  # opened, or holds changes the CMS can’t show
+  publish_refused_changed: Bu değişiklik seti siz açtıktan sonra değiştirildi. Yayınlamadan önce en son sürümü incelemek için sayfayı yeniden yükleyin.
+  publish_refused_other: Bu değişiklik seti burada yayınlanamaz, çünkü CMS’in size gösteremediği değişiklikler de içeriyor. Bir geliştiriciden incelemesini isteyin.
+  # Warning on the change set screen when someone else has added changes, and the button to load them
+  changed_elsewhere: Bu değişiklik seti başka bir yerden değiştirildi. Devam etmeden önce en son sürümü incelemek için yeniden yükleyin.
+  reload: Yeniden Yükle
+
 # Workflow status names. `drafts` is the plural form used as a column heading,
 # while `draft` is the singular form used in the editor’s status button.
 status:
@@ -3568,6 +4230,137 @@ status:
   deploying: Dağıtılıyor
 
 workflow:
+  # Reviews of unpublished entries
+  review:
+    # Warning notification when an entry has been moved to the Ready stage but the pull request
+    # couldn’t be approved on the Git service
+    approval_failed: Durum değişti, ancak onay Git servisine kaydedilemedi.
+    # Error when the review has been sent but the status couldn’t be changed afterwards
+    submitted_but_not_moved: İncelemeniz gönderildi, ancak durum değiştirilemedi. İncelemeyi tekrar göndermeyin; durumu elle değiştirin.
+    # Error when the same review or comment is already being sent
+    already_submitting: Bu zaten gönderiliyor.
+    # Error when the user isn’t permitted to do something with a review
+    not_allowed: Bu inceleme üzerinde bunu yapamazsınız.
+    # Button that opens the Review dialog, in the editor toolbar and the Review panel, and the title of
+    # that dialog
+    review: İncele
+    # Button in the notice saying changes have been requested, which opens the Review panel
+    show: İncelemeyi Görüntüle
+    # Buttons in the Review dialog that submit the review, and the button on a changed field that
+    # opens a text box to comment on it
+    comment: Yorum Yap
+    request_changes: Değişiklik İste
+    approve: Onayla
+    # Outcome of a review in the Review panel
+    verdict_approved: Onaylandı
+    verdict_changes_requested: Değişiklik istendi
+    verdict_commented: Yorum yapıldı
+    # A review posted through a shared account on behalf of someone. {$name} is who reviewed, {$login}
+    # is the shared account
+    author_via: '{$name} ({$login} aracılığıyla)'
+    # Stands for someone whose account no longer exists
+    unknown_author: Bilinmeyen kullanıcı
+    # Note on a review made before the entry was last changed
+    outdated: Güncel değil
+    # Note on a review that has been dismissed on the Git service
+    dismissed: Geçersiz sayıldı
+    # Note on a review or comment by someone who can’t make changes to the repository
+    outsider: Yazma erişimi yok
+    refresh: Yenile
+    # Notes in the Review panel and dialog, for a public and a private repository, and for one that
+    # may be either. {$service} is the Git service name
+    visibility_public: Yorumlar {$service} üzerinde yayınlanır ve herkes tarafından okunabilir.
+    visibility_private: Yorumlar {$service} üzerinde yayınlanır ve repoya erişimi olan herkes tarafından okunabilir.
+    visibility_unknown: Yorumlar {$service} üzerinde yayınlanır. Repo herkese açıksa herkes okuyabilir.
+    # Added to the notes above for a user whose reviews are posted through a shared account
+    visibility_signature: İncelemeleriniz adınızı ve kullanıcı adınızı içerir.
+    load_failed: İncelemeler yüklenemedi.
+    empty: Henüz inceleme veya yorum yok.
+    # Label of the text box and button for a general comment in the Review panel
+    add_comment_label: Bir yorum ekleyin
+    add_comment: Yorum Ekle
+    reply: Yanıtla
+    # Accessible name of the text box of a reply
+    reply_label: Yanıtınız
+    resolve: Çöz
+    reopen: Yeniden Aç
+    # Heading of a collapsed resolved comment. {$label} is the field label
+    resolved_label: 'Çözüldü: {$label}'
+    # Heading of a resolved discussion started on the Git service
+    resolved_thread: Çözülen konu
+    # Where a discussion started on the Git service is. {$path} is a file path, {$line} a line number
+    thread_line: '{$path}, {$line}. satır'
+    # Link to a discussion the CMS can’t reply to. {$service} is the Git service name
+    reply_on: '{$service} Üzerinde Yanıtla'
+    # Accessible name of the button with a field label that jumps to the field. {$label} is the label
+    go_to_field: '{$label} Alanına Git'
+    comment_failed: Yorum gönderilemedi. Lütfen tekrar deneyin.
+    failed: İncelemeniz gönderilemedi. Lütfen tekrar deneyin.
+    submitted: İncelemeniz gönderildi.
+    # Section of the Review panel listing who is asked to review
+    requested_reviewers: İnceleme İstenen Kişiler
+    no_requested_reviewers: Kimseden inceleme istenmedi.
+    request_review: İnceleme İste
+    # Accessible name of the button to withdraw a review request. {$name} is the person
+    remove_reviewer: '{$name} Adlı Kişiyi Kaldır'
+    no_candidates: İnceleme istenebilecek başka kimse yok.
+    candidates_failed: Kişi listesi yüklenemedi.
+    reviewer_failed: İnceleyiciler güncellenemedi. Lütfen tekrar deneyin.
+    # Shown in the Review panel when the entry has no unpublished changes
+    nothing_to_review: İncelenecek bir şey yok.
+    # Explains why the Review button is disabled
+    unsaved: İncelemeden önce değişikliklerinizi kaydedin.
+    # Accessible name of the Comment button of a changed field, file or entry. {$label} is the field
+    # label, with the language name if there are several, or the name of the file or entry
+    comment_on_field: '{$label} İçin Yorum Yap'
+    comment_on_entry: İçeriğin Tamamı İçin Yorum Yap
+    # Label of a comment on a whole entry, which is also written to the Git service
+    whole_entry: İçeriğin tamamı
+    # Note on a comment not submitted yet
+    pending: Beklemede
+    summary_label: Özet
+    # Heading of the changes in the Review dialog
+    changes: Değişiklikler
+    new_entry: Bu içerik henüz yayınlanmadığı için içindeki her şey yeni.
+    # The same messages for one of the files of an entry made of several files
+    new_file: Bu dosya henüz yayınlanmadığı için içindeki her şey yeni.
+    deleted_file: İçerik yayınlandığında bu dosya silinecek.
+    diff_failed: Değişiklikler yüklenemedi.
+    head_changed: Bu içerik siz iletişim kutusunu açtıktan sonra değiştirildi. Göndermeden önce en son değişikliklere bakın.
+    show_latest: En Son Değişiklikleri Göster
+    # Warning on the change set page and in the Review dialog of asset files, when there are new
+    # changes
+    files_changed: Dosyalar siz açtıktan sonra değiştirildi. Göndermeden önce en son değişikliklere bakın.
+    # Kind of change of a file in the Review dialog of the files changed in the Asset Library
+    file_uploaded: Yüklendi
+    file_deleted: Silindi
+    file_metadata: Üst veriler değiştirildi
+    # Confirmation shown when the Review dialog is closed with text that hasn’t been sent
+    discard_title: İncelemeden Vazgeçilsin mi?
+    discard_message: Yazdıklarınız gönderilmedi ve kaybolacak.
+    discard: Vazgeç
+    # Notice at the top of the entry editor. {$names} lists who asked for changes
+    changes_requested_by: '{$names} değişiklik istedi.'
+    changes_requested_by_updated: '{$names} değişiklik istedi. İçerik o zamandan beri güncellendi.'
+  # Notifications in the global toolbar, shown above the title of the entry or change set, or the
+  # number of files
+  review_notifications:
+    # The signed-in user is asked to review the change
+    review_requested: İncelemeniz isteniyor
+    # Reviewers have asked the signed-in user to revise their change. {$names} lists the reviewers
+    changes_requested: '{$names} tarafından değişiklik istendi'
+  # Summary of the reviews of an unpublished entry, shown on the cards of the Editorial Workflow page
+  review_badge:
+    changes_requested: Değişiklik istendi
+    approved: Onaylandı
+    # The signed-in user has been asked to review and hasn’t done so yet
+    review_requested: İnceleme istendi
+    # Shown next to “Changes requested” or “Approved”. {$names} is the list of reviewers
+    by: '{$names} tarafından'
+    # Shown next to “Changes requested” when changes have been made since they were asked for
+    updated_since: sonradan güncellendi
+    # Stands for a reviewer whose account no longer exists
+    unknown_reviewer: bilinmeyen kullanıcı
   # Buttons on a pending deletion card, and their confirmation dialogs. The two actions are the
   # reverse of a normal card’s: one calls the removal off, the other carries it out. The card’s own
   # buttons are labelled “Cancel” and “Delete”; the dialog needs the longer form, because it already
@@ -3664,6 +4457,27 @@ workflow:
       *   {{ Bunlardan {$count} tanesi henüz yayınlanmadığı için yayınlanmamış değişiklikleriniz iptal edilecek. Yayınlanmış sürümler varsa yayında kalacak. }}
   # Confirmation dialog shown before merging the pull request. Keep the wording free of Git jargon.
   confirm_publishing_entry_after_build: Bu içeriği yayınlamak istediğinizden emin misiniz? Değişiklikleriniz siteniz yeniden oluşturulduktan sonra yayına girecek.
+  # Publish dialogs of entries, change sets and asset requests: warning shown when reviewers have
+  # requested changes, which doesn’t prevent publishing. {$names} is the list of those reviewers
+  publish_changes_requested: '{$names} değişiklik istedi.'
+  # Same as above, when changes have been made since they were requested
+  publish_changes_requested_updated: '{$names} değişiklik istedi. O zamandan beri başka değişiklikler yapıldı.'
+  # Same place, when changes have been made since every approval. {$names} is the list of those who
+  # approved
+  publish_approval_outdated: '{$names} daha eski bir sürümü onayladı. O zamandan beri başka değişiklikler yapıldı.'
+  # Publish and schedule dialogs: heading of the list of the files in the media folder that are
+  # published along with the entry, followed by the note on each file, next to its path
+  files_published_along: 'Bu dosyalar içerikle birlikte yayınlanacak:'
+  file_new: Yeni
+  file_replaced: Yayınlanmış dosyanın yerini alır
+  # Notice shown in the entry editor when the entry has unpublished changes that someone else saved
+  # as a draft, which the user’s own changes are added to. {$name} is the name of that person and
+  # {$time} when the draft was last saved
+  existing_draft: '{$name} adlı kişinin bu içerikte yayınlanmamış değişiklikleri var (son kayıt: {$time}). Kaydettiğiniz her şey bunlara eklenecek.'
+  compare_with_published: Yayınlanmış Sürümle Karşılaştır
+  # Publish dialogs: warning shown when the entry has unpublished changes that someone else saved.
+  # {$name} is the name of that person
+  publishes_others_changes: Bu işlem, {$name} adlı kişinin bu içeriğe kaydettiği değişiklikleri de yayınlayacak.
   # Workflow page: toast notifications shown while an entry is being published from a card, and
   # once publishing has completed
   publishing_entry: İçerik Yayınlanıyor…
@@ -3682,12 +4496,24 @@ workflow:
   # Error notification when an entry can’t be published because its branch has been committed to
   # since the entry was opened, so what would be published isn’t what was reviewed
   publish_refused_entry_changed: İçerik siz açtıktan sonra değiştirildi. Yayınlamadan önce en son sürümü incelemek için sayfayı yeniden yükleyin.
+  # Error notification when an entry can’t be published from the CMS, because it uses an SVG image
+  # in a field that doesn’t allow SVG images, as they can contain a script that would run on the
+  # site. Keep the wording free of Git jargon
+  publish_refused_svg_images: Bu içerik, betik içerebilen bir SVG görseli kullandığı için burada yayınlanamaz. Başka bir görsel biçimi kullanın veya bir geliştiriciden görseli kontrol edip alanda SVG görsellerine izin vermesini isteyin.
   review_on_x: '{$service} Üzerinde İncele'
   from_fork: Bir çataldan
   fork_entry_editable: Bu içerik, bir katkıcının “{$fork}” çatalından açtığı pull request’ten geliyor. Değişiklikleriniz katkıcının branch’ine kaydedilir. Pull request’i Git servisinde inceleyip birleştirin.
   fork_entry_locked: Bu içerik, bir katkıcının “{$fork}” çatalından açtığı pull request’ten geliyor. Katkıcı, bakımcıların düzenlemesine izin vermediği için içerik burada yalnızca görüntülenebilir.
   fork_not_editable: Katkıcı, bakımcıların bu pull request’i düzenlemesine izin vermiyor.
   fork_entry_gone: Katkıcının pull request’i artık açık olmadığından değişiklikler ona kaydedilemez.
+  # Error shown in the save error dialog when Save and Publish would also change entries or files of
+  # collections whose changes have to be reviewed on the Git service. `{$collections}` is one
+  # collection name or a list of them
+  publish_changes_reviewed_externally: |
+    .input {$count :integer}
+    .match $count
+      one {{ Bu değişiklik, {$service} üzerinde incelenmesi gereken “{$collections}” koleksiyonundaki içerikleri veya dosyaları da güncellediği için hemen yayınlanamaz. Bunun yerine içeriği inceleme için kaydedin. }}
+      *   {{ Bu değişiklik şu koleksiyonlardaki içerikleri veya dosyaları da güncelliyor: {$collections}. Bunların {$service} üzerinde incelenmesi gerektiğinden değişiklik hemen yayınlanamaz. Bunun yerine içeriği inceleme için kaydedin. }}
   # Error shown in the save error dialog when an entry can’t be saved for review, because a request
   # the CMS doesn’t show is already open from the branch the entry would be saved to. `{$number}` is
   # the request number, e.g. `#12` on GitHub or `!12` on GitLab. Keep the wording free of Git jargon
@@ -3783,6 +4609,8 @@ prefs:
     api_key_saved: API key kaydedildi.
     api_key_removed: API key kaldırıldı.
     api_key_invalid: Sağlanan API key geçersiz. Lütfen kontrol edip tekrar deneyin.
+    model_saved: Model kaydedildi.
+    model_deleted: Model silindi.
 
   # Preferences operation errors
   error:
@@ -3875,6 +4703,8 @@ prefs:
       # Photo credit attribution
       # {$service} is the stock photo service name
       credit: Fotoğraflar {$service} tarafından sağlanmaktadır
+      # {$service} is the stock video service name
+      video_credit: Videolar {$service} tarafından sağlanmaktadır
       no_services: Yapılandırılmış <a>stok fotoğraf servisi</a> yok.
     cloud_storage:
       api_keys:
@@ -3884,6 +4714,13 @@ prefs:
       # {$service} is the cloud storage service name
       field_label: '{$service} API Key'
       no_services: Yapılandırılmış <a>bulut depolama servisi</a> yok.
+    # YouTube search. Don’t localize “YouTube”
+    youtube:
+      api_keys:
+        title: YouTube API Key
+        description: <a>YouTube araması</a> için API key’ini yönetin.
+      # API key input label. {$service} is “YouTube”
+      field_label: '{$service} API Key'
 
   # AI panel
   ai:
@@ -3894,6 +4731,44 @@ prefs:
     # API key input label, e.g., “OpenAI GPT API Key”
     # {$service} is the AI service name
     field_label: '{$service} API Key'
+
+    # Section to add models of the user’s own, such as one served by Ollama on their computer
+    custom_models:
+      title: Kendi Modelleriniz
+      description: Bilgisayarınızda Ollama ile sunulan bir model gibi kendi modellerinizi ekleyin. Bunlar yalnızca bu tarayıcıda kaydedilir.
+      add: Model Ekle
+      edit: Modeli Düzenle
+      delete: Modeli Sil
+      # {$model} is the model name
+      confirm_delete: “{$model}” modelini silmek istediğinizden emin misiniz? Sağlayıcısının son modeliyse sağlayıcı da kaldırılır.
+      # Provider step of the dialog
+      provider: Sağlayıcı
+      provider_description: Bir sağlayıcı seçin veya Ollama ya da bir LLM ağ geçidi gibi özel bir uç nokta ekleyin.
+      new_provider: Yeni Özel Uç Nokta
+      next: İleri
+      provider_name: Sağlayıcı Adı
+      api_type: API Türü
+      api_type_default: Varsayılan
+      api_type_chat_completions: Chat Completions API
+      api_type_responses: Responses API
+      api_type_messages: Messages API
+      url: Uç Nokta URL’i
+      url_placeholder: http://localhost:11434
+      api_key: API Key (isteğe bağlı)
+      # Model step of the dialog
+      model_id: Model Kimliği
+      model_name: Görünen Ad
+      model_url: Uç Nokta URL’i (isteğe bağlı)
+      vision: Görsel kabul eder
+      thinking: Yanıtlamadan önce düşünür
+      max_output_tokens: Maksimum Çıktı Token’ı
+      error:
+        missing_name: Sağlayıcı için bir ad girin.
+        duplicate_name: Bu ada sahip bir sağlayıcı zaten var.
+        invalid_url: http:// veya https:// ile başlayan geçerli bir URL girin.
+        missing_id: Model kimliğini girin.
+        duplicate_id: Bu sağlayıcıda bu kimliğe sahip bir model zaten var.
+        missing_url: Modelin veya sağlayıcının uç nokta URL’ini girin.
 
   # Accessibility panel
   accessibility:
@@ -3948,6 +4823,25 @@ prefs:
         field_label: Yetkilendirme Başlığı (ör. Bearer <token>) (isteğe bağlı)
         saved: Yetkilendirme başlığı kaydedildi.
         removed: Yetkilendirme başlığı kaldırıldı.
+    resave:
+      title: İçeriği Yeniden Kaydet
+      description: Alan sırası gibi bir yapılandırma değişikliğinden sonra, tüm içeriklerinizi yeni biçimde yazılmaları için tek bir commit ile yeniden kaydedin. İçeriğin kendisi değişmez ve düzenleyici bileşenlerinin güncel çıktılarıyla yazılması dışında Markdown metni olduğu gibi bırakılır. Dosyalardaki yorumlar, en üstteki yorumlar ve “comment” alan seçeneğiyle ayarlananlar dışında kaldırılır.
+      button_label: Tüm İçeriği Yeniden Kaydet
+      checking: Dosyalar kontrol ediliyor…
+      nothing: Tüm dosyalar zaten güncel biçimde.
+      summary: |
+        .input {$count :integer}
+        .match $count
+          one {{ {$count} dosya güncellenecek. }}
+          *   {{ {$count} dosya güncellenecek. }}
+      failed: |
+        .input {$count :integer}
+        .match $count
+          one {{ {$count} dosya yeniden kaydedilemiyor ve olduğu gibi bırakılacak. Ayrıntılar için tarayıcı konsoluna bakın. }}
+          *   {{ {$count} dosya yeniden kaydedilemiyor ve olduğu gibi bırakılacak. Ayrıntılar için tarayıcı konsoluna bakın. }}
+      check_failed: Dosyalar kontrol edilemedi. Lütfen tekrar deneyin.
+      save_failed: İçerik yeniden kaydedilemedi. Lütfen tekrar deneyin.
+      confirm_button: Yeniden Kaydet
 
 # ==============================================================================
 # Keyboard Shortcuts
@@ -3958,6 +4852,8 @@ keyboard_shortcuts_:
   view_content_library: İçerik Kütüphanesini Görüntüle
   view_asset_library: Medya Kütüphanesini Görüntüle
   search: İçerikleri ve medyaları ara
+  next_page: Sayfalanmış listede sonraki sayfaya git
+  previous_page: Sayfalanmış listede önceki sayfaya git
   create_entry: Yeni içerik oluştur
   save_entry: İçeriği kaydet
   cancel_editing: İçerik düzenlemeyi iptal et

@@ -215,6 +215,8 @@ describe('Gitea Instance Service', () => {
 
       await expect(checkInstanceVersion()).resolves.toBeUndefined();
       expect(instance.isForgejo).toBe(false);
+      // Kept as a string, so 1.3 and 1.30 can be told apart
+      expect(instance.version).toBe('1.27.0+dev-954-g1f3981a301');
     });
 
     test('should handle edge case version numbers', async () => {
@@ -264,6 +266,7 @@ describe('Gitea Instance Service', () => {
       // parseFloat(undefined) returns NaN, and NaN < any number is false, so this should resolve
       await expect(checkInstanceVersion()).resolves.toBeUndefined();
       expect(instance.isForgejo).toBe(false);
+      expect(instance.version).toBe('');
     });
 
     test('should handle non-numeric version string', async () => {
@@ -329,6 +332,7 @@ describe('Gitea Instance Service', () => {
   describe('instance object', () => {
     test('should initialize with default values', () => {
       expect(instance).toHaveProperty('isForgejo');
+      expect(instance).toHaveProperty('version');
       expect(instance.isForgejo).toBe(false);
     });
 

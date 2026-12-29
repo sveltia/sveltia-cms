@@ -1,7 +1,7 @@
 import { isObject } from '@sveltia/utils/object';
 
 import {
-  getImageProperty,
+  getImageSrcField,
   isExpandedImageField,
 } from '$lib/services/contents/fields/image/properties';
 import { createContentConverter } from '$lib/services/contents/fields/list/converter';
@@ -20,7 +20,7 @@ import { createContentConverter } from '$lib/services/contents/fields/list/conve
  */
 const convertImageValue = (value, field) => {
   const { name: srcName } = /** @type {ImagePropertyField} */ (
-    /** @type {FieldWithSubFields} */ (field).fields.find((f) => getImageProperty(f) === 'src')
+    getImageSrcField(/** @type {FieldWithSubFields} */ (field).fields)
   );
 
   /**

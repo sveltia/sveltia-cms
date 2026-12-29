@@ -1,5 +1,5 @@
 import { getAssetKind, isMediaKind } from '$lib/services/assets/kinds';
-import { MEDIA_FIELD_TYPES } from '$lib/services/contents/fields';
+import { getMediaFieldKind, MEDIA_FIELD_TYPES } from '$lib/services/contents/fields';
 import { isAcceptedFile } from '$lib/services/integrations/media-libraries/default';
 
 /**
@@ -53,12 +53,12 @@ const isExplicitlyAccepted = ({ accept }, path) => {
 
 /**
  * Check whether the type of the given file suits the field referring to it: an image for an Image
- * field; an image, video or audio file for a Markdown or RichText field; and any of those, a
- * document or an archive for a File field. A File or Image field can allow more with its `accept`
- * option, which is the only way to allow an SVG image, as it can carry a script. Anything else
- * could be a script the site serves or a configuration file its build reads, which a pull request
- * mustn’t bring in under the cover of an entry. The types are listed rather than ruled out, as
- * there’s no telling all the files a build may read.
+ * field; a video for a Video field; an image, video or audio file for a Markdown or RichText field;
+ * and any of those, a document or an archive for a File field. A File, Image or Video field can
+ * allow more with its `accept` option, which is the only way to allow an SVG image, as it can carry
+ * a script. Anything else could be a script the site serves or a configuration file its build
+ * reads, which a pull request mustn’t bring in under the cover of an entry. The types are listed
+ * rather than ruled out, as there’s no telling all the files a build may read.
  * @param {Field} field Field config.
  * @param {string} path File path.
  * @returns {boolean} Result.
@@ -78,9 +78,10 @@ export const isSuitableAsset = (field, path) => {
   }
 
   const kind = getAssetKind(path);
+  const fieldKind = getMediaFieldKind(fieldType);
 
-  if (fieldType === 'image') {
-    return kind === 'image';
+  if (fieldKind) {
+    return kind === fieldKind;
   }
 
   return (

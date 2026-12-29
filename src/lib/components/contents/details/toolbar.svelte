@@ -24,6 +24,7 @@
   import ViewMenuItems from '$lib/components/contents/details/editor/view-menu-items.svelte';
   import EntryRemoval from '$lib/components/contents/details/entry-removal.svelte';
   import PreviewLinkButton from '$lib/components/contents/details/preview-link-button.svelte';
+  import ReviewButton from '$lib/components/contents/details/review-button.svelte';
   import SaveConflictDialog from '$lib/components/contents/details/save-conflict-dialog.svelte';
   import SaveTemplateDialog from '$lib/components/contents/details/save-template-dialog.svelte';
   import EntryStatusMenu from '$lib/components/workflow/entry-status-menu.svelte';
@@ -40,7 +41,8 @@
   import { getCollectionLabel } from '$lib/services/contents/collection';
   import { getCollectionFileLabel } from '$lib/services/contents/collection/files';
   import { collectionState } from '$lib/services/contents/collection/view';
-  import { getReferencedPendingEntrySet } from '$lib/services/contents/draft/pending-entries';
+  import { getFileDrafts } from '$lib/services/contents/draft/file-drafts';
+  import { getReferencedPendingEntrySetOfFiles } from '$lib/services/contents/draft/pending-entries';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { canResetEntry } from '$lib/services/contents/draft/update/reset';
   import { copyFromLocaleToast, listItemClipboardToast } from '$lib/services/contents/editor';
@@ -111,10 +113,11 @@
   let entryRemoval = $state();
   const resetMenu = createResetMenuState(() => {
     const draft = entryDraft.current;
+    const drafts = draft ? getFileDrafts(draft).map((file) => file.draft) : [];
 
     return {
-      restore: !!draft && canResetEntry({ draft, action: 'restore' }),
-      clear: !!draft && canResetEntry({ draft }),
+      restore: drafts.some((fileDraft) => canResetEntry({ draft: fileDraft, action: 'restore' })),
+      clear: drafts.some((fileDraft) => canResetEntry({ draft: fileDraft })),
     };
   });
 
@@ -234,7 +237,7 @@
       !canSkipReviewAlong([
         // A deselected entry isn’t saved at all
         ...(entryDraft.current?.pendingEntries.length
-          ? getReferencedPendingEntrySet(entryDraft.current)
+          ? getReferencedPendingEntrySetOfFiles(entryDraft.current)
           : []),
         ...(unpublishedEntry?.workflow.companions ?? []),
       ]),
@@ -354,6 +357,9 @@
   {/if}
   {#if unpublishedEntry && !locked}
     <EntryStatusMenu entry={unpublishedEntry} disabled={controlsDisabled} />
+  {/if}
+  {#if unpublishedEntry}
+    <ReviewButton entry={unpublishedEntry} disabled={controlsDisabled} {modified} />
   {/if}
   <!-- Announced politely as the count changes, for a save that takes a while -->
   <span class="save-progress" aria-live="polite">

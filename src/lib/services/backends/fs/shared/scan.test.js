@@ -6,6 +6,7 @@ import {
   collectScanningPaths,
   getPathPrefixRegex,
   getPathRegex,
+  listFilePaths,
   scanDir,
 } from '$lib/services/backends/fs/shared/scan';
 import { createMockAssetFolder } from '$lib/test/factories';
@@ -923,5 +924,20 @@ describe('scanDir - directory recursion scenarios', () => {
 
     // Should find the file since the regex matches
     expect(fileHandles.length).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('listFilePaths', () => {
+  test('lists every file but Git’s, packages and temporary ones', async () => {
+    const root = createMemoryDirectoryHandle('root');
+
+    await writeMemoryFile(root, 'a.md', 'A');
+    await writeMemoryFile(root, '.env.example', 'B');
+    await writeMemoryFile(root, 'src/deep/b.js', 'B');
+    await writeMemoryFile(root, '.git/config', 'C');
+    await writeMemoryFile(root, 'src/node_modules/x/index.js', 'D');
+    await writeMemoryFile(root, 'src/.sveltia-tmp-x', 'E');
+
+    expect((await listFilePaths(root)).sort()).toEqual(['.env.example', 'a.md', 'src/deep/b.js']);
   });
 });

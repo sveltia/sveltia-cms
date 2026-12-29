@@ -1,5 +1,6 @@
 import { getAssetByPath } from '$lib/services/assets';
 import { getAssetBlob } from '$lib/services/assets/info';
+import { getMediaFieldKind } from '$lib/services/contents/fields';
 import { processResource } from '$lib/services/contents/fields/file/process';
 import {
   getMediaFieldAssetOptions,
@@ -143,7 +144,7 @@ export const addFileToDraft = async ({
  */
 export const getPickedAssetKind = ({ kind, accept }) => {
   if (kind) {
-    return kind === 'image' ? 'image' : undefined;
+    return getMediaFieldKind(kind);
   }
 
   const types = (accept ?? '')
@@ -151,7 +152,13 @@ export const getPickedAssetKind = ({ kind, accept }) => {
     .map((type) => type.trim())
     .filter(Boolean);
 
-  return types.length && types.every((type) => type.startsWith('image/')) ? 'image' : undefined;
+  if (!types.length) {
+    return undefined;
+  }
+
+  return /** @type {const} */ (['image', 'video']).find((mediaKind) =>
+    types.every((type) => type.startsWith(`${mediaKind}/`)),
+  );
 };
 
 /**

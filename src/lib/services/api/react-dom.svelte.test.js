@@ -68,7 +68,7 @@ describe('createReactRenderer()', () => {
     renderer?.render('a');
     renderer?.render('b');
     expect(createRoot).toHaveBeenCalledOnce();
-    expect(createRoot).toHaveBeenCalledWith(element);
+    expect(createRoot).toHaveBeenCalledWith(element, undefined);
     expect(root.render.mock.calls).toEqual([['a'], ['b']]);
 
     stopWatching();

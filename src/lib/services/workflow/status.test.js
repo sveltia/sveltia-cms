@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { callEventHooks } from '$lib/services/api/events';
+import { isAdditionsEnabled } from '$lib/services/app/additions';
 import { backend } from '$lib/services/backends';
 import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
 import { cmsConfig } from '$lib/services/config';
@@ -13,7 +14,9 @@ import {
 } from '$lib/services/workflow';
 import { trackDeployingEntry } from '$lib/services/workflow/deploy';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
-import { updateWorkflowStatus } from '$lib/services/workflow/status';
+import { loadReviewActivity } from '$lib/services/workflow/reviews/load';
+import { resetReviews, reviewNotice } from '$lib/services/workflow/reviews/state';
+import { approveEntry, updateWorkflowStatus } from '$lib/services/workflow/status';
 import { upsertUnpublishedEntry } from '$lib/services/workflow/unpublished-store';
 import { createEntry, workflowService } from '$lib/test/workflow';
 
@@ -21,7 +24,10 @@ const { additions } = vi.hoisted(() => ({
   additions: { cancelEntrySchedule: vi.fn(), renewEntrySchedule: vi.fn() },
 }));
 
-vi.mock('$lib/services/app/additions', () => ({ getAdditions: vi.fn(() => additions) }));
+vi.mock('$lib/services/app/additions', () => ({
+  getAdditions: vi.fn(() => additions),
+  isAdditionsEnabled: vi.fn(() => false),
+}));
 vi.mock('$lib/services/api/events');
 vi.mock('$lib/services/assets/info', () => ({ getAssetBlob: vi.fn() }));
 vi.mock('$lib/services/backends', () => ({ backend: { current: undefined } }));
@@ -40,6 +46,7 @@ vi.mock('$lib/services/backends/save');
 vi.mock('$lib/services/contents/draft/save/file-changes', () => ({ resolveCacheDB: vi.fn() }));
 vi.mock('$lib/services/deployments/resolve');
 vi.mock('$lib/services/workflow/deploy');
+vi.mock('$lib/services/workflow/reviews/load', () => ({ loadReviewActivity: vi.fn() }));
 vi.mock('$lib/services/workflow/assets', async (importOriginal) => ({
   ...(await importOriginal()),
   getUsedAssetPaths: vi.fn(() => new Set()),
@@ -131,6 +138,7 @@ describe('workflow/status', () => {
     test('rolls the store back when the request fails', async () => {
       const entry = createEntry('cms/posts/hello');
 
+      Object.assign(entry.workflow.pullRequest, { headSHA: 'abc' });
       upsertUnpublishedEntry(entry);
       workflowService.updateStatus.mockRejectedValue(new Error('API error'));
 
@@ -209,6 +217,7 @@ describe('workflow/status', () => {
           );
           // The pull request is out of the draft state by the time it’s approved
           expect(workflowService.updateStatus).toHaveBeenCalledBefore(workflowService.approve);
+          expect(workflowService.approve).toHaveBeenCalledBefore(vi.mocked(loadReviewActivity));
         },
       );
 
@@ -224,6 +233,11 @@ describe('workflow/status', () => {
             expect.objectContaining({ number: 1, files: [], status }),
           );
           expect(workflowService.approve).not.toHaveBeenCalled();
+          // So the card doesn’t go on saying it’s approved
+          expect(loadReviewActivity).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({ number: 1 }),
+            { force: true },
+          );
         },
       );
 
@@ -402,9 +416,10 @@ describe('workflow/status', () => {
           cause: { reason: 'other_changes', paths: ['.github/workflows/x.yml'] },
         });
         expect(workflowService.approve).not.toHaveBeenCalled();
-        // The status change stands
+        // The entry stays where it was
+        expect(workflowService.updateStatus).not.toHaveBeenCalled();
         expect(getUnpublishedEntryByBranch('cms/posts/hello')?.workflow.status).toBe(
-          'pending_publish',
+          'pending_review',
         );
       });
 
@@ -415,6 +430,10 @@ describe('workflow/status', () => {
           updateWorkflowStatus(createColleagueEntry('pending_review'), 'pending_publish'),
         ).rejects.toMatchObject({ cause: { reason: 'entry_changed' } });
         expect(workflowService.approve).not.toHaveBeenCalled();
+        expect(workflowService.updateStatus).not.toHaveBeenCalled();
+        expect(getUnpublishedEntryByBranch('cms/posts/hello')?.workflow.status).toBe(
+          'pending_review',
+        );
       });
 
       test('doesn’t approve a version newer than the one reviewed', async () => {
@@ -521,6 +540,136 @@ describe('workflow/status', () => {
         'cms/posts/a',
         'cms/posts/b',
       ]);
+    });
+  });
+
+  describe('review text', () => {
+    /**
+     * Move an entry under review to the ready stage with the text of a review.
+     * @returns {Promise<any>} Result.
+     */
+    const approveWithText = async () => {
+      const entry = createEntry('cms/posts/hello', 'pending_review');
+
+      entry.workflow.pullRequest.headSHA = 'abc';
+      workflowService.updateStatus.mockResolvedValue(entry.workflow.pullRequest);
+      upsertUnpublishedEntry(entry);
+
+      return updateWorkflowStatus(entry, 'pending_publish', { reviewBody: 'Text' });
+    };
+
+    beforeEach(() => {
+      resetReviews();
+      vi.mocked(isAdditionsEnabled).mockReturnValue(false);
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    });
+
+    test('is submitted with the approval', async () => {
+      await approveWithText();
+
+      expect(workflowService.approve).toHaveBeenCalledWith(
+        expect.objectContaining({ headSHA: 'abc' }),
+        'Text',
+      );
+      expect(workflowService.submitReview).not.toHaveBeenCalled();
+      expect(reviewNotice.current).toBeUndefined();
+    });
+
+    test('is kept as a comment, with a warning, when the approval fails', async () => {
+      workflowService.approve.mockRejectedValueOnce(new Error('No'));
+
+      await approveWithText();
+
+      expect(reviewNotice.current).toEqual({ key: 'workflow.review.approval_failed' });
+      expect(workflowService.submitReview).toHaveBeenCalledWith(expect.anything(), {
+        verdict: 'commented',
+        body: 'Text',
+      });
+    });
+
+    test('raises no warning through the bot account', async () => {
+      vi.mocked(isAdditionsEnabled).mockReturnValue(true);
+      workflowService.approve.mockRejectedValueOnce(new Error('No'));
+
+      await approveWithText();
+
+      expect(reviewNotice.current).toBeUndefined();
+      expect(workflowService.submitReview).toHaveBeenCalled();
+    });
+
+    test('warns about a failed approval without text', async () => {
+      const entry = createEntry('cms/posts/hello', 'pending_review');
+
+      entry.workflow.pullRequest.headSHA = 'abc';
+      workflowService.updateStatus.mockResolvedValue(entry.workflow.pullRequest);
+      workflowService.approve.mockRejectedValueOnce(new Error('No'));
+
+      await updateWorkflowStatus(entry, 'pending_publish');
+
+      expect(reviewNotice.current).toBeDefined();
+      expect(workflowService.submitReview).not.toHaveBeenCalled();
+    });
+
+    test('fails when neither the approval nor the text can be submitted', async () => {
+      workflowService.approve.mockRejectedValueOnce(new Error('No'));
+      workflowService.submitReview.mockRejectedValueOnce(new Error('Down'));
+
+      await expect(approveWithText()).rejects.toThrow('Down');
+    });
+
+    test('is kept as a comment when no approval is attempted', async () => {
+      const entry = createEntry('cms/posts/hello', 'pending_review');
+
+      entry.workflow.pullRequest.fork = { owner: 'a', repo: 'b', editable: true };
+      workflowService.updateStatus.mockResolvedValue(entry.workflow.pullRequest);
+
+      await updateWorkflowStatus(entry, 'pending_publish', { reviewBody: 'Text' });
+
+      expect(workflowService.approve).not.toHaveBeenCalled();
+      expect(workflowService.submitReview).toHaveBeenCalledOnce();
+    });
+
+    test('is kept as a comment when the move doesn’t approve', async () => {
+      const entry = createEntry('cms/posts/hello', 'pending_publish');
+
+      workflowService.updateStatus.mockResolvedValue(entry.workflow.pullRequest);
+
+      await updateWorkflowStatus(entry, 'draft', { reviewBody: 'Text' });
+
+      expect(workflowService.withdrawApproval).toHaveBeenCalled();
+      expect(workflowService.submitReview).toHaveBeenCalledOnce();
+
+      workflowService.submitReview.mockClear();
+      await updateWorkflowStatus(createEntry('cms/posts/hello'), 'pending_review', {
+        reviewBody: 'Text',
+      });
+      expect(workflowService.submitReview).toHaveBeenCalledOnce();
+    });
+
+    test('isn’t submitted when the entry has no pull request yet', async () => {
+      const entry = createEntry('cms/posts/hello', 'pending_publish');
+
+      entry.workflow.pullRequest.number = undefined;
+
+      await approveEntry(entry, { reviewedHeadSHA: undefined, reviewBody: 'Text' });
+
+      expect(workflowService.submitReview).not.toHaveBeenCalled();
+    });
+
+    test('approves an entry without moving it, once verified', async () => {
+      const entry = createEntry('cms/posts/hello', 'pending_publish');
+
+      entry.workflow.pullRequest.headSHA = 'abc';
+
+      await approveEntry(entry, { reviewedHeadSHA: 'abc', reviewBody: 'Text' });
+
+      expect(workflowService.updateStatus).not.toHaveBeenCalled();
+      expect(workflowService.fetchMergeState).toHaveBeenCalled();
+      expect(workflowService.approve).toHaveBeenCalledWith(entry.workflow.pullRequest, 'Text');
+
+      await expect(approveEntry(entry, { reviewedHeadSHA: 'old' })).rejects.toThrow(
+        'publish_refused',
+      );
     });
   });
 });

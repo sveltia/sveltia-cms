@@ -21,10 +21,12 @@
    * @property {string} title Title of the section.
    * @property {Snippet} [actions] Buttons for the toolbar.
    * @property {Snippet} children Content.
+   * @property {boolean} [flush] Whether the content has no padding around it, e.g. a list that has
+   * its own.
    */
 
   /** @type {Props} */
-  let { title, actions = undefined, children } = $props();
+  let { title, actions = undefined, children, flush = false } = $props();
 
   // Sveltia CMS Additions, whose chunk is loaded along with the backend if it’s enabled
   const additions = $derived(getAdditions());
@@ -46,7 +48,7 @@
     </Toolbar>
   {/snippet}
   {#snippet mainContent()}
-    <div role="none" class="content">
+    <div role="none" class={['content', { flush }]}>
       {#if additions}
         <additions.UpdateInfobar />
       {/if}
@@ -67,5 +69,9 @@
     overflow: auto;
     padding: 16px;
     height: 100%;
+
+    &.flush {
+      padding: 0;
+    }
   }
 </style>

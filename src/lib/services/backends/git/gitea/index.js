@@ -17,6 +17,7 @@ import { fetchBranchHeadSHA, fetchDeployments } from '$lib/services/backends/git
 import {
   fetchBlob,
   fetchDirSHA,
+  fetchFilePaths,
   fetchFiles,
   fetchFilesAtCommit,
   fetchFileText,
@@ -125,6 +126,7 @@ const gitea = {
   fetchFiles,
   fetchLastCommit,
   fetchBlob,
+  fetchFilePaths,
   fetchFileText,
   fetchDirSHA,
   commitChanges,

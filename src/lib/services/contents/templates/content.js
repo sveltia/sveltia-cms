@@ -10,6 +10,7 @@ import { getDraftFieldArgs, getField, getTypedKeyPath } from '$lib/services/cont
 import { hasObject } from '$lib/services/contents/entry/key-paths';
 import { getEntryLocaleFile } from '$lib/services/contents/entry/paths';
 import { getPermalinkKey } from '$lib/services/contents/entry/permalink';
+import { getSlugKey } from '$lib/services/contents/entry/slug-key';
 import { MEDIA_FIELD_TYPES, RICH_TEXT_FIELD_TYPES } from '$lib/services/contents/fields';
 import { getFieldReferenceFolder } from '$lib/services/contents/fields/file/helpers';
 import { findHiddenField } from '$lib/services/contents/fields/hidden/helpers';
@@ -302,7 +303,11 @@ const getTemplateValueMap = (draft, locale) => {
 
   removeAliases(values, getAliasesKey({ collection, fields }));
 
-  [getPermalinkKey({ collection, fields }), getOrderFieldKey(collection)].forEach((key) => {
+  [
+    getPermalinkKey({ collection, fields }),
+    getOrderFieldKey(collection),
+    getSlugKey({ collection, isIndexFile }),
+  ].forEach((key) => {
     if (key) {
       delete values[key];
     }

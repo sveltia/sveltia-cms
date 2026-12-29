@@ -28,4 +28,5 @@ Object.assign(fieldParsers, {
   relation: parseRelationFieldConfig,
   richtext: parseRichTextFieldConfig,
   select: parseSelectFieldConfig,
+  video: parseFileFieldConfig, // alias
 });

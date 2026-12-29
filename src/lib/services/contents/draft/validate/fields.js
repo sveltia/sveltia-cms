@@ -1,7 +1,10 @@
 import { isObject } from '@sveltia/utils/object';
 
 import { pruneHiddenValidities } from '$lib/services/contents/draft/conditions';
-import { validateCustomField } from '$lib/services/contents/draft/validate/custom-fields';
+import {
+  getCustomFieldScope,
+  validateCustomField,
+} from '$lib/services/contents/draft/validate/custom-fields';
 import { isFieldValidated } from '$lib/services/contents/draft/validate/eligibility';
 import { getFieldValidationMessages } from '$lib/services/contents/draft/validate/messages';
 import {
@@ -274,7 +277,12 @@ export const validateAnyField = (args) => {
   }
 
   // Validate custom field if applicable (uses cached result)
-  validateCustomField({ locale, keyPath, validity });
+  validateCustomField({
+    locale,
+    keyPath,
+    validity,
+    scope: getCustomFieldScope(draft.collectionName),
+  });
 
   // The remaining rules all describe a value, and an empty field has none: a pattern can’t be
   // matched by something that isn’t there, nothing is long enough to clear a minimum length, an

@@ -22,6 +22,7 @@ import { getAllEntryFolders } from '$lib/services/config/folders/entries';
 import { fetchCmsConfig } from '$lib/services/config/loader';
 import { checkRootDirPaths } from '$lib/services/config/parser/root-dir';
 import { dropFailedPendingConfig, getPendingConfig } from '$lib/services/config/pending';
+import { validateSchemaIfChanged } from '$lib/services/config/schema-check';
 import { getSingleConfigFileSource, resetConfigSource } from '$lib/services/config/source';
 import { allEntryFolders } from '$lib/services/contents';
 import { collectionCacheMap } from '$lib/services/contents/collection';
@@ -31,6 +32,7 @@ import { optionCacheMap } from '$lib/services/contents/fields/relation/helpers';
 import { prefs } from '$lib/services/user/prefs.svelte';
 import { stripLeadingDotSlash } from '$lib/services/utils/file';
 import { isNetworkError } from '$lib/services/utils/networking';
+import { createTaskQueue } from '$lib/services/utils/queue';
 
 /**
  * @import { InternalCmsConfig } from '$lib/types/private';
@@ -186,6 +188,7 @@ const clearConfigCaches = () => {
 
 /**
  * Validate and parse a raw configuration, then make it the current one.
+ * See {@link applyRawConfig}, which calls this one call at a time.
  * @param {Record<string, any>} rawConfig Raw configuration.
  * @param {object} [options] Options.
  * @param {boolean} [options.partial] Whether the configuration is the public part of one whose
@@ -194,14 +197,17 @@ const clearConfigCaches = () => {
  * @throws {Error} When the configuration has errors, which are collected in `collectors.errors`.
  * The current configuration is then unset if it was this one.
  */
-export const applyRawConfig = async (rawConfig, { partial = false } = {}) => {
+const applyRawConfigNow = async (rawConfig, { partial = false } = {}) => {
   resetCollectors();
   replaceRawConfig(rawConfig);
 
   // The copy is what the app reads, with the template tags in their canonical form, e.g.
   // `{{ slug }}` as `{{slug}}`. The user’s object is kept as it is
   const config = /** @type {InternalCmsConfig} */ (
-    checkConfig(/** @type {CmsConfig} */ (rawConfig), collectors, { partial })
+    await checkConfig(/** @type {CmsConfig} */ (rawConfig), collectors, {
+      validateSchema: validateSchemaIfChanged,
+      partial,
+    })
   );
 
   if (logCollectedMessages()) {
@@ -252,6 +258,27 @@ export const applyRawConfig = async (rawConfig, { partial = false } = {}) => {
     console.info('collectors', collectors);
   }
 };
+
+/**
+ * Queue of the configurations to apply.
+ */
+const applyQueue = createTaskQueue();
+
+/**
+ * Validate and parse a raw configuration, then make it the current one. The calls run one at a
+ * time, as they share the collectors, which a second call would otherwise empty while the first is
+ * waiting for the schema to be loaded.
+ * @param {Record<string, any>} rawConfig Raw configuration.
+ * @param {object} [options] Options.
+ * @param {boolean} [options.partial] Whether the configuration is the public part of one whose
+ * rest is in a private configuration file, which is read once the user has signed in. Only the
+ * options needed until then are checked.
+ * @returns {Promise<void>} Nothing, once it’s applied.
+ * @throws {Error} When the configuration has errors, which are collected in `collectors.errors`.
+ * The current configuration is then unset if it was this one.
+ */
+export const applyRawConfig = (rawConfig, options) =>
+  applyQueue.run(() => applyRawConfigNow(rawConfig, options));
 
 /**
  * Apply the raw configuration loaded from the configuration file(s) and given with `CMS.init()`. If

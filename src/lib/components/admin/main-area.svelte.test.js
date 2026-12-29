@@ -64,6 +64,17 @@ describe('MainArea', () => {
     expect(goBack).toHaveBeenCalledWith('/menu');
   });
 
+  test('has no padding around the content when it brings its own', async () => {
+    await render(MainArea, { title: 'Users', children, flush: true });
+
+    await expect.element(page.getByText('Content')).toBeVisible();
+    expect(
+      getComputedStyle(
+        /** @type {HTMLElement} */ (page.getByText('Content').element().parentElement),
+      ).padding,
+    ).toBe('0px');
+  });
+
   test('has the release notice of Sveltia CMS Additions only with it', async () => {
     additionsUsers.update = { current: '0.1.0', latest: '0.2.0' };
 

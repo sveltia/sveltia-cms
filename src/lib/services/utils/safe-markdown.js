@@ -2,7 +2,6 @@ import { sanitize } from 'isomorphic-dompurify';
 import { Marked } from 'marked';
 
 import { getOrCreateBounded } from '$lib/services/utils/cache';
-import { isHttpProtocol } from '$lib/services/utils/url';
 
 /**
  * Elements the rendered Markdown can have: what GitHub-flavoured Markdown produces, short of raw
@@ -58,6 +57,13 @@ const MAX_CACHED_BODIES = 200;
  * @type {Map<string, string>}
  */
 const renderedBodies = new Map();
+/**
+ * Check whether a URL is a web address that names its host. One without the slashes, like
+ * `https:page`, is relative in a browser if the CMS is served with the same scheme.
+ * @param {string} url URL.
+ * @returns {boolean} Result.
+ */
+const isAbsoluteWebURL = (url) => /^\s*https?:\/\//i.test(url) && URL.canParse(url);
 
 /**
  * Render Markdown written by someone else, or by an AI model, as HTML that’s safe to show: anything
@@ -74,7 +80,17 @@ const renderBody = (markdown) => {
     /** @type {unknown} */ (sanitize(html, { ALLOWED_TAGS, ALLOWED_ATTR, RETURN_DOM: true }))
   );
 
+  // A relative URL would open the CMS itself, with parameters of the author’s choice, so only the
+  // text of such a link is kept
   body.querySelectorAll('a').forEach((link) => {
+    const href = link.getAttribute('href') ?? '';
+
+    if (!isAbsoluteWebURL(href) && URL.parse(href)?.protocol !== 'mailto:') {
+      link.replaceWith(...link.childNodes);
+
+      return;
+    }
+
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
   });
@@ -94,13 +110,12 @@ const renderBody = (markdown) => {
   // the CMS, and is dropped.
   body.querySelectorAll('img').forEach((image) => {
     const src = image.getAttribute('src') ?? '';
-    const { protocol } = URL.parse(src) ?? {};
 
-    if (protocol === 'data:') {
+    if (URL.parse(src)?.protocol === 'data:') {
       return;
     }
 
-    if (isHttpProtocol(protocol)) {
+    if (isAbsoluteWebURL(src)) {
       const link = Object.assign(image.ownerDocument.createElement('a'), {
         href: src,
         target: '_blank',

@@ -22,6 +22,7 @@ import { user } from '$lib/services/user/account.svelte';
 import { env } from '$lib/services/user/env.svelte';
 import { prefs } from '$lib/services/user/prefs.svelte';
 import { allUnpublishedEntries } from '$lib/services/workflow';
+import { reviewActivities } from '$lib/services/workflow/reviews/state';
 import {
   createMockEntry,
   createMockForkPullRequest,
@@ -1043,5 +1044,47 @@ describe('ContentDetailsOverlay', () => {
       .element(page.getByRole('group', { name: 'Preview \u2068French\u2069 Content' }))
       .toBeInTheDocument();
     expect(page.getByRole('button', { name: 'Swap Panes' }).elements()).toHaveLength(0);
+  });
+
+  test('says that changes have been requested', async () => {
+    const entry = createMockEntry({ slug: 'hello', content: { en: { title: 'Hello' } } });
+
+    allUnpublishedEntries.current = [
+      /** @type {any} */ ({
+        ...entry,
+        workflow: {
+          collectionName: 'posts',
+          status: 'pending_review',
+          pullRequest: { number: 7, branch: 'cms/posts/hello', headSHA: 'abc', files: [] },
+        },
+      }),
+    ];
+    reviewActivities.current = {
+      7: {
+        status: 'loaded',
+        activity: {
+          reviews: [
+            /** @type {any} */ ({
+              id: 'r1',
+              author: { login: 'jane', name: 'Jane' },
+              trusted: true,
+              verdict: 'changes_requested',
+              commitSHA: 'abc',
+              body: '',
+              date: new Date(),
+            }),
+          ],
+          comments: [],
+          threads: [],
+          requestedReviewers: [],
+        },
+      },
+    };
+
+    await renderOverlay(createDraft({ isNew: false, originalEntry: entry }));
+
+    await expect.element(page.getByRole('button', { name: 'View Review' })).toBeVisible();
+    reviewActivities.current = {};
+    allUnpublishedEntries.current = [];
   });
 });

@@ -122,6 +122,12 @@ describe('isExpectedType()', () => {
     expect(isExpectedType('', 'image')).toBe(false);
   });
 
+  test('takes only a video for a video', () => {
+    expect(isExpectedType('video/quicktime', 'video')).toBe(true);
+    expect(isExpectedType('image/gif', 'video')).toBe(false);
+    expect(isExpectedType('text/html', 'video')).toBe(false);
+  });
+
   test('takes anything but a web page for a file', () => {
     expect(isExpectedType('application/pdf', undefined)).toBe(true);
     expect(isExpectedType('', undefined)).toBe(true);
@@ -133,6 +139,7 @@ describe('isExpectedType()', () => {
 describe('getRetrievalErrorKey()', () => {
   test('tells a file of another kind apart by the kind asked for', () => {
     expect(getRetrievalErrorKey('type', 'image')).toBe('image_type');
+    expect(getRetrievalErrorKey('type', 'video')).toBe('video_type');
     expect(getRetrievalErrorKey('type', undefined)).toBe('file_type');
     expect(getRetrievalErrorKey('network', 'image')).toBe('network');
   });

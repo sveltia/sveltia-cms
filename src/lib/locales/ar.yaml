@@ -23,9 +23,13 @@ reorder: إعادة الترتيب
 # Dialog and form actions: confirmation and cancellation
 cancel: إلغاء
 done: تم
+close: إغلاق
 save: حفظ
 # Progress indicator shown on the save button while a save operation is in progress
 saving: جاري الحفظ…
+# Editor toolbar button label used instead of `save` with Preview Workflow, where a save makes a
+# draft rather than publishing the entry
+save_draft: حفظ المسودة
 
 # Publishing actions: used when committing changes to the repository
 publish: نشر
@@ -52,6 +56,17 @@ collapse_all: طي الكل
 insert: إدراج
 restore: استعادة
 discard: تجاهل
+
+# Rich text editor equation dialog
+insert_equation: إدراج معادلة
+edit_equation: تعديل المعادلة
+# Accessible names of the TeX input and the inline/block choice; Don’t localize TeX
+equation_tex: TeX
+equation_display: طريقة العرض
+equation_inline: ضمن السطر
+equation_block: كتلة مستقلة
+# Error message below the TeX input; Don’t localize `$`
+equation_invalid: لا يمكن كتابة هذا بين علامتي الدولار. تحقق من وجود `$` فيه، إذ يجب كتابتها بالشكل `\\$`.
 
 # ==============================================================================
 # Common UI Elements
@@ -184,6 +199,9 @@ sign_in_error:
   TOKEN_REQUEST_FAILED: فشل في طلب رمز الوصول. يرجى المحاولة مرة أخرى لاحقاً.
   TOKEN_REFRESH_FAILED: فشل في تحديث رمز الوصول. يرجى المحاولة مرة أخرى لاحقاً.
   MALFORMED_RESPONSE: استجاب الخادم ببيانات غير صالحة. يرجى المحاولة مرة أخرى لاحقاً.
+  # Errors the Git host reports when it sends the user back from its authorization page. {$reason} is the untranslated reason it gave, e.g. “The requested scope is invalid, unknown, or malformed.” or an error code like invalid_scope
+  AUTH_REQUEST_DENIED: 'أُلغي تسجيل الدخول، أو رفضه مضيف Git: {$reason}'
+  AUTH_REQUEST_FAILED: 'تعذر على مضيف Git التصريح بتسجيل الدخول: {$reason}'
 
 # Backend and repository validation errors
 # Shown when the configured backend or repository is invalid or inaccessible
@@ -248,7 +266,7 @@ sign_in_with_mobile_instruction: امسح رمز QR أدناه باستخدام 
 # Confirmation dialog shown when the CMS is opened with a sign-in link from the mobile sign-in
 # QR code. {$account} is the account name, {$service} is the Git service name, e.g. GitHub
 sign_in_with_link: تسجيل الدخول باستخدام رابط
-sign_in_with_link_confirmation: يسجّل هذا الرابط دخولك باسم {$account} على {$service} وينسخ الإعدادات من الجهاز الذي أُنشئ عليه. لا تتابع إلا إذا كنت قد أنشأت الرابط بنفسك.
+sign_in_with_link_confirmation: يسجّل هذا الرابط دخولك باسم {$account} على {$service} وينسخ الإعدادات من الجهاز الذي أُنشئ عليه. ستحل مفاتيح API والإعدادات الموجودة في الرابط محل المحفوظة على هذا الجهاز. لا تتابع إلا إذا كنت قد أنشأت الرابط بنفسك.
 
 # Sign-in with Sveltia CMS Additions, which manages its own user accounts instead of the Git
 # service’s. Don’t localize “Sveltia CMS Additions”
@@ -303,11 +321,21 @@ additions:
     password: كلمة المرور
     # {$service} is the Git host, e.g. GitHub
     provider_only_no_password: يسجّل حسابك الدخول عبر {$service} فقط، لذلك ليست له كلمة مرور لتغييرها. يمكن للمسؤول منحك واحدة بإعادة تعيين كلمة مرورك.
+  # Shown on the sign-in page to an admin while GitLab rejects the stored token
+  repair:
+    title: يلزم توفير رموز GitLab جديدة
+    description: لم يعد GitLab يقبل الرمز الذي يستخدمه هذا الموقع للاتصال به، لذلك لا يمكن تحميل المحتوى. أدخل رموزاً جديدة للمتابعة. اترك حقول OAuth فارغة للإبقاء على التطبيق الحالي.
+    try_again: محاولة تسجيل الدخول مرة أخرى
   setup:
     use_admin_secret: استخدام سر المسؤول
     title: إعداد Sveltia CMS Additions
     secret_description: أدخل سر المسؤول المحدد في إعدادات خدمة Sveltia CMS Additions الخاصة بك. يُحتفظ به في علامة التبويب هذه فقط أثناء الإعداد.
     admin_secret: سر المسؤول
+    admin_secret_weak_warning: سر المسؤول المحدد في إعدادات خدمة Sveltia CMS Additions الخاصة بك لا يبدو عشوائياً. ما زال يعمل، لكن استبدله بناتج الأمر `openssl rand -base64 32`، وافتح قفل الإعدادات المخزنة هنا باستخدام السر السابق، ثم دوّر مفتاح البيانات.
+    generate_secret: توليد سر
+    generated_secret: السر المولَّد
+    copy_secret: نسخ السر
+    generate_secret_description: انسخه، واضبطه باسم `ADMIN_SECRET` في خدمة Sveltia CMS Additions الخاصة بك، مثلاً كسر (Secret) في لوحة تحكم Cloudflare، وأعد النشر إذا تطلبت منصتك ذلك، ثم أدخله هنا. لا يُحفظ في أي مكان، لذا احتفظ بنسخة منه في مدير كلمات المرور.
     continue: متابعة
     back: العودة إلى تسجيل الدخول
     admin_title: حساب المسؤول
@@ -377,7 +405,13 @@ additions:
     previous_secret: سر المسؤول السابق
     unlock: إلغاء القفل
     rekey: البدء من جديد
-    rekey_confirmation: يؤدي البدء من جديد إلى حذف بيانات اعتماد تطبيق GitHub والأسرار المخزنة الأخرى، وتسجيل خروج الجميع. سيتم الاحتفاظ بكلمات المرور. هل تريد المتابعة؟
+    rekey_confirmation: يؤدي البدء من جديد إلى حذف بيانات اعتماد تطبيق GitHub والأسرار المخزنة الأخرى، وتسجيل خروج الجميع، وإلغاء ربط حسابات الجميع على مضيف Git. يجب على المسؤول ربط كل مستخدم من جديد. يتوقف التسجيل عبر قواعد التسجيل مؤقتاً إلى أن يعيد المسؤول تشغيله. سيتم الاحتفاظ بكلمات المرور. هل تريد المتابعة؟
+    data_key_title: مفتاح البيانات
+    data_key_description: يشفّر مفتاح البيانات الأسرار التي تخزنها الخدمة. يُبقي تغيير سر المسؤول على مفتاح البيانات نفسه، لذا إذا كان السر قد تسرّب، فغيّره، ثم دوّر مفتاح البيانات هنا.
+    rotate_data_key: تدوير مفتاح البيانات
+    rotate_data_key_confirmation: سيؤدي هذا إلى تشفير كل الأسرار المخزنة بمفتاح بيانات جديد وتسجيل خروج الجميع، بمن فيهم أنت. سيتم الاحتفاظ بالاتصالات وحسابات المزودين وكلمات المرور. هل تريد المتابعة؟
+    data_key_rotated: تم تدوير مفتاح البيانات، وتسجيل خروج الجميع. كل ما قد يكون قُرئ سابقاً يظل مكشوفاً، لذا استبدل أيضاً المفاتيح والرموز المخزنة لدى مضيف Git والخدمات الأخرى.
+    try_again: المحاولة مرة أخرى
     result:
       ok: تم الاتصال بـ GitHub. يمكنك الآن تسجيل الدخول.
       github_app_not_created: لم يتم إنشاء تطبيق GitHub. استخدم سر المسؤول للمحاولة مرة أخرى.
@@ -556,6 +590,13 @@ additions:
       # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
       # Git host, e.g. GitLab
       rule_members_hidden: لا يستطيع أحد التسجيل بهذه القاعدة، لأن Sveltia CMS Additions لا يمكنه معرفة المنتمين إليها على {$service}.
+      # Shown in the sign-up rules while they’re paused, e.g. after Start Over. {$service} is the
+      # Git host, e.g. GitHub
+      rules_paused_notice: التسجيل عبر هذه القواعد متوقف مؤقتاً. إذا كنت قد استخدمت «البدء من جديد»، فقد أُلغي ربط حساب {$service} لكل المستخدمين. اربط حسابات المستخدمين الحاليين من جديد أولاً، ثم أعد تشغيل التسجيل. وإلا فسيحصلون على حسابات جديدة، حتى لو كانت حساباتهم القديمة معطلة.
+      # Label of the switch that pauses or resumes sign-ups through the rules
+      rules_enabled: السماح للأشخاص بالتسجيل وفق هذه القواعد
+      resume_rules: إعادة تشغيل التسجيل
+      rules_resumed: تمت إعادة تشغيل التسجيل.
       save: حفظ إعدادات تسجيل الدخول
       saved: تم حفظ إعدادات تسجيل الدخول.
     domains_tab: النطاقات
@@ -604,6 +645,8 @@ additions:
       oauth_on: مُعدّ
       oauth_off: غير مُعدّ
       repository_tokens: الرموز التي تصدرها الخدمة مقصورة على المستودع.
+      # Shown for a Forgejo instance where the limit of tokens couldn’t be checked
+      repository_tokens_unverified: تعذر على Sveltia CMS Additions التأكد من أن الرموز التي يوزعها مقتصرة على هذا المستودع. استبدل الاتصال أدناه للتحقق مرة أخرى. إذا استمر ظهور هذه الرسالة، فقم بالترقية إلى Forgejo 15 أو أحدث، وإلى ذلك الحين امنح الحسابات الآلية صلاحية الوصول إلى هذا المستودع فقط.
       # {$service} is the Git host, e.g. Gitea
       all_repositories: لا يستطيع {$service} قصر الرمز على مستودع واحد، لذلك امنح الحسابين الآليين صلاحية الوصول إلى هذا المستودع فقط.
       statuses:
@@ -651,6 +694,7 @@ additions:
     wrong_admin_secret: سر المسؤول غير صحيح.
     admin_secret_missing: لم يتم تعيين سر المسؤول في إعدادات خدمة Sveltia CMS Additions.
     admin_secret_too_short: سر المسؤول المعيّن في إعدادات خدمة Sveltia CMS Additions قصير جداً. استخدم 32 حرفاً عشوائياً على الأقل.
+    admin_secret_weak: سر المسؤول المحدد في إعدادات خدمة Sveltia CMS Additions لا يبدو عشوائياً. استبدله بناتج الأمر `openssl rand -base64 32`.
     wrong_previous_secret: سر المسؤول السابق غير صحيح.
     not_an_admin: هذا المستخدم ليس مسؤولاً. اختر اسم مستخدم آخر.
     invalid_username: يتكون اسم المستخدم من 3 إلى 30 حرفاً لاتينياً صغيراً أو رقماً أو نقطة أو شرطة أو شرطة سفلية.
@@ -669,6 +713,8 @@ additions:
     invalid_credentials_input: 'تعذر حفظ بيانات الاعتماد: {$detail}'
     user_disabled: هذا الحساب معطّل. اطلب المساعدة من المسؤول.
     too_many_attempts: محاولات كثيرة جداً. يرجى المحاولة مرة أخرى لاحقاً.
+    too_many_comments: يحتوي هذا العنصر أو هذا الموقع على تعليقات كثيرة جداً، لذلك لا يمكن إضافة المزيد.
+    body_too_large: الطلب كبير جداً.
     wrong_password: كلمة المرور الحالية غير صحيحة.
     same_password: اختر كلمة مرور جديدة مختلفة عن كلمة المرور الحالية.
     invalid_github_login: هذا ليس اسم مستخدم GitHub صالحاً.
@@ -696,6 +742,7 @@ additions:
     rule_group_not_connected: لا يمكن لـ Sveltia CMS Additions معرفة المنتمين إلى مجموعة إحدى قواعد التسجيل على {$provider}.
     provider_not_set_up: لم يتم ربط Sveltia CMS Additions بـ {$provider} بعد. اطلب من المسؤول إكمال الإعداد.
     provider_sign_in_unavailable: يحتاج تسجيل الدخول باستخدام {$provider} إلى تطبيق OAuth. أضف تطبيقاً إلى الاتصال في قسم “مضيف Git” أولاً.
+    provider_access_required: ليس لحسابك على {$provider} صلاحية الكتابة في المستودع، لذلك لا يمكنك جدولة النشر.
     invalid_url: لا يوجد مثيل Gitea أو Forgejo على هذا الرابط. تأكد من أنه يبدأ بـ `https://`.
     invalid_repository: يجب أن يكون المستودع بالصيغة `owner/name`.
     invalid_bot_credentials: لا يقبل مضيف Git اسم المستخدم وكلمة المرور الخاصين بحساب آلي. لا يمكن للحساب الآلي استخدام المصادقة الثنائية.
@@ -714,6 +761,7 @@ additions:
     project_not_found: لا يستطيع أحد الرموز رؤية المشروع. تحقق من مساره ومن دور الرمز فيه.
     same_token: يحتاج كل من المحرر والمشاهد إلى رمز خاص به، لمستخدمين مختلفين.
     data_key_locked: لا يمكن استخدام Sveltia CMS Additions حتى ينتهي المسؤول من تغيير سر المسؤول الخاص به.
+    data_key_changed: تغيّر مفتاح البيانات أو الأسرار المخزنة أثناء هذا الطلب، لذلك لم يكتمل. يرجى المحاولة مرة أخرى.
     not_configured: لم يتم إعداد Sveltia CMS Additions بشكل صحيح. اطلب المساعدة من المسؤول.
     origin_not_allowed: هذا الموقع غير مسموح له باستخدام Sveltia CMS Additions. اطلب من المسؤول إضافته إلى النطاقات المسموح بها.
     provider_mismatch: Sveltia CMS Additions متصل بمضيف Git مختلف عن الذي يستخدمه هذا الموقع. اطلب من المسؤول التحقق من الإعدادات.
@@ -736,6 +784,8 @@ additions:
     invalid_email_provider: مزود البريد الإلكتروني هذا غير مدعوم.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: تمت إعادة تعيين كلمة المرور الخاصة بك. سجّل الدخول باسم المستخدم وكلمة المرور المؤقتة التي أعطاك إياها المسؤول، ثم اختر كلمة مرور جديدة.
+    # Shown to whoever can’t sign in as the Git host rejects the site’s stored token
+    git_token_rejected: لم يعد GitLab يقبل الرمز الذي يستخدمه هذا الموقع للاتصال به. يرجى الطلب من أحد المسؤولين تسجيل الدخول وإدخال رموز جديدة.
     # {$url} is the URL of the service
     incompatible: هذا الإصدار من Sveltia CMS لا يعمل مع خدمة Sveltia CMS Additions على {$url}.
     unreachable: تعذر الوصول إلى Sveltia CMS Additions. يرجى المحاولة مرة أخرى لاحقاً.
@@ -838,10 +888,18 @@ install_as_app: التثبيت كتطبيق
 contents: المحتويات
 assets: الوسائط
 editorial_workflow: سير العمل التحريري
+# Label and tooltip of the Editorial Workflow button in the page switcher when it has a badge with
+# the number of items in review. {$count} is that number
+editorial_workflow_in_review_count: سير العمل التحريري ({$count :integer} قيد المراجعة)
+# Same, but used when the workflow has no In Review stage, so the items in the Ready stage are
+# counted instead. {$count} is that number
+editorial_workflow_ready_count: سير العمل التحريري ({$count :integer} جاهز)
 # Name of the Editorial Workflow page when all the content uses Preview Workflow, which has no
 # review stages, so the page only lists the drafts
 drafts: المسودات
 cms_config: إعدادات نظام إدارة المحتوى
+# Administration section listing the singletons with the `admin` option
+site_settings: إعدادات الموقع
 # Mobile menu page title (shown only on small screens)
 menu: القائمة
 # Mobile menu page section heading listing the custom pages registered by the site
@@ -909,7 +967,11 @@ publishing_changes_failed: تعذر نشر التغييرات. يرجى المح
 
 # Notifications: button aria-labels and section headings
 show_notifications: إظهار الإشعارات
+# Same, but used when there are some. {$count} is the number of notifications
+show_notifications_count: إظهار الإشعارات ({$count :integer})
 notifications: الإشعارات
+# Shown in the notifications menu when it’s empty
+no_notifications: ليس لديك إشعارات.
 
 # Account menu: button aria-labels and section headings
 show_account_menu: إظهار قائمة الحساب
@@ -920,10 +982,26 @@ account: الحساب
 live_site: الموقع المباشر
 git_repository: مستودع Git
 settings: الإعدادات
+settings_load_failed: تعذر تحميل الإعدادات. يرجى المحاولة مرة أخرى لاحقاً.
 
 # Page for the people who look after the CMS, apart from the personal settings: user management
 # and the CMS configuration
 administration: الإدارة
+
+# Branch menu: button label and tooltip, and the states of its list
+switch_branch: تبديل الفرع
+# Branch menu: current branch fallback label and menu name
+branch_menu: الفرع
+loading_branches: جارٍ تحميل الفروع…
+no_branches: لم يتم العثور على فروع.
+# Toast notification shown when the branch requested with the `branch` URL parameter isn’t available
+# {$branch} is the branch name
+branch_not_available: الفرع “{$branch}” غير متاح، لذلك يُستخدم الفرع الافتراضي بدلاً منه.
+# Button on the sign-in error page that opens the CMS on the default branch when the branch requested with the `branch` URL parameter can’t be loaded
+back_to_default_branch: العودة إلى الفرع الافتراضي
+# Infobar shown on a small screen while the CMS works on a branch other than the configured one
+# {$branch} is the branch name
+other_branch_notice: أنت تعمل على الفرع “{$branch}”.
 
 # Help menu: button aria-labels and section headings
 show_help_menu: إظهار قائمة المساعدة
@@ -993,6 +1071,7 @@ asset_location:
   repository: موقعك
   external: مواقع خارجية
   stock_photos: صور مجانية (Stock)
+  stock_videos: فيديوهات مجانية (Stock)
   # Ways to create an image, such as a QR code
   new_image: صورة جديدة
 
@@ -1060,6 +1139,59 @@ file_not_found: لم يتم العثور على الملف.
 # {$selected} is the selected item count and {$total} is the total item count
 x_of_x_selected: تم تحديد {$selected} من أصل {$total}
 
+# Pagination of the entry list, shown below it
+# Accessible name of the pagination controls
+pagination: ترقيم الصفحات
+previous_page: الصفحة السابقة
+next_page: الصفحة التالية
+# Accessible name of the menu to pick a page
+page: الصفحة
+# {$page} is a page number, as listed in the menu
+page_x: الصفحة {$page :integer}
+# Accessible name of the menu to pick the number of items on a page
+items_per_page: عدد العناصر في الصفحة
+# {$count} is the number of items on a page, as listed in the menu
+x_per_page: '{$count :integer} في الصفحة'
+# Position of the items on the current page, e.g. “26–50 of 340”. {$first} and {$last} are the
+# positions of the first and last items, and {$total} is the total number of items
+page_range: '{$first :integer}–{$last :integer} من {$total :integer}'
+# Announced to screen readers when the page changes. {$page} is the page number and {$count} is the
+# number of pages
+page_x_of_y: الصفحة {$page :integer} من {$count :integer}
+# Banner shown above the entry list when every entry on the current page is selected, like Gmail’s.
+# {$count} is the number of entries on the page
+all_x_entries_on_page_selected: |
+  .input {$count :integer}
+  .match $count
+    0    {{ لم يتم تحديد أي عنصر في هذه الصفحة. }}
+    one  {{ تم تحديد عنصر واحد في هذه الصفحة. }}
+    two  {{ تم تحديد العنصرين في هذه الصفحة. }}
+    few  {{ تم تحديد كل العناصر الـ {$count} في هذه الصفحة. }}
+    many {{ تم تحديد كل العناصر الـ {$count} في هذه الصفحة. }}
+    *    {{ تم تحديد كل العناصر الـ {$count} في هذه الصفحة. }}
+# Button in the banner that selects the entries on the other pages too. {$count} is the total number
+# of entries
+select_all_x_entries: |
+  .input {$count :integer}
+  .match $count
+    0    {{ تحديد كل العناصر }}
+    one  {{ تحديد العنصر الوحيد }}
+    two  {{ تحديد العنصرين }}
+    few  {{ تحديد كل العناصر الـ {$count} }}
+    many {{ تحديد كل العناصر الـ {$count} }}
+    *    {{ تحديد كل العناصر الـ {$count} }}
+# Banner shown once every entry on every page is selected. {$count} is the total number of entries
+all_x_entries_selected: |
+  .input {$count :integer}
+  .match $count
+    0    {{ لم يتم تحديد أي عنصر. }}
+    one  {{ تم تحديد عنصر واحد. }}
+    two  {{ تم تحديد العنصرين. }}
+    few  {{ تم تحديد كل العناصر الـ {$count}. }}
+    many {{ تم تحديد كل العناصر الـ {$count}. }}
+    *    {{ تم تحديد كل العناصر الـ {$count}. }}
+clear_selection: مسح التحديد
+
 # View switcher: toggle between list and grid views
 switch_view: تبديل العرض
 table_view: عرض الجدول
@@ -1117,6 +1249,18 @@ descending_number: '{$label}، من الأكبر إلى الأصغر'
 # Filter menu: button labels and options
 filter: تصفية
 filtering_options: خيارات التصفية
+# Value filter in the Filter menu: its label followed by the number of picked values, e.g.
+# “Category (2)”. {$label} is the filter label and {$count} is the number of picked values
+filter_label_with_count: '{$label} ({$count :integer})'
+# Filter menu item opening a dialog to pick from a long list of values: the filter label, followed
+# by the number of picked values if any. {$label} is the filter label and {$count} is the number of
+# picked values
+filter_label_dialog: '{$label}…'
+filter_label_with_count_dialog: '{$label} ({$count :integer})…'
+# Accessible name of the search box in the dialog listing the values of a filter
+search_values: البحث في القيم
+# Filter menu item that turns every filter off
+clear_filters: مسح عوامل التصفية
 
 # Group menu: button labels and options
 group: تجميع
@@ -1241,6 +1385,20 @@ back_to_parent_folder: العودة إلى المجلد الأصلي
 
 # Search page: headings and aria-labels
 search_results: نتائج البحث
+# Accessible name of the dropdown that limits a search to a collection or an asset folder
+search_in: البحث في
+# Dropdown option to search every collection
+all_contents: كل المحتويات
+# Heading of the search results outside the collection the search has started from
+other_collections: المجموعات الأخرى
+# Heading of the search results outside the asset folder the search has started from
+other_folders: المجلدات الأخرى
+# Buttons shown when nothing matches in the collection or folder being searched
+search_all_contents: البحث في كل المحتويات
+search_all_assets: البحث في كل الوسائط
+# Added to the screen reader announcement when a search is limited
+# {$target} is the name of a collection or an asset folder
+searching_in_x: البحث في {$target}.
 # {$terms} is the current search query text
 search_results_for_x: نتائج البحث عن "{$terms}"
 
@@ -1447,6 +1605,15 @@ copy_options: خيارات النسخ
 edit_asset: تعديل الوسيط
 # {$name} is the selected asset name
 edit_x: تعديل {$name}
+# {$name} is the description of a stock video, which can be played in the Select Video dialog
+play_x: تشغيل {$name}
+stop_x: إيقاف {$name}
+
+# Shown when the Asset Library’s dialogs, e.g. to select or upload assets, can’t be loaded
+asset_tools_load_failed: تعذر تحميل أدوات الوسائط. يرجى المحاولة مرة أخرى.
+
+# Shown when the image editor or a panel to create an image can’t be loaded
+image_tools_load_failed: تعذر تحميل أدوات الصور. يرجى المحاولة مرة أخرى.
 
 # Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
 # the Select Image dialog. The dialog title is the “edit_x” string above
@@ -1569,8 +1736,10 @@ replace_x: استبدال {$name}
 # File/Image field: labels of the Replace and Remove buttons
 replace_file: استبدال الملف
 replace_image: استبدال الصورة
+replace_video: استبدال الفيديو
 remove_file: إزالة الملف
 remove_image: إزالة الصورة
+remove_video: إزالة الفيديو
 
 # File selection prompts: drop zones and file pickers
 # Browse prompt shown when drag-and-drop is unavailable on desktop and pointer devices
@@ -1977,6 +2146,47 @@ no_entries_created: لا توجد عناصر في هذه المجموعة بعد
 create_new_entry: إنشاء عنصر جديد
 # “Entry” option label in the create button menu
 entry: عنصر
+# Option in the create button menu to start an entry without a template
+blank_entry: عنصر فارغ
+
+# Entry templates: menu item in the editor’s overflow menu to save the open entry as a template
+save_as_template: حفظ كقالب…
+# Title of the dialog saving an entry as a template
+save_entry_as_template: حفظ كقالب
+# Accessible name of the text field for the name of a template
+template_name: اسم القالب
+# Description above the text field for the name of a template
+enter_template_name: أدخل اسماً للقالب.
+# Note shown when a template with the entered name exists
+template_replace_note: يوجد قالب بهذا الاسم بالفعل. سيتم استبداله.
+# Note shown when some files or related entries of the entry can’t be part of the template
+template_assets_note: لن تُضمَّن الملفات التي لم تُحفظ أو التي تخص هذا العنصر وحده، ولا الإشارات إلى العناصر التي لم تُحفظ.
+# Toast shown after an entry has been saved as a template
+template_saved: تم حفظ القالب.
+# Error shown when a template couldn’t be saved
+saving_template_failed: تعذر حفظ القالب. يرجى المحاولة مرة أخرى.
+# Option in the create button menu to rename or delete templates
+manage_templates: إدارة القوالب…
+# Title of the dialog listing templates, and the accessible name of the list
+manage_templates_title: إدارة القوالب
+# Text shown in the dialog listing templates when there are none
+no_templates: لا توجد قوالب.
+# Validation errors for the name of a template
+template_name_error:
+  empty: أدخل اسماً.
+  duplicate: هذا الاسم مستخدم بالفعل لقالب آخر.
+# Error shown when a template couldn’t be renamed
+renaming_template_failed: تعذرت إعادة تسمية القالب. يرجى المحاولة مرة أخرى.
+# Title of the dialog confirming the deletion of a template
+delete_template: حذف القالب
+# Accessible name of the button deleting a template; {$name} is the template name
+delete_template_x: حذف {$name}
+# {$name} is the template name
+confirm_deleting_template: هل أنت متأكد من أنك تريد حذف القالب “{$name}”؟
+# Added to `confirm_deleting_template` for the collection’s default template
+confirm_deleting_default_template: إنه القالب الافتراضي، لذلك ستبدأ العناصر الجديدة فارغة.
+# Error shown when a template couldn’t be deleted
+deleting_template_failed: تعذر حذف القالب. يرجى المحاولة مرة أخرى.
 
 # Special entry types
 # Fallback label for collection index files when no custom label is configured
@@ -2059,6 +2269,55 @@ assets_saved_and_published: |
     few  {{ تم حفظ {$count} وسائط ونشرها. }}
     many {{ تم حفظ {$count} وسيطاً ونشرها. }}
     *    {{ تم حفظ {$count} وسيط ونشرها. }}
+assets_submitted_for_review: |
+  .input {$count :integer}
+  .match $count
+    0    {{ لم يتم إرسال أي وسائط للمراجعة. }}
+    one  {{ تم إرسال الوسيط للمراجعة. }}
+    two  {{ تم إرسال الوسيطين للمراجعة. }}
+    few  {{ تم إرسال {$count} وسائط للمراجعة. }}
+    many {{ تم إرسال {$count} وسيطاً للمراجعة. }}
+    *    {{ تم إرسال {$count} وسيط للمراجعة. }}
+assets_replacement_needs_direct_changes: يؤدي هذا الاستبدال إلى تغيير عناصر أيضاً، ولا يمكن مراجعتها بعد من مكتبة الوسائط. اضبط `direct_asset_changes` لاستبدال الوسيط.
+assets_replacement_spans_reviews: لا يمكن استبدال الملفات معاً، لأنها بانتظار المراجعة في طلبات سحب مختلفة. انشرها أو تجاهلها أولاً.
+asset_awaiting_review: بانتظار المراجعة
+asset_awaiting_review_note: هذا الملف محفوظ للمراجعة ولن يظهر على موقعك حتى يُنشر.
+assets_publish_failed: تعذر نشر الملف. يرجى المحاولة مرة أخرى.
+assets_discard_failed: تعذر تجاهل الملف. يرجى المحاولة مرة أخرى.
+assets_publish_refused_changed: تم تغيير الملفات منذ أن فتحتها. أعد تحميل الصفحة لمراجعة أحدث نسخة قبل النشر.
+assets_publish_refused_other: لا يمكن نشر هذه الملفات هنا، لأنها تأتي مع تغييرات أخرى لا يمكن لنظام إدارة المحتوى عرضها لك. اطلب من أحد المطورين مراجعتها.
+asset_request_title: |
+  .input {$count :integer}
+  .match $count
+    0    {{ لا توجد ملفات متغيرة }}
+    one  {{ ملف متغير }}
+    two  {{ ملفان متغيران }}
+    few  {{ {$count} ملفات متغيرة }}
+    many {{ {$count} ملفاً متغيراً }}
+    *    {{ {$count} ملف متغير }}
+asset_discard_confirm_title: تجاهل التغييرات
+asset_discard_confirm_uploads: سيتم حذف الملفات المرفوعة. لا يمكن التراجع عن ذلك.
+asset_discard_confirm_other: سيتم التخلص من التغييرات المعلقة. تبقى الملفات كما هي.
+asset_publish_confirm_title: نشر التغييرات
+asset_publish_confirm_upload: سيتم نشر الملفات المرفوعة على موقعك.
+asset_publish_confirm_delete: ستتم إزالة الملفات المحذوفة من موقعك.
+asset_publish_confirm_metadata: سيتم نشر التغييرات على البيانات الوصفية.
+assets_pending_change: توجد على هذا الملف تغييرات بانتظار المراجعة. انشرها أو تجاهلها أولاً.
+asset_request_not_allowed: لا يمكن تنفيذ هذا الإجراء على طلب السحب الآن. ربما تغيّرت مرحلته أو صلاحياتك.
+asset_request_move_next: النقل إلى {$stage}
+asset_request_working: جارٍ تحديث الملفات…
+asset_request_published: تم نشر الملفات.
+asset_request_discarded: تم تجاهل الملفات.
+asset_awaiting_stage_note: انقله إلى {$stage} في صفحة سير العمل التحريري قبل النشر.
+asset_awaiting_review_delete_note: تم حفظ حذف هذا الملف للمراجعة. يبقى الملف على موقعك حتى يُنشر الحذف.
+asset_awaiting_review_metadata_note: التغييرات على البيانات الوصفية لهذا الملف محفوظة للمراجعة ولن تظهر على موقعك حتى تُنشر.
+asset_request_file_deleted: '{$path} (محذوف)'
+asset_request_file_metadata: البيانات الوصفية لـ {$path}
+asset_request_metadata_unavailable: المحتويات غير متاحة. راجع طلب السحب على خدمة Git.
+# Warning in the dialog confirming that files are published, listing the ones that may be unsafe
+publish_active_files: 'هذه الملفات ليست وسائط أو مستندات عادية، وقد تشغّل نصوصاً برمجية على موقعك أو تغيّر طريقة بنائه. لا تنشرها إلا إذا كنت تثق بها:'
+assets_deletion_needs_direct_changes: يؤدي حذف هذا الوسيط إلى تغيير عناصر أيضاً، ولا يمكن مراجعتها بعد من مكتبة الوسائط. اضبط `direct_asset_changes` لحذف الوسيط.
+assets_deletion_now_used: أصبحت بعض العناصر تستخدم الملفات المطلوب حذفها، لذلك لا يمكن نشر الحذف. حدّث العناصر، أو تجاهل الحذف.
 asset_urls_copied: |
   .input {$count :integer}
   .match $count
@@ -2218,6 +2477,34 @@ editor_options: خيارات المحرر
 # Preview controls
 show_second_pane: إظهار اللوحة الثانية
 show_preview: إظهار المعاينة
+preview_file: معاينة {$name}
+# Responsive design mode of the preview pane, which shows the preview at the size of a device.
+# Label of the button that turns the mode on and off
+responsive_design_mode: وضع التصميم المتجاوب
+# Accessible label of the bar of controls above the preview
+preview_size_controls: عناصر التحكم في حجم المعاينة
+# Accessible label of the menu of viewport sizes
+preview_size: حجم المعاينة
+# Names of the built-in viewport sizes
+preview_size_mobile: الجوال
+preview_size_tablet: الجهاز اللوحي
+preview_size_desktop: سطح المكتب
+# Choice shown in the size menu when the size isn’t one of those listed
+preview_size_custom: مخصص
+# Accessible labels of the number inputs for the viewport size in pixels
+preview_width: عرض إطار العرض
+preview_height: ارتفاع إطار العرض
+# Placeholder of the height input when the preview fills the pane’s height
+preview_height_auto: تلقائي
+# Button that swaps the width and height of the viewport
+rotate_preview: تدوير
+# Accessible label of the zoom menu
+preview_zoom: التكبير والتصغير
+# Zoom option that scales the preview down to fit the pane
+preview_zoom_fit: ملاءمة
+# Accessible labels of the handles dragged to resize the preview
+resize_preview_width: تغيير عرض المعاينة
+resize_preview_height: تغيير ارتفاع المعاينة
 
 # Editor settings
 sync_scrolling: مزامنة التمرير
@@ -2232,6 +2519,9 @@ locale_content_error_short: (خطأ)
 field_groups: مجموعات الحقول
 # Short status indicator appended to field group names
 field_group_error_short: (خطأ)
+
+# Accessible name of the tabs for the files an entry is made of, shown in the editor
+entry_files: ملفات العنصر
 
 # Pane labels
 edit: تحرير
@@ -2250,6 +2540,18 @@ preview_content: معاينة المحتوى
 
 # Preview iframe labels
 content_preview: معاينة المحتوى
+
+# Live preview in the preview pane
+live_preview:
+  connecting: جارٍ الاتصال بالمعاينة المباشرة…
+  unavailable: المعاينة المباشرة غير متاحة، لذلك تُعرض المعاينة المدمجة.
+  unavailable_same_origin: المعاينة المباشرة غير متاحة، لذلك تُعرض المعاينة المدمجة. الصفحة التي لها أصل (Origin) نظام إدارة المحتوى نفسه لا تملك تخزيناً، ويجب تقديم نصوصها البرمجية وخطوطها مع ترويسات CORS. راجع Console المتصفح.
+  unavailable_redirected: أُعيد توجيه صفحة المعاينة إلى أصل (Origin) نظام إدارة المحتوى، لذلك تُعرض المعاينة المدمجة. تحقق من الخيار `site_url`.
+  out_of_date: المعاينة قديمة.
+  invalid_entry: يحتوي العنصر على قيم غير صالحة، لذلك لا يمكن عرض الصفحة.
+  not_found: لا توجد في الموقع صفحة لهذا العنصر.
+  render_failed: تعذر عرض الصفحة.
+  no_url: لا يمكن تحديد عنوان الصفحة بعد. املأ الحقول التي يستخدمها.
 
 # Locale content options
 # {$locale} is the localized language name for the content options menu, e.g., English
@@ -2314,12 +2616,43 @@ deploy_preview:
   # control is disabled meanwhile, because the live site holds the published version, or nothing at
   # all when the entry is new
   awaiting: جارٍ التحقق من المعاينة
+  # Button label while the provider is building a preview of the changes in a change set. The
+  # button is disabled meanwhile
+  building_label: جارٍ إعداد المعاينة…
+  # Shown below the button to check again, when the provider reports no preview of the changes in a
+  # change set
+  not_found: لم يتم العثور على معاينة لهذه التغييرات بعد.
   # Short forms of the states above, used on the compact badge shown on an Editorial Workflow card,
   # where the full sentences don’t fit. A lookup in flight gets no badge, because it’s over in
   # moments
   short:
     building: قيد الإنشاء…
     failed: فشل الإنشاء
+
+# Indicator in the global toolbar that tells editors whether the change they saved is live on the
+# site. The state comes from the CI/CD provider connected to the Git backend. Keep the wording free
+# of CI jargon, as editors are often non-technical.
+site_status:
+  # Name of the popup opened from the indicator, read by screen readers
+  label: حالة الموقع
+  # Button label in the toolbar while the site is being updated with the saved change
+  building: جارٍ البناء…
+  # Button label once the saved change is live, shown for a few seconds
+  updated: تم تحديث الموقع
+  # Button label when the site couldn’t be updated with the saved change
+  failed: فشل البناء
+  # Explanation in the popup while the site is being updated. The changes may be someone else’s, as
+  # the indicator also appears when a build is already running at sign-in
+  building_description: يتم تحديث الموقع بأحدث التغييرات. قد يستغرق ذلك بضع دقائق.
+  # Explanation in the popup once the change is live
+  updated_description: أحدث التغييرات ظاهرة الآن على الموقع المباشر.
+  # Explanation in the popup when the site couldn’t be updated. The failure may lie in the site’s own
+  # code rather than the change, so the editor is told not to assume it’s theirs, and who to ask
+  failed_description: أحدث التغييرات محفوظة، لكنها لم تظهر على الموقع بعد لأنه تعذر تحديثه. ليس بالضرورة أن تكون تغييراتك هي السبب. إذا استمرت المشكلة، فتواصل مع مسؤول موقعك.
+  # Button in the popup to ask the CI/CD provider again after a failure
+  check_again: التحقق مرة أخرى
+  # Button in the popup to hide the indicator after a failure
+  dismiss: إخفاء
 
 # Content copying from other locales
 copy_from: نسخ من…
@@ -2346,6 +2679,11 @@ revert_changes: التراجع عن التغييرات
 revert_all_changes: التراجع عن جميع التغييرات
 restore_default: استعادة الافتراضي
 clear_all: مسح الكل
+unset: إلغاء التعيين
+set_value: تعيين قيمة
+not_set: غير معيّن
+# Button showing a menu of the optional fields that can be added to an entry, object or list item
+add_field: إضافة حقل
 confirm_reverting_changes: هل أنت متأكد من أنك تريد التراجع عن جميع التغييرات التي أُجريت على هذا العنصر؟
 # {$locale} is a locale name, e.g. French
 confirm_reverting_changes_x_locale: هل أنت متأكد من أنك تريد التراجع عن جميع التغييرات التي أُجريت على محتوى {$locale}؟
@@ -2539,6 +2877,10 @@ entry_sidebar:
     generated_on_save: يتم إنشاء المعرف الفريد من محتوى العنصر عند حفظه. سيكون أي تاريخ ووقت فيه هما تاريخ ووقت الحفظ.
     unavailable: لا يحتوي هذا العنصر على معرف فريد (Slug).
 
+  # Review panel: shows the reviews and comments on an unpublished entry
+  review:
+    title: المراجعة
+
   # History panel: shows entry commit history
   history:
     title: السجل
@@ -2560,6 +2902,10 @@ entry_sidebar:
     # Summary of the unsaved changes, shown as the newest revision
     unsaved: تغييرات غير محفوظة
     unsaved_description: تعديلاتك التي لم تُحفظ بعد
+    # Summary of the saved draft of an entry that hasn’t been published, shown as the newest revision
+    unpublished_changes: تغييرات غير منشورة
+    # Label of a revision saved to a draft that hasn’t been published yet
+    unpublished: غير منشورة
     restore: استعادة هذه المراجعة
     restore_from: استعادة مراجعة “من”
     show_unchanged: إظهار الحقول غير المتغيرة
@@ -2782,6 +3128,9 @@ dimensions: الأبعاد
 duration: المدة
 # Short heading for a list of entries using the selected asset
 used_in: مستخدم في
+# An entry template using the selected asset, shown in the “Used in” list. {$collection} is the
+# collection name and {$template} is the template name
+used_in_entry_template: '{$collection} › {$template} (قالب)'
 created_date: تاريخ الإنشاء
 location: الموقع
 
@@ -2972,11 +3321,13 @@ assets_dialog:
   title:
     file: تحديد ملف
     image: تحديد صورة
+    video: تحديد فيديو
     folder: تحديد مجلد
 
   # Search input labels
   search_for_file: البحث عن ملفات
   search_for_image: البحث عن صور
+  search_for_video: البحث عن فيديوهات
 
   # Locations panel aria-label
   locations: المواقع
@@ -3013,15 +3364,52 @@ assets_dialog:
     invalid_key: مفتاح API الخاص بك غير صالح أو منتهي الصلاحية. يرجى التحقق منه والمحاولة مرة أخرى.
     search_fetch_failed: حدث خطأ أثناء البحث عن الوسائط. يرجى المحاولة مرة أخرى لاحقاً.
     image_fetch_failed: حدث خطأ أثناء تنزيل الوسيط المحدد. يرجى المحاولة مرة أخرى لاحقاً.
+    video_fetch_failed: حدث خطأ أثناء تنزيل الفيديو المحدد. يرجى المحاولة مرة أخرى لاحقاً.
+    video_too_large: لا توجد نسخة من هذا الفيديو ضمن الحد الأقصى لحجم الملف وهو {$size}.
+    video_play_failed: تعذر تشغيل الفيديو. لا يزال بإمكانك تحديده.
+
+  # YouTube panel of a Video field. Don’t localize “YouTube”
+  youtube:
+    enter_link: 'الصق رابط YouTube أو معرّف الفيديو:'
+    # Status of the pasted value
+    checking: جارٍ التحقق من الفيديو…
+    invalid: هذا ليس رابط فيديو على YouTube ولا معرّفه.
+    ready: تم تحديد الفيديو.
+    unverified: تعذر التحقق من الفيديو، ربما بسبب مشكلة في الشبكة. لا يزال بإمكانك إدراجه.
+    unavailable: هذا الفيديو غير موجود، أو خاص، أو لا يمكن تضمينه.
+    # YouTube search, with the user’s own YouTube Data API key
+    search_heading: البحث في YouTube
+    search_query: عبارات البحث
+    search: بحث
+    no_api_key: أدخل مفتاح YouTube Data API الخاص بك للبحث عن فيديوهات.
+    get_api_key: الحصول على مفتاح API
+    results: نتائج من YouTube
+    no_results: لم يتم العثور على فيديوهات.
+    load_more: تحميل المزيد
+    terms: شروط خدمة YouTube
+    privacy: سياسة خصوصية Google
+    error_invalid_key: رفض YouTube مفتاح API. تحقق من أنه صحيح ومن أن قيوده تسمح بهذا الموقع.
+    error_quota: استُنفدت حصة البحث اليومية لمفتاح API. حاول مرة أخرى غداً، أو الصق رابطاً بدلاً من ذلك.
+    error_not_enabled: لم يتم تمكين YouTube Data API في مشروع مفتاح API.
+    error_network: تعذر الوصول إلى YouTube. تحقق من اتصالك وحاول مرة أخرى.
+    error_failed: فشل البحث. حاول مرة أخرى لاحقاً.
 
   # Stock photo panels
   available_images: الصور المتاحة
+  available_videos: الفيديوهات المتاحة
   available_files: الملفات المتاحة
+
+  # Stock videos
+  downloading_video: جارٍ تنزيل الفيديو…
+  video: فيديو
+  # {$duration} is the length of a video, like 0:24
+  video_duration: فيديو، {$duration}
 
   # URL entry option
   enter_url: إدخال رابط URL
   enter_file_url: 'إدخال رابط URL للملف:'
   enter_image_url: 'إدخال رابط URL للصورة:'
+  enter_video_url: 'أدخل رابط الفيديو:'
   # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
   retrieve_url: محاولة الجلب
   retrieving_url: جارٍ الجلب…
@@ -3029,6 +3417,7 @@ assets_dialog:
     network: تعذر جلب الملف، على الأرجح لأن خادمه لا يسمح بذلك. لا يزال بإمكانك إدراج الرابط كما هو، أو تنزيل الملف ورفعه.
     http: أرجع الخادم خطأ. تحقق من الرابط وحاول مرة أخرى، أو أدرج الرابط كما هو.
     image_type: الرابط لا يشير إلى صورة.
+    video_type: لا يشير الرابط إلى فيديو.
     file_type: الرابط يشير إلى صفحة ويب، وليس ملفاً.
     size: يتجاوز الملف حد الحجم.
     timeout: استغرق الخادم وقتاً طويلاً للرد. يرجى المحاولة مرة أخرى لاحقاً، أو إدراج الرابط كما هو.
@@ -3048,6 +3437,7 @@ assets_dialog:
   # Photo credit dialog (stock photos)
   photo_credit:
     title: إسناد الصورة
+    video_title: حقوق الفيديو
     description: 'يرجى استخدام الإسناد التالي إن أمكن:'
     # {$field} is the label of the Markdown field the credit is added to
     insert_to_field: إدراج في {$field}
@@ -3104,6 +3494,13 @@ editor_components:
   title: العنوان
   link: الرابط
   caption: التعليق التوضيحي
+  # Divider marking where the excerpt of an entry ends, written as `<!--more-->`
+  more: وسم «المزيد»
+
+# DateTime field: labels of the properties saved with the `fields` option
+date_time_properties:
+  datetime: التاريخ والوقت
+  timezone: المنطقة الزمنية
 
 # Image field: labels of the properties saved along with the image
 image_properties:
@@ -3115,6 +3512,8 @@ image_properties:
   credit: حقوق الصورة
   width: العرض
   height: الارتفاع
+  # Length of a video in whole seconds
+  duration: المدة (بالثواني)
   # Focal point of an image: the part kept in view when the image is cropped
   focus: نقطة التركيز
   # When the photo was taken
@@ -3252,9 +3651,10 @@ config:
 
   # Error location prefixes
   error_locator:
-    # {$collection}, {$file}, {$component}, and {$field} are the offending config item names
+    # {$collection}, {$file}, {$folder}, {$component}, and {$field} are the offending config item names
     collection: مجموعة {$collection}
     file: ملف {$file}
+    folder: مجلد {$folder}
     component: مكون {$component}
     # Don’t localize `{$field}`
     field: حقل `{$field}`
@@ -3326,6 +3726,8 @@ config:
     invalid_sanitize_replacement: الخيار `sanitize_replacement` مضبوط على `{$replacement}`، لكنه يحتوي على رمز لا يمكن استخدامه في المعرف الفريد (Slug)، لذلك لا يمكن أن يحل محل رمز آخر.
     # {$option} is the option name (`site_url` or `display_url`) and {$url} is the configured value
     invalid_url_option: الخيار `{$option}` مضبوط على `{$url}`، لكن يجب أن يكون رابط URL مطلقاً يبدأ بـ `https://` أو `http://`.
+    # Don’t localize `per_page` and `pagination`
+    invalid_pagination_per_page: يجب أن يكون الخيار `per_page` ضمن `pagination` عدداً صحيحاً موجباً، مثل `50`.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: يجب أن يبدأ الخيار `stages` الخاص بـ `publish_mode` بـ `draft` وأن يسرد المراحل بالترتيب `draft` و `pending_review` و `pending_publish`، دون تكرار أي منها.
     # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
@@ -3386,8 +3788,14 @@ config:
     option_field_not_found: يشير الخيار `{$option}` إلى `{$name}`، لكن لم يتم تعريف حقل بهذا الاسم.
     # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
     fieldset_not_found: طقم الحقول “{$name}” مُضمَّن، لكنه غير معرّف في الخيار `fieldsets`.
-    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
-    circular_fieldset: 'لا يمكن لطقم الحقول أن يتضمن نفسه، مباشرة أو من خلال طقم آخر: {$path}.'
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`; Don’t localize `max_depth`
+    circular_fieldset: 'طقم حقول يتضمن نفسه: {$path}. لتكراره حتى عمق معين، أضف الخيار `max_depth` إلى التضمين الذي يغلق الحلقة.'
+    # {$name} is the fieldset name and {$path} is the names of the fieldsets including each other, e.g. `card → card`
+    fieldset_in_own_list: 'يتضمن طقم الحقول “{$name}” نفسه في قائمة الحقول ذاتها: {$path}. لا يمكن تكراره إلا داخل حقل List أو Object.'
+    # {$name} is the fieldset name, and {$min} and {$max} are numbers; Don’t localize `max_depth`
+    invalid_fieldset_max_depth: يجب أن يكون الخيار `max_depth` لتضمين “{$name}” عدداً صحيحاً بين {$min} و {$max}.
+    # {$name} is the fieldset name and {$max} is a formatted number; Don’t localize `max_depth`
+    fieldset_too_large: تحتوي الإعدادات على أكثر من {$max} حقل بعد تكرار طقم الحقول “{$name}”. خفّض الخيار `max_depth`، أو ضمّن طقم الحقول في أماكن أقل.
     # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
     fieldset_invalid_type: لا يمكن تضمين طقم الحقول “{$fieldset}” في الخيار `types`، لأن حقله `{$name}` ليس حقل Object يحتوي على الخيار `fields`.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
@@ -3398,6 +3806,8 @@ config:
     invalid_regex: يحتوي الخيار `{$option}` على تعبير نمطي غير صالح `{$pattern}`، وسيتم تجاهله.
     # {$name} is the group name from the configuration; Don’t localize `reorder`, `group` and `view_groups`
     invalid_reorder_group: يشير الخيار `reorder` إلى مجموعة عرض باسم `{$name}`، لكن لم يتم تعريف مجموعة بهذا الاسم في الخيار `view_groups`.
+    # {$path} is the folder path from the configuration; Don’t localize `nested.folders`
+    duplicate_nested_folder_path: يذكر الخيار `nested.folders` المجلد `{$path}` أكثر من مرة.
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit` and `fields`
     invalid_bulk_edit_field: تشير قائمة `fields` الخاصة بالخيار `bulk_edit` إلى حقل باسم `{$name}`، لكن لم يتم تعريف حقل بهذا الاسم في المستوى الأعلى من المجموعة.
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit`, `fields` and `multiple`
@@ -3412,6 +3822,8 @@ config:
     invalid_view_group_field: يشير الخيار `view_groups` إلى حقل باسم `{$name}`، لكن لم يتم تعريف حقل بهذا الاسم في المجموعة.
     # {$name} is the field name from the configuration; Don’t localize `view_filters`
     invalid_view_filter_field: يشير الخيار `view_filters` إلى حقل باسم `{$name}`، لكن لم يتم تعريف حقل بهذا الاسم في المجموعة.
+    # {$name} is the field name from the configuration; Don’t localize `view_filters`, `pattern`, `Boolean`, `Relation`, `Select`, `String` and `List`
+    unsupported_view_filter_field: لا يمكن للخيار `view_filters` عرض قيم `{$name}` للتصفية بها. دون الخيار `pattern` أو خيار مقارنة، لا يُدعم إلا حقل Boolean أو Relation أو Select أو String أو List بلا حقول فرعية.
     # {$count} is the 1-based view group index in the configuration array; Don’t localize `name`
     missing_view_group_name: يجب أن تتضمن مجموعة العرض {$count} الخيار `name` محددًا كسلسلة نصية غير فارغة.
     # {$name} is the invalid or duplicate view group name
@@ -3419,6 +3831,8 @@ config:
     duplicate_view_group_name: يجب أن تكون أسماء مجموعات العرض فريدة، لكن `{$name}` مستخدم أكثر من مرة.
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: يجب أن يتضمن مرشح العرض {$count} الخيار `name` محددًا كسلسلة نصية غير فارغة.
+    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `label` and `pattern`
+    missing_view_filter_label: يجب أن يحتوي عامل تصفية العرض {$count} على الخيار `label` عندما يحتوي على الخيار `pattern` أو خيار مقارنة.
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: اسم مرشح العرض `{$name}` غير صالح. يجب ألا يحتوي على رموز خاصة.
     duplicate_view_filter_name: يجب أن تكون أسماء مرشحات العرض فريدة، لكن `{$name}` مستخدم أكثر من مرة.
@@ -3426,11 +3840,18 @@ config:
     invalid_view_group_default: الخيار `default` الخاص بـ `view_groups` مضبوط على `{$name}`، لكن لا توجد مجموعة عرض بهذا الاسم.
     # {$name} is the default view filter name from the configuration; Don’t localize `default` and `view_filters`
     invalid_view_filter_default: الخيار `default` الخاص بـ `view_filters` مضبوط على `{$name}`، لكن لا يوجد مرشح عرض بهذا الاسم.
+    # {$name} is the default view filter name from the configuration; Don’t localize `default`, `view_filters` and `pattern`
+    unsupported_view_filter_default: الخيار `default` في `view_filters` مضبوط على `{$name}`، لكن عامل تصفية العرض الذي لا يحتوي على الخيار `pattern` أو خيار مقارنة ليست له قيمة تُطبَّق افتراضياً.
     # {$count} is the 1-based collection index in the configuration array; Don’t localize `name`
     missing_collection_name: يجب أن تتضمن المجموعة {$count} الخيار `name` محددًا كسلسلة نصية غير فارغة.
     # {$name} is the invalid or duplicate collection name
     invalid_collection_name: اسم المجموعة `{$name}` غير صالح. يجب ألا يحتوي على رموز خاصة.
     duplicate_collection_name: يجب أن تكون أسماء المجموعات فريدة، ولكن `{$name}` مستخدم أكثر من مرة.
+    # {$count} is the 1-based collection group index; Don’t localize `name`
+    missing_collection_group_name: يجب أن تحتوي تجميعة المجموعات {$count} على الخيار `name` معرّفاً كنص غير فارغ.
+    # {$name} is the invalid or duplicate collection group name
+    invalid_collection_group_name: اسم تجميعة المجموعات `{$name}` غير صالح. يجب ألا يحتوي على رموز خاصة.
+    duplicate_collection_group_name: يجب أن تكون أسماء تجميعات المجموعات فريدة، لكن `{$name}` مستخدم أكثر من مرة.
     # {$count} is the 1-based file index inside a file collection; Don’t localize `name`
     missing_collection_file_name: يجب أن يحتوي ملف المجموعة {$count} على الخيار `name` محددًا كسلسلة نصية غير فارغة.
     # {$name} is the invalid or duplicate collection file name
@@ -3440,6 +3861,30 @@ config:
     collection_no_fields: يجب أن تحتوي المجموعة على الخيار `fields` أو `field_groups` محدداً بحقل واحد على الأقل.
     # Don’t localize `fields` and `field_groups`
     collection_file_no_fields: يجب أن يحتوي ملف المجموعة على الخيار `fields` أو `field_groups` محدداً بحقل واحد على الأقل.
+    # {$count} is the 1-based companion file index; Don’t localize `name`
+    missing_companion_file_name: يجب أن يحتوي الملف المرافق {$count} على الخيار `name` معرّفاً كنص غير فارغ.
+    # {$name} is the invalid or duplicate companion file name
+    invalid_companion_file_name: اسم الملف المرافق `{$name}` غير صالح. يجب ألا يحتوي على رموز خاصة.
+    duplicate_companion_file_name: يجب أن تكون أسماء الملفات المرافقة فريدة، لكن `{$name}` مستخدم أكثر من مرة.
+    # Don’t localize `fields` and `field_groups`
+    companion_file_no_fields: يجب أن يحتوي الملف المرافق على الخيار `fields` أو `field_groups` معرّفاً بحقل واحد على الأقل.
+    # Don’t localize `path`
+    companion_file_no_path: يجب أن يحتوي الملف المرافق على الخيار `path`.
+    # {$path} is the option value; Don’t localize `path`
+    invalid_companion_file_path: قيمة `path` `{$path}` للملف المرافق غير صالحة. يجب أن تكون مساراً نسبياً إلى مجلد المجموعة، دون امتداد ملف.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`. The curly brackets
+    # are escaped with backslashes for MessageFormat 2
+    invalid_companion_path_tag: الخيار `path` `{$path}` غير صالح. الوسم `\{\{slug\}\}` هو وسم القالب الوحيد المدعوم مع الخيار `companion_files`.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`
+    companion_path_slug_required: الخيار `path` `{$path}` غير صالح. يجب أن يحتوي على الوسم `\{\{slug\}\}` مع الخيار `companion_files`.
+    # {$path} is the option value
+    duplicate_companion_path: المسار `{$path}` هو نفس مسار ملف آخر من ملفات العنصر.
+    # Don’t localize `i18n`, `locale` and `folder`
+    companion_file_i18n_required: يجب أن يحتوي الملف المرافق على الخيار `i18n` إذا استُخدم العنصر النائب `locale` في المسار `folder`.
+    # Don’t localize `companion_files`
+    unsupported_companion_files: الخيار `companion_files` مدعوم في مجموعة العناصر فقط.
+    # {$prop} is the option name; Don’t localize `companion_files`
+    companion_files_unsupported_option: لا يمكن استخدام الخيار `companion_files` مع الخيار `{$prop}`.
     # Don’t localize `fields` and `field_groups`
     field_groups_with_fields: لا يمكن استخدام الخيارين `fields` و`field_groups` معاً. يتم تجاهل الخيار `field_groups`.
     # {$count} is the 1-based field group index; Don’t localize `name`
@@ -3473,6 +3918,8 @@ config:
     date_field_type: 'نوع الحقل Date المهجور غير مدعوم في Sveltia CMS. استخدم نوع الحقل DateTime مع الخيار `type: date` بدلاً من ذلك.'
     # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
     hidden_field_locale_without_i18n: يستخدم الخيار `default` لحقل Hidden العنصر النائب `\{\{locale\}\}`، لكن التدويل (i18n) غير مفعّل للمجموعة، لذلك لا توجد لغة للمحتوى لملئه بها.
+    # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
+    compute_field_locale_without_i18n: يستخدم الخيار `value` لحقل Compute العنصر النائب `\{\{locale\}\}`، لكن التدويل (i18n) غير مفعّل للمجموعة، لذلك ليست للمحتوى لغة يُملأ بها.
     # {$timeZone} is the invalid IANA timezone identifier from the configuration
     invalid_timezone: 'منطقة زمنية غير صالحة: {$timeZone}. يجب أن تكون معرف منطقة زمنية صالحة من IANA مثل `America/New_York` أو `Asia/Tokyo`.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
@@ -3487,12 +3934,34 @@ config:
     removed_yaml_quote: 'أُزيل خيار المجموعة `yaml_quote` في Sveltia CMS 5.0. استخدم الخيار `quote` ضمن خيارات `output.yaml` العامة بدلاً منه. `yaml_quote: true` يعادل `quote: double`.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: الخيار `allow_multiple` غير مدعوم في Sveltia CMS. استخدم الخيار `multiple` بدلاً من ذلك، والذي يتخفف افتراضياً إلى `false`.
-    # Don’t localize `field`, `fields`, and `types`
-    invalid_list_field: لا يمكن لحقل List أن يحتوي على الخيارات `field` و `fields` و `types` معاً.
+    # Don’t localize `condition`, `all` and `any`
+    condition_list: لا يمكن أن يكون الخيار `condition` قائمة. استخدم `all` أو `any` لدمج القواعد.
+    condition_all_and_any: لا يمكن أن يحتوي الخيار `condition` على `all` و `any` معاً.
+    condition_mixed: لا يمكن أن يحتوي الخيار `condition` على `all` أو `any` مع قاعدة في الوقت نفسه.
+    condition_nested: لا يمكن تداخل القواعد في `all` أو `any` ضمن الخيار `condition`.
+    condition_empty_list: يجب أن تحتوي قائمة `all` أو `any` في الخيار `condition` على قاعدة واحدة على الأقل.
+    # Don’t localize `condition` and `field`
+    condition_no_field: يجب أن تحتوي كل قاعدة في الخيار `condition` على الخيار `field`.
+    # {$field} is the field name from the configuration; Don’t localize `eq`, `in` and `empty`
+    condition_no_operator: يجب أن تحتوي قاعدة `condition` للحقل `{$field}` على معامل، مثل `eq` أو `in` أو `empty`.
+    # {$name} is the field name from the configuration
+    condition_unknown_field: يشير الخيار `condition` إلى حقل باسم `{$name}`، لكن لا يوجد حقل معرّف بهذا الاسم.
+    condition_wildcard: لا يمكن للخيار `condition` استخدام `*`، كما في `{$name}`.
+    condition_list_path: لا يمكن للخيار `condition` الإشارة إلى حقل داخل عناصر قائمة، مثل `{$name}`. أشر إلى حقل مجاور أو إلى القائمة كلها.
+    # {$path} is the fields referring to each other, e.g. `columns → display → columns`
+    circular_condition: 'شرط دائري: {$path}.'
+    # Don’t localize `on_demand`, `output`, `unset_optional_fields` and `true`
+    on_demand_without_unset: يتطلب الخيار `on_demand` أن يكون الخيار `unset_optional_fields` في خيارات `output` العامة مضبوطاً على `true`.
+    # Don’t localize `on_demand`, `required` and `false`
+    on_demand_required: لا يمكن استخدام الخيار `on_demand` على حقل مطلوب. اضبط الخيار `required` على `false`.
+    # Don’t localize `on_demand`
+    on_demand_unsupported: الخيار `on_demand` غير مدعوم لهذا الحقل، لأنه لا يمكن تركه دون تعيين.
+    # Don’t localize `field`, `fields`, `field_groups` and `types`
+    invalid_list_field: لا يمكن لحقل List أن يحتوي على الخيارات `field` و `fields` (أو `field_groups`) و `types` معاً.
     # {$widget} is the configured widget value of the invalid variable type; Don’t localize `widget` and `object`
     invalid_list_variable_type: نوع المتغير لحقل List غير صالح. الخيار `widget` مضبوط على `{$widget}` ولكن يجب أن يكون `object`.
-    # Don’t localize `fields`, and `types`
-    invalid_object_field: لا يمكن لحقل Object أن يحتوي على الخيارين `fields` و `types` معاً.
+    # Don’t localize `fields`, `field_groups` and `types`
+    invalid_object_field: لا يمكن لحقل Object أن يحتوي على الخيارين `fields` (أو `field_groups`) و `types` معاً.
     # {$min} and {$max} are option names such as `min` and `max` or `minlength` and `maxlength`
     invalid_range_options: يجب ألا يكون الخيار `{$min}` أكبر من الخيار `{$max}`.
     # {$step} is the configured value; Don’t localize `step`
@@ -3529,6 +3998,8 @@ config:
     list_field_map_key_option_not_string: يشير الخيار `map_key_field` لحقل List إلى `{$name}`، لكن يجب أن تكون قيم خيارات الحقل الفرعي سلاسل نصية، لأن كل مفتاح يُخزَّن كسلسلة نصية.
     # {$name} is the subfield name; Don’t localize `map_key_field` and `required`
     list_field_map_key_not_required: يشير الخيار `map_key_field` لحقل List إلى `{$name}`، لكن لا يمكن أن يكون الحقل الفرعي اختيارياً، لأن كل عنصر يحتاج إلى مفتاح. أزل الخيار `required` الخاص به.
+    # {$name} is the subfield name; Don’t localize `map_key_field` and `condition`
+    list_field_map_key_conditional: يشير الخيار `map_key_field` لحقل List إلى `{$name}`، لكن لا يمكن أن يكون هذا الحقل الفرعي مخفياً، لأن كل عنصر يحتاج إلى مفتاح. أزل الخيار `condition` الخاص به.
     # {$name} is the subfield name; Don’t localize `map_key_field`, `i18n: false` and `i18n: duplicate`
     list_field_map_key_not_localized: 'يشير الخيار `map_key_field` لحقل List إلى `{$name}`، لكن لا يمكن أن يحتوي الحقل الفرعي على `i18n: false`، لأن العناصر تحتاج إلى مفتاح في كل لغة. استخدم `i18n: duplicate` أو أزل الخيار.'
     # Don’t localize `i18n`, `duplicate_if_empty`, `multiple` and `true`
@@ -3557,10 +4028,20 @@ config:
     object_field_no_subfields: يجب أن يحتوي الخيار `fields` أو `types` لحقل Object على عنصر واحد على الأقل.
     # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
     image_unknown_property: يحتوي الخيار `{$option}` على عنصر باسم `{$name}`، وهو ليس خاصية صورة. أضف الخيار `property` إلى العنصر لتحديد الخاصية التي يحملها.
+    # {$option} is `fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    video_unknown_property: يحتوي الخيار `{$option}` على عنصر باسم `{$name}`، وهو ليس خاصية فيديو. أضف الخيار `property` إلى العنصر لتحديد الخاصية التي يحملها.
     # {$option} is `fields` or `image_fields`; {$name} is the property name
     image_duplicate_property: يجب ألا يحتوي الخيار `{$option}` على الخاصية `{$name}` أكثر من مرة.
     # {$option} is `fields` or `image_fields`; Don’t localize `src`
     image_missing_src: يجب أن يتضمن الخيار `{$option}` الخاصية `src`.
+    # {$name} is the item’s name from the configuration; Don’t localize `fields` and `property`
+    date_time_unknown_property: يحتوي الخيار `fields` على عنصر باسم `{$name}`، وهو ليس خاصية DateTime. أضف الخيار `property` إلى العنصر لتحديد الخاصية التي يحملها.
+    # {$name} is the property name; Don’t localize `fields`
+    date_time_duplicate_property: يجب ألا يحتوي الخيار `fields` على الخاصية `{$name}` أكثر من مرة.
+    # Don’t localize `fields` and `datetime`
+    date_time_missing_datetime: يجب أن يتضمن الخيار `fields` الخاصية `datetime`.
+    # Don’t localize `auto_now` and `fields`
+    date_time_auto_now_unsupported: لا يمكن استخدام الخيار `auto_now` مع الخيار `fields`.
     # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
     seo_unknown_property: يحتوي الخيار `fields` على عنصر باسم `{$name}`، وهو ليس خاصية SEO. أضف الخيار `property` إلى العنصر لتحديد الخاصية التي يحملها، أو الخيار `widget` لجعله حقلاً عادياً.
     # {$name} is the property name; Don’t localize `fields`
@@ -3569,11 +4050,21 @@ config:
     seo_invalid_length: يجب أن يكون الخيار `length` للخاصية `{$name}` قائمة بالحد الأدنى والأقصى لعدد الأحرف، مثل `[50, 60]`.
     # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
     seo_ai_unsupported_property: الخيار `use_ai` غير متاح للخاصية `{$name}`. استخدمه مع `title` أو `description`.
+    relation_field_no_collection: يجب تعريف الخيار `collection` أو `collections` للعلاقة.
+    # Don’t localize `collection` and `collections`
+    relation_field_collection_and_collections: لا يمكن استخدام الخيارين `collection` و `collections` معاً.
+    # Don’t localize `file` and `collections`
+    relation_field_file_with_collections: لا يمكن استخدام الخيار `file` مع الخيار `collections`. عرّفه في عنصر من عناصر `collections` بدلاً من ذلك.
+    # {$first} and {$second} are collection names, followed by a file name after a slash if any; Don’t localize `value_field` and `collection`
+    relation_field_value_collision: تشترك المجموعتان `{$first}` و `{$second}` في قالب `value_field` نفسه، لذلك يمكن الخلط بين عنصر من إحداهما وعنصر من الأخرى. أضف إليه الوسم `\{\{collection\}\}` أو بادئة مميزة.
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: المجموعة المشار إليها `{$collection}` غير صالحة أو غير معرفة.
     relation_field_invalid_collection_file: الملف المشار إليه `{$file}` غير صالح أو غير معرف.
     # Don’t localize `file`
     relation_field_missing_file_name: يجب تحديد الخيار `file` للربط بملف مجموعة.
+    # Don’t localize `slug_field`, `value_field` and `slug`
+    slug_field_conflict: لا يمكن للخيار `slug_field` استخدام الخاصية `{$key}`، لأن الخيار `{$option}` يستخدمها بالفعل.
+    relation_field_slug_field: لا تُحفظ الخاصية `{$field}` في المجموعة `{$collection}`، التي تستخدم الخيار `slug_field`. استخدم `\{\{slug\}\}` في الخيار `value_field` بدلاً من ذلك.
     relation_field_invalid_value_field: حقل القيمة المشار إليه `{$field}` غير صالح أو غير معرف.
     # {$collection} is the referenced collection name; Don’t localize `file`, `value_field` and `slug`.
     # The curly brackets are escaped with backslashes for MessageFormat 2
@@ -3626,10 +4117,20 @@ config:
     invalid_library_folder: يحتوي الخيار `folders` لمكتبة الوسائط الافتراضية على مجلد `{$key}` غير معروف. يجب أن يكون `field` أو `entry` أو `file` أو `collection` أو `global` أو `assets:` متبوعاً باسم مجموعة وسائط.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: الخيار `{$prop}` غير مدعوم في Sveltia CMS. سيتم تجاهله.
+    # {$name} is the name of a stock photo service, such as “Unsplash”. {$option} is an option path from
+    # the configuration, such as `media_libraries.stock_assets.providers[0]`
+    retired_stock_provider: لم يعد مزود الصور الجاهزة {$name} مدعوماً. سيتم تجاهله. أزله من `{$option}`.
     # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
     invalid_theme_option: الخيار `{$option}` مضبوط على `{$value}`، وهي قيمة لا يمكن استخدامها، لذلك تُستخدم القيمة الافتراضية بدلاً منها.
+    invalid_preview_size: تم تجاهل حجم المعاينة `{$name}`. يجب أن تكون قيمتا `width` و `height` عددين صحيحين من {$min} إلى {$max}.
+    # Don’t localize `editor.live_preview` and `preview_path`
+    live_preview_without_preview_path: الخيار `editor.live_preview` مفعّل، لكن `preview_path` غير مضبوط، لذلك تُعرض المعاينة المدمجة.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: ينطبق الخيار `stages` الخاص بـ `publish_mode` على وضع النشر `editorial_workflow` فقط، لذلك يتم تجاهله مع `{$type}`.
+    # Don’t localize `external_review`, `publish_mode`, `editorial_workflow` and `draft`
+    publish_mode_external_review_ignored: ينطبق الخيار `external_review` الخاص بـ `publish_mode` على وضع النشر `editorial_workflow` ذي مرحلة مراجعة بعد `draft` فقط، لذلك يتم تجاهله.
+    # Don’t localize `direct_publish`, `publish_mode` and `external_review`
+    publish_mode_direct_publish_ignored: يتم تجاهل الخيار `direct_publish` الخاص بـ `publish_mode` لأن `external_review` مفعّل.
     # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
     ai_provider_api_key_exposed: الخيار `apiKey` للمزود “{$provider}” في الخيار `ai_providers` يحتوي على مفتاح، ويمكن لأي شخص يستطيع قراءة الإعدادات رؤيته. يتم تجاهله. اكتبه كمتغير إدخال مثل `$\{input:apiKey\}` وأدخل المفتاح في إعدادات الذكاء الاصطناعي بدلاً من ذلك.
     # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
@@ -3640,6 +4141,14 @@ config:
     inline_component_multiline_pattern: يحتوي `pattern` لهذا المكون المضمن على العلامة `m` أو `s` أو يطابق فواصل الأسطر، لكن المكون المضمن لا تتم مطابقته إلا داخل فقرة.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'يتم تجاهل العنصر `{$name}` في الخيار `{$option}`، لأن الحقل الذي يحتوي على `multiline: false` لا يمكن أن يحتوي إلا على محتوى مضمن.'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_unsupported: يتم تجاهل العنصر `{$name}` في الخيار `toolbar_menus`، لأنه لا يمكن وضعه في قائمة شريط أدوات.
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_duplicate: العنصر `{$name}` مذكور أكثر من مرة في الخيار `toolbar_menus`، لذلك يُستخدم أول ظهور له فقط.
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`, `buttons` and `editor_components`
+    toolbar_menu_item_disabled: لا يظهر العنصر `{$name}` في الخيار `toolbar_menus`، لأنه غير مفعّل في الخيار `buttons` أو `editor_components`.
+    # Don’t localize `math` and `toolbar_menus`
+    toolbar_menu_math_disabled: لا يظهر العنصر `math` في الخيار `toolbar_menus`، لأن الخيار `math` غير مفعّل.
     # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
     image_ai_unsupported_property: الخيار `use_ai` غير متاح للخاصية `{$name}`. استخدمه مع `alt` أو `description` أو `focus`.
     # RichText field: `image_fields` option given along with the options it replaces
@@ -3654,6 +4163,12 @@ config:
     compute_field_self_reference: يشير الخيار `value` لحقل Compute إلى الحقل نفسه باسم `{$name}`، لذلك تتغير قيمته في كل مرة يتم حسابها ولا تستقر أبداً.
     # {$name} is a template tag like `fields.total`; Don’t localize `value`
     compute_field_reference_cycle: يشير الخيار `value` لحقل Compute إلى `{$name}`، وهو حقل Compute آخر يشير مرة أخرى إلى هذا الحقل، مباشرةً أو عبر حقول أخرى، لذلك لا تستقر قيمهما أبداً.
+    # {$widget} is a field type name, {$option} is an option name and {$tag} is a template tag
+    unsupported_template_tag: يستخدم الخيار `{$option}` لحقل {$widget} الوسم `{$tag}`، وهو غير مدعوم، لذلك تكون نتيجته فارغة.
+    # {$suggestion} is a template tag to use instead; see above for the others
+    unsupported_template_tag_suggestion: يستخدم الخيار `{$option}` لحقل {$widget} الوسم `{$tag}`، وهو غير مدعوم، لذلك تكون نتيجته فارغة. استخدم `{$suggestion}` بدلاً من ذلك.
+    # {$option} is an option name and {$tag} is a template tag; Don’t localize `fields.*`
+    hidden_field_unsupported_field_tag: يستخدم الخيار `{$option}` لحقل Hidden الوسم `{$tag}`، وهو غير مدعوم، لذلك تكون نتيجته فارغة. استخدم حقل Compute للإشارة إلى حقل آخر.
     # Don’t localize `localize_format`, `true` and `de`
     localize_format_without_i18n: الخيار `localize_format` هو `true`، لكن التدويل (i18n) غير مفعّل للمجموعة، لذلك تُكتب القيمة باللغة الإنجليزية. اضبط الخيار على رمز لغة مثل `de` بدلاً من ذلك.
     # {$locale} is the locale code from the configuration; Don’t localize `localize_format`
@@ -3664,16 +4179,28 @@ config:
     preview_path_date_field_not_found: يشير الخيار `preview_path_date_field` إلى حقل باسم `{$name}`، لكن لم يتم تعريف حقل DateTime بهذا الاسم، لذلك لن يتم عرض رابط المعاينة.
     # {$name} is the template tag from the configuration; Don’t localize `preview_path`
     preview_path_field_not_found: يشير الخيار `preview_path` إلى `{$name}`، لكن لم يتم تعريف حقل بهذا الاسم في المجموعة، لذلك لن يتم عرض رابط المعاينة.
+    # Don’t localize `link_path`
+    link_path_no_date_field: يستخدم الخيار `link_path` وسوم التاريخ والوقت، لكن ليس في المجموعة حقل DateTime لقراءتها منه، لذلك لن يُقترح العنصر كرابط.
+    # {$name} is the field name from the configuration; Don’t localize `preview_path_date_field`
+    link_path_date_field_not_found: يشير الخيار `preview_path_date_field` إلى حقل باسم `{$name}`، لكن لا يوجد حقل DateTime معرّف بهذا الاسم، لذلك لن يُقترح العنصر كرابط.
+    # {$name} is the template tag from the configuration; Don’t localize `link_path`
+    link_path_field_not_found: يشير الخيار `link_path` إلى `{$name}`، لكن لا يوجد حقل معرّف بهذا الاسم في المجموعة، لذلك لن يُقترح العنصر كرابط.
     # {$name} is the default identifier field name; Don’t localize `identifier_field` and `slug`
     missing_identifier_field: لا تحتوي المجموعة على حقل `{$name}` لتسمية العناصر الجديدة به، لذلك يحصل كل عنصر جديد على معرف فريد عشوائي. أضف حقل `{$name}`، أو اضبط الخيار `identifier_field` أو `slug`.
     # Don’t localize `slug`, `i18n`, `multiple_files`, `multiple_folders` and `multiple_root_folders`
     slug_i18n_ineffective: ليس للخيار `i18n` الخاص بـ `slug` أي تأثير، لأن المجموعة لا تستخدم بنية التدويل `multiple_files` أو `multiple_folders` أو `multiple_root_folders`، حيث يكون لكل لغة ملف خاص بها.
     # Don’t localize `slug`, `template` and `auto_increment`
     slug_template_ignored: يتم تجاهل الخيار `template` الخاص بـ `slug`، لأن الخيار `auto_increment` يرقّم المعرفات الفريدة بدلاً من ذلك.
+    # Don’t localize `slug_field`, `i18n` and `localize`
+    slug_field_not_localized: لا تأثير للخيار `slug_field` دون معرفات فريدة مترجمة. فعّل خيار المعرف الفريد ضمن `i18n` أو استخدم العلامة `localize` في قالب المعرف الفريد، مع بنية تدويل تحتوي على ملف لكل لغة.
+    slug_field_nested: لا تأثير للخيار `slug_field` في مجموعة تحتوي على عناصر متداخلة.
+    slug_field_field: لا تأثير للخيار `slug_field` لأنه يوجد حقل معرّف باسم `{$key}`.
     # {$file} is the file path; Don’t localize `file`, `locale`, `i18n`, `false`,
     # `omit_default_locale_from_file_path` and the example paths. The curly brackets in the examples
     # are escaped with backslashes for MessageFormat 2
     locale_not_omitted_from_file_path: لا يمكن إزالة العنصر النائب `locale` من مسار `file` بالقيمة `{$file}`، لذلك تبقى اللغة الافتراضية فيه على الرغم من خيار التدويل `omit_default_locale_from_file_path`. لاستبعاد اللغة، استخدم العنصر النائب كاسم مجلد كامل، مثل `\{\{locale\}\}/about.md`، أو بين اسم الملف والامتداد، مثل `about.\{\{locale\}\}.md`. للإبقاء عليها، اضبط الخيار على `false` في الخيار `i18n` الخاص بالملف.
+    # Don’t localize `admin`
+    collection_file_admin_ignored: الخيار `admin` مدعوم للمفردات فقط. سيتم تجاهله.
     # Don’t localize `i18n`
     i18n_not_configured: الخيار `i18n` مفعّل، لكن التدويل غير مُعد على المستوى الأعلى من الإعدادات أو في المجموعة، لذلك ليس للخيار أي تأثير.
     # Don’t localize `public_folder` and `media_folder`
@@ -3707,6 +4234,7 @@ config_editor:
     private_config: لا يمكن تعديل الإعدادات هنا، لأن جزءاً منها في ملف إعدادات خاص.
     no_file_access: لا يمكن تعديل الإعدادات مع هذا الخادم الخلفي.
     read_only: لا يمكنك تعديل الإعدادات، لأنه لا يمكنك إجراء تغييرات على المستودع.
+    other_branch: لا يمكن تعديل الإعدادات هنا، لأنك تعمل على فرع غير الفرع المضبوط، بينما يقدم الموقع إعداداته الخاصة.
   # Finding the configuration file in the repository
   locating: جارٍ البحث عن ملف الإعدادات في المستودع…
   # {$url} is the URL the configuration file is served at
@@ -3736,6 +4264,16 @@ config_editor:
   file_collection: مجموعة ملفات
   singleton: مفرد
   divider: فاصل
+  # Group of collections and singletons, shown under a heading in the collection list
+  collection_group: تجميعة المجموعات
+  add_collection_group: إضافة تجميعة مجموعات
+  # Item of the collection list standing for the settings of a collection group
+  group_settings: إعدادات التجميعة
+  # Choice of the Collection Group list for an item that isn’t in a group
+  no_collection_group: بلا
+  # Action to move the items of a collection group out of it and remove the group
+  ungroup_collections: فك التجميع
+  ungroup_collections_confirm: هل تريد نقل عناصر هذه التجميعة خارجها؟ ستتم إزالة التجميعة وخياراتها.
   # Label of a collection list item without a name
   unnamed: بلا اسم
   add_item: إضافة
@@ -3748,6 +4286,16 @@ config_editor:
   text: نص
   # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
   list: قائمة
+  # Choice of a value that is a number
+  number: رقم
+  # Actions on a list of values, e.g. of a Relation field filter
+  add_value: إضافة قيمة
+  delete_value: حذف القيمة
+  # Asked before a change of an option that would lose some of its settings; {$name} is the option name
+  discard_settings: تجاهل الإعدادات
+  discard_settings_confirm: لا يمكن الاحتفاظ ببعض إعدادات “{$name}” مع هذا الاختيار. هل تريد تجاهلها؟
+  # Shown in the Index File tab while the index file has no fields of its own
+  index_file_no_fields: يستخدم ملف الفهرس حقول المجموعة. أضف حقلاً لمنحه حقولاً خاصة به.
   no_options: لا يوجد ما يمكن تعديله هنا.
   no_schema: لا يمكن تعديل الخيارات، لأن إصدار نظام إدارة المحتوى هذا لا يتضمن مخطط الإعدادات.
   # Tabs of a collection or singleton
@@ -3755,6 +4303,16 @@ config_editor:
   fields: الحقول
   files: الملفات
   add_file: إضافة ملف
+  # Companion files: other files of each entry of an entry collection, edited in tabs
+  companion_files: الملفات المرافقة
+  add_companion_file: إضافة ملف مرافق
+  # {$name} is the companion file label or name
+  delete_companion_file_confirm: هل تريد حذف “{$name}”؟ تبقى ملفات محتواه في المستودع.
+  # Don’t localize `nested`, `meta.path` and `file`
+  companion_files_unsupported: لا يمكن استخدام الملفات المرافقة مع الخيار `nested` أو `meta.path` أو `file`.
+  # Below the input for the path of a new companion file. The curly brackets are escaped; Don’t localize `slug`
+  companion_path_description: المسار النسبي إلى مجلد المجموعة، دون امتداد ملف، مثل \{\{slug\}\}/details.
+  companion_path_error: أدخل مساراً نسبياً إلى مجلد المجموعة يحتوي على \{\{slug\}\}.
   # Field tree
   add_field: إضافة حقل
   add_subfield: إضافة حقل فرعي
@@ -3767,21 +4325,36 @@ config_editor:
   # Field groups, shown as tabs in the entry editor
   field_group: مجموعة حقول
   add_field_group: إضافة مجموعة حقول
-  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  # Action to put the fields of a collection, file or Object/List field in a field group, so more groups can be added
   group_fields: تجميع الحقول
   # Button submitting the dialog of the action above
   group: تجميع
   ungroup_fields: فك تجميع الحقول
   ungroup_fields_confirm: هل تريد إخراج الحقول من مجموعاتها؟ ستُزال المجموعات وخياراتها.
   # {$name} is the field group label or name
-  delete_field_group_confirm: هل تريد حذف “{$name}” وحقولها؟ تبقى القيم المدخلة فيها في ملفات المحتوى.
+  delete_field_group_confirm: هل تريد حذف “{$name}” وحقولها؟ تبقى القيم المدخلة فيها في ملفات المحتوى ما لم تختر إزالتها عند الحفظ.
   # Kind of an item standing for the fields defined together in the `fieldsets` option
   fieldset: طقم حقول
   fieldset_description: حقول هذا الطقم معرّفة في علامة تبويب “أطقم الحقول”. ينطبق تغييرها في كل موضع يُضمَّن فيه الطقم.
   fieldset_missing: طقم الحقول هذا غير معرّف.
   edit_fieldset: تعديل طقم الحقول
+  # Shown below the input for the `max_depth` option of an include of a fieldset; Don’t localize `required` and `false`
+  fieldset_max_depth_description: 'عدد مرات تداخل طقم الحقول، بما في ذلك الطقم الخارجي. ينبغي أن يكون لحقل List الذي يكرره `required: false`، وإلا فلن يمكن حفظ القائمة الفارغة الأعمق.'
   # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
   edit_in_field_list: لتعديل هذا العنصر، حدده في قائمة الحقول.
+  # The `condition` option of a field, which shows it only when other fields have certain values.
+  # {$number} is the position of the rule
+  condition_rule: القاعدة {$number}
+  condition_combinator: دمج القواعد باستخدام
+  condition_field: الحقل
+  condition_operator: المعامل
+  condition_value: القيمة
+  choose_field: اختر حقلاً
+  choose_value: اختر قيمة
+  add_rule: إضافة قاعدة
+  delete_rule: حذف القاعدة
+  condition_unsupported: لا يمكن تعديل هذا الشرط هنا. عدّله في ملف الإعدادات.
+  delete_condition: حذف الشرط
   # Fieldsets tab
   fieldsets: أطقم الحقول
   fieldsets_description: طقم الحقول هو مجموعة حقول يمكن تضمينها في أي مجموعة أو ملف، أو في حقل List أو Object أو SEO.
@@ -3791,6 +4364,8 @@ config_editor:
   # {$name} is the fieldset name
   delete_fieldset_confirm: هل تريد حذف “{$name}”؟
   delete_used_fieldset_confirm: هل تريد حذف “{$name}”؟ تُنسخ حقوله إلى المواضع التي يُضمَّن فيها.
+  # {$name} is the fieldset name
+  recursive_fieldset_not_deletable: لا يمكن حذف “{$name}” ما دام مُضمَّناً في مكان آخر، لأنه يتضمن نفسه. أزل عمليات التضمين تلك أولاً.
   # Choice between a new field or variable type, and including a fieldset
   add_kind: ما المراد إضافته
   new_field: حقل جديد
@@ -3803,16 +4378,21 @@ config_editor:
   # {$name} is the collection or singleton name
   delete_confirm: هل تريد حذف “{$name}”؟ تبقى ملفات محتواه في المستودع.
   delete_divider_confirm: هل تريد حذف هذا الفاصل؟
+  # {$name} is the collection group label or name
+  delete_collection_group_confirm: هل تريد حذف “{$name}” وكل ما بداخلها؟ تبقى ملفات المحتوى في المستودع.
   # {$name} is the field or variable type label or name
-  delete_field_confirm: هل تريد حذف “{$name}”؟ تبقى القيم المدخلة فيه في ملفات المحتوى.
+  delete_field_confirm: هل تريد حذف “{$name}”؟ تبقى القيم المدخلة فيه في ملفات المحتوى ما لم تختر إزالتها عند الحفظ.
   # {$name} is the file label or name
   delete_file_confirm: هل تريد حذف “{$name}”؟ يبقى ملف محتواه في المستودع.
+  # {$name} is the name of an item in a list, e.g. a preview size
+  delete_item_confirm: هل تريد حذف “{$name}”؟
   # Dialog to add a collection, a file of a file collection, or a singleton
   add_dialog_title:
     entry: إضافة مجموعة عناصر
     file: إضافة مجموعة ملفات
     singleton: إضافة مفرد
     collection_file: إضافة ملف
+    companion_file: إضافة ملف مرافق
   name: الاسم
   label: التسمية
   folder: المجلد
@@ -3830,6 +4410,71 @@ config_editor:
   conflict: تغيّر ملف الإعدادات في المستودع منذ أن فتحته. أعد تحميل نظام إدارة المحتوى لتعديل أحدث نسخة.
   save_failed: تعذر حفظ الإعدادات.
   discard_confirm: هل تريد تجاهل التغييرات التي أُجريت على الإعدادات؟
+  # Dialog shown on saving when fields have been renamed, removed or added, to update the content
+  # files along with the configuration
+  content_update:
+    title: تحديث المحتوى
+    # Title and button of the dialog when only options in the configuration are updated
+    save: حفظ
+    intro: تغيّرت بعض الحقول. اختر ما تريد تحديثه في ملفات المحتوى، وسيتم إيداعه مع الإعدادات.
+    # Headings of the groups of changes
+    type:
+      rename: الحقول المعاد تسميتها
+      rename_type: أنواع المتغيرات المعاد تسميتها
+      remove: حذف قيم الحقول المزالة
+      fill: إضافة القيم الافتراضية للحقول الجديدة
+    # {$name} is the collection or file name
+    index_file: '{$name} (ملف الفهرس)'
+    references: الخيارات المحدَّثة في الإعدادات
+    checking: جارٍ التحقق من ملفات المحتوى…
+    none_selected: لم يتم تحديد شيء، لذلك تبقى ملفات المحتوى كما هي.
+    nothing: لا توجد ملفات محتوى تحتاج إلى تغيير.
+    summary: |
+      .input {$count :integer}
+      .match $count
+        0    {{ لن يتم تحديث أي ملف محتوى. }}
+        one  {{ سيتم تحديث ملف محتوى واحد. }}
+        two  {{ سيتم تحديث ملفي محتوى. }}
+        few  {{ سيتم تحديث {$count} ملفات محتوى. }}
+        many {{ سيتم تحديث {$count} ملف محتوى. }}
+        *    {{ سيتم تحديث {$count} ملف محتوى. }}
+    check_failed: تعذر التحقق من ملفات المحتوى. يرجى المحاولة مرة أخرى.
+    config_file: ملف الإعدادات هو أيضاً ملف محتوى، لذلك لا يتم تحديثه مع المحتوى.
+    skipped: |
+      .input {$count :integer}
+      .match $count
+        0    {{ لن يُترك أي ملف كما هو. }}
+        one  {{ سيتم ترك ملف واحد كما هو. }}
+        two  {{ سيتم ترك ملفين كما هما. }}
+        few  {{ سيتم ترك {$count} ملفات كما هي. }}
+        many {{ سيتم ترك {$count} ملفاً كما هي. }}
+        *    {{ سيتم ترك {$count} ملف كما هي. }}
+    # Why a file is left as it is
+    skip_reason:
+      conflict: توجد قيمة بالفعل تحت الاسم الجديد.
+      shared: مجموعة أخرى تستخدم الملف نفسه ما زالت تحتوي على الحقل.
+      body_field: يشمل التغيير متن الملف.
+      read_only: لا يمكن تغيير الملف.
+      data_loss: ستؤدي إعادة حفظ الملف إلى فقدان بعض بياناته.
+      failed: تعذر التحقق من الملف. راجع Console المتصفح للحصول على التفاصيل.
+    # Shown after a shortened list of files; {$count} is the number of files not listed
+    more: |
+      .input {$count :integer}
+      .match $count
+        0    {{ …ولا توجد ملفات أخرى }}
+        one  {{ …وملف واحد آخر }}
+        two  {{ …وملفان آخران }}
+        few  {{ …و {$count} ملفات أخرى }}
+        many {{ …و {$count} ملفاً آخر }}
+        *    {{ …و {$count} ملف آخر }}
+    removal_warning: لا يمكن استعادة القيم المحذوفة في نظام إدارة المحتوى. لاسترجاعها، تراجع عن الإيداع (Revert) في مستودعك.
+    note: قد تظل قوالب موقعك وقوالب المعاينة المخصصة وخطافات الأحداث (Event Hooks) تستخدم الأسماء القديمة. لا يتم تحديثها، ولا المسودات غير المحفوظة.
+    unpublished_note: لا يتم تحديث العناصر غير المنشورة أيضاً، وقد تتعارض مع هذا التغيير.
+    # Buttons
+    ok_button: حفظ وتحديث المحتوى
+    config_only: حفظ الإعدادات فقط
+    content_changed: تغيّر المحتوى في هذه الأثناء. تحقق مما سيتم تحديثه، ثم احفظ مرة أخرى.
+    save_failed: تعذر حفظ الإعدادات والمحتوى.
   # Shown when the user comes back to the editor with changes not saved yet
   restored: تمت استعادة التغييرات التي أجريتها سابقاً ولم تحفظها بعد.
   # Infobars shown after saving to a Git repository
@@ -3869,6 +4514,59 @@ viewing_editorial_workflow_without_review: 'أنت تعرض الآن لوحة س
 # page only lists the drafts
 viewing_preview_workflow: 'أنت تعرض الآن صفحة المسودات. المسودات: {$draft}. بانتظار الحذف: {$deletion}.'
 
+change_set:
+  # Button on the Workflow page to start a group of changes reviewed together, and the title of the
+  # dialog asking for its name
+  new: مجموعة تغييرات جديدة
+  # Label of the name field in that dialog
+  name: اسم مجموعة التغييرات
+  create: إنشاء
+  creating: جارٍ إنشاء مجموعة التغييرات…
+  created: مجموعة التغييرات جاهزة.
+  create_failed: تعذر إنشاء مجموعة التغييرات. يرجى المحاولة مرة أخرى.
+  # Heading of the list of change sets on the Workflow page
+  change_sets: مجموعات التغييرات
+  open: فتح
+  # Accessible name of the Open button on a change set card
+  open_named: فتح {$name}
+  files: |
+    .input {$count :integer}
+    .match $count
+      0    {{ لا توجد ملفات }}
+      one  {{ ملف واحد }}
+      two  {{ ملفان }}
+      few  {{ {$count} ملفات }}
+      many {{ {$count} ملفاً }}
+      *    {{ {$count} ملف }}
+  working_notice: أنت تعمل على مجموعة التغييرات “{$name}”. تُراجَع تغييراتك وتُنشر معاً.
+  review: مراجعة
+  leave: مغادرة
+  preview: فتح المعاينة
+  publish: نشر
+  publish_title: نشر مجموعة التغييرات
+  publish_message: سيتم نشر كل التغييرات في مجموعة التغييرات هذه معاً.
+  publish_failed: تعذر نشر مجموعة التغييرات. يرجى المحاولة مرة أخرى.
+  # Warning in the dialog confirming the publishing, when the user has edits not saved yet
+  unsaved_drafts: لن تُنشر مسوداتك غير المحفوظة في مجموعة التغييرات هذه.
+  # Error notification when the changes are saved but no review can be started for them
+  open_request_failed: تعذر فتح طلب مراجعة لمجموعة التغييرات هذه. تغييراتك محفوظة. أعد تحميل الصفحة للمحاولة مرة أخرى.
+  discard_title: تجاهل مجموعة التغييرات
+  discard_message: ستُفقد كل التغييرات في مجموعة التغييرات هذه. لا يمكن التراجع عن ذلك.
+  discard_failed: تعذر تجاهل مجموعة التغييرات. يرجى المحاولة مرة أخرى.
+  status_failed: تعذر تغيير الحالة. يرجى المحاولة مرة أخرى.
+  # Accessible name of the menu to move a change set to another stage
+  change_status: تغيير حالة مجموعة التغييرات
+  empty: لا توجد تغييرات بعد. عدّل عنصراً أو وسيطاً واحفظه لإضافته إلى مجموعة التغييرات هذه.
+  other_files: ملفات أخرى
+  deleted: (محذوف)
+  # Error notifications when publishing is refused: the set has been committed to since it was
+  # opened, or holds changes the CMS can’t show
+  publish_refused_changed: تم تغيير مجموعة التغييرات هذه منذ أن فتحتها. أعد تحميل الصفحة لمراجعة أحدث نسخة قبل نشرها.
+  publish_refused_other: لا يمكن نشر مجموعة التغييرات هذه هنا، لأنها تأتي مع تغييرات لا يمكن لنظام إدارة المحتوى عرضها لك. اطلب من أحد المطورين مراجعتها.
+  # Warning on the change set screen when someone else has added changes, and the button to load them
+  changed_elsewhere: تم تغيير مجموعة التغييرات هذه في مكان آخر. أعد التحميل لمراجعة أحدث نسخة قبل المتابعة.
+  reload: إعادة تحميل
+
 # Workflow status names. `drafts` is the plural form used as a column heading,
 # while `draft` is the singular form used in the editor’s status button.
 status:
@@ -3885,6 +4583,137 @@ status:
   deploying: جارٍ النشر على الموقع
 
 workflow:
+  # Reviews of unpublished entries
+  review:
+    # Warning notification when an entry has been moved to the Ready stage but the pull request
+    # couldn’t be approved on the Git service
+    approval_failed: تغيّرت الحالة، لكن تعذر تسجيل الموافقة على خدمة Git.
+    # Error when the review has been sent but the status couldn’t be changed afterwards
+    submitted_but_not_moved: تم إرسال مراجعتك، لكن تعذر تغيير الحالة. لا ترسل المراجعة مرة أخرى؛ غيّر الحالة يدوياً.
+    # Error when the same review or comment is already being sent
+    already_submitting: يجري إرسال هذا بالفعل.
+    # Error when the user isn’t permitted to do something with a review
+    not_allowed: لا يمكنك فعل ذلك بهذه المراجعة.
+    # Button that opens the Review dialog, in the editor toolbar and the Review panel, and the title of
+    # that dialog
+    review: مراجعة
+    # Button in the notice saying changes have been requested, which opens the Review panel
+    show: عرض المراجعة
+    # Buttons in the Review dialog that submit the review, and the button on a changed field that
+    # opens a text box to comment on it
+    comment: تعليق
+    request_changes: طلب تغييرات
+    approve: موافقة
+    # Outcome of a review in the Review panel
+    verdict_approved: تمت الموافقة
+    verdict_changes_requested: طُلبت تغييرات
+    verdict_commented: تم التعليق
+    # A review posted through a shared account on behalf of someone. {$name} is who reviewed, {$login}
+    # is the shared account
+    author_via: '{$name} عبر {$login}'
+    # Stands for someone whose account no longer exists
+    unknown_author: مستخدم غير معروف
+    # Note on a review made before the entry was last changed
+    outdated: قديمة
+    # Note on a review that has been dismissed on the Git service
+    dismissed: مستبعدة
+    # Note on a review or comment by someone who can’t make changes to the repository
+    outsider: لا توجد صلاحية كتابة
+    refresh: تحديث
+    # Notes in the Review panel and dialog, for a public and a private repository, and for one that
+    # may be either. {$service} is the Git service name
+    visibility_public: تُنشر التعليقات على {$service}، حيث يمكن لأي شخص قراءتها.
+    visibility_private: تُنشر التعليقات على {$service}، حيث يمكن لأي شخص لديه صلاحية الوصول إلى المستودع قراءتها.
+    visibility_unknown: تُنشر التعليقات على {$service}. إذا كان المستودع عاماً، فيمكن لأي شخص قراءتها.
+    # Added to the notes above for a user whose reviews are posted through a shared account
+    visibility_signature: تتضمن مراجعاتك اسمك واسم المستخدم الخاص بك.
+    load_failed: تعذر تحميل المراجعات.
+    empty: لا توجد مراجعات أو تعليقات بعد.
+    # Label of the text box and button for a general comment in the Review panel
+    add_comment_label: إضافة تعليق
+    add_comment: إضافة تعليق
+    reply: رد
+    # Accessible name of the text box of a reply
+    reply_label: ردك
+    resolve: حلّ
+    reopen: إعادة الفتح
+    # Heading of a collapsed resolved comment. {$label} is the field label
+    resolved_label: 'تم الحل: {$label}'
+    # Heading of a resolved discussion started on the Git service
+    resolved_thread: سلسلة نقاش محلولة
+    # Where a discussion started on the Git service is. {$path} is a file path, {$line} a line number
+    thread_line: '{$path}، السطر {$line}'
+    # Link to a discussion the CMS can’t reply to. {$service} is the Git service name
+    reply_on: الرد على {$service}
+    # Accessible name of the button with a field label that jumps to the field. {$label} is the label
+    go_to_field: الانتقال إلى {$label}
+    comment_failed: تعذر نشر التعليق. يرجى المحاولة مرة أخرى.
+    failed: تعذر إرسال مراجعتك. يرجى المحاولة مرة أخرى.
+    submitted: تم إرسال مراجعتك.
+    # Section of the Review panel listing who is asked to review
+    requested_reviewers: المراجعون المطلوبون
+    no_requested_reviewers: لم تُطلب المراجعة من أحد.
+    request_review: طلب مراجعة
+    # Accessible name of the button to withdraw a review request. {$name} is the person
+    remove_reviewer: إزالة {$name}
+    no_candidates: لا يوجد شخص آخر يمكن الطلب منه.
+    candidates_failed: تعذر تحميل قائمة الأشخاص.
+    reviewer_failed: تعذر تحديث المراجعين. يرجى المحاولة مرة أخرى.
+    # Shown in the Review panel when the entry has no unpublished changes
+    nothing_to_review: لا يوجد ما يمكن مراجعته.
+    # Explains why the Review button is disabled
+    unsaved: احفظ تغييراتك قبل المراجعة.
+    # Accessible name of the Comment button of a changed field, file or entry. {$label} is the field
+    # label, with the language name if there are several, or the name of the file or entry
+    comment_on_field: التعليق على {$label}
+    comment_on_entry: التعليق على العنصر بأكمله
+    # Label of a comment on a whole entry, which is also written to the Git service
+    whole_entry: العنصر بأكمله
+    # Note on a comment not submitted yet
+    pending: معلّق
+    summary_label: الملخص
+    # Heading of the changes in the Review dialog
+    changes: التغييرات
+    new_entry: لم يُنشر هذا العنصر بعد، لذلك كل ما فيه جديد.
+    # The same messages for one of the files of an entry made of several files
+    new_file: لم يُنشر هذا الملف بعد، لذلك كل ما فيه جديد.
+    deleted_file: سيتم حذف هذا الملف عند نشر العنصر.
+    diff_failed: تعذر تحميل التغييرات.
+    head_changed: تم تغيير هذا العنصر منذ أن فتحت مربع الحوار. اطّلع على أحدث التغييرات قبل الإرسال.
+    show_latest: إظهار أحدث التغييرات
+    # Warning on the change set page and in the Review dialog of asset files, when there are new
+    # changes
+    files_changed: تم تغيير الملفات منذ أن فتحتها. اطّلع على أحدث التغييرات قبل الإرسال.
+    # Kind of change of a file in the Review dialog of the files changed in the Asset Library
+    file_uploaded: مرفوع
+    file_deleted: محذوف
+    file_metadata: تغيّرت البيانات الوصفية
+    # Confirmation shown when the Review dialog is closed with text that hasn’t been sent
+    discard_title: هل تريد تجاهل المراجعة؟
+    discard_message: لم يُرسل ما كتبته وسيُفقد.
+    discard: تجاهل
+    # Notice at the top of the entry editor. {$names} lists who asked for changes
+    changes_requested_by: طُلبت تغييرات من {$names}.
+    changes_requested_by_updated: طُلبت تغييرات من {$names}. تم تحديث العنصر منذ ذلك الحين.
+  # Notifications in the global toolbar, shown above the title of the entry or change set, or the
+  # number of files
+  review_notifications:
+    # The signed-in user is asked to review the change
+    review_requested: مراجعتك مطلوبة
+    # Reviewers have asked the signed-in user to revise their change. {$names} lists the reviewers
+    changes_requested: تغييرات مطلوبة من {$names}
+  # Summary of the reviews of an unpublished entry, shown on the cards of the Editorial Workflow page
+  review_badge:
+    changes_requested: طُلبت تغييرات
+    approved: تمت الموافقة
+    # The signed-in user has been asked to review and hasn’t done so yet
+    review_requested: طُلبت المراجعة
+    # Shown next to “Changes requested” or “Approved”. {$names} is the list of reviewers
+    by: من {$names}
+    # Shown next to “Changes requested” when changes have been made since they were asked for
+    updated_since: تم التحديث منذئذ
+    # Stands for a reviewer whose account no longer exists
+    unknown_reviewer: مستخدم غير معروف
   # Buttons on a pending deletion card, and their confirmation dialogs. The two actions are the
   # reverse of a normal card’s: one calls the removal off, the other carries it out. The card’s own
   # buttons are labelled “Cancel” and “Delete”; the dialog needs the longer form, because it already
@@ -3993,6 +4822,27 @@ workflow:
       *    {{ لم يتم نشر {$count} منها بعد، لذلك سيتم تجاهل تغييراتك غير المنشورة. ستبقى أي نسخ منشورة كما هي. }}
   # Confirmation dialog shown before merging the pull request. Keep the wording free of Git jargon.
   confirm_publishing_entry_after_build: هل أنت متأكد من أنك تريد نشر هذا العنصر؟ ستظهر تغييراتك على الموقع المباشر بعد إعادة بناء موقعك.
+  # Publish dialogs of entries, change sets and asset requests: warning shown when reviewers have
+  # requested changes, which doesn’t prevent publishing. {$names} is the list of those reviewers
+  publish_changes_requested: طُلبت تغييرات من {$names}.
+  # Same as above, when changes have been made since they were requested
+  publish_changes_requested_updated: طُلبت تغييرات من {$names}. أُجريت تغييرات إضافية منذ ذلك الحين.
+  # Same place, when changes have been made since every approval. {$names} is the list of those who
+  # approved
+  publish_approval_outdated: وافق {$names} على نسخة سابقة. أُجريت تغييرات إضافية منذ ذلك الحين.
+  # Publish and schedule dialogs: heading of the list of the files in the media folder that are
+  # published along with the entry, followed by the note on each file, next to its path
+  files_published_along: 'ستُنشر هذه الملفات مع العنصر:'
+  file_new: جديد
+  file_replaced: يحل محل الملف المنشور
+  # Notice shown in the entry editor when the entry has unpublished changes that someone else saved
+  # as a draft, which the user’s own changes are added to. {$name} is the name of that person and
+  # {$time} when the draft was last saved
+  existing_draft: لدى {$name} تغييرات غير منشورة على هذا العنصر، آخر حفظ لها {$time}. سيُضاف إليها كل ما تحفظه.
+  compare_with_published: المقارنة مع المنشور
+  # Publish dialogs: warning shown when the entry has unpublished changes that someone else saved.
+  # {$name} is the name of that person
+  publishes_others_changes: سيؤدي هذا أيضاً إلى نشر التغييرات التي حفظها {$name} في هذا العنصر.
   # Workflow page: toast notifications shown while an entry is being published from a card, and
   # once publishing has completed
   publishing_entry: جارٍ نشر العنصر…
@@ -4011,12 +4861,28 @@ workflow:
   # Error notification when an entry can’t be published because its branch has been committed to
   # since the entry was opened, so what would be published isn’t what was reviewed
   publish_refused_entry_changed: تم تغيير العنصر منذ أن فتحته. أعد تحميل الصفحة لمراجعة أحدث نسخة قبل نشره.
+  # Error notification when an entry can’t be published from the CMS, because it uses an SVG image
+  # in a field that doesn’t allow SVG images, as they can contain a script that would run on the
+  # site. Keep the wording free of Git jargon
+  publish_refused_svg_images: لا يمكن نشر هذا العنصر هنا، لأنه يستخدم صورة SVG، التي يمكن أن تحتوي على نص برمجي. استخدم صيغة صور أخرى، أو اطلب من أحد المطورين فحص الصورة والسماح بصور SVG في الحقل.
   review_on_x: المراجعة على {$service}
   from_fork: من نسخة متفرعة
   fork_entry_editable: يأتي هذا العنصر من طلب سحب لأحد المساهمين تم فتحه من “{$fork}”. يتم حفظ تغييراتك في الفرع الخاص به. راجع طلب السحب وادمجه على خدمة Git.
   fork_entry_locked: يأتي هذا العنصر من طلب سحب لأحد المساهمين تم فتحه من “{$fork}”. لا يسمح المساهم للمشرفين بتعديله، لذلك يمكن عرضه فقط هنا.
   fork_not_editable: لا يسمح المساهم للمشرفين بتعديل طلب السحب هذا.
   fork_entry_gone: لم يعد طلب السحب الخاص بالمساهم مفتوحاً، لذلك لا يمكن حفظ التغييرات فيه.
+  # Error shown in the save error dialog when Save and Publish would also change entries or files of
+  # collections whose changes have to be reviewed on the Git service. `{$collections}` is one
+  # collection name or a list of them
+  publish_changes_reviewed_externally: |
+    .input {$count :integer}
+    .match $count
+      0    {{ لا يحدّث هذا التغيير عناصر أو ملفات في مجموعات أخرى. }}
+      one  {{ يحدّث هذا التغيير أيضاً عناصر أو ملفات في المجموعة “{$collections}”، التي يجب مراجعتها على {$service}، لذلك لا يمكن نشره فوراً. احفظ العنصر للمراجعة بدلاً من ذلك. }}
+      two  {{ يحدّث هذا التغيير أيضاً عناصر أو ملفات في هذه المجموعات: {$collections}. يجب مراجعتها على {$service}، لذلك لا يمكن نشره فوراً. احفظ العنصر للمراجعة بدلاً من ذلك. }}
+      few  {{ يحدّث هذا التغيير أيضاً عناصر أو ملفات في هذه المجموعات: {$collections}. يجب مراجعتها على {$service}، لذلك لا يمكن نشره فوراً. احفظ العنصر للمراجعة بدلاً من ذلك. }}
+      many {{ يحدّث هذا التغيير أيضاً عناصر أو ملفات في هذه المجموعات: {$collections}. يجب مراجعتها على {$service}، لذلك لا يمكن نشره فوراً. احفظ العنصر للمراجعة بدلاً من ذلك. }}
+      *    {{ يحدّث هذا التغيير أيضاً عناصر أو ملفات في هذه المجموعات: {$collections}. يجب مراجعتها على {$service}، لذلك لا يمكن نشره فوراً. احفظ العنصر للمراجعة بدلاً من ذلك. }}
   # Error shown in the save error dialog when an entry can’t be saved for review, because a request
   # the CMS doesn’t show is already open from the branch the entry would be saved to. `{$number}` is
   # the request number, e.g. `#12` on GitHub or `!12` on GitLab. Keep the wording free of Git jargon
@@ -4112,6 +4978,8 @@ prefs:
     api_key_saved: تم حفظ مفتاح API.
     api_key_removed: تم إزالة مفتاح API.
     api_key_invalid: مفتاح API المقدم غير صالحة. يرجى التحقق والمحاولة مرة أخرى.
+    model_saved: تم حفظ النموذج.
+    model_deleted: تم حذف النموذج.
 
   # Preferences operation errors
   error:
@@ -4204,6 +5072,8 @@ prefs:
       # Photo credit attribution
       # {$service} is the stock photo service name
       credit: الصور مقدمة من {$service}
+      # {$service} is the stock video service name
+      video_credit: الفيديوهات مقدمة من {$service}
       no_services: لم يتم إعداد أي <a>خدمات صور جاهزة</a>.
     cloud_storage:
       api_keys:
@@ -4213,6 +5083,13 @@ prefs:
       # {$service} is the cloud storage service name
       field_label: مفتاح API لـ {$service}
       no_services: لم يتم إعداد أي <a>خدمات تخزين سحابي</a>.
+    # YouTube search. Don’t localize “YouTube”
+    youtube:
+      api_keys:
+        title: مفتاح YouTube API
+        description: إدارة مفتاح API لـ <a>البحث في YouTube</a>.
+      # API key input label. {$service} is “YouTube”
+      field_label: مفتاح API لـ {$service}
 
   # AI panel
   ai:
@@ -4223,6 +5100,44 @@ prefs:
     # API key input label, e.g., “OpenAI GPT API Key”
     # {$service} is the AI service name
     field_label: مفتاح API لـ {$service}
+
+    # Section to add models of the user’s own, such as one served by Ollama on their computer
+    custom_models:
+      title: نماذجك الخاصة
+      description: أضف نماذج خاصة بك، مثل نموذج يقدمه Ollama على حاسوبك. تُحفظ في هذا المتصفح فقط.
+      add: إضافة نموذج
+      edit: تعديل النموذج
+      delete: حذف النموذج
+      # {$model} is the model name
+      confirm_delete: هل أنت متأكد من أنك تريد حذف النموذج “{$model}”؟ ستتم إزالة مزوده أيضاً إذا كان آخر نموذج لديه.
+      # Provider step of the dialog
+      provider: المزود
+      provider_description: حدد مزوداً، أو أضف نقطة نهاية مخصصة، مثل Ollama أو بوابة LLM.
+      new_provider: نقطة نهاية مخصصة جديدة
+      next: التالي
+      provider_name: اسم المزود
+      api_type: نوع API
+      api_type_default: الافتراضي
+      api_type_chat_completions: Chat Completions API
+      api_type_responses: Responses API
+      api_type_messages: Messages API
+      url: رابط نقطة النهاية
+      url_placeholder: http://localhost:11434
+      api_key: مفتاح API (اختياري)
+      # Model step of the dialog
+      model_id: معرّف النموذج
+      model_name: اسم العرض
+      model_url: رابط نقطة النهاية (اختياري)
+      vision: يقبل الصور
+      thinking: يفكر قبل الإجابة
+      max_output_tokens: الحد الأقصى لرموز الإخراج (Tokens)
+      error:
+        missing_name: أدخل اسماً للمزود.
+        duplicate_name: يوجد مزود بهذا الاسم بالفعل.
+        invalid_url: أدخل رابطاً صالحاً يبدأ بـ http:// أو https://.
+        missing_id: أدخل معرّف النموذج.
+        duplicate_id: لدى هذا المزود نموذج بهذا المعرّف بالفعل.
+        missing_url: أدخل رابط نقطة نهاية النموذج أو المزود.
 
   # Accessibility panel
   accessibility:
@@ -4277,6 +5192,33 @@ prefs:
         field_label: ترويسة التفويض (Authorization header) (مثل Bearer <token>) (اختياري)
         saved: تم حفظ ترويسة التفويض.
         removed: تم إزالة ترويسة التفويض.
+    resave:
+      title: إعادة حفظ المحتوى
+      description: بعد تغيير الإعدادات، مثل ترتيب الحقول، احفظ كل عناصرك مرة أخرى لكتابتها بالصيغة الجديدة في إيداع واحد. لا يتغير المحتوى نفسه، ويُترك نص Markdown كما هو، باستثناء أن مكونات المحرر تُكتب بناتجها الحالي. تُزال التعليقات في الملفات، باستثناء التي في أعلاها والمعيّنة بخيار الحقل “comment”.
+      button_label: إعادة حفظ كل المحتوى
+      checking: جارٍ التحقق من الملفات…
+      nothing: كل الملفات بالصيغة الحالية بالفعل.
+      summary: |
+        .input {$count :integer}
+        .match $count
+          0    {{ لن يتم تحديث أي ملف. }}
+          one  {{ سيتم تحديث ملف واحد. }}
+          two  {{ سيتم تحديث ملفين. }}
+          few  {{ سيتم تحديث {$count} ملفات. }}
+          many {{ سيتم تحديث {$count} ملفاً. }}
+          *    {{ سيتم تحديث {$count} ملف. }}
+      failed: |
+        .input {$count :integer}
+        .match $count
+          0    {{ يمكن إعادة حفظ كل الملفات. }}
+          one  {{ لا يمكن إعادة حفظ ملف واحد وسيُترك كما هو. راجع Console المتصفح للحصول على التفاصيل. }}
+          two  {{ لا يمكن إعادة حفظ ملفين وسيُتركان كما هما. راجع Console المتصفح للحصول على التفاصيل. }}
+          few  {{ لا يمكن إعادة حفظ {$count} ملفات وستُترك كما هي. راجع Console المتصفح للحصول على التفاصيل. }}
+          many {{ لا يمكن إعادة حفظ {$count} ملفاً وستُترك كما هي. راجع Console المتصفح للحصول على التفاصيل. }}
+          *    {{ لا يمكن إعادة حفظ {$count} ملف وستُترك كما هي. راجع Console المتصفح للحصول على التفاصيل. }}
+      check_failed: تعذر التحقق من الملفات. يرجى المحاولة مرة أخرى.
+      save_failed: تعذرت إعادة حفظ المحتوى. يرجى المحاولة مرة أخرى.
+      confirm_button: إعادة الحفظ
 
 # ==============================================================================
 # Keyboard Shortcuts
@@ -4287,6 +5229,8 @@ keyboard_shortcuts_:
   view_content_library: عرض مكتبة المحتوى
   view_asset_library: عرض مكتبة الوسائط
   search: البحث عن العناصر والوسائط
+  next_page: الانتقال إلى الصفحة التالية في قائمة مقسمة إلى صفحات
+  previous_page: الانتقال إلى الصفحة السابقة في قائمة مقسمة إلى صفحات
   create_entry: إنشاء عنصر جديد
   save_entry: حفظ العنصر
   cancel_editing: إلغاء تحرير العنصر

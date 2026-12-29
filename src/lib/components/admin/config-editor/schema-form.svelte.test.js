@@ -117,6 +117,31 @@ const SCHEMA = {
         choices: { type: 'array', items: { type: 'string' } },
       },
     },
+    Deep: { properties: { one: { $ref: '#/definitions/Level1' } } },
+    Level1: { type: 'object', properties: { two: { $ref: '#/definitions/Level2' } } },
+    Level2: { type: 'object', properties: { three: { $ref: '#/definitions/Level3' } } },
+    Level3: {
+      type: 'object',
+      properties: {
+        leaf: { type: 'string' },
+        // Refers back to an ancestor
+        back: { $ref: '#/definitions/Level1' },
+      },
+    },
+    Choices: {
+      properties: {
+        collapsed: { anyOf: [{ type: 'boolean' }, { type: 'string', const: 'auto' }] },
+        date_format: { type: ['string', 'boolean'] },
+        center: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 },
+        length: {
+          anyOf: [
+            { type: 'boolean', const: false },
+            { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 },
+          ],
+        },
+        step: { anyOf: [{ type: 'number' }, { type: 'string', const: 'any' }] },
+      },
+    },
   },
 };
 
@@ -140,48 +165,6 @@ describe('SchemaForm', () => {
       'mode',
       'enabled',
     ]);
-  });
-
-  test('edits the collections of a Relation field, leaving a list with options alone', async () => {
-    vi.mocked(getRawConfigSchema).mockReturnValue({
-      definitions: {
-        RelationField: {
-          properties: {
-            collection: { type: 'string' },
-            file: { type: 'string' },
-            collections: {
-              type: 'array',
-              items: {
-                anyOf: [{ type: 'string' }, { $ref: '#/definitions/RelationFieldCollection' }],
-              },
-            },
-          },
-        },
-        RelationFieldCollection: { type: 'object', properties: {} },
-      },
-    });
-
-    const target = $state(/** @type {Record<string, any>} */ ({ collections: ['posts'] }));
-
-    await render(SchemaForm, { props: { definitionName: 'RelationField', target } });
-
-    const list = page.getByRole('textbox', { name: 'collections' });
-
-    await expect.element(list).toHaveValue('posts');
-    expect(page.getByRole('textbox', { name: 'collection', exact: true }).elements()).toHaveLength(
-      0,
-    );
-
-    await userEvent.fill(list, 'posts\npages');
-    expect(target.collections).toEqual(['posts', 'pages']);
-
-    const withOptions = $state({ collections: ['posts', { collection: 'pages' }] });
-
-    await render(SchemaForm, { props: { definitionName: 'RelationField', target: withOptions } });
-
-    // Only the form above has the input
-    expect(page.getByRole('textbox', { name: 'collections' }).elements()).toHaveLength(1);
-    expect(withOptions.collections).toEqual(['posts', { collection: 'pages' }]);
   });
 
   test('marks the required options', async () => {
@@ -280,12 +263,8 @@ describe('SchemaForm', () => {
     await locale.fill('en');
     expect(target.i18n).toEqual({ default_locale: 'en' });
 
-    // The forms nest two levels deep at most
-    await page.getByRole('button', { name: 'inner' }).click();
-    await expect
-      .poll(() => page.getByRole('textbox', { name: 'default_locale' }).elements())
-      .toHaveLength(2);
-    expect(page.getByRole('button', { name: 'inner' }).elements()).toHaveLength(1);
+    // An object doesn’t get a form again inside its own
+    await expect.element(page.getByRole('button', { name: 'inner' })).not.toBeInTheDocument();
 
     await locale.clear();
     expect(target).toEqual({ logo: 'x' });
@@ -456,7 +435,7 @@ describe('SchemaForm', () => {
     vi.mocked(getRawConfigSchema).mockReturnValue(SCHEMA);
 
     /** @type {Record<string, any>} */
-    const target = $state({ count: 3, ratio: 'half' });
+    const target = $state({ count: 3 });
 
     await render(SchemaForm, { props: { definitionName: 'Thing', target } });
 
@@ -464,7 +443,6 @@ describe('SchemaForm', () => {
     const ratio = page.getByRole('spinbutton', { name: 'ratio' });
 
     await expect.element(count).toHaveValue('3');
-    // A value of another type is shown as empty
     await expect.element(ratio).toHaveValue('');
 
     await ratio.fill('0.5');
@@ -472,6 +450,19 @@ describe('SchemaForm', () => {
 
     await count.clear();
     await expect.poll(() => target).not.toHaveProperty('count');
+  });
+
+  test('leaves out a number option of another type, keeping its value', async () => {
+    vi.mocked(getRawConfigSchema).mockReturnValue(SCHEMA);
+
+    /** @type {Record<string, any>} */
+    const target = $state({ ratio: 'half' });
+
+    await render(SchemaForm, { props: { definitionName: 'Thing', target } });
+
+    await expect.element(page.getByRole('spinbutton', { name: 'count' })).toBeVisible();
+    await expect.element(page.getByRole('spinbutton', { name: 'ratio' })).not.toBeInTheDocument();
+    expect(target).toEqual({ ratio: 'half' });
   });
 
   test('chooses the value of an option with a list of values, or its default', async () => {
@@ -709,5 +700,416 @@ describe('SchemaForm', () => {
     await list.click();
     await page.getByRole('option', { name: 'Default' }).click();
     await expect.poll(() => target).toEqual({ name: 'posts' });
+  });
+
+  test('nests forms as deep as the schema, rendering each once opened', async () => {
+    vi.mocked(getRawConfigSchema).mockReturnValue(SCHEMA);
+
+    /** @type {Record<string, any>} */
+    const target = $state({});
+
+    await render(SchemaForm, { props: { definitionName: 'Deep', target } });
+
+    // Nothing inside is rendered until opened
+    expect(document.querySelectorAll('button.header')).toHaveLength(1);
+
+    await page.getByRole('button', { name: 'one' }).click();
+    await page.getByRole('button', { name: 'two' }).click();
+    await page.getByRole('button', { name: 'three' }).click();
+    await page.getByRole('textbox', { name: 'leaf' }).fill('x');
+    expect(target).toEqual({ one: { two: { three: { leaf: 'x' } } } });
+    // `back` would nest without end
+    await expect.element(page.getByRole('button', { name: 'back' })).not.toBeInTheDocument();
+
+    // It stays rendered when closed
+    await page.getByRole('button', { name: 'one' }).click();
+    await expect
+      .element(page.getByRole('button', { name: 'one' }))
+      .toHaveAttribute('aria-expanded', 'false');
+    expect(document.querySelectorAll('button.header')).toHaveLength(3);
+  });
+
+  test('opens the groups set several levels deep', async () => {
+    vi.mocked(getRawConfigSchema).mockReturnValue(SCHEMA);
+    await render(SchemaForm, {
+      props: { definitionName: 'Deep', target: { one: { two: { three: { leaf: 'y' } } } } },
+    });
+
+    await expect.element(page.getByRole('textbox', { name: 'leaf' })).toHaveValue('y');
+  });
+
+  test('chooses a boolean or a constant string, keeping booleans', async () => {
+    vi.mocked(getRawConfigSchema).mockReturnValue(SCHEMA);
+
+    /** @type {Record<string, any>} */
+    const target = $state({ collapsed: 'auto' });
+
+    await render(SchemaForm, { props: { definitionName: 'Choices', target } });
+
+    const collapsed = page.getByRole('combobox', { name: 'collapsed' });
+
+    await expect.element(collapsed).toHaveTextContent('auto');
+    await collapsed.click();
+    await page.getByRole('option', { name: 'false' }).click();
+    await expect.poll(() => target.collapsed).toBe(false);
+    await collapsed.click();
+    await page.getByRole('option', { name: 'Default' }).click();
+    await expect.poll(() => target).toEqual({});
+  });
+
+  test('chooses a string or a boolean', async () => {
+    vi.mocked(getRawConfigSchema).mockReturnValue(SCHEMA);
+
+    /** @type {Record<string, any>} */
+    const target = $state({ date_format: 'true' });
+
+    await render(SchemaForm, { props: { definitionName: 'Choices', target } });
+
+    const format = page.getByRole('combobox', { name: 'date_format' });
+    const text = page.getByRole('textbox', { name: 'date_format' });
+
+    // A string is kept as text, not turned into a boolean
+    await expect.element(format).toHaveTextContent('Text');
+    await expect.element(text).toHaveValue('true');
+    expect(target.date_format).toBe('true');
+
+    await text.fill('YYYY');
+    expect(target.date_format).toBe('YYYY');
+    await format.click();
+    await page.getByRole('option', { name: 'false' }).click();
+    await expect.poll(() => target.date_format).toBe(false);
+  });
+
+  test('saves a pair of numbers only once both are entered', async () => {
+    vi.mocked(getRawConfigSchema).mockReturnValue(SCHEMA);
+
+    /** @type {Record<string, any>} */
+    const target = $state({});
+
+    await render(SchemaForm, { props: { definitionName: 'Choices', target } });
+
+    const first = page.getByRole('spinbutton', { name: 'center 1' });
+    const second = page.getByRole('spinbutton', { name: 'center 2' });
+
+    await first.fill('-79.5');
+    expect(target).toEqual({});
+    await second.fill('43');
+    await expect.poll(() => target.center).toEqual([-79.5, 43]);
+
+    await second.clear();
+    await expect.poll(() => target).toEqual({});
+    await expect.element(first).toHaveValue('-79.5');
+    await second.fill('44');
+    await expect.poll(() => target.center).toEqual([-79.5, 44]);
+  });
+
+  test('keeps a pair set in the file as it is', async () => {
+    vi.mocked(getRawConfigSchema).mockReturnValue(SCHEMA);
+
+    const center = [1.5, 2];
+    /** @type {Record<string, any>} */
+    const target = $state({ center, length: [10, 60], step: 5 });
+
+    await render(SchemaForm, { props: { definitionName: 'Choices', target } });
+
+    await expect.element(page.getByRole('spinbutton', { name: 'center 1' })).toHaveValue('1.5');
+    await expect.element(page.getByRole('spinbutton', { name: 'length 2' })).toHaveValue('60');
+    await expect.element(page.getByRole('spinbutton', { name: 'step' })).toHaveValue('5');
+    expect($state.snapshot(target)).toEqual({ center: [1.5, 2], length: [10, 60], step: 5 });
+  });
+
+  test('chooses no length, or a pair', async () => {
+    vi.mocked(getRawConfigSchema).mockReturnValue(SCHEMA);
+
+    /** @type {Record<string, any>} */
+    const target = $state({ length: false });
+
+    await render(SchemaForm, { props: { definitionName: 'Choices', target } });
+
+    const length = page.getByRole('combobox', { name: 'length' });
+
+    await expect.element(length).toHaveTextContent('false');
+    await length.click();
+    await page.getByRole('option', { name: 'Custom' }).click();
+    await expect.poll(() => target).toEqual({});
+
+    await page.getByRole('spinbutton', { name: 'length 1' }).fill('10');
+    expect(target).toEqual({});
+    // Still chosen while the pair is incomplete
+    await expect.element(length).toHaveTextContent('Custom');
+    await page.getByRole('spinbutton', { name: 'length 2' }).fill('60');
+    await expect.poll(() => target.length).toEqual([10, 60]);
+    await length.click();
+    await page.getByRole('option', { name: 'Default' }).click();
+    await expect.poll(() => target).toEqual({});
+  });
+
+  test('chooses a number or a constant string', async () => {
+    vi.mocked(getRawConfigSchema).mockReturnValue(SCHEMA);
+
+    /** @type {Record<string, any>} */
+    const target = $state({ step: 'any' });
+
+    await render(SchemaForm, { props: { definitionName: 'Choices', target } });
+
+    const step = page.getByRole('combobox', { name: 'step' });
+    const input = page.getByRole('spinbutton', { name: 'step' });
+
+    await expect.element(step).toHaveTextContent('any');
+    await step.click();
+    await page.getByRole('option', { name: 'Custom' }).click();
+    await expect.poll(() => target).toEqual({});
+    await input.fill('15');
+    expect(target.step).toBe(15);
+    await input.clear();
+    await expect.poll(() => target).toEqual({});
+    await expect.element(input).toBeVisible();
+  });
+
+  test('leaves out values it can’t show, keeping them', async () => {
+    vi.mocked(getRawConfigSchema).mockReturnValue(SCHEMA);
+
+    /** @type {Record<string, any>} */
+    const values = {
+      collapsed: 'true',
+      date_format: 5,
+      center: [1],
+      length: true,
+      step: 'x',
+    };
+
+    const target = $state(structuredClone(values));
+
+    await render(SchemaForm, { props: { definitionName: 'Choices', target } });
+
+    await expect.element(page.getByText('There is nothing to edit here.')).toBeVisible();
+    expect($state.snapshot(target)).toEqual(values);
+  });
+
+  test('offers options left blank in the file, keeping them until set', async () => {
+    vi.mocked(getRawConfigSchema).mockReturnValue(SCHEMA);
+
+    /** @type {Record<string, any>} */
+    const target = $state({ collapsed: null, center: null, step: null });
+
+    await render(SchemaForm, { props: { definitionName: 'Choices', target } });
+
+    await expect
+      .element(page.getByRole('combobox', { name: 'collapsed' }))
+      .toHaveTextContent('Default');
+    await expect.element(page.getByRole('spinbutton', { name: 'center 1' })).toHaveValue('');
+    expect($state.snapshot(target)).toEqual({ collapsed: null, center: null, step: null });
+  });
+
+  test('keeps a boolean or a value to choose left blank in the file', async () => {
+    vi.mocked(getRawConfigSchema).mockReturnValue(SCHEMA);
+
+    /** @type {Record<string, any>} */
+    const target = $state({ enabled: null, mode: null });
+
+    await render(SchemaForm, { props: { definitionName: 'Thing', target } });
+
+    const mode = page.getByRole('combobox', { name: 'mode' });
+
+    await expect.element(mode).toHaveTextContent('Default');
+    expect($state.snapshot(target)).toEqual({ enabled: null, mode: null });
+    await mode.click();
+    await page.getByRole('option', { name: 'fast' }).click();
+    await expect.poll(() => target.mode).toBe('fast');
+    expect(target.enabled).toBeNull();
+  });
+
+  test('keeps a number option left blank in the file', async () => {
+    vi.mocked(getRawConfigSchema).mockReturnValue(SCHEMA);
+
+    /** @type {Record<string, any>} */
+    const target = $state({ count: null });
+
+    await render(SchemaForm, { props: { definitionName: 'Thing', target } });
+
+    const count = page.getByRole('spinbutton', { name: 'count' });
+
+    await expect.element(count).toHaveValue('');
+    expect(target).toEqual({ count: null });
+    await count.fill('2');
+    expect(target.count).toBe(2);
+  });
+
+  test('offers lists and groups left blank in the file, keeping them until set', async () => {
+    vi.mocked(getRawConfigSchema).mockReturnValue(SCHEMA);
+
+    /** @type {Record<string, any>} */
+    const target = $state({ tags: null });
+
+    await render(SchemaForm, { props: { definitionName: 'Lists', target } });
+
+    const tags = page.getByRole('textbox', { name: 'tags' });
+
+    await expect.element(tags).toHaveValue('');
+    expect(target).toEqual({ tags: null });
+    await tags.fill('a');
+    expect(target.tags).toEqual(['a']);
+  });
+
+  test('offers a group left blank in the file', async () => {
+    vi.mocked(getRawConfigSchema).mockReturnValue(SCHEMA);
+
+    /** @type {Record<string, any>} */
+    const target = $state({ one: null });
+
+    await render(SchemaForm, { props: { definitionName: 'Deep', target } });
+
+    await page.getByRole('button', { name: 'one' }).click();
+    await page.getByRole('button', { name: 'two' }).click();
+    await page.getByRole('button', { name: 'three' }).click();
+    expect(target).toEqual({ one: null });
+    await page.getByRole('textbox', { name: 'leaf' }).fill('x');
+    expect(target).toEqual({ one: { two: { three: { leaf: 'x' } } } });
+  });
+
+  test('leaves out a typed number that isn’t finite', async () => {
+    vi.mocked(getRawConfigSchema).mockReturnValue(SCHEMA);
+
+    /** @type {Record<string, any>} */
+    const target = $state({ step: 5 });
+
+    await render(SchemaForm, { props: { definitionName: 'Choices', target } });
+
+    const input = page.getByRole('spinbutton', { name: 'step' });
+
+    await input.fill('Infinity');
+    await expect.poll(() => target).toEqual({});
+    await expect.element(input).toBeVisible();
+  });
+});
+
+/**
+ * The shapes of the options described inline in the configuration schema.
+ */
+const INLINE_SCHEMA = {
+  definitions: {
+    FileField: {
+      type: 'object',
+      properties: {
+        media_libraries: { $ref: '#/definitions/FieldMediaLibraries' },
+        keys: {
+          type: 'object',
+          properties: { code: { type: 'string' }, lang: { type: 'string' } },
+          required: ['code', 'lang'],
+        },
+      },
+    },
+    FieldMediaLibraries: {
+      type: 'object',
+      properties: {
+        imagekit: {
+          anyOf: [
+            { type: 'boolean', const: false },
+            {
+              type: 'object',
+              properties: {
+                url_endpoint: { type: 'string' },
+                config: { type: 'object' },
+              },
+            },
+          ],
+        },
+      },
+    },
+    ImageProperty: {
+      type: 'object',
+      properties: {
+        options: {
+          type: 'array',
+          items: {
+            anyOf: [
+              { type: 'string' },
+              {
+                type: 'object',
+                properties: { label: { type: 'string' }, value: { type: 'string' } },
+                required: ['label', 'value'],
+              },
+            ],
+          },
+        },
+      },
+    },
+  },
+};
+
+describe('SchemaForm with options described inline', () => {
+  test('chooses a media library, keeping the free-form options', async () => {
+    vi.mocked(getRawConfigSchema).mockReturnValue(INLINE_SCHEMA);
+
+    /** @type {Record<string, any>} */
+    const target = $state({
+      media_libraries: { imagekit: { config: { initialView: {} } } },
+    });
+
+    await render(SchemaForm, { props: { definitionName: 'FileField', target } });
+
+    const input = page.getByRole('textbox', { name: 'url_endpoint' });
+
+    await input.fill('https://ik.imagekit.io/x');
+    expect(target.media_libraries.imagekit).toEqual({
+      config: { initialView: {} },
+      url_endpoint: 'https://ik.imagekit.io/x',
+    });
+  });
+
+  test('creates an empty object for a media library, and keeps it once emptied', async () => {
+    vi.mocked(getRawConfigSchema).mockReturnValue(INLINE_SCHEMA);
+
+    /** @type {Record<string, any>} */
+    const target = $state({});
+
+    await render(SchemaForm, { props: { definitionName: 'FileField', target } });
+
+    // The group is only rendered once opened
+    expect(page.getByRole('combobox', { name: 'imagekit' }).query()).toBeNull();
+    await page.getByRole('button', { name: 'media_libraries' }).click();
+    expect(target).toEqual({});
+
+    await page.getByRole('combobox', { name: 'imagekit' }).click();
+    await page.getByRole('option', { name: 'Custom' }).click();
+    expect(target).toEqual({ media_libraries: { imagekit: {} } });
+
+    const input = page.getByRole('textbox', { name: 'url_endpoint' });
+
+    await input.fill('a');
+    await input.fill('');
+    await expect.poll(() => target).toEqual({ media_libraries: { imagekit: {} } });
+  });
+
+  test('edits an inline object in a group', async () => {
+    vi.mocked(getRawConfigSchema).mockReturnValue(INLINE_SCHEMA);
+
+    /** @type {Record<string, any>} */
+    const target = $state({});
+
+    await render(SchemaForm, { props: { definitionName: 'FileField', target } });
+
+    await page.getByRole('button', { name: 'keys' }).click();
+    await page.getByRole('textbox', { name: 'code' }).fill('body');
+    expect(target).toEqual({ keys: { code: 'body' } });
+  });
+
+  test('switches a string option to a label and value, and back', async () => {
+    vi.mocked(getRawConfigSchema).mockReturnValue(INLINE_SCHEMA);
+
+    /** @type {Record<string, any>} */
+    const target = $state({ options: ['wide'] });
+
+    await render(SchemaForm, { props: { definitionName: 'ImageProperty', target } });
+    await page.getByRole('option', { name: 'wide' }).click();
+    expect(target).toEqual({ options: ['wide'] });
+
+    await page.getByRole('combobox', { name: 'wide' }).click();
+    await page.getByRole('option', { name: 'Custom' }).click();
+    expect(target).toEqual({ options: [{ label: 'wide', value: 'wide' }] });
+
+    await page.getByRole('combobox', { name: 'wide' }).click();
+    await page.getByRole('option', { name: 'Default' }).click();
+    expect(target).toEqual({ options: ['wide'] });
   });
 });

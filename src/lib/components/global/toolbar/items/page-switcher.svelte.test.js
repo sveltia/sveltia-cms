@@ -9,10 +9,18 @@ import { selectedCloudService } from '$lib/services/assets/external';
 import { allAssetFolders, selectedAssetFolder } from '$lib/services/assets/folders';
 import { backendName, loadBackendService } from '$lib/services/backends';
 import { cmsConfig } from '$lib/services/config';
+import { adminSingletonOpen } from '$lib/services/contents/collection/admin-singletons';
+import { showContentOverlay } from '$lib/services/contents/editor';
 import { searchMode } from '$lib/services/search';
 import { env } from '$lib/services/user/env.svelte';
 import { prefs } from '$lib/services/user/prefs.svelte';
-import { createMockEntry, initTestConfig, setEntries } from '$lib/test/config';
+import { allUnpublishedEntries, unpublishedEntriesLoaded } from '$lib/services/workflow';
+import {
+  createMockEntry,
+  createMockWorkflowEntry,
+  initTestConfig,
+  setEntries,
+} from '$lib/test/config';
 
 import PageSwitcher from './page-switcher.svelte';
 
@@ -47,6 +55,25 @@ describe('PageSwitcher', () => {
   afterEach(() => {
     customPageRegistry.clear();
     prefs.devModeEnabled = false;
+    allUnpublishedEntries.current = [];
+    unpublishedEntriesLoaded.current = false;
+  });
+
+  test('highlights Administration while a singleton with the `admin` option is open', async () => {
+    prefs.devModeEnabled = true;
+    searchMode.current = 'contents';
+    showContentOverlay.current = true;
+    adminSingletonOpen.current = true;
+
+    try {
+      await render(PageSwitcher, {});
+
+      await expect.element(page.getByRole('radio', { name: 'Administration' })).toBeChecked();
+      await expect.element(page.getByRole('radio', { name: 'Contents' })).not.toBeChecked();
+    } finally {
+      showContentOverlay.current = false;
+      adminSingletonOpen.current = false;
+    }
   });
 
   test('switches between the contents and assets pages', async () => {
@@ -129,6 +156,74 @@ describe('PageSwitcher', () => {
       expect(getPageLabels()).toEqual(['Contents', 'Assets', 'Editorial Workflow']);
     },
   );
+
+  describe('the badge of the workflow page', () => {
+    beforeEach(async () => {
+      await loadBackendService('github');
+      backendName.current = 'github';
+      cmsConfig.current = /** @type {any} */ ({
+        backend: { name: 'github' },
+        publish_mode: 'editorial_workflow',
+      });
+      unpublishedEntriesLoaded.current = true;
+    });
+
+    /**
+     * Set the unpublished entries, all in the given stage.
+     * @param {number} length Number of entries.
+     * @param {string} [status] Workflow status.
+     */
+    const setUnpublishedEntries = (length, status = 'pending_review') => {
+      allUnpublishedEntries.current = Array.from({ length }, (_, index) =>
+        createMockWorkflowEntry({ slug: `post-${index}`, status: /** @type {any} */ (status) }),
+      );
+    };
+
+    /**
+     * Get the text of the badge.
+     * @returns {string | undefined} Text.
+     */
+    const getBadge = () => document.querySelector('.badge')?.textContent;
+
+    test('shows the number of items in review', async () => {
+      setUnpublishedEntries(2);
+      await render(PageSwitcher, {});
+
+      const button = page.getByRole('radio', {
+        name: 'Editorial Workflow (2 in review)',
+      });
+
+      await expect.element(button).toBeVisible();
+      expect(getBadge()).toBe('2');
+      expect(document.querySelector('.badge')?.getAttribute('aria-hidden')).toBe('true');
+
+      // The badge doesn’t block clicks
+      await button.click();
+      await expect.poll(() => window.location.hash).toBe('#/workflow');
+    });
+
+    test('is capped at 99+, while the label has the real number', async () => {
+      setUnpublishedEntries(100);
+      await render(PageSwitcher, {});
+
+      await expect
+        .element(page.getByRole('radio', { name: 'Editorial Workflow (100 in review)' }))
+        .toBeVisible();
+      expect(getBadge()).toBe('99+');
+    });
+
+    test('is left out without any item in review', async () => {
+      setUnpublishedEntries(1, 'draft');
+      await render(PageSwitcher, {});
+
+      expect(getPageLabels()).toEqual(['Contents', 'Assets', 'Editorial Workflow']);
+      expect(document.querySelector('.badge')).toBeNull();
+
+      // It shows up once an entry goes into review
+      setUnpublishedEntries(1);
+      await expect.poll(getBadge).toBe('1');
+    });
+  });
 
   test('names the workflow page after the drafts with Preview Workflow', async () => {
     backendName.current = 'github';

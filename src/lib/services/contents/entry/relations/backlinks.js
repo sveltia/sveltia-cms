@@ -1,5 +1,8 @@
 import { compare } from '@sveltia/utils/string';
 
+import { getCollection, getCollectionLabel } from '$lib/services/contents/collection';
+import { parseCompanionCollectionName } from '$lib/services/contents/collection/companion-names';
+import { getMainEntry } from '$lib/services/contents/collection/companions';
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
 import { getEntryLocaleFile } from '$lib/services/contents/entry/paths';
 import {
@@ -11,7 +14,7 @@ import { getOwnedValues } from '$lib/services/contents/fields/relation/helpers/o
 import { getFieldLabel } from '$lib/services/contents/i18n/options';
 
 /**
- * @import { Entry, EntryBacklink } from '$lib/types/private';
+ * @import { Entry, EntryBacklink, InternalEntryCollection } from '$lib/types/private';
  */
 
 /**
@@ -46,18 +49,30 @@ export const getBacklinks = ({ collectionName, fileName, entry }) => {
 
       const sourceCollectionName = sourceCollection.name;
       const sourceFileName = sourceCollectionFile?.name;
+      // A field in a companion file is listed as its main entry’s
+      const parentName = parseCompanionCollectionName(sourceCollectionName)?.parentName;
+
+      const listedCollection = parentName
+        ? /** @type {InternalEntryCollection} */ (getCollection(parentName))
+        : sourceCollection;
 
       return getEntriesByCollection(sourceCollectionName)
+        .map((sourceEntry) => ({
+          sourceEntry,
+          listedEntry: parentName ? getMainEntry(sourceCollectionName, sourceEntry) : sourceEntry,
+        }))
         .filter(
-          (sourceEntry) =>
+          ({ sourceEntry, listedEntry }) =>
+            // A companion file without a main entry isn’t listed anywhere
+            !!listedEntry &&
             // An entry never counts as a backlink to itself
-            sourceEntry.id !== entry.id &&
+            listedEntry.id !== entry.id &&
             // An entry already found through another Relation field is not listed again
-            !seenEntryIds.has(sourceEntry.id) &&
+            !seenEntryIds.has(listedEntry.id) &&
             // In a file/singleton collection, only the file holding the field can reference it
             (!sourceFileName || sourceEntry.slug === sourceFileName),
         )
-        .map((sourceEntry) => {
+        .map(({ sourceEntry, listedEntry }) => {
           const content = getEntryLocaleFile(sourceEntry, { locale })?.content;
 
           if (
@@ -69,16 +84,18 @@ export const getBacklinks = ({ collectionName, fileName, entry }) => {
             return undefined;
           }
 
-          seenEntryIds.add(sourceEntry.id);
+          const mainEntry = /** @type {Entry} */ (listedEntry);
+
+          seenEntryIds.add(mainEntry.id);
 
           return /** @type {EntryBacklink} */ ({
-            collectionName: sourceCollectionName,
-            collectionLabel: sourceCollection.label || sourceCollectionName,
+            collectionName: listedCollection.name,
+            collectionLabel: getCollectionLabel(listedCollection),
             fileName: sourceFileName,
             fieldLabel: getFieldLabel({ config: fieldConfig }),
-            entry: sourceEntry,
+            entry: mainEntry,
             // A collection file is listed by its label, as in the file list
-            summary: getEntrySummary(sourceCollection, sourceEntry, { fileName: sourceFileName }),
+            summary: getEntrySummary(listedCollection, mainEntry, { fileName: sourceFileName }),
           });
         })
         .filter((backlink) => !!backlink);

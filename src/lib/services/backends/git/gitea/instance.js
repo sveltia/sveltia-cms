@@ -7,10 +7,11 @@ import { sendRequest } from '$lib/services/utils/networking';
 
 /**
  * Flag to indicate if the backend is Forgejo. This is used to determine which API endpoints to use,
- * as Gitea and Forgejo have different endpoints for fetching file contents.
- * @type {{ isForgejo: boolean }}
+ * as Gitea and Forgejo have different endpoints for fetching file contents. The version string is
+ * kept to tell which features the instance has.
+ * @type {{ isForgejo: boolean, version: string }}
  */
-export const instance = { isForgejo: false };
+export const instance = { isForgejo: false, version: '' };
 
 /**
  * Gitea’s first major version after 1.x. Gitea jumped from 1.27 to 28.0, while Forgejo, which has
@@ -72,7 +73,7 @@ export const checkInstanceVersion = async () => {
   const name = isForgejo ? 'Forgejo' : 'Gitea';
   const minVersion = isForgejo ? MIN_FORGEJO_VERSION : MIN_GITEA_VERSION;
 
-  Object.assign(instance, { isForgejo });
+  Object.assign(instance, { isForgejo, version: versionStr ?? '' });
   Object.assign(repository, { label: name });
 
   if (version < minVersion) {

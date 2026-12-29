@@ -12,7 +12,7 @@
   import { processedAssets } from '$lib/services/assets/process';
   import { uploadingAssets } from '$lib/services/assets/state';
   import { getUploadDirPath } from '$lib/services/assets/subfolders';
-  import { showAssetOverlay, showUploadAssetsConfirmDialog } from '$lib/services/assets/view';
+  import { showUploadAssetsConfirmDialog } from '$lib/services/assets/view';
   import { getDefaultMediaLibraryOptions } from '$lib/services/integrations/media-libraries/default';
   import { isEquivalentFileExtension } from '$lib/services/utils/file';
 
@@ -70,13 +70,6 @@
   });
   const dupFiles = $derived(getDuplicateFiles(files, assetsInSameFolder));
   const dupFileCount = $derived(dupFiles.length);
-
-  $effect(() => {
-    if (!showAssetOverlay.current) {
-      // Close the dialog
-      uploadingAssets.current = { folder: undefined, files: [] };
-    }
-  });
 </script>
 
 <ConfirmationDialog

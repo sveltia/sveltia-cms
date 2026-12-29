@@ -1,15 +1,18 @@
 import { allEntries } from '$lib/services/contents';
-import { getEntryPaths } from '$lib/services/contents/entry/paths';
+import { getCompanionFileEntries } from '$lib/services/contents/collection/companions';
+import { getEntryPaths, getOwnPreviousPaths } from '$lib/services/contents/entry/paths';
 import { forgetDeployments } from '$lib/services/deployments';
 import { allUnpublishedEntries } from '$lib/services/workflow';
 import { publishWorkflowAssets, removeMergedAwayAssets } from '$lib/services/workflow/asset-list';
 import { removeByBranch, upsertByBranch } from '$lib/services/workflow/branch-list';
+import { addWorkflow, removeWorkflow } from '$lib/services/workflow/companion-files';
 import { createUnpublishedEntryProps } from '$lib/services/workflow/entries';
 
 /**
  * @import {
  * CommitResults,
  * CompanionEntry,
+ * CompanionFileVersion,
  * Entry,
  * FileChange,
  * UnpublishedEntry,
@@ -61,11 +64,13 @@ export const removeUnpublishedEntry = (branch) => {
  * @param {string} [args.fileName] Collection file name. File/singleton collection only.
  * @param {string[]} args.previousPaths Paths the entry occupied before the pull request.
  * @param {CompanionEntry[]} args.companions New entries of other collections in the pull request.
+ * @param {CompanionFileVersion[]} [args.companionFiles] Versions of the companion files of the
+ * entry the pull request holds.
  * @returns {UnpublishedEntry} Unpublished entry.
  */
 export const storeUnpublishedEntry = (
   entry,
-  { pullRequest, collectionName, fileName, previousPaths, companions },
+  { pullRequest, collectionName, fileName, previousPaths, companions, companionFiles },
 ) => {
   /** @type {UnpublishedEntry} */
   const unpublishedEntry = {
@@ -76,6 +81,12 @@ export const storeUnpublishedEntry = (
       fileName,
       previousPaths,
       companions,
+      // The versions point at the head commit of the pull request, as the entry does
+      companionFiles: companionFiles?.map((file) =>
+        file.entry
+          ? { ...file, entry: addWorkflow({ entry: file.entry, pullRequest, collectionName }) }
+          : file,
+      ),
     }),
   };
 
@@ -117,20 +128,36 @@ export const settlePublishedEntry = (
   const { workflow, ...publishedEntry } = entry;
   // The new entries that rode along in the pull request are published with the entry
   const companionEntries = deletion ? [] : (workflow.companions ?? []).map(({ entry: e }) => e);
+  const companionFiles = deletion ? [] : (workflow.companionFiles ?? []);
+
+  // The companion files of the entry are published with it, or removed along with it
+  const companionFileEntries = companionFiles.flatMap(({ entry: file }) =>
+    file ? [removeWorkflow(file)] : [],
+  );
+
+  const removedFilePaths = deletion
+    ? getCompanionFileEntries(workflow.collectionName, entry).flatMap(({ entry: file }) =>
+        file ? getEntryPaths(file) : [],
+      )
+    : companionFiles.flatMap(({ previousPaths }) => previousPaths);
 
   // Include the pre-rename paths, so the entry that the pull request renamed is replaced rather
   // than left behind as a duplicate
-  const paths = new Set(
-    [publishedEntry, ...companionEntries].flatMap((e) =>
-      getEntryPaths(e, { includePrevious: true }),
+  const paths = new Set([
+    ...[publishedEntry, ...companionEntries, ...companionFileEntries].flatMap((e) =>
+      getEntryPaths(e),
     ),
-  );
+    ...getOwnPreviousPaths(entry),
+    ...removedFilePaths,
+  ]);
 
   const remaining = allEntries.current
     .filter((e) => !Object.values(e.locales).some(({ path }) => paths.has(path)))
     .map((e) => cascadedEntries.get(e.id) ?? e);
 
-  allEntries.current = deletion ? remaining : [...remaining, publishedEntry, ...companionEntries];
+  allEntries.current = deletion
+    ? remaining
+    : [...remaining, publishedEntry, ...companionEntries, ...companionFileEntries];
 
   clearUnpublishedEntry(workflow.pullRequest, publishWorkflowAssets);
   removeMergedAwayAssets(removedPaths);

@@ -4,6 +4,8 @@
 
   import ValidationError from '$lib/components/contents/details/editor/validation-error.svelte';
   import PanelContainer from '$lib/components/contents/details/sidebar/panels/panel-container.svelte';
+  import { getCollectionLabel } from '$lib/services/contents/collection';
+  import { getFileDrafts, MAIN_FILE } from '$lib/services/contents/draft/file-drafts';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import {
     getInvalidFields,
@@ -17,7 +19,12 @@
   import { DEFAULT_LOCALE_KEY } from '$lib/services/contents/i18n/config/constants';
 
   /**
-   * @import { EntryDraft, EntryValidityState, InternalLocaleCode } from '$lib/types/private';
+   * @import {
+   * CompanionFileDraft,
+   * EntryDraft,
+   * EntryValidityState,
+   * InternalLocaleCode,
+   * } from '$lib/types/private';
    */
 
   /**
@@ -31,12 +38,35 @@
 
   const entryDraft = getEntryDraftContext();
 
-  const { validationMessages, validities } = $derived(
-    /** @type {EntryDraft} */ (entryDraft.current ?? {}),
-  );
+  // With companion files, the errors of every file are listed
+  const files = $derived.by(() => {
+    const draft = entryDraft.current;
+
+    if (!draft) {
+      return [];
+    }
+
+    if (!draft.companionFiles) {
+      return [{ name: MAIN_FILE, label: '', draft }];
+    }
+
+    return getFileDrafts(draft).map(({ name, draft: fileDraft }) => ({
+      name,
+      label: name
+        ? /** @type {CompanionFileDraft} */ (
+            /** @type {CompanionFileDraft[]} */ (draft.companionFiles).find(
+              (file) => file.name === name,
+            )
+          ).label
+        : getCollectionLabel(draft.collection, { useSingular: true }),
+      draft: fileDraft,
+    }));
+  });
 
   const hasResults = $derived(
-    Object.values(validities ?? {}).some((map) => !!Object.keys(map).length),
+    files.some(({ draft }) =>
+      Object.values(draft.validities).some((map) => !!Object.keys(map).length),
+    ),
   );
 
   let validating = $state(false);
@@ -46,6 +76,7 @@
    * folder chosen with the path editor and the fields. The folder is entry-wide and chosen in the
    * default locale’s pane, so its error is only listed for the default locale, even though every
    * locale has its validity.
+   * @param {EntryDraft} draft Draft of a file.
    * @param {InternalLocaleCode} locale Locale code.
    * @returns {{
    * entryMessages: string[],
@@ -55,10 +86,7 @@
    * }} Whole-entry error messages, invalid slug validity, if any, path error messages and invalid
    * fields.
    */
-  const listErrors = (locale) => {
-    // The results are only shown while the draft is there
-    const draft = /** @type {EntryDraft} */ (entryDraft.current);
-
+  const listErrors = (draft, locale) => {
     const {
       [ENTRY_KEY]: entryValidity,
       _slug: slugValidity,
@@ -111,77 +139,82 @@
     />
   {/snippet}
   {#if hasResults}
-    {#each Object.keys(validationMessages) as locale (locale)}
-      {const label = $derived(locale === DEFAULT_LOCALE_KEY ? undefined : getLocaleName(locale))}
-      {const { entryMessages, slugValidity, pathMessages, invalidFields } = $derived(
-        listErrors(locale),
-      )}
-      <section class="locale" role="group">
-        {#if label}
-          <h4>{label}</h4>
-        {/if}
-        {#if entryMessages.length || slugValidity || pathMessages.length || invalidFields.length}
-          {#if entryMessages.length}
-            <!-- Errors about the whole entry, which have no field to go to -->
-            <div class="entry-errors">
-              {#each entryMessages as message, index (index)}
-                <ValidationError live="off">
-                  {message}
-                </ValidationError>
-              {/each}
-            </div>
+    {#each files as file (file.name)}
+      {#if file.label}
+        <h3>{file.label}</h3>
+      {/if}
+      {#each Object.keys(file.draft.validationMessages) as locale (locale)}
+        {const label = $derived(locale === DEFAULT_LOCALE_KEY ? undefined : getLocaleName(locale))}
+        {const { entryMessages, slugValidity, pathMessages, invalidFields } = $derived(
+          listErrors(file.draft, locale),
+        )}
+        <section class="locale" role="group">
+          {#if label}
+            <h4>{label}</h4>
           {/if}
-          {#if slugValidity}
-            <!-- The slug is edited in the Slug panel rather than in the editor -->
-            <Button
-              class="ref"
-              variant="ghost"
-              onclick={() => {
-                showSidebarPanel('slug');
-              }}
-            >
-              <span class="summary">{_('slug')}</span>
-              <ValidationError live="off">
-                {slugValidity.customErrorMessage}
-              </ValidationError>
-            </Button>
-          {/if}
-          {#if pathMessages.length}
-            <Button
-              class="ref"
-              variant="ghost"
-              onclick={() => {
-                onSelectField({ locale, keyPath: '_path' });
-              }}
-            >
-              <span class="summary">{_('entry_parent_folder')}</span>
-              {#each pathMessages as message, index (index)}
+          {#if entryMessages.length || slugValidity || pathMessages.length || invalidFields.length}
+            {#if entryMessages.length}
+              <!-- Errors about the whole entry, which have no field to go to -->
+              <div class="entry-errors">
+                {#each entryMessages as message, index (index)}
+                  <ValidationError live="off">
+                    {message}
+                  </ValidationError>
+                {/each}
+              </div>
+            {/if}
+            {#if slugValidity}
+              <!-- The slug is edited in the Slug panel rather than in the editor -->
+              <Button
+                class="ref"
+                variant="ghost"
+                onclick={() => {
+                  showSidebarPanel('slug');
+                }}
+              >
+                <span class="summary">{_('slug')}</span>
                 <ValidationError live="off">
-                  {message}
+                  {slugValidity.customErrorMessage}
                 </ValidationError>
-              {/each}
-            </Button>
+              </Button>
+            {/if}
+            {#if pathMessages.length}
+              <Button
+                class="ref"
+                variant="ghost"
+                onclick={() => {
+                  onSelectField({ locale, keyPath: '_path' });
+                }}
+              >
+                <span class="summary">{_('entry_parent_folder')}</span>
+                {#each pathMessages as message, index (index)}
+                  <ValidationError live="off">
+                    {message}
+                  </ValidationError>
+                {/each}
+              </Button>
+            {/if}
+            {#each invalidFields as { keyPath, label: fieldLabel, messages } (keyPath)}
+              <Button
+                class="ref"
+                variant="ghost"
+                onclick={() => {
+                  onSelectField({ locale, keyPath, ...(file.name ? { file: file.name } : {}) });
+                }}
+              >
+                <span class="summary">{fieldLabel}</span>
+                {#each messages as message, index (index)}
+                  <ValidationError live="off">
+                    {message}
+                  </ValidationError>
+                {/each}
+              </Button>
+            {/each}
+          {:else}
+            <div class="empty">{_('entry_sidebar.validation.no_errors_found')}</div>
           {/if}
-          {#each invalidFields as { keyPath, label: fieldLabel, messages } (keyPath)}
-            <Button
-              class="ref"
-              variant="ghost"
-              onclick={() => {
-                onSelectField({ locale, keyPath });
-              }}
-            >
-              <span class="summary">{fieldLabel}</span>
-              {#each messages as message, index (index)}
-                <ValidationError live="off">
-                  {message}
-                </ValidationError>
-              {/each}
-            </Button>
-          {/each}
-        {:else}
-          <div class="empty">{_('entry_sidebar.validation.no_errors_found')}</div>
-        {/if}
-      </section>
+        </section>
+      {/each}
     {/each}
   {:else}
     <div class="empty">{_('entry_sidebar.validation.placeholder')}</div>
@@ -189,6 +222,12 @@
 </PanelContainer>
 
 <style>
+  h3 {
+    margin: 0 !important;
+    padding: 12px 16px 4px;
+    font-size: var(--sui-font-size-md);
+  }
+
   .locale {
     padding: 4px;
 

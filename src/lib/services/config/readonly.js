@@ -4,6 +4,7 @@ import { getAdditions } from '$lib/services/app/additions';
 import { lockedBranch } from '$lib/services/backends/branch-access';
 import { offlineSessionStatus } from '$lib/services/backends/offline-session';
 import { cmsConfig } from '$lib/services/config/state';
+import { getHostDraft } from '$lib/services/contents/draft/host-draft';
 import { user } from '$lib/services/user/account.svelte';
 import { getPublishMode, isWorkflowMode } from '$lib/services/workflow/config';
 import { isLockedForkEntry } from '$lib/services/workflow/forks';
@@ -104,8 +105,12 @@ export const isDraftLockedByOthers = (draft) => {
  * @param {EntryDraft | null | undefined} draft Entry draft.
  * @returns {boolean} Result.
  */
-export const isDraftConfigReadonly = (draft) =>
-  !!draft && isReadonly({ collection: draft.collection, collectionFile: draft.collectionFile });
+export const isDraftConfigReadonly = (draft) => {
+  // A companion file follows the entry it belongs to
+  const host = getHostDraft(draft);
+
+  return !!host && isReadonly({ collection: host.collection, collectionFile: host.collectionFile });
+};
 
 /**
  * Check whether an entry draft is read-only, which is when its collection or collection file is,
@@ -116,11 +121,16 @@ export const isDraftConfigReadonly = (draft) =>
  * @param {EntryDraft | null | undefined} draft Entry draft.
  * @returns {boolean} Result.
  */
-export const isDraftReadonly = (draft) =>
-  !!draft?.restorePending ||
-  isDraftConfigReadonly(draft) ||
-  isLockedForkEntry(draft?.originalEntry) ||
-  isDraftLockedByOthers(draft);
+export const isDraftReadonly = (draft) => {
+  const host = getHostDraft(draft);
+
+  return (
+    !!host?.restorePending ||
+    isDraftConfigReadonly(host) ||
+    isLockedForkEntry(host?.originalEntry) ||
+    isDraftLockedByOthers(host)
+  );
+};
 
 /**
  * Get the message that says nothing in the CMS can be changed by the user, because the whole CMS is

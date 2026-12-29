@@ -111,12 +111,12 @@ const resolveSourceModule = (specifier, importer) => {
 };
 
 /**
- * Whether the given module is a data file, e.g. a locale file, which has no imports and is bundled
- * into each chunk that imports it, as a copy can’t hold state.
+ * Whether the given module is a data file, e.g. a locale or JSON file, which has no imports and is
+ * bundled into each chunk that imports it, as a copy can’t hold state.
  * @param {string} file Absolute path of the module, possibly with a query.
  * @returns {boolean} Result.
  */
-const isDataFile = (file) => /\.ya?ml(?:\?|$)/.test(file);
+const isDataFile = (file) => /\.(?:ya?ml|json)(?:\?|$)/.test(file);
 
 /**
  * Get the JavaScript code of a module as the build sees it: a Svelte component or a module that

@@ -83,6 +83,16 @@ describe('getMediaLibraryGroups()', () => {
     expect(getPaths({ media_library: null })[0]).toBe(DEFAULT);
   });
 
+  test('opens the other libraries if a storage service is set, even turned off', () => {
+    [{ imagekit: { url_endpoint: 'https://ik.imagekit.io/x' } }, { aws_s3: false }].forEach(
+      (libraries) => {
+        expect(getGroup({ media_libraries: libraries }, 'media_libraries')).toMatchObject({
+          expanded: true,
+        });
+      },
+    );
+  });
+
   test('opens the other libraries if one is set', () => {
     ['stock_assets', 'image_creation'].forEach((name) => {
       expect(getGroup({ media_libraries: { [name]: false } }, 'media_libraries')).toEqual({

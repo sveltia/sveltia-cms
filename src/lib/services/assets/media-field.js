@@ -9,6 +9,7 @@ import { isRelativePath } from '$lib/services/assets/relative-path';
 import { getCustomComponentName } from '$lib/services/contents/fields/rich-text/components/definitions';
 import { allCloudStorageServices } from '$lib/services/integrations/media-libraries/cloud';
 import { getMergedLibraryOptions } from '$lib/services/integrations/media-libraries/cloud/cloudinary';
+import { formatYouTubeVideo, parseYouTubeVideo } from '$lib/services/utils/media/video/youtube';
 
 /**
  * @import {
@@ -54,7 +55,9 @@ export const getAssetBaseURL = (fieldConfig) => {
  * @param {InternalLocaleCode} [args.locale] Locale the value is referenced in, which tells which
  * locale’s entry file an entry-relative path is relative to. Default: the default locale.
  * @returns {MediaFieldSource | undefined} The URL of a file on an external location, or the asset
- * in the repository. `undefined` if the value is empty or the asset is not found.
+ * in the repository. `undefined` if the value is empty or the asset is not found. For a YouTube
+ * video in a Video field, the `youtube` property identifies it, and `url` is a link to it; the
+ * value can then be a link, an embed code or a bare ID, the latter only if no asset is found.
  */
 export const getMediaFieldSource = ({
   value,
@@ -68,6 +71,14 @@ export const getMediaFieldSource = ({
 }) => {
   if (!value) {
     return undefined;
+  }
+
+  // A link or embed code is never a path, so it can be told apart before the assets are looked up
+  const isVideoField = fieldConfig?.widget === 'video';
+  const youtube = isVideoField ? parseYouTubeVideo(value) : undefined;
+
+  if (youtube) {
+    return { url: URL_REGEX.test(value) ? value : formatYouTubeVideo(youtube), youtube };
   }
 
   if (URL_REGEX.test(value)) {
@@ -94,7 +105,14 @@ export const getMediaFieldSource = ({
     locale,
   });
 
-  return asset ? { asset } : undefined;
+  if (asset) {
+    return { asset };
+  }
+
+  // A bare ID only counts when there is no file at that path
+  const video = isVideoField ? parseYouTubeVideo(value, { allowId: true }) : undefined;
+
+  return video ? { url: formatYouTubeVideo(video), youtube: video } : undefined;
 };
 
 /**

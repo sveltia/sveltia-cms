@@ -140,3 +140,34 @@ describe('removeStockCredits()', () => {
     });
   });
 });
+
+describe('video credits', () => {
+  const linked = createLinkedCredit({
+    name: 'Jane',
+    serviceLabel: 'Pexels',
+    url: 'https://example.com/v',
+    medium: 'Video',
+  });
+
+  const licensed = createLicensedCredit({
+    name: 'Video by: Photo by Video by Bob',
+    serviceLabel: 'Wikimedia Commons',
+    url: 'https://example.com/w',
+    license: { name: 'Public domain', url: undefined },
+    medium: 'Video',
+  });
+
+  test('says Video instead of Photo', () => {
+    expect(linked).toBe('<a href="https://example.com/v">Video by Jane on Pexels</a>');
+    expect(licensed).toBe(
+      'Video by photo by video by Bob via <a href="https://example.com/w">Wikimedia Commons</a>, ' +
+        'Public domain',
+    );
+  });
+
+  test('removes video credits', () => {
+    expect(removeStockCredits(`Before ${linked} after`)).toBe('Before after');
+    expect(removeStockCredits(`Before ${licensed} after`)).toBe('Before after');
+    expect(removeStockCredits(`Video by me ${licensed}`)).toBe('Video by me');
+  });
+});

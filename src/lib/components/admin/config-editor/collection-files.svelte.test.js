@@ -22,6 +22,15 @@ const SCHEMA = {
         name: { type: 'string' },
         file: { type: 'string' },
         fields: { type: 'array' },
+        admin: { type: 'boolean' },
+      },
+    },
+    CompanionFile: {
+      properties: {
+        name: { type: 'string' },
+        path: { type: 'string' },
+        extension: { type: 'string' },
+        fields: { type: 'array' },
       },
     },
   },
@@ -135,6 +144,23 @@ describe('CollectionFiles', () => {
     await expect.element(page.getByText('There are no fields.')).toBeVisible();
   });
 
+  test('offers the `admin` option only for a file that already has it', async () => {
+    await renderFiles({
+      name: 'pages',
+      files: [
+        { name: 'home', file: 'content/home.md' },
+        { name: 'about', file: 'content/about.md', admin: true },
+      ],
+    });
+
+    await listbox.getByRole('option', { name: 'home' }).click();
+    await expect.element(page.getByRole('textbox', { name: 'file' })).toBeVisible();
+    await expect.element(page.getByRole('combobox', { name: 'admin' })).not.toBeInTheDocument();
+
+    await listbox.getByRole('option', { name: 'about' }).click();
+    await expect.element(page.getByRole('combobox', { name: 'admin' })).toBeVisible();
+  });
+
   test('moves the selected file up and down', async () => {
     const { collection } = await renderFiles();
 
@@ -231,5 +257,112 @@ describe('CollectionFiles', () => {
     await dialog.getByRole('button', { name: 'Add' }).click();
     await expect.element(dialog.getByRole('alert')).toHaveTextContent('This name is already used.');
     expect(collection.files).toHaveLength(1);
+  });
+});
+
+describe('CollectionFiles with companion files', () => {
+  beforeEach(() => {
+    vi.mocked(getRawConfigSchema).mockReturnValue(SCHEMA);
+  });
+
+  afterEach(() => {
+    vi.mocked(getRawConfigSchema).mockReset();
+  });
+
+  /**
+   * Render the companion files of a collection.
+   * @param {Record<string, any>} [initialCollection] Entry collection.
+   * @param {boolean} [canAdd] Whether a file can be added.
+   * @returns {Promise<{ collection: Record<string, any> }>} The collection.
+   */
+  const renderCompanions = async (
+    initialCollection = { name: 'posts', folder: 'content/posts' },
+    canAdd = true,
+  ) => {
+    /** @type {Record<string, any>} */
+    const collection = $state(initialCollection);
+
+    await render(CollectionFiles, {
+      collection,
+      config: { collections: [collection] },
+      onOpenFieldset: vi.fn(),
+      companion: true,
+      canAdd,
+    });
+
+    return { collection };
+  };
+
+  const companions = page.getByRole('listbox', { name: 'Companion Files' });
+  const addCompanion = page.getByRole('button', { name: 'Add Companion File' });
+
+  test('adds, edits and deletes a companion file', async () => {
+    const { collection } = await renderCompanions();
+
+    await addCompanion.click();
+
+    const dialog = page.getByRole('dialog', { name: 'Add Companion File' });
+
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('details');
+    await dialog.getByRole('textbox', { name: 'File Path' }).fill('{{slug}}/details');
+    await dialog.getByRole('button', { name: 'Add' }).click();
+    await expect.element(companions.getByRole('option', { name: 'details' })).toBeVisible();
+    expect(collection.companion_files).toEqual([
+      {
+        name: 'details',
+        path: '{{slug}}/details',
+        fields: [{ name: 'title', label: 'Title', widget: 'string' }],
+      },
+    ]);
+
+    await page.getByRole('textbox', { name: 'extension' }).fill('yaml');
+    expect(collection.companion_files[0].extension).toBe('yaml');
+    await expect.element(page.getByRole('textbox', { name: 'fields' })).not.toBeInTheDocument();
+    await expect
+      .element(
+        page.getByRole('tree', { name: 'Fields' }).getByRole('treeitem', { name: 'Title string' }),
+      )
+      .toBeVisible();
+
+    await page.getByRole('button', { name: 'Delete' }).first().click();
+
+    const confirm = page.getByRole('alertdialog', { name: 'Delete' });
+
+    await expect
+      .element(confirm)
+      .toMatchTextContent('Delete “\u2068details\u2069”? Its content files are kept');
+    await confirm.getByRole('button', { name: 'Delete' }).click();
+    // The option is removed along with its last file
+    await expect.poll(() => 'companion_files' in collection).toBe(false);
+  });
+
+  test('reorders them and rejects a taken name', async () => {
+    const { collection } = await renderCompanions({
+      name: 'posts',
+      folder: 'content/posts',
+      companion_files: [
+        { name: 'a', path: '{{slug}}/a', fields: [] },
+        { name: 'b', path: '{{slug}}/b', fields: [] },
+      ],
+    });
+
+    await companions.getByRole('option', { name: 'a' }).click();
+    await page.getByRole('button', { name: 'Move Down' }).first().click();
+    expect(collection.companion_files.map((/** @type {any} */ f) => f.name)).toEqual(['b', 'a']);
+
+    await addCompanion.click();
+
+    const dialog = page.getByRole('dialog', { name: 'Add Companion File' });
+
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('a');
+    await dialog.getByRole('textbox', { name: 'File Path' }).fill('{{slug}}/c');
+    await dialog.getByRole('button', { name: 'Add' }).click();
+    await expect.element(dialog.getByRole('alert')).toHaveTextContent('This name is already used.');
+  });
+
+  test('can’t add one where they aren’t supported', async () => {
+    await renderCompanions({ name: 'posts', folder: 'content/posts' }, false);
+
+    await expect.element(addCompanion).toBeDisabled();
   });
 });

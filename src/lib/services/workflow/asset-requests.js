@@ -33,6 +33,7 @@ import { getBranchName, parseBranchName } from '$lib/services/workflow/branch';
 import { removeByBranch, upsertByBranch } from '$lib/services/workflow/branch-list';
 import { assertListedFiles, assertMergeable } from '$lib/services/workflow/merge-rules';
 import { getWorkflowService } from '$lib/services/workflow/service';
+import { reviewPullRequest, verifyBeforeApproval } from '$lib/services/workflow/status';
 import { createPullRequestTitle } from '$lib/services/workflow/title';
 import { applyCommitToFiles } from '$lib/services/workflow/unpublished-store';
 import { classifyPath } from '$lib/services/workflow/verify';
@@ -179,7 +180,7 @@ const isListedAsAsset = (path) => {
  * @param {WorkflowMergeState} state Pull request state read right before the merge.
  * @throws {Error} A `PUBLISH_REFUSED` error when the pull request can’t be merged.
  */
-const verifyAssetRequest = (pullRequest, state) => {
+export const verifyAssetRequest = (pullRequest, state) => {
   assertMergeable(pullRequest, state);
 
   // Every file is one the user has been shown, and an asset or the metadata of one, as the review
@@ -264,13 +265,18 @@ export const publishAssetRequest = async (pullRequest) => {
 
 /**
  * Move the given asset pull request to the given review stage, which changes the label and the
- * draft state of the pull request on the Git service.
- * @param {WorkflowPullRequest} pullRequest Pull request.
+ * draft state of the pull request on the Git service. Moving it to the ready stage also approves
+ * it, and moving it back withdraws the approval; see {@link reviewPullRequest}.
+ * @param {WorkflowPullRequest} pullRequest Pull request, as the user has seen it.
  * @param {WorkflowStatus} status New status.
+ * @param {object} [options] Options.
+ * @param {string} [options.reviewBody] Text of a review approving the files, submitted with the
+ * approval.
  * @returns {Promise<void>}
- * @throws {Error} When the pull request is no longer in the store, or can’t be updated.
+ * @throws {Error} When the pull request is no longer in the store, or can’t be updated, including,
+ * with a `PUBLISH_REFUSED` message, when it can’t be approved; see {@link verifyBeforeApproval}.
  */
-export const moveAssetRequest = async (pullRequest, status) => {
+export const moveAssetRequest = async (pullRequest, status, { reviewBody } = {}) => {
   const current = assetRequests.current.find(({ branch }) => branch === pullRequest.branch);
 
   if (!current) {
@@ -279,7 +285,21 @@ export const moveAssetRequest = async (pullRequest, status) => {
 
   assertAllowed(canManageAssetRequest(current));
 
-  const updated = await getWorkflowService().updateStatus(current, status);
+  const workflow = getWorkflowService();
+  const approving = status === 'pending_publish' && current.status !== 'pending_publish';
+
+  // Nothing is approved that the user hasn’t seen
+  if (approving && current.headSHA !== pullRequest.headSHA) {
+    throw createEntryChangedRefusal();
+  }
+
+  const verified = approving
+    ? await verifyBeforeApproval(current, async () => {
+        verifyAssetRequest(current, await workflow.fetchMergeState(current));
+      })
+    : undefined;
+
+  const updated = await workflow.updateStatus(current, status);
   // Keeps what has been saved in this tab meanwhile
   const latest = assetRequests.current.find(({ branch }) => branch === current.branch) ?? current;
 
@@ -290,6 +310,21 @@ export const moveAssetRequest = async (pullRequest, status) => {
     files: latest.files,
     status,
   });
+
+  if (approving) {
+    // Pinned to the commit verified, not whatever the backend reports now
+    await reviewPullRequest(
+      { ...current, ...updated, headSHA: current.headSHA },
+      true,
+      verified,
+      reviewBody,
+    );
+  }
+
+  // The approval given for the ready stage doesn’t outlive it
+  if (current.status === 'pending_publish' && status !== 'pending_publish') {
+    await reviewPullRequest(current, false);
+  }
 };
 
 /**

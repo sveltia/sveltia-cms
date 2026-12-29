@@ -5,6 +5,7 @@ import { ASSET_COLLECTION_FOLDER_KEY_PREFIX } from '$lib/services/assets/folder-
 import { hasTemplateTags } from '$lib/services/common/template/tags';
 import { isConfigReadonly } from '$lib/services/config/readonly';
 import { getValidCollections } from '$lib/services/contents/collection';
+import { getBaseCollectionName } from '$lib/services/contents/collection/companion-names';
 import { SINGLETONS_COLLECTION_NAME } from '$lib/services/contents/collection/constants';
 import { getValidCollectionFiles } from '$lib/services/contents/collection/predicates';
 import { I18N_STRUCTURES } from '$lib/services/contents/i18n/config/constants';
@@ -291,7 +292,8 @@ export const handleFieldMediaFolders = (
     const isValidCollection =
       !!collection &&
       (collection.name === SINGLETONS_COLLECTION_NAME ||
-        validCollections.some((c) => c.name === collection.name));
+        // A companion file’s fields belong to its parent collection
+        validCollections.some((c) => c.name === getBaseCollectionName(collection.name)));
 
     if (!isValidCollection && !componentName) {
       return;
@@ -377,7 +379,9 @@ const isAssetFolderReadonly = ({ config, folder, validCollections }) => {
     return isConfigReadonly({ config, collection });
   }
 
-  const collection = validCollections.find(({ name }) => name === collectionName);
+  const collection = validCollections.find(
+    ({ name }) => name === getBaseCollectionName(collectionName),
+  );
 
   const files =
     collectionName === SINGLETONS_COLLECTION_NAME

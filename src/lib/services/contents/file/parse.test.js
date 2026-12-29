@@ -1174,6 +1174,23 @@ describe('Test parseEntryFile()', () => {
     expect(fileStates.get(entryBase.path)).toBe(state);
   });
 
+  test('keeps what a detached file tells under the given key', async () => {
+    fileStates.clear();
+    getCollection.mockReturnValue({ _file: { format: 'toml' } });
+    getCollectionFile.mockReturnValue({ _file: { format: 'toml' } });
+
+    await parseEntryFile(
+      { ...entryBase, text: 'date = 1979-05-27 07:32:00\n' },
+      { detached: true, statePath: 'scratch' },
+    );
+
+    expect(fileStates.get(entryBase.path)).toBeUndefined();
+    expect(fileStates.get('scratch')?.valueSources).toEqual({
+      date: { value: '1979-05-27T07:32:00.000', source: '1979-05-27 07:32:00' },
+    });
+    fileStates.clear();
+  });
+
   test('remembers the source text of the dates in TOML front matter', async () => {
     getCollection.mockReturnValue({ _file: { format: 'toml-frontmatter' } });
     getCollectionFile.mockReturnValue({
@@ -1839,6 +1856,34 @@ describe('Test parseEntryFile()', () => {
     expect(result.title).toBe('Test Post');
     expect(result.content).toBe('This is the content field.');
     expect(result.body).toBeUndefined();
+  });
+
+  test('remembers that the text below the front matter is hidden by a body property', async () => {
+    const collectionModule = await import('$lib/services/contents/collection');
+
+    vi.mocked(collectionModule.getCollection).mockReturnValue(
+      /** @type {any} */ ({ name: 'posts', _file: { format: 'yaml-frontmatter' } }),
+    );
+
+    const filesModule = await import('$lib/services/contents/collection/files');
+
+    vi.mocked(filesModule.getCollectionFile).mockReturnValue(undefined);
+    fileStates.clear();
+
+    /**
+     * Parse a file.
+     * @param {string} path Path.
+     * @param {string} text Text.
+     * @returns {Promise<any>} Content.
+     */
+    const parse = (path, text) =>
+      parseEntryFile(/** @type {any} */ ({ path, text, folder: { collectionName: 'posts' } }));
+
+    expect(await parse('a.md', '---\nbody: Short\n---\n\nLong')).toEqual({ body: 'Short' });
+    await parse('b.md', '---\nbody: Short\n---\n');
+    await parse('c.md', '---\ntitle: A\n---\n\nLong');
+
+    expect([...fileStates]).toEqual([['a.md', { hiddenBody: true }]]);
   });
 
   test('frontmatter body value takes precedence over separate content', async () => {

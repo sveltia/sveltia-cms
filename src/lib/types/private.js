@@ -14,6 +14,7 @@
  * Collection,
  * CollectionDivider,
  * CollectionFile,
+ * CompanionFile,
  * CustomField,
  * DateTimeFieldProps,
  * DateTimeInputType,
@@ -51,6 +52,8 @@
  * SeoPropertyName,
  * SeoPropertyOptions,
  * ViewComparisonOptions,
+ * VideoPropertyName,
+ * VideoPropertyOptions,
  * } from './public';
  */
 
@@ -73,6 +76,21 @@
  * @typedef {object} CmsConfigExtraProps
  * @property {string} _siteURL `site_url` or the current `location.origin` if it’s not set.
  * @property {string} _baseURL The base/origin of `_siteURL`.
+ * @property {CollectionGroupInfo[]} [_collectionGroups] Collection groups, whose items have been
+ * moved to the `collections` and `singletons` options.
+ */
+
+/**
+ * A collection group, without its items.
+ * @typedef {object} CollectionGroupInfo
+ * @property {string} name Group name.
+ * @property {string} label Group label, which is the name if the label isn’t given.
+ */
+
+/**
+ * Internal option of a collection, singleton or divider moved from a collection group.
+ * @typedef {object} CollectionGroupMemberProps
+ * @property {string} [_group] Name of the group.
  */
 
 /**
@@ -529,6 +547,8 @@
  * @property {() => Promise<{ hash: string, message: string }>} [fetchLastCommit] Function to fetch
  * the configured branch’s head commit, to tell whether the repository has changed since the site
  * data was loaded. Git backends only.
+ * @property {(commit?: string) => Promise<string[]>} [fetchFilePaths] Function to list the paths of
+ * all the files in the repository, from its root, not only those the CMS manages.
  * @property {(asset: Asset) => Promise<Blob>} [fetchBlob] Function to fetch an asset as a Blob. Git
  * backends only.
  * @property {(path: string, options?: { working?: boolean }) => Promise<string | undefined>
@@ -666,6 +686,19 @@
  * @property {CompanionEntry[]} [companions] Entries in other collections that were created or
  * edited from a Relation field of the entry and committed to its pull request, so they’re reviewed
  * and published along with it.
+ * @property {CompanionFileVersion[]} [companionFiles] Pull request’s version of each companion
+ * file of the entry that the pull request touches. See the `companion_files` collection option.
+ */
+
+/**
+ * The pull request’s version of a companion file of an unpublished entry.
+ * @typedef {object} CompanionFileVersion
+ * @property {string} name Companion file name.
+ * @property {string} collectionName Internal name of the companion collection.
+ * @property {Entry | undefined} entry Entry as it stands on the pull request’s branch, with every
+ * locale the file has there, or `undefined` if the pull request deletes the file.
+ * @property {string[]} previousPaths Paths of the published file that the pull request deletes or
+ * renames.
  */
 
 /**
@@ -761,6 +794,76 @@
  */
 
 /**
+ * Outcome of a review. `commented` is feedback that neither approves nor asks for changes.
+ * @typedef {'approved' | 'changes_requested' | 'commented'} ReviewVerdict
+ */
+
+/**
+ * Someone who takes part in a review.
+ * @typedef {object} ReviewUser
+ * @property {string} login Username on the Git service.
+ * @property {string} name Display name. Same as `login` if the service doesn’t give one.
+ * @property {string} [avatarURL] Avatar URL.
+ * @property {number | string} [id] User ID on the Git service, if it’s needed to refer to the user.
+ */
+
+/**
+ * A review or comment on a pull request, as a backend reads it from the Git service.
+ * @typedef {object} ReviewItem
+ * @property {string} id ID, unique among the items of the pull request.
+ * @property {ReviewUser} [author] Author. `undefined` once their account has been deleted.
+ * @property {boolean} trusted Whether the author can write to the repository, or opened the pull
+ * request. Anyone can comment on a public repository, so nothing but the text of an untrusted item
+ * is taken into account: neither its verdict nor the records the CMS keeps in comments.
+ * @property {boolean} [isBot] Whether the author can be the bot account of Sveltia CMS Additions,
+ * the only one that can review in someone else’s name. `undefined` if the service doesn’t tell bots
+ * from people.
+ * @property {boolean} [edited] Whether someone other than the author has edited it, or may have, so
+ * the records in it can’t be taken for the author’s. `undefined` if the service doesn’t tell.
+ * @property {string} body Raw Markdown, with the records the CMS keeps in it. It can be empty.
+ * @property {ReviewVerdict} [verdict] Outcome recorded by the Git service. `undefined` for a
+ * comment that isn’t part of a review.
+ * @property {boolean} [dismissed] Whether the review has been dismissed, so it no longer counts.
+ * @property {boolean} [nonBinding] Whether it’s an approval the Git service doesn’t count, e.g. as
+ * the reviewer can only read the repository.
+ * @property {string} [commitSHA] Commit the review was given for, if the service tells.
+ * @property {Date} [date] When it was submitted, if the service tells.
+ * @property {string} [url] URL on the Git service.
+ */
+
+/**
+ * A discussion on a line or file, started on the Git service rather than in the CMS.
+ * @typedef {object} ReviewThread
+ * @property {string} id Thread ID, to be passed back to the backend.
+ * @property {string} [path] Path of the file the thread is about.
+ * @property {number} [line] Line number the thread is about, if it’s still in the file.
+ * @property {boolean} resolved Whether the thread has been resolved.
+ * @property {boolean} canReply Whether the CMS can reply to the thread.
+ * @property {boolean} canResolve Whether the signed-in user can resolve and reopen the thread.
+ * @property {ReviewItem[]} comments Comments, oldest first. Never empty.
+ */
+
+/**
+ * What the board needs to know about the reviews of a pull request.
+ * @typedef {object} ReviewState
+ * @property {ReviewItem[]} reviews Reviews with a verdict, oldest first.
+ * @property {ReviewUser[]} requestedReviewers Users asked for a review who haven’t given it yet.
+ * @property {boolean} [isPublic] Whether anyone can read what is said, as the repository is public.
+ * `undefined` if the service doesn’t tell.
+ */
+
+/**
+ * Everything said about a pull request.
+ * @typedef {object} ReviewActivity
+ * @property {ReviewItem[]} reviews Reviews with a verdict, oldest first.
+ * @property {ReviewItem[]} comments General comments, oldest first.
+ * @property {ReviewThread[]} threads Threads started on the Git service, oldest first.
+ * @property {ReviewUser[]} requestedReviewers Users asked for a review who haven’t given it yet.
+ * @property {boolean} [isPublic] Whether anyone can read what is said, as the repository is public.
+ * `undefined` if the service doesn’t tell.
+ */
+
+/**
  * Editorial Workflow implementation provided by a backend service.
  * @typedef {object} WorkflowBackendService
  * @property {() => Promise<WorkflowPullRequest[]>} fetchPullRequests Function to fetch all the open
@@ -771,9 +874,10 @@
  * @property {(pullRequest: WorkflowPullRequest, status: WorkflowStatus) =>
  * Promise<WorkflowPullRequest>} updateStatus Function to update the pull request’s status label and
  * draft state.
- * @property {(pullRequest: WorkflowPullRequest) => Promise<void>} approve Function to approve the
- * pull request on behalf of the signed-in user, pinned to its `headSHA`, so a branch protection
- * rule requiring an approval doesn’t stand in the way of publishing it.
+ * @property {(pullRequest: WorkflowPullRequest, body?: string) => Promise<void>} approve Function
+ * to approve the pull request on behalf of the signed-in user, pinned to its `headSHA`, so a branch
+ * protection rule requiring an approval doesn’t stand in the way of publishing it. The body, if
+ * any, is the text of the review.
  * @property {(pullRequest: WorkflowPullRequest) => Promise<void>} withdrawApproval Function to
  * withdraw the signed-in user’s approval of the pull request, if they have given one.
  * @property {(branch: string) => Promise<string | undefined>} fetchBranchHead Function to fetch
@@ -801,6 +905,24 @@
  * @property {(args: { branch: string, title: string }) => Promise<WorkflowPullRequest>} openRequest
  * Function to open the pull request of a change set, once its branch holds a commit.
  * @property {(branch: string) => Promise<void>} deleteBranch Function to delete a branch.
+ * @property {(pullRequests: WorkflowPullRequest[]) => Promise<Map<number, ReviewState>>}
+ * fetchReviewStates Function to read the verdicts given on the pull requests, keyed by number. A
+ * pull request that can’t be read is left out.
+ * @property {(pullRequest: WorkflowPullRequest) => Promise<ReviewActivity>} fetchReviewActivity
+ * Function to read all the reviews and comments on a pull request.
+ * @property {(pullRequest: WorkflowPullRequest, review: { verdict: 'changes_requested' |
+ * 'commented', body: string }) => Promise<void>} submitReview Function to submit a review that
+ * doesn’t approve the pull request, for its `headSHA`. The body is never empty.
+ * @property {(pullRequest: WorkflowPullRequest, body: string) => Promise<void>} addReviewComment
+ * Function to add a general comment to a pull request.
+ * @property {(pullRequest: WorkflowPullRequest, threadId: string, body: string) => Promise<void>}
+ * replyToThread Function to reply to a thread started on the Git service.
+ * @property {(pullRequest: WorkflowPullRequest, threadId: string, resolved: boolean) =>
+ * Promise<void>} resolveThread Function to resolve or reopen a thread started on the Git service.
+ * @property {(pullRequest: WorkflowPullRequest) => Promise<ReviewUser[]>} fetchReviewerCandidates
+ * Function to list the users who can be asked to review a pull request.
+ * @property {(pullRequest: WorkflowPullRequest, user: ReviewUser, requested: boolean) =>
+ * Promise<void>} setReviewerRequest Function to ask a user for a review, or withdraw the request.
  */
 
 /**
@@ -844,14 +966,14 @@
 
 /**
  * Asset kind filter.
- * @typedef {'image'} MediaLibraryAssetKind
+ * @typedef {'image' | 'video'} MediaLibraryAssetKind
  */
 
 /**
  * Media library fetch options.
  * @typedef {object} MediaLibraryFetchOptions
  * @property {MediaLibraryAssetKind} [kind] Asset kind filter.
- * @property {MediaField} [fieldConfig] File/Image field configuration.
+ * @property {MediaField} [fieldConfig] File/Image/Video field configuration.
  * @property {string} apiKey API authentication key.
  * @property {string} [userName] User name for services that require user authentication, such as
  * cloud storage services.
@@ -880,6 +1002,9 @@
  * used under, kept in the metadata of a file imported from it.
  * @property {boolean} showServiceLink Whether to show a link to the service in the media library.
  * @property {boolean} hotlinking Whether to hotlink files.
+ * @property {MediaLibraryAssetKind[]} [kinds] Kinds of files a stock asset provider has, so it’s
+ * only offered to a field taking one of them, or any file. Default: images only.
+ * @property {'video'} [offeredKind] Set on a stock asset provider offered for a Video field.
  * @property {'api_key' | 'none' | 'password' | 'widget'} authType Authentication type. `api_key`
  * means the service requires an API key (or API secret, depending on the service) for user
  * authentication. `none` means the service requires no authentication. `password` means the service
@@ -1107,6 +1232,8 @@
  * can’t tell apart from others, e.g. a float that is a whole number.
  * @property {string} [leadingComment] Comments at the top of a YAML or TOML file, or of its front
  * matter, which are kept on a save.
+ * @property {boolean} [hiddenBody] Whether the text below the front matter isn’t part of the parsed
+ * content, because the front matter has a property of its own under the name of the body.
  */
 
 /**
@@ -1349,6 +1476,25 @@
  * @property {FieldKeyPath[]} _thumbnailFieldNames A list of field key paths, or file path templates
  * starting with a slash, to be used to find an entry thumbnail. See {@link Collection.thumbnail}
  * for details.
+ * @property {CompanionCollectionMarker} [_companion] Set on the internal collection that stands for
+ * a companion file, which the user never sees as a collection of its own.
+ */
+
+/**
+ * What a companion file’s internal collection stands for.
+ * @typedef {object} CompanionCollectionMarker
+ * @property {string} collectionName Name of the parent collection.
+ * @property {string} name Companion file name.
+ * @property {string} label Companion file label.
+ */
+
+/**
+ * A companion file of an entry collection.
+ * @typedef {object} CompanionFileInfo
+ * @property {string} name Companion file name.
+ * @property {string} label Companion file label.
+ * @property {string} collectionName Internal name of the companion file’s collection. Never show it
+ * to the user, put it in a URL or a commit message, or pass it to a public API.
  */
 
 /**
@@ -1631,6 +1777,14 @@
  */
 
 /**
+ * Draft of a companion file of an entry, given with the `companion_files` option.
+ * @typedef {object} CompanionFileDraft
+ * @property {string} name Companion file name.
+ * @property {string} label Label of the companion file.
+ * @property {EntryDraft} draft Draft of the companion file.
+ */
+
+/**
  * Entry draft.
  * @typedef {object} EntryDraft
  * @property {string} id Unique draft ID. For a new entry, it’s a randomly-generated UUID. For an
@@ -1640,6 +1794,8 @@
  * @property {boolean} isIndexFile Whether the corresponding entry is the collection’s special index
  * file used specifically in Hugo.
  * @property {boolean} canPreview Whether the entry draft can show the preview pane.
+ * @property {boolean} [canLivePreview] Whether the preview pane shows the entry’s page, updated as
+ * the draft is edited. See the `editor.live_preview` option.
  * @property {boolean} canShowSecondPane Whether the entry draft can show the second pane.
  * @property {EditorPreviewSize[]} [previewSizes] Sizes given in the `editor.preview_sizes`
  * option that applies to the entry, if any.
@@ -1702,6 +1858,11 @@
  * @property {boolean} [prefilled] Whether the entry was opened with values given in the URL, which
  * anyone can craft, so its preview is always sanitized. It stays so once the entry is saved, as
  * long as the editor is open.
+ * @property {CompanionFileDraft[]} [companionFiles] Drafts of the companion files given with the
+ * `companion_files` option of the collection, edited and saved along with this one. Only the main
+ * file’s draft has them.
+ * @property {string} [activeFile] Name of the companion file shown in the editor, or an empty
+ * string for the main file.
  * @property {string} [templateId] ID of the template picked for a new entry, or an empty string for
  * a blank entry. Missing if none has been picked, in which case the collection’s default template
  * applies.
@@ -1764,6 +1925,14 @@
  */
 
 /**
+ * The backup of a companion file of an entry, held in the backup of the main file.
+ * @typedef {EntryDraftValues & { name: string, baseEntry?: Entry, missing?: boolean }
+ * } CompanionFileBackup
+ * The `name` is that of the companion file. The `missing` flag tells that the file didn’t exist
+ * when the backup was made.
+ */
+
+/**
  * Entry draft backup, which is a subset of {@link EntryDraft} plus metadata.
  * @typedef {object} EntryDraftBackup
  * @property {Date} timestamp When the backup was created.
@@ -1796,6 +1965,8 @@
  * along with the entry. Missing from a backup taken before they were introduced.
  * @property {Entry} [baseEntry] Existing entry the edits were made to, as it was when the draft was
  * opened. Missing from a backup of a new entry, and from one taken before it was introduced.
+ * @property {CompanionFileBackup[]} [companionFiles] Companion files to be restored, if the entry
+ * has any to be saved.
  */
 
 /**
@@ -2201,10 +2372,15 @@
  */
 
 /**
+ * Property an Image or Video field can hold with the `fields` option.
+ * @typedef {ImagePropertyName | VideoPropertyName} MediaPropertyName
+ */
+
+/**
  * Internal options of a subfield holding a property of an image, added when an Image field with the
- * `fields` option is expanded with `expandImageField()`.
+ * `fields` option is expanded with `expandImageField()`. A Video field is expanded the same way.
  * @typedef {object} ImagePropertyFieldProps
- * @property {ImagePropertyName} _imageProperty Property the subfield holds.
+ * @property {MediaPropertyName} _imageProperty Property the subfield holds.
  * @property {string} _imageSrcName Name of the subfield holding the source of the same image.
  */
 
@@ -2217,13 +2393,13 @@
  * Internal options of an expanded Image field.
  * @typedef {object} ExpandedImageFieldProps
  * @property {ImagePropertyField[]} fields Subfields, including the one holding the source.
- * @property {(ImagePropertyName | ImagePropertyOptions)[]} _imageFields The `fields` option as
- * given by the user, which the configuration parser checks.
+ * @property {(MediaPropertyName | ImagePropertyOptions | VideoPropertyOptions)[]} _imageFields The
+ * `fields` option as given by the user, which the configuration parser checks.
  */
 
 /**
- * Image field with the `fields` option, expanded into an Object field, or a List field if it takes
- * multiple images.
+ * Image or Video field with the `fields` option, expanded into an Object field, or a List field if
+ * it takes multiple files.
  * @typedef {(ObjectFieldWithSubFields | ListFieldWithSubFields) & ExpandedImageFieldProps}
  * ExpandedImageField
  */
@@ -2450,6 +2626,19 @@
  * @property {AssetMetadataLicense} [license] License of this asset, for a stock asset service
  * whose assets are not all under the same one, like Wikimedia Commons. It takes precedence over
  * {@link MediaLibraryService.license}.
+ * @property {number} [duration] Duration of a stock video in seconds.
+ * @property {ExternalVideoRendition[]} [renditions] Files a stock video is offered in, best first,
+ * none larger than 1080p. Only stock videos have them, whose `previewURL` is a poster image.
+ */
+
+/**
+ * One of the files a stock video is offered in.
+ * @typedef {object} ExternalVideoRendition
+ * @property {string} url File URL.
+ * @property {number} width Frame width.
+ * @property {number} height Frame height.
+ * @property {'video/mp4' | 'video/webm'} type MIME type.
+ * @property {number} [size] File size in bytes, which may be an estimate. Unknown if omitted.
  */
 
 /**
@@ -2933,8 +3122,10 @@
  * Entry slug variants.
  * @typedef {object} EntrySlugVariants
  * @property {string} defaultLocaleSlug Default locale’s entry slug.
- * @property {LocaleSlugMap | undefined} localizedSlugs Localized slug map.
+ * @property {LocaleSlugMap | undefined} localizedSlugs Localized slug map, naming the files.
  * @property {string | undefined} canonicalSlug Canonical slug.
+ * @property {LocaleSlugMap} [urlSlugs] With the `slug_field` option, the slug of each locale in its
+ * URL. Every file is named after `defaultLocaleSlug`, so `localizedSlugs` is `undefined`.
  */
 
 /**
@@ -2974,6 +3165,8 @@
  * @property {string} [url] Complete URL of a file on an external location, including a Cloudinary
  * asset referenced by its relative path.
  * @property {Asset} [asset] Asset in the repository. Exclusive with {@link MediaFieldSource.url}.
+ * @property {import('$lib/services/utils/media/video/youtube').YouTubeVideo} [youtube] YouTube
+ * video the value of a Video field refers to, with {@link MediaFieldSource.url} a link to it.
  */
 
 /**
@@ -2995,6 +3188,8 @@
  * @property {CmsConfig} [cmsConfig] Raw site config to parse.
  * @property {Collection | InternalSingletonCollection} [collection] Collection config to parse.
  * @property {CollectionFile} [collectionFile] File config to parse.
+ * @property {CompanionFile} [companionFile] Companion file the fields belong to. The `collection`
+ * is then the parent collection, or that of the companion file itself while its fields are parsed.
  * @property {string} [nestedFolder] Path of the folder in a collection with nested entries whose
  * options are being checked.
  * @property {string} [componentName] Name of the editor component.
@@ -3249,6 +3444,71 @@
  * with its `prioritize()` method.
  * @typedef {(<T>(task: () => Promise<T>, options?: ConcurrencyLimiterTaskOptions) => Promise<T>)
  * & { prioritize: (key: any) => void }} ConcurrencyLimiter
+ */
+
+/**
+ * Step from an object in the stored content to what one of its properties holds, on the way to the
+ * object a {@link ContentFieldChange} applies to.
+ * @typedef {object} ContentPathStep
+ * @property {string} key Property name in the files as they are now, which is the field name
+ * before the edit. Not used with `root`.
+ * @property {'object' | 'list' | 'map'} kind What the property holds: an object, a list of objects,
+ * or an object whose values are the items, as saved with the `map_key_field` option of a List
+ * field.
+ * @property {boolean} [root] Whether the file, or the content of a locale in it, is the list or map
+ * itself, as saved with the `root` option of a List field. Only for the first step.
+ * @property {string} [typeKey] Property holding the name of the variable type.
+ * @property {string} [typeName] Name of the variable type as stored now. Only the objects of the
+ * type are followed.
+ */
+
+/**
+ * What a change to a field in the configuration editor means for the stored content.
+ * @typedef {object} ContentFieldChange
+ * @property {string} id Unique and stable ID, for the choices in the dialog.
+ * @property {'rename' | 'remove' | 'fill' | 'rename_type'} type Type of the change: move a value to
+ * another property, remove it, add the default value of a new field, or change the stored name of a
+ * variable type.
+ * @property {string} collectionName Name of the collection in the running configuration.
+ * `_singletons` for a singleton.
+ * @property {string} [fileName] Name of the collection file or singleton in the running
+ * configuration.
+ * @property {boolean} [isIndexFile] Whether the change is to the fields of the index file.
+ * @property {ContentPathStep[]} path Steps to the object holding the property, in terms of the
+ * files as they are now, even if a parent is renamed as well. Empty at the top level.
+ * @property {string} key Property name: the current one, or that of a new field. For `rename_type`,
+ * the property holding the type name.
+ * @property {string} [newKey] New property name, or the new type name for `rename_type`.
+ * @property {string} [typeName] Current type name, for `rename_type`.
+ * @property {Field} [field] Configuration of the new field, with fieldsets resolved, for `fill`.
+ * @property {string[]} [siblingKeys] Names of all the fields in the object after the edit, in
+ * order, which decides where a filled in property goes.
+ * @property {string} label Key path to show to the user, e.g. `author.name`, in the current names.
+ * @property {string} [newLabel] Key path after the change, for `rename` and `rename_type`.
+ */
+
+/**
+ * Option in the configuration updated because a field it refers to has been renamed.
+ * @typedef {object} ConfigReferenceChange
+ * @property {string} option Where the option is, e.g. `collections.posts.summary`.
+ * @property {string} from Value before.
+ * @property {string} to Value after.
+ */
+
+/**
+ * Reason a file is left as it is when the content is updated.
+ * @typedef {'conflict' | 'shared' | 'body_field' | 'read_only' | 'data_loss' | 'failed'
+ * } MigrationSkipReason
+ */
+
+/**
+ * What updating the content along with the configuration would do.
+ * @typedef {object} MigrationPlan
+ * @property {FileChange[]} changes Changes to commit, one for each file that would change.
+ * @property {{ name: string, label: string, count: number }[]} collections Number of files that
+ * would change in each collection.
+ * @property {number} fileCount Total number of files that would change.
+ * @property {{ path: string, reason: MigrationSkipReason }[]} skipped Files left as they are.
  */
 
 export {};

@@ -25,6 +25,7 @@ import {
 } from '$lib/services/workflow/load';
 import { openAuthoringInitialized } from '$lib/services/workflow/open-authoring';
 import { startLoadingPullRequests } from '$lib/services/workflow/ready';
+import { loadReviewStates } from '$lib/services/workflow/reviews/load';
 
 vi.mock('$lib/services/backends', () => ({ backend: { current: undefined } }));
 vi.mock('$lib/services/backends/git/shared/head', () => {
@@ -78,6 +79,7 @@ vi.mock('$lib/services/workflow', () => ({
   finishLoadingUnpublishedEntries: finishLoading,
 }));
 vi.mock('$lib/services/workflow/entries');
+vi.mock('$lib/services/workflow/reviews/load', () => ({ loadReviewStates: vi.fn() }));
 
 describe('workflow/load', () => {
   const fetchPullRequests = vi.fn();
@@ -1027,5 +1029,29 @@ describe('workflow/load', () => {
       expect(changeSetRequests.current).toEqual([]);
       expect(checkForRemoteChanges).toHaveBeenCalled();
     });
+  });
+
+  test('reads the reviews after loading and after every reload', async () => {
+    await loadUnpublishedEntries();
+    expect(loadReviewStates).toHaveBeenCalledTimes(1);
+
+    expect(await reloadUnpublishedEntries()).toBe(false);
+    expect(loadReviewStates).toHaveBeenCalledTimes(2);
+  });
+
+  test('doesn’t wait for the reviews', async () => {
+    vi.mocked(loadReviewStates).mockReturnValue(new Promise(() => {}));
+
+    await loadUnpublishedEntries();
+    await expect(reloadUnpublishedEntries()).resolves.toBe(false);
+  });
+
+  test('doesn’t read the reviews when a reload fails', async () => {
+    await loadUnpublishedEntries();
+    vi.mocked(loadReviewStates).mockClear();
+    fetchPullRequests.mockRejectedValueOnce(new Error('down'));
+
+    await expect(reloadUnpublishedEntries()).rejects.toThrow('down');
+    expect(loadReviewStates).not.toHaveBeenCalled();
   });
 });

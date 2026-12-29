@@ -208,6 +208,16 @@ describe('getResaveTargets()', () => {
       'content/_index.md',
       'content/a.md',
     ]);
+    expect(
+      getResaveTargets({ shared: true }).map(
+        ({ collection, entry }) => `${collection.name}:${entry.id}`,
+      ),
+    ).toEqual([
+      '_singletons:data/about.yml',
+      'pages:content/_index.md',
+      'posts:content/_index.md',
+      'posts:content/a.md',
+    ]);
   });
 
   test('leaves out entries that are read-only or have no content', () => {
@@ -222,6 +232,19 @@ describe('getResaveTargets()', () => {
 
     vi.mocked(isReadonly).mockReturnValue(true);
     expect(getResaveTargets()).toEqual([]);
+  });
+
+  test('reports the entries that are read-only', () => {
+    usePosts([createEntry('a.md'), createEntry('b.md')]);
+    vi.mocked(isEntryReadonly).mockImplementation((entry) => entry.id === 'b.md');
+
+    const onReadonly = vi.fn();
+
+    getResaveTargets({ onReadonly });
+
+    expect(onReadonly).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ entry: expect.objectContaining({ id: 'b.md' }) }),
+    );
   });
 
   test('keeps the entries stored together in one file', () => {

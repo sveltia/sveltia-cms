@@ -16,7 +16,7 @@ vi.mock('$lib/services/contents/draft/create/duplicate', () => ({ duplicateDraft
 vi.mock('$lib/services/contents/draft/save', () => ({ saveEntry: vi.fn() }));
 vi.mock('$lib/services/contents/draft/validate', () => ({ validateDraft: vi.fn() }));
 vi.mock('$lib/services/contents/draft/validate/reveal', () => ({
-  countInvalidFields: vi.fn(() => 3),
+  countEntryInvalidFields: vi.fn(() => 3),
   getEntryErrorMessages: vi.fn(() => ['No']),
 }));
 vi.mock('$lib/services/contents/editor/assistant/storage', async (importOriginal) => ({
@@ -158,6 +158,29 @@ describe('saveEntryDraftFlow()', () => {
     } finally {
       cmsConfig.current = undefined;
       env.isSmallScreen = false;
+    }
+  });
+
+  test('closes a singleton with the `admin` option, which has a list of its own', async () => {
+    const singletons = { name: '_singletons', files: [{ name: 'site' }] };
+
+    const args = getArgs(
+      createState({
+        collection: singletons,
+        collectionName: '_singletons',
+        collectionFile: { name: 'site', admin: true },
+      }),
+    );
+
+    vi.mocked(saveEntry).mockResolvedValue(/** @type {any} */ ({}));
+
+    try {
+      cmsConfig.current = /** @type {any} */ ({
+        collections: [{ name: 'posts', folder: 'content/posts', fields: [] }],
+      });
+      expect(await saveEntryDraftFlow(args)).toMatchObject({ type: 'saved', next: 'close' });
+    } finally {
+      cmsConfig.current = undefined;
     }
   });
 
@@ -352,6 +375,26 @@ describe('saveEntryDraftFlow()', () => {
     await saveEntryDraftFlow({ ...args, useWorkflow: vi.fn(() => true) });
     expect(args.askForReview).toHaveBeenCalled();
     expect(updateWorkflowStatus).not.toHaveBeenCalled();
+  });
+
+  test('doesn’t offer review while a companion file is incomplete', async () => {
+    /** @type {any} */
+    const companion = { validities: {}, originalEntry: {} };
+
+    const args = getArgs(
+      createState({ activeFile: '', companionFiles: [{ name: 'validity', draft: companion }] }),
+    );
+
+    vi.mocked(saveEntry).mockResolvedValue(/** @type {any} */ ({ workflow: { status: 'draft' } }));
+    vi.mocked(validateDraft).mockImplementation(
+      async ({ draft }) => /** @type {any} */ ({ valid: draft !== companion }),
+    );
+    await saveEntryDraftFlow({ ...args, useWorkflow: vi.fn(() => true) });
+    expect(args.askForReview).not.toHaveBeenCalled();
+
+    vi.mocked(validateDraft).mockResolvedValue(/** @type {any} */ ({ valid: true }));
+    await saveEntryDraftFlow({ ...args, useWorkflow: vi.fn(() => true) });
+    expect(args.askForReview).toHaveBeenCalled();
   });
 
   test.each([

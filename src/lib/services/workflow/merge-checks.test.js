@@ -7,7 +7,7 @@ import { PUBLISH_REFUSED } from '$lib/services/backends/git/shared/publish-refus
 import { allEntries, findEntryByPaths } from '$lib/services/contents';
 import { getCollection } from '$lib/services/contents/collection';
 import { buildNestedMoveChanges } from '$lib/services/contents/collection/nested/move';
-import { getMovedFolders } from '$lib/services/contents/draft/save/asset-move';
+import { getMovedFolders } from '$lib/services/contents/draft/save/moved-folders';
 import { getEntryRelativeAssets } from '$lib/services/contents/entry/assets';
 import { buildTargetChanges } from '$lib/services/contents/entry/cascade';
 import { planCascadeDelete } from '$lib/services/contents/entry/relations/cascade/delete';
@@ -87,7 +87,8 @@ vi.mock('$lib/services/contents/collection', () => ({
 vi.mock('$lib/services/contents/collection/nested/move', () => ({
   buildNestedMoveChanges: vi.fn(async () => ({ changes: [], savingEntries: [] })),
 }));
-vi.mock('$lib/services/contents/draft/save/asset-move', () => ({
+vi.mock('$lib/services/contents/draft/save/moved-folders', async (importOriginal) => ({
+  .../** @type {object} */ (await importOriginal()),
   getMovedFolders: vi.fn(() => new Map()),
 }));
 vi.mock('$lib/services/contents/entry/assets', () => ({ getEntryRelativeAssets: vi.fn(() => []) }));
@@ -833,6 +834,50 @@ describe('workflow/merge-checks', () => {
         ]),
       ).toEqual(['content/pages/home.md']);
 
+      vi.mocked(collectRenameTargets).mockReturnValue([]);
+    });
+
+    test('accepts the rewrites with or without the redirects, and nothing else', async () => {
+      const home = createPublishedEntry('home', ['content/pages/home.md']);
+      const path = 'content/pages/home.md';
+      const changes = /** @type {any[]} */ ([{ path, status: 'modified', mode }]);
+
+      mockPublishedEntries([createPublishedEntry('hello', ['content/posts/hello.md'])]);
+      vi.mocked(collectRenameTargets).mockReturnValue(/** @type {any} */ ([{ entry: home }]));
+
+      const defaultMock = /** @type {any} */ (
+        vi.mocked(buildTargetChanges).getMockImplementation()
+      );
+
+      vi.mocked(buildTargetChanges).mockImplementation(async ({ recordRedirects = true }) => ({
+        changes: [{ action: 'update', path, data: recordRedirects ? 'with alias' : 'without' }],
+        savingEntries: [],
+      }));
+
+      /**
+       * Check the changes of a pull request holding the given text.
+       * @param {string} text File text.
+       * @returns {Promise<string[]>} Unexpected changes.
+       */
+      const check = (text) =>
+        findUnexpectedChanges(
+          createEntry({
+            slug: 'hello-world',
+            subPath: 'hello-world',
+            paths: ['content/posts/hello-world.md'],
+            previousPaths: ['content/posts/hello.md'],
+            files: [{ path, text }],
+          }),
+          changes,
+        );
+
+      expect(await check('with alias')).toEqual([]);
+      // The second form isn’t worked out when the current one matches
+      expect(buildTargetChanges).toHaveBeenCalledTimes(1);
+      expect(await check('without')).toEqual([]);
+      expect(await check('edited')).toEqual([path]);
+
+      vi.mocked(buildTargetChanges).mockImplementation(defaultMock);
       vi.mocked(collectRenameTargets).mockReturnValue([]);
     });
 

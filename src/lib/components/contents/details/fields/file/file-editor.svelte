@@ -1,6 +1,6 @@
 <!--
   @component
-  Implement the editor for the File and Image field types.
+  Implement the editor for the File, Image and Video field types.
   @see https://decapcms.org/docs/widgets/#File
   @see https://decapcms.org/docs/widgets/#Image
   @see https://sveltiacms.app/docs/fields/file
@@ -11,7 +11,7 @@
   import { flushSync, tick } from 'svelte';
   import { flip } from 'svelte/animate';
 
-  import SelectAssetsDialog from '$lib/components/assets/browser/select-assets-dialog.svelte';
+  import SelectAssetsDialog from '$lib/components/assets/browser/select-assets-dialog-loader.svelte';
   import DropZone from '$lib/components/assets/shared/drop-zone.svelte';
   import FileEditorItem from '$lib/components/contents/details/fields/file/file-editor-item.svelte';
   import SelectionFeedbackDialogs from '$lib/components/contents/details/fields/file/selection-feedback-dialogs.svelte';
@@ -27,6 +27,7 @@
     isInEditorComponent,
   } from '$lib/services/contents/editor/field-context';
   import { trackPendingWhile } from '$lib/services/contents/editor/pending.svelte';
+  import { getMediaFieldKind } from '$lib/services/contents/fields';
   import { checkDuplicates } from '$lib/services/contents/fields/file/duplicates.svelte';
   import { createFolderAssetListing } from '$lib/services/contents/fields/file/listing.svelte';
   import {
@@ -138,7 +139,7 @@
   const isIndexFile = $derived(entryDraft.current?.isIndexFile ?? false);
   /* v8 ignore stop */
   const isImageField = $derived(fieldType === 'image');
-  const kind = $derived(isImageField ? 'image' : undefined);
+  const kind = $derived(getMediaFieldKind(fieldType));
   const assetOptions = $derived(
     getMediaFieldAssetOptions({
       collectionName,
@@ -150,11 +151,12 @@
     }),
   );
   const libraryConfig = $derived(assetOptions.libraryConfig);
-  // An image field accepts HEIC photos only if they’re converted on upload
+  // An image field accepts HEIC photos only if they’re converted on upload. A video field only
+  // takes videos unless it says otherwise
   const acceptedTypes = $derived(
     getAcceptedFileTypes({
       accept,
-      image: isImageField,
+      kind,
       transformations: libraryConfig.transformations,
     }),
   );
@@ -495,7 +497,7 @@
     {selectFolder}
     bind:showSelectAssetsDialog
     bind:replaceMode
-    onFilePaste={selectFolder
+    onFilePaste={selectFolder || kind === 'video'
       ? undefined
       : (file) => {
           // A pasted file is added, not taken as a replacement for the file last replaced

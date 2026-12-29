@@ -6,13 +6,15 @@ import { cmsConfig } from '$lib/services/config';
 import { allEntries } from '$lib/services/contents';
 import { getEntryCollectionContexts } from '$lib/services/contents/entry/contexts';
 import { getField } from '$lib/services/contents/entry/fields';
-import { MEDIA_FIELD_TYPES } from '$lib/services/contents/fields';
+import { getMediaFieldKind, MEDIA_FIELD_TYPES } from '$lib/services/contents/fields';
 import { allCloudStorageServices } from '$lib/services/integrations/media-libraries/cloud';
+import { parseYouTubeVideo } from '$lib/services/utils/media/video/youtube';
 import { createDerivedState } from '$lib/services/utils/state.svelte';
 import { getURLFileName } from '$lib/services/utils/url';
 
 /**
  * @import {
+ * AssetKind,
  * Entry,
  * ExternalAsset,
  * FlattenedEntryContent,
@@ -53,12 +55,13 @@ const isLinkedURL = (value) => {
 
 /**
  * Convert a linked URL to an asset. Since nothing but the URL is known, the file name is the last
- * path segment, and the kind is derived from that name, or is `image` for an Image field.
+ * path segment, and the kind is derived from that name, or is that of an Image or Video field.
  * @param {string} url URL.
- * @param {boolean} isImage Whether the URL comes from an Image field.
+ * @param {AssetKind} [fieldKind] Kind of media the field the URL comes from takes, if limited to
+ * one.
  * @returns {ExternalAsset} Asset.
  */
-export const createLinkedAsset = (url, isImage) => {
+export const createLinkedAsset = (url, fieldKind) => {
   // Fall back to the URL as the name if it can’t be parsed or has none
   const fileName = getURLFileName(url, { ignoreTrailingSlashes: true }) || url;
   const kind = getAssetKind(fileName);
@@ -69,7 +72,7 @@ export const createLinkedAsset = (url, isImage) => {
     previewURL: url,
     downloadURL: url,
     fileName,
-    kind: kind === 'other' && isImage ? 'image' : kind,
+    kind: kind === 'other' ? (fieldKind ?? kind) : kind,
   };
 };
 
@@ -117,8 +120,13 @@ export const collectLinkedAssets = (entries) => {
 
         const widgets = getFieldWidgets(entry, content, keyPath);
 
+        // A YouTube video is played by its own page rather than being a file
+        if (widgets.includes('video') && parseYouTubeVideo(value)) {
+          return;
+        }
+
         if (widgets.some((widget) => MEDIA_FIELD_TYPES.includes(widget)) && !assets.has(value)) {
-          assets.set(value, createLinkedAsset(value, widgets.includes('image')));
+          assets.set(value, createLinkedAsset(value, widgets.map(getMediaFieldKind).find(Boolean)));
         }
       });
     });

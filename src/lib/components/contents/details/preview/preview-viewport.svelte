@@ -92,7 +92,7 @@
     const root = clip?.querySelector('iframe')?.contentDocument?.documentElement;
     const hide = active && viewport.width < HIDDEN_SCROLLBAR_WIDTH;
 
-    /* v8 ignore next 3 -- the frame is in the DOM, with a document, whenever this runs */
+    /* v8 ignore next 3 -- the frame is in the DOM, with a document unless it’s cross-origin */
     if (!root) {
       return;
     }
@@ -214,7 +214,7 @@
       background-color: var(--sui-color-background);
       box-shadow: 0 0 0 1px var(--sui-control-border-color);
 
-      > :global(iframe) {
+      > :global(:is(iframe, .frame-host)) {
         width: var(--frame-width);
         height: var(--frame-height);
         transform: scale(var(--frame-scale));

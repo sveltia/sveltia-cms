@@ -6,6 +6,7 @@ import { lockedBranch } from '$lib/services/backends/branch-access';
 import { hasTemplateTags } from '$lib/services/common/template/tags';
 import { getTemplatePattern } from '$lib/services/common/template/utils';
 import { isAssetLibraryReadonly, isReadonly, isViewer } from '$lib/services/config/readonly';
+import { getBaseCollectionName } from '$lib/services/contents/collection/companion-names';
 import { getCustomComponentName } from '$lib/services/contents/fields/rich-text/components/definitions';
 import {
   getLocaleFolderPattern,
@@ -80,6 +81,10 @@ export const getAssetFolder = (cond) => {
         cond.typedKeyPath?.match(/[^:]+$/)?.[0]
       : cond.typedKeyPath;
 
+  // A companion file has the folders of its parent collection, apart from its field-level ones
+  const collectionName =
+    'typedKeyPath' in cond ? cond.collectionName : getBaseCollectionName(cond.collectionName);
+
   return allAssetFolders.current.find((folder) => {
     if (!('typedKeyPath' in cond ? folder.typedKeyPath === typedKeyPath : !folder.typedKeyPath)) {
       return false;
@@ -98,7 +103,7 @@ export const getAssetFolder = (cond) => {
 
     // A field-level folder stores `isIndexFile: false`, while callers may pass `undefined`
     return (
-      folder.collectionName === cond.collectionName &&
+      folder.collectionName === collectionName &&
       folder.fileName === cond.fileName &&
       !!folder.isIndexFile === !!cond.isIndexFile
     );

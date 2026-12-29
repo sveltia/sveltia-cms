@@ -239,6 +239,19 @@ const scopeWorkflow = (workflow) => {
     discard: whenScoped(workflow.discard, (rootDir, pullRequest) =>
       workflow.discard(toRepo(pullRequest, rootDir)),
     ),
+    // The other review methods only take a pull request’s number and head commit, but a thread
+    // names the file it’s about
+    fetchReviewActivity: whenScoped(workflow.fetchReviewActivity, async (rootDir, pr) => {
+      const activity = await workflow.fetchReviewActivity(toRepo(pr, rootDir));
+
+      return {
+        ...activity,
+        threads: activity.threads.map((thread) => ({
+          ...thread,
+          ...(thread.path !== undefined && { path: fromRepoPath(thread.path, rootDir) }),
+        })),
+      };
+    }),
   };
 };
 

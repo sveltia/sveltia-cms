@@ -6,6 +6,7 @@ import { getSnapshot } from '$lib/services/utils/state.svelte';
 /**
  * @import {
  * AssetFolderInfo,
+ * CompanionFileBackup,
  * Entry,
  * EntryDraft,
  * EntryDraftBackup,
@@ -68,6 +69,27 @@ const isStoredAtSamePath = (baseEntry, originalEntry) =>
   );
 
 /**
+ * Fit the backups of the companion files to the current configuration, leaving out a file that is
+ * no longer configured.
+ * @param {CompanionFileBackup[]} companionFiles Backups.
+ * @param {EntryDraft} draft Main draft.
+ * @returns {CompanionFileBackup[]} Backups to restore.
+ */
+const adaptCompanionBackups = (companionFiles, draft) =>
+  companionFiles.flatMap((fileBackup) => {
+    const fileDraft = draft.companionFiles?.find(({ name }) => name === fileBackup.name)?.draft;
+
+    return fileDraft
+      ? [
+          /** @type {any} */ (
+            // eslint-disable-next-line no-use-before-define
+            adaptBackup({ backup: /** @type {any} */ (fileBackup), draft: fileDraft })
+          ),
+        ]
+      : [];
+  });
+
+/**
  * Fit a backup made with another version of the CMS configuration to the current one, so the draft
  * it’s restored to can be edited and saved. As much as possible is kept: only what has no place in
  * the current configuration is left out, such as a locale that has been removed. The values are
@@ -80,6 +102,7 @@ const isStoredAtSamePath = (baseEntry, originalEntry) =>
  */
 export const adaptBackup = ({ backup, draft }) => {
   const {
+    companionFiles,
     baseEntry,
     currentPath,
     pathPicked,
@@ -136,5 +159,6 @@ export const adaptBackup = ({ backup, draft }) => {
     ...(baseEntry && originalEntry && isStoredAtSamePath(baseEntry, originalEntry)
       ? { baseEntry }
       : {}),
+    ...(companionFiles ? { companionFiles: adaptCompanionBackups(companionFiles, draft) } : {}),
   };
 };

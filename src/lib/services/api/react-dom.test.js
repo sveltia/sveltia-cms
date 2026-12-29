@@ -72,6 +72,17 @@ describe('React roots', () => {
     vi.mocked(loadChunk).mockResolvedValue(module);
   });
 
+  test('createReactRoot() passes the root options', async () => {
+    await loadReactDom();
+
+    const element = document.createElement('div');
+    const options = { onCaughtError: vi.fn() };
+
+    createReactRoot(element, options).render('a');
+
+    expect(module.createRoot).toHaveBeenCalledWith(element, options);
+  });
+
   test('createReactRoot() creates the root on the first render only', async () => {
     await loadReactDom();
 
@@ -87,7 +98,7 @@ describe('React roots', () => {
     handle.render('b');
 
     expect(module.createRoot).toHaveBeenCalledTimes(1);
-    expect(module.createRoot).toHaveBeenCalledWith(element);
+    expect(module.createRoot).toHaveBeenCalledWith(element, undefined);
     expect(root.render).toHaveBeenNthCalledWith(1, 'a');
     expect(root.render).toHaveBeenNthCalledWith(2, 'b');
 

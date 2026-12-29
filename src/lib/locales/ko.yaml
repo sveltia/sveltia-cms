@@ -23,9 +23,13 @@ reorder: 순서 변경
 # Dialog and form actions: confirmation and cancellation
 cancel: 취소
 done: 완료
+close: 닫기
 save: 저장
 # Progress indicator shown on the save button while a save operation is in progress
 saving: 저장 중…
+# Editor toolbar button label used instead of `save` with Preview Workflow, where a save makes a
+# draft rather than publishing the entry
+save_draft: 초안 저장
 
 # Publishing actions: used when committing changes to the repository
 publish: 게시
@@ -52,6 +56,17 @@ collapse_all: 모두 접기
 insert: 삽입
 restore: 복원
 discard: 버리기
+
+# Rich text editor equation dialog
+insert_equation: 수식 삽입
+edit_equation: 수식 편집
+# Accessible names of the TeX input and the inline/block choice; Don’t localize TeX
+equation_tex: TeX
+equation_display: 표시 방식
+equation_inline: 인라인
+equation_block: 블록
+# Error message below the TeX input; Don’t localize `$`
+equation_invalid: 이 내용은 달러 기호 사이에 쓸 수 없습니다. `$`가 포함되어 있는지 확인하십시오. `$`는 `\\$`(으)로 써야 합니다.
 
 # ==============================================================================
 # Common UI Elements
@@ -184,6 +199,9 @@ sign_in_error:
   TOKEN_REQUEST_FAILED: 액세스 토큰을 요청하지 못했습니다. 나중에 다시 시도하십시오.
   TOKEN_REFRESH_FAILED: 액세스 토큰을 갱신하지 못했습니다. 나중에 다시 시도하십시오.
   MALFORMED_RESPONSE: 서버가 잘못된 형식의 데이터를 반환했습니다. 나중에 다시 시도하십시오.
+  # Errors the Git host reports when it sends the user back from its authorization page. {$reason} is the untranslated reason it gave, e.g. “The requested scope is invalid, unknown, or malformed.” or an error code like invalid_scope
+  AUTH_REQUEST_DENIED: '로그인이 취소되었거나 Git 호스트에서 거부되었습니다: {$reason}'
+  AUTH_REQUEST_FAILED: 'Git 호스트에서 로그인을 승인하지 못했습니다: {$reason}'
 
 # Backend and repository validation errors
 # Shown when the configured backend or repository is invalid or inaccessible
@@ -240,7 +258,7 @@ sign_in_with_mobile_instruction: 비밀번호 없이 로그인하시려면 휴�
 # Confirmation dialog shown when the CMS is opened with a sign-in link from the mobile sign-in
 # QR code. {$account} is the account name, {$service} is the Git service name, e.g. GitHub
 sign_in_with_link: 링크로 로그인
-sign_in_with_link_confirmation: 이 링크를 사용하면 {$service}의 {$account} 계정으로 로그인하고, 링크를 만든 기기의 설정이 복사됩니다. 직접 만든 링크인 경우에만 계속하십시오.
+sign_in_with_link_confirmation: 이 링크를 사용하면 {$service}의 {$account} 계정으로 로그인하고, 링크를 만든 기기의 설정이 복사됩니다. 이 기기에 저장된 API 키와 설정은 링크의 값으로 대체됩니다. 직접 만든 링크인 경우에만 계속하십시오.
 
 # Sign-in with Sveltia CMS Additions, which manages its own user accounts instead of the Git
 # service’s. Don’t localize “Sveltia CMS Additions”
@@ -295,11 +313,21 @@ additions:
     password: 비밀번호
     # {$service} is the Git host, e.g. GitHub
     provider_only_no_password: 이 계정은 {$service}(으)로만 로그인하므로 변경할 비밀번호가 없습니다. 관리자가 비밀번호를 재설정하여 비밀번호를 발급할 수 있습니다.
+  # Shown on the sign-in page to an admin while GitLab rejects the stored token
+  repair:
+    title: 새 GitLab 토큰 필요
+    description: 이 사이트가 GitLab에 연결할 때 사용하는 토큰을 GitLab에서 더 이상 허용하지 않으므로 콘텐츠를 불러올 수 없습니다. 계속하시려면 새 토큰을 입력하십시오. 현재 애플리케이션을 유지하려면 OAuth 필드를 비워 두십시오.
+    try_again: 다시 로그인 시도
   setup:
     use_admin_secret: 관리자 시크릿 사용
     title: Sveltia CMS Additions 설정
     secret_description: Sveltia CMS Additions 서비스 설정에서 지정한 관리자 시크릿을 입력하십시오. 시크릿은 설정하는 동안 이 탭에만 보관됩니다.
     admin_secret: 관리자 시크릿
+    admin_secret_weak_warning: Sveltia CMS Additions 서비스 설정에 지정된 관리자 시크릿이 무작위 값으로 보이지 않습니다. 계속 사용할 수는 있지만 `openssl rand -base64 32`의 출력값으로 교체한 후, 여기에서 이전 시크릿으로 저장된 설정의 잠금을 해제하고 데이터 키를 교체하십시오.
+    generate_secret: 시크릿 생성
+    generated_secret: 생성된 시크릿
+    copy_secret: 시크릿 복사
+    generate_secret_description: 시크릿을 복사하여 Cloudflare 대시보드의 시크릿 등으로 Sveltia CMS Additions 서비스의 `ADMIN_SECRET`에 설정하고, 플랫폼에서 필요한 경우 다시 배포한 후 여기에 입력하십시오. 시크릿은 어디에도 저장되지 않으므로 비밀번호 관리자에 사본을 보관하십시오.
     continue: 계속
     back: 로그인으로 돌아가기
     admin_title: 관리자 계정
@@ -369,7 +397,13 @@ additions:
     previous_secret: 이전 관리자 시크릿
     unlock: 잠금 해제
     rekey: 처음부터 다시 시작
-    rekey_confirmation: 처음부터 다시 시작하면 GitHub 앱 자격 증명과 기타 저장된 시크릿이 삭제되고 모든 사용자가 로그아웃됩니다. 비밀번호는 유지됩니다. 계속하시겠습니까?
+    rekey_confirmation: 처음부터 다시 시작하면 GitHub 앱 자격 증명과 기타 저장된 시크릿이 삭제되고, 모든 사용자가 로그아웃되며, 모든 사용자의 Git 호스트 계정 연결이 해제됩니다. 관리자가 각 사용자를 다시 연결해야 합니다. 가입 규칙을 통한 가입은 관리자가 다시 켤 때까지 일시 중지됩니다. 비밀번호는 유지됩니다. 계속하시겠습니까?
+    data_key_title: 데이터 키
+    data_key_description: 데이터 키는 서비스에 저장되는 시크릿을 암호화합니다. 관리자 시크릿을 변경해도 데이터 키는 그대로이므로, 시크릿이 유출되었을 수 있다면 시크릿을 변경한 후 여기에서 데이터 키를 교체하십시오.
+    rotate_data_key: 데이터 키 교체
+    rotate_data_key_confirmation: 저장된 모든 시크릿을 새 데이터 키로 암호화하고, 본인을 포함한 모든 사용자를 로그아웃합니다. 연결, 제공업체 계정, 비밀번호는 유지됩니다. 계속하시겠습니까?
+    data_key_rotated: 데이터 키가 교체되었으며 모든 사용자가 로그아웃되었습니다. 이미 읽혔을 수 있는 내용은 여전히 노출된 상태이므로, Git 호스트와 기타 서비스에 저장된 키와 토큰도 교체하십시오.
+    try_again: 다시 시도
     result:
       ok: GitHub에 연결되었습니다. 이제 로그인할 수 있습니다.
       github_app_not_created: GitHub 앱이 생성되지 않았습니다. 관리자 시크릿을 사용하여 다시 시도하십시오.
@@ -538,6 +572,13 @@ additions:
       # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
       # Git host, e.g. GitLab
       rule_members_hidden: Sveltia CMS Additions에서 {$service}의 소속 구성원을 볼 수 없으므로 이 규칙으로는 아무도 가입할 수 없습니다.
+      # Shown in the sign-up rules while they’re paused, e.g. after Start Over. {$service} is the
+      # Git host, e.g. GitHub
+      rules_paused_notice: 이 규칙을 통한 가입이 일시 중지되었습니다. ‘처음부터 다시 시작’을 사용하셨다면 모든 사용자의 {$service} 계정 연결이 해제된 상태입니다. 먼저 기존 사용자의 계정을 다시 연결한 후 가입을 다시 켜십시오. 그렇지 않으면 이전 계정이 비활성화되었더라도 새 계정이 만들어집니다.
+      # Label of the switch that pauses or resumes sign-ups through the rules
+      rules_enabled: 이 규칙으로 가입 허용
+      resume_rules: 가입 다시 켜기
+      rules_resumed: 가입이 다시 켜졌습니다.
       save: 로그인 설정 저장
       saved: 로그인 설정이 저장되었습니다.
     domains_tab: 도메인
@@ -586,6 +627,8 @@ additions:
       oauth_on: 설정됨
       oauth_off: 설정되지 않음
       repository_tokens: 서비스가 발급하는 토큰은 이 저장소로 제한됩니다.
+      # Shown for a Forgejo instance where the limit of tokens couldn’t be checked
+      repository_tokens_unverified: Sveltia CMS Additions가 발급하는 토큰이 이 저장소로 제한되는지 확인하지 못했습니다. 다시 확인하려면 아래에서 연결을 교체하십시오. 이 메시지가 계속 표시되면 Forgejo 15 이상으로 업그레이드하고, 그때까지는 봇 계정에 이 저장소에 대한 접근 권한만 부여하십시오.
       # {$service} is the Git host, e.g. Gitea
       all_repositories: '{$service}에서는 토큰을 저장소 하나로 제한할 수 없으므로, 봇 계정에는 이 저장소에 대한 접근 권한만 부여하십시오.'
       statuses:
@@ -633,6 +676,7 @@ additions:
     wrong_admin_secret: 관리자 시크릿이 올바르지 않습니다.
     admin_secret_missing: Sveltia CMS Additions 서비스 설정에 관리자 시크릿이 지정되어 있지 않습니다.
     admin_secret_too_short: Sveltia CMS Additions 서비스 설정에 지정된 관리자 시크릿이 너무 짧습니다. 무작위 문자를 32자 이상 사용하십시오.
+    admin_secret_weak: Sveltia CMS Additions 서비스 설정에 지정된 관리자 시크릿이 무작위 값으로 보이지 않습니다. `openssl rand -base64 32`의 출력값으로 교체하십시오.
     wrong_previous_secret: 이전 관리자 시크릿이 올바르지 않습니다.
     not_an_admin: 이 사용자는 관리자가 아닙니다. 다른 사용자 이름을 선택하십시오.
     invalid_username: 사용자 이름은 영문 소문자, 숫자, 점, 하이픈, 밑줄로 이루어진 3~30자여야 합니다.
@@ -651,6 +695,8 @@ additions:
     invalid_credentials_input: '자격 증명을 저장하지 못했습니다: {$detail}'
     user_disabled: 이 계정은 비활성화되어 있습니다. 관리자에게 도움을 요청하십시오.
     too_many_attempts: 시도 횟수가 너무 많습니다. 나중에 다시 시도하십시오.
+    too_many_comments: 이 엔트리 또는 이 사이트의 댓글이 너무 많아 더 이상 추가할 수 없습니다.
+    body_too_large: 요청이 너무 큽니다.
     wrong_password: 현재 비밀번호가 올바르지 않습니다.
     same_password: 현재 비밀번호와 다른 새 비밀번호를 설정하십시오.
     invalid_github_login: 올바른 GitHub 사용자 이름이 아닙니다.
@@ -678,6 +724,7 @@ additions:
     rule_group_not_connected: Sveltia CMS Additions에서 {$provider}의 가입 규칙 그룹에 속한 구성원을 볼 수 없습니다.
     provider_not_set_up: Sveltia CMS Additions가 아직 {$provider}에 연결되지 않았습니다. 관리자에게 설정을 완료하도록 요청하십시오.
     provider_sign_in_unavailable: '{$provider}(으)로 로그인하려면 OAuth 애플리케이션이 필요합니다. 먼저 Git 호스트 섹션에서 연결에 추가하십시오.'
+    provider_access_required: '{$provider} 계정에 저장소 쓰기 권한이 없어 게시를 예약할 수 없습니다.'
     invalid_url: 이 URL에는 Gitea 또는 Forgejo 인스턴스가 없습니다. `https://`로 시작하는지 확인하십시오.
     invalid_repository: 저장소는 `owner/name` 형식이어야 합니다.
     invalid_bot_credentials: Git 호스트에서 봇 계정의 사용자 이름과 비밀번호를 허용하지 않습니다. 봇 계정은 2단계 인증을 사용할 수 없습니다.
@@ -696,6 +743,7 @@ additions:
     project_not_found: 토큰으로 프로젝트를 볼 수 없습니다. 프로젝트 경로와 토큰의 프로젝트 내 역할을 확인하십시오.
     same_token: 편집자와 열람자에게는 서로 다른 사용자의 토큰이 각각 필요합니다.
     data_key_locked: 관리자가 관리자 시크릿 변경을 완료할 때까지 Sveltia CMS Additions를 사용할 수 없습니다.
+    data_key_changed: 이 요청을 처리하는 동안 데이터 키 또는 저장된 시크릿이 변경되어 요청이 완료되지 않았습니다. 다시 시도하십시오.
     not_configured: Sveltia CMS Additions가 올바르게 설정되지 않았습니다. 관리자에게 도움을 요청하십시오.
     origin_not_allowed: 이 사이트는 Sveltia CMS Additions를 사용하도록 허용되지 않았습니다. 관리자에게 허용된 도메인에 추가하도록 요청하십시오.
     provider_mismatch: Sveltia CMS Additions가 이 사이트에서 사용하는 것과 다른 Git 호스트에 연결되어 있습니다. 관리자에게 설정 확인을 요청하십시오.
@@ -718,6 +766,8 @@ additions:
     invalid_email_provider: 지원되지 않는 이메일 제공업체입니다.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: 비밀번호가 재설정되었습니다. 사용자 이름과 관리자에게 받은 임시 비밀번호로 로그인한 후 새 비밀번호를 설정하십시오.
+    # Shown to whoever can’t sign in as the Git host rejects the site’s stored token
+    git_token_rejected: 이 사이트가 GitLab에 연결할 때 사용하는 토큰을 GitLab에서 더 이상 허용하지 않습니다. 관리자에게 로그인하여 새 토큰을 입력하도록 요청하십시오.
     # {$url} is the URL of the service
     incompatible: 이 버전의 Sveltia CMS는 {$url}의 Sveltia CMS Additions 서비스와 호환되지 않습니다.
     unreachable: Sveltia CMS Additions에 연결할 수 없습니다. 나중에 다시 시도하십시오.
@@ -820,10 +870,18 @@ install_as_app: 앱으로 설치
 contents: 콘텐츠
 assets: 에셋
 editorial_workflow: 에디토리얼 워크플로우
+# Label and tooltip of the Editorial Workflow button in the page switcher when it has a badge with
+# the number of items in review. {$count} is that number
+editorial_workflow_in_review_count: 에디토리얼 워크플로우(검토 중 {$count :integer}개)
+# Same, but used when the workflow has no In Review stage, so the items in the Ready stage are
+# counted instead. {$count} is that number
+editorial_workflow_ready_count: 에디토리얼 워크플로우(준비됨 {$count :integer}개)
 # Name of the Editorial Workflow page when all the content uses Preview Workflow, which has no
 # review stages, so the page only lists the drafts
 drafts: 초안
 cms_config: CMS 설정
+# Administration section listing the singletons with the `admin` option
+site_settings: 사이트 설정
 # Mobile menu page title (shown only on small screens)
 menu: 메뉴
 # Mobile menu page section heading listing the custom pages registered by the site
@@ -891,7 +949,11 @@ publishing_changes_failed: 변경 사항을 게시하지 못했습니다. 다시
 
 # Notifications: button aria-labels and section headings
 show_notifications: 알림 표시
+# Same, but used when there are some. {$count} is the number of notifications
+show_notifications_count: 알림 표시({$count :integer})
 notifications: 알림
+# Shown in the notifications menu when it’s empty
+no_notifications: 알림이 없습니다.
 
 # Account menu: button aria-labels and section headings
 show_account_menu: 계정 메뉴 표시
@@ -902,10 +964,26 @@ account: 계정
 live_site: 라이브 사이트
 git_repository: Git 저장소
 settings: 설정
+settings_load_failed: 설정을 불러오지 못했습니다. 나중에 다시 시도하십시오.
 
 # Page for the people who look after the CMS, apart from the personal settings: user management
 # and the CMS configuration
 administration: 관리
+
+# Branch menu: button label and tooltip, and the states of its list
+switch_branch: 브랜치 전환
+# Branch menu: current branch fallback label and menu name
+branch_menu: 브랜치
+loading_branches: 브랜치를 불러오는 중…
+no_branches: 브랜치를 찾을 수 없습니다.
+# Toast notification shown when the branch requested with the `branch` URL parameter isn’t available
+# {$branch} is the branch name
+branch_not_available: “{$branch}” 브랜치를 사용할 수 없어 기본 브랜치를 대신 사용합니다.
+# Button on the sign-in error page that opens the CMS on the default branch when the branch requested with the `branch` URL parameter can’t be loaded
+back_to_default_branch: 기본 브랜치로 돌아가기
+# Infobar shown on a small screen while the CMS works on a branch other than the configured one
+# {$branch} is the branch name
+other_branch_notice: “{$branch}” 브랜치에서 작업 중입니다.
 
 # Help menu: button aria-labels and section headings
 show_help_menu: 도움말 메뉴 표시
@@ -975,6 +1053,7 @@ asset_location:
   repository: 내 사이트
   external: 외부 위치
   stock_photos: 스톡 사진
+  stock_videos: 스톡 동영상
   # Ways to create an image, such as a QR code
   new_image: 새 이미지
 
@@ -1034,6 +1113,44 @@ file_not_found: 파일을 찾을 수 없습니다.
 # {$selected} is the selected item count and {$total} is the total item count
 x_of_x_selected: '{$total}개 중 {$selected}개 선택됨'
 
+# Pagination of the entry list, shown below it
+# Accessible name of the pagination controls
+pagination: 페이지 탐색
+previous_page: 이전 페이지
+next_page: 다음 페이지
+# Accessible name of the menu to pick a page
+page: 페이지
+# {$page} is a page number, as listed in the menu
+page_x: '{$page :integer}페이지'
+# Accessible name of the menu to pick the number of items on a page
+items_per_page: 페이지당 항목 수
+# {$count} is the number of items on a page, as listed in the menu
+x_per_page: 페이지당 {$count :integer}개
+# Position of the items on the current page, e.g. “26–50 of 340”. {$first} and {$last} are the
+# positions of the first and last items, and {$total} is the total number of items
+page_range: '{$total :integer}개 중 {$first :integer}–{$last :integer}'
+# Announced to screen readers when the page changes. {$page} is the page number and {$count} is the
+# number of pages
+page_x_of_y: '{$count :integer}페이지 중 {$page :integer}페이지'
+# Banner shown above the entry list when every entry on the current page is selected, like Gmail’s.
+# {$count} is the number of entries on the page
+all_x_entries_on_page_selected: |
+  .input {$count :integer}
+  .match $count
+    *   {{ 이 페이지의 엔트리 {$count}개가 모두 선택되었습니다. }}
+# Button in the banner that selects the entries on the other pages too. {$count} is the total number
+# of entries
+select_all_x_entries: |
+  .input {$count :integer}
+  .match $count
+    *   {{ 엔트리 {$count}개 모두 선택 }}
+# Banner shown once every entry on every page is selected. {$count} is the total number of entries
+all_x_entries_selected: |
+  .input {$count :integer}
+  .match $count
+    *   {{ 엔트리 {$count}개가 모두 선택되었습니다. }}
+clear_selection: 선택 해제
+
 # View switcher: toggle between list and grid views
 switch_view: 보기 전환
 table_view: 표 보기
@@ -1091,6 +1208,18 @@ descending_number: '{$label} (큰 순)'
 # Filter menu: button labels and options
 filter: 필터
 filtering_options: 필터 옵션
+# Value filter in the Filter menu: its label followed by the number of picked values, e.g.
+# “Category (2)”. {$label} is the filter label and {$count} is the number of picked values
+filter_label_with_count: '{$label}({$count :integer})'
+# Filter menu item opening a dialog to pick from a long list of values: the filter label, followed
+# by the number of picked values if any. {$label} is the filter label and {$count} is the number of
+# picked values
+filter_label_dialog: '{$label}…'
+filter_label_with_count_dialog: '{$label}({$count :integer})…'
+# Accessible name of the search box in the dialog listing the values of a filter
+search_values: 값 검색
+# Filter menu item that turns every filter off
+clear_filters: 필터 지우기
 
 # Group menu: button labels and options
 group: 그룹
@@ -1186,6 +1315,20 @@ back_to_parent_folder: 상위 폴더로 돌아가기
 
 # Search page: headings and aria-labels
 search_results: 검색 결과
+# Accessible name of the dropdown that limits a search to a collection or an asset folder
+search_in: 검색 위치
+# Dropdown option to search every collection
+all_contents: 전체 콘텐츠
+# Heading of the search results outside the collection the search has started from
+other_collections: 다른 컬렉션
+# Heading of the search results outside the asset folder the search has started from
+other_folders: 다른 폴더
+# Buttons shown when nothing matches in the collection or folder being searched
+search_all_contents: 전체 콘텐츠 검색
+search_all_assets: 전체 에셋 검색
+# Added to the screen reader announcement when a search is limited
+# {$target} is the name of a collection or an asset folder
+searching_in_x: '{$target}에서 검색합니다.'
 # {$terms} is the current search query text
 search_results_for_x: “{$terms}” 검색 결과
 
@@ -1368,6 +1511,15 @@ copy_options: 복사 옵션
 edit_asset: 에셋 편집
 # {$name} is the selected asset name
 edit_x: '{$name} 편집'
+# {$name} is the description of a stock video, which can be played in the Select Video dialog
+play_x: '{$name} 재생'
+stop_x: '{$name} 정지'
+
+# Shown when the Asset Library’s dialogs, e.g. to select or upload assets, can’t be loaded
+asset_tools_load_failed: 에셋 도구를 불러오지 못했습니다. 다시 시도하십시오.
+
+# Shown when the image editor or a panel to create an image can’t be loaded
+image_tools_load_failed: 이미지 도구를 불러오지 못했습니다. 다시 시도하십시오.
 
 # Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
 # the Select Image dialog. The dialog title is the “edit_x” string above
@@ -1477,8 +1629,10 @@ replace_x: '{$name} 교체'
 # File/Image field: labels of the Replace and Remove buttons
 replace_file: 파일 교체
 replace_image: 이미지 교체
+replace_video: 동영상 교체
 remove_file: 파일 제거
 remove_image: 이미지 제거
+remove_video: 동영상 제거
 
 # File selection prompts: drop zones and file pickers
 # Browse prompt shown when drag-and-drop is unavailable on desktop and pointer devices
@@ -1748,6 +1902,47 @@ no_entries_created: 이 컬렉션에는 아직 엔트리가 없습니다.
 create_new_entry: 새 엔트리 만들기
 # “Entry” option label in the create button menu
 entry: 엔트리
+# Option in the create button menu to start an entry without a template
+blank_entry: 빈 엔트리
+
+# Entry templates: menu item in the editor’s overflow menu to save the open entry as a template
+save_as_template: 템플릿으로 저장…
+# Title of the dialog saving an entry as a template
+save_entry_as_template: 템플릿으로 저장
+# Accessible name of the text field for the name of a template
+template_name: 템플릿 이름
+# Description above the text field for the name of a template
+enter_template_name: 템플릿 이름을 입력하십시오.
+# Note shown when a template with the entered name exists
+template_replace_note: 이 이름의 템플릿이 이미 있습니다. 기존 템플릿이 교체됩니다.
+# Note shown when some files or related entries of the entry can’t be part of the template
+template_assets_note: 저장하지 않았거나 이 엔트리에만 속한 파일과, 저장하지 않은 엔트리에 대한 참조는 포함되지 않습니다.
+# Toast shown after an entry has been saved as a template
+template_saved: 템플릿이 저장되었습니다.
+# Error shown when a template couldn’t be saved
+saving_template_failed: 템플릿을 저장하지 못했습니다. 다시 시도하십시오.
+# Option in the create button menu to rename or delete templates
+manage_templates: 템플릿 관리…
+# Title of the dialog listing templates, and the accessible name of the list
+manage_templates_title: 템플릿 관리
+# Text shown in the dialog listing templates when there are none
+no_templates: 템플릿이 없습니다.
+# Validation errors for the name of a template
+template_name_error:
+  empty: 이름을 입력하십시오.
+  duplicate: 다른 템플릿에서 이미 사용 중인 이름입니다.
+# Error shown when a template couldn’t be renamed
+renaming_template_failed: 템플릿 이름을 변경하지 못했습니다. 다시 시도하십시오.
+# Title of the dialog confirming the deletion of a template
+delete_template: 템플릿 삭제
+# Accessible name of the button deleting a template; {$name} is the template name
+delete_template_x: '{$name} 삭제'
+# {$name} is the template name
+confirm_deleting_template: “{$name}” 템플릿을 삭제하시겠습니까?
+# Added to `confirm_deleting_template` for the collection’s default template
+confirm_deleting_default_template: 기본 템플릿이므로 삭제하면 새 엔트리는 빈 상태로 시작됩니다.
+# Error shown when a template couldn’t be deleted
+deleting_template_failed: 템플릿을 삭제하지 못했습니다. 다시 시도하십시오.
 
 # Special entry types
 # Fallback label for collection index files when no custom label is configured
@@ -1800,6 +1995,47 @@ assets_saved_and_published: |
   .input {$count :integer}
   .match $count
     *   {{ 에셋 {$count}개가 저장 및 게시되었습니다. }}
+assets_submitted_for_review: |
+  .input {$count :integer}
+  .match $count
+    1   {{ 에셋의 검토를 요청했습니다. }}
+    *   {{ 에셋 {$count}개의 검토를 요청했습니다. }}
+assets_replacement_needs_direct_changes: 이 교체는 엔트리도 변경하는데, 아직 에셋 라이브러리에서는 엔트리 변경을 검토할 수 없습니다. 에셋을 교체하려면 `direct_asset_changes`를 설정하십시오.
+assets_replacement_spans_reviews: 파일들이 서로 다른 풀 리퀘스트에서 검토를 기다리고 있으므로 함께 교체할 수 없습니다. 먼저 게시하거나 취소하십시오.
+asset_awaiting_review: 검토 대기 중
+asset_awaiting_review_note: 이 파일은 검토용으로 저장되었으며, 게시될 때까지 사이트에 반영되지 않습니다.
+assets_publish_failed: 파일을 게시하지 못했습니다. 다시 시도하십시오.
+assets_discard_failed: 파일 변경을 취소하지 못했습니다. 다시 시도하십시오.
+assets_publish_refused_changed: 파일을 연 이후에 파일이 변경되었습니다. 게시하기 전에 페이지를 다시 로드하여 최신 버전을 검토하십시오.
+assets_publish_refused_other: CMS에서 표시할 수 없는 다른 변경 사항이 함께 있으므로 이 파일들은 여기에서 게시할 수 없습니다. 개발자에게 검토를 요청하십시오.
+asset_request_title: |
+  .input {$count :integer}
+  .match $count
+    1   {{ 변경된 파일 }}
+    *   {{ 변경된 파일 {$count}개 }}
+asset_discard_confirm_title: 변경 사항 취소
+asset_discard_confirm_uploads: 업로드한 파일이 삭제됩니다. 이 작업은 되돌릴 수 없습니다.
+asset_discard_confirm_other: 대기 중인 변경 사항이 버려집니다. 파일은 그대로 유지됩니다.
+asset_publish_confirm_title: 변경 사항 게시
+asset_publish_confirm_upload: 업로드한 파일이 사이트에 게시됩니다.
+asset_publish_confirm_delete: 삭제한 파일이 사이트에서 제거됩니다.
+asset_publish_confirm_metadata: 메타데이터 변경 사항이 게시됩니다.
+assets_pending_change: 이 파일에는 검토를 기다리는 변경 사항이 있습니다. 먼저 게시하거나 취소하십시오.
+asset_request_not_allowed: 지금은 풀 리퀘스트에 이 작업을 할 수 없습니다. 단계나 권한이 변경되었을 수 있습니다.
+asset_request_move_next: '{$stage}(으)로 이동'
+asset_request_working: 파일을 업데이트하는 중…
+asset_request_published: 파일이 게시되었습니다.
+asset_request_discarded: 파일 변경이 취소되었습니다.
+asset_awaiting_stage_note: 게시하기 전에 에디토리얼 워크플로우 페이지에서 {$stage}(으)로 이동하십시오.
+asset_awaiting_review_delete_note: 이 파일의 삭제는 검토용으로 저장되었습니다. 삭제가 게시될 때까지 파일은 사이트에 남아 있습니다.
+asset_awaiting_review_metadata_note: 이 파일의 메타데이터 변경 사항은 검토용으로 저장되었으며, 게시될 때까지 사이트에 반영되지 않습니다.
+asset_request_file_deleted: '{$path}(삭제됨)'
+asset_request_file_metadata: '{$path}의 메타데이터'
+asset_request_metadata_unavailable: 내용을 표시할 수 없습니다. Git 서비스에서 풀 리퀘스트를 검토하십시오.
+# Warning in the dialog confirming that files are published, listing the ones that may be unsafe
+publish_active_files: '이 파일들은 일반적인 미디어나 문서가 아니며, 사이트에서 스크립트를 실행하거나 사이트 빌드 방식을 변경할 수 있습니다. 신뢰할 수 있는 경우에만 게시하십시오:'
+assets_deletion_needs_direct_changes: 이 에셋을 삭제하면 엔트리도 변경되는데, 아직 에셋 라이브러리에서는 엔트리 변경을 검토할 수 없습니다. 에셋을 삭제하려면 `direct_asset_changes`를 설정하십시오.
+assets_deletion_now_used: 삭제할 파일을 이제 엔트리에서 사용하고 있으므로 삭제를 게시할 수 없습니다. 엔트리를 업데이트하거나 삭제를 취소하십시오.
 asset_urls_copied: |
   .input {$count :integer}
   .match $count
@@ -1916,6 +2152,34 @@ editor_options: 에디터 옵션
 # Preview controls
 show_second_pane: 두 번째 창 표시
 show_preview: 미리 보기 표시
+preview_file: '{$name} 미리 보기'
+# Responsive design mode of the preview pane, which shows the preview at the size of a device.
+# Label of the button that turns the mode on and off
+responsive_design_mode: 반응형 디자인 모드
+# Accessible label of the bar of controls above the preview
+preview_size_controls: 미리 보기 크기 컨트롤
+# Accessible label of the menu of viewport sizes
+preview_size: 미리 보기 크기
+# Names of the built-in viewport sizes
+preview_size_mobile: 모바일
+preview_size_tablet: 태블릿
+preview_size_desktop: 데스크톱
+# Choice shown in the size menu when the size isn’t one of those listed
+preview_size_custom: 사용자 지정
+# Accessible labels of the number inputs for the viewport size in pixels
+preview_width: 뷰포트 너비
+preview_height: 뷰포트 높이
+# Placeholder of the height input when the preview fills the pane’s height
+preview_height_auto: 자동
+# Button that swaps the width and height of the viewport
+rotate_preview: 회전
+# Accessible label of the zoom menu
+preview_zoom: 확대/축소
+# Zoom option that scales the preview down to fit the pane
+preview_zoom_fit: 맞춤
+# Accessible labels of the handles dragged to resize the preview
+resize_preview_width: 미리 보기 너비 조절
+resize_preview_height: 미리 보기 높이 조절
 
 # Editor settings
 sync_scrolling: 스크롤 동기화
@@ -1930,6 +2194,9 @@ locale_content_error_short: (오류)
 field_groups: 필드 그룹
 # Short status indicator appended to field group names
 field_group_error_short: (오류)
+
+# Accessible name of the tabs for the files an entry is made of, shown in the editor
+entry_files: 엔트리 파일
 
 # Pane labels
 edit: 편집
@@ -1948,6 +2215,18 @@ preview_content: 콘텐츠 미리 보기
 
 # Preview iframe labels
 content_preview: 콘텐츠 미리 보기
+
+# Live preview in the preview pane
+live_preview:
+  connecting: 실시간 미리 보기에 연결하는 중…
+  unavailable: 실시간 미리 보기를 사용할 수 없어 기본 제공 미리 보기를 표시합니다.
+  unavailable_same_origin: 실시간 미리 보기를 사용할 수 없어 기본 제공 미리 보기를 표시합니다. CMS와 같은 출처의 페이지는 저장 공간이 없으며, 스크립트와 글꼴을 CORS 헤더와 함께 제공해야 합니다. 브라우저 콘솔을 확인하십시오.
+  unavailable_redirected: 미리 보기 페이지가 CMS의 출처로 리디렉션되어 기본 제공 미리 보기를 표시합니다. `site_url` 옵션을 확인하십시오.
+  out_of_date: 미리 보기가 최신 상태가 아닙니다.
+  invalid_entry: 엔트리에 올바르지 않은 값이 있어 페이지를 렌더링할 수 없습니다.
+  not_found: 이 엔트리에 해당하는 페이지가 사이트에 없습니다.
+  render_failed: 페이지를 렌더링할 수 없습니다.
+  no_url: 아직 페이지 주소를 알 수 없습니다. 주소에 사용되는 필드를 입력하십시오.
 
 # Locale content options
 # {$locale} is the localized language name for the content options menu, e.g., English
@@ -2012,12 +2291,43 @@ deploy_preview:
   # control is disabled meanwhile, because the live site holds the published version, or nothing at
   # all when the entry is new
   awaiting: 미리 보기 확인 중
+  # Button label while the provider is building a preview of the changes in a change set. The
+  # button is disabled meanwhile
+  building_label: 미리 보기 빌드 중…
+  # Shown below the button to check again, when the provider reports no preview of the changes in a
+  # change set
+  not_found: 이 변경 사항의 미리 보기를 아직 찾지 못했습니다.
   # Short forms of the states above, used on the compact badge shown on an Editorial Workflow card,
   # where the full sentences don’t fit. A lookup in flight gets no badge, because it’s over in
   # moments
   short:
     building: 빌드 중…
     failed: 빌드 실패
+
+# Indicator in the global toolbar that tells editors whether the change they saved is live on the
+# site. The state comes from the CI/CD provider connected to the Git backend. Keep the wording free
+# of CI jargon, as editors are often non-technical.
+site_status:
+  # Name of the popup opened from the indicator, read by screen readers
+  label: 사이트 상태
+  # Button label in the toolbar while the site is being updated with the saved change
+  building: 빌드 중…
+  # Button label once the saved change is live, shown for a few seconds
+  updated: 사이트 업데이트됨
+  # Button label when the site couldn’t be updated with the saved change
+  failed: 빌드 실패
+  # Explanation in the popup while the site is being updated. The changes may be someone else’s, as
+  # the indicator also appears when a build is already running at sign-in
+  building_description: 최신 변경 사항으로 사이트를 업데이트하고 있습니다. 몇 분 정도 걸릴 수 있습니다.
+  # Explanation in the popup once the change is live
+  updated_description: 최신 변경 사항이 사이트에 반영되었습니다.
+  # Explanation in the popup when the site couldn’t be updated. The failure may lie in the site’s own
+  # code rather than the change, so the editor is told not to assume it’s theirs, and who to ask
+  failed_description: 최신 변경 사항은 저장되었지만 사이트를 업데이트하지 못해 아직 반영되지 않았습니다. 반드시 변경 사항 때문인 것은 아닙니다. 문제가 계속되면 사이트 관리자에게 문의하십시오.
+  # Button in the popup to ask the CI/CD provider again after a failure
+  check_again: 다시 확인
+  # Button in the popup to hide the indicator after a failure
+  dismiss: 닫기
 
 # Content copying from other locales
 copy_from: 다른 로케일에서 복사…
@@ -2040,6 +2350,11 @@ revert_changes: 변경 사항 되돌리기
 revert_all_changes: 모든 변경 사항 되돌리기
 restore_default: 기본값 복원
 clear_all: 모두 지우기
+unset: 설정 해제
+set_value: 값 설정
+not_set: 설정되지 않음
+# Button showing a menu of the optional fields that can be added to an entry, object or list item
+add_field: 필드 추가
 confirm_reverting_changes: 이 엔트리에 적용한 모든 변경 사항을 되돌리시겠습니까?
 # {$locale} is a locale name, e.g. French
 confirm_reverting_changes_x_locale: '{$locale} 콘텐츠에 적용한 모든 변경 사항을 되돌리시겠습니까?'
@@ -2195,6 +2510,10 @@ entry_sidebar:
     generated_on_save: 슬러그는 엔트리를 저장할 때 엔트리 내용을 바탕으로 생성됩니다. 슬러그에 포함된 날짜와 시간은 저장 시점의 것이 사용됩니다.
     unavailable: 이 엔트리에는 슬러그가 없습니다.
 
+  # Review panel: shows the reviews and comments on an unpublished entry
+  review:
+    title: 검토
+
   # History panel: shows entry commit history
   history:
     title: 기록
@@ -2216,6 +2535,10 @@ entry_sidebar:
     # Summary of the unsaved changes, shown as the newest revision
     unsaved: 저장하지 않은 변경 사항
     unsaved_description: 아직 저장하지 않은 편집 내용
+    # Summary of the saved draft of an entry that hasn’t been published, shown as the newest revision
+    unpublished_changes: 게시되지 않은 변경 사항
+    # Label of a revision saved to a draft that hasn’t been published yet
+    unpublished: 게시되지 않음
     restore: 이 리비전 복원
     restore_from: ‘비교 기준’ 리비전 복원
     show_unchanged: 변경되지 않은 필드 표시
@@ -2416,6 +2739,9 @@ dimensions: 크기
 duration: 재생 시간
 # Short heading for a list of entries using the selected asset
 used_in: 사용된 위치
+# An entry template using the selected asset, shown in the “Used in” list. {$collection} is the
+# collection name and {$template} is the template name
+used_in_entry_template: '{$collection} › {$template}(템플릿)'
 created_date: 만든 날짜
 location: 위치
 
@@ -2596,11 +2922,13 @@ assets_dialog:
   title:
     file: 파일 선택
     image: 이미지 선택
+    video: 동영상 선택
     folder: 폴더 선택
 
   # Search input labels
   search_for_file: 파일 검색
   search_for_image: 이미지 검색
+  search_for_video: 동영상 검색
 
   # Locations panel aria-label
   locations: 위치
@@ -2632,15 +2960,52 @@ assets_dialog:
     invalid_key: API 키가 유효하지 않거나 만료되었습니다. 다시 확인한 후 시도하십시오.
     search_fetch_failed: 에셋을 검색하는 중 오류가 발생했습니다. 나중에 다시 시도하십시오.
     image_fetch_failed: 선택하신 에셋을 다운로드하는 중 오류가 발생했습니다. 나중에 다시 시도하십시오.
+    video_fetch_failed: 선택한 동영상을 다운로드하는 중 오류가 발생했습니다. 나중에 다시 시도하십시오.
+    video_too_large: 이 동영상의 모든 버전이 파일 크기 제한({$size})을 초과합니다.
+    video_play_failed: 동영상을 재생할 수 없습니다. 선택은 할 수 있습니다.
+
+  # YouTube panel of a Video field. Don’t localize “YouTube”
+  youtube:
+    enter_link: 'YouTube 링크 또는 동영상 ID를 붙여넣으십시오:'
+    # Status of the pasted value
+    checking: 동영상 확인 중…
+    invalid: YouTube 동영상 링크 또는 ID가 아닙니다.
+    ready: 동영상이 선택되었습니다.
+    unverified: 네트워크 문제로 보이는 이유로 동영상을 확인하지 못했습니다. 그래도 삽입할 수 있습니다.
+    unavailable: 이 동영상은 존재하지 않거나, 비공개이거나, 퍼갈 수 없습니다.
+    # YouTube search, with the user’s own YouTube Data API key
+    search_heading: YouTube 검색
+    search_query: 검색어
+    search: 검색
+    no_api_key: 동영상을 검색하려면 YouTube Data API 키를 입력하십시오.
+    get_api_key: API 키 받기
+    results: YouTube 검색 결과
+    no_results: 동영상을 찾을 수 없습니다.
+    load_more: 더 보기
+    terms: YouTube 서비스 약관
+    privacy: Google 개인정보처리방침
+    error_invalid_key: YouTube에서 API 키를 거부했습니다. 키가 올바른지, 키의 제한 설정이 이 사이트를 허용하는지 확인하십시오.
+    error_quota: API 키의 일일 검색 할당량을 모두 사용했습니다. 내일 다시 시도하거나 링크를 붙여넣으십시오.
+    error_not_enabled: API 키의 프로젝트에서 YouTube Data API가 사용 설정되어 있지 않습니다.
+    error_network: YouTube에 연결할 수 없습니다. 연결을 확인한 후 다시 시도하십시오.
+    error_failed: 검색에 실패했습니다. 나중에 다시 시도하십시오.
 
   # Stock photo panels
   available_images: 사용 가능한 이미지
+  available_videos: 사용 가능한 동영상
   available_files: 사용 가능한 파일
+
+  # Stock videos
+  downloading_video: 동영상을 다운로드하는 중…
+  video: 동영상
+  # {$duration} is the length of a video, like 0:24
+  video_duration: 동영상, {$duration}
 
   # URL entry option
   enter_url: URL 입력
   enter_file_url: '파일의 URL을 입력하십시오:'
   enter_image_url: '이미지의 URL을 입력하십시오:'
+  enter_video_url: '동영상 URL을 입력하십시오:'
   # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
   retrieve_url: 가능하면 가져오기
   retrieving_url: 가져오는 중…
@@ -2648,6 +3013,7 @@ assets_dialog:
     network: 파일을 가져오지 못했습니다. 서버에서 허용하지 않기 때문일 수 있습니다. URL을 그대로 삽입하거나 파일을 다운로드한 후 업로드할 수 있습니다.
     http: 서버에서 오류를 반환했습니다. URL을 확인한 후 다시 시도하거나 URL을 그대로 삽입하십시오.
     image_type: URL이 이미지를 가리키지 않습니다.
+    video_type: URL이 동영상을 가리키지 않습니다.
     file_type: URL이 파일이 아닌 웹 페이지를 가리킵니다.
     size: 파일이 용량 제한을 초과합니다.
     timeout: 서버의 응답 시간이 너무 깁니다. 나중에 다시 시도하거나 URL을 그대로 삽입하십시오.
@@ -2667,6 +3033,7 @@ assets_dialog:
   # Photo credit dialog (stock photos)
   photo_credit:
     title: 사진 출처
+    video_title: 동영상 출처
     description: '가능하면 다음 출처 표기를 사용하십시오:'
     # {$field} is the label of the Markdown field the credit is added to
     insert_to_field: '{$field}에 삽입'
@@ -2711,6 +3078,13 @@ editor_components:
   title: 제목
   link: 링크
   caption: 캡션
+  # Divider marking where the excerpt of an entry ends, written as `<!--more-->`
+  more: 더 보기 태그
+
+# DateTime field: labels of the properties saved with the `fields` option
+date_time_properties:
+  datetime: 날짜 및 시간
+  timezone: 시간대
 
 # Image field: labels of the properties saved along with the image
 image_properties:
@@ -2722,6 +3096,8 @@ image_properties:
   credit: 저작자 표시
   width: 너비
   height: 높이
+  # Length of a video in whole seconds
+  duration: 길이(초)
   # Focal point of an image: the part kept in view when the image is cropped
   focus: 초점
   # When the photo was taken
@@ -2851,9 +3227,10 @@ config:
 
   # Error location prefixes
   error_locator:
-    # {$collection}, {$file}, {$component}, and {$field} are the offending config item names
+    # {$collection}, {$file}, {$folder}, {$component}, and {$field} are the offending config item names
     collection: '{$collection} 컬렉션'
     file: '{$file} 파일'
+    folder: '{$folder} 폴더'
     component: '{$component} 컴포넌트'
     # Don’t localize `{$field}`
     field: '`{$field}` 필드'
@@ -2917,6 +3294,8 @@ config:
     invalid_sanitize_replacement: '`sanitize_replacement` 옵션이 `{$replacement}`(으)로 설정되어 있지만, 슬러그에 사용할 수 없는 문자가 포함되어 있어 대체 문자로 사용할 수 없습니다.'
     # {$option} is the option name (`site_url` or `display_url`) and {$url} is the configured value
     invalid_url_option: '`{$option}` 옵션이 `{$url}`(으)로 설정되어 있지만, `https://` 또는 `http://`로 시작하는 절대 URL이어야 합니다.'
+    # Don’t localize `per_page` and `pagination`
+    invalid_pagination_per_page: '`pagination`의 `per_page` 옵션은 `50`과 같은 양의 정수여야 합니다.'
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: '`publish_mode`의 `stages` 옵션은 `draft`로 시작해야 하며, 단계를 중복 없이 `draft`, `pending_review`, `pending_publish` 순서로 나열해야 합니다.'
     # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
@@ -2977,8 +3356,14 @@ config:
     option_field_not_found: '`{$option}` 옵션이 `{$name}`을(를) 참조하지만, 해당 필드가 정의되어 있지 않습니다.'
     # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
     fieldset_not_found: “{$name}” 필드 세트가 포함되어 있지만 `fieldsets` 옵션에 정의되어 있지 않습니다.
-    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
-    circular_fieldset: '필드 세트는 직접 또는 다른 필드 세트를 통해 자신을 포함할 수 없습니다: {$path}.'
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`; Don’t localize `max_depth`
+    circular_fieldset: '필드 세트가 자신을 포함합니다: {$path}. 일정 깊이까지 반복하려면 순환을 닫는 include에 `max_depth` 옵션을 추가하십시오.'
+    # {$name} is the fieldset name and {$path} is the names of the fieldsets including each other, e.g. `card → card`
+    fieldset_in_own_list: '“{$name}” 필드 세트가 같은 필드 목록 안에서 자신을 포함합니다: {$path}. List 또는 Object 필드 안에서만 반복할 수 있습니다.'
+    # {$name} is the fieldset name, and {$min} and {$max} are numbers; Don’t localize `max_depth`
+    invalid_fieldset_max_depth: “{$name}” include의 `max_depth` 옵션은 {$min}에서 {$max} 사이의 정수여야 합니다.
+    # {$name} is the fieldset name and {$max} is a formatted number; Don’t localize `max_depth`
+    fieldset_too_large: “{$name}” 필드 세트를 반복하면 설정의 필드가 {$max}개를 초과합니다. `max_depth` 옵션 값을 낮추거나 필드 세트를 더 적은 곳에 포함하십시오.
     # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
     fieldset_invalid_type: “{$fieldset}” 필드 세트의 `{$name}` 필드가 `fields` 옵션이 있는 Object 필드가 아니므로 `types` 옵션에 이 필드 세트를 포함할 수 없습니다.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
@@ -2989,6 +3374,8 @@ config:
     invalid_regex: '`{$option}` 옵션에 올바르지 않은 정규식 `{$pattern}`이(가) 포함되어 있어 무시됩니다.'
     # {$name} is the group name from the configuration; Don’t localize `reorder`, `group` and `view_groups`
     invalid_reorder_group: '`reorder` 옵션이 `{$name}`(이)라는 뷰 그룹을 참조하지만, `view_groups` 옵션에 해당 그룹이 정의되어 있지 않습니다.'
+    # {$path} is the folder path from the configuration; Don’t localize `nested.folders`
+    duplicate_nested_folder_path: '`nested.folders` 옵션에 `{$path}` 폴더가 두 번 이상 나열되어 있습니다.'
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit` and `fields`
     invalid_bulk_edit_field: '`bulk_edit` 옵션의 `fields` 목록이 `{$name}`(이)라는 필드를 참조하지만, 컬렉션에 해당 최상위 필드가 정의되어 있지 않습니다.'
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit`, `fields` and `multiple`
@@ -3003,6 +3390,8 @@ config:
     invalid_view_group_field: '`view_groups` 옵션이 `{$name}`(이)라는 필드를 참조하지만, 컬렉션에 해당 필드가 정의되어 있지 않습니다.'
     # {$name} is the field name from the configuration; Don’t localize `view_filters`
     invalid_view_filter_field: '`view_filters` 옵션이 `{$name}`(이)라는 필드를 참조하지만, 컬렉션에 해당 필드가 정의되어 있지 않습니다.'
+    # {$name} is the field name from the configuration; Don’t localize `view_filters`, `pattern`, `Boolean`, `Relation`, `Select`, `String` and `List`
+    unsupported_view_filter_field: '`view_filters` 옵션에서 `{$name}`의 값을 필터 항목으로 제공할 수 없습니다. `pattern`이나 비교 옵션이 없으면 하위 필드가 없는 Boolean, Relation, Select, String 또는 List 필드만 지원됩니다.'
     # {$count} is the 1-based view group index in the configuration array; Don’t localize `name`
     missing_view_group_name: 뷰 그룹 {$count}에는 `name` 옵션이 비어 있지 않은 문자열로 정의되어야 합니다.
     # {$name} is the invalid or duplicate view group name
@@ -3010,6 +3399,8 @@ config:
     duplicate_view_group_name: 뷰 그룹 이름은 고유해야 하지만 `{$name}`이(가) 두 번 이상 사용되었습니다.
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: 뷰 필터 {$count}에는 `name` 옵션이 비어 있지 않은 문자열로 정의되어야 합니다.
+    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `label` and `pattern`
+    missing_view_filter_label: 보기 필터 {$count}에 `pattern` 옵션 또는 비교 옵션이 있으면 `label` 옵션이 있어야 합니다.
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: 뷰 필터 이름 `{$name}`은(는) 올바르지 않습니다. 특수 문자를 포함할 수 없습니다.
     duplicate_view_filter_name: 뷰 필터 이름은 고유해야 하지만 `{$name}`이(가) 두 번 이상 사용되었습니다.
@@ -3017,11 +3408,18 @@ config:
     invalid_view_group_default: '`view_groups`의 `default` 옵션이 `{$name}`(으)로 설정되어 있지만, 해당 이름의 뷰 그룹이 없습니다.'
     # {$name} is the default view filter name from the configuration; Don’t localize `default` and `view_filters`
     invalid_view_filter_default: '`view_filters`의 `default` 옵션이 `{$name}`(으)로 설정되어 있지만, 해당 이름의 뷰 필터가 없습니다.'
+    # {$name} is the default view filter name from the configuration; Don’t localize `default`, `view_filters` and `pattern`
+    unsupported_view_filter_default: '`view_filters`의 `default` 옵션이 `{$name}`(으)로 설정되어 있지만, `pattern`이나 비교 옵션이 없는 보기 필터에는 기본으로 적용할 값이 없습니다.'
     # {$count} is the 1-based collection index in the configuration array; Don’t localize `name`
     missing_collection_name: 컬렉션 {$count}에는 `name` 옵션이 비어 있지 않은 문자열로 정의되어야 합니다.
     # {$name} is the invalid or duplicate collection name
     invalid_collection_name: 컬렉션 이름 `{$name}`이(가) 올바르지 않습니다. 특수 문자를 포함할 수 없습니다.
     duplicate_collection_name: 컬렉션 이름은 고유해야 하지만 `{$name}`이(가) 두 번 이상 사용되었습니다.
+    # {$count} is the 1-based collection group index; Don’t localize `name`
+    missing_collection_group_name: 컬렉션 그룹 {$count}에는 `name` 옵션이 비어 있지 않은 문자열로 정의되어야 합니다.
+    # {$name} is the invalid or duplicate collection group name
+    invalid_collection_group_name: 컬렉션 그룹 이름 `{$name}`이(가) 올바르지 않습니다. 특수 문자를 포함할 수 없습니다.
+    duplicate_collection_group_name: 컬렉션 그룹 이름은 고유해야 하지만 `{$name}`이(가) 두 번 이상 사용되었습니다.
     # {$count} is the 1-based file index inside a file collection; Don’t localize `name`
     missing_collection_file_name: 컬렉션 파일 {$count}에는 `name` 옵션이 비어 있지 않은 문자열로 정의되어야 합니다.
     # {$name} is the invalid or duplicate collection file name
@@ -3031,6 +3429,30 @@ config:
     collection_no_fields: 컬렉션에는 `fields` 또는 `field_groups` 옵션이 최소 한 개의 필드와 함께 정의되어야 합니다.
     # Don’t localize `fields` and `field_groups`
     collection_file_no_fields: 컬렉션 파일에는 `fields` 또는 `field_groups` 옵션이 최소 한 개의 필드와 함께 정의되어야 합니다.
+    # {$count} is the 1-based companion file index; Don’t localize `name`
+    missing_companion_file_name: 부속 파일 {$count}에는 `name` 옵션이 비어 있지 않은 문자열로 정의되어야 합니다.
+    # {$name} is the invalid or duplicate companion file name
+    invalid_companion_file_name: 부속 파일 이름 `{$name}`이(가) 올바르지 않습니다. 특수 문자를 포함할 수 없습니다.
+    duplicate_companion_file_name: 부속 파일 이름은 고유해야 하지만 `{$name}`이(가) 두 번 이상 사용되었습니다.
+    # Don’t localize `fields` and `field_groups`
+    companion_file_no_fields: 부속 파일에는 `fields` 또는 `field_groups` 옵션이 최소 한 개의 필드와 함께 정의되어야 합니다.
+    # Don’t localize `path`
+    companion_file_no_path: 부속 파일에는 `path` 옵션이 정의되어야 합니다.
+    # {$path} is the option value; Don’t localize `path`
+    invalid_companion_file_path: 부속 파일의 `path` `{$path}`이(가) 올바르지 않습니다. 컬렉션 폴더를 기준으로 한 경로여야 하며 파일 확장자는 포함하지 않아야 합니다.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`. The curly brackets
+    # are escaped with backslashes for MessageFormat 2
+    invalid_companion_path_tag: '`path` 옵션 `{$path}`이(가) 올바르지 않습니다. `companion_files` 옵션과 함께 사용할 수 있는 템플릿 태그는 `\{\{slug\}\}`뿐입니다.'
+    # {$path} is the option value; Don’t localize `path` and `companion_files`
+    companion_path_slug_required: '`path` 옵션 `{$path}`이(가) 올바르지 않습니다. `companion_files` 옵션을 사용하면 `\{\{slug\}\}` 태그를 포함해야 합니다.'
+    # {$path} is the option value
+    duplicate_companion_path: '`{$path}` 경로가 엔트리의 다른 파일 경로와 같습니다.'
+    # Don’t localize `i18n`, `locale` and `folder`
+    companion_file_i18n_required: '`folder` 경로에 `locale` 자리 표시자를 사용하는 경우 부속 파일에 `i18n` 옵션이 정의되어야 합니다.'
+    # Don’t localize `companion_files`
+    unsupported_companion_files: '`companion_files` 옵션은 엔트리 컬렉션에서만 지원됩니다.'
+    # {$prop} is the option name; Don’t localize `companion_files`
+    companion_files_unsupported_option: '`companion_files` 옵션은 `{$prop}` 옵션과 함께 사용할 수 없습니다.'
     # Don’t localize `fields` and `field_groups`
     field_groups_with_fields: '`fields` 옵션과 `field_groups` 옵션은 함께 사용할 수 없습니다. `field_groups` 옵션은 무시됩니다.'
     # {$count} is the 1-based field group index; Don’t localize `name`
@@ -3064,6 +3486,8 @@ config:
     date_field_type: '더 이상 사용되지 않는 Date 필드 유형은 Sveltia CMS에서 지원되지 않습니다. 대신 `type: date` 옵션과 함께 DateTime 필드 유형을 사용하십시오.'
     # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
     hidden_field_locale_without_i18n: Hidden 필드의 `default` 옵션이 `\{\{locale\}\}` 자리 표시자를 사용하지만, 컬렉션에서 i18n이 활성화되어 있지 않아 이를 채울 로케일이 없습니다.
+    # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
+    compute_field_locale_without_i18n: Compute 필드의 `value` 옵션이 `\{\{locale\}\}` 자리 표시자를 사용하지만, 컬렉션에서 i18n이 활성화되어 있지 않아 이를 채울 로케일이 없습니다.
     # {$timeZone} is the invalid IANA timezone identifier from the configuration
     invalid_timezone: '잘못된 시간대: {$timeZone}. `America/New_York` 또는 `Asia/Tokyo`와 같은 유효한 IANA 시간대 식별자여야 합니다.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
@@ -3078,12 +3502,34 @@ config:
     removed_yaml_quote: '`yaml_quote` 컬렉션 옵션은 Sveltia CMS 5.0에서 제거되었습니다. 대신 전역 `output.yaml` 옵션의 `quote` 옵션을 사용하십시오. `yaml_quote: true`는 `quote: double`과 같습니다.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: '`allow_multiple` 옵션은 Sveltia CMS에서 지원되지 않습니다. 대신 기본값이 `false`인 `multiple` 옵션을 사용하십시오.'
-    # Don’t localize `field`, `fields`, and `types`
-    invalid_list_field: List 필드에는 `field`, `fields`, `types` 옵션을 함께 사용할 수 없습니다.
+    # Don’t localize `condition`, `all` and `any`
+    condition_list: '`condition` 옵션은 목록일 수 없습니다. 규칙을 결합하려면 `all` 또는 `any`를 사용하십시오.'
+    condition_all_and_any: '`condition` 옵션에는 `all`과 `any`를 함께 지정할 수 없습니다.'
+    condition_mixed: '`condition` 옵션에는 `all` 또는 `any`를 규칙과 함께 지정할 수 없습니다.'
+    condition_nested: '`condition` 옵션의 `all` 또는 `any`에 있는 규칙은 중첩할 수 없습니다.'
+    condition_empty_list: '`condition` 옵션의 `all` 또는 `any` 목록에는 규칙이 하나 이상 있어야 합니다.'
+    # Don’t localize `condition` and `field`
+    condition_no_field: '`condition` 옵션의 각 규칙에는 `field` 옵션이 있어야 합니다.'
+    # {$field} is the field name from the configuration; Don’t localize `eq`, `in` and `empty`
+    condition_no_operator: '`{$field}`에 대한 `condition` 규칙에는 `eq`, `in`, `empty` 등의 연산자가 있어야 합니다.'
+    # {$name} is the field name from the configuration
+    condition_unknown_field: '`condition` 옵션이 `{$name}`(이)라는 필드를 참조하지만, 해당 필드가 정의되어 있지 않습니다.'
+    condition_wildcard: '`condition` 옵션에서는 `{$name}`처럼 `*`를 사용할 수 없습니다.'
+    condition_list_path: '`condition` 옵션은 `{$name}`처럼 목록 항목 안의 필드를 참조할 수 없습니다. 형제 필드 또는 목록 전체를 참조하십시오.'
+    # {$path} is the fields referring to each other, e.g. `columns → display → columns`
+    circular_condition: '순환 조건: {$path}.'
+    # Don’t localize `on_demand`, `output`, `unset_optional_fields` and `true`
+    on_demand_without_unset: '`on_demand` 옵션을 사용하려면 전역 `output` 옵션의 `unset_optional_fields` 옵션이 `true`여야 합니다.'
+    # Don’t localize `on_demand`, `required` and `false`
+    on_demand_required: '`on_demand` 옵션은 필수 필드에 사용할 수 없습니다. `required` 옵션을 `false`로 설정하십시오.'
+    # Don’t localize `on_demand`
+    on_demand_unsupported: 이 필드는 설정하지 않은 상태로 둘 수 없으므로 `on_demand` 옵션이 지원되지 않습니다.
+    # Don’t localize `field`, `fields`, `field_groups` and `types`
+    invalid_list_field: List 필드에는 `field`, `fields`(또는 `field_groups`), `types` 옵션을 함께 사용할 수 없습니다.
     # {$widget} is the configured widget value of the invalid variable type; Don’t localize `widget` and `object`
     invalid_list_variable_type: List 필드의 변수 유형이 올바르지 않습니다. `widget` 옵션이 `{$widget}`(으)로 설정되어 있지만 `object`여야 합니다.
-    # Don’t localize `fields`, and `types`
-    invalid_object_field: Object 필드에는 `fields`와 `types` 옵션을 함께 사용할 수 없습니다.
+    # Don’t localize `fields`, `field_groups` and `types`
+    invalid_object_field: Object 필드에는 `fields`(또는 `field_groups`)와 `types` 옵션을 함께 사용할 수 없습니다.
     # {$min} and {$max} are option names such as `min` and `max` or `minlength` and `maxlength`
     invalid_range_options: '`{$min}` 옵션은 `{$max}` 옵션보다 클 수 없습니다.'
     # {$step} is the configured value; Don’t localize `step`
@@ -3120,6 +3566,8 @@ config:
     list_field_map_key_option_not_string: List 필드의 `map_key_field` 옵션이 `{$name}`을(를) 참조하지만, 각 키는 문자열로 저장되므로 하위 필드의 옵션 값은 문자열이어야 합니다.
     # {$name} is the subfield name; Don’t localize `map_key_field` and `required`
     list_field_map_key_not_required: List 필드의 `map_key_field` 옵션이 `{$name}`을(를) 참조하지만, 각 항목에는 키가 필요하므로 이 하위 필드는 선택 사항일 수 없습니다. 하위 필드의 `required` 옵션을 제거하십시오.
+    # {$name} is the subfield name; Don’t localize `map_key_field` and `condition`
+    list_field_map_key_conditional: List 필드의 `map_key_field` 옵션이 `{$name}`을(를) 참조하지만, 각 항목에 키가 필요하므로 이 하위 필드는 숨길 수 없습니다. `condition` 옵션을 제거하십시오.
     # {$name} is the subfield name; Don’t localize `map_key_field`, `i18n: false` and `i18n: duplicate`
     list_field_map_key_not_localized: 'List 필드의 `map_key_field` 옵션이 `{$name}`을(를) 참조하지만, 모든 로케일에서 항목에 키가 필요하므로 이 하위 필드에 `i18n: false`를 지정할 수 없습니다. `i18n: duplicate`를 사용하거나 옵션을 제거하십시오.'
     # Don’t localize `i18n`, `duplicate_if_empty`, `multiple` and `true`
@@ -3148,10 +3596,20 @@ config:
     object_field_no_subfields: Object 필드의 `fields` 또는 `types` 옵션에는 항목이 하나 이상 있어야 합니다.
     # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
     image_unknown_property: '`{$option}` 옵션에 이름이 `{$name}`인 항목이 있지만 이는 이미지 속성이 아닙니다. 항목에 `property` 옵션을 추가하여 어떤 속성을 담는지 지정하십시오.'
+    # {$option} is `fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    video_unknown_property: '`{$option}` 옵션에 동영상 속성이 아닌 `{$name}`(이)라는 항목이 있습니다. 항목이 어떤 속성을 담는지 알 수 있도록 `property` 옵션을 추가하십시오.'
     # {$option} is `fields` or `image_fields`; {$name} is the property name
     image_duplicate_property: '`{$option}` 옵션에 `{$name}` 속성이 두 번 이상 있어서는 안 됩니다.'
     # {$option} is `fields` or `image_fields`; Don’t localize `src`
     image_missing_src: '`{$option}` 옵션에는 `src` 속성이 포함되어야 합니다.'
+    # {$name} is the item’s name from the configuration; Don’t localize `fields` and `property`
+    date_time_unknown_property: '`fields` 옵션에 DateTime 속성이 아닌 `{$name}`(이)라는 항목이 있습니다. 항목이 어떤 속성을 담는지 알 수 있도록 `property` 옵션을 추가하십시오.'
+    # {$name} is the property name; Don’t localize `fields`
+    date_time_duplicate_property: '`fields` 옵션에는 `{$name}` 속성이 두 번 이상 있어서는 안 됩니다.'
+    # Don’t localize `fields` and `datetime`
+    date_time_missing_datetime: '`fields` 옵션에는 `datetime` 속성이 포함되어야 합니다.'
+    # Don’t localize `auto_now` and `fields`
+    date_time_auto_now_unsupported: '`auto_now` 옵션은 `fields` 옵션과 함께 사용할 수 없습니다.'
     # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
     seo_unknown_property: '`fields` 옵션에 이름이 `{$name}`인 항목이 있지만 이는 SEO 속성이 아닙니다. 항목에 `property` 옵션을 추가하여 어떤 속성을 담는지 지정하거나, `widget` 옵션을 추가하여 일반 필드로 만드십시오.'
     # {$name} is the property name; Don’t localize `fields`
@@ -3160,11 +3618,21 @@ config:
     seo_invalid_length: '`{$name}` 속성의 `length` 옵션은 `[50, 60]`과 같이 최소 및 최대 글자 수의 목록이어야 합니다.'
     # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
     seo_ai_unsupported_property: '`{$name}` 속성에는 `use_ai` 옵션을 사용할 수 없습니다. `title` 또는 `description`에 사용하십시오.'
+    relation_field_no_collection: 관계에는 `collection` 또는 `collections` 옵션 중 하나를 정의해야 합니다.
+    # Don’t localize `collection` and `collections`
+    relation_field_collection_and_collections: '`collection`과 `collections` 옵션은 함께 사용할 수 없습니다.'
+    # Don’t localize `file` and `collections`
+    relation_field_file_with_collections: '`file` 옵션은 `collections` 옵션과 함께 사용할 수 없습니다. 대신 `collections`의 항목에 정의하십시오.'
+    # {$first} and {$second} are collection names, followed by a file name after a slash if any; Don’t localize `value_field` and `collection`
+    relation_field_value_collision: '`{$first}` 및 `{$second}` 컬렉션이 같은 `value_field` 템플릿을 사용하므로 한쪽의 엔트리를 다른 쪽의 엔트리로 혼동할 수 있습니다. `\{\{collection\}\}` 태그나 고유한 접두사를 추가하십시오.'
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: 참조된 `{$collection}` 컬렉션이 올바르지 않거나 정의되지 않았습니다.
     relation_field_invalid_collection_file: 참조된 `{$file}` 파일이 올바르지 않거나 정의되지 않았습니다.
     # Don’t localize `file`
     relation_field_missing_file_name: 파일 컬렉션에 대한 관계에는 `file` 옵션이 정의되어야 합니다.
+    # Don’t localize `slug_field`, `value_field` and `slug`
+    slug_field_conflict: '`slug_field` 옵션은 `{$option}` 옵션이 이미 사용하는 `{$key}` 속성을 사용할 수 없습니다.'
+    relation_field_slug_field: '`slug_field` 옵션을 사용하는 `{$collection}` 컬렉션에는 `{$field}` 속성이 저장되지 않습니다. 대신 `value_field` 옵션에 `\{\{slug\}\}`를 사용하십시오.'
     relation_field_invalid_value_field: 참조된 값 필드 `{$field}`이(가) 올바르지 않거나 정의되지 않았습니다.
     # {$collection} is the referenced collection name; Don’t localize `file`, `value_field` and `slug`.
     # The curly brackets are escaped with backslashes for MessageFormat 2
@@ -3217,10 +3685,20 @@ config:
     invalid_library_folder: 기본 미디어 라이브러리의 `folders` 옵션에 알 수 없는 `{$key}` 폴더가 있습니다. `field`, `entry`, `file`, `collection`, `global` 또는 `assets:` 뒤에 에셋 컬렉션 이름을 붙인 값이어야 합니다.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: '`{$prop}` 옵션은 Sveltia CMS에서 지원되지 않습니다. 이 옵션은 무시됩니다.'
+    # {$name} is the name of a stock photo service, such as “Unsplash”. {$option} is an option path from
+    # the configuration, such as `media_libraries.stock_assets.providers[0]`
+    retired_stock_provider: '{$name} 스톡 사진 제공업체는 더 이상 지원되지 않으며 무시됩니다. `{$option}`에서 제거하십시오.'
     # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
     invalid_theme_option: '`{$option}` 옵션이 사용할 수 없는 값 `{$value}`(으)로 설정되어 있으므로 기본값이 대신 사용됩니다.'
+    invalid_preview_size: 미리 보기 크기 `{$name}`은(는) 무시됩니다. `width`와 `height`는 {$min}에서 {$max} 사이의 정수여야 합니다.
+    # Don’t localize `editor.live_preview` and `preview_path`
+    live_preview_without_preview_path: '`editor.live_preview` 옵션이 켜져 있지만 `preview_path`가 설정되지 않아 기본 제공 미리 보기를 표시합니다.'
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: '`publish_mode`의 `stages` 옵션은 `editorial_workflow` 게시 모드에만 적용되므로 `{$type}`에서는 무시됩니다.'
+    # Don’t localize `external_review`, `publish_mode`, `editorial_workflow` and `draft`
+    publish_mode_external_review_ignored: '`publish_mode`의 `external_review` 옵션은 `draft` 다음에 검토 단계가 있는 `editorial_workflow` 게시 모드에만 적용되므로 무시됩니다.'
+    # Don’t localize `direct_publish`, `publish_mode` and `external_review`
+    publish_mode_direct_publish_ignored: '`external_review`가 활성화되어 있으므로 `publish_mode`의 `direct_publish` 옵션은 무시됩니다.'
     # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
     ai_provider_api_key_exposed: '`ai_providers` 옵션에서 “{$provider}” 제공업체의 `apiKey` 옵션에 키가 들어 있어 설정을 읽을 수 있는 누구나 볼 수 있습니다. 이 값은 무시됩니다. `$\{input:apiKey\}`와 같은 입력 변수로 작성하고, 키는 AI 설정에 입력하십시오.'
     # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
@@ -3231,6 +3709,14 @@ config:
     inline_component_multiline_pattern: 이 인라인 컴포넌트의 `pattern`에 `m` 또는 `s` 플래그가 있거나 줄바꿈과 일치하지만, 인라인 컴포넌트는 한 단락 안에서만 일치합니다.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: '`multiline: false`인 필드에는 인라인 콘텐츠만 넣을 수 있으므로 `{$option}` 옵션의 `{$name}` 항목은 무시됩니다.'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_unsupported: '`toolbar_menus` 옵션의 `{$name}` 항목은 도구 모음 메뉴에 넣을 수 없으므로 무시됩니다.'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_duplicate: '`toolbar_menus` 옵션에 `{$name}` 항목이 두 번 이상 나열되어 있어 첫 번째 항목만 사용됩니다.'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`, `buttons` and `editor_components`
+    toolbar_menu_item_disabled: '`toolbar_menus` 옵션의 `{$name}` 항목은 `buttons` 또는 `editor_components` 옵션에서 활성화되지 않았으므로 표시되지 않습니다.'
+    # Don’t localize `math` and `toolbar_menus`
+    toolbar_menu_math_disabled: '`toolbar_menus` 옵션의 `math` 항목은 `math` 옵션이 켜져 있지 않아 표시되지 않습니다.'
     # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
     image_ai_unsupported_property: '`{$name}` 속성에는 `use_ai` 옵션을 사용할 수 없습니다. `alt`, `description` 또는 `focus`에 사용하십시오.'
     # RichText field: `image_fields` option given along with the options it replaces
@@ -3245,6 +3731,12 @@ config:
     compute_field_self_reference: Compute 필드의 `value` 옵션이 `{$name}`(으)로 필드 자신을 참조하므로, 계산할 때마다 값이 바뀌어 확정되지 않습니다.
     # {$name} is a template tag like `fields.total`; Don’t localize `value`
     compute_field_reference_cycle: Compute 필드의 `value` 옵션이 `{$name}`을(를) 참조하지만, 이 Compute 필드가 직접 또는 다른 필드를 통해 이 필드를 다시 참조하므로 값이 확정되지 않습니다.
+    # {$widget} is a field type name, {$option} is an option name and {$tag} is a template tag
+    unsupported_template_tag: '{$widget} 필드의 `{$option}` 옵션이 지원되지 않는 `{$tag}`을(를) 사용하므로 빈 값이 됩니다.'
+    # {$suggestion} is a template tag to use instead; see above for the others
+    unsupported_template_tag_suggestion: '{$widget} 필드의 `{$option}` 옵션이 지원되지 않는 `{$tag}`을(를) 사용하므로 빈 값이 됩니다. 대신 `{$suggestion}`을(를) 사용하십시오.'
+    # {$option} is an option name and {$tag} is a template tag; Don’t localize `fields.*`
+    hidden_field_unsupported_field_tag: Hidden 필드의 `{$option}` 옵션이 지원되지 않는 `{$tag}`을(를) 사용하므로 빈 값이 됩니다. 다른 필드를 참조하려면 Compute 필드를 사용하십시오.
     # Don’t localize `localize_format`, `true` and `de`
     localize_format_without_i18n: '`localize_format` 옵션이 `true`이지만 컬렉션에서 i18n이 활성화되어 있지 않아 값이 영어로 작성됩니다. 대신 `de`와 같은 로케일 코드로 옵션을 설정하십시오.'
     # {$locale} is the locale code from the configuration; Don’t localize `localize_format`
@@ -3255,16 +3747,28 @@ config:
     preview_path_date_field_not_found: '`preview_path_date_field` 옵션이 `{$name}`(이)라는 필드를 참조하지만, 해당 이름의 DateTime 필드가 정의되어 있지 않으므로 미리 보기 링크가 표시되지 않습니다.'
     # {$name} is the template tag from the configuration; Don’t localize `preview_path`
     preview_path_field_not_found: '`preview_path` 옵션이 `{$name}`을(를) 참조하지만, 컬렉션에 해당 필드가 정의되어 있지 않으므로 미리 보기 링크가 표시되지 않습니다.'
+    # Don’t localize `link_path`
+    link_path_no_date_field: '`link_path` 옵션이 날짜 및 시간 태그를 사용하지만 컬렉션에 값을 읽어 올 DateTime 필드가 없으므로 이 엔트리는 링크로 제안되지 않습니다.'
+    # {$name} is the field name from the configuration; Don’t localize `preview_path_date_field`
+    link_path_date_field_not_found: '`preview_path_date_field` 옵션이 `{$name}`(이)라는 필드를 참조하지만, 해당 이름의 DateTime 필드가 정의되어 있지 않으므로 이 엔트리는 링크로 제안되지 않습니다.'
+    # {$name} is the template tag from the configuration; Don’t localize `link_path`
+    link_path_field_not_found: '`link_path` 옵션이 `{$name}`을(를) 참조하지만, 컬렉션에 해당 필드가 정의되어 있지 않으므로 이 엔트리는 링크로 제안되지 않습니다.'
     # {$name} is the default identifier field name; Don’t localize `identifier_field` and `slug`
     missing_identifier_field: 컬렉션에 새 엔트리의 이름을 지정할 `{$name}` 필드가 없으므로 새 엔트리마다 임의의 슬러그가 지정됩니다. `{$name}` 필드를 추가하거나 `identifier_field` 또는 `slug` 옵션을 설정하십시오.
     # Don’t localize `slug`, `i18n`, `multiple_files`, `multiple_folders` and `multiple_root_folders`
     slug_i18n_ineffective: 컬렉션이 로케일마다 별도 파일을 사용하는 `multiple_files`, `multiple_folders` 또는 `multiple_root_folders` i18n 구조를 사용하지 않으므로 `slug`의 `i18n` 옵션은 효과가 없습니다.
     # Don’t localize `slug`, `template` and `auto_increment`
     slug_template_ignored: '`auto_increment` 옵션이 대신 슬러그에 번호를 매기므로 `slug`의 `template` 옵션은 무시됩니다.'
+    # Don’t localize `slug_field`, `i18n` and `localize`
+    slug_field_not_localized: 로컬라이즈된 슬러그가 없으면 `slug_field` 옵션은 효과가 없습니다. 로케일마다 파일이 있는 i18n 구조와 함께 `i18n` 슬러그 옵션을 활성화하거나 슬러그 템플릿에 `localize` 플래그를 사용하십시오.
+    slug_field_nested: 중첩 엔트리가 있는 컬렉션에서는 `slug_field` 옵션이 효과가 없습니다.
+    slug_field_field: '`{$key}`(이)라는 필드가 정의되어 있으므로 `slug_field` 옵션은 효과가 없습니다.'
     # {$file} is the file path; Don’t localize `file`, `locale`, `i18n`, `false`,
     # `omit_default_locale_from_file_path` and the example paths. The curly brackets in the examples
     # are escaped with backslashes for MessageFormat 2
     locale_not_omitted_from_file_path: '`file` 경로 `{$file}`에서 `locale` 자리 표시자를 제거할 수 없으므로, `omit_default_locale_from_file_path` i18n 옵션에도 불구하고 기본 로케일이 경로에 유지됩니다. 로케일을 생략하시려면 `\{\{locale\}\}/about.md`처럼 폴더 이름 전체로 사용하거나 `about.\{\{locale\}\}.md`처럼 파일 이름과 확장자 사이에 자리 표시자를 사용하십시오. 유지하시려면 파일의 `i18n` 옵션에서 이 옵션을 `false`로 설정하십시오.'
+    # Don’t localize `admin`
+    collection_file_admin_ignored: '`admin` 옵션은 싱글턴에서만 지원됩니다. 이 옵션은 무시됩니다.'
     # Don’t localize `i18n`
     i18n_not_configured: '`i18n` 옵션이 활성화되어 있지만, 설정의 최상위 수준이나 컬렉션에 i18n이 구성되어 있지 않아 옵션이 효과가 없습니다.'
     # Don’t localize `public_folder` and `media_folder`
@@ -3298,6 +3802,7 @@ config_editor:
     private_config: 설정의 일부가 비공개 설정 파일에 있으므로 여기에서 편집할 수 없습니다.
     no_file_access: 이 백엔드에서는 설정을 편집할 수 없습니다.
     read_only: 저장소를 변경할 수 없으므로 설정을 편집할 수 없습니다.
+    other_branch: 설정된 브랜치가 아닌 다른 브랜치에서 작업 중이며 사이트는 자체 설정을 제공하므로, 여기에서는 설정을 편집할 수 없습니다.
   # Finding the configuration file in the repository
   locating: 저장소에서 설정 파일을 찾는 중…
   # {$url} is the URL the configuration file is served at
@@ -3327,6 +3832,16 @@ config_editor:
   file_collection: 파일 컬렉션
   singleton: 싱글턴
   divider: 구분선
+  # Group of collections and singletons, shown under a heading in the collection list
+  collection_group: 컬렉션 그룹
+  add_collection_group: 컬렉션 그룹 추가
+  # Item of the collection list standing for the settings of a collection group
+  group_settings: 그룹 설정
+  # Choice of the Collection Group list for an item that isn’t in a group
+  no_collection_group: 없음
+  # Action to move the items of a collection group out of it and remove the group
+  ungroup_collections: 그룹 해제
+  ungroup_collections_confirm: 이 그룹의 항목을 그룹 밖으로 옮기시겠습니까? 그룹과 그룹 옵션은 제거됩니다.
   # Label of a collection list item without a name
   unnamed: 이름 없음
   add_item: 추가
@@ -3339,6 +3854,16 @@ config_editor:
   text: 텍스트
   # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
   list: 목록
+  # Choice of a value that is a number
+  number: 숫자
+  # Actions on a list of values, e.g. of a Relation field filter
+  add_value: 값 추가
+  delete_value: 값 삭제
+  # Asked before a change of an option that would lose some of its settings; {$name} is the option name
+  discard_settings: 설정 버리기
+  discard_settings_confirm: 이 선택으로는 “{$name}”의 일부 설정을 유지할 수 없습니다. 버리시겠습니까?
+  # Shown in the Index File tab while the index file has no fields of its own
+  index_file_no_fields: 인덱스 파일은 컬렉션의 필드를 사용합니다. 인덱스 파일에 고유한 필드를 지정하려면 필드를 추가하십시오.
   no_options: 여기에는 편집할 항목이 없습니다.
   no_schema: 이 CMS 빌드에는 설정 스키마가 포함되어 있지 않아 옵션을 편집할 수 없습니다.
   # Tabs of a collection or singleton
@@ -3346,6 +3871,16 @@ config_editor:
   fields: 필드
   files: 파일
   add_file: 파일 추가
+  # Companion files: other files of each entry of an entry collection, edited in tabs
+  companion_files: 부속 파일
+  add_companion_file: 부속 파일 추가
+  # {$name} is the companion file label or name
+  delete_companion_file_confirm: “{$name}”을(를) 삭제하시겠습니까? 해당 콘텐츠 파일은 저장소에 유지됩니다.
+  # Don’t localize `nested`, `meta.path` and `file`
+  companion_files_unsupported: 부속 파일은 `nested`, `meta.path`, `file` 옵션과 함께 사용할 수 없습니다.
+  # Below the input for the path of a new companion file. The curly brackets are escaped; Don’t localize `slug`
+  companion_path_description: '파일 확장자를 제외한 컬렉션 폴더 기준 경로입니다(예: \{\{slug\}\}/details).'
+  companion_path_error: \{\{slug\}\}를 포함하는, 컬렉션 폴더 기준 경로를 입력하십시오.
   # Field tree
   add_field: 필드 추가
   add_subfield: 하위 필드 추가
@@ -3358,21 +3893,36 @@ config_editor:
   # Field groups, shown as tabs in the entry editor
   field_group: 필드 그룹
   add_field_group: 필드 그룹 추가
-  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  # Action to put the fields of a collection, file or Object/List field in a field group, so more groups can be added
   group_fields: 필드 그룹으로 묶기
   # Button submitting the dialog of the action above
   group: 묶기
   ungroup_fields: 필드 그룹 해제
   ungroup_fields_confirm: 필드를 그룹에서 해제하시겠습니까? 그룹과 그 옵션은 제거됩니다.
   # {$name} is the field group label or name
-  delete_field_group_confirm: “{$name}”과(와) 그 필드를 삭제하시겠습니까? 해당 필드에 입력한 값은 콘텐츠 파일에 유지됩니다.
+  delete_field_group_confirm: “{$name}”과(와) 그 필드를 삭제하시겠습니까? 저장할 때 제거하도록 선택하지 않으면 해당 필드에 입력한 값은 콘텐츠 파일에 유지됩니다.
   # Kind of an item standing for the fields defined together in the `fieldsets` option
   fieldset: 필드 세트
   fieldset_description: 이 필드 세트의 필드는 필드 세트 탭에서 정의합니다. 필드를 변경하면 필드 세트가 포함된 모든 곳에 적용됩니다.
   fieldset_missing: 이 필드 세트는 정의되어 있지 않습니다.
   edit_fieldset: 필드 세트 편집
+  # Shown below the input for the `max_depth` option of an include of a fieldset; Don’t localize `required` and `false`
+  fieldset_max_depth_description: '가장 바깥쪽을 포함하여 필드 세트를 중첩할 수 있는 횟수입니다. 이를 반복하는 List 필드에는 `required: false`를 지정해야 합니다. 그렇지 않으면 가장 안쪽의 빈 목록을 저장할 수 없습니다.'
   # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
   edit_in_field_list: 이 항목을 편집하려면 필드 목록에서 선택하십시오.
+  # The `condition` option of a field, which shows it only when other fields have certain values.
+  # {$number} is the position of the rule
+  condition_rule: 규칙 {$number}
+  condition_combinator: 규칙 결합 방식
+  condition_field: 필드
+  condition_operator: 연산자
+  condition_value: 값
+  choose_field: 필드 선택
+  choose_value: 값 선택
+  add_rule: 규칙 추가
+  delete_rule: 규칙 삭제
+  condition_unsupported: 이 조건은 여기에서 편집할 수 없습니다. 설정 파일에서 편집하십시오.
+  delete_condition: 조건 삭제
   # Fieldsets tab
   fieldsets: 필드 세트
   fieldsets_description: 필드 세트는 모든 컬렉션이나 파일, 또는 List, Object, SEO 필드에 포함할 수 있는 필드 모음입니다.
@@ -3382,6 +3932,8 @@ config_editor:
   # {$name} is the fieldset name
   delete_fieldset_confirm: “{$name}”을(를) 삭제하시겠습니까?
   delete_used_fieldset_confirm: “{$name}”을(를) 삭제하시겠습니까? 해당 필드는 필드 세트가 포함된 위치로 복사됩니다.
+  # {$name} is the fieldset name
+  recursive_fieldset_not_deletable: “{$name}”은(는) 자신을 포함하므로 다른 곳에 포함되어 있는 동안에는 삭제할 수 없습니다. 먼저 해당 포함 항목을 제거하십시오.
   # Choice between a new field or variable type, and including a fieldset
   add_kind: 추가할 항목
   new_field: 새 필드
@@ -3394,16 +3946,21 @@ config_editor:
   # {$name} is the collection or singleton name
   delete_confirm: “{$name}”을(를) 삭제하시겠습니까? 콘텐츠 파일은 저장소에 유지됩니다.
   delete_divider_confirm: 이 구분선을 삭제하시겠습니까?
+  # {$name} is the collection group label or name
+  delete_collection_group_confirm: “{$name}”과(와) 그 안의 모든 항목을 삭제하시겠습니까? 콘텐츠 파일은 저장소에 유지됩니다.
   # {$name} is the field or variable type label or name
-  delete_field_confirm: “{$name}”을(를) 삭제하시겠습니까? 입력한 값은 콘텐츠 파일에 유지됩니다.
+  delete_field_confirm: “{$name}”을(를) 삭제하시겠습니까? 저장할 때 제거하도록 선택하지 않으면 입력한 값은 콘텐츠 파일에 유지됩니다.
   # {$name} is the file label or name
   delete_file_confirm: “{$name}”을(를) 삭제하시겠습니까? 콘텐츠 파일은 저장소에 유지됩니다.
+  # {$name} is the name of an item in a list, e.g. a preview size
+  delete_item_confirm: “{$name}”을(를) 삭제하시겠습니까?
   # Dialog to add a collection, a file of a file collection, or a singleton
   add_dialog_title:
     entry: 엔트리 컬렉션 추가
     file: 파일 컬렉션 추가
     singleton: 싱글턴 추가
     collection_file: 파일 추가
+    companion_file: 부속 파일 추가
   name: 이름
   label: 레이블
   folder: 폴더
@@ -3421,6 +3978,56 @@ config_editor:
   conflict: 파일을 연 이후 저장소의 설정 파일이 변경되었습니다. 최신 버전을 편집하려면 CMS를 다시 로드하십시오.
   save_failed: 설정을 저장하지 못했습니다.
   discard_confirm: 설정에 적용한 변경 사항을 버리시겠습니까?
+  # Dialog shown on saving when fields have been renamed, removed or added, to update the content
+  # files along with the configuration
+  content_update:
+    title: 콘텐츠 업데이트
+    # Title and button of the dialog when only options in the configuration are updated
+    save: 저장
+    intro: 일부 필드가 변경되었습니다. 콘텐츠 파일에서 업데이트할 항목을 선택하십시오. 변경 내용은 설정과 함께 커밋됩니다.
+    # Headings of the groups of changes
+    type:
+      rename: 이름이 변경된 필드
+      rename_type: 이름이 변경된 변수 유형
+      remove: 제거된 필드의 값 삭제
+      fill: 새 필드의 기본값 추가
+    # {$name} is the collection or file name
+    index_file: '{$name}(인덱스 파일)'
+    references: 설정에서 업데이트된 옵션
+    checking: 콘텐츠 파일 확인 중…
+    none_selected: 선택한 항목이 없으므로 콘텐츠 파일은 그대로 유지됩니다.
+    nothing: 변경해야 할 콘텐츠 파일이 없습니다.
+    summary: |
+      .input {$count :integer}
+      .match $count
+        *   {{ 콘텐츠 파일 {$count}개가 업데이트됩니다. }}
+    check_failed: 콘텐츠 파일을 확인하지 못했습니다. 다시 시도하십시오.
+    config_file: 설정 파일은 콘텐츠 파일이기도 하므로 콘텐츠와 함께 업데이트되지 않습니다.
+    skipped: |
+      .input {$count :integer}
+      .match $count
+        *   {{ 파일 {$count}개는 그대로 유지됩니다. }}
+    # Why a file is left as it is
+    skip_reason:
+      conflict: 새 이름에 이미 값이 있습니다.
+      shared: 같은 파일을 사용하는 다른 컬렉션에 아직 이 필드가 있습니다.
+      body_field: 변경 사항에 파일 본문이 포함됩니다.
+      read_only: 파일을 변경할 수 없습니다.
+      data_loss: 파일을 다시 저장하면 일부 데이터가 손실됩니다.
+      failed: 파일을 확인하지 못했습니다. 자세한 내용은 브라우저 콘솔을 확인하십시오.
+    # Shown after a shortened list of files; {$count} is the number of files not listed
+    more: |
+      .input {$count :integer}
+      .match $count
+        *   {{ …외 파일 {$count}개 }}
+    removal_warning: 삭제한 값은 CMS에서 복원할 수 없습니다. 되돌리려면 저장소에서 해당 커밋을 revert하십시오.
+    note: 사이트의 템플릿, 사용자 지정 미리 보기 템플릿, 이벤트 훅에서 여전히 이전 이름을 사용할 수 있습니다. 이러한 항목과 저장하지 않은 초안은 업데이트되지 않습니다.
+    unpublished_note: 게시되지 않은 엔트리도 업데이트되지 않으며, 이 변경 사항과 충돌할 수 있습니다.
+    # Buttons
+    ok_button: 저장 및 콘텐츠 업데이트
+    config_only: 설정만 저장
+    content_changed: 그사이에 콘텐츠가 변경되었습니다. 업데이트될 항목을 확인한 후 다시 저장하십시오.
+    save_failed: 설정과 콘텐츠를 저장하지 못했습니다.
   # Shown when the user comes back to the editor with changes not saved yet
   restored: 이전에 변경하고 아직 저장하지 않은 내용이 복원되었습니다.
   # Infobars shown after saving to a Git repository
@@ -3460,6 +4067,54 @@ viewing_editorial_workflow_without_review: '에디토리얼 워크플로우 보�
 # page only lists the drafts
 viewing_preview_workflow: '초안 페이지를 표시하고 있습니다. 초안: {$draft}. 삭제 대기 중: {$deletion}.'
 
+change_set:
+  # Button on the Workflow page to start a group of changes reviewed together, and the title of the
+  # dialog asking for its name
+  new: 새 변경 세트
+  # Label of the name field in that dialog
+  name: 변경 세트 이름
+  create: 만들기
+  creating: 변경 세트를 만드는 중…
+  created: 변경 세트가 준비되었습니다.
+  create_failed: 변경 세트를 만들지 못했습니다. 다시 시도하십시오.
+  # Heading of the list of change sets on the Workflow page
+  change_sets: 변경 세트
+  open: 열기
+  # Accessible name of the Open button on a change set card
+  open_named: '{$name} 열기'
+  files: |
+    .input {$count :integer}
+    .match $count
+      *   {{ 파일 {$count}개 }}
+  working_notice: “{$name}” 변경 세트에서 작업 중입니다. 변경 사항은 함께 검토되고 게시됩니다.
+  review: 검토
+  leave: 나가기
+  preview: 미리 보기 열기
+  publish: 게시
+  publish_title: 변경 세트 게시
+  publish_message: 이 변경 세트의 모든 변경 사항이 함께 게시됩니다.
+  publish_failed: 변경 세트를 게시하지 못했습니다. 다시 시도하십시오.
+  # Warning in the dialog confirming the publishing, when the user has edits not saved yet
+  unsaved_drafts: 이 변경 세트의 저장하지 않은 초안은 게시되지 않습니다.
+  # Error notification when the changes are saved but no review can be started for them
+  open_request_failed: 이 변경 세트의 검토 요청을 열지 못했습니다. 변경 사항은 저장되었습니다. 페이지를 다시 로드한 후 다시 시도하십시오.
+  discard_title: 변경 세트 버리기
+  discard_message: 이 변경 세트의 모든 변경 사항이 사라집니다. 이 작업은 되돌릴 수 없습니다.
+  discard_failed: 변경 세트를 버리지 못했습니다. 다시 시도하십시오.
+  status_failed: 상태를 변경하지 못했습니다. 다시 시도하십시오.
+  # Accessible name of the menu to move a change set to another stage
+  change_status: 변경 세트 상태 변경
+  empty: 아직 변경 사항이 없습니다. 엔트리나 에셋을 편집하고 저장하면 이 변경 세트에 추가됩니다.
+  other_files: 기타 파일
+  deleted: (삭제됨)
+  # Error notifications when publishing is refused: the set has been committed to since it was
+  # opened, or holds changes the CMS can’t show
+  publish_refused_changed: 이 변경 세트를 연 이후에 변경되었습니다. 게시하기 전에 페이지를 다시 로드하여 최신 버전을 검토하십시오.
+  publish_refused_other: CMS에서 표시할 수 없는 변경 사항이 함께 있으므로 이 변경 세트는 여기에서 게시할 수 없습니다. 개발자에게 검토를 요청하십시오.
+  # Warning on the change set screen when someone else has added changes, and the button to load them
+  changed_elsewhere: 이 변경 세트가 다른 곳에서 변경되었습니다. 계속하기 전에 다시 로드하여 최신 버전을 검토하십시오.
+  reload: 다시 로드
+
 # Workflow status names. `drafts` is the plural form used as a column heading,
 # while `draft` is the singular form used in the editor’s status button.
 status:
@@ -3476,6 +4131,137 @@ status:
   deploying: 배포 중
 
 workflow:
+  # Reviews of unpublished entries
+  review:
+    # Warning notification when an entry has been moved to the Ready stage but the pull request
+    # couldn’t be approved on the Git service
+    approval_failed: 상태는 변경되었지만 Git 서비스에 승인을 기록하지 못했습니다.
+    # Error when the review has been sent but the status couldn’t be changed afterwards
+    submitted_but_not_moved: 검토는 제출되었지만 상태를 변경하지 못했습니다. 검토를 다시 제출하지 말고 상태를 직접 변경하십시오.
+    # Error when the same review or comment is already being sent
+    already_submitting: 이미 제출하는 중입니다.
+    # Error when the user isn’t permitted to do something with a review
+    not_allowed: 이 검토에는 해당 작업을 할 수 없습니다.
+    # Button that opens the Review dialog, in the editor toolbar and the Review panel, and the title of
+    # that dialog
+    review: 검토
+    # Button in the notice saying changes have been requested, which opens the Review panel
+    show: 검토 보기
+    # Buttons in the Review dialog that submit the review, and the button on a changed field that
+    # opens a text box to comment on it
+    comment: 댓글 달기
+    request_changes: 변경 요청
+    approve: 승인
+    # Outcome of a review in the Review panel
+    verdict_approved: 승인됨
+    verdict_changes_requested: 변경 요청됨
+    verdict_commented: 댓글 작성됨
+    # A review posted through a shared account on behalf of someone. {$name} is who reviewed, {$login}
+    # is the shared account
+    author_via: '{$name}({$login} 경유)'
+    # Stands for someone whose account no longer exists
+    unknown_author: 알 수 없는 사용자
+    # Note on a review made before the entry was last changed
+    outdated: 이전 버전 기준
+    # Note on a review that has been dismissed on the Git service
+    dismissed: 기각됨
+    # Note on a review or comment by someone who can’t make changes to the repository
+    outsider: 쓰기 권한 없음
+    refresh: 새로 고침
+    # Notes in the Review panel and dialog, for a public and a private repository, and for one that
+    # may be either. {$service} is the Git service name
+    visibility_public: 댓글은 {$service}에 게시되며, 누구나 읽을 수 있습니다.
+    visibility_private: 댓글은 {$service}에 게시되며, 저장소에 접근할 수 있는 사람은 누구나 읽을 수 있습니다.
+    visibility_unknown: 댓글은 {$service}에 게시됩니다. 저장소가 공개 상태이면 누구나 읽을 수 있습니다.
+    # Added to the notes above for a user whose reviews are posted through a shared account
+    visibility_signature: 검토에는 사용자의 이름과 사용자 이름이 포함됩니다.
+    load_failed: 검토를 불러오지 못했습니다.
+    empty: 아직 검토나 댓글이 없습니다.
+    # Label of the text box and button for a general comment in the Review panel
+    add_comment_label: 댓글 추가
+    add_comment: 댓글 추가
+    reply: 답글
+    # Accessible name of the text box of a reply
+    reply_label: 답글 내용
+    resolve: 해결
+    reopen: 다시 열기
+    # Heading of a collapsed resolved comment. {$label} is the field label
+    resolved_label: '해결됨: {$label}'
+    # Heading of a resolved discussion started on the Git service
+    resolved_thread: 해결된 스레드
+    # Where a discussion started on the Git service is. {$path} is a file path, {$line} a line number
+    thread_line: '{$path}, {$line}번째 줄'
+    # Link to a discussion the CMS can’t reply to. {$service} is the Git service name
+    reply_on: '{$service}에서 답글 달기'
+    # Accessible name of the button with a field label that jumps to the field. {$label} is the label
+    go_to_field: '{$label}(으)로 이동'
+    comment_failed: 댓글을 게시하지 못했습니다. 다시 시도하십시오.
+    failed: 검토를 보내지 못했습니다. 다시 시도하십시오.
+    submitted: 검토가 제출되었습니다.
+    # Section of the Review panel listing who is asked to review
+    requested_reviewers: 요청된 검토자
+    no_requested_reviewers: 검토를 요청받은 사람이 없습니다.
+    request_review: 검토 요청
+    # Accessible name of the button to withdraw a review request. {$name} is the person
+    remove_reviewer: '{$name} 제거'
+    no_candidates: 더 이상 요청할 사람이 없습니다.
+    candidates_failed: 사용자 목록을 불러오지 못했습니다.
+    reviewer_failed: 검토자를 업데이트하지 못했습니다. 다시 시도하십시오.
+    # Shown in the Review panel when the entry has no unpublished changes
+    nothing_to_review: 검토할 내용이 없습니다.
+    # Explains why the Review button is disabled
+    unsaved: 검토하기 전에 변경 사항을 저장하십시오.
+    # Accessible name of the Comment button of a changed field, file or entry. {$label} is the field
+    # label, with the language name if there are several, or the name of the file or entry
+    comment_on_field: '{$label}에 댓글 달기'
+    comment_on_entry: 엔트리 전체에 댓글 달기
+    # Label of a comment on a whole entry, which is also written to the Git service
+    whole_entry: 엔트리 전체
+    # Note on a comment not submitted yet
+    pending: 제출 대기 중
+    summary_label: 요약
+    # Heading of the changes in the Review dialog
+    changes: 변경 사항
+    new_entry: 이 엔트리는 아직 게시된 적이 없으므로 모든 내용이 새 내용입니다.
+    # The same messages for one of the files of an entry made of several files
+    new_file: 이 파일은 아직 게시된 적이 없으므로 모든 내용이 새 내용입니다.
+    deleted_file: 엔트리가 게시되면 이 파일은 삭제됩니다.
+    diff_failed: 변경 사항을 불러오지 못했습니다.
+    head_changed: 대화 상자를 연 이후에 이 엔트리가 변경되었습니다. 제출하기 전에 최신 변경 사항을 확인하십시오.
+    show_latest: 최신 변경 사항 표시
+    # Warning on the change set page and in the Review dialog of asset files, when there are new
+    # changes
+    files_changed: 파일을 연 이후에 파일이 변경되었습니다. 제출하기 전에 최신 변경 사항을 확인하십시오.
+    # Kind of change of a file in the Review dialog of the files changed in the Asset Library
+    file_uploaded: 업로드됨
+    file_deleted: 삭제됨
+    file_metadata: 메타데이터 변경됨
+    # Confirmation shown when the Review dialog is closed with text that hasn’t been sent
+    discard_title: 검토를 버리시겠습니까?
+    discard_message: 작성한 내용은 아직 전송되지 않았으며 사라집니다.
+    discard: 버리기
+    # Notice at the top of the entry editor. {$names} lists who asked for changes
+    changes_requested_by: '{$names} 님이 변경을 요청했습니다.'
+    changes_requested_by_updated: '{$names} 님이 변경을 요청했습니다. 이후 엔트리가 업데이트되었습니다.'
+  # Notifications in the global toolbar, shown above the title of the entry or change set, or the
+  # number of files
+  review_notifications:
+    # The signed-in user is asked to review the change
+    review_requested: 검토 요청을 받았습니다
+    # Reviewers have asked the signed-in user to revise their change. {$names} lists the reviewers
+    changes_requested: '{$names} 님이 변경을 요청함'
+  # Summary of the reviews of an unpublished entry, shown on the cards of the Editorial Workflow page
+  review_badge:
+    changes_requested: 변경 요청됨
+    approved: 승인됨
+    # The signed-in user has been asked to review and hasn’t done so yet
+    review_requested: 검토 요청됨
+    # Shown next to “Changes requested” or “Approved”. {$names} is the list of reviewers
+    by: '{$names} 님'
+    # Shown next to “Changes requested” when changes have been made since they were asked for
+    updated_since: 이후 업데이트됨
+    # Stands for a reviewer whose account no longer exists
+    unknown_reviewer: 알 수 없는 사용자
   # Buttons on a pending deletion card, and their confirmation dialogs. The two actions are the
   # reverse of a normal card’s: one calls the removal off, the other carries it out. The card’s own
   # buttons are labelled “Cancel” and “Delete”; the dialog needs the longer form, because it already
@@ -3572,6 +4358,27 @@ workflow:
       *   {{ 그중 {$count}개는 아직 게시되지 않았으므로 게시되지 않은 변경 사항은 취소됩니다. 이미 게시된 버전은 그대로 유지됩니다. }}
   # Confirmation dialog shown before merging the pull request. Keep the wording free of Git jargon.
   confirm_publishing_entry_after_build: 이 엔트리를 게시하시겠습니까? 사이트가 다시 빌드되면 변경 사항이 반영됩니다.
+  # Publish dialogs of entries, change sets and asset requests: warning shown when reviewers have
+  # requested changes, which doesn’t prevent publishing. {$names} is the list of those reviewers
+  publish_changes_requested: '{$names} 님이 변경을 요청했습니다.'
+  # Same as above, when changes have been made since they were requested
+  publish_changes_requested_updated: '{$names} 님이 변경을 요청했습니다. 이후 추가 변경이 있었습니다.'
+  # Same place, when changes have been made since every approval. {$names} is the list of those who
+  # approved
+  publish_approval_outdated: '{$names} 님은 이전 버전을 승인했습니다. 이후 추가 변경이 있었습니다.'
+  # Publish and schedule dialogs: heading of the list of the files in the media folder that are
+  # published along with the entry, followed by the note on each file, next to its path
+  files_published_along: '다음 파일이 엔트리와 함께 게시됩니다:'
+  file_new: 새 파일
+  file_replaced: 게시된 파일을 교체
+  # Notice shown in the entry editor when the entry has unpublished changes that someone else saved
+  # as a draft, which the user’s own changes are added to. {$name} is the name of that person and
+  # {$time} when the draft was last saved
+  existing_draft: '{$name} 님이 이 엔트리에 게시되지 않은 변경 사항을 남겼습니다(마지막 저장: {$time}). 저장하는 내용은 여기에 추가됩니다.'
+  compare_with_published: 게시된 버전과 비교
+  # Publish dialogs: warning shown when the entry has unpublished changes that someone else saved.
+  # {$name} is the name of that person
+  publishes_others_changes: '{$name} 님이 이 엔트리에 저장한 변경 사항도 함께 게시됩니다.'
   # Workflow page: toast notifications shown while an entry is being published from a card, and
   # once publishing has completed
   publishing_entry: 엔트리 게시 중…
@@ -3590,12 +4397,24 @@ workflow:
   # Error notification when an entry can’t be published because its branch has been committed to
   # since the entry was opened, so what would be published isn’t what was reviewed
   publish_refused_entry_changed: 엔트리를 여신 후 엔트리가 변경되었습니다. 게시하기 전에 페이지를 다시 로드하여 최신 버전을 검토하십시오.
+  # Error notification when an entry can’t be published from the CMS, because it uses an SVG image
+  # in a field that doesn’t allow SVG images, as they can contain a script that would run on the
+  # site. Keep the wording free of Git jargon
+  publish_refused_svg_images: 이 엔트리는 스크립트를 포함할 수 있는 SVG 이미지를 사용하므로 여기에서 게시할 수 없습니다. 다른 이미지 형식을 사용하거나, 개발자에게 이미지를 확인하고 해당 필드에서 SVG 이미지를 허용하도록 요청하십시오.
   review_on_x: '{$service}에서 검토'
   from_fork: 포크에서 제출됨
   fork_entry_editable: 이 엔트리는 기여자가 “{$fork}”에서 연 풀 리퀘스트에서 온 것입니다. 변경 사항은 기여자의 브랜치에 저장됩니다. Git 서비스에서 풀 리퀘스트를 검토하고 병합하십시오.
   fork_entry_locked: 이 엔트리는 기여자가 “{$fork}”에서 연 풀 리퀘스트에서 온 것입니다. 기여자가 관리자의 편집을 허용하지 않으므로 여기에서는 보기만 할 수 있습니다.
   fork_not_editable: 기여자가 이 풀 리퀘스트에 대한 관리자의 편집을 허용하지 않습니다.
   fork_entry_gone: 기여자의 풀 리퀘스트가 더 이상 열려 있지 않으므로 변경 사항을 저장할 수 없습니다.
+  # Error shown in the save error dialog when Save and Publish would also change entries or files of
+  # collections whose changes have to be reviewed on the Git service. `{$collections}` is one
+  # collection name or a list of them
+  publish_changes_reviewed_externally: |
+    .input {$count :integer}
+    .match $count
+      1   {{ 이 변경은 {$service}에서 검토해야 하는 “{$collections}” 컬렉션의 엔트리 또는 파일도 업데이트하므로 바로 게시할 수 없습니다. 대신 엔트리를 저장하여 검토를 요청하십시오. }}
+      *   {{ 이 변경은 다음 컬렉션의 엔트리 또는 파일도 업데이트합니다: {$collections}. 해당 항목은 {$service}에서 검토해야 하므로 바로 게시할 수 없습니다. 대신 엔트리를 저장하여 검토를 요청하십시오. }}
   # Error shown in the save error dialog when an entry can’t be saved for review, because a request
   # the CMS doesn’t show is already open from the branch the entry would be saved to. `{$number}` is
   # the request number, e.g. `#12` on GitHub or `!12` on GitLab. Keep the wording free of Git jargon
@@ -3691,6 +4510,8 @@ prefs:
     api_key_saved: API 키가 저장되었습니다.
     api_key_removed: API 키가 제거되었습니다.
     api_key_invalid: 입력하신 API 키가 유효하지 않습니다. 다시 확인한 후 시도하십시오.
+    model_saved: 모델이 저장되었습니다.
+    model_deleted: 모델이 삭제되었습니다.
 
   # Preferences operation errors
   error:
@@ -3783,6 +4604,8 @@ prefs:
       # Photo credit attribution
       # {$service} is the stock photo service name
       credit: '{$service}에서 제공하는 사진'
+      # {$service} is the stock video service name
+      video_credit: '{$service} 제공 동영상'
       no_services: 설정된 <a>스톡 사진 서비스</a>가 없습니다.
     cloud_storage:
       api_keys:
@@ -3792,6 +4615,13 @@ prefs:
       # {$service} is the cloud storage service name
       field_label: '{$service} API 키'
       no_services: 설정된 <a>클라우드 스토리지 서비스</a>가 없습니다.
+    # YouTube search. Don’t localize “YouTube”
+    youtube:
+      api_keys:
+        title: YouTube API 키
+        description: <a>YouTube 검색</a>용 API 키를 관리합니다.
+      # API key input label. {$service} is “YouTube”
+      field_label: '{$service} API 키'
 
   # AI panel
   ai:
@@ -3802,6 +4632,44 @@ prefs:
     # API key input label, e.g., “OpenAI GPT API Key”
     # {$service} is the AI service name
     field_label: '{$service} API 키'
+
+    # Section to add models of the user’s own, such as one served by Ollama on their computer
+    custom_models:
+      title: 직접 추가한 모델
+      description: 컴퓨터의 Ollama에서 제공하는 모델 등 직접 사용할 모델을 추가하십시오. 모델은 이 브라우저에만 저장됩니다.
+      add: 모델 추가
+      edit: 모델 편집
+      delete: 모델 삭제
+      # {$model} is the model name
+      confirm_delete: “{$model}” 모델을 삭제하시겠습니까? 해당 제공업체의 마지막 모델이면 제공업체도 함께 제거됩니다.
+      # Provider step of the dialog
+      provider: 제공업체
+      provider_description: 제공업체를 선택하거나 Ollama 또는 LLM 게이트웨이와 같은 사용자 지정 엔드포인트를 추가하십시오.
+      new_provider: 새 사용자 지정 엔드포인트
+      next: 다음
+      provider_name: 제공업체 이름
+      api_type: API 유형
+      api_type_default: 기본값
+      api_type_chat_completions: Chat Completions API
+      api_type_responses: Responses API
+      api_type_messages: Messages API
+      url: 엔드포인트 URL
+      url_placeholder: http://localhost:11434
+      api_key: API 키(선택 사항)
+      # Model step of the dialog
+      model_id: 모델 ID
+      model_name: 표시 이름
+      model_url: 엔드포인트 URL(선택 사항)
+      vision: 이미지 입력 지원
+      thinking: 답변 전에 추론
+      max_output_tokens: 최대 출력 토큰 수
+      error:
+        missing_name: 제공업체 이름을 입력하십시오.
+        duplicate_name: 이 이름의 제공업체가 이미 있습니다.
+        invalid_url: http:// 또는 https://로 시작하는 올바른 URL을 입력하십시오.
+        missing_id: 모델 ID를 입력하십시오.
+        duplicate_id: 이 제공업체에 이 ID의 모델이 이미 있습니다.
+        missing_url: 모델 또는 제공업체의 엔드포인트 URL을 입력하십시오.
 
   # Accessibility panel
   accessibility:
@@ -3856,6 +4724,23 @@ prefs:
         field_label: 'Authorization 헤더(예: Bearer <token>)(선택 사항)'
         saved: Authorization 헤더가 저장되었습니다.
         removed: Authorization 헤더가 제거되었습니다.
+    resave:
+      title: 콘텐츠 다시 저장
+      description: 필드 순서 등 설정을 변경한 후에는 모든 엔트리를 다시 저장하여 새 형식으로 작성되도록 하십시오. 변경 사항은 하나의 커밋으로 저장됩니다. 콘텐츠 자체는 변경되지 않고 Markdown 텍스트도 그대로 유지되지만, 에디터 컴포넌트는 현재 출력 형식으로 작성됩니다. 파일의 주석은 맨 위에 있는 것과 “comment” 필드 옵션으로 지정한 것을 제외하고 제거됩니다.
+      button_label: 모든 콘텐츠 다시 저장
+      checking: 파일 확인 중…
+      nothing: 모든 파일이 이미 현재 형식입니다.
+      summary: |
+        .input {$count :integer}
+        .match $count
+          *   {{ 파일 {$count}개가 업데이트됩니다. }}
+      failed: |
+        .input {$count :integer}
+        .match $count
+          *   {{ 파일 {$count}개는 다시 저장할 수 없어 그대로 유지됩니다. 자세한 내용은 브라우저 콘솔을 확인하십시오. }}
+      check_failed: 파일을 확인하지 못했습니다. 다시 시도하십시오.
+      save_failed: 콘텐츠를 다시 저장하지 못했습니다. 다시 시도하십시오.
+      confirm_button: 다시 저장
 
 # ==============================================================================
 # Keyboard Shortcuts
@@ -3866,6 +4751,8 @@ keyboard_shortcuts_:
   view_content_library: 콘텐츠 라이브러리 보기
   view_asset_library: 에셋 라이브러리 보기
   search: 엔트리 및 에셋 검색
+  next_page: 페이지가 나뉜 목록의 다음 페이지로 이동
+  previous_page: 페이지가 나뉜 목록의 이전 페이지로 이동
   create_entry: 새 엔트리 만들기
   save_entry: 엔트리 저장
   cancel_editing: 엔트리 편집 취소

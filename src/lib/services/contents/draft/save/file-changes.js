@@ -1,7 +1,7 @@
 import { backend } from '$lib/services/backends';
 import { formatEntryData } from '$lib/services/contents/draft/save/entry-file';
 import { getSavedFileConfig } from '$lib/services/contents/file/detected-formats';
-import { takeOverFileState } from '$lib/services/contents/file/state';
+import { peekFileState, takeOverFileState } from '$lib/services/contents/file/state';
 import { usesSingleFileStructure } from '$lib/services/contents/i18n/config';
 import { getRepositoryDatabase } from '$lib/services/utils/database';
 
@@ -83,6 +83,8 @@ export const isSingleFileEntry = ({ i18nEnabled, structureMap = /** @type {any} 
  * @param {(locale?: InternalLocaleCode) => EntryFilePlan | undefined} args.planChange Function
  * planning the change to the file of the given locale, or to the single file if no locale is
  * given. It returns `undefined` if the file doesn’t change.
+ * @param {boolean} [args.dryRun] Whether the changes are only looked at, e.g. for the live preview,
+ * so nothing remembered about the files is changed.
  * @returns {Promise<FileChange[]>} File changes.
  */
 export const buildEntryFileChanges = async ({
@@ -92,6 +94,7 @@ export const buildEntryFileChanges = async ({
   entry,
   cacheDB,
   planChange,
+  dryRun = false,
 }) => {
   const locales = isSingleFileEntry(config._i18n) ? [undefined] : config._i18n.allLocales;
 
@@ -116,9 +119,11 @@ export const buildEntryFileChanges = async ({
       // source map keyed by the position of each item, only applies when the whole file is
       // formatted, see `combineArrayFileChanges()`. A new item has no path of its own to take it
       // over from either, which would make the file forget it before it’s written
+      const takeState = dryRun ? peekFileState : takeOverFileState;
+
       const state = _file.arrayFile
         ? {}
-        : takeOverFileState({ previousPath: currentPath, path: change.path });
+        : takeState({ previousPath: currentPath, path: change.path });
 
       const [previousSha, data] = await Promise.all([
         getPreviousSha({ cacheDB, previousPath: currentPath }),

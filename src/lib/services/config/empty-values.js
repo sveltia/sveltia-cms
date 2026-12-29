@@ -8,6 +8,7 @@ const OBJECT_LIST_OPTIONS = [
   'collections',
   'singletons',
   'files',
+  'companion_files',
   'field_groups',
   'fields',
   'types',
@@ -76,9 +77,11 @@ const removeInvalidCollectionItems = (config) => {
     config.collections = config.collections.filter(isObject);
 
     config.collections.forEach((/** @type {Record<string, any>} */ collection) => {
-      if (Array.isArray(collection.files)) {
-        collection.files = collection.files.filter(isObject);
-      }
+      ['files', 'companion_files'].forEach((option) => {
+        if (Array.isArray(collection[option])) {
+          collection[option] = collection[option].filter(isObject);
+        }
+      });
     });
   }
 };

@@ -2,7 +2,13 @@ import { _ } from '@sveltia/i18n';
 
 import { getAdditions, getAdditionsProvider } from '$lib/services/app/additions';
 import { backendName } from '$lib/services/backends';
+import { cmsConfig } from '$lib/services/config';
 import { hasLocalConfigFile } from '$lib/services/config/editor-availability';
+import {
+  ADMIN_SINGLETONS_SECTION_KEY,
+  canSeeAdminSingletons,
+  getAdminSingletonFiles,
+} from '$lib/services/contents/collection/admin-singletons';
 import { user } from '$lib/services/user/account.svelte';
 import { prefs } from '$lib/services/user/prefs.svelte';
 import { createRawState } from '$lib/services/utils/state.svelte';
@@ -32,6 +38,16 @@ import { createRawState } from '$lib/services/utils/state.svelte';
 export const ADMIN_PATH = '/admin';
 
 /**
+ * Section listing the singletons with the `admin` option.
+ * @type {AdminSection}
+ */
+const SITE_SECTION = {
+  key: ADMIN_SINGLETONS_SECTION_KEY,
+  labelKey: 'site_settings',
+  icon: 'tune',
+};
+
+/**
  * Section showing the CMS configuration, and letting developers edit it.
  * @type {AdminSection}
  */
@@ -47,13 +63,17 @@ const isConfigSectionEnabled = () =>
   prefs.devModeEnabled || (backendName.current === 'local' && hasLocalConfigFile.current);
 
 /**
- * Get the sections of the Administration page the signed-in user can see: user management and the
- * service’s settings for an admin of Sveltia CMS Additions, which come with its chunk, and the CMS
- * configuration while developer mode is on or with the local repository backend, see
- * {@link isConfigSectionEnabled}. With none, the page isn’t offered at all.
+ * Get the sections of the Administration page the signed-in user can see: the site settings if
+ * there are singletons with the `admin` option, user management and the service’s settings for an
+ * admin of Sveltia CMS Additions, which come with its chunk, and the CMS configuration while
+ * developer mode is on or with the local repository backend, see {@link isConfigSectionEnabled}.
+ * With none, the page isn’t offered at all.
  * @returns {AdminSection[]} Sections, in the order they’re listed.
  */
 export const getAdminSections = () => [
+  ...(canSeeAdminSingletons() && getAdminSingletonFiles(cmsConfig.current?.singletons).length
+    ? [SITE_SECTION]
+    : []),
   ...(user.account?.role === 'admin'
     ? (getAdditions()?.adminSections ?? []).filter(
         ({ backends, isAvailable }) =>

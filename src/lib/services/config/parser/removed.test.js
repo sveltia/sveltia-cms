@@ -38,6 +38,8 @@ describe('isReportedRemovedOption', () => {
     ['slug_length', '/collections/2', true],
     ['yaml_quote', '/collections/2', true],
     ['slug_length', '/slug', false],
+    ['slug_length', '/collection_groups/0/collections/2', true],
+    ['slug_length', '/collection_groups/0', false],
     ['bogus', '/backend', false],
     ['structure', '/i18n', false],
     ['toString', '/backend', false],

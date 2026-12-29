@@ -3,7 +3,9 @@ import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import { allAssets } from '$lib/services/assets/state';
+import { resetReviews } from '$lib/services/workflow/reviews/state';
 import { initTestConfig } from '$lib/test/config';
+import { createReview, setReviews } from '$lib/test/reviews';
 
 import AssetRequestCard from './asset-request-card.svelte';
 
@@ -36,6 +38,22 @@ describe('AssetRequestCard', () => {
 
   afterEach(() => {
     allAssets.current = [];
+  });
+
+  test('offers to review a request with a number and a review stage', async () => {
+    const onReview = vi.fn();
+
+    await render(AssetRequestCard, { request: createRequest({ number: 7 }), onReview });
+    await userEvent.click(page.getByRole('button', { name: 'Review' }));
+    expect(onReview).toHaveBeenCalledTimes(1);
+  });
+
+  test('offers no review without a review stage', async () => {
+    await initTestConfig({ publish_mode: 'preview' });
+    await render(AssetRequestCard, { request: createRequest({ number: 7 }) });
+
+    await expect.element(page.getByText('a.png, b.png')).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Review' })).not.toBeInTheDocument();
   });
 
   test('lists the files and who uploaded them', async () => {
@@ -157,5 +175,13 @@ describe('AssetRequestCard', () => {
 
     await expect.element(page.getByRole('button', { name: /^Review on/ })).toBeVisible();
     await expect.element(page.getByRole('button', { name: 'Discard' })).not.toBeInTheDocument();
+  });
+
+  test('shows what its reviews add up to', async () => {
+    setReviews(3, [createReview('Ann', 'approved')]);
+    await render(AssetRequestCard, { request: createRequest({ number: 3 }) });
+
+    await expect.element(page.getByText(/Approved/)).toBeVisible();
+    resetReviews();
   });
 });

@@ -1,7 +1,10 @@
 import { getPathInfo } from '@sveltia/utils/file';
 
 import { checkBodyField, isFormatMismatch } from '$lib/services/config/parser/collections/format';
-import { checkPathOptions } from '$lib/services/config/parser/collections/preview';
+import {
+  checkLivePreview,
+  checkPathOptions,
+} from '$lib/services/config/parser/collections/preview';
 import { checkSummaryTemplate } from '$lib/services/config/parser/collections/templates';
 import { parseEditorOptions } from '$lib/services/config/parser/editor';
 import { parseFields } from '$lib/services/config/parser/fields';
@@ -9,6 +12,7 @@ import { checkI18nOverrides } from '$lib/services/config/parser/i18n';
 import { checkFolderTemplateTags } from '$lib/services/config/parser/media';
 import { forEachNamedItem } from '$lib/services/config/parser/utils/named-items';
 import { addMessage } from '$lib/services/config/parser/utils/validator';
+import { SINGLETONS_COLLECTION_NAME } from '$lib/services/contents/collection/constants';
 import { mergeI18nConfigs } from '$lib/services/contents/i18n/config/merge';
 import {
   canOmitLocalePlaceholder,
@@ -50,6 +54,19 @@ export const parseCollectionFile = (context, collectors) => {
       strKey: 'file_format_mismatch',
       context,
       values: { extension, format },
+      collectors,
+    });
+  }
+
+  if ('companion_files' in collectionFile) {
+    addMessage({ strKey: 'unsupported_companion_files', context, collectors });
+  }
+
+  if (collectionFile.admin !== undefined && collection.name !== SINGLETONS_COLLECTION_NAME) {
+    addMessage({
+      type: 'warning',
+      strKey: 'collection_file_admin_ignored',
+      context,
       collectors,
     });
   }
@@ -113,6 +130,8 @@ export const parseCollectionFile = (context, collectors) => {
     collectors,
   });
 
+  checkLivePreview({ editor: collectionFile.editor, previewPath, context, collectors });
+
   // Validate the `summary` option against the file’s fields, like an entry collection’s
   checkSummaryTemplate({ template: summary, fields, context, collectors });
 };
@@ -133,4 +152,16 @@ export const parseCollectionFiles = (context, collectors) => {
     (/** @type {CollectionFile} */ collectionFile) => ({ cmsConfig, collection, collectionFile }),
     (_collectionFile, newContext) => parseCollectionFile(newContext, collectors),
   );
+
+  // Turned on for the whole collection, the option only needs one of the files to have a page. A
+  // singleton collection has no `editor` option of its own, and a value that isn’t a list has
+  // already been reported
+  const files = Array.isArray(collection.files) ? collection.files : [];
+
+  checkLivePreview({
+    editor: /** @type {FileCollection} */ (collection).editor,
+    previewPath: files.map((file) => /** @type {any} */ (file).preview_path).find(Boolean),
+    context,
+    collectors,
+  });
 };

@@ -23,9 +23,13 @@ reorder: Sắp xếp lại
 # Dialog and form actions: confirmation and cancellation
 cancel: Hủy
 done: Xong
+close: Đóng
 save: Lưu
 # Progress indicator shown on the save button while a save operation is in progress
 saving: Đang lưu…
+# Editor toolbar button label used instead of `save` with Preview Workflow, where a save makes a
+# draft rather than publishing the entry
+save_draft: Lưu bản nháp
 
 # Publishing actions: used when committing changes to the repository
 publish: Xuất bản
@@ -52,6 +56,17 @@ collapse_all: Thu gọn tất cả
 insert: Chèn
 restore: Khôi phục
 discard: Bỏ qua
+
+# Rich text editor equation dialog
+insert_equation: Chèn công thức
+edit_equation: Chỉnh sửa công thức
+# Accessible names of the TeX input and the inline/block choice; Don’t localize TeX
+equation_tex: TeX
+equation_display: Kiểu hiển thị
+equation_inline: Trong dòng
+equation_block: Khối riêng
+# Error message below the TeX input; Don’t localize `$`
+equation_invalid: Không thể viết nội dung này giữa các dấu đô la. Hãy kiểm tra xem có dấu `$` nào trong đó không; dấu này phải được viết là `\\$`.
 
 # ==============================================================================
 # Common UI Elements
@@ -184,6 +199,9 @@ sign_in_error:
   TOKEN_REQUEST_FAILED: Không thể yêu cầu mã truy cập. Vui lòng thử lại sau.
   TOKEN_REFRESH_FAILED: Không làm mới được mã truy cập. Vui lòng thử lại sau.
   MALFORMED_RESPONSE: Máy chủ phản hồi với dữ liệu không đúng định dạng. Vui lòng thử lại sau.
+  # Errors the Git host reports when it sends the user back from its authorization page. {$reason} is the untranslated reason it gave, e.g. “The requested scope is invalid, unknown, or malformed.” or an error code like invalid_scope
+  AUTH_REQUEST_DENIED: 'Việc đăng nhập đã bị hủy hoặc máy chủ Git đã từ chối: {$reason}'
+  AUTH_REQUEST_FAILED: 'Máy chủ Git không thể ủy quyền cho việc đăng nhập: {$reason}'
 
 # Backend and repository validation errors
 # Shown when the configured backend or repository is invalid or inaccessible
@@ -244,7 +262,7 @@ sign_in_with_mobile_instruction: Quét mã QR bên dưới bằng thiết bị d
 # Confirmation dialog shown when the CMS is opened with a sign-in link from the mobile sign-in
 # QR code. {$account} is the account name, {$service} is the Git service name, e.g. GitHub
 sign_in_with_link: Đăng nhập bằng liên kết
-sign_in_with_link_confirmation: Liên kết này sẽ đăng nhập bạn với tư cách {$account} trên {$service} và sao chép các thiết lập từ thiết bị đã tạo ra nó. Chỉ tiếp tục nếu chính bạn đã tạo liên kết này.
+sign_in_with_link_confirmation: Liên kết này sẽ đăng nhập bạn với tư cách {$account} trên {$service} và sao chép các thiết lập từ thiết bị đã tạo ra nó. Các khóa API và thiết lập đã lưu trên thiết bị này sẽ được thay bằng những giá trị trong liên kết. Chỉ tiếp tục nếu chính bạn đã tạo liên kết này.
 
 # Sign-in with Sveltia CMS Additions, which manages its own user accounts instead of the Git
 # service’s. Don’t localize “Sveltia CMS Additions”
@@ -299,11 +317,21 @@ additions:
     password: Mật khẩu
     # {$service} is the Git host, e.g. GitHub
     provider_only_no_password: Tài khoản của bạn chỉ đăng nhập bằng {$service} nên không có mật khẩu để đổi. Quản trị viên có thể cấp mật khẩu cho bạn bằng cách đặt lại mật khẩu.
+  # Shown on the sign-in page to an admin while GitLab rejects the stored token
+  repair:
+    title: Cần mã truy cập GitLab mới
+    description: GitLab không còn chấp nhận mã truy cập mà trang web này dùng để kết nối, vì vậy không thể tải nội dung. Hãy nhập mã truy cập mới để tiếp tục. Để trống các trường OAuth để giữ ứng dụng hiện tại.
+    try_again: Thử đăng nhập lại
   setup:
     use_admin_secret: Dùng mã bí mật quản trị
     title: Thiết lập Sveltia CMS Additions
     secret_description: Nhập mã bí mật quản trị đã đặt trong phần cài đặt của dịch vụ Sveltia CMS Additions. Mã này chỉ được lưu tạm trong tab này khi bạn thiết lập.
     admin_secret: Mã bí mật quản trị
+    admin_secret_weak_warning: Mã bí mật quản trị được đặt trong cài đặt của dịch vụ Sveltia CMS Additions của bạn có vẻ không ngẫu nhiên. Nó vẫn hoạt động, nhưng hãy thay nó bằng kết quả của `openssl rand -base64 32`, mở khóa các cài đặt đã lưu tại đây bằng mã bí mật trước đó, rồi đổi khóa dữ liệu.
+    generate_secret: Tạo mã bí mật
+    generated_secret: Mã bí mật đã tạo
+    copy_secret: Sao chép mã bí mật
+    generate_secret_description: Hãy sao chép mã, đặt nó làm `ADMIN_SECRET` trên dịch vụ Sveltia CMS Additions của bạn, chẳng hạn dưới dạng secret trong bảng điều khiển Cloudflare, triển khai lại nếu nền tảng của bạn yêu cầu, rồi nhập mã vào đây. Mã không được lưu ở bất kỳ đâu, vì vậy hãy giữ một bản trong trình quản lý mật khẩu.
     continue: Tiếp tục
     back: Quay lại đăng nhập
     admin_title: Tài khoản quản trị
@@ -373,7 +401,13 @@ additions:
     previous_secret: Mã bí mật quản trị trước đó
     unlock: Mở khóa
     rekey: Bắt đầu lại
-    rekey_confirmation: Bắt đầu lại sẽ xóa thông tin xác thực của GitHub App và các mã bí mật đã lưu khác, đồng thời đăng xuất tất cả mọi người. Mật khẩu vẫn được giữ lại. Tiếp tục?
+    rekey_confirmation: Bắt đầu lại sẽ xóa thông tin xác thực của GitHub App và các mã bí mật đã lưu khác, đăng xuất tất cả mọi người và hủy liên kết tài khoản của mọi người trên máy chủ Git. Quản trị viên phải liên kết lại từng người dùng. Việc đăng ký theo quy tắc đăng ký sẽ tạm dừng cho đến khi quản trị viên bật lại. Mật khẩu vẫn được giữ lại. Tiếp tục?
+    data_key_title: Khóa dữ liệu
+    data_key_description: Khóa dữ liệu mã hóa các mã bí mật mà dịch vụ lưu trữ. Đổi mã bí mật quản trị vẫn giữ nguyên khóa dữ liệu, vì vậy nếu mã bí mật có thể đã bị lộ, hãy đổi nó, rồi đổi khóa dữ liệu tại đây.
+    rotate_data_key: Đổi khóa dữ liệu
+    rotate_data_key_confirmation: Thao tác này mã hóa mọi mã bí mật đã lưu bằng một khóa dữ liệu mới và đăng xuất tất cả mọi người, kể cả bạn. Các kết nối, tài khoản nhà cung cấp và mật khẩu vẫn được giữ lại. Tiếp tục?
+    data_key_rotated: Đã đổi khóa dữ liệu và đăng xuất tất cả mọi người. Những gì có thể đã bị đọc vẫn ở trạng thái bị lộ, vì vậy hãy thay cả các khóa và mã truy cập đã lưu tại máy chủ Git và các dịch vụ khác.
+    try_again: Thử lại
     result:
       ok: Đã kết nối GitHub. Bây giờ bạn có thể đăng nhập.
       github_app_not_created: GitHub App chưa được tạo. Hãy dùng mã bí mật quản trị để thử lại.
@@ -544,6 +578,13 @@ additions:
       # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
       # Git host, e.g. GitLab
       rule_members_hidden: Không ai có thể đăng ký theo quy tắc này, vì Sveltia CMS Additions không thể xem ai thuộc nhóm này trên {$service}.
+      # Shown in the sign-up rules while they’re paused, e.g. after Start Over. {$service} is the
+      # Git host, e.g. GitHub
+      rules_paused_notice: Việc đăng ký theo các quy tắc này đang tạm dừng. Nếu bạn đã dùng Bắt đầu lại, thao tác đó đã hủy liên kết tài khoản {$service} của mọi người. Trước tiên, hãy liên kết lại tài khoản của những người dùng hiện có, rồi bật lại việc đăng ký. Nếu không, họ sẽ nhận tài khoản mới, ngay cả khi tài khoản cũ của họ đã bị tắt.
+      # Label of the switch that pauses or resumes sign-ups through the rules
+      rules_enabled: Cho phép mọi người đăng ký theo các quy tắc này
+      resume_rules: Bật lại việc đăng ký
+      rules_resumed: Đã bật lại việc đăng ký.
       save: Lưu cài đặt đăng nhập
       saved: Đã lưu cài đặt đăng nhập.
     domains_tab: Tên miền
@@ -592,6 +633,8 @@ additions:
       oauth_on: Đã thiết lập
       oauth_off: Chưa thiết lập
       repository_tokens: Các mã truy cập mà dịch vụ cấp chỉ giới hạn trong kho mã nguồn này.
+      # Shown for a Forgejo instance where the limit of tokens couldn’t be checked
+      repository_tokens_unverified: Sveltia CMS Additions không thể xác nhận rằng các mã truy cập mà dịch vụ cấp ra chỉ giới hạn trong kho mã nguồn này. Hãy thay kết nối bên dưới để kiểm tra lại. Nếu thông báo này vẫn xuất hiện, hãy nâng cấp lên Forgejo 15 trở lên, và trong khi chờ đợi, chỉ cấp cho các tài khoản bot quyền truy cập kho mã nguồn này.
       # {$service} is the Git host, e.g. Gitea
       all_repositories: '{$service} không thể giới hạn mã truy cập trong một kho mã nguồn, vì vậy hãy chỉ cấp cho các tài khoản bot quyền truy cập kho mã nguồn này.'
       statuses:
@@ -639,6 +682,7 @@ additions:
     wrong_admin_secret: Mã bí mật quản trị không đúng.
     admin_secret_missing: Mã bí mật quản trị chưa được đặt trong phần cài đặt của dịch vụ Sveltia CMS Additions.
     admin_secret_too_short: Mã bí mật quản trị được đặt trong phần cài đặt của dịch vụ Sveltia CMS Additions quá ngắn. Hãy dùng ít nhất 32 ký tự ngẫu nhiên.
+    admin_secret_weak: Mã bí mật quản trị được đặt trong cài đặt của dịch vụ Sveltia CMS Additions có vẻ không ngẫu nhiên. Hãy thay nó bằng kết quả của `openssl rand -base64 32`.
     wrong_previous_secret: Mã bí mật quản trị trước đó không đúng.
     not_an_admin: Người dùng này không phải là quản trị viên. Hãy chọn tên người dùng khác.
     invalid_username: Tên người dùng gồm 3 đến 30 chữ cái thường, chữ số, dấu chấm, dấu gạch ngang hoặc dấu gạch dưới.
@@ -657,6 +701,8 @@ additions:
     invalid_credentials_input: 'Không thể lưu thông tin xác thực: {$detail}'
     user_disabled: Tài khoản này đã bị tắt. Hãy liên hệ quản trị viên để được trợ giúp.
     too_many_attempts: Quá nhiều lần thử. Vui lòng thử lại sau.
+    too_many_comments: Bài viết này hoặc trang web này có quá nhiều bình luận nên không thể thêm nữa.
+    body_too_large: Yêu cầu quá lớn.
     wrong_password: Mật khẩu hiện tại không đúng.
     same_password: Hãy chọn mật khẩu mới khác với mật khẩu hiện tại.
     invalid_github_login: Đây không phải là tên người dùng GitHub hợp lệ.
@@ -684,6 +730,7 @@ additions:
     rule_group_not_connected: Sveltia CMS Additions không thể xem ai thuộc nhóm của một quy tắc đăng ký trên {$provider}.
     provider_not_set_up: Sveltia CMS Additions chưa được kết nối với {$provider}. Hãy đề nghị quản trị viên hoàn tất thiết lập.
     provider_sign_in_unavailable: Đăng nhập bằng {$provider} cần có một ứng dụng OAuth. Trước tiên, hãy thêm ứng dụng vào kết nối trong mục Máy chủ Git.
+    provider_access_required: Tài khoản {$provider} của bạn không có quyền ghi vào kho mã nguồn nên bạn không thể lên lịch xuất bản.
     invalid_url: Không có máy chủ Gitea hoặc Forgejo nào tại URL này. Hãy đảm bảo URL bắt đầu bằng `https://`.
     invalid_repository: Kho mã nguồn phải có dạng `owner/name`.
     invalid_bot_credentials: Máy chủ Git không chấp nhận tên người dùng và mật khẩu của một tài khoản bot. Tài khoản bot không thể dùng xác thực hai yếu tố.
@@ -702,6 +749,7 @@ additions:
     project_not_found: Một mã truy cập không thể xem dự án. Hãy kiểm tra đường dẫn dự án và vai trò của mã trong dự án.
     same_token: Biên tập viên và người xem mỗi bên cần một mã truy cập riêng, thuộc những người dùng khác nhau.
     data_key_locked: Không thể sử dụng Sveltia CMS Additions cho đến khi quản trị viên hoàn tất việc thay đổi mã bí mật quản trị.
+    data_key_changed: Khóa dữ liệu hoặc các mã bí mật đã lưu đã thay đổi trong khi xử lý yêu cầu này nên yêu cầu chưa được hoàn tất. Vui lòng thử lại.
     not_configured: Sveltia CMS Additions chưa được cấu hình đúng cách. Hãy liên hệ quản trị viên để được trợ giúp.
     origin_not_allowed: Trang web này không được phép sử dụng Sveltia CMS Additions. Hãy đề nghị quản trị viên thêm trang web vào danh sách tên miền được phép.
     provider_mismatch: Sveltia CMS Additions được kết nối với một máy chủ Git khác với máy chủ mà trang web này đang dùng. Hãy đề nghị quản trị viên kiểm tra cấu hình.
@@ -724,6 +772,8 @@ additions:
     invalid_email_provider: Nhà cung cấp email này không được hỗ trợ.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: Mật khẩu của bạn đã được đặt lại. Hãy đăng nhập bằng tên người dùng và mật khẩu tạm thời mà quản trị viên đã cung cấp, sau đó chọn mật khẩu mới.
+    # Shown to whoever can’t sign in as the Git host rejects the site’s stored token
+    git_token_rejected: GitLab không còn chấp nhận mã truy cập mà trang web này dùng để kết nối. Hãy đề nghị quản trị viên đăng nhập và nhập mã truy cập mới.
     # {$url} is the URL of the service
     incompatible: Phiên bản Sveltia CMS này không hoạt động với dịch vụ Sveltia CMS Additions tại {$url}.
     unreachable: Không thể kết nối với Sveltia CMS Additions. Vui lòng thử lại sau.
@@ -826,10 +876,18 @@ install_as_app: Cài đặt dưới dạng ứng dụng
 contents: Nội dung
 assets: Thư viện
 editorial_workflow: Quy trình biên tập
+# Label and tooltip of the Editorial Workflow button in the page switcher when it has a badge with
+# the number of items in review. {$count} is that number
+editorial_workflow_in_review_count: Quy trình biên tập ({$count :integer} đang duyệt)
+# Same, but used when the workflow has no In Review stage, so the items in the Ready stage are
+# counted instead. {$count} is that number
+editorial_workflow_ready_count: Quy trình biên tập ({$count :integer} sẵn sàng)
 # Name of the Editorial Workflow page when all the content uses Preview Workflow, which has no
 # review stages, so the page only lists the drafts
 drafts: Bản nháp
 cms_config: Cấu hình CMS
+# Administration section listing the singletons with the `admin` option
+site_settings: Cài đặt trang web
 # Mobile menu page title (shown only on small screens)
 menu: Trình đơn
 # Mobile menu page section heading listing the custom pages registered by the site
@@ -897,7 +955,11 @@ publishing_changes_failed: Không thể xuất bản các thay đổi. Vui lòng
 
 # Notifications: button aria-labels and section headings
 show_notifications: Hiển thị thông báo
+# Same, but used when there are some. {$count} is the number of notifications
+show_notifications_count: Hiển thị thông báo ({$count :integer})
 notifications: Thông báo
+# Shown in the notifications menu when it’s empty
+no_notifications: Bạn không có thông báo nào.
 
 # Account menu: button aria-labels and section headings
 show_account_menu: Hiển thị trình đơn tài khoản
@@ -908,10 +970,26 @@ account: Tài khoản
 live_site: Trang web
 git_repository: Kho mã nguồn Git
 settings: Cài đặt
+settings_load_failed: Không thể tải cài đặt. Vui lòng thử lại sau.
 
 # Page for the people who look after the CMS, apart from the personal settings: user management
 # and the CMS configuration
 administration: Quản trị
+
+# Branch menu: button label and tooltip, and the states of its list
+switch_branch: Chuyển nhánh
+# Branch menu: current branch fallback label and menu name
+branch_menu: Nhánh
+loading_branches: Đang tải các nhánh…
+no_branches: Không tìm thấy nhánh nào.
+# Toast notification shown when the branch requested with the `branch` URL parameter isn’t available
+# {$branch} is the branch name
+branch_not_available: Nhánh “{$branch}” không khả dụng nên nhánh mặc định được dùng thay thế.
+# Button on the sign-in error page that opens the CMS on the default branch when the branch requested with the `branch` URL parameter can’t be loaded
+back_to_default_branch: Quay lại nhánh mặc định
+# Infobar shown on a small screen while the CMS works on a branch other than the configured one
+# {$branch} is the branch name
+other_branch_notice: Bạn đang làm việc trên nhánh “{$branch}”.
 
 # Help menu: button aria-labels and section headings
 show_help_menu: Hiển thị trình đơn trợ giúp
@@ -981,6 +1059,7 @@ asset_location:
   repository: Kho lưu trữ nội bộ
   external: Nguồn bên ngoài
   stock_photos: Ảnh stock
+  stock_videos: Video stock
   # Ways to create an image, such as a QR code
   new_image: Ảnh mới
 
@@ -1042,6 +1121,44 @@ file_not_found: Không tìm thấy tệp.
 # {$selected} is the selected item count and {$total} is the total item count
 x_of_x_selected: Đã chọn {$selected} trên {$total} mục
 
+# Pagination of the entry list, shown below it
+# Accessible name of the pagination controls
+pagination: Phân trang
+previous_page: Trang trước
+next_page: Trang sau
+# Accessible name of the menu to pick a page
+page: Trang
+# {$page} is a page number, as listed in the menu
+page_x: Trang {$page :integer}
+# Accessible name of the menu to pick the number of items on a page
+items_per_page: Số mục mỗi trang
+# {$count} is the number of items on a page, as listed in the menu
+x_per_page: '{$count :integer} mục mỗi trang'
+# Position of the items on the current page, e.g. “26–50 of 340”. {$first} and {$last} are the
+# positions of the first and last items, and {$total} is the total number of items
+page_range: '{$first :integer}–{$last :integer} trên {$total :integer}'
+# Announced to screen readers when the page changes. {$page} is the page number and {$count} is the
+# number of pages
+page_x_of_y: Trang {$page :integer} trên {$count :integer}
+# Banner shown above the entry list when every entry on the current page is selected, like Gmail’s.
+# {$count} is the number of entries on the page
+all_x_entries_on_page_selected: |
+  .input {$count :integer}
+  .match $count
+    * {{ Đã chọn toàn bộ {$count} bài viết trên trang này. }}
+# Button in the banner that selects the entries on the other pages too. {$count} is the total number
+# of entries
+select_all_x_entries: |
+  .input {$count :integer}
+  .match $count
+    * {{ Chọn toàn bộ {$count} bài viết }}
+# Banner shown once every entry on every page is selected. {$count} is the total number of entries
+all_x_entries_selected: |
+  .input {$count :integer}
+  .match $count
+    * {{ Đã chọn toàn bộ {$count} bài viết. }}
+clear_selection: Bỏ chọn
+
 # View switcher: toggle between list and grid views
 switch_view: Chuyển đổi chế độ xem
 table_view: Chế độ xem bảng
@@ -1099,6 +1216,18 @@ descending_number: '{$label}, từ lớn đến nhỏ'
 # Filter menu: button labels and options
 filter: Lọc
 filtering_options: Tùy chọn lọc
+# Value filter in the Filter menu: its label followed by the number of picked values, e.g.
+# “Category (2)”. {$label} is the filter label and {$count} is the number of picked values
+filter_label_with_count: '{$label} ({$count :integer})'
+# Filter menu item opening a dialog to pick from a long list of values: the filter label, followed
+# by the number of picked values if any. {$label} is the filter label and {$count} is the number of
+# picked values
+filter_label_dialog: '{$label}…'
+filter_label_with_count_dialog: '{$label} ({$count :integer})…'
+# Accessible name of the search box in the dialog listing the values of a filter
+search_values: Tìm giá trị
+# Filter menu item that turns every filter off
+clear_filters: Xóa bộ lọc
 
 # Group menu: button labels and options
 group: Nhóm
@@ -1195,6 +1324,20 @@ back_to_parent_folder: Quay lại thư mục cha
 
 # Search page: headings and aria-labels
 search_results: Kết quả tìm kiếm
+# Accessible name of the dropdown that limits a search to a collection or an asset folder
+search_in: Tìm trong
+# Dropdown option to search every collection
+all_contents: Toàn bộ nội dung
+# Heading of the search results outside the collection the search has started from
+other_collections: Chuyên mục khác
+# Heading of the search results outside the asset folder the search has started from
+other_folders: Thư mục khác
+# Buttons shown when nothing matches in the collection or folder being searched
+search_all_contents: Tìm trong toàn bộ nội dung
+search_all_assets: Tìm trong tất cả các tệp
+# Added to the screen reader announcement when a search is limited
+# {$target} is the name of a collection or an asset folder
+searching_in_x: Đang tìm trong {$target}.
 # {$terms} is the current search query text
 search_results_for_x: Kết quả tìm kiếm cho “{$terms}”
 
@@ -1379,6 +1522,15 @@ copy_options: Tùy chọn sao chép
 edit_asset: Chỉnh sửa tệp
 # {$name} is the selected asset name
 edit_x: Chỉnh sửa {$name}
+# {$name} is the description of a stock video, which can be played in the Select Video dialog
+play_x: Phát {$name}
+stop_x: Dừng {$name}
+
+# Shown when the Asset Library’s dialogs, e.g. to select or upload assets, can’t be loaded
+asset_tools_load_failed: Không thể tải công cụ tệp. Vui lòng thử lại.
+
+# Shown when the image editor or a panel to create an image can’t be loaded
+image_tools_load_failed: Không thể tải công cụ ảnh. Vui lòng thử lại.
 
 # Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
 # the Select Image dialog. The dialog title is the “edit_x” string above
@@ -1491,8 +1643,10 @@ replace_x: Thay thế {$name}
 # File/Image field: labels of the Replace and Remove buttons
 replace_file: Thay thế tệp
 replace_image: Thay thế ảnh
+replace_video: Thay video
 remove_file: Gỡ bỏ tệp
 remove_image: Gỡ bỏ ảnh
+remove_video: Gỡ bỏ video
 
 # File selection prompts: drop zones and file pickers
 # Browse prompt shown when drag-and-drop is unavailable on desktop and pointer devices
@@ -1814,6 +1968,47 @@ no_entries_created: Chưa có bài viết nào trong chuyên mục này.
 create_new_entry: Tạo bài viết mới
 # “Entry” option label in the create button menu
 entry: Bài viết
+# Option in the create button menu to start an entry without a template
+blank_entry: Bài viết trống
+
+# Entry templates: menu item in the editor’s overflow menu to save the open entry as a template
+save_as_template: Lưu làm mẫu…
+# Title of the dialog saving an entry as a template
+save_entry_as_template: Lưu làm mẫu
+# Accessible name of the text field for the name of a template
+template_name: Tên mẫu
+# Description above the text field for the name of a template
+enter_template_name: Nhập tên cho mẫu.
+# Note shown when a template with the entered name exists
+template_replace_note: Đã có một mẫu trùng tên. Mẫu đó sẽ bị thay thế.
+# Note shown when some files or related entries of the entry can’t be part of the template
+template_assets_note: Các tệp chưa được lưu hoặc chỉ thuộc về bài viết này, cùng với các tham chiếu đến bài viết chưa được lưu, sẽ không được đưa vào.
+# Toast shown after an entry has been saved as a template
+template_saved: Đã lưu mẫu.
+# Error shown when a template couldn’t be saved
+saving_template_failed: Không thể lưu mẫu. Vui lòng thử lại.
+# Option in the create button menu to rename or delete templates
+manage_templates: Quản lý mẫu…
+# Title of the dialog listing templates, and the accessible name of the list
+manage_templates_title: Quản lý mẫu
+# Text shown in the dialog listing templates when there are none
+no_templates: Không có mẫu nào.
+# Validation errors for the name of a template
+template_name_error:
+  empty: Nhập tên.
+  duplicate: Đã có một mẫu khác dùng tên này.
+# Error shown when a template couldn’t be renamed
+renaming_template_failed: Không thể đổi tên mẫu. Vui lòng thử lại.
+# Title of the dialog confirming the deletion of a template
+delete_template: Xóa mẫu
+# Accessible name of the button deleting a template; {$name} is the template name
+delete_template_x: Xóa {$name}
+# {$name} is the template name
+confirm_deleting_template: Bạn có chắc chắn muốn xóa mẫu “{$name}” không?
+# Added to `confirm_deleting_template` for the collection’s default template
+confirm_deleting_default_template: Đây là mẫu mặc định nên bài viết mới sẽ bắt đầu ở trạng thái trống.
+# Error shown when a template couldn’t be deleted
+deleting_template_failed: Không thể xóa mẫu. Vui lòng thử lại.
 
 # Special entry types
 # Fallback label for collection index files when no custom label is configured
@@ -1871,6 +2066,45 @@ assets_saved_and_published: |
   .match $count
     1   {{ Đã lưu và xuất bản tệp. }}
     *   {{ Đã lưu và xuất bản {$count} tệp. }}
+assets_submitted_for_review: |
+  .input {$count :integer}
+  .match $count
+    * {{ Đã gửi {$count} tệp đi duyệt. }}
+assets_replacement_needs_direct_changes: Việc thay thế này cũng thay đổi các bài viết, mà hiện chưa thể duyệt từ Thư viện tệp. Hãy đặt `direct_asset_changes` để thay thế tệp.
+assets_replacement_spans_reviews: Không thể thay thế các tệp cùng lúc vì chúng đang chờ duyệt trong các pull request khác nhau. Trước tiên, hãy xuất bản hoặc hủy chúng.
+asset_awaiting_review: Đang chờ duyệt
+asset_awaiting_review_note: Tệp này được lưu để chờ duyệt và chưa có trên trang web cho đến khi được xuất bản.
+assets_publish_failed: Không thể xuất bản tệp. Vui lòng thử lại.
+assets_discard_failed: Không thể hủy tệp. Vui lòng thử lại.
+assets_publish_refused_changed: Các tệp đã bị thay đổi kể từ khi bạn mở chúng. Hãy tải lại trang để xem phiên bản mới nhất trước khi xuất bản.
+assets_publish_refused_other: Không thể xuất bản các tệp này tại đây vì chúng đi kèm các thay đổi khác mà CMS không thể hiển thị cho bạn. Hãy đề nghị nhà phát triển xem xét.
+asset_request_title: |
+  .input {$count :integer}
+  .match $count
+    * {{ {$count} tệp đã thay đổi }}
+asset_discard_confirm_title: Hủy thay đổi
+asset_discard_confirm_uploads: Các tệp đã tải lên sẽ bị xóa. Thao tác này không thể hoàn tác.
+asset_discard_confirm_other: Các thay đổi đang chờ sẽ bị loại bỏ. Các tệp vẫn được giữ nguyên.
+asset_publish_confirm_title: Xuất bản các thay đổi
+asset_publish_confirm_upload: Các tệp đã tải lên sẽ được xuất bản lên trang web của bạn.
+asset_publish_confirm_delete: Các tệp đã xóa sẽ bị gỡ khỏi trang web của bạn.
+asset_publish_confirm_metadata: Các thay đổi đối với siêu dữ liệu sẽ được xuất bản.
+assets_pending_change: Tệp này có thay đổi đang chờ duyệt. Trước tiên, hãy xuất bản hoặc hủy chúng.
+asset_request_not_allowed: Hiện không thể thực hiện thao tác này với pull request. Giai đoạn của nó hoặc quyền của bạn có thể đã thay đổi.
+asset_request_move_next: Chuyển sang {$stage}
+asset_request_working: Đang cập nhật các tệp…
+asset_request_published: Đã xuất bản các tệp.
+asset_request_discarded: Đã hủy các tệp.
+asset_awaiting_stage_note: Hãy chuyển nó sang {$stage} trên trang Quy trình biên tập trước khi xuất bản.
+asset_awaiting_review_delete_note: Việc xóa tệp này được lưu để chờ duyệt. Tệp vẫn ở trên trang web cho đến khi việc xóa được xuất bản.
+asset_awaiting_review_metadata_note: Các thay đổi đối với siêu dữ liệu của tệp này được lưu để chờ duyệt và chưa có trên trang web cho đến khi được xuất bản.
+asset_request_file_deleted: '{$path} (đã xóa)'
+asset_request_file_metadata: Siêu dữ liệu của {$path}
+asset_request_metadata_unavailable: Không có sẵn nội dung. Hãy xem xét pull request trên dịch vụ Git.
+# Warning in the dialog confirming that files are published, listing the ones that may be unsafe
+publish_active_files: 'Các tệp này không phải là phương tiện hay tài liệu thông thường, và có thể chạy tập lệnh trên trang web của bạn hoặc thay đổi cách trang web được dựng. Chỉ xuất bản nếu bạn tin cậy chúng:'
+assets_deletion_needs_direct_changes: Việc xóa tệp này cũng thay đổi các bài viết, mà hiện chưa thể duyệt từ Thư viện tệp. Hãy đặt `direct_asset_changes` để xóa tệp.
+assets_deletion_now_used: Hiện các bài viết đang dùng những tệp sắp bị xóa nên không thể xuất bản việc xóa. Hãy cập nhật các bài viết hoặc hủy việc xóa.
 asset_urls_copied: |
   .input {$count :integer}
   .match $count
@@ -1994,6 +2228,34 @@ editor_options: Tùy chọn trình chỉnh sửa
 # Preview controls
 show_second_pane: Hiển thị ngăn thứ hai
 show_preview: Hiển thị bản xem trước
+preview_file: Xem trước {$name}
+# Responsive design mode of the preview pane, which shows the preview at the size of a device.
+# Label of the button that turns the mode on and off
+responsive_design_mode: Chế độ thiết kế đáp ứng
+# Accessible label of the bar of controls above the preview
+preview_size_controls: Điều khiển kích thước xem trước
+# Accessible label of the menu of viewport sizes
+preview_size: Kích thước xem trước
+# Names of the built-in viewport sizes
+preview_size_mobile: Di động
+preview_size_tablet: Máy tính bảng
+preview_size_desktop: Máy tính để bàn
+# Choice shown in the size menu when the size isn’t one of those listed
+preview_size_custom: Tùy chỉnh
+# Accessible labels of the number inputs for the viewport size in pixels
+preview_width: Chiều rộng khung nhìn
+preview_height: Chiều cao khung nhìn
+# Placeholder of the height input when the preview fills the pane’s height
+preview_height_auto: Tự động
+# Button that swaps the width and height of the viewport
+rotate_preview: Xoay
+# Accessible label of the zoom menu
+preview_zoom: Thu phóng
+# Zoom option that scales the preview down to fit the pane
+preview_zoom_fit: Vừa khung
+# Accessible labels of the handles dragged to resize the preview
+resize_preview_width: Thay đổi chiều rộng bản xem trước
+resize_preview_height: Thay đổi chiều cao bản xem trước
 
 # Editor settings
 sync_scrolling: Cuộn cùng bản xem trước
@@ -2008,6 +2270,9 @@ locale_content_error_short: (lỗi)
 field_groups: Nhóm trường
 # Short status indicator appended to field group names
 field_group_error_short: (lỗi)
+
+# Accessible name of the tabs for the files an entry is made of, shown in the editor
+entry_files: Các tệp của bài viết
 
 # Pane labels
 edit: Chỉnh sửa
@@ -2026,6 +2291,18 @@ preview_content: Xem trước nội dung
 
 # Preview iframe labels
 content_preview: Xem trước nội dung
+
+# Live preview in the preview pane
+live_preview:
+  connecting: Đang kết nối với bản xem trước trực tiếp…
+  unavailable: Bản xem trước trực tiếp không khả dụng nên bản xem trước tích hợp được hiển thị.
+  unavailable_same_origin: Bản xem trước trực tiếp không khả dụng nên bản xem trước tích hợp được hiển thị. Trang cùng nguồn gốc với CMS không có bộ nhớ lưu trữ, và các tập lệnh cùng phông chữ của nó phải được phục vụ kèm tiêu đề CORS. Hãy xem bảng điều khiển của trình duyệt.
+  unavailable_redirected: Trang xem trước đã bị chuyển hướng đến nguồn gốc của CMS nên bản xem trước tích hợp được hiển thị. Hãy kiểm tra tùy chọn `site_url`.
+  out_of_date: Bản xem trước đã lỗi thời.
+  invalid_entry: Bài viết có giá trị không hợp lệ nên không thể kết xuất trang.
+  not_found: Trang web không có trang nào cho bài viết này.
+  render_failed: Không thể kết xuất trang.
+  no_url: Chưa thể xác định địa chỉ trang. Hãy điền các trường mà địa chỉ sử dụng.
 
 # Locale content options
 # {$locale} is the localized language name for the content options menu, e.g., English
@@ -2090,12 +2367,43 @@ deploy_preview:
   # control is disabled meanwhile, because the live site holds the published version, or nothing at
   # all when the entry is new
   awaiting: Đang kiểm tra bản xem trước
+  # Button label while the provider is building a preview of the changes in a change set. The
+  # button is disabled meanwhile
+  building_label: Đang dựng bản xem trước…
+  # Shown below the button to check again, when the provider reports no preview of the changes in a
+  # change set
+  not_found: Chưa tìm thấy bản xem trước nào cho các thay đổi này.
   # Short forms of the states above, used on the compact badge shown on an Editorial Workflow card,
   # where the full sentences don’t fit. A lookup in flight gets no badge, because it’s over in
   # moments
   short:
     building: Đang dựng…
     failed: Dựng thất bại
+
+# Indicator in the global toolbar that tells editors whether the change they saved is live on the
+# site. The state comes from the CI/CD provider connected to the Git backend. Keep the wording free
+# of CI jargon, as editors are often non-technical.
+site_status:
+  # Name of the popup opened from the indicator, read by screen readers
+  label: Trạng thái trang web
+  # Button label in the toolbar while the site is being updated with the saved change
+  building: Đang dựng…
+  # Button label once the saved change is live, shown for a few seconds
+  updated: Trang web đã cập nhật
+  # Button label when the site couldn’t be updated with the saved change
+  failed: Dựng không thành công
+  # Explanation in the popup while the site is being updated. The changes may be someone else’s, as
+  # the indicator also appears when a build is already running at sign-in
+  building_description: Trang web đang được cập nhật với các thay đổi mới nhất. Quá trình này có thể mất vài phút.
+  # Explanation in the popup once the change is live
+  updated_description: Các thay đổi mới nhất hiện đã có trên trang web.
+  # Explanation in the popup when the site couldn’t be updated. The failure may lie in the site’s own
+  # code rather than the change, so the editor is told not to assume it’s theirs, and who to ask
+  failed_description: Các thay đổi mới nhất đã được lưu, nhưng chưa hiển thị trên trang web vì không thể cập nhật trang web. Nguyên nhân không nhất thiết là do thay đổi của bạn. Nếu sự cố vẫn tiếp diễn, hãy liên hệ quản trị viên trang web.
+  # Button in the popup to ask the CI/CD provider again after a failure
+  check_again: Kiểm tra lại
+  # Button in the popup to hide the indicator after a failure
+  dismiss: Bỏ qua
 
 # Content copying from other locales
 copy_from: Sao chép từ…
@@ -2121,6 +2429,11 @@ revert_changes: Hoàn tác thay đổi
 revert_all_changes: Hoàn tác tất cả thay đổi
 restore_default: Khôi phục mặc định
 clear_all: Xóa tất cả
+unset: Bỏ giá trị
+set_value: Đặt giá trị
+not_set: Chưa đặt
+# Button showing a menu of the optional fields that can be added to an entry, object or list item
+add_field: Thêm trường
 confirm_reverting_changes: Bạn có chắc chắn muốn hoàn tác tất cả thay đổi đã thực hiện với bài viết này không?
 # {$locale} is a locale name, e.g. French
 confirm_reverting_changes_x_locale: Bạn có chắc chắn muốn hoàn tác tất cả thay đổi đã thực hiện với nội dung {$locale} không?
@@ -2276,6 +2589,10 @@ entry_sidebar:
     generated_on_save: Đường dẫn tĩnh được tạo từ nội dung bài viết khi lưu. Ngày và giờ trong đó (nếu có) sẽ là thời điểm lưu.
     unavailable: Bài viết này không có đường dẫn tĩnh.
 
+  # Review panel: shows the reviews and comments on an unpublished entry
+  review:
+    title: Duyệt
+
   # History panel: shows entry commit history
   history:
     title: Lịch sử
@@ -2297,6 +2614,10 @@ entry_sidebar:
     # Summary of the unsaved changes, shown as the newest revision
     unsaved: Thay đổi chưa lưu
     unsaved_description: Các chỉnh sửa của bạn chưa được lưu
+    # Summary of the saved draft of an entry that hasn’t been published, shown as the newest revision
+    unpublished_changes: Thay đổi chưa xuất bản
+    # Label of a revision saved to a draft that hasn’t been published yet
+    unpublished: Chưa xuất bản
     restore: Khôi phục bản sửa đổi này
     restore_from: Khôi phục bản sửa đổi ở mục “Từ”
     show_unchanged: Hiển thị các trường không thay đổi
@@ -2503,6 +2824,9 @@ dimensions: Kích thước
 duration: Thời lượng
 # Short heading for a list of entries using the selected asset
 used_in: Nơi sử dụng
+# An entry template using the selected asset, shown in the “Used in” list. {$collection} is the
+# collection name and {$template} is the template name
+used_in_entry_template: '{$collection} › {$template} (mẫu)'
 created_date: Ngày tạo
 location: Vị trí
 
@@ -2685,11 +3009,13 @@ assets_dialog:
   title:
     file: Chọn tệp
     image: Chọn ảnh
+    video: Chọn video
     folder: Chọn thư mục
 
   # Search input labels
   search_for_file: Tìm kiếm tệp
   search_for_image: Tìm kiếm ảnh
+  search_for_video: Tìm kiếm video
 
   # Locations panel aria-label
   locations: Vị trí
@@ -2721,15 +3047,52 @@ assets_dialog:
     invalid_key: Khóa API của bạn không hợp lệ hoặc đã hết hạn. Vui lòng kiểm tra lại và thử lại.
     search_fetch_failed: Đã xảy ra lỗi khi tìm kiếm tệp. Vui lòng thử lại sau.
     image_fetch_failed: Đã xảy ra lỗi khi tải xuống tệp đã chọn. Vui lòng thử lại sau.
+    video_fetch_failed: Đã xảy ra lỗi khi tải xuống video đã chọn. Vui lòng thử lại sau.
+    video_too_large: Không phiên bản nào của video này nằm trong giới hạn kích thước tệp {$size}.
+    video_play_failed: Không thể phát video. Bạn vẫn có thể chọn nó.
+
+  # YouTube panel of a Video field. Don’t localize “YouTube”
+  youtube:
+    enter_link: 'Dán liên kết YouTube hoặc ID video:'
+    # Status of the pasted value
+    checking: Đang kiểm tra video…
+    invalid: Đây không phải là liên kết hoặc ID video YouTube.
+    ready: Đã chọn video.
+    unverified: Không thể kiểm tra video, có lẽ do sự cố mạng. Bạn vẫn có thể chèn nó.
+    unavailable: Video này không tồn tại, ở chế độ riêng tư hoặc không thể nhúng.
+    # YouTube search, with the user’s own YouTube Data API key
+    search_heading: Tìm trên YouTube
+    search_query: Từ khóa tìm kiếm
+    search: Tìm kiếm
+    no_api_key: Nhập khóa YouTube Data API của bạn để tìm video.
+    get_api_key: Lấy khóa API
+    results: Kết quả từ YouTube
+    no_results: Không tìm thấy video nào.
+    load_more: Tải thêm
+    terms: Điều khoản dịch vụ của YouTube
+    privacy: Chính sách quyền riêng tư của Google
+    error_invalid_key: YouTube đã từ chối khóa API. Hãy kiểm tra xem khóa có đúng không và các hạn chế của khóa có cho phép trang web này không.
+    error_quota: Khóa API đã dùng hết hạn mức tìm kiếm trong ngày. Hãy thử lại vào ngày mai hoặc dán liên kết thay thế.
+    error_not_enabled: YouTube Data API chưa được bật cho dự án của khóa API.
+    error_network: Không thể kết nối với YouTube. Hãy kiểm tra kết nối và thử lại.
+    error_failed: Tìm kiếm không thành công. Vui lòng thử lại sau.
 
   # Stock photo panels
   available_images: Ảnh có sẵn
+  available_videos: Video có sẵn
   available_files: Tệp có sẵn
+
+  # Stock videos
+  downloading_video: Đang tải video xuống…
+  video: Video
+  # {$duration} is the length of a video, like 0:24
+  video_duration: Video, {$duration}
 
   # URL entry option
   enter_url: Nhập URL
   enter_file_url: 'Nhập URL của tệp:'
   enter_image_url: 'Nhập URL của ảnh:'
+  enter_video_url: 'Nhập URL của video:'
   # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
   retrieve_url: Lấy tệp nếu được
   retrieving_url: Đang lấy tệp…
@@ -2737,6 +3100,7 @@ assets_dialog:
     network: Không thể lấy tệp, có lẽ vì máy chủ chứa tệp không cho phép. Bạn vẫn có thể chèn nguyên URL, hoặc tải tệp xuống rồi tải lên.
     http: Máy chủ trả về lỗi. Hãy kiểm tra URL và thử lại, hoặc chèn nguyên URL.
     image_type: URL không trỏ đến một ảnh.
+    video_type: URL không trỏ đến video.
     file_type: URL trỏ đến một trang web, không phải tệp.
     size: Tệp vượt quá dung lượng cho phép.
     timeout: Máy chủ phản hồi quá lâu. Vui lòng thử lại sau hoặc chèn nguyên URL.
@@ -2756,6 +3120,7 @@ assets_dialog:
   # Photo credit dialog (stock photos)
   photo_credit:
     title: Ghi nguồn ảnh
+    video_title: Ghi nguồn video
     description: 'Hãy ghi nguồn như sau nếu có thể:'
     # {$field} is the label of the Markdown field the credit is added to
     insert_to_field: Chèn vào {$field}
@@ -2800,6 +3165,13 @@ editor_components:
   title: Tiêu đề
   link: Liên kết
   caption: Chú thích
+  # Divider marking where the excerpt of an entry ends, written as `<!--more-->`
+  more: Thẻ More
+
+# DateTime field: labels of the properties saved with the `fields` option
+date_time_properties:
+  datetime: Ngày và giờ
+  timezone: Múi giờ
 
 # Image field: labels of the properties saved along with the image
 image_properties:
@@ -2811,6 +3183,8 @@ image_properties:
   credit: Ghi nguồn
   width: Chiều rộng
   height: Chiều cao
+  # Length of a video in whole seconds
+  duration: Thời lượng (giây)
   # Focal point of an image: the part kept in view when the image is cropped
   focus: Tiêu điểm
   # When the photo was taken
@@ -2944,9 +3318,10 @@ config:
 
   # Error location prefixes
   error_locator:
-    # {$collection}, {$file}, {$component}, and {$field} are the offending config item names
+    # {$collection}, {$file}, {$folder}, {$component}, and {$field} are the offending config item names
     collection: Chuyên mục {$collection}
     file: Tệp {$file}
+    folder: Thư mục {$folder}
     component: Thành phần {$component}
     # Don’t localize `{$field}`
     field: Trường `{$field}`
@@ -3013,6 +3388,8 @@ config:
     invalid_sanitize_replacement: Tùy chọn `sanitize_replacement` được đặt thành `{$replacement}`, nhưng giá trị này chứa ký tự không thể dùng trong slug nên không thể dùng để thay thế ký tự.
     # {$option} is the option name (`site_url` or `display_url`) and {$url} is the configured value
     invalid_url_option: Tùy chọn `{$option}` được đặt thành `{$url}`, nhưng giá trị phải là URL tuyệt đối bắt đầu bằng `https://` hoặc `http://`.
+    # Don’t localize `per_page` and `pagination`
+    invalid_pagination_per_page: Tùy chọn `per_page` của `pagination` phải là số nguyên dương, chẳng hạn `50`.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: Tùy chọn `stages` của `publish_mode` phải bắt đầu bằng `draft` và liệt kê các giai đoạn theo thứ tự `draft`, `pending_review`, `pending_publish`, không lặp lại giai đoạn nào.
     # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
@@ -3073,8 +3450,14 @@ config:
     option_field_not_found: Tùy chọn `{$option}` tham chiếu đến `{$name}`, nhưng không có trường nào như vậy được xác định.
     # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
     fieldset_not_found: Bộ trường “{$name}” được đưa vào nhưng không được xác định trong tùy chọn `fieldsets`.
-    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
-    circular_fieldset: 'Bộ trường không thể chứa chính nó, dù trực tiếp hay thông qua bộ trường khác: {$path}.'
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`; Don’t localize `max_depth`
+    circular_fieldset: 'Một bộ trường chứa chính nó: {$path}. Để lặp lại đến một độ sâu nhất định, hãy thêm tùy chọn `max_depth` vào mục đưa vào làm khép vòng lặp.'
+    # {$name} is the fieldset name and {$path} is the names of the fieldsets including each other, e.g. `card → card`
+    fieldset_in_own_list: 'Bộ trường “{$name}” chứa chính nó trong cùng một danh sách trường: {$path}. Bộ trường chỉ có thể được lặp lại bên trong trường Danh sách hoặc Đối tượng.'
+    # {$name} is the fieldset name, and {$min} and {$max} are numbers; Don’t localize `max_depth`
+    invalid_fieldset_max_depth: Tùy chọn `max_depth` của mục đưa vào “{$name}” phải là số nguyên từ {$min} đến {$max}.
+    # {$name} is the fieldset name and {$max} is a formatted number; Don’t localize `max_depth`
+    fieldset_too_large: Cấu hình có hơn {$max} trường sau khi bộ trường “{$name}” được lặp lại. Hãy giảm tùy chọn `max_depth` hoặc đưa bộ trường vào ít chỗ hơn.
     # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
     fieldset_invalid_type: Không thể đưa bộ trường “{$fieldset}” vào tùy chọn `types`, vì trường `{$name}` của nó không phải là trường Object có tùy chọn `fields`.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
@@ -3085,6 +3468,8 @@ config:
     invalid_regex: Tùy chọn `{$option}` chứa biểu thức chính quy không hợp lệ `{$pattern}`, biểu thức này sẽ bị bỏ qua.
     # {$name} is the group name from the configuration; Don’t localize `reorder`, `group` and `view_groups`
     invalid_reorder_group: Tùy chọn `reorder` đề cập đến nhóm chế độ xem có tên `{$name}`, nhưng không có nhóm nào như vậy được xác định trong tùy chọn `view_groups`.
+    # {$path} is the folder path from the configuration; Don’t localize `nested.folders`
+    duplicate_nested_folder_path: Tùy chọn `nested.folders` liệt kê thư mục `{$path}` nhiều hơn một lần.
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit` and `fields`
     invalid_bulk_edit_field: Danh sách `fields` của tùy chọn `bulk_edit` tham chiếu đến trường có tên `{$name}`, nhưng không có trường cấp cao nhất nào như vậy được xác định trong chuyên mục.
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit`, `fields` and `multiple`
@@ -3099,6 +3484,8 @@ config:
     invalid_view_group_field: Tùy chọn `view_groups` đề cập đến trường có tên `{$name}`, nhưng không có trường nào như vậy trong chuyên mục.
     # {$name} is the field name from the configuration; Don’t localize `view_filters`
     invalid_view_filter_field: Tùy chọn `view_filters` đề cập đến trường có tên `{$name}`, nhưng không có trường nào như vậy trong chuyên mục.
+    # {$name} is the field name from the configuration; Don’t localize `view_filters`, `pattern`, `Boolean`, `Relation`, `Select`, `String` and `List`
+    unsupported_view_filter_field: Tùy chọn `view_filters` không thể đưa ra các giá trị của `{$name}` để lọc. Nếu không có `pattern` hoặc tùy chọn so sánh, chỉ hỗ trợ trường Boolean, Relation, Select, String hoặc List không có trường con.
     # {$count} is the 1-based view group index in the configuration array; Don’t localize `name`
     missing_view_group_name: Nhóm chế độ xem {$count} phải có tùy chọn `name` được xác định là một chuỗi không trống.
     # {$name} is the invalid or duplicate view group name
@@ -3106,6 +3493,8 @@ config:
     duplicate_view_group_name: Tên nhóm chế độ xem `{$name}` đã tồn tại. Hãy chọn tên khác.
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: Bộ lọc chế độ xem {$count} phải có tùy chọn `name` được xác định là một chuỗi không trống.
+    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `label` and `pattern`
+    missing_view_filter_label: Bộ lọc chế độ xem {$count} phải có tùy chọn `label` khi có tùy chọn `pattern` hoặc tùy chọn so sánh.
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: Tên bộ lọc chế độ xem `{$name}` không hợp lệ. Nó không được chứa các ký tự đặc biệt.
     duplicate_view_filter_name: Tên bộ lọc chế độ xem `{$name}` đã tồn tại. Hãy chọn tên khác.
@@ -3113,11 +3502,18 @@ config:
     invalid_view_group_default: Tùy chọn `default` của `view_groups` được đặt thành `{$name}`, nhưng không có nhóm chế độ xem nào có tên đó.
     # {$name} is the default view filter name from the configuration; Don’t localize `default` and `view_filters`
     invalid_view_filter_default: Tùy chọn `default` của `view_filters` được đặt thành `{$name}`, nhưng không có bộ lọc chế độ xem nào có tên đó.
+    # {$name} is the default view filter name from the configuration; Don’t localize `default`, `view_filters` and `pattern`
+    unsupported_view_filter_default: Tùy chọn `default` của `view_filters` được đặt thành `{$name}`, nhưng một bộ lọc chế độ xem không có `pattern` hoặc tùy chọn so sánh thì không có giá trị để áp dụng mặc định.
     # {$count} is the 1-based collection index in the configuration array; Don’t localize `name`
     missing_collection_name: Chuyên mục {$count} phải có tùy chọn `name` là một chuỗi không trống.
     # {$name} is the invalid or duplicate collection name
     invalid_collection_name: Tên chuyên mục `{$name}` không hợp lệ. Tên không được chứa ký tự đặc biệt.
     duplicate_collection_name: Tên chuyên mục `{$name}` đã tồn tại. Hãy chọn tên khác.
+    # {$count} is the 1-based collection group index; Don’t localize `name`
+    missing_collection_group_name: Nhóm chuyên mục {$count} phải có tùy chọn `name` là một chuỗi không trống.
+    # {$name} is the invalid or duplicate collection group name
+    invalid_collection_group_name: Tên nhóm chuyên mục `{$name}` không hợp lệ. Tên không được chứa ký tự đặc biệt.
+    duplicate_collection_group_name: Tên nhóm chuyên mục phải là duy nhất, nhưng `{$name}` được dùng nhiều lần.
     # {$count} is the 1-based file index inside a file collection; Don’t localize `name`
     missing_collection_file_name: Tệp {$count} trong chuyên mục phải có tùy chọn `name` là một chuỗi không trống.
     # {$name} is the invalid or duplicate collection file name
@@ -3127,6 +3523,30 @@ config:
     collection_no_fields: Chuyên mục phải có tùy chọn `fields` hoặc `field_groups` chứa ít nhất một trường.
     # Don’t localize `fields` and `field_groups`
     collection_file_no_fields: Tệp trong chuyên mục phải có tùy chọn `fields` hoặc `field_groups` chứa ít nhất một trường.
+    # {$count} is the 1-based companion file index; Don’t localize `name`
+    missing_companion_file_name: Tệp đi kèm {$count} phải có tùy chọn `name` là một chuỗi không trống.
+    # {$name} is the invalid or duplicate companion file name
+    invalid_companion_file_name: Tên tệp đi kèm `{$name}` không hợp lệ. Tên không được chứa ký tự đặc biệt.
+    duplicate_companion_file_name: Tên tệp đi kèm phải là duy nhất, nhưng `{$name}` được dùng nhiều lần.
+    # Don’t localize `fields` and `field_groups`
+    companion_file_no_fields: Tệp đi kèm phải có tùy chọn `fields` hoặc `field_groups` chứa ít nhất một trường.
+    # Don’t localize `path`
+    companion_file_no_path: Tệp đi kèm phải có tùy chọn `path`.
+    # {$path} is the option value; Don’t localize `path`
+    invalid_companion_file_path: '`path` `{$path}` của tệp đi kèm không hợp lệ. Đó phải là đường dẫn tương đối so với thư mục chuyên mục, không có phần mở rộng tệp.'
+    # {$path} is the option value; Don’t localize `path` and `companion_files`. The curly brackets
+    # are escaped with backslashes for MessageFormat 2
+    invalid_companion_path_tag: Tùy chọn `path` `{$path}` không hợp lệ. Thẻ `\{\{slug\}\}` là thẻ mẫu duy nhất được hỗ trợ cùng với tùy chọn `companion_files`.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`
+    companion_path_slug_required: Tùy chọn `path` `{$path}` không hợp lệ. Nó phải chứa thẻ `\{\{slug\}\}` khi dùng tùy chọn `companion_files`.
+    # {$path} is the option value
+    duplicate_companion_path: Đường dẫn `{$path}` trùng với đường dẫn của một tệp khác của bài viết.
+    # Don’t localize `i18n`, `locale` and `folder`
+    companion_file_i18n_required: Tệp đi kèm phải có tùy chọn `i18n` nếu trình giữ chỗ `locale` được dùng trong đường dẫn `folder`.
+    # Don’t localize `companion_files`
+    unsupported_companion_files: Tùy chọn `companion_files` chỉ được hỗ trợ trong chuyên mục bài viết.
+    # {$prop} is the option name; Don’t localize `companion_files`
+    companion_files_unsupported_option: Không thể dùng tùy chọn `companion_files` cùng với tùy chọn `{$prop}`.
     # Don’t localize `fields` and `field_groups`
     field_groups_with_fields: Không thể dùng đồng thời các tùy chọn `fields` và `field_groups`. Tùy chọn `field_groups` bị bỏ qua.
     # {$count} is the 1-based field group index; Don’t localize `name`
@@ -3160,6 +3580,8 @@ config:
     date_field_type: 'Loại trường Date đã lỗi thời và không được Sveltia CMS hỗ trợ. Hãy dùng trường DateTime với tùy chọn `type: date`.'
     # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
     hidden_field_locale_without_i18n: Tùy chọn `default` của trường Hidden sử dụng trình giữ chỗ `\{\{locale\}\}`, nhưng i18n chưa được bật cho chuyên mục, vì vậy nội dung không có ngôn ngữ để điền vào.
+    # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
+    compute_field_locale_without_i18n: Tùy chọn `value` của trường Compute sử dụng trình giữ chỗ `\{\{locale\}\}`, nhưng i18n chưa được bật cho chuyên mục, vì vậy nội dung không có ngôn ngữ để điền vào.
     # {$timeZone} is the invalid IANA timezone identifier from the configuration
     invalid_timezone: 'Múi giờ không hợp lệ: {$timeZone}. Phải là mã định danh múi giờ IANA hợp lệ như `America/New_York` hoặc `Asia/Tokyo`.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
@@ -3174,12 +3596,34 @@ config:
     removed_yaml_quote: 'Tùy chọn chuyên mục `yaml_quote` đã bị loại bỏ trong Sveltia CMS 5.0. Hãy dùng tùy chọn `quote` trong các tùy chọn `output.yaml` chung thay thế. `yaml_quote: true` tương đương với `quote: double`.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: Tùy chọn `allow_multiple` không được hỗ trợ trong Sveltia CMS. Thay vào đó, hãy sử dụng tùy chọn `multiple`, mặc định là `false`.
-    # Don’t localize `field`, `fields`, and `types`
-    invalid_list_field: Trường Danh sách không thể có các tùy chọn `field`, `fields` và `types` cùng nhau.
+    # Don’t localize `condition`, `all` and `any`
+    condition_list: Tùy chọn `condition` không thể là danh sách. Hãy dùng `all` hoặc `any` để kết hợp các quy tắc.
+    condition_all_and_any: Tùy chọn `condition` không thể có cả `all` và `any`.
+    condition_mixed: Tùy chọn `condition` không thể có `all` hoặc `any` cùng với một quy tắc.
+    condition_nested: Không thể lồng các quy tắc trong `all` hoặc `any` của tùy chọn `condition`.
+    condition_empty_list: Danh sách `all` hoặc `any` của tùy chọn `condition` phải có ít nhất một quy tắc.
+    # Don’t localize `condition` and `field`
+    condition_no_field: Mỗi quy tắc của tùy chọn `condition` phải có tùy chọn `field`.
+    # {$field} is the field name from the configuration; Don’t localize `eq`, `in` and `empty`
+    condition_no_operator: Quy tắc `condition` cho `{$field}` phải có toán tử, chẳng hạn `eq`, `in` hoặc `empty`.
+    # {$name} is the field name from the configuration
+    condition_unknown_field: Tùy chọn `condition` tham chiếu đến trường tên `{$name}`, nhưng không có trường nào như vậy được xác định.
+    condition_wildcard: Tùy chọn `condition` không thể dùng `*`, như trong `{$name}`.
+    condition_list_path: Tùy chọn `condition` không thể tham chiếu đến trường trong các mục danh sách, như `{$name}`. Hãy tham chiếu đến trường cùng cấp hoặc toàn bộ danh sách.
+    # {$path} is the fields referring to each other, e.g. `columns → display → columns`
+    circular_condition: 'Điều kiện tham chiếu vòng: {$path}.'
+    # Don’t localize `on_demand`, `output`, `unset_optional_fields` and `true`
+    on_demand_without_unset: Tùy chọn `on_demand` yêu cầu tùy chọn `unset_optional_fields` trong các tùy chọn `output` chung phải là `true`.
+    # Don’t localize `on_demand`, `required` and `false`
+    on_demand_required: Không thể dùng tùy chọn `on_demand` cho trường bắt buộc. Hãy đặt tùy chọn `required` thành `false`.
+    # Don’t localize `on_demand`
+    on_demand_unsupported: Tùy chọn `on_demand` không được hỗ trợ cho trường này vì không thể để trường ở trạng thái chưa đặt.
+    # Don’t localize `field`, `fields`, `field_groups` and `types`
+    invalid_list_field: Trường Danh sách không thể có đồng thời các tùy chọn `field`, `fields` (hoặc `field_groups`) và `types`.
     # {$widget} is the configured widget value of the invalid variable type; Don’t localize `widget` and `object`
     invalid_list_variable_type: Loại biến của trường Danh sách không hợp lệ. Tùy chọn `widget` được đặt thành `{$widget}` nhưng phải là `object`.
-    # Don’t localize `fields`, and `types`
-    invalid_object_field: Trường Đối tượng không thể có các tùy chọn `fields` và `types` cùng nhau.
+    # Don’t localize `fields`, `field_groups` and `types`
+    invalid_object_field: Trường Đối tượng không thể có đồng thời các tùy chọn `fields` (hoặc `field_groups`) và `types`.
     # {$min} and {$max} are option names such as `min` and `max` or `minlength` and `maxlength`
     invalid_range_options: Tùy chọn `{$min}` không được lớn hơn tùy chọn `{$max}`.
     # {$step} is the configured value; Don’t localize `step`
@@ -3216,6 +3660,8 @@ config:
     list_field_map_key_option_not_string: Tùy chọn `map_key_field` của trường Danh sách tham chiếu đến `{$name}`, nhưng các tùy chọn của trường con phải có giá trị chuỗi vì mỗi khóa được lưu dưới dạng chuỗi.
     # {$name} is the subfield name; Don’t localize `map_key_field` and `required`
     list_field_map_key_not_required: Tùy chọn `map_key_field` của trường Danh sách tham chiếu đến `{$name}`, nhưng trường con không thể là không bắt buộc vì mỗi mục cần một khóa. Hãy xóa tùy chọn `required` của nó.
+    # {$name} is the subfield name; Don’t localize `map_key_field` and `condition`
+    list_field_map_key_conditional: Tùy chọn `map_key_field` của trường Danh sách tham chiếu đến `{$name}`, nhưng trường con không thể bị ẩn vì mỗi mục cần một khóa. Hãy xóa tùy chọn `condition` của nó.
     # {$name} is the subfield name; Don’t localize `map_key_field`, `i18n: false` and `i18n: duplicate`
     list_field_map_key_not_localized: 'Tùy chọn `map_key_field` của trường Danh sách tham chiếu đến `{$name}`, nhưng trường con không thể có `i18n: false` vì các mục cần có khóa ở mọi ngôn ngữ. Hãy dùng `i18n: duplicate` hoặc xóa tùy chọn này.'
     # Don’t localize `i18n`, `duplicate_if_empty`, `multiple` and `true`
@@ -3244,10 +3690,20 @@ config:
     object_field_no_subfields: Tùy chọn `fields` hoặc `types` của trường Đối tượng phải có ít nhất một mục.
     # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
     image_unknown_property: Tùy chọn `{$option}` có một mục tên `{$name}` không phải là thuộc tính ảnh. Hãy thêm tùy chọn `property` cho mục để cho biết nó chứa thuộc tính nào.
+    # {$option} is `fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    video_unknown_property: Tùy chọn `{$option}` có một mục tên `{$name}` không phải là thuộc tính video. Hãy thêm tùy chọn `property` cho mục để cho biết nó chứa thuộc tính nào.
     # {$option} is `fields` or `image_fields`; {$name} is the property name
     image_duplicate_property: Tùy chọn `{$option}` không được có thuộc tính `{$name}` nhiều hơn một lần.
     # {$option} is `fields` or `image_fields`; Don’t localize `src`
     image_missing_src: Tùy chọn `{$option}` phải bao gồm thuộc tính `src`.
+    # {$name} is the item’s name from the configuration; Don’t localize `fields` and `property`
+    date_time_unknown_property: Tùy chọn `fields` có một mục tên `{$name}` không phải là thuộc tính DateTime. Hãy thêm tùy chọn `property` cho mục để cho biết nó chứa thuộc tính nào.
+    # {$name} is the property name; Don’t localize `fields`
+    date_time_duplicate_property: Tùy chọn `fields` không được có thuộc tính `{$name}` nhiều hơn một lần.
+    # Don’t localize `fields` and `datetime`
+    date_time_missing_datetime: Tùy chọn `fields` phải bao gồm thuộc tính `datetime`.
+    # Don’t localize `auto_now` and `fields`
+    date_time_auto_now_unsupported: Không thể dùng tùy chọn `auto_now` cùng với tùy chọn `fields`.
     # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
     seo_unknown_property: Tùy chọn `fields` có một mục tên `{$name}` không phải là thuộc tính SEO. Hãy thêm tùy chọn `property` cho mục để cho biết nó chứa thuộc tính nào, hoặc tùy chọn `widget` để biến nó thành trường thông thường.
     # {$name} is the property name; Don’t localize `fields`
@@ -3256,11 +3712,21 @@ config:
     seo_invalid_length: Tùy chọn `length` của thuộc tính `{$name}` phải là danh sách gồm số ký tự tối thiểu và tối đa, chẳng hạn `[50, 60]`.
     # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
     seo_ai_unsupported_property: Tùy chọn `use_ai` không khả dụng cho thuộc tính `{$name}`. Hãy dùng nó với `title` hoặc `description`.
+    relation_field_no_collection: Phải xác định tùy chọn `collection` hoặc `collections` cho một quan hệ.
+    # Don’t localize `collection` and `collections`
+    relation_field_collection_and_collections: Không thể dùng đồng thời các tùy chọn `collection` và `collections`.
+    # Don’t localize `file` and `collections`
+    relation_field_file_with_collections: Không thể dùng tùy chọn `file` cùng với tùy chọn `collections`. Hãy xác định nó trong một mục của `collections`.
+    # {$first} and {$second} are collection names, followed by a file name after a slash if any; Don’t localize `value_field` and `collection`
+    relation_field_value_collision: Các chuyên mục `{$first}` và `{$second}` dùng chung mẫu `value_field`, nên bài viết của chuyên mục này có thể bị nhầm với bài viết của chuyên mục kia. Hãy thêm thẻ `\{\{collection\}\}` hoặc một tiền tố riêng biệt vào mẫu.
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: Chuyên mục `{$collection}` được tham chiếu không hợp lệ hoặc không được xác định.
     relation_field_invalid_collection_file: Tệp `{$file}` được tham chiếu không hợp lệ hoặc không được xác định.
     # Don’t localize `file`
     relation_field_missing_file_name: Phải xác định tùy chọn `file` cho quan hệ với chuyên mục dạng tệp.
+    # Don’t localize `slug_field`, `value_field` and `slug`
+    slug_field_conflict: Tùy chọn `slug_field` không thể dùng thuộc tính `{$key}` mà tùy chọn `{$option}` đã dùng.
+    relation_field_slug_field: Thuộc tính `{$field}` không được lưu trong chuyên mục `{$collection}`, chuyên mục này dùng tùy chọn `slug_field`. Hãy dùng `\{\{slug\}\}` trong tùy chọn `value_field`.
     relation_field_invalid_value_field: Trường giá trị tham chiếu `{$field}` không hợp lệ hoặc không được xác định.
     # {$collection} is the referenced collection name; Don’t localize `file`, `value_field` and `slug`.
     # The curly brackets are escaped with backslashes for MessageFormat 2
@@ -3313,10 +3779,20 @@ config:
     invalid_library_folder: Tùy chọn `folders` của thư viện phương tiện mặc định chứa thư mục `{$key}` không xác định. Giá trị phải là `field`, `entry`, `file`, `collection`, `global`, hoặc `assets:` theo sau là tên của một nhóm tệp.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: Tùy chọn `{$prop}` không được hỗ trợ trong Sveltia CMS. Nó sẽ bị bỏ qua.
+    # {$name} is the name of a stock photo service, such as “Unsplash”. {$option} is an option path from
+    # the configuration, such as `media_libraries.stock_assets.providers[0]`
+    retired_stock_provider: Nhà cung cấp ảnh stock {$name} không còn được hỗ trợ và sẽ bị bỏ qua. Hãy xóa nó khỏi `{$option}`.
     # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
     invalid_theme_option: Tùy chọn `{$option}` được đặt thành `{$value}`, giá trị này không dùng được nên giá trị mặc định được sử dụng.
+    invalid_preview_size: Kích thước xem trước `{$name}` bị bỏ qua. `width` và `height` phải là số nguyên từ {$min} đến {$max}.
+    # Don’t localize `editor.live_preview` and `preview_path`
+    live_preview_without_preview_path: Tùy chọn `editor.live_preview` đang bật, nhưng `preview_path` chưa được đặt nên bản xem trước tích hợp được hiển thị.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: Tùy chọn `stages` của `publish_mode` chỉ áp dụng cho chế độ xuất bản `editorial_workflow`, vì vậy nó bị bỏ qua với `{$type}`.
+    # Don’t localize `external_review`, `publish_mode`, `editorial_workflow` and `draft`
+    publish_mode_external_review_ignored: Tùy chọn `external_review` của `publish_mode` chỉ áp dụng cho chế độ xuất bản `editorial_workflow` có giai đoạn duyệt sau `draft`, vì vậy tùy chọn này bị bỏ qua.
+    # Don’t localize `direct_publish`, `publish_mode` and `external_review`
+    publish_mode_direct_publish_ignored: Tùy chọn `direct_publish` của `publish_mode` bị bỏ qua vì `external_review` đang được bật.
     # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
     ai_provider_api_key_exposed: Tùy chọn `apiKey` của nhà cung cấp “{$provider}” trong tùy chọn `ai_providers` chứa một khóa mà bất kỳ ai đọc được cấu hình đều có thể thấy. Khóa này bị bỏ qua. Hãy viết nó dưới dạng biến đầu vào như `$\{input:apiKey\}` và nhập khóa trong cài đặt AI.
     # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
@@ -3327,6 +3803,14 @@ config:
     inline_component_multiline_pattern: '`pattern` của thành phần nội tuyến này có cờ `m` hoặc `s` hoặc khớp với ký tự xuống dòng, nhưng thành phần nội tuyến chỉ được so khớp trong phạm vi một đoạn văn.'
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'Mục `{$name}` của tùy chọn `{$option}` bị bỏ qua, vì trường có `multiline: false` chỉ có thể chứa nội dung nội tuyến.'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_unsupported: Mục `{$name}` của tùy chọn `toolbar_menus` bị bỏ qua vì không thể đặt mục này trong trình đơn thanh công cụ.
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_duplicate: Mục `{$name}` được liệt kê nhiều hơn một lần trong tùy chọn `toolbar_menus` nên chỉ mục đầu tiên được dùng.
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`, `buttons` and `editor_components`
+    toolbar_menu_item_disabled: Mục `{$name}` của tùy chọn `toolbar_menus` không được hiển thị vì nó chưa được bật bằng tùy chọn `buttons` hoặc `editor_components`.
+    # Don’t localize `math` and `toolbar_menus`
+    toolbar_menu_math_disabled: Mục `math` của tùy chọn `toolbar_menus` không được hiển thị vì tùy chọn `math` chưa được bật.
     # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
     image_ai_unsupported_property: Tùy chọn `use_ai` không khả dụng cho thuộc tính `{$name}`. Hãy dùng nó với `alt`, `description` hoặc `focus`.
     # RichText field: `image_fields` option given along with the options it replaces
@@ -3341,6 +3825,12 @@ config:
     compute_field_self_reference: Tùy chọn `value` của trường Compute tham chiếu đến chính trường đó dưới dạng `{$name}`, vì vậy giá trị của nó thay đổi mỗi lần được tính và không bao giờ ổn định.
     # {$name} is a template tag like `fields.total`; Don’t localize `value`
     compute_field_reference_cycle: Tùy chọn `value` của trường Compute tham chiếu đến `{$name}`, một trường Compute khác tham chiếu ngược lại trường này, trực tiếp hoặc thông qua các trường khác, vì vậy giá trị của chúng không bao giờ ổn định.
+    # {$widget} is a field type name, {$option} is an option name and {$tag} is a template tag
+    unsupported_template_tag: Tùy chọn `{$option}` của trường {$widget} dùng `{$tag}`, thẻ này không được hỗ trợ nên không được thay bằng giá trị nào.
+    # {$suggestion} is a template tag to use instead; see above for the others
+    unsupported_template_tag_suggestion: Tùy chọn `{$option}` của trường {$widget} dùng `{$tag}`, thẻ này không được hỗ trợ nên không được thay bằng giá trị nào. Hãy dùng `{$suggestion}` thay thế.
+    # {$option} is an option name and {$tag} is a template tag; Don’t localize `fields.*`
+    hidden_field_unsupported_field_tag: Tùy chọn `{$option}` của trường Hidden dùng `{$tag}`, thẻ này không được hỗ trợ nên không được thay bằng giá trị nào. Hãy dùng trường Compute để tham chiếu đến trường khác.
     # Don’t localize `localize_format`, `true` and `de`
     localize_format_without_i18n: Tùy chọn `localize_format` là `true`, nhưng i18n chưa được bật cho chuyên mục, vì vậy giá trị được viết bằng tiếng Anh. Thay vào đó, hãy đặt tùy chọn thành một mã ngôn ngữ như `de`.
     # {$locale} is the locale code from the configuration; Don’t localize `localize_format`
@@ -3351,16 +3841,28 @@ config:
     preview_path_date_field_not_found: Tùy chọn `preview_path_date_field` tham chiếu đến trường có tên `{$name}`, nhưng không có trường DateTime nào với tên đó được xác định, vì vậy liên kết xem trước sẽ không được hiển thị.
     # {$name} is the template tag from the configuration; Don’t localize `preview_path`
     preview_path_field_not_found: Tùy chọn `preview_path` tham chiếu đến `{$name}`, nhưng không có trường nào như vậy được xác định trong chuyên mục, vì vậy liên kết xem trước sẽ không được hiển thị.
+    # Don’t localize `link_path`
+    link_path_no_date_field: Tùy chọn `link_path` dùng thẻ ngày và giờ, nhưng chuyên mục không có trường DateTime để đọc giá trị, vì vậy bài viết sẽ không được gợi ý làm liên kết.
+    # {$name} is the field name from the configuration; Don’t localize `preview_path_date_field`
+    link_path_date_field_not_found: Tùy chọn `preview_path_date_field` tham chiếu đến trường tên `{$name}`, nhưng không có trường DateTime nào với tên đó được xác định, vì vậy bài viết sẽ không được gợi ý làm liên kết.
+    # {$name} is the template tag from the configuration; Don’t localize `link_path`
+    link_path_field_not_found: Tùy chọn `link_path` tham chiếu đến `{$name}`, nhưng không có trường nào như vậy được xác định trong chuyên mục, vì vậy bài viết sẽ không được gợi ý làm liên kết.
     # {$name} is the default identifier field name; Don’t localize `identifier_field` and `slug`
     missing_identifier_field: Chuyên mục không có trường `{$name}` để đặt tên cho bài viết mới, vì vậy mỗi bài viết mới sẽ nhận một slug ngẫu nhiên. Hãy thêm trường `{$name}` hoặc đặt tùy chọn `identifier_field` hay `slug`.
     # Don’t localize `slug`, `i18n`, `multiple_files`, `multiple_folders` and `multiple_root_folders`
     slug_i18n_ineffective: Tùy chọn `i18n` của `slug` không có tác dụng vì chuyên mục không dùng cấu trúc i18n `multiple_files`, `multiple_folders` hoặc `multiple_root_folders`, trong đó mỗi ngôn ngữ có tệp riêng.
     # Don’t localize `slug`, `template` and `auto_increment`
     slug_template_ignored: Tùy chọn `template` của `slug` bị bỏ qua vì tùy chọn `auto_increment` sẽ đánh số các slug thay thế.
+    # Don’t localize `slug_field`, `i18n` and `localize`
+    slug_field_not_localized: Tùy chọn `slug_field` không có tác dụng nếu không có slug được bản địa hóa. Hãy bật tùy chọn slug `i18n` hoặc dùng cờ `localize` trong mẫu slug, cùng với cấu trúc i18n có một tệp cho mỗi ngôn ngữ.
+    slug_field_nested: Tùy chọn `slug_field` không có tác dụng trong chuyên mục có bài viết lồng nhau.
+    slug_field_field: Tùy chọn `slug_field` không có tác dụng vì đã xác định một trường tên `{$key}`.
     # {$file} is the file path; Don’t localize `file`, `locale`, `i18n`, `false`,
     # `omit_default_locale_from_file_path` and the example paths. The curly brackets in the examples
     # are escaped with backslashes for MessageFormat 2
     locale_not_omitted_from_file_path: Không thể loại bỏ trình giữ chỗ `locale` khỏi đường dẫn `file` `{$file}`, vì vậy ngôn ngữ mặc định vẫn được giữ trong đó bất chấp tùy chọn i18n `omit_default_locale_from_file_path`. Để bỏ ngôn ngữ ra, hãy dùng trình giữ chỗ làm toàn bộ tên một thư mục, như `\{\{locale\}\}/about.md`, hoặc đặt giữa tên tệp và phần mở rộng, như `about.\{\{locale\}\}.md`. Để giữ lại, hãy đặt tùy chọn này thành `false` trong tùy chọn `i18n` của tệp.
+    # Don’t localize `admin`
+    collection_file_admin_ignored: Tùy chọn `admin` chỉ được hỗ trợ cho trang đơn. Tùy chọn này sẽ bị bỏ qua.
     # Don’t localize `i18n`
     i18n_not_configured: Tùy chọn `i18n` đã được bật, nhưng i18n chưa được cấu hình ở cấp cao nhất của cấu hình hoặc trong chuyên mục, vì vậy tùy chọn này không có tác dụng.
     # Don’t localize `public_folder` and `media_folder`
@@ -3394,6 +3896,7 @@ config_editor:
     private_config: Không thể chỉnh sửa cấu hình tại đây vì một phần cấu hình nằm trong tệp cấu hình riêng tư.
     no_file_access: Không thể chỉnh sửa cấu hình với dịch vụ backend này.
     read_only: Bạn không thể chỉnh sửa cấu hình vì bạn không thể thay đổi kho mã nguồn.
+    other_branch: Không thể chỉnh sửa cấu hình tại đây vì bạn đang làm việc trên nhánh khác với nhánh đã cấu hình, trong khi trang web phục vụ cấu hình riêng của nó.
   # Finding the configuration file in the repository
   locating: Đang tìm tệp cấu hình trong kho mã nguồn…
   # {$url} is the URL the configuration file is served at
@@ -3423,6 +3926,16 @@ config_editor:
   file_collection: Chuyên mục tệp
   singleton: Trang đơn
   divider: Đường phân cách
+  # Group of collections and singletons, shown under a heading in the collection list
+  collection_group: Nhóm chuyên mục
+  add_collection_group: Thêm nhóm chuyên mục
+  # Item of the collection list standing for the settings of a collection group
+  group_settings: Cài đặt nhóm
+  # Choice of the Collection Group list for an item that isn’t in a group
+  no_collection_group: Không có
+  # Action to move the items of a collection group out of it and remove the group
+  ungroup_collections: Bỏ nhóm
+  ungroup_collections_confirm: Chuyển các mục của nhóm này ra ngoài? Nhóm và các tùy chọn của nhóm sẽ bị xóa.
   # Label of a collection list item without a name
   unnamed: Chưa đặt tên
   add_item: Thêm
@@ -3435,6 +3948,16 @@ config_editor:
   text: Văn bản
   # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
   list: Danh sách
+  # Choice of a value that is a number
+  number: Số
+  # Actions on a list of values, e.g. of a Relation field filter
+  add_value: Thêm giá trị
+  delete_value: Xóa giá trị
+  # Asked before a change of an option that would lose some of its settings; {$name} is the option name
+  discard_settings: Bỏ cài đặt
+  discard_settings_confirm: Một số cài đặt của “{$name}” không thể giữ lại với lựa chọn này. Bỏ chúng?
+  # Shown in the Index File tab while the index file has no fields of its own
+  index_file_no_fields: Tệp chỉ mục dùng các trường của chuyên mục. Hãy thêm một trường để tệp có các trường riêng.
   no_options: Không có gì để chỉnh sửa ở đây.
   no_schema: Không thể chỉnh sửa các tùy chọn vì bản dựng CMS này không bao gồm lược đồ cấu hình.
   # Tabs of a collection or singleton
@@ -3442,6 +3965,16 @@ config_editor:
   fields: Trường
   files: Tệp
   add_file: Thêm tệp
+  # Companion files: other files of each entry of an entry collection, edited in tabs
+  companion_files: Tệp đi kèm
+  add_companion_file: Thêm tệp đi kèm
+  # {$name} is the companion file label or name
+  delete_companion_file_confirm: Xóa “{$name}”? Các tệp nội dung của nó vẫn được giữ trong kho mã nguồn.
+  # Don’t localize `nested`, `meta.path` and `file`
+  companion_files_unsupported: Không thể dùng tệp đi kèm cùng với tùy chọn `nested`, `meta.path` hoặc `file`.
+  # Below the input for the path of a new companion file. The curly brackets are escaped; Don’t localize `slug`
+  companion_path_description: 'Đường dẫn tương đối so với thư mục chuyên mục, không có phần mở rộng tệp, ví dụ: \{\{slug\}\}/details.'
+  companion_path_error: Nhập đường dẫn tương đối so với thư mục chuyên mục có chứa \{\{slug\}\}.
   # Field tree
   add_field: Thêm trường
   add_subfield: Thêm trường con
@@ -3454,21 +3987,36 @@ config_editor:
   # Field groups, shown as tabs in the entry editor
   field_group: Nhóm trường
   add_field_group: Thêm nhóm trường
-  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  # Action to put the fields of a collection, file or Object/List field in a field group, so more groups can be added
   group_fields: Nhóm các trường
   # Button submitting the dialog of the action above
   group: Nhóm
   ungroup_fields: Bỏ nhóm các trường
   ungroup_fields_confirm: Đưa các trường ra khỏi nhóm? Các nhóm và tùy chọn của chúng sẽ bị gỡ bỏ.
   # {$name} is the field group label or name
-  delete_field_group_confirm: Xóa “{$name}” và các trường của nó? Giá trị đã nhập vào đó vẫn được giữ trong các tệp nội dung.
+  delete_field_group_confirm: Xóa “{$name}” và các trường của nó? Giá trị đã nhập vào đó vẫn được giữ trong các tệp nội dung, trừ khi bạn chọn xóa chúng khi lưu.
   # Kind of an item standing for the fields defined together in the `fieldsets` option
   fieldset: Bộ trường
   fieldset_description: Các trường của bộ trường này được xác định trong thẻ Bộ trường. Thay đổi chúng sẽ áp dụng ở mọi nơi bộ trường được đưa vào.
   fieldset_missing: Bộ trường này chưa được xác định.
   edit_fieldset: Chỉnh sửa bộ trường
+  # Shown below the input for the `max_depth` option of an include of a fieldset; Don’t localize `required` and `false`
+  fieldset_max_depth_description: 'Số lần bộ trường có thể lồng nhau, tính cả lớp ngoài cùng. Trường List lặp lại bộ trường nên có `required: false`, nếu không sẽ không thể lưu danh sách trống ở lớp trong cùng.'
   # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
   edit_in_field_list: Để chỉnh sửa mục này, hãy chọn nó trong danh sách trường.
+  # The `condition` option of a field, which shows it only when other fields have certain values.
+  # {$number} is the position of the rule
+  condition_rule: Quy tắc {$number}
+  condition_combinator: Kết hợp quy tắc bằng
+  condition_field: Trường
+  condition_operator: Toán tử
+  condition_value: Giá trị
+  choose_field: Chọn một trường
+  choose_value: Chọn một giá trị
+  add_rule: Thêm quy tắc
+  delete_rule: Xóa quy tắc
+  condition_unsupported: Không thể chỉnh sửa điều kiện này tại đây. Hãy chỉnh sửa trong tệp cấu hình.
+  delete_condition: Xóa điều kiện
   # Fieldsets tab
   fieldsets: Bộ trường
   fieldsets_description: Bộ trường là một tập hợp các trường có thể được đưa vào bất kỳ chuyên mục hay tệp nào, hoặc vào trường List, Object hay SEO.
@@ -3478,6 +4026,8 @@ config_editor:
   # {$name} is the fieldset name
   delete_fieldset_confirm: Xóa “{$name}”?
   delete_used_fieldset_confirm: Xóa “{$name}”? Các trường của nó được sao chép vào những nơi đã đưa nó vào.
+  # {$name} is the fieldset name
+  recursive_fieldset_not_deletable: Không thể xóa “{$name}” khi nó còn được đưa vào nơi khác, vì nó chứa chính nó. Trước tiên, hãy xóa những mục đưa vào đó.
   # Choice between a new field or variable type, and including a fieldset
   add_kind: Nội dung cần thêm
   new_field: Trường mới
@@ -3490,16 +4040,21 @@ config_editor:
   # {$name} is the collection or singleton name
   delete_confirm: Xóa “{$name}”? Các tệp nội dung của nó vẫn được giữ trong kho mã nguồn.
   delete_divider_confirm: Xóa đường phân cách này?
+  # {$name} is the collection group label or name
+  delete_collection_group_confirm: Xóa “{$name}” và mọi thứ trong đó? Các tệp nội dung vẫn được giữ trong kho mã nguồn.
   # {$name} is the field or variable type label or name
-  delete_field_confirm: Xóa “{$name}”? Giá trị đã nhập vào đó vẫn được giữ trong các tệp nội dung.
+  delete_field_confirm: Xóa “{$name}”? Giá trị đã nhập vào đó vẫn được giữ trong các tệp nội dung, trừ khi bạn chọn xóa chúng khi lưu.
   # {$name} is the file label or name
   delete_file_confirm: Xóa “{$name}”? Tệp nội dung của nó vẫn được giữ trong kho mã nguồn.
+  # {$name} is the name of an item in a list, e.g. a preview size
+  delete_item_confirm: Xóa “{$name}”?
   # Dialog to add a collection, a file of a file collection, or a singleton
   add_dialog_title:
     entry: Thêm chuyên mục bài viết
     file: Thêm chuyên mục tệp
     singleton: Thêm trang đơn
     collection_file: Thêm tệp
+    companion_file: Thêm tệp đi kèm
   name: Tên
   label: Nhãn
   folder: Thư mục
@@ -3517,6 +4072,56 @@ config_editor:
   conflict: Tệp cấu hình đã thay đổi trong kho mã nguồn kể từ khi bạn mở nó. Hãy tải lại CMS để chỉnh sửa phiên bản mới nhất.
   save_failed: Không thể lưu cấu hình.
   discard_confirm: Hủy các thay đổi đã thực hiện với cấu hình?
+  # Dialog shown on saving when fields have been renamed, removed or added, to update the content
+  # files along with the configuration
+  content_update:
+    title: Cập nhật nội dung
+    # Title and button of the dialog when only options in the configuration are updated
+    save: Lưu
+    intro: Một số trường đã thay đổi. Hãy chọn những gì cần cập nhật trong các tệp nội dung; các cập nhật được commit cùng với cấu hình.
+    # Headings of the groups of changes
+    type:
+      rename: Trường được đổi tên
+      rename_type: Loại biến được đổi tên
+      remove: Xóa giá trị của các trường đã bỏ
+      fill: Thêm giá trị mặc định của các trường mới
+    # {$name} is the collection or file name
+    index_file: '{$name} (tệp chỉ mục)'
+    references: Tùy chọn được cập nhật trong cấu hình
+    checking: Đang kiểm tra các tệp nội dung…
+    none_selected: Không có gì được chọn nên các tệp nội dung được giữ nguyên.
+    nothing: Không có tệp nội dung nào cần thay đổi.
+    summary: |
+      .input {$count :integer}
+      .match $count
+        * {{ {$count} tệp nội dung sẽ được cập nhật. }}
+    check_failed: Không thể kiểm tra các tệp nội dung. Vui lòng thử lại.
+    config_file: Tệp cấu hình cũng là một tệp nội dung nên nó không được cập nhật cùng với nội dung.
+    skipped: |
+      .input {$count :integer}
+      .match $count
+        * {{ {$count} tệp sẽ được giữ nguyên. }}
+    # Why a file is left as it is
+    skip_reason:
+      conflict: Đã có một giá trị dưới tên mới.
+      shared: Một chuyên mục khác dùng cùng tệp này vẫn có trường đó.
+      body_field: Thay đổi liên quan đến phần thân của tệp.
+      read_only: Không thể thay đổi tệp.
+      data_loss: Lưu lại tệp sẽ làm mất một phần dữ liệu của nó.
+      failed: Không thể kiểm tra tệp. Hãy xem bảng điều khiển của trình duyệt để biết chi tiết.
+    # Shown after a shortened list of files; {$count} is the number of files not listed
+    more: |
+      .input {$count :integer}
+      .match $count
+        * {{ …và {$count} tệp khác }}
+    removal_warning: Không thể khôi phục các giá trị đã xóa trong CMS. Để lấy lại, hãy revert commit trong kho mã nguồn của bạn.
+    note: Các mẫu của trang web, mẫu xem trước tùy chỉnh và event hook của bạn có thể vẫn dùng tên cũ. Chúng không được cập nhật, và các bản nháp chưa lưu cũng vậy.
+    unpublished_note: Các bài viết chưa xuất bản cũng không được cập nhật và có thể xung đột với thay đổi này.
+    # Buttons
+    ok_button: Lưu và cập nhật nội dung
+    config_only: Chỉ lưu cấu hình
+    content_changed: Nội dung đã thay đổi trong thời gian đó. Hãy kiểm tra những gì sẽ được cập nhật, rồi lưu lại.
+    save_failed: Không thể lưu cấu hình và nội dung.
   # Shown when the user comes back to the editor with changes not saved yet
   restored: Các thay đổi bạn thực hiện trước đó và chưa lưu đã được khôi phục.
   # Infobars shown after saving to a Git repository
@@ -3556,6 +4161,54 @@ viewing_editorial_workflow_without_review: 'Bạn hiện đang xem bảng Quy tr
 # page only lists the drafts
 viewing_preview_workflow: 'Bạn hiện đang xem trang Bản nháp. Bản nháp: {$draft}. Đang chờ xóa: {$deletion}.'
 
+change_set:
+  # Button on the Workflow page to start a group of changes reviewed together, and the title of the
+  # dialog asking for its name
+  new: Bộ thay đổi mới
+  # Label of the name field in that dialog
+  name: Tên bộ thay đổi
+  create: Tạo
+  creating: Đang tạo bộ thay đổi…
+  created: Bộ thay đổi đã sẵn sàng.
+  create_failed: Không thể tạo bộ thay đổi. Vui lòng thử lại.
+  # Heading of the list of change sets on the Workflow page
+  change_sets: Bộ thay đổi
+  open: Mở
+  # Accessible name of the Open button on a change set card
+  open_named: Mở {$name}
+  files: |
+    .input {$count :integer}
+    .match $count
+      * {{ {$count} tệp }}
+  working_notice: Bạn đang làm việc trên bộ thay đổi “{$name}”. Các thay đổi của bạn được duyệt và xuất bản cùng nhau.
+  review: Duyệt
+  leave: Rời khỏi
+  preview: Mở bản xem trước
+  publish: Xuất bản
+  publish_title: Xuất bản bộ thay đổi
+  publish_message: Tất cả thay đổi trong bộ thay đổi này sẽ được xuất bản cùng nhau.
+  publish_failed: Không thể xuất bản bộ thay đổi. Vui lòng thử lại.
+  # Warning in the dialog confirming the publishing, when the user has edits not saved yet
+  unsaved_drafts: Các bản nháp chưa lưu của bạn trong bộ thay đổi này sẽ không được xuất bản.
+  # Error notification when the changes are saved but no review can be started for them
+  open_request_failed: Không thể mở yêu cầu duyệt cho bộ thay đổi này. Các thay đổi của bạn đã được lưu. Hãy tải lại trang để thử lại.
+  discard_title: Hủy bộ thay đổi
+  discard_message: Tất cả thay đổi trong bộ thay đổi này sẽ bị mất. Thao tác này không thể hoàn tác.
+  discard_failed: Không thể hủy bộ thay đổi. Vui lòng thử lại.
+  status_failed: Không thể thay đổi trạng thái. Vui lòng thử lại.
+  # Accessible name of the menu to move a change set to another stage
+  change_status: Đổi trạng thái bộ thay đổi
+  empty: Chưa có thay đổi nào. Hãy chỉnh sửa một bài viết hoặc một tệp rồi lưu để thêm vào bộ thay đổi này.
+  other_files: Tệp khác
+  deleted: (đã xóa)
+  # Error notifications when publishing is refused: the set has been committed to since it was
+  # opened, or holds changes the CMS can’t show
+  publish_refused_changed: Bộ thay đổi này đã bị thay đổi kể từ khi bạn mở nó. Hãy tải lại trang để xem phiên bản mới nhất trước khi xuất bản.
+  publish_refused_other: Không thể xuất bản bộ thay đổi này tại đây vì nó đi kèm các thay đổi mà CMS không thể hiển thị cho bạn. Hãy đề nghị nhà phát triển xem xét.
+  # Warning on the change set screen when someone else has added changes, and the button to load them
+  changed_elsewhere: Bộ thay đổi này đã bị thay đổi ở nơi khác. Hãy tải lại để xem phiên bản mới nhất trước khi tiếp tục.
+  reload: Tải lại
+
 # Workflow status names. `drafts` is the plural form used as a column heading,
 # while `draft` is the singular form used in the editor’s status button.
 status:
@@ -3572,6 +4225,137 @@ status:
   deploying: Đang triển khai
 
 workflow:
+  # Reviews of unpublished entries
+  review:
+    # Warning notification when an entry has been moved to the Ready stage but the pull request
+    # couldn’t be approved on the Git service
+    approval_failed: Trạng thái đã thay đổi, nhưng không thể ghi nhận việc phê duyệt trên dịch vụ Git.
+    # Error when the review has been sent but the status couldn’t be changed afterwards
+    submitted_but_not_moved: Đánh giá của bạn đã được gửi, nhưng không thể thay đổi trạng thái. Đừng gửi đánh giá lại; hãy đổi trạng thái theo cách thủ công.
+    # Error when the same review or comment is already being sent
+    already_submitting: Nội dung này đang được gửi.
+    # Error when the user isn’t permitted to do something with a review
+    not_allowed: Bạn không thể thực hiện thao tác đó với đánh giá này.
+    # Button that opens the Review dialog, in the editor toolbar and the Review panel, and the title of
+    # that dialog
+    review: Duyệt
+    # Button in the notice saying changes have been requested, which opens the Review panel
+    show: Xem đánh giá
+    # Buttons in the Review dialog that submit the review, and the button on a changed field that
+    # opens a text box to comment on it
+    comment: Bình luận
+    request_changes: Yêu cầu chỉnh sửa
+    approve: Phê duyệt
+    # Outcome of a review in the Review panel
+    verdict_approved: Đã phê duyệt
+    verdict_changes_requested: Đã yêu cầu chỉnh sửa
+    verdict_commented: Đã bình luận
+    # A review posted through a shared account on behalf of someone. {$name} is who reviewed, {$login}
+    # is the shared account
+    author_via: '{$name} qua {$login}'
+    # Stands for someone whose account no longer exists
+    unknown_author: Người dùng không xác định
+    # Note on a review made before the entry was last changed
+    outdated: Đã lỗi thời
+    # Note on a review that has been dismissed on the Git service
+    dismissed: Đã bác bỏ
+    # Note on a review or comment by someone who can’t make changes to the repository
+    outsider: Không có quyền ghi
+    refresh: Làm mới
+    # Notes in the Review panel and dialog, for a public and a private repository, and for one that
+    # may be either. {$service} is the Git service name
+    visibility_public: Bình luận được đăng trên {$service}, nơi bất kỳ ai cũng có thể đọc.
+    visibility_private: Bình luận được đăng trên {$service}, nơi bất kỳ ai có quyền truy cập kho mã nguồn đều có thể đọc.
+    visibility_unknown: Bình luận được đăng trên {$service}. Nếu kho mã nguồn ở chế độ công khai, bất kỳ ai cũng có thể đọc.
+    # Added to the notes above for a user whose reviews are posted through a shared account
+    visibility_signature: Đánh giá của bạn bao gồm tên và tên người dùng của bạn.
+    load_failed: Không thể tải các đánh giá.
+    empty: Chưa có đánh giá hay bình luận nào.
+    # Label of the text box and button for a general comment in the Review panel
+    add_comment_label: Thêm bình luận
+    add_comment: Thêm bình luận
+    reply: Trả lời
+    # Accessible name of the text box of a reply
+    reply_label: Câu trả lời của bạn
+    resolve: Giải quyết
+    reopen: Mở lại
+    # Heading of a collapsed resolved comment. {$label} is the field label
+    resolved_label: 'Đã giải quyết: {$label}'
+    # Heading of a resolved discussion started on the Git service
+    resolved_thread: Chuỗi thảo luận đã giải quyết
+    # Where a discussion started on the Git service is. {$path} is a file path, {$line} a line number
+    thread_line: '{$path}, dòng {$line}'
+    # Link to a discussion the CMS can’t reply to. {$service} is the Git service name
+    reply_on: Trả lời trên {$service}
+    # Accessible name of the button with a field label that jumps to the field. {$label} is the label
+    go_to_field: Đi đến {$label}
+    comment_failed: Không thể đăng bình luận. Vui lòng thử lại.
+    failed: Không thể gửi đánh giá của bạn. Vui lòng thử lại.
+    submitted: Đã gửi đánh giá của bạn.
+    # Section of the Review panel listing who is asked to review
+    requested_reviewers: Người được yêu cầu duyệt
+    no_requested_reviewers: Chưa có ai được yêu cầu duyệt.
+    request_review: Yêu cầu duyệt
+    # Accessible name of the button to withdraw a review request. {$name} is the person
+    remove_reviewer: Gỡ bỏ {$name}
+    no_candidates: Không còn ai khác để yêu cầu.
+    candidates_failed: Không thể tải danh sách mọi người.
+    reviewer_failed: Không thể cập nhật người duyệt. Vui lòng thử lại.
+    # Shown in the Review panel when the entry has no unpublished changes
+    nothing_to_review: Không có gì để duyệt.
+    # Explains why the Review button is disabled
+    unsaved: Hãy lưu các thay đổi trước khi duyệt.
+    # Accessible name of the Comment button of a changed field, file or entry. {$label} is the field
+    # label, with the language name if there are several, or the name of the file or entry
+    comment_on_field: Bình luận về {$label}
+    comment_on_entry: Bình luận về toàn bộ bài viết
+    # Label of a comment on a whole entry, which is also written to the Git service
+    whole_entry: Toàn bộ bài viết
+    # Note on a comment not submitted yet
+    pending: Đang chờ gửi
+    summary_label: Tóm tắt
+    # Heading of the changes in the Review dialog
+    changes: Các thay đổi
+    new_entry: Bài viết này chưa được xuất bản nên mọi nội dung trong đó đều mới.
+    # The same messages for one of the files of an entry made of several files
+    new_file: Tệp này chưa được xuất bản nên mọi nội dung trong đó đều mới.
+    deleted_file: Tệp này sẽ bị xóa khi bài viết được xuất bản.
+    diff_failed: Không thể tải các thay đổi.
+    head_changed: Bài viết này đã bị thay đổi kể từ khi bạn mở hộp thoại. Hãy xem các thay đổi mới nhất trước khi gửi.
+    show_latest: Hiển thị thay đổi mới nhất
+    # Warning on the change set page and in the Review dialog of asset files, when there are new
+    # changes
+    files_changed: Các tệp đã bị thay đổi kể từ khi bạn mở chúng. Hãy xem các thay đổi mới nhất trước khi gửi.
+    # Kind of change of a file in the Review dialog of the files changed in the Asset Library
+    file_uploaded: Đã tải lên
+    file_deleted: Đã xóa
+    file_metadata: Siêu dữ liệu đã thay đổi
+    # Confirmation shown when the Review dialog is closed with text that hasn’t been sent
+    discard_title: Bỏ đánh giá?
+    discard_message: Những gì bạn đã viết chưa được gửi và sẽ bị mất.
+    discard: Bỏ
+    # Notice at the top of the entry editor. {$names} lists who asked for changes
+    changes_requested_by: '{$names} đã yêu cầu chỉnh sửa.'
+    changes_requested_by_updated: '{$names} đã yêu cầu chỉnh sửa. Bài viết đã được cập nhật kể từ đó.'
+  # Notifications in the global toolbar, shown above the title of the entry or change set, or the
+  # number of files
+  review_notifications:
+    # The signed-in user is asked to review the change
+    review_requested: Bạn được yêu cầu duyệt
+    # Reviewers have asked the signed-in user to revise their change. {$names} lists the reviewers
+    changes_requested: '{$names} đã yêu cầu chỉnh sửa'
+  # Summary of the reviews of an unpublished entry, shown on the cards of the Editorial Workflow page
+  review_badge:
+    changes_requested: Đã yêu cầu chỉnh sửa
+    approved: Đã phê duyệt
+    # The signed-in user has been asked to review and hasn’t done so yet
+    review_requested: Được yêu cầu duyệt
+    # Shown next to “Changes requested” or “Approved”. {$names} is the list of reviewers
+    by: bởi {$names}
+    # Shown next to “Changes requested” when changes have been made since they were asked for
+    updated_since: đã cập nhật sau đó
+    # Stands for a reviewer whose account no longer exists
+    unknown_reviewer: người dùng không xác định
   # Buttons on a pending deletion card, and their confirmation dialogs. The two actions are the
   # reverse of a normal card’s: one calls the removal off, the other carries it out. The card’s own
   # buttons are labelled “Cancel” and “Delete”; the dialog needs the longer form, because it already
@@ -3668,6 +4452,27 @@ workflow:
       *   {{ {$count} bài viết chưa được xuất bản nên các thay đổi chưa xuất bản sẽ bị hủy. Các phiên bản đã xuất bản vẫn được giữ nguyên. }}
   # Confirmation dialog shown before merging the pull request. Keep the wording free of Git jargon.
   confirm_publishing_entry_after_build: Bạn có chắc chắn muốn xuất bản bài viết này không? Các thay đổi của bạn sẽ được đưa lên trang web sau khi trang web được dựng lại.
+  # Publish dialogs of entries, change sets and asset requests: warning shown when reviewers have
+  # requested changes, which doesn’t prevent publishing. {$names} is the list of those reviewers
+  publish_changes_requested: '{$names} đã yêu cầu chỉnh sửa.'
+  # Same as above, when changes have been made since they were requested
+  publish_changes_requested_updated: '{$names} đã yêu cầu chỉnh sửa. Đã có thêm thay đổi kể từ đó.'
+  # Same place, when changes have been made since every approval. {$names} is the list of those who
+  # approved
+  publish_approval_outdated: '{$names} đã phê duyệt một phiên bản trước đó. Đã có thêm thay đổi kể từ đó.'
+  # Publish and schedule dialogs: heading of the list of the files in the media folder that are
+  # published along with the entry, followed by the note on each file, next to its path
+  files_published_along: 'Các tệp này sẽ được xuất bản cùng với bài viết:'
+  file_new: Mới
+  file_replaced: Thay thế tệp đã xuất bản
+  # Notice shown in the entry editor when the entry has unpublished changes that someone else saved
+  # as a draft, which the user’s own changes are added to. {$name} is the name of that person and
+  # {$time} when the draft was last saved
+  existing_draft: '{$name} có các thay đổi chưa xuất bản đối với bài viết này, được lưu lần cuối {$time}. Những gì bạn lưu sẽ được thêm vào đó.'
+  compare_with_published: So sánh với bản đã xuất bản
+  # Publish dialogs: warning shown when the entry has unpublished changes that someone else saved.
+  # {$name} is the name of that person
+  publishes_others_changes: Thao tác này cũng sẽ xuất bản các thay đổi mà {$name} đã lưu vào bài viết này.
   # Workflow page: toast notifications shown while an entry is being published from a card, and
   # once publishing has completed
   publishing_entry: Đang xuất bản bài viết…
@@ -3686,12 +4491,24 @@ workflow:
   # Error notification when an entry can’t be published because its branch has been committed to
   # since the entry was opened, so what would be published isn’t what was reviewed
   publish_refused_entry_changed: Bài viết đã bị thay đổi kể từ khi bạn mở nó. Hãy tải lại trang để xem phiên bản mới nhất trước khi xuất bản.
+  # Error notification when an entry can’t be published from the CMS, because it uses an SVG image
+  # in a field that doesn’t allow SVG images, as they can contain a script that would run on the
+  # site. Keep the wording free of Git jargon
+  publish_refused_svg_images: Không thể xuất bản bài viết này tại đây vì nó dùng ảnh SVG, loại ảnh có thể chứa tập lệnh. Hãy dùng định dạng ảnh khác, hoặc đề nghị nhà phát triển kiểm tra ảnh và cho phép ảnh SVG trong trường đó.
   review_on_x: Xem xét trên {$service}
   from_fork: Từ một bản fork
   fork_entry_editable: Bài viết này đến từ pull request của một người đóng góp, được mở từ “{$fork}”. Các thay đổi của bạn sẽ được lưu vào nhánh của họ. Hãy xem xét và merge pull request trên dịch vụ Git.
   fork_entry_locked: Bài viết này đến từ pull request của một người đóng góp, được mở từ “{$fork}”. Người đóng góp không cho phép người duy trì chỉnh sửa nên tại đây chỉ có thể xem.
   fork_not_editable: Người đóng góp không cho phép người duy trì chỉnh sửa pull request này.
   fork_entry_gone: Pull request của người đóng góp không còn mở nên không thể lưu các thay đổi vào đó.
+  # Error shown in the save error dialog when Save and Publish would also change entries or files of
+  # collections whose changes have to be reviewed on the Git service. `{$collections}` is one
+  # collection name or a list of them
+  publish_changes_reviewed_externally: |
+    .input {$count :integer}
+    .match $count
+      1 {{ Thay đổi này cũng cập nhật các bài viết hoặc tệp trong chuyên mục “{$collections}”, vốn phải được duyệt trên {$service}, nên không thể xuất bản ngay. Thay vào đó, hãy lưu bài viết để duyệt. }}
+      * {{ Thay đổi này cũng cập nhật các bài viết hoặc tệp trong các chuyên mục sau: {$collections}. Chúng phải được duyệt trên {$service}, nên không thể xuất bản ngay. Thay vào đó, hãy lưu bài viết để duyệt. }}
   # Error shown in the save error dialog when an entry can’t be saved for review, because a request
   # the CMS doesn’t show is already open from the branch the entry would be saved to. `{$number}` is
   # the request number, e.g. `#12` on GitHub or `!12` on GitLab. Keep the wording free of Git jargon
@@ -3787,6 +4604,8 @@ prefs:
     api_key_saved: Đã lưu khóa API.
     api_key_removed: Đã xóa khóa API.
     api_key_invalid: Khóa API được cung cấp không hợp lệ. Vui lòng kiểm tra lại và thử lại.
+    model_saved: Đã lưu mô hình.
+    model_deleted: Đã xóa mô hình.
 
   # Preferences operation errors
   error:
@@ -3879,6 +4698,8 @@ prefs:
       # Photo credit attribution
       # {$service} is the stock photo service name
       credit: Ảnh do {$service} cung cấp
+      # {$service} is the stock video service name
+      video_credit: Video do {$service} cung cấp
       no_services: Chưa cấu hình <a>dịch vụ ảnh stock</a>.
     cloud_storage:
       api_keys:
@@ -3888,6 +4709,13 @@ prefs:
       # {$service} is the cloud storage service name
       field_label: Khóa API {$service}
       no_services: Chưa cấu hình <a>dịch vụ lưu trữ đám mây</a>.
+    # YouTube search. Don’t localize “YouTube”
+    youtube:
+      api_keys:
+        title: Khóa API YouTube
+        description: Quản lý khóa API cho <a>tìm kiếm YouTube</a>.
+      # API key input label. {$service} is “YouTube”
+      field_label: Khóa API {$service}
 
   # AI panel
   ai:
@@ -3898,6 +4726,44 @@ prefs:
     # API key input label, e.g., “OpenAI GPT API Key”
     # {$service} is the AI service name
     field_label: Khóa API {$service}
+
+    # Section to add models of the user’s own, such as one served by Ollama on their computer
+    custom_models:
+      title: Mô hình của riêng bạn
+      description: Thêm các mô hình của riêng bạn, chẳng hạn mô hình do Ollama phục vụ trên máy tính của bạn. Chúng chỉ được lưu trong trình duyệt này.
+      add: Thêm mô hình
+      edit: Chỉnh sửa mô hình
+      delete: Xóa mô hình
+      # {$model} is the model name
+      confirm_delete: Bạn có chắc chắn muốn xóa mô hình “{$model}” không? Nhà cung cấp của nó cũng sẽ bị xóa nếu đây là mô hình cuối cùng.
+      # Provider step of the dialog
+      provider: Nhà cung cấp
+      provider_description: Chọn một nhà cung cấp hoặc thêm điểm cuối tùy chỉnh, chẳng hạn Ollama hoặc cổng LLM.
+      new_provider: Điểm cuối tùy chỉnh mới
+      next: Tiếp theo
+      provider_name: Tên nhà cung cấp
+      api_type: Loại API
+      api_type_default: Mặc định
+      api_type_chat_completions: Chat Completions API
+      api_type_responses: Responses API
+      api_type_messages: Messages API
+      url: URL điểm cuối
+      url_placeholder: http://localhost:11434
+      api_key: Khóa API (không bắt buộc)
+      # Model step of the dialog
+      model_id: ID mô hình
+      model_name: Tên hiển thị
+      model_url: URL điểm cuối (không bắt buộc)
+      vision: Nhận được ảnh
+      thinking: Suy nghĩ trước khi trả lời
+      max_output_tokens: Số token đầu ra tối đa
+      error:
+        missing_name: Nhập tên cho nhà cung cấp.
+        duplicate_name: Đã có một nhà cung cấp dùng tên này.
+        invalid_url: Nhập URL hợp lệ bắt đầu bằng http:// hoặc https://.
+        missing_id: Nhập ID mô hình.
+        duplicate_id: Nhà cung cấp này đã có một mô hình với ID này.
+        missing_url: Nhập URL điểm cuối của mô hình hoặc nhà cung cấp.
 
   # Accessibility panel
   accessibility:
@@ -3952,6 +4818,23 @@ prefs:
         field_label: 'Header xác thực (ví dụ: Bearer <token>) (không bắt buộc)'
         saved: Đã lưu header xác thực.
         removed: Đã xóa header xác thực.
+    resave:
+      title: Lưu lại nội dung
+      description: Sau khi thay đổi cấu hình, chẳng hạn thứ tự các trường, hãy lưu lại tất cả bài viết để chúng được ghi theo định dạng mới, trong một commit duy nhất. Bản thân nội dung không bị thay đổi và văn bản Markdown được giữ nguyên, ngoại trừ các thành phần trình soạn thảo được ghi theo đầu ra hiện tại của chúng. Các chú thích trong tệp sẽ bị xóa, trừ những chú thích ở đầu tệp và những chú thích được đặt bằng tùy chọn trường “comment”.
+      button_label: Lưu lại toàn bộ nội dung
+      checking: Đang kiểm tra các tệp…
+      nothing: Tất cả các tệp đã ở định dạng hiện tại.
+      summary: |
+        .input {$count :integer}
+        .match $count
+          * {{ {$count} tệp sẽ được cập nhật. }}
+      failed: |
+        .input {$count :integer}
+        .match $count
+          * {{ Không thể lưu lại {$count} tệp và chúng sẽ được giữ nguyên. Hãy xem bảng điều khiển của trình duyệt để biết chi tiết. }}
+      check_failed: Không thể kiểm tra các tệp. Vui lòng thử lại.
+      save_failed: Không thể lưu lại nội dung. Vui lòng thử lại.
+      confirm_button: Lưu lại
 
 # ==============================================================================
 # Keyboard Shortcuts
@@ -3962,6 +4845,8 @@ keyboard_shortcuts_:
   view_content_library: Xem thư viện nội dung
   view_asset_library: Xem thư viện tệp
   search: Tìm bài viết và tệp
+  next_page: Đến trang sau của danh sách được phân trang
+  previous_page: Đến trang trước của danh sách được phân trang
   create_entry: Tạo bài viết mới
   save_entry: Lưu bài viết
   cancel_editing: Hủy chỉnh sửa

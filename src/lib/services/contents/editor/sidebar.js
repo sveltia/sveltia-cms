@@ -8,6 +8,9 @@ import { getDraftEntryKey } from '$lib/services/contents/entry/entry-key';
 import { getReferencingRelationFields } from '$lib/services/contents/entry/relations';
 import { env } from '$lib/services/user/env.svelte';
 import { createRawState } from '$lib/services/utils/state.svelte';
+import { getUnpublishedEntryByDraft, isWorkflowEnabled } from '$lib/services/workflow';
+import { getUnresolvedCount } from '$lib/services/workflow/reviews/timeline';
+import { getWorkflowStages } from '$lib/services/workflow/stages';
 
 /**
  * @import { EntryDraft } from '$lib/types/private';
@@ -52,12 +55,41 @@ export const getSidebarPanelLabel = ({ key, badge }) => {
 export const sidebarSheetPanel = createRawState(null);
 
 /**
+ * Get the Review panel, if the draft’s entry is reviewed: its collection has a review stage, or it
+ * has an unpublished pull request.
+ * @param {EntryDraft | null | undefined} draft Entry draft.
+ * @returns {SidebarPanelDef | undefined} Panel.
+ */
+const getReviewPanel = (draft) => {
+  if (!draft) {
+    return undefined;
+  }
+
+  const pullRequest = getUnpublishedEntryByDraft(draft)?.workflow.pullRequest;
+
+  if (
+    !pullRequest &&
+    !(isWorkflowEnabled(draft.collection) && getWorkflowStages(draft.collection).length > 1)
+  ) {
+    return undefined;
+  }
+
+  return {
+    key: 'review',
+    icon: 'rate_review',
+    disabled: pullRequest?.number === undefined,
+    badge: getUnresolvedCount(pullRequest),
+  };
+};
+
+/**
  * Get the entry editor sidebar panels, in the order they’re listed.
  * @param {EntryDraft | null | undefined} draft Entry draft.
  * @returns {SidebarPanelDef[]} Panels.
  */
 export const getSidebarPanels = (draft) => {
   const { collectionName, fileName, isNew = true, canUseAssistant = false } = draft ?? {};
+  const review = getReviewPanel(draft);
 
   return [
     {
@@ -70,6 +102,7 @@ export const getSidebarPanels = (draft) => {
       icon: 'history',
       disabled: !backend.current?.isGit || isNew,
     },
+    ...(review ? [review] : []),
     // Comments kept by Sveltia CMS Additions. A new entry has nothing to attach them to yet
     ...(isAdditionsEnabled()
       ? [

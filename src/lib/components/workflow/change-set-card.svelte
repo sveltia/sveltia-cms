@@ -6,11 +6,12 @@
   import { _, locale as appLocale } from '@sveltia/i18n';
   import { Button } from '@sveltia/ui';
 
+  import ReviewBadge from '$lib/components/workflow/review-badge.svelte';
   import { switchChangeSet } from '$lib/services/backends/branch-selection';
   import { formatMonthDay } from '$lib/services/utils/date';
   import { getChangeSetId } from '$lib/services/workflow/branch';
+  import { getChangeSetStage } from '$lib/services/workflow/change-set-stages';
   import { getChangeSetName } from '$lib/services/workflow/change-set-state';
-  import { getChangeSetStage } from '$lib/services/workflow/change-sets';
   import { WORKFLOW_STATUS_LABELS } from '$lib/services/workflow/constants';
 
   /**
@@ -40,6 +41,7 @@
     {/if}
     <span role="none">{formatMonthDay(request.updatedDate, appLocale.current)}</span>
   </div>
+  <ReviewBadge pullRequest={request} />
   <Button
     variant="secondary"
     size="small"

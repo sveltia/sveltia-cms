@@ -942,7 +942,10 @@ describe('workflow/removal', () => {
         collectionFile: undefined,
         entries: [unpublishedEntry],
       });
-      expect(allEntries.current).toEqual([rewrittenPost, other]);
+      expect(allEntries.current).toEqual([
+        { ...rewrittenPost, commitDate: expect.any(Date) },
+        other,
+      ]);
     });
 
     test('brings the references to the whole selection up to date once a removal lands', async () => {

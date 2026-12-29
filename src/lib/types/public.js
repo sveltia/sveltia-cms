@@ -46,7 +46,7 @@
 
 /**
  * Supported media storage name.
- * @typedef {'default' | CloudMediaLibraryName | 'stock_assets' | 'image_creation'}
+ * @typedef {'default' | CloudMediaLibraryName | 'stock_assets' | 'image_creation' | 'youtube'}
  * MediaLibraryName
  */
 
@@ -419,6 +419,10 @@
  * @property {StockAssetProviderName[]} [providers] Enabled stock photo/video providers. The stock
  * photo/video section in the asset browser is hidden if an empty array is given. Default: all
  * supported providers.
+ * @property {'file' | 'url'} [video_output] What a Video field stores for a stock video. `file`
+ * downloads it into the repository; `url` stores the video’s URL on the service without downloading
+ * it, which also offers the videos when the default media library is disabled. Photos are always
+ * downloaded, as some services forbid linking to them. Default: `file`.
  */
 
 /**
@@ -437,6 +441,20 @@
  * @property {ImageCreationMethodName[]} [methods] Enabled ways to create an image. The New Image
  * section in the asset browser is hidden if an empty array is given, and so is the New button in
  * the Asset Library, which follows the global option. Default: all supported methods.
+ */
+
+/**
+ * Value a Video field stores for a YouTube video: `url` is the video page’s URL, `embed_url` is the
+ * URL of the privacy-enhanced embed player, `id` is the video ID, and `embed_code` is an `<iframe>`
+ * element. A start time and playlist in the pasted link are kept, except with `id`.
+ * @typedef {'url' | 'embed_url' | 'id' | 'embed_code'} YouTubeOutputFormat
+ */
+
+/**
+ * Options for linking YouTube videos in a Video field. It has no effect on other fields.
+ * @typedef {object} YouTubeMediaLibrary
+ * @property {YouTubeOutputFormat} [format] Value to store. Any of the formats is recognized when a
+ * value is read, so this can be changed without breaking existing content. Default: `url`.
  */
 
 /**
@@ -523,6 +541,8 @@
  * @property {ImageCreationOptions | false} [image_creation] Options for creating images in the CMS,
  * such as QR codes, photos and AI-generated images, offered in the Select Image dialog and the
  * Asset Library. Set to `false` to explicitly disable.
+ * @property {YouTubeMediaLibrary | false} [youtube] Options for linking YouTube videos in a Video
+ * field. Set to `false` to explicitly disable.
  */
 
 /**
@@ -2098,11 +2118,70 @@
  */
 
 /**
+ * Property a Video field can hold with the `fields` option.
+ * - `src`: video path or URL, or a YouTube value. Always required in the list.
+ * - `title`: text filled in from the title of a YouTube video.
+ * - `caption`: text entered by the user.
+ * - `description` and `credit`: text filled in from the asset’s metadata, if it has any. The credit
+ * can contain links in HTML.
+ * - `width` and `height`: size of the video file in pixels, filled in when a video is selected, and
+ * updated when the file is replaced. Unknown for a YouTube video.
+ * - `duration`: length of the video file in whole seconds, filled in and updated the same way as
+ * the size.
+ * @typedef {'src' | 'title' | 'caption' | 'description' | 'credit' | 'width' | 'height' |
+ * 'duration'} VideoPropertyName
+ */
+
+/**
+ * Property of a Video field with its options.
+ * @typedef {object} VideoPropertyOptions
+ * @property {string} name Key the property is saved under, e.g. `url`.
+ * @property {VideoPropertyName} [property] Property to be saved. Default: the `name` option value,
+ * which has to be a property name then.
+ * @property {string} [label] Label of the property to be displayed in the editor UI. Default:
+ * localized property name. For `src` of a single video, the label and the hint of the field itself
+ * are displayed instead.
+ * @property {Record<LocaleCode, string>} [label_localized] Labels for specific locales, keyed by
+ * locale code, taking precedence over `label`.
+ * @property {string} [hint] Help message to be displayed below the input UI.
+ * @property {Record<LocaleCode, string>} [hint_localized] Help messages for specific locales, keyed
+ * by locale code, taking precedence over `hint`.
+ * @property {boolean | LocaleCode[]} [required] Whether the property has to be filled in once a
+ * video is selected. Default: `false`. Ignored for `src`, which follows the field’s own `required`
+ * option, and for a read-only property.
+ * @property {boolean} [readonly] Whether to prevent users from editing the property. It’s still
+ * filled in when a video is selected. Default: `false`.
+ * @property {FieldI18nStrategy} [i18n] I18n strategy of the property. Default: `true` for a text
+ * property if the field has i18n enabled, so it can be translated even if the video is the same in
+ * every locale; otherwise the same as the field.
+ * @property {[string | RegExp, string]} [pattern] Validation format of a text property: a regular
+ * expression and an error message. Use the field’s own `pattern` option for `src`.
+ */
+
+/**
+ * Video field properties.
+ * @typedef {object} VideoFieldProps
+ * @property {'video'} widget Field type.
+ * @property {(VideoPropertyName | VideoPropertyOptions)[]} [fields] Properties to be saved along
+ * with the video, such as the title. With this option, the field value is an object holding the
+ * properties rather than a string, or a list of such objects if the field takes multiple videos. A
+ * value saved as a string is still read. Default: none, so only the video itself is saved.
+ * @see https://sveltiacms.app/docs/fields/video
+ */
+
+/**
+ * Video field definition. Like the Image field, it takes a video file, or a URL with the
+ * `choose_url` option. Only video files are listed and accepted by default.
+ * @typedef {SimpleCommonFieldProps & VisibleFieldProps & MultiValueFieldValidationProps &
+ * MediaFieldProps & VideoFieldProps & UniqueValueProps} VideoField
+ */
+
+/**
  * Visible field types.
  * @typedef {BooleanField | CodeField | ColorField | ComputeField | DateTimeField | FileField |
  * ImageField | KeyValueField | ListField | MapField | MarkdownField | NumberField | ObjectField |
- * RelationField | RichTextField | SelectField | SeoField | StringField | TextField | UuidField
- * } VisibleField
+ * RelationField | RichTextField | SelectField | SeoField | StringField | TextField | UuidField |
+ * VideoField} VisibleField
  */
 
 /**
@@ -2114,7 +2193,7 @@
 
 /**
  * Media field types.
- * @typedef {FileField | ImageField} MediaField
+ * @typedef {FileField | ImageField | VideoField} MediaField
  */
 
 /**
@@ -2143,7 +2222,7 @@
  * as well as some new field types.
  * @typedef {'boolean' | 'code' | 'color' | 'compute' | 'datetime' | 'file' | 'hidden' | 'image' |
  * 'keyvalue' | 'list' | 'map' | 'markdown' | 'number' | 'object' | 'relation' | 'richtext' |
- * 'select' | 'seo' | 'string' | 'text' | 'uuid'} BuiltInFieldType
+ * 'select' | 'seo' | 'string' | 'text' | 'uuid' | 'video'} BuiltInFieldType
  * @see https://decapcms.org/docs/widgets/
  * @see https://sveltiacms.app/docs/fields
  */
@@ -2344,6 +2423,10 @@
  * @property {boolean} [readonly] Whether to make the file read-only. Default: `false`. The file can
  * be viewed but not edited, and its assets stored in a file-level media folder can’t be changed.
  * It’s also read-only if the collection-level or global `readonly` option is `true`.
+ * @property {boolean} [admin] Whether to list the file in the Site Settings section of the
+ * Administration page instead of the collection list. Default: `false`. Only for singletons. With
+ * Sveltia CMS Additions, only users with the `admin` role see the file; this hides it in the UI and
+ * isn’t access control.
  * @see https://decapcms.org/docs/collection-file/
  * @see https://decapcms.org/docs/deploy-preview-links/
  * @see https://sveltiacms.app/docs/collections/files
@@ -2602,11 +2685,16 @@
  * editor sidebar, where users can chat with an AI model about the entry, using their own API key,
  * or the options for it. Default: `true`.
  * @property {EditorPreviewSize[]} [preview_sizes] Viewport sizes offered in the responsive design
- * mode of the preview pane, which is available with a custom preview template or preview style.
- * The list replaces the built-in Mobile, Tablet and Desktop sizes; an empty list, or one without a
- * valid size, keeps them.
+ * mode of the preview pane, which is available with a custom preview template, preview style or
+ * live preview. The list replaces the built-in Mobile, Tablet and Desktop sizes; an empty list, or
+ * one without a valid size, keeps them.
+ * @property {boolean} [live_preview] Whether to show the entry’s own page in the preview pane,
+ * updated as the entry is edited. It needs the `preview_path` option, and either a renderer worker
+ * (`<link rel="cms-preview-renderer">` on the admin page) or a page that accepts drafts. The
+ * built-in preview is used when neither is available. Default: `false`.
  * @see https://decapcms.org/docs/configuration-options/#editor
  * @see https://sveltiacms.app/docs/ui/content-editor/previews#disabling-previews
+ * @see https://sveltiacms.app/docs/ui/content-editor/live-preview
  */
 
 /**
@@ -2717,6 +2805,21 @@
  */
 
 /**
+ * Group of collections and singletons, shown under a heading of its own in the collection list. The
+ * collections and singletons behave as if they were listed in the `collections` and `singletons`
+ * options, so their names must be unique across the groups and those options. A group can’t hold
+ * groups of its own.
+ * @typedef {object} CollectionGroup
+ * @property {string} name Unique identifier for the group among its sibling groups.
+ * @property {string} [label] Label of the group heading. Default: `name` option value.
+ * @property {(Collection | CollectionDivider)[]} [collections] Set of collections, which can
+ * include dividers.
+ * @property {(CollectionFile | CollectionDivider)[]} [singletons] Set of singleton files, which can
+ * include dividers.
+ * @see https://sveltiacms.app/docs/collections#groups
+ */
+
+/**
  * Base collection properties.
  * @typedef {object} BaseCollectionProps
  * @property {string} name Unique identifier for the collection.
@@ -2796,6 +2899,25 @@
  */
 
 /**
+ * A companion file of an entry collection, given with the `companion_files` option: another file of
+ * each entry, with its own fields, edited in a tab of its own.
+ * @typedef {object} CompanionFile
+ * @property {string} name Unique identifier for the file within the collection.
+ * @property {string} [label] Label of the file’s tab. Default: `name`.
+ * @property {string} path File path template, relative to the collection `folder`, without the file
+ * extension. `{{slug}}` is the only supported template tag, and it’s required.
+ * @property {FileExtension} [extension] File extension. Default: the same as for a collection.
+ * @property {FileFormat} [format] File format. Default: the same as for a collection.
+ * @property {string | string[]} [frontmatter_delimiter] Delimiters to be used for the front matter.
+ * @property {BodyFieldOptions} [body_field] Options for the field that holds the Markdown body.
+ * @property {I18nOptions | boolean} [i18n] I18n options, like those of a collection file, on top of
+ * the collection’s. Default: `false`, a file that’s not localized.
+ * @property {FieldListItem[]} fields Fields of the file.
+ * @property {FieldGroup[]} [field_groups] Named groups of fields, shown in the editor as tabs. Use
+ * it instead of `fields`.
+ */
+
+/**
  * Entry collection properties.
  * @typedef {object} EntryCollectionProps
  * @property {string} [folder] Base folder path relative to the project root. It can contain
@@ -2823,6 +2945,10 @@
  * `field_groups` option is required.
  * @property {FieldGroup[]} [field_groups] Set of field groups, each shown as a tab in the editor,
  * to be used in place of the `fields` option.
+ * @property {CompanionFile[]} [companion_files] Other files of each entry, each with its own
+ * fields, format and i18n, edited in tabs next to the main file. All the files of an entry are
+ * saved together. Not supported with the `file`, `nested` or `meta.path` option. `{{slug}}` is then
+ * the only template tag allowed in the collection’s `path`, and it’s required.
  * @property {string} [path] File path relative to `folder`, without a file extension. It can
  * contain slashes to create subfolders. Default: `{{slug}}`. To use Hugo’s page bundle, set this to
  * `{{slug}}/index`.
@@ -2910,11 +3036,13 @@
  * it, a new entry is blank unless the user picks a template. Index files don’t use templates.
  * @property {FieldKeyPath | boolean} [aliases_field] Property name used to store URL aliases
  * (redirects) from an entry’s previous paths to its current path. Default: `aliases`, which is what
- * Hugo and Zola support out of the box. When an editor changes an entry’s slug, the entry’s
- * previous path is appended to this property. Set this to `false` to skip the processing. It has no
- * effect unless the `preview_path` option is also defined, because that option is what tells the
- * CMS an entry’s path on the live site. It also has no effect if a field with the same name is
- * defined in the `fields` option, in which case the property is left to the editor to manage.
+ * Hugo and Zola support out of the box. Whenever an entry’s path on the live site changes, e.g.
+ * because its slug, its folder or a field used in the `preview_path` option is edited, the previous
+ * published path is appended to this property. Set this to `false` to skip the processing. It has
+ * no effect unless the `preview_path` option is also defined, because that option is what tells the
+ * CMS an entry’s path on the live site, or if that option has a `{{uuid}}` tag or the like. It also
+ * has no effect if a field with the same name is defined in the `fields` option, in which case the
+ * property is left to the editor to manage.
  * @property {FieldKeyPath | boolean} [permalink_field] Property name used to store the entry’s path
  * on the live site, filled from the `preview_path` option each time the entry is saved, so a static
  * site generator can build the page at that path. Default: `false`. Set this to `true` to use
@@ -2923,6 +3051,18 @@
  * Eleventy not to build the page, is left untouched. It has no effect unless the `preview_path`
  * option is also defined, or if a field with the same name is defined in the `fields` option, in
  * which case the property is left to the editor to manage.
+ * @property {FieldKeyPath | boolean} [slug_field] Property name used to store a localized slug, so
+ * every locale’s file of an entry has the same name. Default: `false`. Set this to `true` to use
+ * the `slug` property, which is what Hugo builds a page’s URL from. Every locale’s file is named
+ * after the default locale’s slug, and the slug of each other locale is stored in this property of
+ * that locale’s file, unless it’s the same as the default one. With it, `{{slug}}` in
+ * `preview_path` stands for the localized slug. Files named after localized slugs are renamed when
+ * their entry is next saved. It only has an effect with localized slugs, enabled with the `i18n`
+ * slug option or the `localize` flag in the slug template, along with an i18n structure that has a
+ * file for each locale. Collections with nested entries are not supported. It also has no effect if
+ * a field with the same name is defined in the `fields` option, in which case the property is left
+ * to the editor to manage.
+ * @see https://gohugo.io/content-management/urls/#slug
  * @see https://www.11ty.dev/docs/permalinks/
  * @see https://decapcms.org/docs/collection-folder/
  * @see https://sveltiacms.app/docs/collections/entries
@@ -3699,12 +3839,16 @@
  * folders created or renamed in a collection with nested entries. They also apply to uploaded asset
  * file names and new asset folder names if the `slugify_filename` media library option is enabled.
  * @property {(Collection | CollectionDivider)[]} [collections] Set of collections. The list can
- * also contain dividers, which are used to group collections in the collection list. Either
- * `collections` or `singletons` option must be defined.
+ * also contain dividers, which are used to group collections in the collection list. At least one
+ * of the `collections`, `singletons` or `collection_groups` options must be defined.
  * @property {(CollectionFile | CollectionDivider)[]} [singletons] Set of singleton files, such as
  * the CMS configuration file or the homepage file. They are not part of any collection and can be
  * accessed directly through the collection list. The list can also contain dividers. See the
  * [documentation](https://sveltiacms.app/docs/collections/singletons) for details.
+ * @property {CollectionGroup[]} [collection_groups] Set of collection groups, each shown under a
+ * heading of its own in the collection list, after the ungrouped `collections`. They can be used
+ * along with the `collections` and `singletons` options. See the
+ * [documentation](https://sveltiacms.app/docs/collections#groups) for details.
  * @property {AssetCollection[]} [asset_collections] Set of asset collections.
  * @property {I18nOptions} [i18n] Global i18n options.
  * @property {EditorOptions} [editor] Editor view options.
@@ -4484,6 +4628,43 @@
  */
 
 /**
+ * Props for custom entry summary React components.
+ * @typedef {object} CustomEntrySummaryProps
+ * @property {Record<string, any>} data Content of the entry as a plain nested object, e.g.
+ * `data.title` or `data.authors`, in the default locale, or another locale if the entry has no
+ * content in the default one. It’s an empty object if there is no content.
+ * @property {string} summary Text summary of the entry, formatted with the collection’s `summary`
+ * option if defined, as shown in the entry list without a custom summary.
+ * @property {string} collection Collection name.
+ * @property {string} slug Entry slug.
+ * @property {LocaleCode | undefined} locale Locale code of the content, e.g. `en`. It’s
+ * `undefined` if i18n isn’t configured.
+ * @property {'list' | 'grid' | 'table'} viewType View type of the entry list.
+ * @property {GetAsset} getAsset Function that returns the asset item for a given path. Returns
+ * `undefined` if the asset is not found, the path is empty, or the row hasn’t been shown yet; the
+ * component is rendered again once it has been, and once the asset’s blob URL is available.
+ */
+
+/**
+ * Custom entry summary React component, which replaces the text of an entry in the entry list: a
+ * function or class component, or a component wrapped with `memo()` or `forwardRef()`.
+ * Hooks such as `useState` work when taken from the React instance bundled with the CMS, which is
+ * available as `CMS.React` or the `React` export of the npm package, not from another copy of
+ * React.
+ * @typedef {ComponentType<CustomEntrySummaryProps>} CustomEntrySummary
+ * @see https://sveltiacms.app/docs/api/entry-summaries
+ */
+
+/**
+ * Options for `CMS.registerEntrySummary()`.
+ * @typedef {object} CustomEntrySummaryOptions
+ * @property {string} collection Name of the entry collection whose entries are shown with the
+ * component.
+ * @property {CustomEntrySummary} component React component.
+ * @see https://sveltiacms.app/docs/api/entry-summaries
+ */
+
+/**
  * Options for the `addFile` prop of a custom field control.
  * @typedef {object} CustomFieldAddFileOptions
  * @property {string} [name] File name, including the extension. Required when a `Blob` is given
@@ -4501,9 +4682,10 @@
 /**
  * Options for the `pickFile` prop of a custom field control.
  * @typedef {object} CustomFieldPickFileOptions
- * @property {'image' | 'file'} [kind] Kind of asset to pick. `image` limits the dialog to images,
- * the way a built-in Image field does. If omitted, the dialog is limited to images when `accept`
- * only lists image types, and offers any file otherwise.
+ * @property {'image' | 'video' | 'file'} [kind] Kind of asset to pick. `image` limits the dialog
+ * to images and `video` to videos, the way a built-in Image or Video field does. If omitted, the
+ * dialog is limited to images or videos when `accept` only lists those types, and offers any file
+ * otherwise.
  * @property {string} [accept] Comma-separated list of accepted file types, such as `image/*` or
  * `.pdf,.docx`, applied to files uploaded through the dialog. Same as the `accept` option of a
  * built-in File/Image field.

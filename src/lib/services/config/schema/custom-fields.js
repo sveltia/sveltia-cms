@@ -12,22 +12,13 @@ import { compileSchema } from '$lib/services/config/schema/validator';
 let validateSchema;
 
 /**
- * Get the field types registered with a schema, and their schemas, which tell whether a schema
- * extended with them, see {@link applyCustomFieldSchemas}, is still up to date.
- * @returns {any[]} Field type names, each followed by its schema.
- */
-export const getCustomFieldSchemaSignature = () =>
-  [...customFieldTypeRegistry].flatMap(([name, { schema }]) =>
-    isObject(schema) ? [name, schema] : [],
-  );
-
-/**
  * Build a conditional schema for each field type registered with a schema, applying that schema to
  * the fields that use the type. A schema that can’t be compiled is dropped with a warning, so one
  * bad registration can’t stop the rest of the configuration from being validated.
+ * @param {() => void} [onIgnored] Called for each schema that’s dropped.
  * @returns {Record<string, any>[]} Conditional schemas.
  */
-const getCustomFieldSchemas = () => {
+const getCustomFieldSchemas = (onIgnored) => {
   /** @type {Record<string, any>[]} */
   const schemas = [];
 
@@ -44,6 +35,7 @@ const getCustomFieldSchemas = () => {
     if (validateSchema(schema).length) {
       // eslint-disable-next-line no-console
       console.warn(`Ignoring the invalid schema registered for the \`${name}\` field type`);
+      onIgnored?.();
 
       return;
     }
@@ -71,14 +63,16 @@ const getCustomFieldSchemas = () => {
  * options belong. The registry is read on every configuration load rather than baked into the
  * downloaded schema, because field types are registered by the site’s own script.
  * @param {Record<string, any>} schema Schema to extend.
+ * @param {object} [options] Options.
+ * @param {() => void} [options.onIgnored] Called for each registered schema that can’t be used.
  * @returns {Record<string, any>} Extended schema, or the original one if no field type has been
  * registered with a schema.
  * @see https://decapcms.org/docs/custom-widgets/#registerwidget
  * @see https://sveltiacms.app/docs/api/field-types
  */
-export const applyCustomFieldSchemas = (schema) => {
+export const applyCustomFieldSchemas = (schema, { onIgnored } = {}) => {
   const customField = schema.definitions?.CustomField;
-  const schemas = isObject(customField) ? getCustomFieldSchemas() : [];
+  const schemas = isObject(customField) ? getCustomFieldSchemas(onIgnored) : [];
 
   if (!schemas.length) {
     return schema;

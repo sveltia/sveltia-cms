@@ -23,9 +23,13 @@ reorder: Изменить порядок
 # Dialog and form actions: confirmation and cancellation
 cancel: Отмена
 done: Готово
+close: Закрыть
 save: Сохранить
 # Progress indicator shown on the save button while a save operation is in progress
 saving: Сохранение…
+# Editor toolbar button label used instead of `save` with Preview Workflow, where a save makes a
+# draft rather than publishing the entry
+save_draft: Сохранить черновик
 
 # Publishing actions: used when committing changes to the repository
 publish: Опубликовать
@@ -52,6 +56,17 @@ collapse_all: Свернуть все
 insert: Вставить
 restore: Восстановить
 discard: Отбросить
+
+# Rich text editor equation dialog
+insert_equation: Вставить формулу
+edit_equation: Редактировать формулу
+# Accessible names of the TeX input and the inline/block choice; Don’t localize TeX
+equation_tex: TeX
+equation_display: Отображение
+equation_inline: В строке
+equation_block: Отдельным блоком
+# Error message below the TeX input; Don’t localize `$`
+equation_invalid: Это нельзя записать между знаками доллара. Проверьте, нет ли в формуле `$`, его нужно записывать как `\\$`.
 
 # ==============================================================================
 # Common UI Elements
@@ -184,6 +199,9 @@ sign_in_error:
   TOKEN_REQUEST_FAILED: Не удалось запросить токен доступа. Попробуйте позже.
   TOKEN_REFRESH_FAILED: Не удалось обновить токен доступа. Попробуйте позже.
   MALFORMED_RESPONSE: Сервер ответил некорректными данными. Попробуйте позже.
+  # Errors the Git host reports when it sends the user back from its authorization page. {$reason} is the untranslated reason it gave, e.g. “The requested scope is invalid, unknown, or malformed.” or an error code like invalid_scope
+  AUTH_REQUEST_DENIED: 'Вход был отменён, или Git-хостинг отклонил его: {$reason}'
+  AUTH_REQUEST_FAILED: 'Git-хостинг не смог авторизовать вход: {$reason}'
 
 # Backend and repository validation errors
 # Shown when the configured backend or repository is invalid or inaccessible
@@ -244,7 +262,7 @@ sign_in_with_mobile_instruction: Отсканируйте QR-код ниже с 
 # Confirmation dialog shown when the CMS is opened with a sign-in link from the mobile sign-in
 # QR code. {$account} is the account name, {$service} is the Git service name, e.g. GitHub
 sign_in_with_link: Вход по ссылке
-sign_in_with_link_confirmation: По этой ссылке вы войдёте как {$account} в {$service}, а настройки будут скопированы с устройства, на котором она была создана. Продолжайте, только если вы создали эту ссылку сами.
+sign_in_with_link_confirmation: По этой ссылке вы войдёте как {$account} в {$service}, а настройки будут скопированы с устройства, на котором она была создана. Ключи API и настройки, сохранённые на этом устройстве, будут заменены настройками из ссылки. Продолжайте, только если вы создали эту ссылку сами.
 
 # Sign-in with Sveltia CMS Additions, which manages its own user accounts instead of the Git
 # service’s. Don’t localize “Sveltia CMS Additions”
@@ -299,11 +317,21 @@ additions:
     password: Пароль
     # {$service} is the Git host, e.g. GitHub
     provider_only_no_password: В вашу учётную запись можно войти только через {$service}, поэтому у неё нет пароля, который можно было бы изменить. Администратор может выдать пароль, сбросив его.
+  # Shown on the sign-in page to an admin while GitLab rejects the stored token
+  repair:
+    title: Нужны новые токены GitLab
+    description: GitLab больше не принимает токен, с помощью которого этот сайт подключается к нему, поэтому загрузить содержимое невозможно. Чтобы продолжить, введите новые токены. Оставьте поля OAuth пустыми, чтобы сохранить текущее приложение.
+    try_again: Попробовать войти ещё раз
   setup:
     use_admin_secret: Использовать секрет администратора
     title: Настройка Sveltia CMS Additions
     secret_description: Введите секрет администратора, заданный в настройках вашего сервиса Sveltia CMS Additions. Он хранится только в этой вкладке на время настройки.
     admin_secret: Секрет администратора
+    admin_secret_weak_warning: Секрет администратора, заданный в настройках вашего сервиса Sveltia CMS Additions, не выглядит случайным. Он по-прежнему действует, но замените его результатом команды `openssl rand -base64 32`, разблокируйте здесь сохранённые настройки с помощью предыдущего секрета, а затем смените ключ данных.
+    generate_secret: Сгенерировать секрет
+    generated_secret: Сгенерированный секрет
+    copy_secret: Копировать секрет
+    generate_secret_description: Скопируйте его, задайте как `ADMIN_SECRET` в своём сервисе Sveltia CMS Additions, например как секрет в панели управления Cloudflare, при необходимости разверните сервис заново, а затем введите секрет здесь. Он нигде не сохраняется, поэтому держите копию в менеджере паролей.
     continue: Продолжить
     back: Назад ко входу
     admin_title: Учётная запись администратора
@@ -373,7 +401,13 @@ additions:
     previous_secret: Предыдущий секрет администратора
     unlock: Разблокировать
     rekey: Начать заново
-    rekey_confirmation: Если начать заново, учётные данные приложения GitHub App и другие сохранённые секреты будут удалены, а все пользователи выйдут из системы. Пароли сохранятся. Продолжить?
+    rekey_confirmation: Если начать заново, учётные данные приложения GitHub App и другие сохранённые секреты будут удалены, все пользователи выйдут из системы, а их учётные записи на Git-хостинге будут отвязаны. Администратору придётся привязать каждого пользователя заново. Регистрация по правилам регистрации приостанавливается, пока администратор не включит её снова. Пароли сохранятся. Продолжить?
+    data_key_title: Ключ данных
+    data_key_description: Ключ данных шифрует секреты, которые хранит сервис. При смене секрета администратора ключ данных не меняется, поэтому, если секрет мог стать известен посторонним, смените его, а затем смените здесь ключ данных.
+    rotate_data_key: Сменить ключ данных
+    rotate_data_key_confirmation: Все сохранённые секреты будут зашифрованы новым ключом данных, а все пользователи, включая вас, выйдут из системы. Подключения, учётные записи провайдеров и пароли сохранятся. Продолжить?
+    data_key_rotated: Ключ данных сменён, и все пользователи вышли из системы. Всё, что уже могли прочитать, остаётся скомпрометированным, поэтому замените также сохранённые ключи и токены на своём Git-хостинге и в других сервисах.
+    try_again: Попробовать ещё раз
     result:
       ok: GitHub подключён. Теперь вы можете войти.
       github_app_not_created: Приложение GitHub App не было создано. Используйте секрет администратора, чтобы попробовать ещё раз.
@@ -548,6 +582,13 @@ additions:
       # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
       # Git host, e.g. GitLab
       rule_members_hidden: По этому правилу никто не может зарегистрироваться, так как Sveltia CMS Additions не видит на {$service}, кто к нему относится.
+      # Shown in the sign-up rules while they’re paused, e.g. after Start Over. {$service} is the
+      # Git host, e.g. GitHub
+      rules_paused_notice: Регистрация по этим правилам приостановлена. Если вы использовали «Начать заново», учётные записи {$service} у всех пользователей были отвязаны. Сначала снова привяжите учётные записи существующих пользователей, а затем включите регистрацию. Иначе они получат новые учётные записи, даже если старые были отключены.
+      # Label of the switch that pauses or resumes sign-ups through the rules
+      rules_enabled: Разрешить регистрацию по этим правилам
+      resume_rules: Снова включить регистрацию
+      rules_resumed: Регистрация снова включена.
       save: Сохранить настройки входа
       saved: Настройки входа сохранены.
     domains_tab: Домены
@@ -596,6 +637,8 @@ additions:
       oauth_on: Настроен
       oauth_off: Не настроен
       repository_tokens: Токены, которые выдаёт сервис, действуют только для этого репозитория.
+      # Shown for a Forgejo instance where the limit of tokens couldn’t be checked
+      repository_tokens_unverified: Sveltia CMS Additions не удалось убедиться, что выдаваемые им токены ограничены этим репозиторием. Замените подключение ниже, чтобы проверить ещё раз. Если это сообщение всё равно появляется, обновитесь до Forgejo 15 или новее, а до тех пор предоставьте учётным записям ботов доступ только к этому репозиторию.
       # {$service} is the Git host, e.g. Gitea
       all_repositories: '{$service} не может ограничить токен одним репозиторием, поэтому предоставьте учётным записям ботов доступ только к этому репозиторию.'
       statuses:
@@ -643,6 +686,7 @@ additions:
     wrong_admin_secret: Неверный секрет администратора.
     admin_secret_missing: Секрет администратора не задан в настройках сервиса Sveltia CMS Additions.
     admin_secret_too_short: Секрет администратора, заданный в настройках сервиса Sveltia CMS Additions, слишком короткий. Используйте не менее 32 случайных символов.
+    admin_secret_weak: Секрет администратора, заданный в настройках сервиса Sveltia CMS Additions, не выглядит случайным. Замените его результатом команды `openssl rand -base64 32`.
     wrong_previous_secret: Неверный предыдущий секрет администратора.
     not_an_admin: Этот пользователь не является администратором. Выберите другое имя пользователя.
     invalid_username: Имя пользователя должно содержать от 3 до 30 строчных латинских букв, цифр, точек, дефисов или подчёркиваний.
@@ -661,6 +705,8 @@ additions:
     invalid_credentials_input: 'Не удалось сохранить учётные данные: {$detail}'
     user_disabled: Эта учётная запись отключена. Обратитесь за помощью к администратору.
     too_many_attempts: Слишком много попыток. Попробуйте позже.
+    too_many_comments: У этой записи или у этого сайта слишком много комментариев, поэтому новые добавить нельзя.
+    body_too_large: Запрос слишком большой.
     wrong_password: Неверный текущий пароль.
     same_password: Выберите новый пароль, отличный от текущего.
     invalid_github_login: Это недопустимое имя пользователя GitHub.
@@ -688,6 +734,7 @@ additions:
     rule_group_not_connected: Sveltia CMS Additions не видит на {$provider}, кто входит в группу из правила регистрации.
     provider_not_set_up: Sveltia CMS Additions ещё не подключён к {$provider}. Попросите администратора завершить настройку.
     provider_sign_in_unavailable: Для входа через {$provider} нужно OAuth-приложение. Сначала добавьте его к подключению в разделе «Git-сервис».
+    provider_access_required: У вашей учётной записи {$provider} нет доступа на запись к репозиторию, поэтому вы не можете запланировать публикацию.
     invalid_url: По этому URL нет экземпляра Gitea или Forgejo. Убедитесь, что он начинается с `https://`.
     invalid_repository: Репозиторий должен быть указан в формате `owner/name`.
     invalid_bot_credentials: Git-сервис не принимает имя пользователя и пароль учётной записи бота. Учётная запись бота не может использовать двухфакторную аутентификацию.
@@ -706,6 +753,7 @@ additions:
     project_not_found: Токен не видит проект. Проверьте путь к проекту и роль токена в нём.
     same_token: Редактору и читателю нужны отдельные токены разных пользователей.
     data_key_locked: Sveltia CMS Additions нельзя использовать, пока администратор не завершит смену секрета администратора.
+    data_key_changed: Во время этого запроса изменился ключ данных или сохранённые секреты, поэтому он не был выполнен. Попробуйте ещё раз.
     not_configured: Sveltia CMS Additions настроен неправильно. Обратитесь за помощью к администратору.
     origin_not_allowed: Этому сайту не разрешено использовать Sveltia CMS Additions. Попросите администратора добавить его в разрешённые домены.
     provider_mismatch: Sveltia CMS Additions подключён к другому Git-сервису, а не к тому, который использует этот сайт. Попросите администратора проверить конфигурацию.
@@ -728,6 +776,8 @@ additions:
     invalid_email_provider: Этот поставщик эл. почты не поддерживается.
     # A user whose password an admin has reset signs in another way, e.g. with GitHub
     temporary_password: Ваш пароль был сброшен. Войдите со своим именем пользователя и временным паролем, который вам выдал администратор, а затем выберите новый.
+    # Shown to whoever can’t sign in as the Git host rejects the site’s stored token
+    git_token_rejected: GitLab больше не принимает токен, с помощью которого этот сайт подключается к нему. Попросите администратора войти и ввести новые токены.
     # {$url} is the URL of the service
     incompatible: Эта версия Sveltia CMS не работает с сервисом Sveltia CMS Additions по адресу {$url}.
     unreachable: Не удалось связаться с Sveltia CMS Additions. Попробуйте позже.
@@ -830,10 +880,18 @@ install_as_app: Установить как приложение
 contents: Содержимое
 assets: Ресурсы
 editorial_workflow: Редакционный процесс
+# Label and tooltip of the Editorial Workflow button in the page switcher when it has a badge with
+# the number of items in review. {$count} is that number
+editorial_workflow_in_review_count: 'Редакционный процесс (на рассмотрении: {$count :integer})'
+# Same, but used when the workflow has no In Review stage, so the items in the Ready stage are
+# counted instead. {$count} is that number
+editorial_workflow_ready_count: 'Редакционный процесс (готово: {$count :integer})'
 # Name of the Editorial Workflow page when all the content uses Preview Workflow, which has no
 # review stages, so the page only lists the drafts
 drafts: Черновики
 cms_config: Конфигурация CMS
+# Administration section listing the singletons with the `admin` option
+site_settings: Настройки сайта
 # Mobile menu page title (shown only on small screens)
 menu: Меню
 # Mobile menu page section heading listing the custom pages registered by the site
@@ -901,7 +959,11 @@ publishing_changes_failed: Не удалось опубликовать изме
 
 # Notifications: button aria-labels and section headings
 show_notifications: Показать уведомления
+# Same, but used when there are some. {$count} is the number of notifications
+show_notifications_count: Показать уведомления ({$count :integer})
 notifications: Уведомления
+# Shown in the notifications menu when it’s empty
+no_notifications: У вас нет уведомлений.
 
 # Account menu: button aria-labels and section headings
 show_account_menu: Показать меню учётной записи
@@ -912,10 +974,26 @@ account: Учётная запись
 live_site: Рабочий сайт
 git_repository: Git-репозиторий
 settings: Настройки
+settings_load_failed: Не удалось загрузить настройки. Попробуйте позже.
 
 # Page for the people who look after the CMS, apart from the personal settings: user management
 # and the CMS configuration
 administration: Администрирование
+
+# Branch menu: button label and tooltip, and the states of its list
+switch_branch: Переключить ветку
+# Branch menu: current branch fallback label and menu name
+branch_menu: Ветка
+loading_branches: Загрузка веток…
+no_branches: Ветки не найдены.
+# Toast notification shown when the branch requested with the `branch` URL parameter isn’t available
+# {$branch} is the branch name
+branch_not_available: Ветка «{$branch}» недоступна, поэтому используется ветка по умолчанию.
+# Button on the sign-in error page that opens the CMS on the default branch when the branch requested with the `branch` URL parameter can’t be loaded
+back_to_default_branch: Вернуться к ветке по умолчанию
+# Infobar shown on a small screen while the CMS works on a branch other than the configured one
+# {$branch} is the branch name
+other_branch_notice: Вы работаете в ветке «{$branch}».
 
 # Help menu: button aria-labels and section headings
 show_help_menu: Показать меню справки
@@ -985,6 +1063,7 @@ asset_location:
   repository: Ваш сайт
   external: Внешние расположения
   stock_photos: Стоковые фото
+  stock_videos: Стоковые видео
   # Ways to create an image, such as a QR code
   new_image: Новое изображение
 
@@ -1050,6 +1129,53 @@ file_not_found: Файл не найден.
 # {$selected} is the selected item count and {$total} is the total item count
 x_of_x_selected: '{$selected} из {$total} выбрано'
 
+# Pagination of the entry list, shown below it
+# Accessible name of the pagination controls
+pagination: Постраничная навигация
+previous_page: Предыдущая страница
+next_page: Следующая страница
+# Accessible name of the menu to pick a page
+page: Страница
+# {$page} is a page number, as listed in the menu
+page_x: Страница {$page :integer}
+# Accessible name of the menu to pick the number of items on a page
+items_per_page: Элементов на странице
+# {$count} is the number of items on a page, as listed in the menu
+x_per_page: '{$count :integer} на странице'
+# Position of the items on the current page, e.g. “26–50 of 340”. {$first} and {$last} are the
+# positions of the first and last items, and {$total} is the total number of items
+page_range: '{$first :integer}–{$last :integer} из {$total :integer}'
+# Announced to screen readers when the page changes. {$page} is the page number and {$count} is the
+# number of pages
+page_x_of_y: Страница {$page :integer} из {$count :integer}
+# Banner shown above the entry list when every entry on the current page is selected, like Gmail’s.
+# {$count} is the number of entries on the page
+all_x_entries_on_page_selected: |
+  .input {$count :integer}
+  .match $count
+    one  {{ На этой странице выбрана {$count} запись. }}
+    few  {{ На этой странице выбраны {$count} записи. }}
+    many {{ На этой странице выбрано {$count} записей. }}
+    *    {{ На этой странице выбрано {$count} записей. }}
+# Button in the banner that selects the entries on the other pages too. {$count} is the total number
+# of entries
+select_all_x_entries: |
+  .input {$count :integer}
+  .match $count
+    one  {{ Выбрать всё: {$count} запись }}
+    few  {{ Выбрать все {$count} записи }}
+    many {{ Выбрать все {$count} записей }}
+    *    {{ Выбрать все {$count} записей }}
+# Banner shown once every entry on every page is selected. {$count} is the total number of entries
+all_x_entries_selected: |
+  .input {$count :integer}
+  .match $count
+    one  {{ Выбрана {$count} запись. }}
+    few  {{ Выбраны все {$count} записи. }}
+    many {{ Выбраны все {$count} записей. }}
+    *    {{ Выбраны все {$count} записей. }}
+clear_selection: Снять выделение
+
 # View switcher: toggle between list and grid views
 switch_view: Переключить вид
 table_view: Вид таблицей
@@ -1107,6 +1233,18 @@ descending_number: '{$label}, по убыванию'
 # Filter menu: button labels and options
 filter: Фильтровать
 filtering_options: Параметры фильтрации
+# Value filter in the Filter menu: its label followed by the number of picked values, e.g.
+# “Category (2)”. {$label} is the filter label and {$count} is the number of picked values
+filter_label_with_count: '{$label} ({$count :integer})'
+# Filter menu item opening a dialog to pick from a long list of values: the filter label, followed
+# by the number of picked values if any. {$label} is the filter label and {$count} is the number of
+# picked values
+filter_label_dialog: '{$label}…'
+filter_label_with_count_dialog: '{$label} ({$count :integer})…'
+# Accessible name of the search box in the dialog listing the values of a filter
+search_values: Поиск значений
+# Filter menu item that turns every filter off
+clear_filters: Сбросить фильтры
 
 # Group menu: button labels and options
 group: Группировать
@@ -1221,6 +1359,20 @@ back_to_parent_folder: Назад к родительской папке
 
 # Search page: headings and aria-labels
 search_results: Результаты поиска
+# Accessible name of the dropdown that limits a search to a collection or an asset folder
+search_in: Искать в
+# Dropdown option to search every collection
+all_contents: Всё содержимое
+# Heading of the search results outside the collection the search has started from
+other_collections: Другие коллекции
+# Heading of the search results outside the asset folder the search has started from
+other_folders: Другие папки
+# Buttons shown when nothing matches in the collection or folder being searched
+search_all_contents: Искать во всём содержимом
+search_all_assets: Искать во всех ресурсах
+# Added to the screen reader announcement when a search is limited
+# {$target} is the name of a collection or an asset folder
+searching_in_x: 'Поиск в: {$target}.'
 # {$terms} is the current search query text
 search_results_for_x: Результаты поиска по запросу «{$terms}»
 
@@ -1423,6 +1575,15 @@ copy_options: Параметры копирования
 edit_asset: Редактировать ресурс
 # {$name} is the selected asset name
 edit_x: Редактировать {$name}
+# {$name} is the description of a stock video, which can be played in the Select Video dialog
+play_x: Воспроизвести {$name}
+stop_x: Остановить {$name}
+
+# Shown when the Asset Library’s dialogs, e.g. to select or upload assets, can’t be loaded
+asset_tools_load_failed: Не удалось загрузить инструменты для ресурсов. Попробуйте ещё раз.
+
+# Shown when the image editor or a panel to create an image can’t be loaded
+image_tools_load_failed: Не удалось загрузить инструменты для изображений. Попробуйте ещё раз.
 
 # Image editor: dialog for cropping, rotating and resizing an image, opened from the Asset Library or
 # the Select Image dialog. The dialog title is the “edit_x” string above
@@ -1543,8 +1704,10 @@ replace_x: Заменить {$name}
 # File/Image field: labels of the Replace and Remove buttons
 replace_file: Заменить файл
 replace_image: Заменить изображение
+replace_video: Заменить видео
 remove_file: Убрать файл
 remove_image: Убрать изображение
+remove_video: Убрать видео
 
 # File selection prompts: drop zones and file pickers
 # Browse prompt shown when drag-and-drop is unavailable on desktop and pointer devices
@@ -1893,6 +2056,47 @@ no_entries_created: В этой коллекции пока нет записе�
 create_new_entry: Создать новую запись
 # “Entry” option label in the create button menu
 entry: Запись
+# Option in the create button menu to start an entry without a template
+blank_entry: Пустая запись
+
+# Entry templates: menu item in the editor’s overflow menu to save the open entry as a template
+save_as_template: Сохранить как шаблон…
+# Title of the dialog saving an entry as a template
+save_entry_as_template: Сохранить как шаблон
+# Accessible name of the text field for the name of a template
+template_name: Название шаблона
+# Description above the text field for the name of a template
+enter_template_name: Введите название шаблона.
+# Note shown when a template with the entered name exists
+template_replace_note: Шаблон с таким названием уже существует. Он будет заменён.
+# Note shown when some files or related entries of the entry can’t be part of the template
+template_assets_note: Несохранённые файлы и файлы, принадлежащие только этой записи, а также ссылки на несохранённые записи не будут включены в шаблон.
+# Toast shown after an entry has been saved as a template
+template_saved: Шаблон сохранён.
+# Error shown when a template couldn’t be saved
+saving_template_failed: Не удалось сохранить шаблон. Попробуйте ещё раз.
+# Option in the create button menu to rename or delete templates
+manage_templates: Управление шаблонами…
+# Title of the dialog listing templates, and the accessible name of the list
+manage_templates_title: Управление шаблонами
+# Text shown in the dialog listing templates when there are none
+no_templates: Шаблонов нет.
+# Validation errors for the name of a template
+template_name_error:
+  empty: Введите название.
+  duplicate: Это название уже использует другой шаблон.
+# Error shown when a template couldn’t be renamed
+renaming_template_failed: Не удалось переименовать шаблон. Попробуйте ещё раз.
+# Title of the dialog confirming the deletion of a template
+delete_template: Удалить шаблон
+# Accessible name of the button deleting a template; {$name} is the template name
+delete_template_x: Удалить {$name}
+# {$name} is the template name
+confirm_deleting_template: Вы уверены, что хотите удалить шаблон «{$name}»?
+# Added to `confirm_deleting_template` for the collection’s default template
+confirm_deleting_default_template: Это шаблон по умолчанию, поэтому новые записи будут создаваться пустыми.
+# Error shown when a template couldn’t be deleted
+deleting_template_failed: Не удалось удалить шаблон. Попробуйте ещё раз.
 
 # Special entry types
 # Fallback label for collection index files when no custom label is configured
@@ -1963,6 +2167,53 @@ assets_saved_and_published: |
     few  {{ Сохранено и опубликовано {$count} ресурса. }}
     many {{ Сохранено и опубликовано {$count} ресурсов. }}
     *    {{ Сохранено и опубликовано {$count} ресурсов. }}
+assets_submitted_for_review: |
+  .input {$count :integer}
+  .match $count
+    1    {{ Ресурс отправлен на рассмотрение. }}
+    one  {{ {$count} ресурс отправлен на рассмотрение. }}
+    few  {{ {$count} ресурса отправлены на рассмотрение. }}
+    many {{ {$count} ресурсов отправлено на рассмотрение. }}
+    *    {{ {$count} ресурсов отправлено на рассмотрение. }}
+assets_replacement_needs_direct_changes: Эта замена также изменяет записи, а их пока нельзя проверить из библиотеки ресурсов. Чтобы заменить ресурс, задайте параметр `direct_asset_changes`.
+assets_replacement_spans_reviews: Эти файлы нельзя заменить вместе, так как они ожидают рассмотрения в разных пул-реквестах. Сначала опубликуйте или отбросьте их.
+asset_awaiting_review: Ожидает рассмотрения
+asset_awaiting_review_note: Этот файл сохранён для рассмотрения и не появится на сайте, пока не будет опубликован.
+assets_publish_failed: Не удалось опубликовать файл. Попробуйте ещё раз.
+assets_discard_failed: Не удалось отбросить файл. Попробуйте ещё раз.
+assets_publish_refused_changed: Файлы были изменены после того, как вы их открыли. Перед публикацией перезагрузите страницу, чтобы проверить последнюю версию.
+assets_publish_refused_other: Эти файлы нельзя опубликовать здесь, так как вместе с ними идут другие изменения, которые CMS не может вам показать. Попросите разработчика проверить их.
+asset_request_title: |
+  .input {$count :integer}
+  .match $count
+    1    {{ Изменённый файл }}
+    one  {{ {$count} изменённый файл }}
+    few  {{ {$count} изменённых файла }}
+    many {{ {$count} изменённых файлов }}
+    *    {{ {$count} изменённых файлов }}
+asset_discard_confirm_title: Отбросить изменения
+asset_discard_confirm_uploads: Загруженные файлы будут удалены. Это действие нельзя отменить.
+asset_discard_confirm_other: Ожидающие изменения будут отброшены. Файлы останутся без изменений.
+asset_publish_confirm_title: Опубликовать изменения
+asset_publish_confirm_upload: Загруженные файлы будут опубликованы на вашем сайте.
+asset_publish_confirm_delete: Удалённые файлы будут убраны с вашего сайта.
+asset_publish_confirm_metadata: Изменения метаданных будут опубликованы.
+assets_pending_change: У этого файла есть изменения, ожидающие рассмотрения. Сначала опубликуйте или отбросьте их.
+asset_request_not_allowed: Сейчас это действие с пул-реквестом выполнить нельзя. Возможно, изменился его этап или ваши права.
+asset_request_move_next: Переместить на этап «{$stage}»
+asset_request_working: Обновление файлов…
+asset_request_published: Файлы опубликованы.
+asset_request_discarded: Файлы отброшены.
+asset_awaiting_stage_note: Прежде чем публиковать, переместите его на этап «{$stage}» на странице редакционного процесса.
+asset_awaiting_review_delete_note: Удаление этого файла сохранено для рассмотрения. Файл останется на вашем сайте, пока удаление не будет опубликовано.
+asset_awaiting_review_metadata_note: Изменения метаданных этого файла сохранены для рассмотрения и не появятся на сайте, пока не будут опубликованы.
+asset_request_file_deleted: '{$path} (удалён)'
+asset_request_file_metadata: Метаданные файла {$path}
+asset_request_metadata_unavailable: Содержимое недоступно. Проверьте пул-реквест в Git-сервисе.
+# Warning in the dialog confirming that files are published, listing the ones that may be unsafe
+publish_active_files: 'Эти файлы не относятся к обычным медиафайлам или документам и могут выполнять скрипты на вашем сайте или изменять способ его сборки. Публикуйте их, только если доверяете им:'
+assets_deletion_needs_direct_changes: Удаление этого ресурса также изменяет записи, а их пока нельзя проверить из библиотеки ресурсов. Чтобы удалить ресурс, задайте параметр `direct_asset_changes`.
+assets_deletion_now_used: Записи теперь используют файлы, подлежащие удалению, поэтому опубликовать удаление нельзя. Обновите эти записи или отбросьте удаление.
 asset_urls_copied: |
   .input {$count :integer}
   .match $count
@@ -2106,6 +2357,34 @@ editor_options: Параметры редактора
 # Preview controls
 show_second_pane: Показать вторую панель
 show_preview: Показать предпросмотр
+preview_file: Предпросмотр {$name}
+# Responsive design mode of the preview pane, which shows the preview at the size of a device.
+# Label of the button that turns the mode on and off
+responsive_design_mode: Режим адаптивного дизайна
+# Accessible label of the bar of controls above the preview
+preview_size_controls: Управление размером предпросмотра
+# Accessible label of the menu of viewport sizes
+preview_size: Размер предпросмотра
+# Names of the built-in viewport sizes
+preview_size_mobile: Мобильный
+preview_size_tablet: Планшет
+preview_size_desktop: Компьютер
+# Choice shown in the size menu when the size isn’t one of those listed
+preview_size_custom: Свой размер
+# Accessible labels of the number inputs for the viewport size in pixels
+preview_width: Ширина области просмотра
+preview_height: Высота области просмотра
+# Placeholder of the height input when the preview fills the pane’s height
+preview_height_auto: Авто
+# Button that swaps the width and height of the viewport
+rotate_preview: Повернуть
+# Accessible label of the zoom menu
+preview_zoom: Масштаб
+# Zoom option that scales the preview down to fit the pane
+preview_zoom_fit: По размеру
+# Accessible labels of the handles dragged to resize the preview
+resize_preview_width: Изменить ширину предпросмотра
+resize_preview_height: Изменить высоту предпросмотра
 
 # Editor settings
 sync_scrolling: Синхронизировать прокрутку
@@ -2120,6 +2399,9 @@ locale_content_error_short: (ошибка)
 field_groups: Группы полей
 # Short status indicator appended to field group names
 field_group_error_short: (ошибка)
+
+# Accessible name of the tabs for the files an entry is made of, shown in the editor
+entry_files: Файлы записи
 
 # Pane labels
 edit: Редактировать
@@ -2138,6 +2420,18 @@ preview_content: Просмотр содержимого
 
 # Preview iframe labels
 content_preview: Предпросмотр содержимого
+
+# Live preview in the preview pane
+live_preview:
+  connecting: Подключение к живому предпросмотру…
+  unavailable: Живой предпросмотр недоступен, поэтому показывается встроенный предпросмотр.
+  unavailable_same_origin: Живой предпросмотр недоступен, поэтому показывается встроенный предпросмотр. У страницы с тем же источником, что и CMS, нет хранилища, а её скрипты и шрифты должны отдаваться с заголовками CORS. Подробности в консоли браузера.
+  unavailable_redirected: Страница предпросмотра была перенаправлена на источник CMS, поэтому показывается встроенный предпросмотр. Проверьте параметр `site_url`.
+  out_of_date: Предпросмотр устарел.
+  invalid_entry: В записи есть недопустимые значения, поэтому страницу невозможно отобразить.
+  not_found: На сайте нет страницы для этой записи.
+  render_failed: Не удалось отобразить страницу.
+  no_url: Пока невозможно определить адрес страницы. Заполните поля, из которых он формируется.
 
 # Locale content options
 # {$locale} is the localized language name for the content options menu, e.g., English
@@ -2202,12 +2496,43 @@ deploy_preview:
   # control is disabled meanwhile, because the live site holds the published version, or nothing at
   # all when the entry is new
   awaiting: Проверка предпросмотра
+  # Button label while the provider is building a preview of the changes in a change set. The
+  # button is disabled meanwhile
+  building_label: Сборка предпросмотра…
+  # Shown below the button to check again, when the provider reports no preview of the changes in a
+  # change set
+  not_found: Предпросмотр этих изменений пока не найден.
   # Short forms of the states above, used on the compact badge shown on an Editorial Workflow card,
   # where the full sentences don’t fit. A lookup in flight gets no badge, because it’s over in
   # moments
   short:
     building: Сборка…
     failed: Ошибка сборки
+
+# Indicator in the global toolbar that tells editors whether the change they saved is live on the
+# site. The state comes from the CI/CD provider connected to the Git backend. Keep the wording free
+# of CI jargon, as editors are often non-technical.
+site_status:
+  # Name of the popup opened from the indicator, read by screen readers
+  label: Состояние сайта
+  # Button label in the toolbar while the site is being updated with the saved change
+  building: Сборка…
+  # Button label once the saved change is live, shown for a few seconds
+  updated: Сайт обновлён
+  # Button label when the site couldn’t be updated with the saved change
+  failed: Ошибка сборки
+  # Explanation in the popup while the site is being updated. The changes may be someone else’s, as
+  # the indicator also appears when a build is already running at sign-in
+  building_description: Сайт обновляется с учётом последних изменений. Это может занять несколько минут.
+  # Explanation in the popup once the change is live
+  updated_description: Последние изменения уже появились на сайте.
+  # Explanation in the popup when the site couldn’t be updated. The failure may lie in the site’s own
+  # code rather than the change, so the editor is told not to assume it’s theirs, and who to ask
+  failed_description: Последние изменения сохранены, но ещё не появились на сайте, так как сайт не удалось обновить. Это не обязательно вызвано вашими изменениями. Если проблема не исчезнет, обратитесь к администратору сайта.
+  # Button in the popup to ask the CI/CD provider again after a failure
+  check_again: Проверить ещё раз
+  # Button in the popup to hide the indicator after a failure
+  dismiss: Скрыть
 
 # Content copying from other locales
 copy_from: Копировать из…
@@ -2234,6 +2559,11 @@ revert_changes: Отменить изменения
 revert_all_changes: Отменить все изменения
 restore_default: Восстановить значение по умолчанию
 clear_all: Очистить все
+unset: Убрать значение
+set_value: Задать значение
+not_set: Не задано
+# Button showing a menu of the optional fields that can be added to an entry, object or list item
+add_field: Добавить поле
 confirm_reverting_changes: Вы уверены, что хотите отменить все изменения, внесённые в эту запись?
 # {$locale} is a locale name, e.g. French
 confirm_reverting_changes_x_locale: Вы уверены, что хотите отменить все изменения, внесённые в содержимое ({$locale})?
@@ -2413,6 +2743,10 @@ entry_sidebar:
     generated_on_save: Слаг генерируется из содержимого записи при её сохранении. Дата и время в нём будут соответствовать моменту сохранения.
     unavailable: У этой записи нет слага.
 
+  # Review panel: shows the reviews and comments on an unpublished entry
+  review:
+    title: Рецензирование
+
   # History panel: shows entry commit history
   history:
     title: История
@@ -2434,6 +2768,10 @@ entry_sidebar:
     # Summary of the unsaved changes, shown as the newest revision
     unsaved: Несохранённые изменения
     unsaved_description: Ваши правки, которые ещё не сохранены
+    # Summary of the saved draft of an entry that hasn’t been published, shown as the newest revision
+    unpublished_changes: Неопубликованные изменения
+    # Label of a revision saved to a draft that hasn’t been published yet
+    unpublished: Не опубликовано
     restore: Восстановить эту версию
     restore_from: Восстановить версию «Исходная»
     show_unchanged: Показывать неизменённые поля
@@ -2646,6 +2984,9 @@ dimensions: Размеры
 duration: Длительность
 # Short heading for a list of entries using the selected asset
 used_in: Используется в
+# An entry template using the selected asset, shown in the “Used in” list. {$collection} is the
+# collection name and {$template} is the template name
+used_in_entry_template: '{$collection} › {$template} (шаблон)'
 created_date: Дата создания
 location: Расположение
 
@@ -2834,11 +3175,13 @@ assets_dialog:
   title:
     file: Выбрать файл
     image: Выбрать изображение
+    video: Выбрать видео
     folder: Выбрать папку
 
   # Search input labels
   search_for_file: Поиск файлов
   search_for_image: Поиск изображений
+  search_for_video: Поиск видео
 
   # Locations panel aria-label
   locations: Расположения
@@ -2873,15 +3216,52 @@ assets_dialog:
     invalid_key: Ваш ключ API недействителен или просрочен. Проверьте его ещё раз и попробуйте снова.
     search_fetch_failed: При поиске ресурсов произошла ошибка. Попробуйте позже.
     image_fetch_failed: При скачивании выбранного ресурса произошла ошибка. Попробуйте позже.
+    video_fetch_failed: При загрузке выбранного видео произошла ошибка. Попробуйте позже.
+    video_too_large: Ни одна версия этого видео не укладывается в ограничение размера файла {$size}.
+    video_play_failed: Не удалось воспроизвести видео. Вы всё равно можете выбрать его.
+
+  # YouTube panel of a Video field. Don’t localize “YouTube”
+  youtube:
+    enter_link: 'Вставьте ссылку на видео YouTube или его идентификатор:'
+    # Status of the pasted value
+    checking: Проверка видео…
+    invalid: Это не ссылка на видео YouTube и не идентификатор.
+    ready: Видео выбрано.
+    unverified: Не удалось проверить видео, вероятно, из-за проблемы с сетью. Вы всё равно можете вставить его.
+    unavailable: Это видео не существует, является приватным или его нельзя встроить.
+    # YouTube search, with the user’s own YouTube Data API key
+    search_heading: Поиск на YouTube
+    search_query: Поисковый запрос
+    search: Искать
+    no_api_key: Введите свой ключ API YouTube Data, чтобы искать видео.
+    get_api_key: Получить ключ API
+    results: Результаты с YouTube
+    no_results: Видео не найдены.
+    load_more: Загрузить ещё
+    terms: Условия использования YouTube
+    privacy: Политика конфиденциальности Google
+    error_invalid_key: YouTube отклонил ключ API. Убедитесь, что он верен и что его ограничения разрешают этот сайт.
+    error_quota: Дневная квота поиска для этого ключа API исчерпана. Попробуйте завтра или вставьте ссылку.
+    error_not_enabled: YouTube Data API не включён для проекта этого ключа API.
+    error_network: Не удалось связаться с YouTube. Проверьте подключение и попробуйте ещё раз.
+    error_failed: Поиск не удался. Попробуйте позже.
 
   # Stock photo panels
   available_images: Доступные изображения
+  available_videos: Доступные видео
   available_files: Доступные файлы
+
+  # Stock videos
+  downloading_video: Загрузка видео…
+  video: Видео
+  # {$duration} is the length of a video, like 0:24
+  video_duration: Видео, {$duration}
 
   # URL entry option
   enter_url: Ввести URL
   enter_file_url: 'Введите URL файла:'
   enter_image_url: 'Введите URL изображения:'
+  enter_video_url: 'Введите URL видео:'
   # Button and messages to retrieve the file at the URL entered, and store it like an uploaded one
   retrieve_url: Попробовать получить
   retrieving_url: Получение…
@@ -2889,6 +3269,7 @@ assets_dialog:
     network: Не удалось получить файл — вероятно, его сервер это не разрешает. Вы всё равно можете вставить URL как есть или скачать файл и выгрузить его.
     http: Сервер вернул ошибку. Проверьте URL и попробуйте ещё раз или вставьте URL как есть.
     image_type: URL не указывает на изображение.
+    video_type: URL не ведёт на видео.
     file_type: URL указывает на веб-страницу, а не на файл.
     size: Файл превышает максимальный размер.
     timeout: Сервер слишком долго не отвечал. Попробуйте позже или вставьте URL как есть.
@@ -2908,6 +3289,7 @@ assets_dialog:
   # Photo credit dialog (stock photos)
   photo_credit:
     title: Авторство фото
+    video_title: Авторство видео
     description: 'По возможности укажите следующее авторство:'
     # {$field} is the label of the Markdown field the credit is added to
     insert_to_field: Вставить в поле «{$field}»
@@ -2961,6 +3343,13 @@ editor_components:
   title: Заголовок
   link: Ссылка
   caption: Подпись
+  # Divider marking where the excerpt of an entry ends, written as `<!--more-->`
+  more: Тег «Читать далее»
+
+# DateTime field: labels of the properties saved with the `fields` option
+date_time_properties:
+  datetime: Дата и время
+  timezone: Часовой пояс
 
 # Image field: labels of the properties saved along with the image
 image_properties:
@@ -2972,6 +3361,8 @@ image_properties:
   credit: Авторство
   width: Ширина
   height: Высота
+  # Length of a video in whole seconds
+  duration: Длительность (в секундах)
   # Focal point of an image: the part kept in view when the image is cropped
   focus: Точка фокуса
   # When the photo was taken
@@ -3105,9 +3496,10 @@ config:
 
   # Error location prefixes
   error_locator:
-    # {$collection}, {$file}, {$component}, and {$field} are the offending config item names
+    # {$collection}, {$file}, {$folder}, {$component}, and {$field} are the offending config item names
     collection: коллекция {$collection}
     file: файл {$file}
+    folder: Папка {$folder}
     component: компонент {$component}
     # Don’t localize `{$field}`
     field: поле `{$field}`
@@ -3175,6 +3567,8 @@ config:
     invalid_sanitize_replacement: Параметр `sanitize_replacement` установлен в `{$replacement}`, но содержит символ, недопустимый в слаге, поэтому им нельзя заменять такие символы.
     # {$option} is the option name (`site_url` or `display_url`) and {$url} is the configured value
     invalid_url_option: Параметр `{$option}` установлен в `{$url}`, но это должен быть абсолютный URL, начинающийся с `https://` или `http://`.
+    # Don’t localize `per_page` and `pagination`
+    invalid_pagination_per_page: Параметр `per_page` в `pagination` должен быть положительным целым числом, например `50`.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
     invalid_publish_mode_stages: Параметр `stages` в `publish_mode` должен начинаться с `draft` и перечислять этапы в порядке `draft`, `pending_review`, `pending_publish` без повторов.
     # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
@@ -3235,8 +3629,14 @@ config:
     option_field_not_found: Параметр `{$option}` ссылается на `{$name}`, но такое поле не определено.
     # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
     fieldset_not_found: Включён набор полей «{$name}», но он не определён в параметре `fieldsets`.
-    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`
-    circular_fieldset: 'Набор полей не может включать сам себя напрямую или через другой набор: {$path}.'
+    # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`; Don’t localize `max_depth`
+    circular_fieldset: 'Набор полей включает сам себя: {$path}. Чтобы повторять его до определённой глубины, добавьте параметр `max_depth` во включение, замыкающее цикл.'
+    # {$name} is the fieldset name and {$path} is the names of the fieldsets including each other, e.g. `card → card`
+    fieldset_in_own_list: 'Набор полей «{$name}» включает сам себя в тот же список полей: {$path}. Его можно повторять только внутри поля List или Object.'
+    # {$name} is the fieldset name, and {$min} and {$max} are numbers; Don’t localize `max_depth`
+    invalid_fieldset_max_depth: Параметр `max_depth` включения набора «{$name}» должен быть целым числом от {$min} до {$max}.
+    # {$name} is the fieldset name and {$max} is a formatted number; Don’t localize `max_depth`
+    fieldset_too_large: При повторении набора полей «{$name}» в конфигурации получается более {$max} полей. Уменьшите значение `max_depth` или включите набор в меньшем числе мест.
     # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
     fieldset_invalid_type: Набор полей «{$fieldset}» нельзя включить в параметр `types`, так как его поле `{$name}` не является полем Object с параметром `fields`.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
@@ -3247,6 +3647,8 @@ config:
     invalid_regex: Параметр `{$option}` содержит недопустимое регулярное выражение `{$pattern}`, которое игнорируется.
     # {$name} is the group name from the configuration; Don’t localize `reorder`, `group` and `view_groups`
     invalid_reorder_group: Параметр `reorder` ссылается на группу представления с именем `{$name}`, но такая группа не определена в параметре `view_groups`.
+    # {$path} is the folder path from the configuration; Don’t localize `nested.folders`
+    duplicate_nested_folder_path: Параметр `nested.folders` перечисляет папку `{$path}` более одного раза.
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit` and `fields`
     invalid_bulk_edit_field: Список `fields` параметра `bulk_edit` ссылается на поле с именем `{$name}`, но такое поле верхнего уровня не определено в коллекции.
     # {$name} is the field name from the configuration; Don’t localize `bulk_edit`, `fields` and `multiple`
@@ -3261,6 +3663,8 @@ config:
     invalid_view_group_field: Параметр `view_groups` ссылается на поле с именем `{$name}`, но такое поле не определено в коллекции.
     # {$name} is the field name from the configuration; Don’t localize `view_filters`
     invalid_view_filter_field: Параметр `view_filters` ссылается на поле с именем `{$name}`, но такое поле не определено в коллекции.
+    # {$name} is the field name from the configuration; Don’t localize `view_filters`, `pattern`, `Boolean`, `Relation`, `Select`, `String` and `List`
+    unsupported_view_filter_field: Параметр `view_filters` не может предложить значения поля `{$name}` для фильтрации. Без параметра `pattern` или параметра сравнения поддерживаются только поля Boolean, Relation, Select, String и List без вложенных полей.
     # {$count} is the 1-based view group index in the configuration array; Don’t localize `name`
     missing_view_group_name: Группа представления {$count} должна иметь параметр `name`, определённый как непустая строка.
     # {$name} is the invalid or duplicate view group name
@@ -3268,6 +3672,8 @@ config:
     duplicate_view_group_name: Имена групп представления должны быть уникальными, но `{$name}` используется более одного раза.
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: Фильтр представления {$count} должен иметь параметр `name`, определённый как непустая строка.
+    # {$count} is the 1-based view filter index in the configuration array; Don’t localize `label` and `pattern`
+    missing_view_filter_label: Фильтр представления {$count} должен иметь параметр `label`, если у него есть параметр `pattern` или параметр сравнения.
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: Имя фильтра представления `{$name}` недействительно. Оно не должно содержать специальные символы.
     duplicate_view_filter_name: Имена фильтров представления должны быть уникальными, но `{$name}` используется более одного раза.
@@ -3275,11 +3681,18 @@ config:
     invalid_view_group_default: Параметр `default` в `view_groups` установлен в `{$name}`, но группы представления с таким именем нет.
     # {$name} is the default view filter name from the configuration; Don’t localize `default` and `view_filters`
     invalid_view_filter_default: Параметр `default` в `view_filters` установлен в `{$name}`, но фильтра представления с таким именем нет.
+    # {$name} is the default view filter name from the configuration; Don’t localize `default`, `view_filters` and `pattern`
+    unsupported_view_filter_default: Параметр `default` в `view_filters` установлен в `{$name}`, но у фильтра представления без параметра `pattern` или параметра сравнения нет значения для применения по умолчанию.
     # {$count} is the 1-based collection index in the configuration array; Don’t localize `name`
     missing_collection_name: Коллекция {$count} должна иметь параметр `name`, определённый как непустая строка.
     # {$name} is the invalid or duplicate collection name
     invalid_collection_name: Имя коллекции `{$name}` недействительно. Оно не может содержать специальных символов.
     duplicate_collection_name: Имена коллекций должны быть уникальными, но `{$name}` используется более одного раза.
+    # {$count} is the 1-based collection group index; Don’t localize `name`
+    missing_collection_group_name: Группа коллекций {$count} должна иметь параметр `name`, определённый как непустая строка.
+    # {$name} is the invalid or duplicate collection group name
+    invalid_collection_group_name: Имя группы коллекций `{$name}` недействительно. Оно не должно содержать специальные символы.
+    duplicate_collection_group_name: Имена групп коллекций должны быть уникальными, но `{$name}` используется более одного раза.
     # {$count} is the 1-based file index inside a file collection; Don’t localize `name`
     missing_collection_file_name: Файл коллекции {$count} должен иметь параметр `name`, определённый как непустая строка.
     # {$name} is the invalid or duplicate collection file name
@@ -3289,6 +3702,30 @@ config:
     collection_no_fields: Коллекция должна иметь параметр `fields` или `field_groups` хотя бы с одним полем.
     # Don’t localize `fields` and `field_groups`
     collection_file_no_fields: Файл коллекции должен иметь параметр `fields` или `field_groups` хотя бы с одним полем.
+    # {$count} is the 1-based companion file index; Don’t localize `name`
+    missing_companion_file_name: Сопутствующий файл {$count} должен иметь параметр `name`, определённый как непустая строка.
+    # {$name} is the invalid or duplicate companion file name
+    invalid_companion_file_name: Имя сопутствующего файла `{$name}` недействительно. Оно не должно содержать специальные символы.
+    duplicate_companion_file_name: Имена сопутствующих файлов должны быть уникальными, но `{$name}` используется более одного раза.
+    # Don’t localize `fields` and `field_groups`
+    companion_file_no_fields: У сопутствующего файла должен быть задан параметр `fields` или `field_groups` хотя бы с одним полем.
+    # Don’t localize `path`
+    companion_file_no_path: У сопутствующего файла должен быть задан параметр `path`.
+    # {$path} is the option value; Don’t localize `path`
+    invalid_companion_file_path: Параметр `path` сопутствующего файла `{$path}` недействителен. Это должен быть путь относительно папки коллекции без расширения файла.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`. The curly brackets
+    # are escaped with backslashes for MessageFormat 2
+    invalid_companion_path_tag: Параметр `path` со значением `{$path}` недействителен. Тег `\{\{slug\}\}` — единственный тег шаблона, поддерживаемый вместе с параметром `companion_files`.
+    # {$path} is the option value; Don’t localize `path` and `companion_files`
+    companion_path_slug_required: Параметр `path` со значением `{$path}` недействителен. Вместе с параметром `companion_files` он должен содержать тег `\{\{slug\}\}`.
+    # {$path} is the option value
+    duplicate_companion_path: Путь `{$path}` совпадает с путём другого файла записи.
+    # Don’t localize `i18n`, `locale` and `folder`
+    companion_file_i18n_required: У сопутствующего файла должен быть задан параметр `i18n`, если в пути `folder` используется заполнитель `locale`.
+    # Don’t localize `companion_files`
+    unsupported_companion_files: Параметр `companion_files` поддерживается только в коллекции записей.
+    # {$prop} is the option name; Don’t localize `companion_files`
+    companion_files_unsupported_option: Параметр `companion_files` нельзя использовать вместе с параметром `{$prop}`.
     # Don’t localize `fields` and `field_groups`
     field_groups_with_fields: Параметры `fields` и `field_groups` нельзя использовать вместе. Параметр `field_groups` игнорируется.
     # {$count} is the 1-based field group index; Don’t localize `name`
@@ -3322,6 +3759,8 @@ config:
     date_field_type: 'Устаревший тип поля Date не поддерживается в Sveltia CMS. Используйте вместо этого тип поля DateTime с параметром `type: date`.'
     # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
     hidden_field_locale_without_i18n: Параметр `default` поля Hidden использует заполнитель `\{\{locale\}\}`, но интернационализация не включена для коллекции, поэтому у содержимого нет локали для его заполнения.
+    # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
+    compute_field_locale_without_i18n: Параметр `value` поля Compute использует заполнитель `\{\{locale\}\}`, но i18n не включён для коллекции, поэтому у содержимого нет локали для подстановки.
     # {$timeZone} is the invalid IANA timezone identifier from the configuration
     invalid_timezone: 'Недопустимый часовой пояс: {$timeZone}. Должен быть действительным идентификатором часового пояса IANA, например `America/New_York` или `Asia/Tokyo`.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
@@ -3336,12 +3775,34 @@ config:
     removed_yaml_quote: 'Параметр коллекции `yaml_quote` удалён в Sveltia CMS 5.0. Используйте вместо него параметр `quote` в глобальных параметрах `output.yaml`. `yaml_quote: true` равнозначно `quote: double`.'
     # Don’t localize `allow_multiple`, `multiple`, and `false`
     allow_multiple: Параметр `allow_multiple` не поддерживается в Sveltia CMS. Используйте вместо этого параметр `multiple`, который по умолчанию имеет значение `false`.
-    # Don’t localize `field`, `fields`, and `types`
-    invalid_list_field: Поле List не может иметь параметры `field`, `fields` и `types` одновременно.
+    # Don’t localize `condition`, `all` and `any`
+    condition_list: Параметр `condition` не может быть списком. Чтобы объединять правила, используйте `all` или `any`.
+    condition_all_and_any: Параметр `condition` не может содержать одновременно `all` и `any`.
+    condition_mixed: Параметр `condition` не может содержать `all` или `any` вместе с правилом.
+    condition_nested: Правила в `all` или `any` параметра `condition` нельзя вкладывать друг в друга.
+    condition_empty_list: Список `all` или `any` параметра `condition` должен содержать хотя бы одно правило.
+    # Don’t localize `condition` and `field`
+    condition_no_field: Каждое правило параметра `condition` должно иметь параметр `field`.
+    # {$field} is the field name from the configuration; Don’t localize `eq`, `in` and `empty`
+    condition_no_operator: Правило `condition` для `{$field}` должно содержать оператор, например `eq`, `in` или `empty`.
+    # {$name} is the field name from the configuration
+    condition_unknown_field: Параметр `condition` ссылается на поле с именем `{$name}`, но такое поле не определено.
+    condition_wildcard: Параметр `condition` не может использовать `*`, как в `{$name}`.
+    condition_list_path: Параметр `condition` не может ссылаться на поле в элементах списка, например `{$name}`. Ссылайтесь на соседнее поле или на весь список.
+    # {$path} is the fields referring to each other, e.g. `columns → display → columns`
+    circular_condition: 'Циклическое условие: {$path}.'
+    # Don’t localize `on_demand`, `output`, `unset_optional_fields` and `true`
+    on_demand_without_unset: Параметр `on_demand` требует, чтобы параметр `unset_optional_fields` в глобальных параметрах `output` имел значение `true`.
+    # Don’t localize `on_demand`, `required` and `false`
+    on_demand_required: Параметр `on_demand` нельзя использовать для обязательного поля. Установите параметр `required` в `false`.
+    # Don’t localize `on_demand`
+    on_demand_unsupported: Параметр `on_demand` не поддерживается для этого поля, так как его нельзя оставить незаданным.
+    # Don’t localize `field`, `fields`, `field_groups` and `types`
+    invalid_list_field: Поле List не может иметь параметры `field`, `fields` (или `field_groups`) и `types` одновременно.
     # {$widget} is the configured widget value of the invalid variable type; Don’t localize `widget` and `object`
     invalid_list_variable_type: Переменный тип поля List недействителен. Параметр `widget` установлен в `{$widget}`, но он должен быть `object`.
-    # Don’t localize `fields`, and `types`
-    invalid_object_field: Поле Object не может иметь параметры `fields` и `types` одновременно.
+    # Don’t localize `fields`, `field_groups` and `types`
+    invalid_object_field: Поле Object не может иметь параметры `fields` (или `field_groups`) и `types` одновременно.
     # {$min} and {$max} are option names such as `min` and `max` or `minlength` and `maxlength`
     invalid_range_options: Параметр `{$min}` не должен быть больше параметра `{$max}`.
     # {$step} is the configured value; Don’t localize `step`
@@ -3378,6 +3839,8 @@ config:
     list_field_map_key_option_not_string: Параметр `map_key_field` поля List ссылается на `{$name}`, но варианты вложенного поля должны иметь строковые значения, так как каждый ключ хранится в виде строки.
     # {$name} is the subfield name; Don’t localize `map_key_field` and `required`
     list_field_map_key_not_required: Параметр `map_key_field` поля List ссылается на `{$name}`, но вложенное поле не может быть необязательным, так как каждому элементу нужен ключ. Удалите его параметр `required`.
+    # {$name} is the subfield name; Don’t localize `map_key_field` and `condition`
+    list_field_map_key_conditional: Параметр `map_key_field` поля List ссылается на `{$name}`, но это вложенное поле нельзя скрывать, так как каждому элементу нужен ключ. Удалите его параметр `condition`.
     # {$name} is the subfield name; Don’t localize `map_key_field`, `i18n: false` and `i18n: duplicate`
     list_field_map_key_not_localized: 'Параметр `map_key_field` поля List ссылается на `{$name}`, но у вложенного поля не может быть `i18n: false`, так как элементам нужен ключ в каждой локали. Используйте `i18n: duplicate` или удалите этот параметр.'
     # Don’t localize `i18n`, `duplicate_if_empty`, `multiple` and `true`
@@ -3406,10 +3869,20 @@ config:
     object_field_no_subfields: Параметр `fields` или `types` поля Object должен содержать хотя бы один элемент.
     # {$option} is `fields` or `image_fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
     image_unknown_property: В параметре `{$option}` есть элемент с именем `{$name}`, не являющийся свойством изображения. Добавьте к элементу параметр `property`, чтобы указать, какое свойство он содержит.
+    # {$option} is `fields`; {$name} is the item’s name from the configuration; Don’t localize `property`
+    video_unknown_property: В параметре `{$option}` есть элемент с именем `{$name}`, которое не является свойством видео. Добавьте к элементу параметр `property`, чтобы указать, какое свойство он содержит.
     # {$option} is `fields` or `image_fields`; {$name} is the property name
     image_duplicate_property: Параметр `{$option}` не должен содержать свойство `{$name}` более одного раза.
     # {$option} is `fields` or `image_fields`; Don’t localize `src`
     image_missing_src: Параметр `{$option}` должен включать свойство `src`.
+    # {$name} is the item’s name from the configuration; Don’t localize `fields` and `property`
+    date_time_unknown_property: В параметре `fields` есть элемент с именем `{$name}`, которое не является свойством DateTime. Добавьте к элементу параметр `property`, чтобы указать, какое свойство он содержит.
+    # {$name} is the property name; Don’t localize `fields`
+    date_time_duplicate_property: Параметр `fields` не должен содержать свойство `{$name}` более одного раза.
+    # Don’t localize `fields` and `datetime`
+    date_time_missing_datetime: Параметр `fields` должен включать свойство `datetime`.
+    # Don’t localize `auto_now` and `fields`
+    date_time_auto_now_unsupported: Параметр `auto_now` нельзя использовать вместе с параметром `fields`.
     # {$name} is the item’s name from the configuration; Don’t localize `fields`, `property` and `widget`
     seo_unknown_property: В параметре `fields` есть элемент с именем `{$name}`, не являющийся свойством SEO. Добавьте к элементу параметр `property`, чтобы указать, какое свойство он содержит, или параметр `widget`, чтобы сделать его обычным полем.
     # {$name} is the property name; Don’t localize `fields`
@@ -3418,11 +3891,21 @@ config:
     seo_invalid_length: Параметр `length` свойства `{$name}` должен быть списком из минимального и максимального количества символов, например `[50, 60]`.
     # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
     seo_ai_unsupported_property: Параметр `use_ai` недоступен для свойства `{$name}`. Используйте его с `title` или `description`.
+    relation_field_no_collection: Для связи должен быть задан параметр `collection` или `collections`.
+    # Don’t localize `collection` and `collections`
+    relation_field_collection_and_collections: Параметры `collection` и `collections` нельзя использовать вместе.
+    # Don’t localize `file` and `collections`
+    relation_field_file_with_collections: Параметр `file` нельзя использовать вместе с параметром `collections`. Задайте его в элементе `collections`.
+    # {$first} and {$second} are collection names, followed by a file name after a slash if any; Don’t localize `value_field` and `collection`
+    relation_field_value_collision: У коллекций `{$first}` и `{$second}` один и тот же шаблон `value_field`, поэтому запись одной из них можно принять за запись другой. Добавьте в него тег `\{\{collection\}\}` или отличительный префикс.
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: Коллекция `{$collection}`, на которую есть ссылка, недействительна или не определена.
     relation_field_invalid_collection_file: Файл `{$file}`, на который есть ссылка, недействителен или не определён.
     # Don’t localize `file`
     relation_field_missing_file_name: Параметр `file` должен быть определён для связи с файловой коллекцией.
+    # Don’t localize `slug_field`, `value_field` and `slug`
+    slug_field_conflict: Параметр `slug_field` не может использовать свойство `{$key}`, которое уже использует параметр `{$option}`.
+    relation_field_slug_field: Свойство `{$field}` не сохраняется в коллекции `{$collection}`, использующей параметр `slug_field`. Вместо него используйте `\{\{slug\}\}` в параметре `value_field`.
     relation_field_invalid_value_field: Поле значения `{$field}`, на которое есть ссылка, недействительно или не определено.
     # {$collection} is the referenced collection name; Don’t localize `file`, `value_field` and `slug`.
     # The curly brackets are escaped with backslashes for MessageFormat 2
@@ -3481,10 +3964,20 @@ config:
     invalid_library_folder: Параметр `folders` медиабиблиотеки по умолчанию содержит неизвестную папку `{$key}`. Допустимы `field`, `entry`, `file`, `collection`, `global` или `assets:` с последующим именем коллекции ресурсов.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: Параметр `{$prop}` не поддерживается в Sveltia CMS. Он будет проигнорирован.
+    # {$name} is the name of a stock photo service, such as “Unsplash”. {$option} is an option path from
+    # the configuration, such as `media_libraries.stock_assets.providers[0]`
+    retired_stock_provider: Поставщик стоковых фото {$name} больше не поддерживается. Он будет проигнорирован. Удалите его из `{$option}`.
     # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
     invalid_theme_option: Параметр `{$option}` имеет значение `{$value}`, которое нельзя использовать, поэтому применяется значение по умолчанию.
+    invalid_preview_size: Размер предпросмотра `{$name}` игнорируется. Значения `width` и `height` должны быть целыми числами от {$min} до {$max}.
+    # Don’t localize `editor.live_preview` and `preview_path`
+    live_preview_without_preview_path: Параметр `editor.live_preview` включён, но `preview_path` не задан, поэтому показывается встроенный предпросмотр.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: Параметр `stages` в `publish_mode` применяется только к режиму публикации `editorial_workflow`, поэтому с `{$type}` он игнорируется.
+    # Don’t localize `external_review`, `publish_mode`, `editorial_workflow` and `draft`
+    publish_mode_external_review_ignored: Параметр `external_review` в `publish_mode` применяется только в режиме публикации `editorial_workflow` с этапом рассмотрения после `draft`, поэтому он игнорируется.
+    # Don’t localize `direct_publish`, `publish_mode` and `external_review`
+    publish_mode_direct_publish_ignored: Параметр `direct_publish` в `publish_mode` игнорируется, так как включён `external_review`.
     # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
     ai_provider_api_key_exposed: Параметр `apiKey` провайдера «{$provider}» в параметре `ai_providers` содержит ключ, который виден любому, кто может прочитать конфигурацию. Он игнорируется. Вместо этого запишите его как входную переменную, например `$\{input:apiKey\}`, и введите ключ в настройках ИИ.
     # {$provider} is the provider name; Don’t localize `ai_providers` and `models`
@@ -3495,6 +3988,14 @@ config:
     inline_component_multiline_pattern: Параметр `pattern` этого строчного компонента имеет флаг `m` или `s` либо совпадает с переносами строк, но строчный компонент сопоставляется только в пределах абзаца.
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'Элемент `{$name}` параметра `{$option}` игнорируется, так как поле с `multiline: false` может содержать только строчное содержимое.'
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_unsupported: Элемент `{$name}` параметра `toolbar_menus` игнорируется, так как его нельзя поместить в меню панели инструментов.
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`
+    toolbar_menu_item_duplicate: Элемент `{$name}` указан в параметре `toolbar_menus` более одного раза, поэтому используется только первый.
+    # {$name} is a button or component name; Don’t localize `toolbar_menus`, `buttons` and `editor_components`
+    toolbar_menu_item_disabled: Элемент `{$name}` параметра `toolbar_menus` не отображается, так как он не включён с помощью параметра `buttons` или `editor_components`.
+    # Don’t localize `math` and `toolbar_menus`
+    toolbar_menu_math_disabled: Элемент `math` параметра `toolbar_menus` не отображается, так как параметр `math` не включён.
     # {$name} is the property name; Don’t localize `use_ai`, `alt`, `description` and `focus`
     image_ai_unsupported_property: Параметр `use_ai` недоступен для свойства `{$name}`. Используйте его с `alt`, `description` или `focus`.
     # RichText field: `image_fields` option given along with the options it replaces
@@ -3509,6 +4010,12 @@ config:
     compute_field_self_reference: Параметр `value` поля Compute ссылается на само поле как `{$name}`, поэтому его значение меняется при каждом вычислении и никогда не стабилизируется.
     # {$name} is a template tag like `fields.total`; Don’t localize `value`
     compute_field_reference_cycle: Параметр `value` поля Compute ссылается на `{$name}` — другое поле Compute, которое ссылается обратно на это поле напрямую или через другие поля, поэтому их значения никогда не стабилизируются.
+    # {$widget} is a field type name, {$option} is an option name and {$tag} is a template tag
+    unsupported_template_tag: Параметр `{$option}` поля {$widget} использует тег `{$tag}`, который не поддерживается, поэтому вместо него ничего не подставляется.
+    # {$suggestion} is a template tag to use instead; see above for the others
+    unsupported_template_tag_suggestion: Параметр `{$option}` поля {$widget} использует тег `{$tag}`, который не поддерживается, поэтому вместо него ничего не подставляется. Используйте вместо него `{$suggestion}`.
+    # {$option} is an option name and {$tag} is a template tag; Don’t localize `fields.*`
+    hidden_field_unsupported_field_tag: Параметр `{$option}` поля Hidden использует тег `{$tag}`, который не поддерживается, поэтому вместо него ничего не подставляется. Чтобы ссылаться на другое поле, используйте поле Compute.
     # Don’t localize `localize_format`, `true` and `de`
     localize_format_without_i18n: Параметр `localize_format` имеет значение `true`, но интернационализация не включена для коллекции, поэтому значение записывается на английском. Вместо этого укажите код локали, например `de`.
     # {$locale} is the locale code from the configuration; Don’t localize `localize_format`
@@ -3519,16 +4026,28 @@ config:
     preview_path_date_field_not_found: Параметр `preview_path_date_field` ссылается на поле с именем `{$name}`, но поле DateTime с таким именем не определено, поэтому ссылка на предпросмотр не будет показана.
     # {$name} is the template tag from the configuration; Don’t localize `preview_path`
     preview_path_field_not_found: Параметр `preview_path` ссылается на `{$name}`, но такое поле не определено в коллекции, поэтому ссылка на предпросмотр не будет показана.
+    # Don’t localize `link_path`
+    link_path_no_date_field: Параметр `link_path` использует теги даты и времени, но в коллекции нет поля DateTime, из которого их можно получить, поэтому запись не будет предлагаться в качестве ссылки.
+    # {$name} is the field name from the configuration; Don’t localize `preview_path_date_field`
+    link_path_date_field_not_found: Параметр `preview_path_date_field` ссылается на поле с именем `{$name}`, но поле DateTime с таким именем не определено, поэтому запись не будет предлагаться в качестве ссылки.
+    # {$name} is the template tag from the configuration; Don’t localize `link_path`
+    link_path_field_not_found: Параметр `link_path` ссылается на `{$name}`, но такое поле не определено в коллекции, поэтому запись не будет предлагаться в качестве ссылки.
     # {$name} is the default identifier field name; Don’t localize `identifier_field` and `slug`
     missing_identifier_field: В коллекции нет поля `{$name}` для именования новых записей, поэтому каждая новая запись получает случайный слаг. Добавьте поле `{$name}` или задайте параметр `identifier_field` или `slug`.
     # Don’t localize `slug`, `i18n`, `multiple_files`, `multiple_folders` and `multiple_root_folders`
     slug_i18n_ineffective: Параметр `i18n` в `slug` не действует, так как коллекция не использует структуру i18n `multiple_files`, `multiple_folders` или `multiple_root_folders`, в которой у каждой локали свой файл.
     # Don’t localize `slug`, `template` and `auto_increment`
     slug_template_ignored: Параметр `template` в `slug` игнорируется, так как слаги нумеруются параметром `auto_increment`.
+    # Don’t localize `slug_field`, `i18n` and `localize`
+    slug_field_not_localized: Параметр `slug_field` не действует без локализованных слагов. Включите параметр слага `i18n` или используйте флаг `localize` в шаблоне слага вместе со структурой i18n, в которой для каждой локали есть отдельный файл.
+    slug_field_nested: Параметр `slug_field` не действует в коллекции с вложенными записями.
+    slug_field_field: Параметр `slug_field` не действует, так как определено поле с именем `{$key}`.
     # {$file} is the file path; Don’t localize `file`, `locale`, `i18n`, `false`,
     # `omit_default_locale_from_file_path` and the example paths. The curly brackets in the examples
     # are escaped with backslashes for MessageFormat 2
     locale_not_omitted_from_file_path: Заполнитель `locale` невозможно убрать из пути `file` `{$file}`, поэтому локаль по умолчанию остаётся в нём, несмотря на параметр i18n `omit_default_locale_from_file_path`. Чтобы исключить локаль, используйте заполнитель как целое имя папки, например `\{\{locale\}\}/about.md`, или между именем файла и расширением, например `about.\{\{locale\}\}.md`. Чтобы сохранить её, установите этот параметр в `false` в параметре `i18n` файла.
+    # Don’t localize `admin`
+    collection_file_admin_ignored: Параметр `admin` поддерживается только для одиночных файлов. Он будет проигнорирован.
     # Don’t localize `i18n`
     i18n_not_configured: Параметр `i18n` включён, но интернационализация не настроена ни на верхнем уровне конфигурации, ни в коллекции, поэтому параметр не действует.
     # Don’t localize `public_folder` and `media_folder`
@@ -3562,6 +4081,7 @@ config_editor:
     private_config: Конфигурацию нельзя редактировать здесь, так как часть её находится в приватном файле конфигурации.
     no_file_access: С этим бэкендом конфигурацию редактировать нельзя.
     read_only: Вы не можете редактировать конфигурацию, так как не можете вносить изменения в репозиторий.
+    other_branch: Конфигурацию нельзя редактировать здесь, так как вы работаете не в той ветке, которая указана в конфигурации, а сайт отдаёт собственную конфигурацию.
   # Finding the configuration file in the repository
   locating: Поиск файла конфигурации в репозитории…
   # {$url} is the URL the configuration file is served at
@@ -3591,6 +4111,16 @@ config_editor:
   file_collection: Файловая коллекция
   singleton: Одиночный файл
   divider: Разделитель
+  # Group of collections and singletons, shown under a heading in the collection list
+  collection_group: Группа коллекций
+  add_collection_group: Добавить группу коллекций
+  # Item of the collection list standing for the settings of a collection group
+  group_settings: Настройки группы
+  # Choice of the Collection Group list for an item that isn’t in a group
+  no_collection_group: Нет
+  # Action to move the items of a collection group out of it and remove the group
+  ungroup_collections: Разгруппировать
+  ungroup_collections_confirm: Вынести элементы из этой группы? Группа и её параметры будут удалены.
   # Label of a collection list item without a name
   unnamed: Без имени
   add_item: Добавить
@@ -3603,6 +4133,16 @@ config_editor:
   text: Текст
   # Choice of an option that takes a list of strings, like a collection’s `thumbnail`
   list: Список
+  # Choice of a value that is a number
+  number: Число
+  # Actions on a list of values, e.g. of a Relation field filter
+  add_value: Добавить значение
+  delete_value: Удалить значение
+  # Asked before a change of an option that would lose some of its settings; {$name} is the option name
+  discard_settings: Отбросить настройки
+  discard_settings_confirm: Некоторые настройки «{$name}» нельзя сохранить при таком выборе. Отбросить их?
+  # Shown in the Index File tab while the index file has no fields of its own
+  index_file_no_fields: Индексный файл использует поля коллекции. Добавьте поле, чтобы задать ему собственные поля.
   no_options: Здесь нечего редактировать.
   no_schema: Параметры нельзя редактировать, так как эта сборка CMS не содержит схему конфигурации.
   # Tabs of a collection or singleton
@@ -3610,6 +4150,16 @@ config_editor:
   fields: Поля
   files: Файлы
   add_file: Добавить файл
+  # Companion files: other files of each entry of an entry collection, edited in tabs
+  companion_files: Сопутствующие файлы
+  add_companion_file: Добавить сопутствующий файл
+  # {$name} is the companion file label or name
+  delete_companion_file_confirm: Удалить «{$name}»? Файлы его содержимого останутся в репозитории.
+  # Don’t localize `nested`, `meta.path` and `file`
+  companion_files_unsupported: Сопутствующие файлы нельзя использовать вместе с параметром `nested`, `meta.path` или `file`.
+  # Below the input for the path of a new companion file. The curly brackets are escaped; Don’t localize `slug`
+  companion_path_description: Путь относительно папки коллекции без расширения файла, например \{\{slug\}\}/details.
+  companion_path_error: Введите путь относительно папки коллекции, содержащий \{\{slug\}\}.
   # Field tree
   add_field: Добавить поле
   add_subfield: Добавить вложенное поле
@@ -3622,21 +4172,36 @@ config_editor:
   # Field groups, shown as tabs in the entry editor
   field_group: Группа полей
   add_field_group: Добавить группу полей
-  # Action to put the fields of a collection or file in a field group, so more groups can be added
+  # Action to put the fields of a collection, file or Object/List field in a field group, so more groups can be added
   group_fields: Сгруппировать поля
   # Button submitting the dialog of the action above
   group: Сгруппировать
   ungroup_fields: Разгруппировать поля
   ungroup_fields_confirm: Вынести поля из групп? Группы и их параметры будут удалены.
   # {$name} is the field group label or name
-  delete_field_group_confirm: Удалить группу «{$name}» вместе с её полями? Введённые в них значения останутся в файлах содержимого.
+  delete_field_group_confirm: Удалить группу «{$name}» вместе с её полями? Введённые в них значения останутся в файлах содержимого, если вы не решите удалить их при сохранении.
   # Kind of an item standing for the fields defined together in the `fieldsets` option
   fieldset: Набор полей
   fieldset_description: Поля этого набора определены на вкладке «Наборы полей». Изменения в них применяются везде, где включён этот набор.
   fieldset_missing: Этот набор полей не определён.
   edit_fieldset: Редактировать набор полей
+  # Shown below the input for the `max_depth` option of an include of a fieldset; Don’t localize `required` and `false`
+  fieldset_max_depth_description: 'Сколько раз набор полей может быть вложен, считая самый внешний. В поле List, повторяющем его, должно быть задано `required: false`, иначе самый внутренний пустой список нельзя будет сохранить.'
   # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
   edit_in_field_list: Чтобы отредактировать этот элемент, выберите его в списке полей.
+  # The `condition` option of a field, which shows it only when other fields have certain values.
+  # {$number} is the position of the rule
+  condition_rule: Правило {$number}
+  condition_combinator: Объединять правила с помощью
+  condition_field: Поле
+  condition_operator: Оператор
+  condition_value: Значение
+  choose_field: Выберите поле
+  choose_value: Выберите значение
+  add_rule: Добавить правило
+  delete_rule: Удалить правило
+  condition_unsupported: Это условие нельзя редактировать здесь. Отредактируйте его в файле конфигурации.
+  delete_condition: Удалить условие
   # Fieldsets tab
   fieldsets: Наборы полей
   fieldsets_description: Набор полей — это совокупность полей, которую можно включить в любую коллекцию или файл либо в поле List, Object или SEO.
@@ -3646,6 +4211,8 @@ config_editor:
   # {$name} is the fieldset name
   delete_fieldset_confirm: Удалить «{$name}»?
   delete_used_fieldset_confirm: Удалить набор полей «{$name}»? Его поля будут скопированы туда, где он включён.
+  # {$name} is the fieldset name
+  recursive_fieldset_not_deletable: «{$name}» нельзя удалить, пока он включён в других местах, так как он включает сам себя. Сначала удалите эти включения.
   # Choice between a new field or variable type, and including a fieldset
   add_kind: Что добавить
   new_field: Новое поле
@@ -3658,16 +4225,21 @@ config_editor:
   # {$name} is the collection or singleton name
   delete_confirm: Удалить «{$name}»? Файлы содержимого останутся в репозитории.
   delete_divider_confirm: Удалить этот разделитель?
+  # {$name} is the collection group label or name
+  delete_collection_group_confirm: Удалить «{$name}» со всем содержимым? Файлы содержимого останутся в репозитории.
   # {$name} is the field or variable type label or name
-  delete_field_confirm: Удалить «{$name}»? Введённые значения останутся в файлах содержимого.
+  delete_field_confirm: Удалить «{$name}»? Введённые значения останутся в файлах содержимого, если вы не решите удалить их при сохранении.
   # {$name} is the file label or name
   delete_file_confirm: Удалить «{$name}»? Файл содержимого останется в репозитории.
+  # {$name} is the name of an item in a list, e.g. a preview size
+  delete_item_confirm: Удалить «{$name}»?
   # Dialog to add a collection, a file of a file collection, or a singleton
   add_dialog_title:
     entry: Добавить коллекцию записей
     file: Добавить файловую коллекцию
     singleton: Добавить одиночный файл
     collection_file: Добавить файл
+    companion_file: Добавить сопутствующий файл
   name: Имя
   label: Название
   folder: Папка
@@ -3685,6 +4257,65 @@ config_editor:
   conflict: Файл конфигурации изменился в репозитории после того, как вы его открыли. Перезагрузите CMS, чтобы редактировать последнюю версию.
   save_failed: Не удалось сохранить конфигурацию.
   discard_confirm: Отбросить изменения конфигурации?
+  # Dialog shown on saving when fields have been renamed, removed or added, to update the content
+  # files along with the configuration
+  content_update:
+    title: Обновление содержимого
+    # Title and button of the dialog when only options in the configuration are updated
+    save: Сохранить
+    intro: 'Некоторые поля изменились. Выберите, что обновить в файлах содержимого: изменения будут зафиксированы вместе с конфигурацией.'
+    # Headings of the groups of changes
+    type:
+      rename: Переименованные поля
+      rename_type: Переименованные переменные типы
+      remove: Удалить значения удалённых полей
+      fill: Добавить значения по умолчанию для новых полей
+    # {$name} is the collection or file name
+    index_file: '{$name} (индексный файл)'
+    references: Параметры, обновлённые в конфигурации
+    checking: Проверка файлов содержимого…
+    none_selected: Ничего не выбрано, поэтому файлы содержимого останутся без изменений.
+    nothing: Файлы содержимого изменять не нужно.
+    summary: |
+      .input {$count :integer}
+      .match $count
+        one  {{ Будет обновлён {$count} файл содержимого. }}
+        few  {{ Будут обновлены {$count} файла содержимого. }}
+        many {{ Будет обновлено {$count} файлов содержимого. }}
+        *    {{ Будет обновлено {$count} файлов содержимого. }}
+    check_failed: Не удалось проверить файлы содержимого. Попробуйте ещё раз.
+    config_file: Файл конфигурации также является файлом содержимого, поэтому он не обновляется вместе с содержимым.
+    skipped: |
+      .input {$count :integer}
+      .match $count
+        one  {{ {$count} файл останется без изменений. }}
+        few  {{ {$count} файла останутся без изменений. }}
+        many {{ {$count} файлов останутся без изменений. }}
+        *    {{ {$count} файлов останутся без изменений. }}
+    # Why a file is left as it is
+    skip_reason:
+      conflict: Под новым именем уже есть значение.
+      shared: Это поле всё ещё есть в другой коллекции, использующей тот же файл.
+      body_field: Изменение затрагивает основной текст файла.
+      read_only: Файл нельзя изменить.
+      data_loss: При повторном сохранении файла часть его данных будет потеряна.
+      failed: Не удалось проверить файл. Подробности в консоли браузера.
+    # Shown after a shortened list of files; {$count} is the number of files not listed
+    more: |
+      .input {$count :integer}
+      .match $count
+        one  {{ …и ещё {$count} файл }}
+        few  {{ …и ещё {$count} файла }}
+        many {{ …и ещё {$count} файлов }}
+        *    {{ …и ещё {$count} файлов }}
+    removal_warning: Удалённые значения нельзя восстановить в CMS. Чтобы вернуть их, отмените коммит в репозитории.
+    note: Шаблоны вашего сайта, пользовательские шаблоны предпросмотра и обработчики событий могут по-прежнему использовать старые имена. Они не обновляются, как и несохранённые черновики.
+    unpublished_note: Неопубликованные записи тоже не обновляются и могут конфликтовать с этим изменением.
+    # Buttons
+    ok_button: Сохранить и обновить содержимое
+    config_only: Сохранить только конфигурацию
+    content_changed: Тем временем содержимое изменилось. Проверьте, что будет обновлено, и сохраните ещё раз.
+    save_failed: Не удалось сохранить конфигурацию и содержимое.
   # Shown when the user comes back to the editor with changes not saved yet
   restored: Изменения, которые вы внесли ранее и ещё не сохранили, восстановлены.
   # Infobars shown after saving to a Git repository
@@ -3724,6 +4355,57 @@ viewing_editorial_workflow_without_review: 'Вы просматриваете д
 # page only lists the drafts
 viewing_preview_workflow: 'Вы просматриваете страницу черновиков. Черновики: {$draft}. Ожидают удаления: {$deletion}.'
 
+change_set:
+  # Button on the Workflow page to start a group of changes reviewed together, and the title of the
+  # dialog asking for its name
+  new: Новый набор изменений
+  # Label of the name field in that dialog
+  name: Название набора изменений
+  create: Создать
+  creating: Создание набора изменений…
+  created: Набор изменений готов.
+  create_failed: Не удалось создать набор изменений. Попробуйте ещё раз.
+  # Heading of the list of change sets on the Workflow page
+  change_sets: Наборы изменений
+  open: Открыть
+  # Accessible name of the Open button on a change set card
+  open_named: Открыть {$name}
+  files: |
+    .input {$count :integer}
+    .match $count
+      one  {{ {$count} файл }}
+      few  {{ {$count} файла }}
+      many {{ {$count} файлов }}
+      *    {{ {$count} файлов }}
+  working_notice: Вы работаете над набором изменений «{$name}». Ваши изменения рассматриваются и публикуются вместе.
+  review: Рецензировать
+  leave: Выйти
+  preview: Открыть предпросмотр
+  publish: Опубликовать
+  publish_title: Публикация набора изменений
+  publish_message: Все изменения в этом наборе будут опубликованы вместе.
+  publish_failed: Не удалось опубликовать набор изменений. Попробуйте ещё раз.
+  # Warning in the dialog confirming the publishing, when the user has edits not saved yet
+  unsaved_drafts: Ваши несохранённые черновики в этом наборе изменений не будут опубликованы.
+  # Error notification when the changes are saved but no review can be started for them
+  open_request_failed: Не удалось открыть запрос на рецензирование этого набора изменений. Ваши изменения сохранены. Перезагрузите страницу, чтобы попробовать ещё раз.
+  discard_title: Отбросить набор изменений
+  discard_message: Все изменения в этом наборе будут потеряны. Это действие нельзя отменить.
+  discard_failed: Не удалось отбросить набор изменений. Попробуйте ещё раз.
+  status_failed: Не удалось изменить статус. Попробуйте ещё раз.
+  # Accessible name of the menu to move a change set to another stage
+  change_status: Изменить статус набора изменений
+  empty: Изменений пока нет. Отредактируйте запись или ресурс и сохраните, чтобы добавить в этот набор изменений.
+  other_files: Другие файлы
+  deleted: (удалён)
+  # Error notifications when publishing is refused: the set has been committed to since it was
+  # opened, or holds changes the CMS can’t show
+  publish_refused_changed: Этот набор изменений был изменён после того, как вы его открыли. Перед публикацией перезагрузите страницу, чтобы проверить последнюю версию.
+  publish_refused_other: Этот набор изменений нельзя опубликовать здесь, так как вместе с ним идут изменения, которые CMS не может вам показать. Попросите разработчика проверить его.
+  # Warning on the change set screen when someone else has added changes, and the button to load them
+  changed_elsewhere: Этот набор изменений был изменён в другом месте. Прежде чем продолжить, перезагрузите страницу и проверьте последнюю версию.
+  reload: Перезагрузить
+
 # Workflow status names. `drafts` is the plural form used as a column heading,
 # while `draft` is the singular form used in the editor’s status button.
 status:
@@ -3740,6 +4422,137 @@ status:
   deploying: Развёртывание
 
 workflow:
+  # Reviews of unpublished entries
+  review:
+    # Warning notification when an entry has been moved to the Ready stage but the pull request
+    # couldn’t be approved on the Git service
+    approval_failed: Статус изменён, но одобрение не удалось зафиксировать в Git-сервисе.
+    # Error when the review has been sent but the status couldn’t be changed afterwards
+    submitted_but_not_moved: Ваша рецензия отправлена, но статус изменить не удалось. Не отправляйте рецензию повторно; измените статус вручную.
+    # Error when the same review or comment is already being sent
+    already_submitting: Это уже отправляется.
+    # Error when the user isn’t permitted to do something with a review
+    not_allowed: Вы не можете сделать это с этой рецензией.
+    # Button that opens the Review dialog, in the editor toolbar and the Review panel, and the title of
+    # that dialog
+    review: Рецензировать
+    # Button in the notice saying changes have been requested, which opens the Review panel
+    show: Посмотреть рецензию
+    # Buttons in the Review dialog that submit the review, and the button on a changed field that
+    # opens a text box to comment on it
+    comment: Комментировать
+    request_changes: Запросить изменения
+    approve: Одобрить
+    # Outcome of a review in the Review panel
+    verdict_approved: Одобрено
+    verdict_changes_requested: Запрошены изменения
+    verdict_commented: Оставлен комментарий
+    # A review posted through a shared account on behalf of someone. {$name} is who reviewed, {$login}
+    # is the shared account
+    author_via: '{$name} через {$login}'
+    # Stands for someone whose account no longer exists
+    unknown_author: Неизвестный пользователь
+    # Note on a review made before the entry was last changed
+    outdated: Устарело
+    # Note on a review that has been dismissed on the Git service
+    dismissed: Отклонено
+    # Note on a review or comment by someone who can’t make changes to the repository
+    outsider: Нет доступа на запись
+    refresh: Обновить
+    # Notes in the Review panel and dialog, for a public and a private repository, and for one that
+    # may be either. {$service} is the Git service name
+    visibility_public: Комментарии публикуются на {$service}, где их может прочитать кто угодно.
+    visibility_private: Комментарии публикуются на {$service}, где их может прочитать любой, у кого есть доступ к репозиторию.
+    visibility_unknown: Комментарии публикуются на {$service}. Если репозиторий публичный, их может прочитать кто угодно.
+    # Added to the notes above for a user whose reviews are posted through a shared account
+    visibility_signature: Ваши рецензии содержат ваше имя и имя пользователя.
+    load_failed: Не удалось загрузить рецензии.
+    empty: Рецензий и комментариев пока нет.
+    # Label of the text box and button for a general comment in the Review panel
+    add_comment_label: Добавить комментарий
+    add_comment: Добавить комментарий
+    reply: Ответить
+    # Accessible name of the text box of a reply
+    reply_label: Ваш ответ
+    resolve: Решено
+    reopen: Открыть снова
+    # Heading of a collapsed resolved comment. {$label} is the field label
+    resolved_label: 'Решено: {$label}'
+    # Heading of a resolved discussion started on the Git service
+    resolved_thread: Решённое обсуждение
+    # Where a discussion started on the Git service is. {$path} is a file path, {$line} a line number
+    thread_line: '{$path}, строка {$line}'
+    # Link to a discussion the CMS can’t reply to. {$service} is the Git service name
+    reply_on: Ответить на {$service}
+    # Accessible name of the button with a field label that jumps to the field. {$label} is the label
+    go_to_field: Перейти к полю «{$label}»
+    comment_failed: Не удалось опубликовать комментарий. Попробуйте ещё раз.
+    failed: Не удалось отправить рецензию. Попробуйте ещё раз.
+    submitted: Ваша рецензия отправлена.
+    # Section of the Review panel listing who is asked to review
+    requested_reviewers: Запрошенные рецензенты
+    no_requested_reviewers: Рецензию ни у кого не запрашивали.
+    request_review: Запросить рецензию
+    # Accessible name of the button to withdraw a review request. {$name} is the person
+    remove_reviewer: Убрать {$name}
+    no_candidates: Больше некого попросить.
+    candidates_failed: Не удалось загрузить список людей.
+    reviewer_failed: Не удалось обновить список рецензентов. Попробуйте ещё раз.
+    # Shown in the Review panel when the entry has no unpublished changes
+    nothing_to_review: Рецензировать нечего.
+    # Explains why the Review button is disabled
+    unsaved: Сохраните изменения перед рецензированием.
+    # Accessible name of the Comment button of a changed field, file or entry. {$label} is the field
+    # label, with the language name if there are several, or the name of the file or entry
+    comment_on_field: Комментировать «{$label}»
+    comment_on_entry: Комментировать всю запись
+    # Label of a comment on a whole entry, which is also written to the Git service
+    whole_entry: Вся запись
+    # Note on a comment not submitted yet
+    pending: Ожидает отправки
+    summary_label: Общий отзыв
+    # Heading of the changes in the Review dialog
+    changes: Изменения
+    new_entry: Эта запись ещё не публиковалась, поэтому всё в ней новое.
+    # The same messages for one of the files of an entry made of several files
+    new_file: Этот файл ещё не публиковался, поэтому всё в нём новое.
+    deleted_file: Этот файл будет удалён при публикации записи.
+    diff_failed: Не удалось загрузить изменения.
+    head_changed: Эта запись была изменена после того, как вы открыли диалог. Перед отправкой просмотрите последние изменения.
+    show_latest: Показать последние изменения
+    # Warning on the change set page and in the Review dialog of asset files, when there are new
+    # changes
+    files_changed: Файлы были изменены после того, как вы их открыли. Перед отправкой просмотрите последние изменения.
+    # Kind of change of a file in the Review dialog of the files changed in the Asset Library
+    file_uploaded: Загружен
+    file_deleted: Удалён
+    file_metadata: Изменены метаданные
+    # Confirmation shown when the Review dialog is closed with text that hasn’t been sent
+    discard_title: Отбросить рецензию?
+    discard_message: Написанное вами не отправлено и будет потеряно.
+    discard: Отбросить
+    # Notice at the top of the entry editor. {$names} lists who asked for changes
+    changes_requested_by: 'Изменения запрошены: {$names}.'
+    changes_requested_by_updated: 'Изменения запрошены: {$names}. С тех пор запись обновлялась.'
+  # Notifications in the global toolbar, shown above the title of the entry or change set, or the
+  # number of files
+  review_notifications:
+    # The signed-in user is asked to review the change
+    review_requested: Запрошена ваша рецензия
+    # Reviewers have asked the signed-in user to revise their change. {$names} lists the reviewers
+    changes_requested: 'Изменения запрошены: {$names}'
+  # Summary of the reviews of an unpublished entry, shown on the cards of the Editorial Workflow page
+  review_badge:
+    changes_requested: Запрошены изменения
+    approved: Одобрено
+    # The signed-in user has been asked to review and hasn’t done so yet
+    review_requested: Запрошена рецензия
+    # Shown next to “Changes requested” or “Approved”. {$names} is the list of reviewers
+    by: — {$names}
+    # Shown next to “Changes requested” when changes have been made since they were asked for
+    updated_since: с тех пор обновлено
+    # Stands for a reviewer whose account no longer exists
+    unknown_reviewer: неизвестный пользователь
   # Buttons on a pending deletion card, and their confirmation dialogs. The two actions are the
   # reverse of a normal card’s: one calls the removal off, the other carries it out. The card’s own
   # buttons are labelled “Cancel” and “Delete”; the dialog needs the longer form, because it already
@@ -3845,6 +4658,27 @@ workflow:
       *    {{ {$count} из них ещё не опубликованы, поэтому ваши неопубликованные изменения будут отброшены. Опубликованные версии, если они есть, останутся опубликованными. }}
   # Confirmation dialog shown before merging the pull request. Keep the wording free of Git jargon.
   confirm_publishing_entry_after_build: Вы уверены, что хотите опубликовать эту запись? Изменения появятся на сайте после его пересборки.
+  # Publish dialogs of entries, change sets and asset requests: warning shown when reviewers have
+  # requested changes, which doesn’t prevent publishing. {$names} is the list of those reviewers
+  publish_changes_requested: 'Запрошены изменения: {$names}.'
+  # Same as above, when changes have been made since they were requested
+  publish_changes_requested_updated: 'Запрошены изменения: {$names}. С тех пор внесены новые изменения.'
+  # Same place, when changes have been made since every approval. {$names} is the list of those who
+  # approved
+  publish_approval_outdated: 'Одобрена более ранняя версия: {$names}. С тех пор внесены новые изменения.'
+  # Publish and schedule dialogs: heading of the list of the files in the media folder that are
+  # published along with the entry, followed by the note on each file, next to its path
+  files_published_along: 'Вместе с записью будут опубликованы эти файлы:'
+  file_new: Новый
+  file_replaced: Заменяет опубликованный файл
+  # Notice shown in the entry editor when the entry has unpublished changes that someone else saved
+  # as a draft, which the user’s own changes are added to. {$name} is the name of that person and
+  # {$time} when the draft was last saved
+  existing_draft: 'У этой записи есть неопубликованные изменения пользователя {$name}, последнее сохранение: {$time}. Всё, что вы сохраните, будет добавлено к ним.'
+  compare_with_published: Сравнить с опубликованной
+  # Publish dialogs: warning shown when the entry has unpublished changes that someone else saved.
+  # {$name} is the name of that person
+  publishes_others_changes: Будут также опубликованы изменения этой записи, сохранённые пользователем {$name}.
   # Workflow page: toast notifications shown while an entry is being published from a card, and
   # once publishing has completed
   publishing_entry: Публикация записи…
@@ -3863,12 +4697,24 @@ workflow:
   # Error notification when an entry can’t be published because its branch has been committed to
   # since the entry was opened, so what would be published isn’t what was reviewed
   publish_refused_entry_changed: Запись была изменена после того, как вы её открыли. Перезагрузите страницу, чтобы проверить последнюю версию перед публикацией.
+  # Error notification when an entry can’t be published from the CMS, because it uses an SVG image
+  # in a field that doesn’t allow SVG images, as they can contain a script that would run on the
+  # site. Keep the wording free of Git jargon
+  publish_refused_svg_images: Эту запись нельзя опубликовать здесь, так как в ней используется изображение SVG, которое может содержать скрипт. Используйте другой формат изображения или попросите разработчика проверить изображение и разрешить SVG в этом поле.
   review_on_x: Проверить на {$service}
   from_fork: Из форка
   fork_entry_editable: Эта запись взята из пул-реквеста участника, открытого из «{$fork}». Ваши изменения сохраняются в его ветку. Проверьте и примите пул-реквест в Git-сервисе.
   fork_entry_locked: Эта запись взята из пул-реквеста участника, открытого из «{$fork}». Участник не разрешает сопровождающим вносить в него изменения, поэтому здесь запись можно только просматривать.
   fork_not_editable: Участник не разрешает сопровождающим редактировать этот пул-реквест.
   fork_entry_gone: Пул-реквест участника больше не открыт, поэтому изменения невозможно в него сохранить.
+  # Error shown in the save error dialog when Save and Publish would also change entries or files of
+  # collections whose changes have to be reviewed on the Git service. `{$collections}` is one
+  # collection name or a list of them
+  publish_changes_reviewed_externally: |
+    .input {$count :integer}
+    .match $count
+    1   {{ Это изменение также обновляет записи или файлы в коллекции «{$collections}», которые должны пройти проверку на {$service}, поэтому опубликовать его сразу нельзя. Вместо этого сохраните запись для рассмотрения. }}
+    *   {{ Это изменение также обновляет записи или файлы в коллекциях: {$collections}. Они должны пройти проверку на {$service}, поэтому опубликовать изменение сразу нельзя. Вместо этого сохраните запись для рассмотрения. }}
   # Error shown in the save error dialog when an entry can’t be saved for review, because a request
   # the CMS doesn’t show is already open from the branch the entry would be saved to. `{$number}` is
   # the request number, e.g. `#12` on GitHub or `!12` on GitLab. Keep the wording free of Git jargon
@@ -3964,6 +4810,8 @@ prefs:
     api_key_saved: Ключ API сохранён.
     api_key_removed: Ключ API удалён.
     api_key_invalid: Предоставленный ключ API недействителен. Проверьте ещё раз и попробуйте снова.
+    model_saved: Модель сохранена.
+    model_deleted: Модель удалена.
 
   # Preferences operation errors
   error:
@@ -4056,6 +4904,8 @@ prefs:
       # Photo credit attribution
       # {$service} is the stock photo service name
       credit: Фото предоставлены {$service}
+      # {$service} is the stock video service name
+      video_credit: Видео предоставлены сервисом {$service}
       no_services: <a>Службы стоковых фото</a> не настроены.
     cloud_storage:
       api_keys:
@@ -4065,6 +4915,13 @@ prefs:
       # {$service} is the cloud storage service name
       field_label: Ключ API {$service}
       no_services: <a>Службы облачного хранилища</a> не настроены.
+    # YouTube search. Don’t localize “YouTube”
+    youtube:
+      api_keys:
+        title: Ключ API YouTube
+        description: Управление ключом API для <a>поиска на YouTube</a>.
+      # API key input label. {$service} is “YouTube”
+      field_label: Ключ API {$service}
 
   # AI panel
   ai:
@@ -4075,6 +4932,44 @@ prefs:
     # API key input label, e.g., “OpenAI GPT API Key”
     # {$service} is the AI service name
     field_label: Ключ API {$service}
+
+    # Section to add models of the user’s own, such as one served by Ollama on their computer
+    custom_models:
+      title: Ваши модели
+      description: Добавьте собственные модели, например запущенную через Ollama на вашем компьютере. Они сохраняются только в этом браузере.
+      add: Добавить модель
+      edit: Редактировать модель
+      delete: Удалить модель
+      # {$model} is the model name
+      confirm_delete: Вы уверены, что хотите удалить модель «{$model}»? Если это последняя модель её провайдера, провайдер тоже будет удалён.
+      # Provider step of the dialog
+      provider: Провайдер
+      provider_description: Выберите провайдера или добавьте свою конечную точку, например Ollama или LLM-шлюз.
+      new_provider: Новая своя конечная точка
+      next: Далее
+      provider_name: Имя провайдера
+      api_type: Тип API
+      api_type_default: По умолчанию
+      api_type_chat_completions: API Chat Completions
+      api_type_responses: API Responses
+      api_type_messages: API Messages
+      url: URL конечной точки
+      url_placeholder: http://localhost:11434
+      api_key: Ключ API (необязательно)
+      # Model step of the dialog
+      model_id: Идентификатор модели
+      model_name: Отображаемое имя
+      model_url: URL конечной точки (необязательно)
+      vision: Принимает изображения
+      thinking: Думает перед ответом
+      max_output_tokens: Максимум выходных токенов
+      error:
+        missing_name: Введите имя провайдера.
+        duplicate_name: Провайдер с таким именем уже существует.
+        invalid_url: Введите действительный URL, начинающийся с http:// или https://.
+        missing_id: Введите идентификатор модели.
+        duplicate_id: У этого провайдера уже есть модель с таким идентификатором.
+        missing_url: Введите URL конечной точки модели или провайдера.
 
   # Accessibility panel
   accessibility:
@@ -4129,6 +5024,29 @@ prefs:
         field_label: Заголовок авторизации (напр., Bearer <token>) (необязательно)
         saved: Заголовок авторизации сохранён.
         removed: Заголовок авторизации удалён.
+    resave:
+      title: Пересохранение содержимого
+      description: После изменения конфигурации, например порядка полей, сохраните все записи заново, чтобы они были записаны в новом формате одним коммитом. Само содержимое не меняется, а текст Markdown остаётся как есть, за исключением того, что компоненты редактора записываются с их текущим выводом. Комментарии в файлах удаляются, кроме тех, что находятся в начале, и тех, что заданы параметром поля «comment».
+      button_label: Пересохранить всё содержимое
+      checking: Проверка файлов…
+      nothing: Все файлы уже в текущем формате.
+      summary: |
+        .input {$count :integer}
+        .match $count
+          one  {{ Будет обновлён {$count} файл. }}
+          few  {{ Будут обновлены {$count} файла. }}
+          many {{ Будет обновлено {$count} файлов. }}
+          *    {{ Будет обновлено {$count} файлов. }}
+      failed: |
+        .input {$count :integer}
+        .match $count
+          one  {{ {$count} файл нельзя пересохранить, он останется без изменений. Подробности в консоли браузера. }}
+          few  {{ {$count} файла нельзя пересохранить, они останутся без изменений. Подробности в консоли браузера. }}
+          many {{ {$count} файлов нельзя пересохранить, они останутся без изменений. Подробности в консоли браузера. }}
+          *    {{ {$count} файлов нельзя пересохранить, они останутся без изменений. Подробности в консоли браузера. }}
+      check_failed: Не удалось проверить файлы. Попробуйте ещё раз.
+      save_failed: Не удалось пересохранить содержимое. Попробуйте ещё раз.
+      confirm_button: Пересохранить
 
 # ==============================================================================
 # Keyboard Shortcuts
@@ -4139,6 +5057,8 @@ keyboard_shortcuts_:
   view_content_library: Открыть библиотеку содержимого
   view_asset_library: Открыть библиотеку ресурсов
   search: Искать записи и ресурсы
+  next_page: Перейти на следующую страницу постраничного списка
+  previous_page: Перейти на предыдущую страницу постраничного списка
   create_entry: Создать новую запись
   save_entry: Сохранить запись
   cancel_editing: Отменить редактирование записи

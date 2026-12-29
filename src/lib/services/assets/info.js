@@ -54,10 +54,10 @@ import { createConcurrencyLimiter } from '$lib/services/utils/scheduling';
  */
 const cachedBlobs = new Map();
 /**
- * Asset blob downloads currently in flight, keyed by the blob URL or asset path being read. Several
- * components can ask for the same asset at once — the info panel and the toolbar both request an
- * asset’s details as soon as it’s selected — so they share a single download instead of each
- * starting their own.
+ * Asset blob downloads currently in flight, keyed by the blob URL or asset version being read.
+ * Several components can ask for the same asset at once — the info panel and the toolbar both
+ * request an asset’s details as soon as it’s selected — so they share a single download instead of
+ * each starting their own.
  * @type {Map<string, Promise<Blob>>}
  */
 const pendingAssetBlobs = new Map();
@@ -151,7 +151,7 @@ export const cacheAssetBlob = async (asset, blob) => {
 /**
  * Download a blob, letting concurrent callers waiting on the same source share one request. A
  * failed download is not remembered, so a later caller can try again.
- * @param {string} key Blob URL or asset path being read.
+ * @param {string} key Blob URL being read, or the asset’s download key.
  * @param {() => Promise<Blob>} download Function that performs the download.
  * @returns {Promise<Blob>} Blob.
  */
@@ -200,6 +200,14 @@ const readHandle = async (handle, transform = async (file) => file) => {
 };
 
 /**
+ * Get the key of an asset’s download. Versions of a file share their path, e.g. the published one
+ * and the one on an Editorial Workflow branch, and have to be told apart.
+ * @param {Asset} asset Asset.
+ * @returns {string} Key.
+ */
+const getDownloadKey = ({ path, sha, workflow }) => `${path}\n${sha}\n${workflow?.branch ?? ''}`;
+
+/**
  * Get the blob for the given asset, from wherever it’s available: the file it was created from, the
  * object URL already cached on it, a file system handle, or the backend.
  * @param {Asset} asset Asset.
@@ -207,7 +215,7 @@ const readHandle = async (handle, transform = async (file) => file) => {
  * @throws {Error} When the blob cannot be retrieved.
  */
 export const getAssetBlob = async (asset) => {
-  const { file, handle, blobURL, path } = asset;
+  const { file, handle, blobURL } = asset;
 
   // An unsaved asset holds the original file, which is the same data the object URL points at, so
   // use it directly rather than reading the URL back. Nothing is cached for it: the file is already
@@ -228,7 +236,7 @@ export const getAssetBlob = async (asset) => {
     return readHandle(handle, (blob) => cacheAssetBlob(asset, blob));
   }
 
-  return downloadOnce(path, () => fetchAssetBlob(asset));
+  return downloadOnce(getDownloadKey(asset), () => fetchAssetBlob(asset));
 };
 
 /**
@@ -242,7 +250,7 @@ export const getAssetBlob = async (asset) => {
  * @throws {Error} When the blob cannot be retrieved.
  */
 const getThumbnailSourceBlob = async (asset) => {
-  const { file, handle, blobURL, path } = asset;
+  const { file, handle, blobURL } = asset;
 
   if (file) {
     return file;
@@ -252,7 +260,7 @@ const getThumbnailSourceBlob = async (asset) => {
     return getAssetBlob(asset);
   }
 
-  const pending = pendingAssetBlobs.get(path);
+  const pending = pendingAssetBlobs.get(getDownloadKey(asset));
 
   if (pending) {
     return pending;

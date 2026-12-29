@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, test } from 'vitest';
+import { parse } from 'yaml';
 
 import { tomlLibrary } from '$lib/services/contents/file/toml';
 
@@ -141,6 +142,41 @@ describe('serializeConfig()', () => {
   });
 });
 
+describe('serializeConfig() with companion files', () => {
+  test('writes a file read with them back as it was', () => {
+    const originalText = [
+      'backend:',
+      '  name: github',
+      'collections:',
+      '  - name: application',
+      '    folder: content/application',
+      "    path: '{{slug}}/index'",
+      '    fields:',
+      '      - name: title',
+      '    companion_files:',
+      '      - name: validity',
+      '        label: Validity',
+      "        path: '{{slug}}/validity'",
+      '        extension: yaml',
+      '        i18n: false',
+      '        field_groups:',
+      '          - name: main',
+      '            fields:',
+      '              - name: note',
+      '',
+    ].join('\n');
+
+    const text = serializeConfig(parse(originalText), { type: 'application/yaml', originalText });
+
+    // Quoting can differ, as the file is written anew, like with any other option
+    expect(parse(text)).toEqual(parse(originalText));
+    expect(serializeConfig(parse(text), { type: 'application/yaml', originalText: text })).toBe(
+      text,
+    );
+    expect(text).toContain('    companion_files:\n      - name: validity\n');
+  });
+});
+
 describe('orderConfigOptions()', () => {
   test('keeps the order of the file, adds new options, and puts the collections last', () => {
     const config = {
@@ -155,6 +191,9 @@ describe('orderConfigOptions()', () => {
       Object.keys(orderConfigOptions(config, ['backend', 'app_title', 'collections', 'removed'])),
     ).toEqual(['backend', 'app_title', 'site_url', 'singletons', 'collections']);
     expect(Object.keys(orderConfigOptions({ b: 1, a: 2 }, []))).toEqual(['b', 'a']);
+    expect(
+      Object.keys(orderConfigOptions({ collection_groups: [], collections: [], a: 1 }, [])),
+    ).toEqual(['a', 'collections', 'collection_groups']);
   });
 });
 

@@ -196,7 +196,10 @@ describe('editing the rules', () => {
 });
 
 describe('getValueInput', () => {
-  const select = { widget: 'select', options: ['a', { label: 'B', value: 'b' }, 'a', ''] };
+  const select = {
+    widget: 'select',
+    options: ['a', { label: 'B', value: 'b' }, 'a', '', '#', '[#,#]'],
+  };
 
   test.each([
     [{ in: ['x'] }, 'in', undefined, 'lines'],

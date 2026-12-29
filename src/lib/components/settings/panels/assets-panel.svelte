@@ -8,6 +8,7 @@
   import {
     getCloudStorageServiceEntries,
     getStockPhotoServiceEntries,
+    getVideoSearchServiceEntries,
   } from '$lib/services/integrations/api-key-services';
 
   /**
@@ -24,6 +25,7 @@
 
   const enabledStockAssetProviderEntries = $derived(getStockPhotoServiceEntries());
   const enabledCloudServiceEntries = $derived(getCloudStorageServiceEntries());
+  const videoSearchServiceEntries = $derived(getVideoSearchServiceEntries());
 </script>
 
 <section>
@@ -57,3 +59,13 @@
   getFieldLabel={(service) => _('prefs.assets.stock_photos.field_label', { values: { service } })}
   {onChange}
 />
+{#if videoSearchServiceEntries.length}
+  <ApiKeySection
+    title={_('prefs.assets.youtube.api_keys.title')}
+    description={_('prefs.assets.youtube.api_keys.description')}
+    docsURL={videoSearchServiceEntries[0][1].apiKeyURL}
+    entries={videoSearchServiceEntries}
+    getFieldLabel={(service) => _('prefs.assets.youtube.field_label', { values: { service } })}
+    {onChange}
+  />
+{/if}

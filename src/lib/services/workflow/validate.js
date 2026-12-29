@@ -1,5 +1,6 @@
 import { resolveCollectionAndFile } from '$lib/services/contents/collection/files';
 import { buildDraft } from '$lib/services/contents/draft/create';
+import { createCompanionFileDrafts } from '$lib/services/contents/draft/create/companion-files';
 import { validateDraft } from '$lib/services/contents/draft/validate';
 import { revealInvalidFields } from '$lib/services/contents/draft/validate/reveal';
 
@@ -37,12 +38,19 @@ export const validateWorkflowEntry = async ({ entry, draft }) => {
   }
 
   const { collection, collectionFile } = resolved;
+  const mainDraft = buildDraft({ collection, collectionFile, originalEntry: entry });
 
-  const { valid } = await validateDraft({
-    draft: buildDraft({ collection, collectionFile, originalEntry: entry }),
-  });
+  // The companion files the entry has have to be complete as well. A missing one isn’t created by
+  // publishing, so it isn’t checked
+  const fileDrafts = (createCompanionFileDrafts({ draft: mainDraft, buildDraft }) ?? [])
+    .map(({ draft: fileDraft }) => fileDraft)
+    .filter(({ originalEntry }) => !!originalEntry);
 
-  return valid;
+  const results = await Promise.all(
+    [mainDraft, ...fileDrafts].map((fileDraft) => validateDraft({ draft: fileDraft })),
+  );
+
+  return results.every(({ valid }) => valid);
 };
 
 /**

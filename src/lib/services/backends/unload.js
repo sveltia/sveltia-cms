@@ -19,6 +19,7 @@ import {
   forkPermissionRequest,
   openAuthoringInitialized,
 } from '$lib/services/workflow/open-authoring';
+import { resetReviews } from '$lib/services/workflow/reviews/state';
 
 /**
  * End the loading of the site data for the signed-in user. A check for remote changes, or a load,
@@ -44,6 +45,7 @@ export const discardSiteData = () => {
   allUnpublishedEntries.current = [];
   changeSetRequests.current = [];
   resetSeenHeads();
+  resetReviews();
   unpublishedEntriesLoaded.current = false;
   publishingBranches.current = [];
   // The fork belongs to the signed-out user, so the next user needs Open Authoring set up again

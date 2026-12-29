@@ -4,6 +4,11 @@ import {
   allStockAssetProviders,
   getStockAssetMediaLibraryOptions,
 } from '$lib/services/integrations/media-libraries/stock';
+import {
+  isYouTubeUsed,
+  YOUTUBE_SERVICE_ID,
+  youtubeSearchService,
+} from '$lib/services/integrations/media-libraries/youtube/service';
 import { machineTranslationServices } from '$lib/services/integrations/translators';
 import { isInvalidApiKey } from '$lib/services/user/api-keys';
 
@@ -55,6 +60,14 @@ export const getStockPhotoServiceEntries = () => {
 };
 
 /**
+ * Get the video search services the CMS configuration turns on, which take an API key: YouTube, if
+ * any Video field offers it.
+ * @returns {[string, MediaLibraryService][]} Services, with their IDs.
+ */
+export const getVideoSearchServiceEntries = () =>
+  isYouTubeUsed() ? [[YOUTUBE_SERVICE_ID, youtubeSearchService]] : [];
+
+/**
  * Get the services that take an API key, in groups, leaving out the groups with none turned on.
  * @returns {ApiKeyServiceGroup[]} Groups.
  */
@@ -83,6 +96,12 @@ export const getApiKeyServiceGroups = () =>
       titleKey: 'prefs.assets.stock_photos.api_keys.title',
       fieldLabelKey: 'prefs.assets.stock_photos.field_label',
       entries: getStockPhotoServiceEntries(),
+    },
+    {
+      key: 'youtube',
+      titleKey: 'prefs.assets.youtube.api_keys.title',
+      fieldLabelKey: 'prefs.assets.youtube.field_label',
+      entries: getVideoSearchServiceEntries(),
     },
   ]).filter(({ entries }) => entries.length);
 

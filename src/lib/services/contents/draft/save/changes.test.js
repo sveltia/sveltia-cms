@@ -151,6 +151,10 @@ describe('draft/save/changes', () => {
         localizedSlugs: undefined,
       };
 
+      const dryResult = await createSavingEntryData({ draft, slugs, dryRun: true });
+
+      expect(dryResult.changes).toHaveLength(1);
+
       const result = await createSavingEntryData({ draft, slugs });
 
       expect(result.savingEntry).toBeDefined();
@@ -234,6 +238,7 @@ describe('draft/save/changes', () => {
         isIndexFile: false,
         originalEntry,
         savingEntry: expect.objectContaining({ slug: 'bye' }),
+        changes: expect.any(Array),
       });
       expect(result.savingEntry.locales.en.content).toEqual({ cover: '/blog/bye/a.png' });
       // The replaced images are told by the values the draft had when the save started
@@ -738,14 +743,17 @@ describe('draft/save/changes', () => {
       vi.mocked(serializeContent).mockImplementation(({ valueMap }) => valueMap);
       vi.mocked(formatEntryFile).mockImplementation(async ({ content }) => content.url);
 
+      // Once for the saving entry itself
       await createSavingEntryData(args);
-      expect(refreshPermalinks).not.toHaveBeenCalled();
+      expect(refreshPermalinks).toHaveBeenCalledTimes(1);
+      vi.mocked(refreshPermalinks).mockClear();
 
       vi.mocked(callEventHooks).mockImplementation(async ({ type, entry }) => {
         if (type === 'prePublish') {
           entry.locales.en.content = { title: 'Live' };
         }
       });
+      vi.mocked(refreshPermalinks).mockImplementationOnce(({ entry }) => entry);
       vi.mocked(refreshPermalinks).mockImplementationOnce(({ entry }) => ({
         ...entry,
         locales: { en: { ...entry.locales.en, content: { title: 'Live', url: '/live' } } },
@@ -753,7 +761,8 @@ describe('draft/save/changes', () => {
 
       const { savingEntry, changes } = await createSavingEntryData(args);
 
-      expect(refreshPermalinks).toHaveBeenCalledExactlyOnceWith(
+      expect(refreshPermalinks).toHaveBeenCalledTimes(2);
+      expect(refreshPermalinks).toHaveBeenLastCalledWith(
         expect.objectContaining({ collection: args.draft.collection, isIndexFile: false }),
       );
       expect(savingEntry.locales.en.content).toEqual({ title: 'Live', url: '/live' });
@@ -1747,75 +1756,6 @@ describe('draft/save/changes', () => {
       expect(changes).toHaveLength(1);
       expect(changes[0].action).toBe('update');
       expect(formatEntryFile).toHaveBeenCalledWith(expect.objectContaining({ _file: indexFile }));
-    });
-  });
-
-  describe('createBaseSavingEntryData with aliases (internal)', () => {
-    /**
-     * Create a mock entry draft for a renamed entry.
-     * @param {string} [previewPath] The `preview_path` option for the collection.
-     * @returns {object} Mock draft.
-     */
-    const createRenamedDraft = (previewPath = '/posts/{{slug}}') => ({
-      isNew: false,
-      isIndexFile: false,
-      collection: {
-        name: 'posts',
-        _type: 'entry',
-        preview_path: previewPath,
-        _i18n: {
-          canonicalSlug: { key: 'translationKey' },
-          defaultLocale: 'en',
-          omitDefaultLocaleFromPreviewPath: false,
-        },
-      },
-      collectionName: 'posts',
-      collectionFile: undefined,
-      fileName: undefined,
-      currentLocales: { en: true },
-      currentValues: { en: { title: 'New Title' } },
-      originalEntry: {
-        id: 'posts/old-post',
-        slug: 'old-post',
-        subPath: 'old-post',
-        locales: {
-          en: { slug: 'old-post', path: 'posts/old-post.md', content: { title: 'Old Title' } },
-        },
-      },
-      files: {},
-    });
-
-    const slugs = {
-      defaultLocaleSlug: 'new-post',
-      canonicalSlug: undefined,
-      localizedSlugs: undefined,
-    };
-
-    it('should add the previous path to the content when the slug is edited', async () => {
-      const { createEntryPath } = await import('./entry-path');
-
-      vi.mocked(createEntryPath).mockReturnValue('posts/new-post.md');
-
-      const result = await createBaseSavingEntryData({ draft: createRenamedDraft(), slugs });
-
-      expect(result.localizedEntryMap.en.content).toEqual({
-        title: 'New Title',
-        'aliases.0': '/posts/old-post',
-      });
-    });
-
-    it('should not add the previous path when `preview_path` is not defined', async () => {
-      const { createEntryPath } = await import('./entry-path');
-
-      vi.mocked(createEntryPath).mockReturnValue('posts/new-post.md');
-
-      const draft = createRenamedDraft();
-
-      delete draft.collection.preview_path;
-
-      const result = await createBaseSavingEntryData({ draft, slugs });
-
-      expect(result.localizedEntryMap.en.content).toEqual({ title: 'New Title' });
     });
   });
 

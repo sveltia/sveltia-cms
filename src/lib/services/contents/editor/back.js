@@ -1,5 +1,6 @@
 import { goBack } from '$lib/services/app/navigation';
 import { getCollection, selectedCollection } from '$lib/services/contents/collection';
+import { adminSingletonOpen } from '$lib/services/contents/collection/admin-singletons';
 import { hasNestedEntries, nestedFilterPath } from '$lib/services/contents/collection/nested';
 import { getEntryEditorBackTarget } from '$lib/services/contents/editor/route';
 
@@ -14,7 +15,12 @@ export const goBackFromEntryEditor = (draftCollectionName) => {
   const collectionName = draftCollectionName ?? selectedCollection.current?.name;
   const collection = collectionName ? getCollection(collectionName) : undefined;
   const dirPath = collection && hasNestedEntries(collection) ? nestedFilterPath.current : '';
-  const { path, returnTo } = getEntryEditorBackTarget({ collectionName, dirPath });
+
+  const { path, returnTo } = getEntryEditorBackTarget({
+    collectionName,
+    dirPath,
+    isAdminFile: adminSingletonOpen.current,
+  });
 
   goBack(path, { returnTo });
 };

@@ -8,7 +8,7 @@
   import FileEditor from '$lib/components/contents/details/fields/file/file-editor.svelte';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { addListImages } from '$lib/services/contents/fields/image/list';
-  import { getImageProperty } from '$lib/services/contents/fields/image/properties';
+  import { getImageSrcField } from '$lib/services/contents/fields/image/properties';
 
   /**
    * @import { Snippet } from 'svelte';
@@ -54,9 +54,7 @@
 
   const { fields, max = Infinity } = $derived(/** @type {ListFieldWithSubFields} */ (fieldConfig));
   // The source is always there, as it’s added to the field if it’s missing
-  const srcField = $derived(
-    /** @type {ImageField} */ (fields.find((field) => getImageProperty(field) === 'src')),
-  );
+  const srcField = $derived(/** @type {ImageField} */ (getImageSrcField(fields)));
 </script>
 
 <FileEditor

@@ -115,6 +115,18 @@ describe('highlightEditorField', () => {
       'https://example.com',
     );
   });
+
+  it('names the companion file the field is in', () => {
+    highlightEditorField({ locale: 'en', keyPath: 'title', file: 'notes' });
+
+    expect(window.postMessage).toHaveBeenCalledWith(
+      {
+        type: 'highlight-editor-field',
+        payload: { locale: 'en', keyPath: 'title', file: 'notes' },
+      },
+      'https://example.com',
+    );
+  });
 });
 
 describe('findEditorField', () => {

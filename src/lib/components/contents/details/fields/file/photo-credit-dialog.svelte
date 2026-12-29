@@ -1,7 +1,7 @@
 <!--
   @component
-  Show the credit of a stock photo selected in a File or Image field, which can be inserted into the
-  entry or copied.
+  Show the credit of a stock photo or video selected in a File, Image or Video field, which can be
+  inserted into the entry or copied.
 -->
 <script>
   import { _ } from '@sveltia/i18n';
@@ -82,6 +82,8 @@
     adjacentTarget ? adjacentTarget.fieldConfig : fieldTarget?.fieldConfig,
   );
   const canInsert = $derived(!!adjacentTarget || !!fieldTarget);
+  /** Whether the credit is that of a stock video, whose wording is fixed whatever the locale is. */
+  const isVideoCredit = $derived(credit.includes('Video by '));
 
   /**
    * Close the dialog.
@@ -130,7 +132,11 @@
   };
 </script>
 
-<Dialog bind:open role="alertdialog" title={_('assets_dialog.photo_credit.title')}>
+<Dialog
+  bind:open
+  role="alertdialog"
+  title={_(`assets_dialog.photo_credit.${isVideoCredit ? 'video_title' : 'title'}`)}
+>
   <div role="none">{_('assets_dialog.photo_credit.description')}</div>
   <div role="none">
     <TextArea

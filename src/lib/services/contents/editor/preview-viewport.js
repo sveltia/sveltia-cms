@@ -29,14 +29,15 @@ import { env } from '$lib/services/user/env.svelte';
 
 /**
  * Get the state of the responsive design mode in a pane. The mode takes a preview rendered in a
- * frame, which only a custom preview template or preview style gives, and a screen large enough.
+ * frame, which only a custom preview template, preview style or live preview gives, and a screen
+ * large enough.
  * The preview of a disabled locale isn’t rendered, so there’s nothing to resize.
  * @param {EntryDraft | null | undefined} draft Entry draft.
  * @param {EntryEditorPane | null | undefined} pane Mode and locale of the pane.
  * @returns {PreviewViewportState} State.
  */
 export const getPreviewViewportState = (draft, pane) => {
-  const { collectionName, fileName, currentLocales, previewSizes } = draft ?? {};
+  const { collectionName, fileName, currentLocales, previewSizes, canLivePreview } = draft ?? {};
   const sizes = getPreviewSizes(previewSizes);
   const viewport = getViewport(entryEditorSettings.current?.previewViewport, sizes);
 
@@ -44,7 +45,8 @@ export const getPreviewViewportState = (draft, pane) => {
     pane?.mode === 'preview' &&
     !!currentLocales?.[pane.locale] &&
     !env.isSmallScreen &&
-    (!!getPreviewTemplate({ collectionName, fileName }) ||
+    (!!canLivePreview ||
+      !!getPreviewTemplate({ collectionName, fileName }) ||
       !!getPreviewStyleURLs({ collectionName, fileName }).length);
 
   return { available, active: available && viewport.enabled, sizes, viewport };

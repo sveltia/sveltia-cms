@@ -1,7 +1,8 @@
 <!--
   @component
-  Administration of the CMS, as opposed to the user’s own settings: the people who can use it and
-  how they sign in, with Sveltia CMS Additions, and the CMS configuration. A section is chosen in
+  Administration of the CMS, as opposed to the user’s own settings: the site settings kept in
+  singletons with the `admin` option, the people who can use it and how they sign in, with Sveltia
+  CMS Additions, and the CMS configuration. A section is chosen in
   the sidebar, and each has its own path, e.g. `/admin/users`.
 -->
 <script>
@@ -10,6 +11,7 @@
 
   import MainArea from '$lib/components/admin/main-area.svelte';
   import ConfigPanel from '$lib/components/admin/panels/config-panel.svelte';
+  import SitePanel from '$lib/components/admin/panels/site-panel.svelte';
   import Sidebar from '$lib/components/admin/sidebar.svelte';
   import PageContainer from '$lib/components/common/page-container.svelte';
   import NotFound from '$lib/components/global/not-found.svelte';
@@ -27,6 +29,7 @@
     parseLocation,
     updateContentFromHashChange,
   } from '$lib/services/app/navigation';
+  import { ADMIN_SINGLETONS_SECTION_KEY } from '$lib/services/contents/collection/admin-singletons';
   import { env } from '$lib/services/user/env.svelte';
 
   /**
@@ -39,6 +42,7 @@
       (getAdditions()?.adminSections ?? []).map(({ key, component }) => [key, component]),
     ),
     config: ConfigPanel,
+    [ADMIN_SINGLETONS_SECTION_KEY]: SitePanel,
   });
 
   /** Paths of the page, between which Back and Forward move like the other pages. */

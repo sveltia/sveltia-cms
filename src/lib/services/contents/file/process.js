@@ -4,6 +4,8 @@ import { escapeRegExp } from '@sveltia/utils/string';
 
 import { version } from '$lib/services/app';
 import { cmsConfigVersion } from '$lib/services/config';
+import { mergeLocalizedCompanionEntries } from '$lib/services/contents/collection/companion-merge';
+import { isCompanionCollectionName } from '$lib/services/contents/collection/companion-names';
 import { getEntryFields } from '$lib/services/contents/collection/entries/field-holder';
 import {
   getIndexFile,
@@ -525,11 +527,17 @@ export const processI18nMultiFileEntry = ({
 
   const slug = fileName || getSlug({ subPath, subPathTemplate });
   const localizedEntry = { slug, path, content: flattenKeys(rawContent) };
+
   // Use a temporary ID to locate all the localized files for the entry. The sub path is the same
   // across locales, while the slug may not be unique, e.g. with the `{{year}}/{{slug}}` path. A
   // collection file is identified by its name, so a canonical slug in one of its locales can’t
-  // split it into two entries
-  const tempId = `${collectionName}/${fileName || (canonicalSlug ?? subPath)}`;
+  // split it into two entries. The files of a companion are only put together once their main
+  // entries are known, as neither a canonical slug in them nor a shared path tells whose files
+  // they are: see `mergeLocalizedCompanionEntries()`
+  const tempId = isCompanionCollectionName(collectionName)
+    ? path
+    : `${collectionName}/${fileName || (canonicalSlug ?? subPath)}`;
+
   // Check if the entry has already been added for another locale. A lookup in the map rather than
   // a scan of the entry list keeps this linear over a repository with thousands of localized files
   const existingEntry = entryMap.get(tempId);
@@ -743,7 +751,11 @@ export const prepareEntry = async ({
     return;
   }
 
-  if (shouldSkipIndexFile(path, fileName, collection, subPathTemplate, extension)) {
+  // A companion file is never an index file, even if its path ends like one
+  if (
+    !isCompanionCollectionName(collectionName) &&
+    shouldSkipIndexFile(path, fileName, collection, subPathTemplate, extension)
+  ) {
     return;
   }
 
@@ -841,12 +853,14 @@ export const prepareEntries = async (entryFiles, { parsedFileMap, detached = fal
   });
 
   return {
-    entries: entries.filter((entry) => {
-      // Override a temporary ID
-      entry.id = generateUUID();
+    entries: mergeLocalizedCompanionEntries(
+      entries.filter((entry) => {
+        // Override a temporary ID
+        entry.id = generateUUID();
 
-      return !!entry.slug && !!Object.keys(entry.locales).length;
-    }),
+        return !!entry.slug && !!Object.keys(entry.locales).length;
+      }),
+    ),
     errors,
   };
 };

@@ -46,6 +46,7 @@
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { updateFieldValue } from '$lib/services/contents/draft/update';
   import {
+    getCustomFieldScope,
     registerCustomFieldInstance,
     triggerCustomFieldValidation,
     unregisterCustomFieldInstance,
@@ -121,6 +122,9 @@
    */
   // svelte-ignore state_referenced_locally
   let registration = { locale, keyPath };
+  // The custom fields of a companion file are kept apart from those of the main file. A control
+  // belongs to one file for its lifetime
+  const scope = getCustomFieldScope(entryDraft.current?.collectionName);
 
   const { i18n = false } = $derived(fieldConfig);
   const resolvedControl = $derived(resolveControl(control));
@@ -202,9 +206,9 @@
 
     if (instance) {
       // Register the instance for validation when it’s available
-      registerCustomFieldInstance({ ...registration, instance });
+      registerCustomFieldInstance({ ...registration, scope, instance });
     } else {
-      unregisterCustomFieldInstance({ ...registration, instance: previousInstance });
+      unregisterCustomFieldInstance({ ...registration, scope, instance: previousInstance });
     }
   };
 
@@ -244,7 +248,7 @@
 
   onMount(() => () => {
     // Unregister the instance on unmount
-    unregisterCustomFieldInstance({ ...registration, instance: componentInstance });
+    unregisterCustomFieldInstance({ ...registration, scope, instance: componentInstance });
   });
 
   // Move the registration along when the key path changes: the editor is kept when the list item
@@ -255,8 +259,8 @@
 
     untrack(() => {
       if (componentInstance) {
-        unregisterCustomFieldInstance({ ...registration, instance: componentInstance });
-        registerCustomFieldInstance({ ...newRegistration, instance: componentInstance });
+        unregisterCustomFieldInstance({ ...registration, scope, instance: componentInstance });
+        registerCustomFieldInstance({ ...newRegistration, scope, instance: componentInstance });
       }
     });
 
@@ -288,7 +292,7 @@
     void getValueMapSnapshot(entryDraft.current, locale, valueStoreKey);
 
     if (typeof componentInstance?.isValid === 'function') {
-      triggerCustomFieldValidation({ locale, keyPath, value: currentValue, fieldConfig });
+      triggerCustomFieldValidation({ locale, keyPath, value: currentValue, fieldConfig, scope });
     }
   });
 </script>

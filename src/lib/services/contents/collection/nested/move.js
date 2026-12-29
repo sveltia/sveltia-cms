@@ -2,6 +2,7 @@ import equal from 'fast-deep-equal';
 
 import { fillTemplate } from '$lib/services/common/template';
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
+import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
 import {
   getEntryDirPath,
   getSharedEntryFileName,
@@ -15,8 +16,8 @@ import {
 } from '$lib/services/contents/draft/save/file-changes';
 import { createSyntheticDraft } from '$lib/services/contents/entry/changes';
 import { mapEntryContent } from '$lib/services/contents/entry/locales';
+import { recordSitePaths } from '$lib/services/contents/entry/path-records';
 import { getEntryLocaleFile } from '$lib/services/contents/entry/paths';
-import { refreshPermalinks } from '$lib/services/contents/entry/permalink';
 import { resolveFileConfig } from '$lib/services/contents/file/config';
 import { getBaseName } from '$lib/services/utils/file';
 
@@ -242,6 +243,9 @@ const buildMoveChanges = async ({ collection, originalEntry, movedEntry, draft, 
  * @param {SavingEntryUpdater} [args.updateEntry] Function to make other changes to an entry below
  * the moved one that belong to the same commit.
  * @param {IndexedDB} [args.cacheDB] Pre-opened file-cache database to reuse.
+ * @param {boolean} [args.recordRedirects] Whether to record the previous paths of the moved entries
+ * on the live site in their `aliases`. `false` reproduces the files earlier versions of the CMS
+ * wrote.
  * @returns {Promise<{ changes: FileChange[], savingEntries: Entry[] }>} Collected changes and the
  * entries to be saved.
  * @see https://decapcms.org/docs/collection-nested/
@@ -252,6 +256,7 @@ export const buildNestedMoveChanges = async ({
   savingEntry,
   updateEntry = async (entry) => entry,
   cacheDB,
+  recordRedirects = true,
 }) => {
   /** @type {{ changes: FileChange[], savingEntries: Entry[] }} */
   const noChanges = { changes: [], savingEntries: [] };
@@ -310,23 +315,32 @@ export const buildNestedMoveChanges = async ({
           localeDirMoves,
         });
 
-        return movedEntry
-          ? [
-              {
-                originalEntry: entry,
-                movedEntry: refreshPermalinks({
-                  collection,
-                  // The references to the entry’s own assets by an absolute path filled with its
-                  // slug, e.g. `/blog/{{slug}}/images/photo.jpg`, follow the entry
-                  entry: await rewriteEntryAssetReferences({
-                    collection,
-                    originalEntry: entry,
-                    savingEntry: updateCanonicalSlug({ collection, entry: movedEntry }),
-                  }),
-                }),
-              },
-            ]
-          : [];
+        if (!movedEntry) {
+          return [];
+        }
+
+        const isIndexFile = isCollectionIndexFile(collection, entry);
+
+        // The references to the entry’s own assets by an absolute path filled with its slug, e.g.
+        // `/blog/{{slug}}/images/photo.jpg`, follow the entry
+        const rewrittenEntry = await rewriteEntryAssetReferences({
+          collection,
+          originalEntry: entry,
+          savingEntry: updateCanonicalSlug({ collection, entry: movedEntry }),
+        });
+
+        return [
+          {
+            originalEntry: entry,
+            movedEntry: recordSitePaths({
+              collection,
+              isIndexFile,
+              originalEntry: entry,
+              entry: rewrittenEntry,
+              recordRedirects,
+            }),
+          },
+        ];
       }),
     )
   ).flat();

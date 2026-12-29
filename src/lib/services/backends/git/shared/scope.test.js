@@ -190,6 +190,7 @@ describe('scopeBackendService()', () => {
     fetchUnchangedPaths: vi.fn(),
     publish: vi.fn(),
     discard: vi.fn(),
+    fetchReviewActivity: vi.fn(),
   };
 
   /** @type {BackendService} */
@@ -462,6 +463,22 @@ describe('scopeBackendService()', () => {
       });
     });
 
+    it('should name the files of threads relative to the root directory', async () => {
+      workflowMocks.fetchReviewActivity.mockResolvedValue({
+        reviews: [],
+        comments: [],
+        threads: [{ id: '1', path: 'apps/site/content/a.md' }, { id: '2' }],
+        requestedReviewers: [],
+      });
+
+      const { threads } = await workflow.fetchReviewActivity(createPullRequest(['content/a.md']));
+
+      expect(workflowMocks.fetchReviewActivity.mock.calls[0][0].files[0].path).toBe(
+        'apps/site/content/a.md',
+      );
+      expect(threads).toEqual([{ id: '1', path: 'content/a.md' }, { id: '2' }]);
+    });
+
     it('should publish and discard a pull request', async () => {
       const pullRequest = createPullRequest(['content/a.md']);
 
@@ -498,6 +515,11 @@ describe('scopeBackendService()', () => {
       await expect(workflow.fetchPullRequests()).resolves.toEqual([pullRequest]);
       await expect(workflow.updateStatus(pullRequest, 'draft')).resolves.toBe(pullRequest);
       await workflow.publish(pullRequest);
+
+      const activity = { threads: [] };
+
+      workflowMocks.fetchReviewActivity.mockResolvedValue(activity);
+      await expect(workflow.fetchReviewActivity(pullRequest)).resolves.toBe(activity);
 
       expect(commitChanges).toHaveBeenCalledWith(changes, options);
       expect(workflowMocks.publish).toHaveBeenCalledWith(pullRequest);

@@ -9,6 +9,7 @@ import { registerCustomPage } from './methods/register-custom-page';
 import { registerDefaultValueProvider } from './methods/register-default-value-provider';
 import { registerEditorComponent } from './methods/register-editor-component';
 import { registerEditorSyntax } from './methods/register-editor-syntax';
+import { registerEntrySummary } from './methods/register-entry-summary';
 import { registerEventListener } from './methods/register-event-listener';
 import { registerFieldType } from './methods/register-field-type';
 import { registerPreviewStyle } from './methods/register-preview-style';
@@ -44,6 +45,7 @@ const CMS = new Proxy(
     registerDefaultValueProvider,
     registerEditorComponent,
     registerEditorSyntax,
+    registerEntrySummary,
     registerEventListener,
     registerFieldType,
     registerPreviewStyle,
@@ -95,6 +97,7 @@ export {
   registerDefaultValueProvider,
   registerEditorComponent,
   registerEditorSyntax,
+  registerEntrySummary,
   registerEventListener,
   registerFieldType,
   registerPreviewStyle,

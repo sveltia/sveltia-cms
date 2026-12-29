@@ -5,6 +5,7 @@
 
 import { getAssetFoldersByPath } from '$lib/services/assets/folders';
 import { getCollection } from '$lib/services/contents/collection';
+import { getBaseCollectionName } from '$lib/services/contents/collection/companion-names';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { getEntryFoldersByPath } from '$lib/services/contents/folders';
 import { getChangedPaths } from '$lib/services/utils/file-changes';
@@ -98,7 +99,10 @@ const getRewrittenCollectionNames = ({ files, ownName, ownPaths }) =>
   getChangedPaths(files)
     .filter((path) => !ownPaths.includes(path))
     .flatMap((path) => [
-      ...getEntryFoldersByPath(path).map(({ collectionName }) => collectionName),
+      // A companion file belongs to the collection of its entry
+      ...getEntryFoldersByPath(path).map(({ collectionName }) =>
+        getBaseCollectionName(collectionName),
+      ),
       ...getOtherAssetCollectionNames(ownName, path),
     ]);
 

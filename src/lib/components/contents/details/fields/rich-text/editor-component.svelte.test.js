@@ -362,6 +362,45 @@ describe('EditorComponent', () => {
       }
     });
 
+    test('keeps the header within the rounded corners of the block', async () => {
+      await renderComponent({ values: { title: 'Hello' } });
+
+      const block = page.getByRole('group', { name: 'Card' }).element();
+      const header = /** @type {HTMLElement} */ (block.querySelector(':scope > .header'));
+
+      /** Check that the header fits in the rounded border. */
+      const checkTopCorners = () => {
+        const { borderTopWidth, borderTopLeftRadius } = getComputedStyle(block);
+        const innerRadius = `${parseFloat(borderTopLeftRadius) - 3}px`;
+
+        expect(borderTopWidth).toBe('2px');
+        expect(getComputedStyle(header).borderTopLeftRadius).toBe(innerRadius);
+        expect(getComputedStyle(header).borderTopRightRadius).toBe(innerRadius);
+      };
+
+      // The fields are drawn once the block has found its locale
+      await expect.element(page.getByRole('textbox').first()).toBeVisible();
+      checkTopCorners();
+      expect(getComputedStyle(header).borderBottomLeftRadius).toBe('0px');
+
+      await page.getByRole('button', { name: 'Collapse' }).click();
+      await expect.poll(() => block.querySelector('.summary')).not.toBeNull();
+      checkTopCorners();
+      expect(getComputedStyle(header).borderBottomLeftRadius).toBe('0px');
+    });
+
+    test('rounds all the corners of the header when there is nothing below it', async () => {
+      await renderComponent({ fields: [], values: {} });
+
+      const block = page.getByRole('group', { name: 'Card' }).element();
+      const header = /** @type {HTMLElement} */ (block.querySelector(':scope > .header'));
+      const { borderTopLeftRadius, borderBottomLeftRadius } = getComputedStyle(header);
+
+      expect(parseFloat(borderTopLeftRadius)).toBeGreaterThan(0);
+      expect(borderBottomLeftRadius).toBe(borderTopLeftRadius);
+      expect(getComputedStyle(block).borderBottomWidth).toBe('2px');
+    });
+
     test('collapses, and can be removed', async () => {
       const { onChange, wrapper } = await renderComponent({ values: { title: 'Hello' } });
       const group = page.getByRole('group', { name: 'Card' });
