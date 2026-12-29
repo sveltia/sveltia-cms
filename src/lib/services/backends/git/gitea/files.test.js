@@ -63,7 +63,7 @@ vi.mock('$lib/services/backends/git/gitea/fork', async () => {
 
 vi.mock('$lib/services/backends/git/gitea/instance', () => ({
   checkInstanceVersion: vi.fn(),
-  instance: { isForgejo: false },
+  instance: { isForgejo: false, version: '' },
 }));
 
 vi.mock('$lib/services/backends/git/gitea/repository', () => ({
@@ -116,6 +116,7 @@ describe('Gitea Files Service', () => {
     progressValues.length = 0;
     // Reset instance to default state
     vi.mocked(instance).isForgejo = false;
+    vi.mocked(instance).version = '28.0.0';
     // A maintainer works on the configured repository unless a test says otherwise
     vi.mocked(getWorkflowRepository).mockReturnValue({ owner: 'test-owner', repo: 'test-repo' });
     vi.mocked(isOpenAuthoringConfigured).mockReturnValue(false);
@@ -410,6 +411,166 @@ describe('Gitea Files Service', () => {
 
       expect(fetchAPI).toHaveBeenCalledTimes(3);
       expect(result.map(({ path }) => path)).toEqual(['a.md', 'b.md', 'c.md']);
+    });
+
+    describe('when the instance cuts a recursive listing short', () => {
+      const treesPath = '/repos/test-owner/test-repo/git/trees';
+      /**
+       * Make a blob.
+       * @param {string} path File path.
+       * @returns {any} Blob.
+       */
+      const blob = (path) => ({ type: 'blob', path, sha: `sha-${path}`, size: 1 });
+      /**
+       * Make a subtree.
+       * @param {string} path Directory path.
+       * @param {string} sha Tree SHA.
+       * @returns {any} Subtree.
+       */
+      const subtree = (path, sha) => ({ type: 'tree', path, sha, size: 0 });
+
+      /**
+       * Mock the API with the given responses.
+       * @param {Record<string, any>} responses Responses, keyed with the path after `git/trees/`.
+       */
+      const mockResponses = (responses) => {
+        vi.mocked(fetchAPI).mockImplementation(async (path) => {
+          const response = responses[path.replace(`${treesPath}/`, '')];
+
+          if (!response) {
+            throw new Error(`Unexpected request: ${path}`);
+          }
+
+          return response;
+        });
+      };
+
+      beforeEach(() => {
+        vi.mocked(instance).version = '29.0.0';
+        vi.mocked(getPathInfo).mockImplementation((path) => ({
+          basename: path.split('/').pop() || '',
+          filename: path.split('/').pop() || '',
+        }));
+      });
+
+      afterEach(() => {
+        vi.mocked(fetchAPI).mockReset();
+      });
+
+      test('should list the subtrees separately', async () => {
+        mockResponses({
+          // The last page of a listing within the limit has the flag off, unlike this one
+          'abc?recursive=1&page=1': {
+            tree: [blob('a.md'), subtree('big', 't1')],
+            truncated: true,
+            total_count: 3,
+          },
+          'abc?recursive=1&page=2': {
+            tree: [blob('big/partial.md')],
+            truncated: true,
+            total_count: 3,
+          },
+          // A directory listed alone can have more than one page as well
+          'abc?page=1': {
+            tree: [blob('a.md'), subtree('big', 't1')],
+            truncated: true,
+            total_count: 4,
+          },
+          'abc?page=2': {
+            tree: [subtree('small', 't2'), { type: 'commit', path: 'module', sha: 'm', size: 0 }],
+            truncated: false,
+            total_count: 4,
+          },
+          // A subtree can be over the limit too
+          't1?recursive=1&page=1': {
+            tree: [blob('partial.md')],
+            truncated: true,
+            total_count: 1,
+          },
+          't1?page=1': {
+            tree: [blob('b.md'), subtree('deep', 't3')],
+            truncated: false,
+            total_count: 2,
+          },
+          't2?recursive=1&page=1': {
+            tree: [subtree('sub', 't4'), blob('sub/c.md')],
+            truncated: false,
+            total_count: 2,
+          },
+          't3?recursive=1&page=1': { tree: [blob('d.md')], truncated: false, total_count: 1 },
+        });
+
+        const paths = (await fetchFileList('abc')).map(({ path }) => path);
+
+        // Each file is listed once, with its path from the repository root
+        expect(paths.toSorted()).toEqual(['a.md', 'big/b.md', 'big/deep/d.md', 'small/sub/c.md']);
+        // Nothing more is requested, such as a subtree already listed with its parent
+        expect(fetchAPI).toHaveBeenCalledTimes(8);
+      });
+
+      test('should keep the paths under the root directory', async () => {
+        _resetDirLookup();
+        mockGetRootDir.mockReturnValue('site');
+
+        try {
+          mockResponses({
+            '/repos/test-owner/test-repo/contents?ref=abc': [
+              { type: 'dir', name: 'site', sha: 't0' },
+            ],
+            't0?recursive=1&page=1': { tree: [blob('a.md')], truncated: true, total_count: 1 },
+            't0?page=1': {
+              tree: [blob('a.md'), subtree('posts', 't1')],
+              truncated: false,
+              total_count: 2,
+            },
+            't1?recursive=1&page=1': { tree: [blob('b.md')], truncated: false, total_count: 1 },
+          });
+
+          expect((await fetchFileList('abc')).map(({ path }) => path)).toEqual([
+            'site/a.md',
+            'site/posts/b.md',
+          ]);
+        } finally {
+          mockGetRootDir.mockReturnValue('');
+        }
+      });
+
+      test.each([
+        { name: 'Forgejo', isForgejo: true, version: '30.0.0+gitea-1.22.0' },
+        { name: 'older Gitea', isForgejo: false, version: '1.24.0' },
+      ])(
+        'should not list a complete tree again on $name, which flags every page',
+        async ({ isForgejo, version }) => {
+          Object.assign(instance, { isForgejo, version });
+          mockResponses({
+            'abc?recursive=1&page=1': {
+              tree: [blob('a.md'), subtree('posts', 't1')],
+              truncated: true,
+              total_count: 3,
+            },
+            'abc?recursive=1&page=2': {
+              tree: [blob('posts/b.md')],
+              truncated: true,
+              total_count: 3,
+            },
+          });
+
+          expect((await fetchFileList('abc')).map(({ path }) => path)).toEqual([
+            'a.md',
+            'posts/b.md',
+          ]);
+          expect(fetchAPI).toHaveBeenCalledTimes(2);
+        },
+      );
+
+      test('should pass on an error in a subtree rather than return a partial list', async () => {
+        mockResponses({
+          'abc?recursive=1&page=1': { tree: [blob('a.md')], truncated: true, total_count: 1 },
+          'abc?page=1': { tree: [subtree('big', 't1')], truncated: false, total_count: 1 },
+        });
+
+        await expect(fetchFileList('abc')).rejects.toThrow('Unexpected request');
+      });
     });
 
     test('should handle empty tree response', async () => {

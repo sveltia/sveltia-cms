@@ -52,10 +52,11 @@ import { encodePathSegments } from '$lib/services/utils/url';
  */
 
 /**
- * A page of a recursive tree listing.
+ * A page of a tree listing.
  * @typedef {object} TreePage
  * @property {PartialGitEntry[] | null} tree Items on the page.
- * @property {boolean} truncated Whether there are more pages.
+ * @property {boolean} truncated Whether there are more pages. On the last page, it depends on the
+ * instance; see {@link isCutShort}.
  * @property {number} [total_count] Number of items on all the pages.
  */
 
@@ -76,6 +77,12 @@ import { encodePathSegments } from '$lib/services/utils/url';
  * @see https://docs.gitea.com/administration/config-cheat-sheet
  */
 const DEFAULT_MAX_BLOB_SIZE = 10485760;
+/**
+ * First major version of Gitea that cuts a recursive tree listing short, at 100,000 entries or 7
+ * MiB.
+ * @see https://github.com/go-gitea/gitea/pull/40805
+ */
+const FIRST_CAPPED_TREE_GITEA_VERSION = 29;
 
 /**
  * Look the tree SHA of a directory up, by listing the directory that holds it.
@@ -113,13 +120,91 @@ export const { fetchDirSHA, resetDirLookups: _resetDirLookup } = createCachedDir
 );
 
 /**
- * Fetch the repository’s complete file list, and return it in the canonical format. With the
- * `root_dir` backend option, only the files in that directory are listed, which saves listing the
- * whole of a big monorepo; the paths are still relative to the repository root.
+ * Get the numbers of the pages left to fetch after the first page of a tree listing.
+ * @param {TreePage} firstPage First page.
+ * @returns {number[]} Page numbers. It’s empty if the instance doesn’t report the total.
+ */
+const getRemainingPageNumbers = ({ tree, truncated, total_count: totalCount }) =>
+  tree?.length && truncated && totalCount
+    ? Array.from({ length: Math.ceil(totalCount / tree.length) - 1 }, (_, index) => index + 2)
+    : [];
+
+/**
+ * Check if the instance has cut a tree listing short. The total only counts the entries the
+ * instance is willing to list, so this is told by the `truncated` flag still being on for the last
+ * page. Forgejo and older Gitea versions list everything, but some of them turn the flag on for
+ * every page of a listing with more than one, so it says nothing there.
+ * @param {TreePage[]} pages All the pages of the listing.
+ * @returns {boolean} Result.
+ */
+const isCutShort = (pages) =>
+  !instance.isForgejo &&
+  Number.parseInt(instance.version, 10) >= FIRST_CAPPED_TREE_GITEA_VERSION &&
+  !!pages.at(-1)?.truncated;
+
+/**
+ * List the given trees, including all the pages of each listing.
+ * @param {string[]} treeRefs Commit SHAs, branch names or tree SHAs.
+ * @param {boolean} recursive Whether to list the subtrees as well.
+ * @returns {Promise<{ entries: PartialGitEntry[], incomplete: boolean }[]>} Entries of each tree,
+ * and whether the instance has left some of them out because the tree is too big.
+ * @see https://docs.gitea.com/api/next/#tag/repository/operation/GetTree
+ */
+const listTrees = async (treeRefs, recursive) => {
+  const workingPath = getRepositoryPath(resolveWorkingRepository(repository));
+  const query = recursive ? 'recursive=1&' : '';
+
+  /**
+   * Fetch a page of a tree, 1000 items per page by default.
+   * @param {string} treeRef Commit SHA, branch name or tree SHA.
+   * @param {number} page Page number.
+   * @returns {Promise<TreePage>} Page.
+   */
+  const fetchPage = async (treeRef, page) =>
+    /** @type {TreePage} */ (
+      await fetchAPI(`${workingPath}/git/trees/${encodePathSegments(treeRef)}?${query}page=${page}`)
+    );
+
+  const pageLists = await mapConcurrently(treeRefs, async (treeRef) => {
+    const pages = [await fetchPage(treeRef, 1)];
+
+    // An instance that doesn’t report the total is paged through until the last page
+    if (!pages[0].total_count) {
+      for (let page = 2; pages[page - 2].tree && pages[page - 2].truncated; page += 1) {
+        pages.push(await fetchPage(treeRef, page));
+      }
+    }
+
+    return pages;
+  });
+
+  // The trees are listed at a commit, so they can’t change between the requests: the number of
+  // pages is known from the first one, and the rest are fetched at the same time rather than one
+  // after the other. The pages of all the trees share the concurrency limit
+  const remainingPages = pageLists.flatMap((pages, index) =>
+    getRemainingPageNumbers(pages[0]).map((page) => ({ pages, treeRef: treeRefs[index], page })),
+  );
+
+  await mapConcurrently(remainingPages, async ({ pages, treeRef, page }) => {
+    pages[page - 1] = await fetchPage(treeRef, page);
+  });
+
+  return pageLists.map((pages) => ({
+    entries: pages.flatMap(({ tree }) => tree ?? []),
+    incomplete: isCutShort(pages),
+  }));
+};
+
+/**
+ * Fetch the repository’s complete file list, and return it in the canonical format. Gitea 29 and
+ * later cut a recursive listing short at 100,000 entries or 7 MiB, so a tree bigger than that has
+ * its subtrees listed separately instead. With the `root_dir` backend option, only the files in
+ * that directory are listed, which saves listing the whole of a big monorepo; the paths are still
+ * relative to the repository root.
  * @param {string} [lastHash] The last commit’s SHA-1 hash.
  * @returns {Promise<BaseFileListItemProps[]>} File list. It’s empty if the root directory doesn’t
  * exist.
- * @see https://docs.gitea.com/api/next/#tag/repository/operation/GetTree
+ * @see https://github.com/go-gitea/gitea/pull/40805
  */
 export const fetchFileList = async (lastHash) => {
   // The limits the instance applies to a response are needed to fetch the contents once the list
@@ -136,58 +221,56 @@ export const fetchFileList = async (lastHash) => {
     return [];
   }
 
-  const treePath = encodePathSegments(treeSHA);
-  const workingPath = getRepositoryPath(resolveWorkingRepository(repository));
-  const requestPath = `${workingPath}/git/trees/${treePath}?recursive=1`;
-  const prefix = getDirPrefix(rootDir);
+  /** @type {PartialGitEntry[][]} */
+  const entryLists = [];
 
   /**
-   * Fetch a page of the tree, 1000 items per page by default.
-   * @param {number} page Page number.
-   * @returns {Promise<TreePage>} Page.
+   * Collect the entries of a directory, with their paths relative to the repository root.
+   * @param {string} prefix Path prefix of the directory.
+   * @param {PartialGitEntry[]} entries Entries, with their paths relative to the directory.
+   * @returns {PartialGitEntry[]} Collected entries.
    */
-  const fetchPage = async (page) =>
-    /** @type {TreePage} */ (await fetchAPI(`${requestPath}&page=${page}`));
+  const collect = (prefix, entries) => {
+    const collected = entries.map((entry) => ({ ...entry, path: `${prefix}${entry.path}` }));
 
-  const firstPage = await fetchPage(1);
-  const pages = [firstPage];
+    entryLists.push(collected);
 
-  if (firstPage.tree && firstPage.truncated) {
-    const {
-      tree: { length: pageSize },
-      total_count: totalCount,
-    } = firstPage;
+    return collected;
+  };
 
-    if (totalCount && pageSize) {
-      // The tree is listed at a commit, so it can’t change between the requests: the number of
-      // pages is known from the first one, and the rest are fetched at the same time rather than
-      // one after the other
-      const pageNumbers = Array.from(
-        { length: Math.ceil(totalCount / pageSize) - 1 },
-        (_, index) => index + 2,
-      );
+  let pending = [{ sha: treeSHA, prefix: getDirPrefix(rootDir) }];
 
-      pages.push(...(await mapConcurrently(pageNumbers, fetchPage)));
-    } else {
-      // An instance that doesn’t report the total is paged through until the last page
-      for (let page = 2; ; page += 1) {
-        const nextPage = await fetchPage(page);
+  // One level at a time, so the requests in flight stay within the concurrency limit
+  while (pending.length) {
+    const directories = pending;
 
-        pages.push(nextPage);
+    const listings = await listTrees(
+      directories.map(({ sha }) => sha),
+      true,
+    );
 
-        if (!nextPage.tree || !nextPage.truncated) {
-          break;
-        }
+    const oversized = directories.filter((_, index) => listings[index].incomplete);
+
+    // List these directories alone, which has no limit, and their subdirectories separately
+    const ownListings = await listTrees(
+      oversized.map(({ sha }) => sha),
+      false,
+    );
+
+    directories.forEach(({ prefix }, index) => {
+      if (!listings[index].incomplete) {
+        collect(prefix, listings[index].entries);
       }
-    }
+    });
+
+    pending = oversized.flatMap(({ prefix }, index) =>
+      collect(prefix, ownListings[index].entries)
+        .filter(({ type }) => type === 'tree')
+        .map(({ sha, path }) => ({ sha, prefix: `${path}/` })),
+    );
   }
 
-  /** @type {PartialGitEntry[]} */
-  const gitEntries = pages.flatMap(({ tree }) =>
-    (tree ?? []).map((entry) => ({ ...entry, path: `${prefix}${entry.path}` })),
-  );
-
-  return toFileListItems(gitEntries);
+  return toFileListItems(entryLists.flat());
 };
 
 /**
