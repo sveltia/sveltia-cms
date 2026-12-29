@@ -36,11 +36,11 @@ importers:
         specifier: ^3.1.0
         version: 3.1.0
       '@sveltia/i18n':
-        specifier: ^1.6.1
-        version: 1.6.1(svelte@5.63.0(@typescript-eslint/types@8.77.0))
+        specifier: ^1.7.0
+        version: 1.7.0(svelte@5.63.0(@typescript-eslint/types@8.77.0))
       '@sveltia/ui':
-        specifier: ^0.113.1
-        version: 0.113.1(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@6.0.3)
+        specifier: ^0.113.2
+        version: 0.113.2(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@6.0.3)
       '@sveltia/utils':
         specifier: ^0.14.0
         version: 0.14.0
@@ -1255,13 +1255,13 @@ packages:
       svelte: ^5.46.4
       vite: ^8.0.0-beta.7 || ^8.0.0
 
-  '@sveltia/i18n@1.6.1':
-    resolution: {integrity: sha512-wHFB5QwnMbvSSYxTiv3QKj7VaEN7uqrl3asXo+42CkhOzEwaupGdDfd2ekj6FYuIjsXISaiqeKvYdzoEXSriGw==}
+  '@sveltia/i18n@1.7.0':
+    resolution: {integrity: sha512-+EFlPE08S9imYf0j0QmxOUr8249mCaXQDLwy//cP+CPqlEkP4UGKZ6b/z3nH1kYIEc4BkafZHin4woQTpMkePQ==}
     peerDependencies:
       svelte: ^5.0.0
 
-  '@sveltia/ui@0.113.1':
-    resolution: {integrity: sha512-BL7/YQeT52HjkfNlKetM5Sgw0neAKunkHfS1KycixS8TSWmnlg15WF0UfRA/rWLCi+Sj8NSxaRHVYyfKchg2VQ==}
+  '@sveltia/ui@0.113.2':
+    resolution: {integrity: sha512-nDaFalbt6BEOcwUCFohRIS8Y+AOC+0YIa2zpk2nWxmA76o7wNzB/tejY5K8qfqxW/X4zaunLYxZJDD2IMiL9FQ==}
     peerDependencies:
       svelte: ^5.0.0
 
@@ -5000,12 +5000,12 @@ snapshots:
       vite: 8.4.6(@types/node@26.6.12)(yaml@2.9.1)
       vitefu: 1.1.4(vite@8.4.6(@types/node@26.6.12)(yaml@2.9.1))
 
-  '@sveltia/i18n@1.6.1(svelte@5.63.0(@typescript-eslint/types@8.77.0))':
+  '@sveltia/i18n@1.7.0(svelte@5.63.0(@typescript-eslint/types@8.77.0))':
     dependencies:
       messageformat: 4.1.0
       svelte: 5.63.0(@typescript-eslint/types@8.77.0)
 
-  '@sveltia/ui@0.113.1(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@6.0.3)':
+  '@sveltia/ui@0.113.2(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@6.0.3)':
     dependencies:
       '@lexical/clipboard': 0.54.0(typescript@6.0.3)
       '@lexical/code-core': 0.54.0(typescript@6.0.3)
@@ -5022,7 +5022,7 @@ snapshots:
       '@lexical/utils': 0.54.0(typescript@6.0.3)
       '@shikijs/langs': 4.8.2
       '@shikijs/themes': 4.8.2
-      '@sveltia/i18n': 1.6.1(svelte@5.63.0(@typescript-eslint/types@8.77.0))
+      '@sveltia/i18n': 1.7.0(svelte@5.63.0(@typescript-eslint/types@8.77.0))
       '@sveltia/utils': 0.14.0
       lexical: 0.54.0(typescript@6.0.3)
       svelte: 5.63.0(@typescript-eslint/types@8.77.0)
