@@ -200,8 +200,8 @@ sign_in_error:
   TOKEN_REFRESH_FAILED: Impossible d’actualiser le jeton d’accès. Veuillez réessayer plus tard.
   MALFORMED_RESPONSE: Le serveur a répondu avec des données incorrectes. Veuillez réessayer plus tard.
   # Errors the Git host reports when it sends the user back from its authorization page. {$reason} is the untranslated reason it gave, e.g. “The requested scope is invalid, unknown, or malformed.” or an error code like invalid_scope
-  AUTH_REQUEST_DENIED: 'La connexion a été annulée, ou l’hébergeur Git l’a refusée : {$reason}'
-  AUTH_REQUEST_FAILED: 'L’hébergeur Git n’a pas pu autoriser la connexion : {$reason}'
+  AUTH_REQUEST_DENIED: 'La connexion a été annulée, ou le service Git l’a refusée : {$reason}'
+  AUTH_REQUEST_FAILED: 'Le service Git n’a pas pu autoriser la connexion : {$reason}'
 
 # Backend and repository validation errors
 # Shown when the configured backend or repository is invalid or inaccessible
@@ -401,12 +401,12 @@ additions:
     previous_secret: Ancien secret d’administration
     unlock: Déverrouiller
     rekey: Recommencer à zéro
-    rekey_confirmation: Recommencer à zéro supprime les identifiants de la GitHub App et les autres secrets enregistrés, déconnecte tout le monde et dissocie le compte de chaque personne sur l’hébergeur Git. Un administrateur devra associer de nouveau chaque utilisateur. Les inscriptions via les règles d’inscription sont suspendues jusqu’à ce qu’un administrateur les réactive. Les mots de passe sont conservés. Continuer ?
+    rekey_confirmation: Recommencer à zéro supprime les identifiants de la GitHub App et les autres secrets enregistrés, déconnecte tout le monde et dissocie le compte de chaque personne sur le service Git. Un administrateur devra associer de nouveau chaque utilisateur. Les inscriptions via les règles d’inscription sont suspendues jusqu’à ce qu’un administrateur les réactive. Les mots de passe sont conservés. Continuer ?
     data_key_title: Clé de données
     data_key_description: La clé de données chiffre les secrets que le service enregistre. Changer le secret d’administration conserve la même clé de données. Si le secret a pu fuiter, changez-le, puis renouvelez ici la clé de données.
     rotate_data_key: Renouveler la clé de données
-    rotate_data_key_confirmation: Cette action chiffre chaque secret enregistré avec une nouvelle clé de données et déconnecte tout le monde, vous y compris. Les connexions, les comptes de fournisseurs et les mots de passe sont conservés. Continuer ?
-    data_key_rotated: 'La clé de données a été renouvelée et tout le monde a été déconnecté. Tout ce qui a déjà pu être lu reste exposé : remplacez donc également les clés et les jetons enregistrés auprès de votre hébergeur Git et d’autres services.'
+    rotate_data_key_confirmation: Cette action chiffre chaque secret enregistré avec une nouvelle clé de données et déconnecte tout le monde, vous y compris. Les connexions, les comptes du service Git et les mots de passe sont conservés. Continuer ?
+    data_key_rotated: 'La clé de données a été renouvelée et tout le monde a été déconnecté. Tout ce qui a déjà pu être lu reste exposé : remplacez donc également les clés et les jetons enregistrés auprès de votre service Git et d’autres services.'
     try_again: Réessayer
     result:
       ok: GitHub est connecté. Vous pouvez maintenant vous connecter.
@@ -2096,7 +2096,7 @@ asset_awaiting_review_note: Ce fichier est enregistré pour révision et n’app
 assets_publish_failed: Impossible de publier le fichier. Veuillez réessayer.
 assets_discard_failed: Impossible d’abandonner le fichier. Veuillez réessayer.
 assets_publish_refused_changed: Les fichiers ont été modifiés depuis que vous les avez ouverts. Rechargez la page pour vérifier la dernière version avant de publier.
-assets_publish_refused_other: Ces fichiers ne peuvent pas être publiés ici, car ils sont accompagnés d’autres modifications que le CMS ne peut pas vous montrer. Demandez à une personne chargée du développement de les vérifier.
+assets_publish_refused_other: Ces fichiers ne peuvent pas être publiés ici, car ils sont accompagnés d’autres modifications que le CMS ne peut pas vous montrer. Demandez à un développeur de les vérifier.
 asset_request_title: |
   .input {$count :integer}
   .match $count
@@ -2451,7 +2451,7 @@ revert_changes: Annuler les modifications
 revert_all_changes: Annuler toutes les modifications
 restore_default: Restaurer les valeurs par défaut
 clear_all: Tout effacer
-unset: Ne pas définir
+unset: Retirer la valeur
 set_value: Définir une valeur
 not_set: Non défini
 # Button showing a menu of the optional fields that can be added to an entry, object or list item
@@ -3359,7 +3359,7 @@ config:
     # {$collection}, {$file}, {$folder}, {$component}, and {$field} are the offending config item names
     collection: collection {$collection}
     file: fichier {$file}
-    folder: Dossier {$folder}
+    folder: dossier {$folder}
     component: composant {$component}
     # Don’t localize `{$field}`
     field: champ `{$field}`
@@ -3738,7 +3738,7 @@ config:
     # {$name} is the item’s name from the configuration; Don’t localize `fields` and `property`
     date_time_unknown_property: L’option `fields` comporte un élément nommé `{$name}`, qui n’est pas une propriété DateTime. Ajoutez l’option `property` à l’élément pour indiquer quelle propriété il contient.
     # {$name} is the property name; Don’t localize `fields`
-    date_time_duplicate_property: L’option `fields` ne doit pas contenir la propriété `{$name}` plusieurs fois.
+    date_time_duplicate_property: L’option `fields` ne doit pas contenir la propriété `{$name}` plus d’une fois.
     # Don’t localize `fields` and `datetime`
     date_time_missing_datetime: L’option `fields` doit inclure la propriété `datetime`.
     # Don’t localize `auto_now` and `fields`
@@ -4247,7 +4247,7 @@ change_set:
   # Error notifications when publishing is refused: the set has been committed to since it was
   # opened, or holds changes the CMS can’t show
   publish_refused_changed: Cet ensemble de modifications a été modifié depuis que vous l’avez ouvert. Rechargez la page pour vérifier la dernière version avant de le publier.
-  publish_refused_other: Cet ensemble de modifications ne peut pas être publié ici, car il est accompagné de modifications que le CMS ne peut pas vous montrer. Demandez à une personne chargée du développement de le vérifier.
+  publish_refused_other: Cet ensemble de modifications ne peut pas être publié ici, car il est accompagné de modifications que le CMS ne peut pas vous montrer. Demandez à un développeur de le vérifier.
   # Warning on the change set screen when someone else has added changes, and the button to load them
   changed_elsewhere: Cet ensemble de modifications a été modifié ailleurs. Rechargez pour vérifier la dernière version avant de continuer.
   reload: Recharger
@@ -4297,11 +4297,11 @@ workflow:
     # is the shared account
     author_via: '{$name} via {$login}'
     # Stands for someone whose account no longer exists
-    unknown_author: Personne inconnue
+    unknown_author: Utilisateur inconnu
     # Note on a review made before the entry was last changed
     outdated: Obsolète
     # Note on a review that has been dismissed on the Git service
-    dismissed: Rejetée
+    dismissed: Ignorée
     # Note on a review or comment by someone who can’t make changes to the repository
     outsider: Aucun accès en écriture
     refresh: Actualiser
@@ -4343,7 +4343,7 @@ workflow:
     remove_reviewer: Retirer {$name}
     no_candidates: Il n’y a personne d’autre à solliciter.
     candidates_failed: Impossible de charger la liste des personnes.
-    reviewer_failed: Impossible de mettre à jour la liste des personnes chargées de la révision. Veuillez réessayer.
+    reviewer_failed: Impossible de mettre à jour la liste des réviseurs. Veuillez réessayer.
     # Shown in the Review panel when the entry has no unpublished changes
     nothing_to_review: Il n’y a rien à réviser.
     # Explains why the Review button is disabled
@@ -4390,7 +4390,7 @@ workflow:
   # Summary of the reviews of an unpublished entry, shown on the cards of the Editorial Workflow page
   review_badge:
     changes_requested: Modifications demandées
-    approved: Approbation
+    approved: Approuvée
     # The signed-in user has been asked to review and hasn’t done so yet
     review_requested: Révision demandée
     # Shown next to “Changes requested” or “Approved”. {$names} is the list of reviewers
@@ -4398,7 +4398,7 @@ workflow:
     # Shown next to “Changes requested” when changes have been made since they were asked for
     updated_since: mise à jour depuis
     # Stands for a reviewer whose account no longer exists
-    unknown_reviewer: personne inconnue
+    unknown_reviewer: utilisateur inconnu
   # Buttons on a pending deletion card, and their confirmation dialogs. The two actions are the
   # reverse of a normal card’s: one calls the removal off, the other carries it out. The card’s own
   # buttons are labelled “Cancel” and “Delete”; the dialog needs the longer form, because it already
@@ -4511,7 +4511,7 @@ workflow:
   # Notice shown in the entry editor when the entry has unpublished changes that someone else saved
   # as a draft, which the user’s own changes are added to. {$name} is the name of that person and
   # {$time} when the draft was last saved
-  existing_draft: '{$name} a des modifications non publiées sur cette entrée, enregistrées pour la dernière fois {$time}. Tout ce que vous enregistrez s’y ajoute.'
+  existing_draft: '{$name} a des modifications non publiées sur cette entrée (dernier enregistrement : {$time}). Tout ce que vous enregistrez s’y ajoute.'
   compare_with_published: Comparer avec la version publiée
   # Publish dialogs: warning shown when the entry has unpublished changes that someone else saved.
   # {$name} is the name of that person
@@ -4537,7 +4537,7 @@ workflow:
   # Error notification when an entry can’t be published from the CMS, because it uses an SVG image
   # in a field that doesn’t allow SVG images, as they can contain a script that would run on the
   # site. Keep the wording free of Git jargon
-  publish_refused_svg_images: Cette entrée ne peut pas être publiée ici, car elle utilise une image SVG, qui peut contenir un script. Utilisez un autre format d’image, ou demandez à une personne chargée du développement de vérifier l’image et d’autoriser les images SVG dans le champ.
+  publish_refused_svg_images: Cette entrée ne peut pas être publiée ici, car elle utilise une image SVG, qui peut contenir un script. Utilisez un autre format d’image, ou demandez à un développeur de vérifier l’image et d’autoriser les images SVG dans le champ.
   review_on_x: Réviser sur {$service}
   from_fork: Depuis un fork
   fork_entry_editable: Cette entrée provient de la pull request d’un contributeur, ouverte depuis « {$fork} ». Vos modifications sont enregistrées dans sa branche. Révisez et fusionnez la pull request sur le service Git.

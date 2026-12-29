@@ -2408,7 +2408,7 @@ site_status:
   # Name of the popup opened from the indicator, read by screen readers
   label: Estado do site
   # Button label in the toolbar while the site is being updated with the saved change
-  building: A criar…
+  building: A atualizar…
   # Button label once the saved change is live, shown for a few seconds
   updated: Site atualizado
   # Button label when the site couldn’t be updated with the saved change
@@ -3498,7 +3498,7 @@ config:
     # {$name} is the fieldset name and {$max} is a formatted number; Don’t localize `max_depth`
     fieldset_too_large: A configuração tem mais de {$max} campos depois de o conjunto de campos «{$name}» ser repetido. Reduza a opção `max_depth` ou inclua o conjunto de campos em menos locais.
     # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
-    fieldset_invalid_type: O conjunto de campos «{$fieldset}» não pode ser incluído na opção `types`, porque o respetivo campo `{$name}` não é um campo Object com a opção `fields`.
+    fieldset_invalid_type: O conjunto de campos «{$fieldset}» não pode ser incluído na opção `types`, porque o respetivo campo `{$name}` não é um campo de Objeto com a opção `fields`.
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
     thumbnail_field_not_media: A opção `thumbnail` refere-se a `{$name}`, mas tem de ser um campo Image ou File, e não um campo `{$widget}`.
     # Don’t localize `inline` or `multiple`
@@ -3646,7 +3646,7 @@ config:
     # {$field} is the field name from the configuration; Don’t localize `eq`, `in` and `empty`
     condition_no_operator: A regra `condition` de `{$field}` tem de ter um operador, como `eq`, `in` ou `empty`.
     # {$name} is the field name from the configuration
-    condition_unknown_field: A opção `condition` refere-se a um campo chamado `{$name}`, mas esse campo não está definido.
+    condition_unknown_field: A opção `condition` refere-se a um campo com o nome `{$name}`, mas esse campo não está definido.
     condition_wildcard: A opção `condition` não pode utilizar `*`, como em `{$name}`.
     condition_list_path: A opção `condition` não se pode referir a um campo em itens de lista, como `{$name}`. Refira um campo irmão ou a lista inteira.
     # {$path} is the fields referring to each other, e.g. `columns → display → columns`
@@ -3859,17 +3859,17 @@ config:
     # Don’t localize `localize_format` and `format`
     localize_format_without_format: A opção `localize_format` não tem efeito, porque o campo não tem a opção `format` e o seu valor é guardado no formato ISO 8601.
     # {$name} is a template tag like `fields.lines.*.price`; Don’t localize `value`, `*` and `sum()`
-    compute_field_wildcard_without_item: A opção `value` do campo Compute refere-se a `{$name}`, mas o campo não está num item da lista representada por `*`, pelo que não é resolvida para nenhum valor. Só uma função de agregação como `sum()` pode utilizar todos os itens de uma lista.
+    compute_field_wildcard_without_item: A opção `value` do campo Compute refere-se a `{$name}`, mas o campo não está num item da lista representada por `*`, pelo que a referência é substituída por um valor vazio. Só uma função de agregação como `sum()` pode utilizar todos os itens de uma lista.
     # {$name} is a template tag like `fields.lines.*.amount`; Don’t localize `value`
     compute_field_self_reference: A opção `value` do campo Compute refere-se ao próprio campo como `{$name}`, pelo que o seu valor muda sempre que é calculado e nunca estabiliza.
     # {$name} is a template tag like `fields.total`; Don’t localize `value`
     compute_field_reference_cycle: A opção `value` do campo Compute refere-se a `{$name}`, outro campo Compute que, direta ou indiretamente através de outros campos, se refere a este campo, pelo que os seus valores nunca estabilizam.
     # {$widget} is a field type name, {$option} is an option name and {$tag} is a template tag
-    unsupported_template_tag: A opção `{$option}` de um campo {$widget} utiliza `{$tag}`, que não é suportada, pelo que não é resolvida para nenhum valor.
+    unsupported_template_tag: A opção `{$option}` de um campo {$widget} utiliza `{$tag}`, que não é suportada, pelo que é substituída por um valor vazio.
     # {$suggestion} is a template tag to use instead; see above for the others
-    unsupported_template_tag_suggestion: A opção `{$option}` de um campo {$widget} utiliza `{$tag}`, que não é suportada, pelo que não é resolvida para nenhum valor. Utilize antes `{$suggestion}`.
+    unsupported_template_tag_suggestion: A opção `{$option}` de um campo {$widget} utiliza `{$tag}`, que não é suportada, pelo que é substituída por um valor vazio. Utilize antes `{$suggestion}`.
     # {$option} is an option name and {$tag} is a template tag; Don’t localize `fields.*`
-    hidden_field_unsupported_field_tag: A opção `{$option}` de um campo Hidden utiliza `{$tag}`, que não é suportada, pelo que não é resolvida para nenhum valor. Utilize um campo Compute para fazer referência a outro campo.
+    hidden_field_unsupported_field_tag: A opção `{$option}` de um campo Hidden utiliza `{$tag}`, que não é suportada, pelo que é substituída por um valor vazio. Utilize um campo Compute para fazer referência a outro campo.
     # Don’t localize `localize_format`, `true` and `de`
     localize_format_without_i18n: A opção `localize_format` é `true`, mas a i18n não está ativada para a coleção, pelo que o valor é escrito em inglês. Em vez disso, defina a opção com um código de idioma como `de`.
     # {$locale} is the locale code from the configuration; Don’t localize `localize_format`
@@ -3895,7 +3895,7 @@ config:
     # Don’t localize `slug_field`, `i18n` and `localize`
     slug_field_not_localized: A opção `slug_field` não tem efeito sem slugs localizados. Ative a opção de slug `i18n` ou utilize a flag `localize` no modelo de slug, juntamente com uma estrutura i18n que tenha um ficheiro para cada idioma.
     slug_field_nested: A opção `slug_field` não tem efeito numa coleção com entradas aninhadas.
-    slug_field_field: A opção `slug_field` não tem efeito porque está definido um campo chamado `{$key}`.
+    slug_field_field: A opção `slug_field` não tem efeito porque está definido um campo com o nome `{$key}`.
     # {$file} is the file path; Don’t localize `file`, `locale`, `i18n`, `false`,
     # `omit_default_locale_from_file_path` and the example paths. The curly brackets in the examples
     # are escaped with backslashes for MessageFormat 2
@@ -4040,7 +4040,7 @@ config_editor:
   fieldset_missing: Este conjunto de campos não está definido.
   edit_fieldset: Editar conjunto de campos
   # Shown below the input for the `max_depth` option of an include of a fieldset; Don’t localize `required` and `false`
-  fieldset_max_depth_description: 'O número de vezes que o conjunto de campos pode ser aninhado, contando com o mais exterior. Um campo List que o repita deve ter `required: false`, caso contrário não é possível guardar a lista vazia mais interior.'
+  fieldset_max_depth_description: 'O número de vezes que o conjunto de campos pode ser aninhado, contando com o mais exterior. Um campo de Lista que o repita deve ter `required: false`, caso contrário não é possível guardar a lista vazia mais interior.'
   # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
   edit_in_field_list: Para editar este item, selecione-o na lista de campos.
   # The `condition` option of a field, which shows it only when other fields have certain values.
@@ -4758,7 +4758,7 @@ prefs:
         title: Chave de API do YouTube
         description: Faça a gestão da chave de API da <a>pesquisa do YouTube</a>.
       # API key input label. {$service} is “YouTube”
-      field_label: Chave de API do {$service}
+      field_label: Chave de API {$service}
 
   # AI panel
   ai:
