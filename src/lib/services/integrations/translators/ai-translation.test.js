@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { aiServices } from '$lib/services/integrations/ai/chunk';
 import { complete } from '$lib/services/integrations/ai/client';
 
 import {
@@ -226,6 +227,11 @@ describe('Translation Shared Utilities', () => {
     const [model] = service.models;
     const options = { sourceLanguage: 'en', targetLanguage: 'fr', apiKey: 'sk-ant-key' };
     const translator = createAiTranslationService({ service, model });
+
+    // The first load of the chunk can take longer than a test is allowed to on a busy machine
+    beforeAll(async () => {
+      await aiServices.load();
+    }, 60000);
 
     it('should take the service’s metadata and the model ID', () => {
       expect(translator).toEqual({
