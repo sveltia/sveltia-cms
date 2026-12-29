@@ -560,9 +560,9 @@ additions:
       test_email_unsaved: Save the sign-in settings before sending a test email.
       rules: Sign-Up Rules
       # {$service} is the Git host, e.g. GitHub
-      provider_rules_description: Members of the {$service} organization you enter can sign in without being added first. Their account gets the role you choose, and is disabled if they leave the organization, unless you adopt it.
+      provider_rules_description: Members of the {$service} organisation you enter can sign in without being added first. Their account gets the role you choose, and is disabled if they leave the organisation, unless you adopt it.
       # {$service} is the Git host, e.g. GitHub
-      provider_org: '{$service} organization'
+      provider_org: '{$service} organisation'
       # {$service} is the Git host that calls its organizations groups, i.e. GitLab
       provider_group_rules_description: Members of the {$service} group you enter can sign in without being added first. Their account gets the role you choose, and is disabled if they leave the group, unless you adopt it.
       # {$service} is the Git host that calls its organizations groups, i.e. GitLab
@@ -574,7 +574,7 @@ additions:
       remove_empty_rule: Remove Rule
       # Shown under a sign-up rule for an organization whose members the service sees only some of, as
       # its bot isn’t a member of it
-      rule_public_members_only: Only members whose membership of this organization is public can sign up with this rule, as the editor bot isn’t a member of it. Add the bot to the organization to let every member in.
+      rule_public_members_only: Only members whose membership of this organisation is public can sign up with this rule, as the editor bot isn’t a member of it. Add the bot to the organisation to let every member in.
       # Shown under a sign-up rule for a group whose members the service can’t see. {$service} is the
       # Git host, e.g. GitLab
       rule_members_hidden: Nobody can sign up with this rule, as Sveltia CMS Additions can’t see who belongs to it on {$service}.
@@ -708,7 +708,7 @@ additions:
     invalid_github_login: This is not a valid GitHub username.
     github_user_not_found: There is no GitHub user with this name.
     github_account_taken: Another user signs in with this GitHub account.
-    invalid_rules: A sign-up rule needs a valid organization or group name.
+    invalid_rules: A sign-up rule needs a valid organisation or group name.
     invalid_rule_role: A sign-up rule can only give the editor or viewer role.
     rule_org_not_installed: The GitHub App has to be installed on the organisation of a sign-up rule.
     not_invited: You don’t have an account here. Ask your admin to add you.
