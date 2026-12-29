@@ -3893,7 +3893,7 @@ config:
     # Don’t localize `slug`, `template` and `auto_increment`
     slug_template_ignored: The `template` option of `slug` is ignored, because the `auto_increment` option numbers the slugs instead.
     # Don’t localize `slug_field`, `i18n` and `localize`
-    slug_field_not_localized: The `slug_field` option has no effect without localized slugs. Enable the `i18n` slug option or use the `localize` flag in the slug template, along with an i18n structure that has a file for each locale.
+    slug_field_not_localized: The `slug_field` option has no effect without localised slugs. Enable the `i18n` slug option or use the `localize` flag in the slug template, along with an i18n structure that has a file for each locale.
     slug_field_nested: The `slug_field` option has no effect in a collection with nested entries.
     slug_field_field: The `slug_field` option has no effect because a field named `{$key}` is defined.
     # {$file} is the file path; Don’t localize `file`, `locale`, `i18n`, `false`,
