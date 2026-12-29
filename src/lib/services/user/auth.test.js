@@ -1706,6 +1706,7 @@ describe('auth service', () => {
         defaultTranslationService: 'customendpoint:X@https://x.example',
         defaultTranslationModel: 'x',
         defaultAssistantService: 'customendpoint:X@https://x.example',
+        assistantWebSearch: true,
         theme: 'dark',
         // The user’s own choice
         defaultSeoService: 'anthropic',
@@ -1715,6 +1716,7 @@ describe('auth service', () => {
           'defaultTranslationService',
           'defaultTranslationModel',
           'defaultAssistantService',
+          'assistantWebSearch',
         ],
       });
 
@@ -1961,8 +1963,11 @@ describe('auth service', () => {
     it('should note the AI preferences that came with the link, not the user’s own', () => {
       Object.assign(mockPrefs, { aiProviders: [{ vendor: 'anthropic' }] });
 
-      authModule.copyMagicLinkPrefs({ defaultVisionService: 'openai' }, alice);
-      expect(mockPrefs.magicLinkPrefKeys).toEqual(['defaultVisionService']);
+      authModule.copyMagicLinkPrefs(
+        { defaultVisionService: 'openai', assistantWebSearch: true },
+        alice,
+      );
+      expect(mockPrefs.magicLinkPrefKeys).toEqual(['defaultVisionService', 'assistantWebSearch']);
 
       // An earlier link’s are dropped, and the link itself can’t tell which they are
       authModule.copyMagicLinkPrefs({ magicLinkPrefKeys: ['aiProviders'] }, alice);

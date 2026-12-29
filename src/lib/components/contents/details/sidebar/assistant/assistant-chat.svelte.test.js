@@ -248,4 +248,52 @@ describe('AssistantChat', () => {
       expect(log.scrollTop + log.clientHeight).toBeGreaterThanOrEqual(log.scrollHeight - 1);
     });
   });
+
+  test('shows what is being searched for, and the sources once answered', async () => {
+    prefs.assistantWebSearch = true;
+    prefs.apiKeys = { ...prefs.apiKeys, firecrawl: `fc-${'a'.repeat(32)}` };
+
+    /** @type {((text: string) => void) | undefined} */
+    let sendText;
+    /** @type {any} */
+    let tool;
+    const { promise, resolve } = Promise.withResolvers();
+    const search = Promise.withResolvers();
+
+    vi.mocked(complete).mockImplementation(({ onText, tools }) => {
+      sendText = onText;
+      [tool] = /** @type {any[]} */ (tools);
+
+      return /** @type {Promise<string>} */ (promise);
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => search.promise),
+    );
+
+    await renderChat();
+    await page.getByRole('button', { name: 'Proofread this entry.' }).click();
+    await vi.waitFor(() => expect(tool).toBeDefined());
+
+    const running = tool.run({ query: 'news' }, {});
+    const status = page.getByRole('status');
+
+    await expect.element(status).toHaveTextContent('Searching the web for “\u2068news\u2069”…');
+    sendText?.('So far');
+    await expect.element(page.getByText('So far')).toBeVisible();
+    await expect.element(status).toMatchTextContent('Searching the web');
+
+    search.resolve(
+      new Response(
+        JSON.stringify({ data: { web: [{ url: 'https://example.com/', title: 'News' }] } }),
+      ),
+    );
+    await running;
+    await expect.element(status).not.toBeInTheDocument();
+    resolve('Done');
+    await expect.element(page.getByRole('link', { name: 'News' })).toBeVisible();
+
+    vi.unstubAllGlobals();
+    prefs.assistantWebSearch = false;
+  });
 });

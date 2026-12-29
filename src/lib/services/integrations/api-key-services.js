@@ -10,10 +10,16 @@ import {
   youtubeSearchService,
 } from '$lib/services/integrations/media-libraries/youtube/service';
 import { machineTranslationServices } from '$lib/services/integrations/translators';
+import { firecrawl } from '$lib/services/integrations/web-search/firecrawl';
 import { isInvalidApiKey } from '$lib/services/user/api-keys';
 
 /**
- * @import { AiService, MediaLibraryService, TranslationService } from '$lib/types/private';
+ * @import {
+ * AiService,
+ * MediaLibraryService,
+ * TranslationService,
+ * WebSearchService,
+ * } from '$lib/types/private';
  */
 
 /**
@@ -23,7 +29,8 @@ import { isInvalidApiKey } from '$lib/services/user/api-keys';
  * @property {string} titleKey Message key of the group’s title.
  * @property {string} fieldLabelKey Message key of a service’s field label, which takes the service
  * name as `service`.
- * @property {[string, AiService | MediaLibraryService | TranslationService][]} entries Services,
+ * @property {[string, AiService | MediaLibraryService | TranslationService | WebSearchService][]}
+ * entries Services,
  * with their IDs.
  */
 
@@ -68,6 +75,12 @@ export const getVideoSearchServiceEntries = () =>
   isYouTubeUsed() ? [[YOUTUBE_SERVICE_ID, youtubeSearchService]] : [];
 
 /**
+ * Get the services the AI Assistant searches the web with.
+ * @returns {[string, WebSearchService][]} Services, with their IDs.
+ */
+export const getWebSearchServiceEntries = () => [[firecrawl.serviceId, firecrawl]];
+
+/**
  * Get the services that take an API key, in groups, leaving out the groups with none turned on.
  * @returns {ApiKeyServiceGroup[]} Groups.
  */
@@ -84,6 +97,12 @@ export const getApiKeyServiceGroups = () =>
       titleKey: 'prefs.ai.api_keys.title',
       fieldLabelKey: 'prefs.ai.field_label',
       entries: getAiServiceEntries(),
+    },
+    {
+      key: 'web_search',
+      titleKey: 'prefs.ai.web_search.api_keys.title',
+      fieldLabelKey: 'prefs.ai.web_search.field_label',
+      entries: getWebSearchServiceEntries(),
     },
     {
       key: 'cloud_storage',

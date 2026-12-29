@@ -26,12 +26,16 @@ describe('AiPanel', () => {
     await expect.element(page.getByRole('heading', { name: 'AI Service API Keys' })).toBeVisible();
     await expect.element(page.getByText('Manage API keys for AI services.')).toBeVisible();
     expect(container.querySelector('a')).toBeNull();
-    expect([...container.querySelectorAll('h4')].map((h4) => h4.textContent)).toEqual(
-      Object.values(builtInAiServices).map(({ serviceLabel }) => serviceLabel),
-    );
+    expect([...container.querySelectorAll('h4')].map((h4) => h4.textContent)).toEqual([
+      ...Object.values(builtInAiServices).map(({ serviceLabel }) => serviceLabel),
+      'Firecrawl',
+    ]);
     expect(page.getByRole('textbox').elements()).toHaveLength(
-      Object.keys(builtInAiServices).length,
+      Object.keys(builtInAiServices).length + 1,
     );
+    await expect
+      .element(page.getByRole('heading', { name: 'Web Search Service API Keys' }))
+      .toBeVisible();
     expect(page.getByRole('textbox', { name: /Google Cloud Translation/ }).elements()).toHaveLength(
       0,
     );
@@ -64,6 +68,7 @@ describe('AiPanel', () => {
     expect([...container.querySelectorAll('h4')].map((h4) => h4.textContent)).toEqual([
       ...Object.values(builtInAiServices).map(({ serviceLabel }) => serviceLabel),
       'My Gateway',
+      'Firecrawl',
     ]);
     expect(page.getByRole('textbox', { name: /Local Model/ }).elements()).toHaveLength(0);
 

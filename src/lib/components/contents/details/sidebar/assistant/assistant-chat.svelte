@@ -11,6 +11,7 @@
   import ChatComposer from '$lib/components/contents/details/sidebar/assistant/chat-composer.svelte';
   import ChatMessage from '$lib/components/contents/details/sidebar/assistant/chat-message.svelte';
   import PartialAnswer from '$lib/components/contents/details/sidebar/assistant/partial-answer.svelte';
+  import WebSearchApiKeyDialog from '$lib/components/contents/details/sidebar/assistant/web-search-api-key-dialog.svelte';
   import ModelApiKeyDialog from '$lib/components/settings/controls/model-api-key-dialog.svelte';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { editorFirstPane } from '$lib/services/contents/editor';
@@ -82,8 +83,8 @@
   });
 
   $effect(() => {
-    // Follow the answer being received in the same way
-    if (chat.partialAnswer && atEnd) {
+    // Follow the answer being received, and what is searched for, in the same way
+    if ((chat.partialAnswer || chat.searchQuery) && atEnd) {
       scrollToEnd();
     }
   });
@@ -149,13 +150,21 @@
       {/each}
       {#if chat.partialAnswer}
         <PartialAnswer answer={chat.partialAnswer} />
-      {:else if chat.pending}
+      {/if}
+      {#if chat.searchQuery}
+        <div role="status" class="note">
+          {_('entry_sidebar.assistant.web_search.searching', {
+            values: { query: chat.searchQuery },
+          })}
+        </div>
+      {:else if chat.pending && !chat.partialAnswer}
         <div role="status" class="note">{_('entry_sidebar.assistant.thinking')}</div>
       {/if}
     </div>
     <ChatComposer
       {chat}
       {localeLabel}
+      canSearchWeb={draft.canSearchWeb}
       onAttach={() => {
         dropZone?.openFilePicker();
       }}
@@ -169,6 +178,8 @@
   strKeyPrefix="entry_sidebar.assistant"
   title={_('entry_sidebar.assistant.title')}
 />
+
+<WebSearchApiKeyDialog />
 
 <style>
   .wrapper {

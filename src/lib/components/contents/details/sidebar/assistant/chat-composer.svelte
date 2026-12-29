@@ -14,6 +14,9 @@
     MAX_ATTACHMENTS,
   } from '$lib/services/contents/editor/assistant/attachments';
   import { assistantModelPreference } from '$lib/services/contents/editor/assistant/model';
+  import { isWebSearchUnsupported } from '$lib/services/contents/editor/assistant/web-search';
+  import { firecrawl } from '$lib/services/integrations/web-search/firecrawl';
+  import { prefs } from '$lib/services/user/prefs.svelte';
 
   /**
    * @import { AssistantChat } from '$lib/services/contents/editor/assistant/session.svelte';
@@ -24,14 +27,17 @@
    * @property {AssistantChat} chat Chat.
    * @property {string | undefined} localeLabel Name of the locale being edited, if the entry has
    * several locales.
+   * @property {boolean} [canSearchWeb] Whether the user can have the model search the web.
    * @property {() => void} onAttach Function to open the file picker.
    * @property {() => void} onSend Function to send the message.
    */
 
   /** @type {Props} */
-  let { chat, localeLabel, onAttach, onSend } = $props();
+  let { chat, localeLabel, canSearchWeb = false, onAttach, onSend } = $props();
 
-  const { canSend, attachmentError } = $derived(chat);
+  const { attachmentError } = $derived(chat);
+  const searchUnsupported = $derived(isWebSearchUnsupported({ canSearchWeb }));
+  const canSend = $derived(chat.canSend && !searchUnsupported);
 
   /**
    * Leave text dragged over the message box to the browser, which inserts it, rather than to the
@@ -67,6 +73,25 @@
       <Icon name={chat.includeEntry ? 'article' : 'visibility_off'} />
       <span class={[{ excluded: !chat.includeEntry }]}>{contextLabel}</span>
     </Button>
+    {#if canSearchWeb}
+      <Button
+        variant="tertiary"
+        size="small"
+        pressed={!!prefs.assistantWebSearch}
+        class="context-chip"
+        aria-label={_('entry_sidebar.assistant.web_search.toggle')}
+        tooltip={_('entry_sidebar.assistant.web_search.toggle_description', {
+          values: { service: firecrawl.serviceLabel },
+        })}
+        disabled={chat.pending}
+        onclick={() => {
+          prefs.assistantWebSearch = !prefs.assistantWebSearch;
+        }}
+      >
+        <Icon name="travel_explore" />
+        <span>{_('entry_sidebar.assistant.web_search.toggle')}</span>
+      </Button>
+    {/if}
   </div>
   {#if chat.attachments.length}
     <ChatAttachments
@@ -87,6 +112,11 @@
   {#if chat.visionNeeded}
     <div role="alert" class="error">
       {_('entry_sidebar.assistant.attachments.vision_needed')}
+    </div>
+  {/if}
+  {#if searchUnsupported}
+    <div role="alert" class="error">
+      {_('entry_sidebar.assistant.web_search.unsupported')}
     </div>
   {/if}
   <TextArea
@@ -182,6 +212,10 @@
     align-items: center;
     gap: 4px;
     min-width: 0;
+  }
+
+  .context {
+    flex-wrap: wrap;
   }
 
   /* A message is usually short, so the box starts small and grows with the text */

@@ -68,6 +68,7 @@ const MAGIC_LINK_PREF_VALIDATORS =
     defaultSeoModel: isString,
     defaultAssistantService: isString,
     defaultAssistantModel: isString,
+    assistantWebSearch: isBoolean,
     defaultImageService: isString,
     defaultImageModel: isString,
     localGitCommits: isBoolean,

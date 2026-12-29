@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
+import { cmsConfig } from '$lib/services/config/state';
 import { prefs } from '$lib/services/user/prefs.svelte';
 
 import ChatComposer from './chat-composer.svelte';
@@ -38,9 +39,13 @@ const createChat = (props = {}) => {
 };
 
 describe('ChatComposer', () => {
+  const originalConfig = cmsConfig.current;
+
   beforeEach(() => {
     prefs.defaultAssistantService = undefined;
     prefs.defaultAssistantModel = undefined;
+    prefs.assistantWebSearch = undefined;
+    cmsConfig.current = originalConfig;
   });
 
   test('sends the message with the button or Enter, not Shift+Enter or during IME input', async () => {
@@ -206,5 +211,54 @@ describe('ChatComposer', () => {
     expect(onDrag).not.toHaveBeenCalled();
     textbox.dispatchEvent(new DragEvent('dragover', { dataTransfer: files, bubbles: true }));
     expect(onDrag).toHaveBeenCalledOnce();
+  });
+
+  test('turns web search on and off, if allowed', async () => {
+    const chat = createChat();
+    const props = { chat, localeLabel: undefined, onAttach: vi.fn(), onSend: vi.fn() };
+    const { unmount } = await render(ChatComposer, props);
+    const toggle = page.getByRole('button', { name: 'Search the web' });
+
+    expect(toggle.elements()).toHaveLength(0);
+    await unmount();
+
+    await render(ChatComposer, { ...props, canSearchWeb: true });
+    await expect.element(toggle).toHaveAttribute('aria-pressed', 'false');
+    await toggle.click();
+    expect(prefs.assistantWebSearch).toBe(true);
+    await expect.element(toggle).toHaveAttribute('aria-pressed', 'true');
+    await toggle.click();
+    expect(prefs.assistantWebSearch).toBe(false);
+    chat.pending = true;
+    await expect.element(toggle).toBeDisabled();
+  });
+
+  test('doesn’t send to a model that can’t search the web while it’s on', async () => {
+    cmsConfig.current = /** @type {any} */ ({
+      ai_providers: [{ vendor: 'anthropic', models: [{ id: 'no-tools', toolCalling: false }] }],
+    });
+    prefs.defaultAssistantService = 'anthropic';
+    prefs.defaultAssistantModel = 'no-tools';
+    prefs.assistantWebSearch = true;
+
+    const onSend = vi.fn();
+
+    await render(ChatComposer, {
+      chat: createChat({ input: 'Hi' }),
+      localeLabel: undefined,
+      canSearchWeb: true,
+      onAttach: vi.fn(),
+      onSend,
+    });
+
+    await expect.element(page.getByRole('alert')).toMatchTextContent('can’t search the web');
+    await expect.element(page.getByRole('button', { name: 'Send' })).toBeDisabled();
+    await page.getByRole('textbox', { name: 'Message' }).click();
+    await userEvent.keyboard('{Enter}');
+    expect(onSend).not.toHaveBeenCalled();
+
+    await page.getByRole('button', { name: 'Search the web' }).click();
+    await expect.element(page.getByRole('alert')).not.toBeInTheDocument();
+    await expect.element(page.getByRole('button', { name: 'Send' })).toBeEnabled();
   });
 });

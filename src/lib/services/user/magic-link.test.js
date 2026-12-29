@@ -69,6 +69,7 @@ describe('pickMagicLinkPrefs', () => {
       defaultSeoModel: 'model',
       defaultAssistantService: 'mistral',
       defaultAssistantModel: 'model',
+      assistantWebSearch: true,
       defaultImageService: 'openai',
       defaultImageModel: 'model',
       localGitCommits: true,

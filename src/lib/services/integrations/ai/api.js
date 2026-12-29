@@ -12,10 +12,12 @@ import {
   ResponsesBuilder,
 } from '$lib/services/integrations/ai/builders';
 import { readEvents } from '$lib/services/integrations/ai/events';
+import { converse, getToolParams, parseArguments } from '$lib/services/integrations/ai/tools';
 
 /**
  * @import { ResponseBuilder } from '$lib/services/integrations/ai/builders';
- * @import { AiImageInput, AiMessage } from '$lib/types/private';
+ * @import { Round, RoundRequest } from '$lib/services/integrations/ai/tools';
+ * @import { AiImageInput, AiMessage, AiTool } from '$lib/types/private';
  */
 
 /**
@@ -33,6 +35,7 @@ import { readEvents } from '$lib/services/integrations/ai/events';
  * @property {AbortSignal} [signal] Signal to cancel the request.
  * @property {(text: string) => void} [onText] Function called with the text received so far each
  * time more of it comes. If given, the response is streamed.
+ * @property {AiTool[]} [tools] Tools the model can call.
  */
 
 /**
@@ -54,26 +57,17 @@ export const createTruncationError = (apiLabel) =>
 /**
  * Join the text parts of a response, which can be split into several parts and include other
  * kinds of parts, such as thinking blocks.
- * @param {unknown} parts Parts of the response, expected to be an array.
+ * @param {unknown[]} parts Parts of the response.
  * @param {(part: Record<string, any>) => boolean} isAnswer Function to check whether a part holds
  * the answer rather than, e.g., a thought.
- * @param {string} apiLabel API name, e.g. `Messages`, which is followed by `API`.
- * @returns {string} Joined text, trimmed.
- * @throws {Error} When the response has no text part.
+ * @returns {string | undefined} Joined text, trimmed, or `undefined` if there’s no text part.
  */
-export const joinTextParts = (parts, isAnswer, apiLabel) => {
-  /** @type {string[]} */
-  const texts = Array.isArray(parts)
-    ? parts
-        .filter((part) => isObject(part) && isAnswer(part) && typeof part.text === 'string')
-        .map(({ text }) => text)
-    : [];
+export const joinTextParts = (parts, isAnswer) => {
+  const texts = /** @type {Record<string, any>[]} */ (parts.filter(isObject))
+    .filter((part) => isAnswer(part) && typeof part.text === 'string')
+    .map(({ text }) => text);
 
-  if (!texts.length) {
-    throw new Error(`Invalid response format from ${apiLabel} API.`);
-  }
-
-  return texts.join('').trim();
+  return texts.length ? texts.join('').trim() : undefined;
 };
 
 /**
@@ -241,44 +235,129 @@ export const chatCompletions = async ({
   extraBody = {},
   signal,
   onText,
+  tools = [],
 }) => {
-  const data = await send(
-    {
-      endpoint,
-      headers,
-      apiLabel: 'Chat Completions',
-      signal,
-      body: {
-        model,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          ...conversation.map((message) =>
-            convertMessage(
-              message,
-              (image) => ({ type: 'image_url', image_url: { url: getDataURL(image) } }),
-              'text',
-            ),
-          ),
-        ],
-        max_tokens: maxTokens,
-        stream: false,
-        ...extraBody,
-      },
-    },
-    new ChatCompletionsBuilder(),
+  const apiLabel = 'Chat Completions';
+
+  /** @type {Record<string, any>[]} */
+  const history = [
+    { role: 'system', content: systemPrompt },
+    ...conversation.map((message) =>
+      convertMessage(
+        message,
+        (image) => ({ type: 'image_url', image_url: { url: getDataURL(image) } }),
+        'text',
+      ),
+    ),
+  ];
+
+  return converse({
+    apiLabel,
+    tools,
+    signal,
     onText,
-  );
+    /**
+     * Send the conversation so far.
+     * @type {RoundRequest}
+     */
+    request: async ({ forbidCalls, onText: onRoundText }) => {
+      const data = await send(
+        {
+          endpoint,
+          headers,
+          apiLabel,
+          signal,
+          body: {
+            model,
+            messages: history,
+            max_tokens: maxTokens,
+            stream: false,
+            ...extraBody,
+            ...getToolParams({
+              tools,
+              extraBody,
+              forbidCalls,
+              noChoice: 'none',
+              /**
+               * Define a tool.
+               * @type {(tool: AiTool) => Record<string, any>}
+               */
+              toDefinition: ({ name, description, parameters }) => ({
+                type: 'function',
+                function: { name, description, parameters },
+              }),
+            }),
+          },
+        },
+        new ChatCompletionsBuilder(),
+        onRoundText,
+      );
 
-  // The content can be empty or cut off mid-way when the budget runs out, e.g. on reasoning
-  if (data.choices?.[0]?.finish_reason === 'length') {
-    throw createTruncationError('Chat Completions');
-  }
+      // The content can be empty or cut off mid-way when the budget runs out, e.g. on reasoning
+      if (data.choices?.[0]?.finish_reason === 'length') {
+        throw createTruncationError(apiLabel);
+      }
 
-  if (!data.choices || !Array.isArray(data.choices) || !data.choices[0]?.message?.content) {
-    throw new Error('Invalid response format from Chat Completions API.');
-  }
+      const message = Array.isArray(data.choices) ? data.choices[0]?.message : undefined;
 
-  return data.choices[0].message.content.trim();
+      // Mistral gives a list of parts when a model thinks
+      const content = Array.isArray(message?.content)
+        ? message.content.map((/** @type {any} */ part) => part.text ?? '').join('')
+        : message?.content;
+
+      // Some compatible services omit the ID, and finish with `stop` despite the calls
+      const toolCalls = Array.isArray(message?.tool_calls) ? message.tool_calls : [];
+
+      const calls = toolCalls
+        .filter(isObject)
+        .map((/** @type {any} */ call, /** @type {number} */ index) => ({
+          call,
+          id: call.id || `call_${history.length}_${index}`,
+          name: call.function?.name,
+          args: parseArguments(call.function?.arguments),
+        }));
+
+      return {
+        text: content ? content.trim() : undefined,
+        calls,
+        /**
+         * Add the turn and the results.
+         * @type {Round['addResults']}
+         */
+        addResults: (results) => {
+          history.push(
+            {
+              role: 'assistant',
+              content: message.contentParts ?? message.content ?? null,
+              ...(message.reasoning_content
+                ? { reasoning_content: message.reasoning_content }
+                : {}),
+              tool_calls: calls.map((/** @type {any} */ { call, id, args }) => {
+                const raw = call.function?.arguments;
+
+                return {
+                  ...call,
+                  id,
+                  type: call.type ?? 'function',
+                  function: {
+                    ...call.function,
+                    // Some services reject arguments that can’t be parsed
+                    arguments:
+                      args && typeof raw === 'string' && raw ? raw : JSON.stringify(args ?? {}),
+                  },
+                };
+              }),
+            },
+            ...results.map(({ content: result }, index) => ({
+              role: 'tool',
+              tool_call_id: calls[index].id,
+              content: result,
+            })),
+          );
+        },
+      };
+    },
+  });
 };
 
 /**
@@ -297,71 +376,124 @@ export const responses = async ({
   extraBody = {},
   signal,
   onText,
+  tools = [],
 }) => {
+  const apiLabel = 'Responses';
   const [firstMessage] = conversation;
 
-  const data = await send(
-    {
-      endpoint,
-      headers,
-      apiLabel: 'Responses',
-      signal,
-      body: {
-        model,
-        instructions: systemPrompt,
-        // A single message without an image can be given as is
-        input:
-          conversation.length === 1 && !firstMessage.images?.length
-            ? firstMessage.text
-            : conversation.map((message) =>
-                convertMessage(
-                  message,
-                  (image) => ({ type: 'input_image', image_url: getDataURL(image) }),
-                  'input_text',
-                ),
-              ),
-        store: false,
-        // Reasoning tokens count toward this limit
-        max_output_tokens: maxTokens,
-        ...extraBody,
-      },
-    },
-    new ResponsesBuilder(),
+  // A single message without an image can be given as is, unless more is to be added to it
+  /** @type {string | Record<string, any>[]} */
+  const input =
+    conversation.length === 1 && !firstMessage.images?.length && !tools.length
+      ? firstMessage.text
+      : conversation.map((message) =>
+          convertMessage(
+            message,
+            (image) => ({ type: 'input_image', image_url: getDataURL(image) }),
+            'input_text',
+          ),
+        );
+
+  return converse({
+    apiLabel,
+    tools,
+    signal,
     onText,
-  );
+    /**
+     * Send the conversation so far.
+     * @type {RoundRequest}
+     */
+    request: async ({ forbidCalls, onText: onRoundText }) => {
+      const data = await send(
+        {
+          endpoint,
+          headers,
+          apiLabel,
+          signal,
+          body: {
+            model,
+            instructions: systemPrompt,
+            input,
+            store: false,
+            // Without storage, the reasoning has to come with the response to be sent back
+            ...(tools.length ? { include: ['reasoning.encrypted_content'] } : {}),
+            // Reasoning tokens count toward this limit
+            max_output_tokens: maxTokens,
+            ...extraBody,
+            ...getToolParams({
+              tools,
+              extraBody,
+              forbidCalls,
+              noChoice: 'none',
+              /**
+               * Define a tool.
+               * @type {(tool: AiTool) => Record<string, any>}
+               */
+              toDefinition: ({ name, description, parameters }) => ({
+                type: 'function',
+                name,
+                description,
+                parameters,
+              }),
+            }),
+          },
+        },
+        new ResponsesBuilder(),
+        onRoundText,
+      );
 
-  // An incomplete response can also be cut off by a content filter, which is reported as invalid
-  if (data.status === 'incomplete' && data.incomplete_details?.reason === 'max_output_tokens') {
-    throw createTruncationError('Responses');
-  }
+      // An incomplete response can also be cut off by a content filter, which is reported as
+      // invalid
+      if (data.status === 'incomplete' && data.incomplete_details?.reason === 'max_output_tokens') {
+        throw createTruncationError(apiLabel);
+      }
 
-  // Try to get output_text directly first (simpler response format)
-  if (typeof data.output_text === 'string') {
-    return data.output_text.trim();
-  }
+      /** @type {any[]} */
+      const output = Array.isArray(data.output) ? data.output : [];
+      const calls = output.filter((item) => isObject(item) && item.type === 'function_call');
 
-  // Otherwise parse the output array for message items. There can be several, e.g. when the model
-  // tells what it’s going to do before the actual answer
-  /** @type {unknown[]} */
-  const output = Array.isArray(data.output) ? data.output : [];
+      // There can be several message items, e.g. when the model tells what it’s going to do before
+      // the actual answer
+      const texts = output
+        .map((item) =>
+          isObject(item) && item.type === 'message' && Array.isArray(item.content)
+            ? item.content.filter(
+                (/** @type {unknown} */ part) =>
+                  isObject(part) && part.type === 'output_text' && typeof part.text === 'string',
+              )
+            : [],
+        )
+        .filter((parts) => parts.length)
+        .map((parts) => parts.map((/** @type {{ text: string }} */ { text }) => text).join(''));
 
-  const texts = output
-    .map((item) =>
-      isObject(item) && item.type === 'message' && Array.isArray(item.content)
-        ? item.content.filter(
-            (/** @type {unknown} */ part) =>
-              isObject(part) && part.type === 'output_text' && typeof part.text === 'string',
-          )
-        : [],
-    )
-    .filter((parts) => parts.length)
-    .map((parts) => parts.map((/** @type {{ text: string }} */ { text }) => text).join(''));
+      // Try to get output_text directly first (simpler response format)
+      const text =
+        typeof data.output_text === 'string'
+          ? data.output_text.trim()
+          : texts.length
+            ? texts.join(MESSAGE_SEPARATOR).trim()
+            : undefined;
 
-  if (!texts.length) {
-    throw new Error('Invalid response format from Responses API.');
-  }
-
-  return texts.join(MESSAGE_SEPARATOR).trim();
+      return {
+        text,
+        calls: calls.map(({ name, arguments: args }) => ({ name, args: parseArguments(args) })),
+        /**
+         * Add the turn and the results.
+         * @type {Round['addResults']}
+         */
+        addResults: (results) => {
+          /** @type {Record<string, any>[]} */ (input).push(
+            ...output,
+            ...results.map(({ content }, index) => ({
+              type: 'function_call_output',
+              call_id: calls[index].call_id,
+              output: content,
+            })),
+          );
+        },
+      };
+    },
+  });
 };
 
 /**
@@ -380,42 +512,112 @@ export const messages = async ({
   extraBody = {},
   signal,
   onText,
+  tools = [],
 }) => {
-  const data = await send(
-    {
-      endpoint,
-      headers,
-      apiLabel: 'Messages',
-      signal,
-      body: {
-        model,
-        max_tokens: maxTokens,
-        system: systemPrompt,
-        messages: conversation.map((message) =>
-          convertMessage(
-            message,
-            (image) => ({
-              type: 'image',
-              source: { type: 'base64', media_type: image.type, data: image.data },
-            }),
-            'text',
-          ),
-        ),
-        ...extraBody,
-      },
-    },
-    new MessagesBuilder(),
-    onText,
+  const apiLabel = 'Messages';
+
+  /** @type {Record<string, any>[]} */
+  const history = conversation.map((message) =>
+    convertMessage(
+      message,
+      (image) => ({
+        type: 'image',
+        source: { type: 'base64', media_type: image.type, data: image.data },
+      }),
+      'text',
+    ),
   );
 
-  if (data.stop_reason === 'refusal') {
-    throw new Error('The request was declined by the Messages API.');
-  }
+  return converse({
+    apiLabel,
+    tools,
+    signal,
+    onText,
+    /**
+     * Send the conversation so far.
+     * @type {RoundRequest}
+     */
+    request: async ({ forbidCalls, onText: onRoundText }) => {
+      const data = await send(
+        {
+          endpoint,
+          headers,
+          apiLabel,
+          signal,
+          body: {
+            model,
+            max_tokens: maxTokens,
+            system: systemPrompt,
+            messages: history,
+            ...extraBody,
+            ...getToolParams({
+              tools,
+              extraBody,
+              forbidCalls,
+              noChoice: { type: 'none' },
+              /**
+               * Define a tool.
+               * @type {(tool: AiTool) => Record<string, any>}
+               */
+              toDefinition: ({ name, description, parameters }) => ({
+                name,
+                description,
+                input_schema: parameters,
+              }),
+            }),
+          },
+        },
+        new MessagesBuilder(),
+        onRoundText,
+      );
 
-  if (data.stop_reason === 'max_tokens') {
-    throw createTruncationError('Messages');
-  }
+      if (data.stop_reason === 'refusal') {
+        throw new Error('The request was declined by the Messages API.');
+      }
 
-  // The response can begin with `thinking` blocks and split the answer into several text blocks
-  return joinTextParts(data.content, (block) => block.type === 'text', 'Messages');
+      if (data.stop_reason === 'max_tokens') {
+        throw createTruncationError(apiLabel);
+      }
+
+      /** @type {any[]} */
+      const content = Array.isArray(data.content) ? data.content.filter(isObject) : [];
+      const calls = content.filter(({ type }) => type === 'tool_use');
+
+      return {
+        // The response can begin with `thinking` blocks and split the answer into several text
+        // blocks
+        text: joinTextParts(content, (block) => block.type === 'text'),
+        calls: calls.map(({ name, input }) => ({ name, args: parseArguments(input) })),
+        /**
+         * Add the turn and the results.
+         * @type {Round['addResults']}
+         */
+        addResults: (results) => {
+          history.push(
+            {
+              role: 'assistant',
+              // Send every block back as is, except for what the API would reject, such as a text
+              // block with nothing but line breaks
+              content: content
+                .filter((block) => block.type !== 'text' || !!block.text?.trim())
+                .map((block) =>
+                  block.type === 'tool_use'
+                    ? { ...block, input: parseArguments(block.input) ?? {} }
+                    : block,
+                ),
+            },
+            {
+              role: 'user',
+              content: results.map(({ content: result, isError }, index) => ({
+                type: 'tool_result',
+                tool_use_id: calls[index].id,
+                content: result,
+                ...(isError ? { is_error: true } : {}),
+              })),
+            },
+          );
+        },
+      };
+    },
+  });
 };

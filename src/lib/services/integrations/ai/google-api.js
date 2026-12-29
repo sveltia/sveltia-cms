@@ -3,6 +3,8 @@
  * @see https://ai.google.dev/api/generate-content
  */
 
+import { isObject } from '@sveltia/utils/object';
+
 import {
   createTruncationError,
   joinTextParts,
@@ -10,9 +12,11 @@ import {
   postStream,
 } from '$lib/services/integrations/ai/api';
 import { GeminiBuilder } from '$lib/services/integrations/ai/builders';
+import { converse, parseArguments } from '$lib/services/integrations/ai/tools';
 
 /**
- * @import { AiMessage } from '$lib/types/private';
+ * @import { Round, RoundRequest } from '$lib/services/integrations/ai/tools';
+ * @import { AiMessage, AiTool } from '$lib/types/private';
  */
 
 /**
@@ -58,6 +62,7 @@ export const postToGemini = ({ apiKey, model, body, signal, onText }) => {
  * @param {Record<string, any>} [args.modelOptions] Additional generation options.
  * @param {AbortSignal} [args.signal] Signal to cancel the request.
  * @param {(text: string) => void} [args.onText] See {@link postToGemini}.
+ * @param {AiTool[]} [args.tools] Tools the model can call.
  * @returns {Promise<string>} Response text.
  * @throws {Error} When the API call fails or returns an invalid response.
  */
@@ -72,38 +77,106 @@ export const generateContent = async ({
   modelOptions = {},
   signal,
   onText,
+  tools = [],
 }) => {
-  const data = await postToGemini({
-    apiKey,
-    model,
+  const apiLabel = 'Gemini';
+
+  // The model’s own turns are called `model` rather than `assistant`
+  /** @type {Record<string, any>[]} */
+  const contents = messages.map(({ role, text, images = [] }) => ({
+    role: role === 'assistant' ? 'model' : 'user',
+    parts: [
+      ...images.map((image) => ({ inlineData: { mimeType: image.type, data: image.data } })),
+      { text },
+    ],
+  }));
+
+  return converse({
+    apiLabel,
+    tools,
     signal,
     onText,
-    body: {
-      system_instruction: { parts: [{ text: systemPrompt }] },
-      // The model’s own turns are called `model` rather than `assistant`
-      contents: messages.map(({ role, text, images = [] }) => ({
-        role: role === 'assistant' ? 'model' : 'user',
-        parts: [
-          ...images.map((image) => ({ inlineData: { mimeType: image.type, data: image.data } })),
-          { text },
-        ],
-      })),
-      generationConfig: {
-        temperature: 0.3,
-        maxOutputTokens: maxTokens,
-        ...(json ? { responseMimeType: 'application/json' } : {}),
-        ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}),
-        ...modelOptions,
-      },
+    /**
+     * Send the conversation so far.
+     * @type {RoundRequest}
+     */
+    request: async ({ forbidCalls, onText: onRoundText }) => {
+      const data = await postToGemini({
+        apiKey,
+        model,
+        signal,
+        onText: onRoundText,
+        body: {
+          system_instruction: { parts: [{ text: systemPrompt }] },
+          contents,
+          generationConfig: {
+            temperature: 0.3,
+            maxOutputTokens: maxTokens,
+            ...(json ? { responseMimeType: 'application/json' } : {}),
+            ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}),
+            ...modelOptions,
+          },
+          ...(tools.length
+            ? {
+                tools: [
+                  {
+                    functionDeclarations: tools.map(({ name, description, parameters }) => ({
+                      name,
+                      description,
+                      // `parameters` only takes a subset of JSON schema
+                      parametersJsonSchema: parameters,
+                    })),
+                  },
+                ],
+              }
+            : {}),
+          ...(forbidCalls ? { toolConfig: { functionCallingConfig: { mode: 'NONE' } } } : {}),
+        },
+      });
+
+      const candidate = Array.isArray(data.candidates) ? data.candidates[0] : undefined;
+
+      if (candidate?.finishReason === 'MAX_TOKENS') {
+        throw createTruncationError(apiLabel);
+      }
+
+      /** @type {any[]} */
+      const parts = Array.isArray(candidate?.content?.parts)
+        ? candidate.content.parts.filter(isObject)
+        : [];
+
+      const calls = parts.flatMap(({ functionCall }) => (functionCall ? [functionCall] : []));
+
+      return {
+        // The answer can be split into several parts, and a thinking model adds thought summaries
+        text: joinTextParts(parts, (part) => !part.thought),
+        calls: calls.map(({ name, args }) => ({ name, args: parseArguments(args) })),
+        /**
+         * Add the turn and the results.
+         * @type {Round['addResults']}
+         */
+        addResults: (results) => {
+          contents.push(
+            // Send the parts back as is, with their thought signatures. An empty part, which can
+            // come in a stream, would be rejected
+            { role: 'model', parts: parts.filter((part) => Object.keys(part).length) },
+            {
+              role: 'user',
+              parts: results.map(({ content, isError }, index) => {
+                const { id, name } = calls[index];
+
+                return {
+                  functionResponse: {
+                    ...(id ? { id } : {}),
+                    name,
+                    response: isError ? { error: content } : { result: content },
+                  },
+                };
+              }),
+            },
+          );
+        },
+      };
     },
   });
-
-  const candidate = Array.isArray(data.candidates) ? data.candidates[0] : undefined;
-
-  if (candidate?.finishReason === 'MAX_TOKENS') {
-    throw createTruncationError('Gemini');
-  }
-
-  // The answer can be split into several parts, and a thinking model can add a thought summary
-  return joinTextParts(candidate?.content?.parts, (part) => !part.thought, 'Gemini');
 };

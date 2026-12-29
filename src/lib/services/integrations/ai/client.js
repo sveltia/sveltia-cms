@@ -245,6 +245,7 @@ export const complete = async ({
   json,
   signal,
   onText,
+  tools,
 }) => {
   const requestMessages = getMessages({ messages: conversation, userMessage, image });
   const apiType = getApiType(service, model);
@@ -269,6 +270,7 @@ export const complete = async ({
       modelOptions: model.modelOptions,
       signal,
       onText,
+      tools,
     });
   }
 
@@ -282,5 +284,6 @@ export const complete = async ({
     extraBody: { ...getReasoningParams({ model, apiType, reasoning }), ...model.modelOptions },
     signal,
     onText,
+    tools,
   });
 };

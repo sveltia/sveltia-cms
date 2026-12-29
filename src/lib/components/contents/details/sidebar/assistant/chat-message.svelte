@@ -8,6 +8,7 @@
 
   import ChatAttachments from '$lib/components/contents/details/sidebar/assistant/chat-attachments.svelte';
   import ChatEdits from '$lib/components/contents/details/sidebar/assistant/chat-edits.svelte';
+  import ChatSources from '$lib/components/contents/details/sidebar/assistant/chat-sources.svelte';
   import MessageBody from '$lib/components/contents/details/sidebar/assistant/message-body.svelte';
   import { parseAnswer } from '$lib/services/contents/editor/assistant/answer';
   import { renderSafeMarkdown } from '$lib/services/utils/safe-markdown';
@@ -29,7 +30,7 @@
   /** @type {Props} */
   let { message, chat, draft, onRetry = undefined } = $props();
 
-  const { role, modelName, edits, attachments } = $derived(message);
+  const { role, modelName, edits, attachments, sources } = $derived(message);
   // The changes proposed in an answer are shown on their own
   const { text, unreadable } = $derived(
     role === 'assistant' ? parseAnswer(message.text) : { text: message.text, unreadable: false },
@@ -51,6 +52,9 @@
     {/if}
     {#if unreadable}
       <div role="none" class="details">{_('entry_sidebar.assistant.edits.unreadable')}</div>
+    {/if}
+    {#if Array.isArray(sources)}
+      <ChatSources {sources} />
     {/if}
     <div role="none" class="footer">
       <span class="model">{modelName}</span>

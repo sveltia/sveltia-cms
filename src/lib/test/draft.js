@@ -72,6 +72,7 @@ export const createMockDraft = ({
       canPreview: true,
       canShowSecondPane: true,
       canUseAssistant: true,
+      canSearchWeb: true,
       assistantInstructions: [],
       collectionName,
       collection,

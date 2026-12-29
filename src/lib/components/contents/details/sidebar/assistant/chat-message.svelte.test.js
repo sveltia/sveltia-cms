@@ -122,4 +122,17 @@ describe('ChatMessage', () => {
       .toBeVisible();
     await expect.element(page.getByRole('heading')).not.toBeInTheDocument();
   });
+
+  test('lists the sources of an answer under it', async () => {
+    await renderMessage({
+      message: createMessage({
+        role: 'assistant',
+        text: 'Answer',
+        modelName: 'Claude Haiku 5.5',
+        sources: [{ url: 'https://example.com/', title: 'Example' }],
+      }),
+    });
+
+    await expect.element(page.getByRole('link', { name: 'Example' })).toBeVisible();
+  });
 });

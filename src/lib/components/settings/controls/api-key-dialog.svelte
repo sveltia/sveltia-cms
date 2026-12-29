@@ -13,24 +13,31 @@
 
   /**
    * @import { Snippet } from 'svelte';
-   * @import { AiService, TranslationService } from '$lib/types/private';
+   * @import { AiService, TranslationService, WebSearchService } from '$lib/types/private';
    */
 
   /**
    * @typedef {object} Props
    * @property {boolean} open Whether the dialog is open.
    * @property {string} title Title.
-   * @property {AiService | TranslationService} service Selected service.
+   * @property {AiService | TranslationService | WebSearchService} service Selected service.
    * @property {string} strKeyPrefix Prefix of the keys of the strings telling what the API key is
    * for: `description` and `description_custom`.
    * @property {(apiKey?: string) => void} onSettle Function called once with the saved API key, or
    * an empty string if the service takes none, or without a key if the dialog is dismissed. It has
    * to close the dialog, and can be called again while the dialog is closing.
-   * @property {Snippet} children Service picker.
+   * @property {Snippet} [children] Service picker, if there is more than one service.
    */
 
   /** @type {Props} */
-  let { open = $bindable(), title, service, strKeyPrefix, onSettle, children } = $props();
+  let {
+    open = $bindable(),
+    title,
+    service,
+    strKeyPrefix,
+    onSettle,
+    children = undefined,
+  } = $props();
 
   const { serviceId, apiLabel, developerURL, apiKeyURL, apiKeyPattern, apiKeyRequired } =
     $derived(service);
@@ -106,8 +113,10 @@
     onSettle();
   }}
 >
-  {@render children()}
-  <Spacer />
+  {#if children}
+    {@render children()}
+    <Spacer />
+  {/if}
   {#if !apiKeyRequired}
     {_('prefs.i18n.translators.no_api_key', { values: { service: apiLabel } })}
   {:else if developerURL && apiKeyURL}

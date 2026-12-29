@@ -10,6 +10,7 @@ import { getRepositoryUserStore } from '$lib/services/user/user-store';
 /**
  * @import { Attachment } from '$lib/services/contents/editor/assistant/attachments';
  * @import { AssistantEdit } from '$lib/services/contents/editor/assistant/edits';
+ * @import { AssistantSource } from '$lib/services/contents/editor/assistant/sources';
  * @import { UserStore } from '$lib/services/user/user-store';
  * @import { EntryDraft } from '$lib/types/private';
  */
@@ -25,6 +26,7 @@ import { getRepositoryUserStore } from '$lib/services/user/user-store';
  * @property {number} createdAt Time it was written.
  * @property {string} [modelName] Name of the model that wrote it, e.g. `Claude Haiku 5.5`.
  * @property {AssistantEdit[]} [edits] Changes to the entry the model has proposed in it.
+ * @property {AssistantSource[]} [sources] Web pages found by the model to write it.
  */
 
 /**

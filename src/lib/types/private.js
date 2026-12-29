@@ -174,6 +174,7 @@
  * @property {string} [defaultAssistantService] ID of the AI service the AI Assistant chats with,
  * e.g. `anthropic`. Default: the first one the user has an API key for.
  * @property {string} [defaultAssistantModel] ID of the model the AI Assistant chats with.
+ * @property {boolean} [assistantWebSearch] Whether the AI Assistant can search the web.
  * @property {string} [defaultImageService] ID of the AI service last picked to generate an image,
  * e.g. `openai`.
  * @property {string} [defaultImageModel] ID of the model of that service, e.g.
@@ -1129,6 +1130,40 @@
  */
 
 /**
+ * Tool an AI model can call while it answers, which the CMS runs in the browser.
+ * @typedef {object} AiTool
+ * @property {string} name Name, e.g. `web_search`.
+ * @property {string} description What the tool does and when to use it, for the model.
+ * @property {Record<string, any>} parameters JSON schema of the arguments, an object.
+ * @property {number} maxCalls Maximum number of calls while answering a message.
+ * @property {(args: Record<string, any>, options: { signal?: AbortSignal }) => Promise<string>} run
+ * Function to run the tool with the arguments the model has written, which aren’t validated. It
+ * resolves to the result for the model. If it throws, the model is told about the error instead,
+ * unless the request is aborted.
+ */
+
+/**
+ * Result of a web search.
+ * @typedef {object} WebSearchResult
+ * @property {string} url URL of the page, which is always an HTTP(S) one.
+ * @property {string} title Title of the page.
+ * @property {string} description Excerpt from the page, which can be empty.
+ */
+
+/**
+ * Web search service, which finds pages for an AI model.
+ * @typedef {object} WebSearchService
+ * @property {string} serviceId Service ID, also used as the key of the API key in the user
+ * preferences.
+ * @property {string} serviceLabel Service label.
+ * @property {string} apiLabel API label, used in error messages.
+ * @property {string} developerURL URL of the page that provides the API/developer service.
+ * @property {string} apiKeyURL URL of the page that provides an API key.
+ * @property {RegExp} apiKeyPattern API key pattern.
+ * @property {true} apiKeyRequired Whether the service takes an API key.
+ */
+
+/**
  * Options of a request to an AI model.
  * @typedef {object} AiCompletionOptions
  * @property {AiService} service Service.
@@ -1147,6 +1182,8 @@
  * @property {AbortSignal} [signal] Signal to cancel the request.
  * @property {(text: string) => void} [onText] Function called with the text received so far each
  * time more of it comes. If given, the response is streamed, where the service supports it.
+ * @property {AiTool[]} [tools] Tools the model can call. The request is then repeated with their
+ * results until the model has answered, and the text it writes along the way is part of the answer.
  */
 
 /**
@@ -1801,6 +1838,8 @@
  * option that applies to the entry, if any.
  * @property {boolean} canUseAssistant Whether the AI Assistant panel is offered for the entry
  * draft, as the `editor.assistant` option allows.
+ * @property {boolean} [canSearchWeb] Whether users can have the AI Assistant search the web, as
+ * the `web_search` option of `editor.assistant` allows.
  * @property {string[]} assistantInstructions Instructions for the AI Assistant in the
  * `editor.assistant` option, from those for the whole site to the most specific ones.
  * @property {string} collectionName Collection name, or `_singletons` for a singleton file.

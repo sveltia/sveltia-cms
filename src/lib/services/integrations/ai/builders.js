@@ -30,8 +30,71 @@ export class ChatCompletionsBuilder {
   /** Answer so far. */
   #content = '';
 
+  /** @type {Record<string, any>[]} Parts of the content, if it has come as a list of them. */
+  #parts = [];
+
+  /** Whether the content has come as a list of parts. */
+  #hasParts = false;
+
+  /** Reasoning so far, which some services want back after a tool call. */
+  #reasoning = '';
+
+  /** @type {{ index: number | undefined, call: Record<string, any> }[]} Tool calls so far. */
+  #calls = [];
+
   /** @type {string | undefined} Reason the model has stopped. */
   #finishReason;
+
+  /**
+   * Add a part of the content, joining it to the previous one of the same kind.
+   * @param {Record<string, any>} part Part.
+   */
+  #addPart(part) {
+    const last = this.#parts.at(-1);
+
+    if (last?.type === 'text' && part.type === 'text') {
+      last.text += part.text ?? '';
+    } else if (last?.type === 'thinking' && part.type === 'thinking') {
+      last.thinking = [...(last.thinking ?? []), ...(part.thinking ?? [])];
+    } else {
+      this.#parts.push({ ...part });
+    }
+  }
+
+  /**
+   * Add a piece of a tool call. The first piece has the ID and the name, and the arguments come in
+   * pieces. Some compatible services send a whole call at once, without an index.
+   * @param {Record<string, any>} piece Piece.
+   */
+  #addCallPiece({ index, function: { arguments: args, ...func } = {}, ...rest }) {
+    const entry =
+      index === undefined ? this.#calls.at(-1) : this.#calls.findLast((c) => c.index === index);
+
+    const isNewCall =
+      !entry ||
+      (!!rest.id && !!entry.call.id && rest.id !== entry.call.id) ||
+      (index === undefined && !rest.id && !!func.name);
+
+    if (isNewCall) {
+      this.#calls.push({
+        index,
+        call: { ...rest, function: { ...func, arguments: args ?? '' } },
+      });
+
+      return;
+    }
+
+    const { call } = entry;
+
+    Object.assign(call, Object.fromEntries(Object.entries(rest).filter(([, value]) => value)));
+    call.function.name ||= func.name;
+
+    if (typeof args === 'string') {
+      call.function.arguments += args;
+    } else if (args) {
+      call.function.arguments = args;
+    }
+  }
 
   /**
    * Add the data of an event.
@@ -40,14 +103,23 @@ export class ChatCompletionsBuilder {
    */
   add({ choices }) {
     const { delta, finish_reason: finishReason } = choices?.[0] ?? {};
+    const { content, reasoning_content: reasoning, tool_calls: calls } = delta ?? {};
+    let text = '';
 
     // Mistral gives a list of parts while a model thinks
-    const text = Array.isArray(delta?.content)
-      ? delta.content.map((/** @type {any} */ part) => part.text ?? '').join('')
-      : (delta?.content ?? '');
+    if (Array.isArray(content)) {
+      this.#hasParts = true;
+      content.forEach((part) => this.#addPart(part));
+      text = content.map((/** @type {any} */ part) => part.text ?? '').join('');
+    } else if (content) {
+      this.#addPart({ type: 'text', text: content });
+      text = content;
+    }
 
     this.#finishReason = finishReason ?? this.#finishReason;
     this.#content += text;
+    this.#reasoning += reasoning ?? '';
+    calls?.forEach((/** @type {any} */ piece) => this.#addCallPiece(piece));
 
     return text;
   }
@@ -59,9 +131,18 @@ export class ChatCompletionsBuilder {
    * @returns {Record<string, any> | undefined} Response, if it’s complete.
    */
   build(marked) {
-    return this.#finishReason || marked
-      ? { choices: [{ message: { content: this.#content }, finish_reason: this.#finishReason }] }
-      : undefined;
+    if (!this.#finishReason && !marked) {
+      return undefined;
+    }
+
+    const message = {
+      content: this.#content,
+      ...(this.#hasParts ? { contentParts: this.#parts } : {}),
+      ...(this.#reasoning ? { reasoning_content: this.#reasoning } : {}),
+      ...(this.#calls.length ? { tool_calls: this.#calls.map(({ call }) => call) } : {}),
+    };
+
+    return { choices: [{ message, finish_reason: this.#finishReason }] };
   }
 }
 
@@ -109,13 +190,24 @@ export class ResponsesBuilder {
 }
 
 /**
- * Builder of a response of the Messages API.
+ * Builder of a response of the Messages API. The content blocks are put back together as they are,
+ * since a turn with a tool call has to be sent back intact.
  * @implements {ResponseBuilder}
  * @see https://platform.claude.com/docs/en/build-with-claude/streaming
  */
 export class MessagesBuilder {
-  /** @type {string[]} Parts of the answer. */
-  #texts = [];
+  /**
+   * Content blocks by index, in order. A map, as the index comes from the service, and could be
+   * anything, e.g. `__proto__`.
+   * @type {Map<unknown, Record<string, any>>}
+   */
+  #blocks = new Map();
+
+  /**
+   * JSON of the input of a tool call so far, by the index of its block.
+   * @type {Map<unknown, string>}
+   */
+  #inputs = new Map();
 
   /** @type {string | undefined} Reason the model has stopped. */
   #stopReason;
@@ -125,17 +217,56 @@ export class MessagesBuilder {
    * @param {Record<string, any>} event Data.
    * @returns {string | undefined} Part of the answer, if any.
    */
-  add({ delta }) {
+  add({ index = 0, content_block: contentBlock, delta }) {
+    if (contentBlock) {
+      this.#blocks.set(index, { ...contentBlock });
+    }
+
     this.#stopReason = delta?.stop_reason ?? this.#stopReason;
 
-    // Other kinds of deltas, such as `thinking_delta`, aren’t part of the answer
-    if (delta?.type !== 'text_delta') {
+    if (!delta?.type) {
       return undefined;
     }
 
-    this.#texts.push(delta.text);
+    const block = this.#blocks.get(index) ?? { type: 'text', text: '' };
 
-    return delta.text;
+    this.#blocks.set(index, block);
+
+    /**
+     * Append a piece of a string field of the block.
+     * @param {'text' | 'thinking' | 'signature'} key Field name.
+     * @param {string} value Piece.
+     */
+    const append = (key, value) => {
+      block[key] = `${block[key] ?? ''}${value}`;
+    };
+
+    switch (delta.type) {
+      case 'text_delta':
+        append('text', delta.text);
+
+        return delta.text;
+
+      case 'thinking_delta':
+        append('thinking', delta.thinking);
+        break;
+
+      case 'signature_delta':
+        append('signature', delta.signature);
+        break;
+
+      case 'input_json_delta':
+        this.#inputs.set(index, `${this.#inputs.get(index) ?? ''}${delta.partial_json}`);
+        break;
+
+      case 'citations_delta':
+        block.citations = [...(block.citations ?? []), delta.citation];
+        break;
+
+      default:
+    }
+
+    return undefined;
   }
 
   /**
@@ -143,12 +274,31 @@ export class MessagesBuilder {
    * @returns {Record<string, any> | undefined} Response, if it’s complete.
    */
   build() {
-    return this.#stopReason
-      ? {
-          content: this.#texts.map((text) => ({ type: 'text', text })),
-          stop_reason: this.#stopReason,
-        }
-      : undefined;
+    if (!this.#stopReason) {
+      return undefined;
+    }
+
+    const content = [...this.#blocks].flatMap(([index, block]) => {
+      // The API rejects an empty text block sent back
+      if (block.type === 'text' && !block.text) {
+        return [];
+      }
+
+      const json = this.#inputs.get(index);
+
+      if (!json) {
+        return [block];
+      }
+
+      try {
+        return [{ ...block, input: JSON.parse(json) }];
+      } catch {
+        // Keep the string, so the call is reported as invalid
+        return [{ ...block, input: json }];
+      }
+    });
+
+    return { content, stop_reason: this.#stopReason };
   }
 }
 

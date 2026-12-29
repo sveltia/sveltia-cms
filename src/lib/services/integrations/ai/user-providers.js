@@ -313,7 +313,8 @@ const cleanModel = (model, custom) => {
   const cleaned = {};
 
   Object.entries(model).forEach(([key, value]) => {
-    if (value === undefined || value === '' || value === false) {
+    // `toolCalling` is on by default, so turning it off has to be kept
+    if (value === undefined || value === '' || (value === false && key !== 'toolCalling')) {
       return;
     }
 

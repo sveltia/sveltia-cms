@@ -867,6 +867,49 @@ describe('contents/draft/create/index', () => {
       });
     });
 
+    it('should take `web_search` from the most specific `editor.assistant` object', () => {
+      const i18n = {
+        i18nEnabled: false,
+        structureMap: {},
+        allLocales: ['_default'],
+        initialLocales: ['_default'],
+        defaultLocale: '_default',
+        canonicalSlug: { key: 'translationKey' },
+      };
+
+      const collection = { name: 'pages', _type: 'file', files: [], _i18n: i18n };
+      const collectionFile = { name: 'about', fields: [], _i18n: i18n };
+      /**
+       * Create a configuration setting the option.
+       * @param {any} assistant Value of `editor.assistant`.
+       * @returns {any} Configuration.
+       */
+      const config = (assistant) => ({ editor: { assistant } });
+
+      /**
+       * Create a draft and read the property.
+       * @param {any} site Site option.
+       * @param {any} [file] Collection file option.
+       * @returns {boolean | undefined} Value.
+       */
+      const resolve = (site, file) => {
+        cmsConfig.current = config(site);
+        createDraft({
+          entryDraft,
+          collection,
+          collectionFile: { ...collectionFile, ...config(file) },
+        });
+
+        return entryDraft.current?.canSearchWeb;
+      };
+
+      expect(resolve(undefined)).toBe(true);
+      expect(resolve({ web_search: false })).toBe(false);
+      expect(resolve({ web_search: false }, { instructions: 'x' })).toBe(false);
+      expect(resolve({ web_search: false }, { web_search: true })).toBe(true);
+      expect(resolve(true, { web_search: false })).toBe(false);
+    });
+
     it('should use true fallback when no editor.preview is set anywhere (line 120)', () => {
       // Covers the `true` fallback: when none of indexFile/collectionFile/collection/cmsConfig
       // define editor.preview, the ?? chain falls all the way to `true`.

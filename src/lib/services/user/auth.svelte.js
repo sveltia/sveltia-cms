@@ -80,12 +80,14 @@ export const auth = $state({
 export const magicLinkConfirmation = createRawState();
 
 /**
- * Names of the preferences that decide which AI service gets the user’s content.
+ * Names of the preferences that decide which AI service gets the user’s content, and whether search
+ * words taken from it go to a web search service.
  * @type {(keyof Preferences)[]}
  */
 const AI_PREF_KEYS = [
   'aiProviders',
   ...Object.values(MODEL_PREF_KEYS).flatMap(({ serviceKey, modelKey }) => [serviceKey, modelKey]),
+  'assistantWebSearch',
 ];
 
 /**

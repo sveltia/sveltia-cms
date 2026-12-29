@@ -259,6 +259,13 @@ export const buildDraft = ({
 
   const canShowSecondPane = getEditorOption('second_pane');
   const canUseAssistant = getEditorOption('assistant') !== false;
+
+  // The most specific `editor.assistant` object that sets `web_search` wins
+  const canSearchWeb =
+    [indexFile, collectionFile, collection, cmsConfig.current]
+      .map((config) => /** @type {any} */ (config?.editor?.assistant)?.web_search)
+      .find((value) => typeof value === 'boolean') ?? true;
+
   // `getEditorOption()` gives `true` when the option isn’t set anywhere
   const previewSizesOption = getEditorOption('preview_sizes');
   const previewSizes = Array.isArray(previewSizesOption) ? previewSizesOption : undefined;
@@ -379,6 +386,7 @@ export const buildDraft = ({
       canLivePreview,
       canShowSecondPane,
       canUseAssistant,
+      canSearchWeb,
       previewSizes,
       assistantInstructions,
       collectionName,

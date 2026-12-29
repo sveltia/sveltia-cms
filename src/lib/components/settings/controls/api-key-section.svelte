@@ -8,6 +8,7 @@
    * MediaLibraryService,
    * SettingsPanelOnChangeArgs,
    * TranslationService,
+   * WebSearchService,
    * } from '$lib/types/private';
    */
 
@@ -17,7 +18,8 @@
    * @property {string} description Description shown below the heading. Its `<a>` tag links to
    * `docsURL`, if given.
    * @property {string} [docsURL] URL of the relevant documentation.
-   * @property {[string, AiService | MediaLibraryService | TranslationService][]} entries
+   * @property {[string, AiService | MediaLibraryService | TranslationService | WebSearchService][]}
+   * entries
    * Services listed in the section, as `[serviceId, service]` pairs.
    * @property {(serviceLabel: string) => string} getFieldLabel Function to get the accessible label
    * of the API key input for the given service label.

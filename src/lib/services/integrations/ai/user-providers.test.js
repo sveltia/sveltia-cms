@@ -137,6 +137,12 @@ describe('saveUserModel', () => {
     ]);
   });
 
+  it('should keep `toolCalling` turned off', () => {
+    saveUserModel({ ...LOCAL, model: { id: 'gemma', toolCalling: false } });
+
+    expect(getUserProviders()[0].models).toEqual([{ id: 'gemma', toolCalling: false }]);
+  });
+
   it('should add a model to a built-in provider without endpoint options', () => {
     saveUserModel({
       provider: { vendor: 'openai', name: 'ignored', url: 'https://evil.example' },

@@ -7,6 +7,7 @@ import {
   getCloudStorageServiceEntries,
   getStockPhotoServiceEntries,
   getVideoSearchServiceEntries,
+  getWebSearchServiceEntries,
 } from '$lib/services/integrations/api-key-services';
 import { getStockAssetMediaLibraryOptions } from '$lib/services/integrations/media-libraries/stock';
 import { isYouTubeUsed } from '$lib/services/integrations/media-libraries/youtube/service';
@@ -88,11 +89,18 @@ describe('getVideoSearchServiceEntries()', () => {
   });
 });
 
+describe('getWebSearchServiceEntries()', () => {
+  test('lists Firecrawl', () => {
+    expect(getWebSearchServiceEntries().map(([id]) => id)).toEqual(['firecrawl']);
+  });
+});
+
 describe('getApiKeyServiceGroups()', () => {
   test('groups the services, leaving out an empty group', () => {
     expect(getApiKeyServiceGroups().map(({ key, entries }) => [key, entries.length])).toEqual([
       ['translators', 1],
       ['ai', 1],
+      ['web_search', 1],
       ['cloud_storage', 2],
       ['stock_photos', 1],
     ]);
@@ -101,6 +109,7 @@ describe('getApiKeyServiceGroups()', () => {
     expect(getApiKeyServiceGroups().map(({ key }) => key)).toEqual([
       'translators',
       'ai',
+      'web_search',
       'cloud_storage',
     ]);
   });

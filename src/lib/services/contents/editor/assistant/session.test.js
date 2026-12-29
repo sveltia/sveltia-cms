@@ -1,10 +1,11 @@
 import { flushSync } from 'svelte';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import {
   createAttachment,
   MAX_ATTACHMENTS,
 } from '$lib/services/contents/editor/assistant/attachments';
+import { createContext } from '$lib/services/contents/editor/assistant/context';
 import {
   applyEdit,
   createEdits,
@@ -13,8 +14,11 @@ import {
 } from '$lib/services/contents/editor/assistant/edits';
 import { assistantModelPreference } from '$lib/services/contents/editor/assistant/model';
 import { readChat, writeChat } from '$lib/services/contents/editor/assistant/storage';
+import { webSearchKeyRequest } from '$lib/services/contents/editor/assistant/web-search';
 import { trackPendingFieldUpdate } from '$lib/services/contents/editor/pending';
 import { complete } from '$lib/services/integrations/ai/client';
+import { createWebSearchTool } from '$lib/services/integrations/web-search/tool';
+import { prefs } from '$lib/services/user/prefs.svelte';
 
 import {
   AssistantChat,
@@ -26,7 +30,10 @@ import {
 const { selected } = vi.hoisted(() => ({
   selected: {
     service: { serviceId: 'anthropic' },
-    model: { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5' },
+    model: /** @type {{ id: string, name: string, toolCalling?: boolean }} */ ({
+      id: 'claude-haiku-5-5',
+      name: 'Claude Haiku 5.5',
+    }),
   },
 }));
 
@@ -62,6 +69,9 @@ vi.mock('$lib/services/contents/editor/assistant/storage', () => ({
   writeChat: vi.fn(async () => {}),
 }));
 vi.mock('$lib/services/integrations/ai/client', () => ({ complete: vi.fn() }));
+vi.mock('$lib/services/integrations/web-search/tool', () => ({
+  createWebSearchTool: vi.fn(() => ({ name: 'web_search' })),
+}));
 
 const draft = /** @type {any} */ ({ id: 'draft', currentValues: { en: { title: 'Hello' } } });
 
@@ -448,6 +458,183 @@ describe('AssistantChat', () => {
 
     // Nothing to stop
     chat.stop();
+  });
+});
+
+describe('AssistantChat with web search', () => {
+  const searchDraft = /** @type {any} */ ({ ...draft, canSearchWeb: true });
+  const page = { url: 'https://example.com/a', title: 'A', description: 'Hidden' };
+  const other = { url: 'https://example.com/b', title: '', description: '' };
+  const args = { draft: searchDraft, locale: 'en' };
+  /**
+   * Get the callbacks given to the tool.
+   * @returns {any} Arguments of `createWebSearchTool()`.
+   */
+  const getCallbacks = () => vi.mocked(createWebSearchTool).mock.lastCall?.[0];
+
+  beforeEach(() => {
+    prefs.assistantWebSearch = true;
+    prefs.apiKeys = { firecrawl: 'fc-key' };
+    selected.model.toolCalling = undefined;
+    vi.mocked(complete).mockResolvedValue('Answer');
+  });
+
+  afterEach(() => {
+    prefs.assistantWebSearch = false;
+    prefs.apiKeys = {};
+    webSearchKeyRequest.current?.respond(undefined);
+  });
+
+  test('gives the model the tool, and keeps the sources it has cited', async () => {
+    const chat = await createChat();
+    const queries = /** @type {string[]} */ ([]);
+
+    vi.mocked(complete).mockImplementation(async () => {
+      const { onSearch, onResults } = getCallbacks();
+
+      onSearch('news');
+      queries.push(chat.searchQuery);
+      onResults([page, other]);
+      queries.push(chat.searchQuery);
+
+      return 'See [A](https://example.com/a).';
+    });
+    chat.input = 'Hi';
+    await chat.send(args);
+
+    expect(queries).toEqual(['news', '']);
+    expect(getCallbacks().apiKey).toBe('fc-key');
+    expect(vi.mocked(complete).mock.lastCall?.[0].tools).toEqual([{ name: 'web_search' }]);
+    expect(vi.mocked(createContext).mock.lastCall?.[0].webSearch).toBe(true);
+    expect(chat.messages.at(-1)?.sources).toEqual([{ url: page.url, title: 'A' }]);
+  });
+
+  test('adds no sources when nothing was searched', async () => {
+    const chat = await createChat();
+
+    chat.input = 'Hi';
+    await chat.send(args);
+    expect(chat.messages.at(-1)).not.toHaveProperty('sources');
+  });
+
+  test('gives no tool when it’s off or not allowed', async () => {
+    const chat = await createChat();
+
+    chat.input = 'Hi';
+    await chat.send({ draft, locale: 'en' });
+    prefs.assistantWebSearch = false;
+    chat.input = 'Again';
+    await chat.send(args);
+
+    expect(createWebSearchTool).not.toHaveBeenCalled();
+    vi.mocked(complete).mock.calls.forEach(([options]) => {
+      expect(options).not.toHaveProperty('tools');
+    });
+  });
+
+  test('keeps the sources of a stopped answer, and clears the search', async () => {
+    const chat = await createChat();
+
+    vi.mocked(complete).mockImplementation(
+      ({ signal, onText }) =>
+        new Promise((resolve, reject) => {
+          const { onSearch, onResults } = getCallbacks();
+
+          onResults([page]);
+          onSearch('more');
+          onText?.('Some');
+          signal?.addEventListener('abort', () => {
+            // Late calls from the tool are ignored
+            onSearch('late');
+            onResults([]);
+            reject(new Error('Aborted'));
+          });
+        }),
+    );
+    chat.input = 'Hi';
+
+    const sending = chat.send(args);
+
+    await vi.waitFor(() => expect(chat.partialAnswer).toBe('Some'));
+    expect(chat.searchQuery).toBe('more');
+    chat.stop();
+    await sending;
+    expect(chat.searchQuery).toBe('');
+    expect(chat.messages.at(-1)?.sources).toEqual([{ url: page.url, title: 'A' }]);
+  });
+
+  test('clears the search on an error', async () => {
+    const chat = await createChat();
+
+    vi.mocked(complete).mockImplementation(async () => {
+      getCallbacks().onSearch('news');
+      throw new Error('Down');
+    });
+    chat.input = 'Hi';
+    await chat.send(args);
+    expect(chat.searchQuery).toBe('');
+    expect(chat.messages.at(-1)).toMatchObject({ role: 'error', text: 'Down' });
+  });
+
+  test('asks for the search API key, keeping the text if cancelled', async () => {
+    prefs.apiKeys = {};
+
+    const chat = await createChat();
+
+    chat.input = 'Hi';
+
+    const cancelled = chat.send(args);
+
+    await vi.waitFor(() => expect(webSearchKeyRequest.current).toBeDefined());
+    webSearchKeyRequest.current?.respond(undefined);
+    await cancelled;
+    expect(chat.input).toBe('Hi');
+    expect(complete).not.toHaveBeenCalled();
+
+    const sent = chat.send(args);
+
+    await vi.waitFor(() => expect(webSearchKeyRequest.current).toBeDefined());
+    webSearchKeyRequest.current?.respond('fc-new');
+    await sent;
+    expect(getCallbacks().apiKey).toBe('fc-new');
+    expect(chat.input).toBe('');
+  });
+
+  test('doesn’t send a message changed while the key was asked for', async () => {
+    prefs.apiKeys = {};
+
+    const chat = await createChat();
+
+    chat.input = 'Hi';
+
+    const sending = chat.send(args);
+
+    await vi.waitFor(() => expect(webSearchKeyRequest.current).toBeDefined());
+    chat.input = 'Hello';
+    webSearchKeyRequest.current?.respond('fc-new');
+    await sending;
+    expect(complete).not.toHaveBeenCalled();
+  });
+
+  test('blocks a model that can’t call tools', async () => {
+    const chat = await createChat([msg('error', 'Oops')]);
+
+    selected.model.toolCalling = false;
+    chat.input = 'Hi';
+    await chat.send(args);
+    await chat.retry(args);
+    expect(assistantModelPreference.request).not.toHaveBeenCalled();
+
+    // Selected along with the model API key
+    selected.model.toolCalling = undefined;
+    vi.mocked(assistantModelPreference.request).mockImplementationOnce(async () => {
+      selected.model.toolCalling = false;
+
+      return /** @type {any} */ ({ ...selected, apiKey: 'key' });
+    });
+    await chat.send(args);
+    expect(complete).not.toHaveBeenCalled();
+    selected.model.toolCalling = undefined;
   });
 });
 

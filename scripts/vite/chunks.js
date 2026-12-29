@@ -50,6 +50,7 @@ const APP_CHUNK_DIRS = {
     'src/lib/services/contents/editor/assistant',
     'src/lib/services/integrations/ai',
     'src/lib/services/integrations/translators',
+    'src/lib/services/integrations/web-search',
   ],
   assets: ['src/lib/components/assets', 'src/lib/services/assets'],
   'cloud-storage': ['src/lib/services/integrations/media-libraries/cloud'],

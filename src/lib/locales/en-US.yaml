@@ -2695,6 +2695,21 @@ entry_sidebar:
     include_entry: Share this entry with the AI model
     select_model: Select Model
     error: The AI model couldn’t answer.
+    # Web search by the AI model with a search service. {$service} is the service name
+    web_search:
+      # Title of the dialog asking for the API key
+      title: Web Search
+      # Toggle button and its tooltip
+      toggle: Search the web
+      toggle_description: Let the AI model search the web. The search words it chooses, which may include text from this entry, are sent to {$service}.
+      # {$query} is what the AI model is searching for
+      searching: Searching the web for “{$query}”…
+      # Heading of the list of web pages found, under an answer
+      sources: Sources
+      unsupported: The selected AI model can’t search the web. Select another model or turn off web search.
+      # Description with embedded links
+      # {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: Sign up for <a {$homeHref}>{$service}</a> and enter <a {$apiKeyHref}>your API Key</a> here to let the AI model search the web. The service may charge you for each search.
     # Files attached to a message, which are sent to the AI model along with it
     attachments:
       # aria-label of the list of files
@@ -4777,6 +4792,15 @@ prefs:
     # API key input label, e.g., “OpenAI GPT API Key”
     # {$service} is the AI service name
     field_label: '{$service} API Key'
+
+    # Services the AI Assistant searches the web with
+    web_search:
+      api_keys:
+        title: Web Search Service API Keys
+        description: Manage API keys for the services the AI Assistant searches the web with.
+      # API key input label, e.g., “Firecrawl API Key”
+      # {$service} is the search service name
+      field_label: '{$service} API Key'
 
     # Section to add models of the user’s own, such as one served by Ollama on their computer
     custom_models:

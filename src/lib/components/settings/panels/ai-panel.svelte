@@ -3,7 +3,10 @@
 
   import ApiKeySection from '$lib/components/settings/controls/api-key-section.svelte';
   import UserModelSection from '$lib/components/settings/controls/user-model-section.svelte';
-  import { getAiServiceEntries } from '$lib/services/integrations/api-key-services';
+  import {
+    getAiServiceEntries,
+    getWebSearchServiceEntries,
+  } from '$lib/services/integrations/api-key-services';
 
   /**
    * @import { SettingsPanelOnChangeArgs } from '$lib/types/private';
@@ -27,3 +30,11 @@
 />
 
 <UserModelSection {onChange} />
+
+<ApiKeySection
+  title={_('prefs.ai.web_search.api_keys.title')}
+  description={_('prefs.ai.web_search.api_keys.description')}
+  entries={getWebSearchServiceEntries()}
+  getFieldLabel={(service) => _('prefs.ai.web_search.field_label', { values: { service } })}
+  {onChange}
+/>

@@ -2679,6 +2679,8 @@
  * @property {string} [instructions] Instructions for the AI model, such as a style guide, which are
  * added to every request. The instructions for a collection or file are added to those for the
  * whole site.
+ * @property {boolean} [web_search] Whether to let users have the AI model search the web, using
+ * their own API key for a search service. Default: `true`.
  */
 
 /**
@@ -3736,7 +3738,7 @@
 /**
  * AI model of a provider in the `ai_providers` option, in the format of VS Code’s
  * `chatLanguageModels.json`, so a model configured for VS Code can be copied as is. The options VS
- * Code uses for its agent, such as `toolCalling` or `vision`, are accepted but ignored.
+ * Code uses for its agent, such as `editTools` or `streaming`, are accepted but ignored.
  * @typedef {object} AiModelConfig
  * @property {string} id Model identifier sent to the API, e.g. `llama3.1:8b`.
  * @property {string} [name] Display name shown in the model picker. Default: the `id` option.
@@ -3763,7 +3765,8 @@
  * request to the model. `${apiKey}` in a value is replaced with the API key. A well-known
  * authentication header, such as `Authorization` or `api-key`, replaces the default one, which is
  * `x-api-key` for the Messages API and `Authorization: Bearer` for the others.
- * @property {boolean} [toolCalling] Ignored.
+ * @property {boolean} [toolCalling] Whether the model can call tools, which the AI Assistant needs
+ * to search the web. Default: `true`.
  * @property {boolean} [vision] Whether the model accepts images, so it can be picked to describe an
  * image or to find its focal point. Default: `false`.
  * @property {number} [maxInputTokens] Ignored.

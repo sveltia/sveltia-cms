@@ -2578,6 +2578,21 @@ entry_sidebar:
     include_entry: このエントリーを AI モデルと共有
     select_model: モデルを選択
     error: AI モデルが回答できませんでした。
+    # Web search by the AI model with a search service. {$service} is the service name
+    web_search:
+      # Title of the dialog asking for the API key
+      title: ウェブ検索
+      # Toggle button and its tooltip
+      toggle: ウェブを検索
+      toggle_description: AI モデルにウェブ検索を許可します。AI モデルが選んだ検索語句は {$service} に送信されます。このエントリーのテキストが含まれる場合があります。
+      # {$query} is what the AI model is searching for
+      searching: 「{$query}」をウェブで検索しています…
+      # Heading of the list of web pages found, under an answer
+      sources: 情報源
+      unsupported: 選択した AI モデルはウェブを検索できません。別のモデルを選択するか、ウェブ検索をオフにしてください。
+      # Description with embedded links
+      # {$homeHref} and {$apiKeyHref} are HTML anchor attributes for the service homepage and API key page
+      description: <a {$homeHref}>{$service}</a> にユーザー登録して、<a {$apiKeyHref}>API キー</a> をここに入力すると、AI モデルがウェブを検索できるようになります。検索ごとにサービスの料金がかかる場合があります。
     # Files attached to a message, which are sent to the AI model along with it
     attachments:
       # aria-label of the list of files
@@ -4612,6 +4627,15 @@ prefs:
     # API key input label, e.g., “OpenAI GPT API Key”
     # {$service} is the AI service name
     field_label: '{$service} API キー'
+
+    # Services the AI Assistant searches the web with
+    web_search:
+      api_keys:
+        title: ウェブ検索サービス API キー
+        description: AI アシスタントがウェブ検索に使用するサービスの API キーを管理します。
+      # API key input label, e.g., “Firecrawl API Key”
+      # {$service} is the search service name
+      field_label: '{$service} API キー'
 
     # Section to add models of the user’s own, such as one served by Ollama on their computer
     custom_models:
