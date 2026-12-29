@@ -64,6 +64,7 @@ vi.mock('$lib/services/integrations/media-libraries/default', () => ({
     config: { max_file_size: Infinity, multiple: false, transformations: undefined },
   })),
   canConvertHEIC: vi.fn(() => false),
+  getReplacementTransformations: vi.fn((transformations) => transformations),
   transformFile: vi.fn(),
 }));
 // The backend services imported below pull in the environment detection, which isn’t needed here
@@ -622,6 +623,36 @@ describe('assets/index', () => {
 
       expect(vi.mocked(fillAssetNameTemplate)).not.toHaveBeenCalled();
       expect(processedAssets.current.validFiles).toEqual([file]);
+    });
+
+    it('should adapt the transformations to the asset being replaced', async () => {
+      const { getReplacementTransformations } =
+        await import('$lib/services/integrations/media-libraries/default');
+
+      const file = new File(['content'], 'new.jpg', { type: 'image/jpeg' });
+      const transformedFile = new File(['resized'], 'new.jpeg', { type: 'image/jpeg' });
+      const transformations = { raster_image: { format: /** @type {const} */ ('webp') } };
+      const adapted = /** @type {any} */ ({ raster_image: { format: 'jpeg' } });
+
+      vi.mocked(getReplacementTransformations).mockReturnValueOnce(adapted);
+      transformFileMock.mockResolvedValue(transformedFile);
+      getDefaultMediaLibraryOptionsMock.mockReturnValue({
+        enabled: true,
+        config: { max_file_size: Infinity, transformations },
+      });
+
+      uploadingAssets.current = {
+        folder: undefined,
+        files: [file],
+        originalAssets: [/** @type {any} */ ({ name: 'photo.jpg', path: 'uploads/photo.jpg' })],
+      };
+
+      await vi.waitFor(() => {
+        expect(processedAssets.current.validFiles).toEqual([transformedFile]);
+      });
+
+      expect(getReplacementTransformations).toHaveBeenCalledWith(transformations, 'photo.jpg');
+      expect(transformFileMock).toHaveBeenCalledWith(file, adapted, expect.any(Function));
     });
 
     it('should set processing state during transformations', async () => {

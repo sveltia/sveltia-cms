@@ -1,5 +1,8 @@
 import { getTrigonometry } from '$lib/services/assets/rotation';
-import { EDITED_IMAGE_QUALITY } from '$lib/services/utils/media/image';
+import {
+  EDITED_IMAGE_QUALITY,
+  ENCODABLE_RASTER_IMAGE_FORMATS,
+} from '$lib/services/utils/media/image';
 import { isAnimatedImage } from '$lib/services/utils/media/image/animation';
 import { exportCanvasAsFormat } from '$lib/services/utils/media/image/encode';
 import { sniffRasterImageFormat } from '$lib/services/utils/media/image/sniff';
@@ -9,12 +12,6 @@ import { sniffRasterImageFormat } from '$lib/services/utils/media/image/sniff';
  * @import { RasterImageFormat } from '$lib/types/public';
  * @import { ImageRegion } from '$lib/services/assets/image-editor/geometry';
  */
-
-/**
- * Formats an edited image can be saved in. Browsers don’t encode the others.
- * @type {RasterImageFormat[]}
- */
-const EDITABLE_FORMATS = ['jpeg', 'png', 'webp'];
 
 /**
  * Image that has been loaded to be edited.
@@ -36,7 +33,11 @@ const EDITABLE_FORMATS = ['jpeg', 'png', 'webp'];
 export const loadEditableImage = async (blob) => {
   const format = await sniffRasterImageFormat(blob);
 
-  if (!format || !EDITABLE_FORMATS.includes(format) || (await isAnimatedImage(blob, format))) {
+  if (
+    !format ||
+    !ENCODABLE_RASTER_IMAGE_FORMATS.includes(format) ||
+    (await isAnimatedImage(blob, format))
+  ) {
     throw new Error('Unsupported image');
   }
 

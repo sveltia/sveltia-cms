@@ -1,6 +1,7 @@
 import { isTextFileType } from '@sveltia/utils/file';
 import { isURL } from '@sveltia/utils/string';
 
+import { ENCODABLE_RASTER_IMAGE_FORMATS } from '$lib/services/utils/media/image';
 import mime from '$lib/services/utils/mime';
 
 /**
@@ -153,7 +154,7 @@ export const getMediaKind = async (source) => {
  * MIME types of the images that can be edited with the image editor, which are those browsers can
  * encode.
  */
-const EDITABLE_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const EDITABLE_IMAGE_TYPES = ENCODABLE_RASTER_IMAGE_FORMATS.map((format) => `image/${format}`);
 
 /**
  * Whether the file with the given name can be edited with the image editor. An SVG image is edited

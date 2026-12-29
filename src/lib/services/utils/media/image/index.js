@@ -77,6 +77,17 @@ export const getAcceptedImageFormatLabels = (accept) => {
 
 /** @type {RasterImageConversionFormat[]} */
 export const RASTER_IMAGE_CONVERSION_FORMATS = ['webp'];
+/**
+ * Format a raster image is converted to if a transformation has no `format` option.
+ * @type {RasterImageConversionFormat}
+ */
+export const DEFAULT_RASTER_IMAGE_CONVERSION_FORMAT = 'webp';
+/**
+ * Raster image formats an image can be saved in: those every browser can encode, or the CMS can
+ * with a library. The other formats can only be decoded.
+ * @type {RasterImageFormat[]}
+ */
+export const ENCODABLE_RASTER_IMAGE_FORMATS = ['jpeg', 'png', 'webp'];
 
 /**
  * Quality a JPEG or WebP image edited or created in the CMS is saved with. It’s higher than the

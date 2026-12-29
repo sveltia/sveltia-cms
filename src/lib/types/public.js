@@ -166,7 +166,8 @@
  * that the original file name is kept, or slugified if the `slugify_filename` option is enabled.
  * @property {FileTransformations} [transformations] File transformation option map. The key is an
  * original format like `png` or `jpeg`. It can also be `raster_image` that matches any supported
- * raster image format. See the
+ * raster image format. An image replacing an existing asset is saved in the format of that asset
+ * instead of the `format` option. See the
  * [documentation](https://sveltiacms.app/docs/media/features#image-optimization) for details.
  */
 

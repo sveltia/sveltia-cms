@@ -3,7 +3,7 @@ import { readFile } from 'fs/promises';
 import { MEDIA_CONFIG, MEDIA_FILES } from '../../fixtures/configs/media.js';
 import { createPNG } from '../../fixtures/files.js';
 import { expect, test } from '../../fixtures/test.js';
-import { chooseAssetsToUpload, getEditor } from '../../fixtures/ui.js';
+import { chooseAssetsToUpload, chooseFiles, getEditor } from '../../fixtures/ui.js';
 
 /**
  * @import { Locator, Page } from '@playwright/test';
@@ -78,7 +78,8 @@ test.beforeEach(async ({ cms, context }) => {
   });
 
   await cms.open();
-  await cms.seed(MEDIA_FILES);
+  // The content of the photo doesn’t matter, as it’s only there to be replaced
+  await cms.seed({ ...MEDIA_FILES, 'static/uploads/photo.jpg': createPNG({ color: [9, 9, 9] }) });
   await cms.signIn();
 });
 
@@ -272,6 +273,53 @@ test('converts images uploaded to the asset library, without enlarging a small o
   expect(await getImageSize(page, icon)).toEqual({ width: 64, height: 32 });
   expect(await cms.readRepoFile('static/uploads/portrait.png')).toBeUndefined();
   expect(await cms.readRepoFile('static/uploads/icon.png')).toBeUndefined();
+});
+
+test('keeps the format of an asset replaced with another image', async ({ cms, page }) => {
+  const jpeg = Buffer.from(
+    await page.evaluate(async () => {
+      const canvas = new OffscreenCanvas(800, 600);
+
+      canvas.getContext('2d')?.fillRect(0, 0, 400, 300);
+
+      const blob = await canvas.convertToBlob({ type: 'image/jpeg' });
+
+      return [...new Uint8Array(await blob.arrayBuffer())];
+    }),
+  );
+
+  await page.getByRole('radio', { name: 'Assets' }).click();
+  await page.getByRole('option', { name: /Global Assets/ }).click();
+  await page.getByRole('row', { name: 'photo.jpg' }).click();
+  await cms.chooseMenuItem(
+    page.getByRole('button', { name: 'Show Edit Options' }),
+    page.getByRole('menuitem', { name: 'Replace Asset' }),
+  );
+  await chooseFiles(
+    page
+      .getByRole('dialog', { name: /Replace.*photo\.jpg/ })
+      .getByRole('button', { name: /Choose File/ }),
+    { name: 'new.jpg', mimeType: 'image/jpeg', buffer: jpeg },
+  );
+
+  const dialog = page.getByRole('alertdialog', { name: 'Replace Asset' });
+
+  await expect(dialog.getByRole('listitem')).toHaveText(/new\.jpeg JPEG image/);
+  await expect(dialog.getByRole('group', { name: 'Mismatched Files' })).toBeHidden();
+  await dialog.getByRole('button', { name: 'Replace' }).click();
+  await expect(dialog).toBeHidden();
+
+  // Still a JPEG image, not WebP as configured, but scaled down from 800 × 600
+  await expect
+    .poll(async () =>
+      (await cms.readRepoFile('static/uploads/photo.jpg'))?.subarray(0, 3).toString('hex'),
+    )
+    .toBe('ffd8ff');
+  expect(await getImageSize(page, await cms.readRepoFile('static/uploads/photo.jpg'))).toEqual({
+    width: 400,
+    height: 300,
+  });
+  expect(await cms.readRepoFile('static/uploads/photo.webp')).toBeUndefined();
 });
 
 test('optimizes an SVG image uploaded to the asset library', async ({ cms, page }) => {

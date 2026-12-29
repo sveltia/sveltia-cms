@@ -5,6 +5,7 @@ import { uploadingAssets } from '$lib/services/assets/state';
 import {
   canConvertHEIC,
   getDefaultMediaLibraryOptions,
+  getReplacementTransformations,
   transformFile,
 } from '$lib/services/integrations/media-libraries/default';
 import { getGitHash } from '$lib/services/utils/file';
@@ -185,7 +186,7 @@ createRootEffect(() => {
   // a while — transcoding a large image, for one — so a run that started earlier may well settle
   // after a later one has, and it must not overwrite the newer results with its own stale ones.
   let superseded = false;
-  const originalFiles = uploadingAssets.current.files;
+  const { files: originalFiles, originalAssets } = uploadingAssets.current;
   const { config } = getDefaultMediaLibraryOptions();
 
   processedAssets.current = getInitialProcessedAssets();
@@ -196,16 +197,34 @@ createRootEffect(() => {
     }
 
     // A file replacing an existing asset takes over its name, so it’s not renamed
-    const nameTemplate = uploadingAssets.current.originalAssets?.length
-      ? undefined
-      : config.filename_template;
+    const nameTemplate = originalAssets?.length ? undefined : config.filename_template;
+
+    /**
+     * Get the processing options for a file. An image replacing an existing asset is kept in, or
+     * converted to, the format of that asset.
+     * @param {number} index File index.
+     * @returns {SharedMediaLibraryOptions} Options.
+     */
+    const getOptions = (index) => {
+      const originalAsset = originalAssets?.[index];
+
+      return originalAsset
+        ? {
+            ...config,
+            transformations: getReplacementTransformations(
+              config.transformations,
+              originalAsset.name,
+            ),
+          }
+        : config;
+    };
 
     // A file still waiting for its turn when a newer selection comes in is skipped, so it doesn’t
     // hold up the files of that selection
     const results = await Promise.all(
-      originalFiles.map((file) =>
+      originalFiles.map((file, index) =>
         limitFileProcessing(async () =>
-          superseded ? undefined : processFileNow(file, config, { nameTemplate }),
+          superseded ? undefined : processFileNow(file, getOptions(index), { nameTemplate }),
         ),
       ),
     );

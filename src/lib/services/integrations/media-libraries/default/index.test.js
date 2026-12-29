@@ -6,6 +6,7 @@ import {
   getAcceptedImageTypes,
   getAssetMetadataOptions,
   getDefaultMediaLibraryOptions,
+  getReplacementTransformations,
   isAcceptedFile,
   keepsFileFormat,
   transformFile,
@@ -17,6 +18,8 @@ vi.mock('$lib/services/integrations/media-libraries', () => ({
   getMediaLibraryOptions: vi.fn(),
 }));
 vi.mock('$lib/services/utils/media/image', () => ({
+  DEFAULT_RASTER_IMAGE_CONVERSION_FORMAT: 'webp',
+  ENCODABLE_RASTER_IMAGE_FORMATS: ['jpeg', 'png', 'webp'],
   RASTER_IMAGE_CONVERSION_FORMATS: ['webp', 'jpeg', 'png'],
   RASTER_IMAGE_EXTENSION_REGEX: /\.(?:avif|gif|heic|heif|jfif|jpe?g|jpe|png|webp)$/i,
   RASTER_IMAGE_FORMATS: ['heic', 'jpeg', 'jpg', 'png', 'webp'],
@@ -554,6 +557,58 @@ describe('integrations/media-libraries/default', () => {
           transformations: undefined,
         },
       });
+    });
+  });
+
+  describe('getReplacementTransformations', () => {
+    const transformations = /** @type {any} */ ({
+      raster_image: { format: 'webp', quality: 80, width: 2048 },
+      png: { width: 100 },
+      gif: false,
+      avif: null,
+      svg: { optimize: true },
+    });
+
+    it('should use the format of the asset and keep the other options', () => {
+      const adapted = getReplacementTransformations(transformations, 'photo.jpg');
+
+      expect(adapted).toEqual({
+        raster_image: { format: 'jpeg', quality: 80, width: 2048 },
+        png: { format: 'jpeg', width: 100 },
+        gif: false,
+        avif: null,
+        svg: { optimize: true },
+      });
+      // The configuration is left alone
+      expect(transformations.raster_image.format).toBe('webp');
+    });
+
+    it('should tell the format from the file extension', () => {
+      ['a.jpg', 'a.JPEG', 'a.jpe', 'a.jfif'].forEach((name) => {
+        expect(getReplacementTransformations(transformations, name)?.raster_image?.format).toBe(
+          'jpeg',
+        );
+      });
+      expect(getReplacementTransformations(transformations, 'a.PNG')?.raster_image?.format).toBe(
+        'png',
+      );
+      expect(getReplacementTransformations(transformations, 'a.webp')?.raster_image?.format).toBe(
+        'webp',
+      );
+    });
+
+    it('should not transform raster images if the format cannot be encoded', () => {
+      ['a.avif', 'a.gif', 'a.heic', 'a.heif'].forEach((name) => {
+        expect(getReplacementTransformations(transformations, name)).toEqual({
+          svg: { optimize: true },
+        });
+      });
+    });
+
+    it('should return the options as is if there is nothing to adapt', () => {
+      expect(getReplacementTransformations(undefined, 'photo.jpg')).toBeUndefined();
+      expect(getReplacementTransformations(transformations, 'logo.svg')).toBe(transformations);
+      expect(getReplacementTransformations(transformations, 'guide.pdf')).toBe(transformations);
     });
   });
 

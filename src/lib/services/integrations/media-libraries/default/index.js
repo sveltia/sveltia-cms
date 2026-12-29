@@ -1,9 +1,12 @@
-import { isValidFileType } from '@sveltia/utils/file';
+import { getPathInfo, isValidFileType } from '@sveltia/utils/file';
 import { isObject } from '@sveltia/utils/object';
 
 import { getMediaLibraryOptions } from '$lib/services/integrations/media-libraries';
 import { getOrCreate } from '$lib/services/utils/cache';
+import { isEquivalentFileExtension } from '$lib/services/utils/file';
 import {
+  DEFAULT_RASTER_IMAGE_CONVERSION_FORMAT,
+  ENCODABLE_RASTER_IMAGE_FORMATS,
   RASTER_IMAGE_EXTENSION_REGEX,
   RASTER_IMAGE_FORMATS,
   SUPPORTED_IMAGE_TYPES,
@@ -183,6 +186,41 @@ export const canConvertHEIC = (transformations) =>
   !!(transformations?.heic ?? transformations?.raster_image);
 
 /**
+ * Adapt the file transformations to a file replacing an existing asset. The file takes over the
+ * name of the asset, so a raster image has to be encoded in the format of that asset rather than
+ * the configured one, while the other options, such as the size and quality, still apply. If the
+ * format can’t be encoded, like AVIF or GIF, raster images are not transformed at all, so a file
+ * already in that format can be used as is.
+ * @param {FileTransformations | undefined} transformations File transformation options.
+ * @param {string} assetName File name of the asset to be replaced.
+ * @returns {FileTransformations | undefined} Adapted options. The options as is if the asset is not
+ * a raster image.
+ */
+export const getReplacementTransformations = (transformations, assetName) => {
+  if (!transformations || !RASTER_IMAGE_EXTENSION_REGEX.test(assetName)) {
+    return transformations;
+  }
+
+  const { extension } = getPathInfo(assetName);
+
+  const format = ENCODABLE_RASTER_IMAGE_FORMATS.find((_format) =>
+    isEquivalentFileExtension(extension, _format),
+  );
+
+  if (!format) {
+    return { svg: transformations.svg };
+  }
+
+  return Object.fromEntries(
+    Object.entries(transformations).map(([key, options]) => [
+      key,
+      // Leave an empty key and `false`, which keeps a format from being transformed, alone
+      key !== 'svg' && isObject(options) ? { ...options, format } : options,
+    ]),
+  );
+};
+
+/**
  * Get the MIME types an image field or picker accepts: the formats every browser displays, plus
  * HEIC if it’s converted on upload.
  * @param {FileTransformations | undefined} transformations File transformation options.
@@ -313,7 +351,11 @@ export const keepsFileFormat = async (file, transformations) => {
     transformations,
   );
 
-  return !sourceFormat || !transformation || (transformation.format ?? 'webp') === sourceFormat;
+  return (
+    !sourceFormat ||
+    !transformation ||
+    (transformation.format ?? DEFAULT_RASTER_IMAGE_CONVERSION_FORMAT) === sourceFormat
+  );
 };
 
 /**
@@ -356,7 +398,14 @@ export const transformFile = async (file, transformations, onCrop) => {
     return file;
   }
 
-  const { format = 'webp', quality = 85, width, height, fit } = transformation;
+  const {
+    format = DEFAULT_RASTER_IMAGE_CONVERSION_FORMAT,
+    quality = 85,
+    width,
+    height,
+    fit,
+  } = transformation;
+
   /** @type {Blob} */
   let blob;
 
