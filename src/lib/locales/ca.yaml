@@ -4511,7 +4511,7 @@ workflow:
   # Notice shown in the entry editor when the entry has unpublished changes that someone else saved
   # as a draft, which the user’s own changes are added to. {$name} is the name of that person and
   # {$time} when the draft was last saved
-  existing_draft: '{$name} té canvis no publicats a aquesta entrada, desats per última vegada {$time}. Tot el que deseu s’hi afegirà.'
+  existing_draft: '{$name} té canvis no publicats a aquesta entrada (darrer desament: {$time}). Tot el que deseu s’hi afegirà.'
   compare_with_published: Compara amb la versió publicada
   # Publish dialogs: warning shown when the entry has unpublished changes that someone else saved.
   # {$name} is the name of that person
