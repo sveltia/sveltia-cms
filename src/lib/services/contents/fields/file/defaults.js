@@ -7,7 +7,7 @@ import { isMultiple } from '$lib/services/integrations/media-libraries/multiple'
  */
 
 /**
- * Get the default value map for a File/Image field.
+ * Get the default value map for a File/Image/Video field.
  * @param {GetDefaultValueMapFuncArgs} args Arguments.
  * @returns {Record<string, string>} Default value map.
  */

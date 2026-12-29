@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
+import { MEDIA_FIELD_TYPES } from '$lib/services/contents/fields';
+
 import { GET_DEFAULT_VALUE_MAP_FUNCTIONS } from './defaults';
 
 describe('Test GET_DEFAULT_VALUE_MAP_FUNCTIONS', () => {
@@ -19,6 +21,7 @@ describe('Test GET_DEFAULT_VALUE_MAP_FUNCTIONS', () => {
       'relation',
       'richtext',
       'select',
+      'video',
     ];
 
     expectedFieldTypes.forEach((fieldType) => {
@@ -29,6 +32,12 @@ describe('Test GET_DEFAULT_VALUE_MAP_FUNCTIONS', () => {
 
   test('should map image field type to file field type handler', () => {
     expect(GET_DEFAULT_VALUE_MAP_FUNCTIONS.image).toBe(GET_DEFAULT_VALUE_MAP_FUNCTIONS.file);
+  });
+
+  test('should map every media field type to the file field type handler', () => {
+    MEDIA_FIELD_TYPES.forEach((fieldType) => {
+      expect(GET_DEFAULT_VALUE_MAP_FUNCTIONS[fieldType]).toBe(GET_DEFAULT_VALUE_MAP_FUNCTIONS.file);
+    });
   });
 
   test('should map relation field type to select field type handler', () => {
@@ -46,9 +55,9 @@ describe('Test GET_DEFAULT_VALUE_MAP_FUNCTIONS', () => {
   });
 
   test('should return expected number of field types', () => {
-    // 14 total: boolean, code, datetime, file, hidden, image (alias), keyvalue, list,
-    // markdown (alias), number, object, relation (alias), richtext, select
-    expect(Object.keys(GET_DEFAULT_VALUE_MAP_FUNCTIONS)).toHaveLength(14);
+    // 15 total: boolean, code, datetime, file, hidden, image (alias), keyvalue, list,
+    // markdown (alias), number, object, relation (alias), richtext, select, video (alias)
+    expect(Object.keys(GET_DEFAULT_VALUE_MAP_FUNCTIONS)).toHaveLength(15);
   });
 
   test('should not contain string or text field types (handled as default)', () => {

@@ -2,6 +2,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { cmsConfig } from '$lib/services/config';
+import { addMultiValueItems } from '$lib/services/contents/draft/update/list';
+import { unflattenKeys } from '$lib/services/utils/object';
 
 import { normalizeContent, normalizeContentMap } from './normalize';
 
@@ -82,6 +84,57 @@ describe('contents/draft/create/normalize', () => {
 
       expect(normalize(fields, {})).toEqual({ features: [] });
     });
+
+    it('should turn an empty string into an empty list for a `multiple` field', () => {
+      const fields = [
+        { name: 'videos', widget: 'video', multiple: true },
+        { name: 'images', widget: 'image', multiple: true },
+        { name: 'features', widget: 'select', multiple: true, options: ['a', 'b'] },
+      ];
+
+      const onRepair = vi.fn();
+
+      expect(
+        normalizeContent({
+          fields,
+          content: { videos: '', images: '', features: '' },
+          locale: '_default',
+          defaultLocale: '_default',
+          onRepair,
+        }),
+      ).toEqual({ videos: [], images: [], features: [] });
+      expect(onRepair).not.toHaveBeenCalled();
+    });
+
+    it('should wrap a non-empty string as the sole item of a `multiple` field', () => {
+      const fields = [{ name: 'videos', widget: 'video', multiple: true }];
+
+      expect(normalize(fields, { videos: '/a.mp4' })).toEqual({ 'videos.0': '/a.mp4' });
+    });
+
+    it('should keep an empty string as a blank item of a simple List field', () => {
+      const fields = [{ name: 'tags', widget: 'list' }];
+
+      expect(normalize(fields, { tags: '' })).toEqual({ 'tags.0': '' });
+    });
+
+    it.each([{}, { videos: '' }])(
+      'should save only the added items of a `multiple` field loaded from %j',
+      (stored) => {
+        const fields = [{ name: 'videos', widget: 'video', multiple: true }];
+        const content = normalize(fields, { ...stored });
+        const draft = /** @type {any} */ ({ currentValues: { _default: content } });
+
+        addMultiValueItems({
+          draft,
+          locale: '_default',
+          keyPath: 'videos',
+          newValues: ['/a.mp4', '/b.mp4'],
+        });
+
+        expect(unflattenKeys(content)).toEqual({ videos: ['/a.mp4', '/b.mp4'] });
+      },
+    );
 
     it('should not touch a simple List field that has items', () => {
       const fields = [{ name: 'tags', widget: 'list' }];

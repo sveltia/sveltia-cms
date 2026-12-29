@@ -375,6 +375,13 @@ const reconcileValue = (args) => {
   }
 
   if (isFieldMultiple(field)) {
+    // An empty string stands for no items, not for a single blank one
+    if (content[keyPath] === '' && !hasChildKeys(index, keyPath)) {
+      content[keyPath] = [];
+
+      return true;
+    }
+
     return reconcileListValue({ ...args, hasSubFields: false });
   }
 

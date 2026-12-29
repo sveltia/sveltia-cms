@@ -34,4 +34,5 @@ export const GET_DEFAULT_VALUE_MAP_FUNCTIONS = {
   relation: getSelectFieldDefaultValueMap, // alias
   richtext: getRichTextFieldDefaultValueMap,
   select: getSelectFieldDefaultValueMap,
+  video: getFileFieldDefaultValueMap, // alias
 };

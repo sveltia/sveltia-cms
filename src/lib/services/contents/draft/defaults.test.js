@@ -1012,6 +1012,36 @@ describe('Test getDefaultValues()', () => {
   });
 });
 
+describe('Test default values of Video fields', () => {
+  /**
+   * Get the default values for a single `video` field.
+   * @param {Record<string, any>} options Field options.
+   * @returns {FlattenedEntryContent} Default values.
+   */
+  const getVideoValues = (options) =>
+    getDefaultValues({
+      fields: [/** @type {Field} */ ({ name: 'videos', widget: 'video', ...options })],
+      locale: 'en',
+      defaultLocale: 'en',
+    });
+
+  test('should give a `multiple` field an empty list, required or not', () => {
+    expect(getVideoValues({ multiple: true })).toEqual({ videos: [] });
+    expect(getVideoValues({ multiple: true, required: false })).toEqual({ videos: [] });
+  });
+
+  test('should flatten a default list of a `multiple` field', () => {
+    expect(getVideoValues({ multiple: true, default: ['/x.mp4'] })).toEqual({
+      videos: [],
+      'videos.0': '/x.mp4',
+    });
+  });
+
+  test('should give a single field an empty string', () => {
+    expect(getVideoValues({})).toEqual({ videos: '' });
+  });
+});
+
 describe('Test localized default values', () => {
   /** @type {Field[]} */
   const fields = [
