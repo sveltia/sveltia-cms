@@ -17,7 +17,7 @@ import {
  */
 
 vi.mock('$lib/services/config', () => ({
-  collectors: { relationFields: new Set() },
+  collectors: { relationFields: new Set(), richTextFields: new Set() },
 }));
 
 vi.mock('$lib/services/contents/collection', async (importOriginal) => ({

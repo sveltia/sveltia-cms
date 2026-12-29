@@ -6,6 +6,7 @@ import { entryEditorSettings } from '$lib/services/contents/editor/settings';
 import { hasEntrySlug } from '$lib/services/contents/editor/slug';
 import { getDraftEntryKey } from '$lib/services/contents/entry/entry-key';
 import { getReferencingRelationFields } from '$lib/services/contents/entry/relations';
+import { getReferencingRichTextFields } from '$lib/services/contents/entry/relations/components';
 import { env } from '$lib/services/user/env.svelte';
 import { createRawState } from '$lib/services/utils/state.svelte';
 import { getUnpublishedEntryByDraft, isWorkflowEnabled } from '$lib/services/workflow';
@@ -127,9 +128,14 @@ export const getSidebarPanels = (draft) => {
     {
       key: 'backlinks',
       icon: 'article_shortcut',
-      // Available if any Relation field anywhere in the site can reference the entry
+      // Available if any Relation field anywhere in the site can reference the entry, including
+      // those of editor components
       disabled:
-        !collectionName || !getReferencingRelationFields({ collectionName, fileName }).length,
+        !collectionName ||
+        !(
+          getReferencingRelationFields({ collectionName, fileName }).length ||
+          getReferencingRichTextFields({ collectionName, fileName }).length
+        ),
     },
     // A chat with an AI model about the entry, unless the `editor.assistant` option turns it off
     ...(canUseAssistant ? [{ key: 'assistant', icon: 'auto_awesome', disabled: false }] : []),

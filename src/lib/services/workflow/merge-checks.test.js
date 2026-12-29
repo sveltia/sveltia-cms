@@ -881,6 +881,77 @@ describe('workflow/merge-checks', () => {
       vi.mocked(collectRenameTargets).mockReturnValue([]);
     });
 
+    test('accepts a pull request saved without the component references updated', async () => {
+      const home = createPublishedEntry('home', ['content/pages/home.md']);
+      const card = createPublishedEntry('card', ['content/pages/card.md']);
+      const paths = ['content/pages/home.md', 'content/pages/card.md'];
+
+      const changes = /** @type {any[]} */ (
+        paths.map((path) => ({ path, status: 'modified', mode }))
+      );
+
+      mockPublishedEntries([createPublishedEntry('hello', ['content/posts/hello.md'])]);
+
+      // The card page only holds a reference made by an editor component
+      /**
+       * Get the targets, leaving out the components when asked to.
+       * @param {any} args Arguments.
+       * @returns {any[]} Targets.
+       */
+      const getTargets = ({ components }) =>
+        components === false
+          ? [{ entry: home, form: 'plain' }]
+          : [
+              { entry: home, form: 'full' },
+              { entry: card, form: 'full' },
+            ];
+
+      vi.mocked(collectRenameTargets).mockImplementation(getTargets);
+
+      const defaultMock = /** @type {any} */ (
+        vi.mocked(buildTargetChanges).getMockImplementation()
+      );
+
+      vi.mocked(buildTargetChanges).mockImplementation(
+        async ({ targets, recordRedirects = true }) => ({
+          changes: targets.map((/** @type {any} */ { entry: target, form }) => ({
+            action: 'update',
+            path: target.locales.l0.path,
+            data: `${form} ${recordRedirects}`,
+          })),
+          savingEntries: [],
+        }),
+      );
+
+      /**
+       * Check the changes of a pull request holding the given texts.
+       * @param {string[]} texts File texts.
+       * @returns {Promise<string[]>} Unexpected changes.
+       */
+      const check = (texts) =>
+        findUnexpectedChanges(
+          createEntry({
+            slug: 'hello-world',
+            subPath: 'hello-world',
+            paths: ['content/posts/hello-world.md'],
+            previousPaths: ['content/posts/hello.md'],
+            files: texts.map((text, index) => ({ path: paths[index], text })),
+          }),
+          changes.slice(0, texts.length),
+        );
+
+      expect(await check(['full true', 'full true'])).toEqual([]);
+      expect(await check(['plain true'])).toEqual([]);
+      expect(await check(['plain false'])).toEqual([]);
+      expect(await check(['full false'])).toEqual([]);
+      expect(await check(['edited'])).toEqual([paths[0]]);
+      // The card page can only hold the rewrite of its component
+      expect(await check(['plain true', 'plain true'])).toEqual([paths[1]]);
+
+      vi.mocked(buildTargetChanges).mockImplementation(defaultMock);
+      vi.mocked(collectRenameTargets).mockReturnValue([]);
+    });
+
     test('looks the referencing entries up with the collection file', async () => {
       const entry = createEntry({ status: 'pending_deletion' });
 

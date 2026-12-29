@@ -653,6 +653,7 @@ describe('checkBodyField', () => {
     warnings: new Set(),
     mediaFields: new Set(),
     relationFields: new Set(),
+    richTextFields: new Set(),
     formatLocales: new Set(),
   };
 

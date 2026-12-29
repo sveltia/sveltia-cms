@@ -934,6 +934,12 @@ describe('workflow/removal', () => {
         targets: [{ entry: rewrittenPost, collection }],
         blockers: [],
       });
+      workflowService.fetchMergeState.mockResolvedValueOnce({
+        headSHA: 'abc',
+        onConfiguredBranches: true,
+        files: /** @type {any} */ ([{ path: 'content/posts/post-1.md', status: 'modified' }]),
+        complete: true,
+      });
 
       await publishWorkflowEntry(unpublishedEntry);
 

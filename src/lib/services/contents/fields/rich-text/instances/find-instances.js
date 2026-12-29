@@ -4,6 +4,15 @@
  */
 
 import { isInlineComponentDef } from '$lib/services/contents/fields/rich-text/components/utils';
+import { findCodeLines } from '$lib/services/contents/fields/rich-text/instances/code-lines';
+import {
+  findBlockInstances,
+  findInlineInstances,
+  findSyntaxRanges,
+} from '$lib/services/contents/fields/rich-text/instances/instances';
+import { findLinkAndTagRanges } from '$lib/services/contents/fields/rich-text/instances/link-ranges';
+import { findProtectedRanges } from '$lib/services/contents/fields/rich-text/instances/protected-ranges';
+import { findRawLineRanges } from '$lib/services/contents/fields/rich-text/instances/raw-lines';
 import {
   findMathRanges,
   hasMathOption,
@@ -15,19 +24,10 @@ import {
   maskRanges,
 } from '$lib/services/contents/fields/rich-text/previews/syntax';
 import { mdxEditorSyntax } from '$lib/services/contents/fields/rich-text/syntaxes/mdx';
-import { findCodeLines } from '$lib/services/contents/resave/code-lines';
-import {
-  findBlockInstances,
-  findInlineInstances,
-  findSyntaxRanges,
-} from '$lib/services/contents/resave/instances';
-import { findLinkAndTagRanges } from '$lib/services/contents/resave/link-ranges';
-import { findProtectedRanges } from '$lib/services/contents/resave/protected-ranges';
-import { findRawLineRanges } from '$lib/services/contents/resave/raw-lines';
 
 /**
  * @import { TextEditorSyntax } from '@sveltia/ui';
- * @import { Instance } from '$lib/services/contents/resave/instances';
+ * @import { Instance } from '$lib/services/contents/fields/rich-text/instances/instances';
  * @import { TextRange } from '$lib/services/contents/fields/rich-text/previews/syntax';
  * @import { ResolvedEditorComponentDefinition } from '$lib/types/private';
  * @import { MarkdownField, RichTextField } from '$lib/types/public';
@@ -115,5 +115,6 @@ export const findInstances = (value, defs, { fieldConfig, rootFieldConfig, synta
     .map((instance) => ({
       ...instance,
       isProtected: isProtected(instance),
+      ...(hasError ? { isUnreadable: true } : {}),
     }));
 };

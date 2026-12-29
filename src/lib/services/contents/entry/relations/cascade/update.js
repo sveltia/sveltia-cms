@@ -9,6 +9,11 @@ import {
   getRelationKeyPaths,
 } from '$lib/services/contents/entry/relations';
 import { collectCascadeTargets } from '$lib/services/contents/entry/relations/cascade';
+import {
+  createChangeLookup,
+  createComponentReferenceUpdater,
+  getComponentReferenceFields,
+} from '$lib/services/contents/entry/relations/cascade/components';
 import { getValueReplacements } from '$lib/services/contents/fields/relation/helpers/ownership';
 
 /**
@@ -110,33 +115,40 @@ export const replaceReferences = ({ content, relation, replacements }) => {
 };
 
 /**
- * Find the entries referencing an entry whose slug has been edited, which have to be rewritten so
- * their references keep pointing at it. See {@link buildCascadeChanges}.
- * @param {object} args Arguments.
+ * Work out what renaming an entry means for the entries referencing it: see
+ * {@link collectRenameTargets}.
+ * @param {object} args Arguments for {@link collectRenameTargets}.
  * @param {InternalCollection} args.collection Collection of the renamed entry.
  * @param {InternalCollectionFile} [args.collectionFile] Collection file of the renamed entry.
- * @param {Entry} [args.originalEntry] Renamed entry as it was before the save. `undefined` for a
- * new entry, which nothing can reference yet.
+ * @param {Entry} [args.originalEntry] Renamed entry as it was before the save.
  * @param {Entry} args.savingEntry Renamed entry being saved.
- * @returns {CascadeTarget[]} Referencing entries, with their references updated.
+ * @param {boolean} [args.components] Whether to update the references made by editor components.
+ * @returns {{ targets: CascadeTarget[], failures: CascadeTarget[] }} Referencing entries with their
+ * references updated, and those holding a reference made by an editor component that can’t be
+ * updated safely.
  */
-export const collectRenameTargets = ({
+export const planCascadeRename = ({
   collection,
   collectionFile,
   originalEntry,
   savingEntry,
+  components = true,
 }) => {
+  /** @type {Map<string, CascadeTarget>} */
+  const targets = new Map();
+  /** @type {Map<string, CascadeTarget>} */
+  const failures = new Map();
+
   if (!originalEntry || originalEntry.slug === savingEntry.slug) {
-    return [];
+    return { targets: [], failures: [] };
   }
 
-  const relations = getReferencingRelationFields({
-    collectionName: collection.name,
-    fileName: collectionFile?.name,
-  });
+  const target = { collectionName: collection.name, fileName: collectionFile?.name };
+  const relations = getReferencingRelationFields(target);
+  const componentFields = components ? getComponentReferenceFields(target) : [];
 
-  if (!relations.length) {
-    return [];
+  if (!relations.length && !componentFields.length) {
+    return { targets: [], failures: [] };
   }
 
   const {
@@ -146,34 +158,35 @@ export const collectRenameTargets = ({
   } = collectionFile ?? collection;
 
   const renamedEntry = createRenamedEntry({ originalEntry, savingEntry, canonicalSlugKey });
-  /** @type {Map<string, CascadeTarget>} */
-  const targets = new Map();
+
+  // The entry’s own companion files are saved along with it
+  const excludeIds = new Set([
+    originalEntry.id,
+    ...getExistingCompanionFileEntries(collection.name, [originalEntry]).map(({ id }) => id),
+  ]);
+
+  /**
+   * Get the values identifying the renamed entry that change in the given locale.
+   * @param {RelationField} fieldConfig Relation field configuration.
+   * @param {InternalLocaleCode} locale Locale of the entries holding the field.
+   * @returns {Map<any, any>} Map of old value to new value.
+   */
+  const getReplacements = (fieldConfig, locale) =>
+    getReplacementMap({ ...target, fieldConfig, originalEntry, renamedEntry, locale });
 
   relations.forEach((relation) => {
     const { fieldConfig } = relation;
 
     collectCascadeTargets({
       relation,
-      // The entry’s own companion files are saved along with it
-      excludeIds: new Set([
-        originalEntry.id,
-        ...getExistingCompanionFileEntries(collection.name, [originalEntry]).map(({ id }) => id),
-      ]),
+      excludeIds,
       targets,
       /**
-       * Get the values identifying the renamed entry that change in the given locale.
+       * Get the values that change in the given locale.
        * @param {InternalLocaleCode} locale Locale of the entries holding the field.
        * @returns {Map<any, any>} Map of old value to new value.
        */
-      getLocaleValues: (locale) =>
-        getReplacementMap({
-          fieldConfig,
-          collectionName: collection.name,
-          fileName: collectionFile?.name,
-          originalEntry,
-          renamedEntry,
-          locale,
-        }),
+      getLocaleValues: (locale) => getReplacements(fieldConfig, locale),
       /**
        * Get the function that replaces the outdated references in an entry’s content.
        * @returns {CascadeContentUpdater<Map<any, any>>} Content updater.
@@ -185,8 +198,73 @@ export const collectRenameTargets = ({
     });
   });
 
-  return [...targets.values()];
+  if (componentFields.length) {
+    const updateReferences = createComponentReferenceUpdater({
+      target,
+      collection,
+      getChange: createChangeLookup((fieldConfig, locale) =>
+        [...getReplacements(fieldConfig, locale)].map(([oldValue, newValue]) => [
+          oldValue,
+          { newValue },
+        ]),
+      ),
+    });
+
+    componentFields.forEach((fields) => {
+      const [{ sourceCollection, sourceCollectionFile }] = fields;
+
+      collectCascadeTargets({
+        relation: /** @type {any} */ (fields[0]),
+        excludeIds,
+        targets,
+        /**
+         * The values depend on the Relation field of each component, which is only known once the
+         * body has been read.
+         * @returns {{ size: number }} Anything with a size, so every entry is looked into.
+         */
+        getLocaleValues: () => ({ size: 1 }),
+        /**
+         * Get the function that updates the references in an entry’s body.
+         * @param {Entry} sourceEntry Entry holding the field.
+         * @returns {CascadeContentUpdater<{ size: number }>} Content updater.
+         */
+        getContentUpdater:
+          (sourceEntry) =>
+          ({ locale, content }) => {
+            const entry = targets.get(sourceEntry.id)?.entry ?? sourceEntry;
+            const result = updateReferences({ entry, fields, locale, content });
+
+            if (result.failures.length) {
+              failures.set(sourceEntry.id, {
+                entry: sourceEntry,
+                collection: sourceCollection,
+                collectionFile: sourceCollectionFile,
+              });
+            }
+
+            return result.content;
+          },
+      });
+    });
+  }
+
+  return { targets: [...targets.values()], failures: [...failures.values()] };
 };
+
+/**
+ * Find the entries referencing an entry whose slug has been edited, which have to be rewritten so
+ * their references keep pointing at it. See {@link buildCascadeChanges}.
+ * @param {object} args Arguments.
+ * @param {InternalCollection} args.collection Collection of the renamed entry.
+ * @param {InternalCollectionFile} [args.collectionFile] Collection file of the renamed entry.
+ * @param {Entry} [args.originalEntry] Renamed entry as it was before the save. `undefined` for a
+ * new entry, which nothing can reference yet.
+ * @param {Entry} args.savingEntry Renamed entry being saved.
+ * @param {boolean} [args.components] Whether to update the references made by editor components.
+ * `false` reproduces the files earlier versions of the CMS wrote.
+ * @returns {CascadeTarget[]} Referencing entries, with their references updated.
+ */
+export const collectRenameTargets = (args) => planCascadeRename(args).targets;
 
 /**
  * Build the file changes that keep Relation field references pointing at an entry whose slug has
@@ -212,7 +290,8 @@ export const collectRenameTargets = ({
  * @param {IndexedDB} [args.cacheDB] Pre-opened file-cache database to reuse.
  * @returns {Promise<{ changes: FileChange[], savingEntries: Entry[] }>} Collected changes and the
  * entries to be saved.
- * @throws {Error} When a referencing entry is read-only, with a message naming the entries.
+ * @throws {Error} When a referencing entry is read-only, or holds a reference made by an editor
+ * component that can’t be updated safely, with a message naming the entries.
  */
 export const buildCascadeChanges = async ({
   collection,
@@ -224,9 +303,15 @@ export const buildCascadeChanges = async ({
 }) => {
   /** @type {{ changes: FileChange[], savingEntries: Entry[] }} */
   const noChanges = { changes: [], savingEntries: [] };
-  const targets = collectRenameTargets({ collection, collectionFile, originalEntry, savingEntry });
 
-  if (!targets.length) {
+  const { targets, failures } = planCascadeRename({
+    collection,
+    collectionFile,
+    originalEntry,
+    savingEntry,
+  });
+
+  if (!targets.length && !failures.length) {
     return noChanges;
   }
 
@@ -238,12 +323,27 @@ export const buildCascadeChanges = async ({
       isEntryReadonly(target.entry),
   );
 
-  if (readonlyTargets.length) {
-    const entries = readonlyTargets
+  /**
+   * Throw an error naming the given entries.
+   * @param {string} key Message key.
+   * @param {CascadeTarget[]} items Entries.
+   * @returns {never} Never returns.
+   * @throws {Error} Always.
+   */
+  const refuse = (key, items) => {
+    const entries = items
       .map((target) => getReadonlyEntryLabel(target.entry, target.collection))
       .join(', ');
 
-    throw new Error(_('cannot_rename_referenced_entry', { values: { entries } }));
+    throw new Error(_(key, { values: { entries } }));
+  };
+
+  if (readonlyTargets.length) {
+    refuse('cannot_rename_referenced_entry', readonlyTargets);
+  }
+
+  if (failures.length) {
+    refuse('cannot_rename_component_referenced_entry', failures);
   }
 
   return buildTargetChanges({

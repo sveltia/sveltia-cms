@@ -23,6 +23,7 @@ import { isArrayFileCollection } from '$lib/services/contents/collection/predica
 import { getFieldComments, getSingleFileComments } from '$lib/services/contents/draft/save/content';
 import { getPreviousSha, resolveCacheDB } from '$lib/services/contents/draft/save/file-changes';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
+import { losesValues } from '$lib/services/contents/fields/rich-text/instances/lost-values';
 import { resolveFileConfig } from '$lib/services/contents/file/config';
 import { FRONTMATTER_FORMATS, TOML_FORMATS } from '$lib/services/contents/file/constants';
 import { getSavedFileConfig } from '$lib/services/contents/file/detected-formats';
@@ -31,7 +32,6 @@ import { parseEntryFile } from '$lib/services/contents/file/parse';
 import { fileStates } from '$lib/services/contents/file/state';
 import { usesSingleFileStructure } from '$lib/services/contents/i18n/config';
 import { isSameText, readFileText } from '$lib/services/contents/resave';
-import { losesValues } from '$lib/services/contents/resave/lost-keys';
 import {
   ENTRY_TEMPLATES_DIR,
   entryTemplateFiles,

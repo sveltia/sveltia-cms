@@ -41,11 +41,13 @@
  * TagComponentOptions,
  * ListFieldWithSubFields,
  * LocaleCode,
+ * MarkdownField,
  * MediaField,
  * ObjectFieldWithSubFields,
  * RasterImageFormat,
  * RawEntryContent,
  * RelationField,
+ * RichTextField,
  * S3MediaLibrary,
  * SelectField,
  * SelectFieldValue,
@@ -3264,6 +3266,29 @@
  */
 
 /**
+ * Collected RichText or Markdown field during config parsing. It will be processed later to find
+ * the references made by the editor components in its values.
+ * @typedef {object} CollectedRichTextField
+ * @property {MarkdownField | RichTextField} fieldConfig Field config.
+ * @property {ConfigParserContext} context Field parser context.
+ */
+
+/**
+ * A RichText or Markdown field of a collection whose editor components can reference a given
+ * collection, resolved down to everything needed to locate its values within the entries.
+ * @typedef {object} ResolvedRichTextField
+ * @property {MarkdownField | RichTextField} fieldConfig Field config.
+ * @property {InternalCollection} sourceCollection Collection holding the field.
+ * @property {InternalCollectionFile} [sourceCollectionFile] Collection file holding the field, for
+ * file/singleton collections.
+ * @property {boolean} isIndexFile Whether the field is of the collection’s special index file.
+ * @property {FieldKeyPath} keyPath Key path of the field within an entry’s flattened content. May
+ * contain `*` wildcards when the field is nested in a list.
+ * @property {RegExp} [valuePattern] Pattern matching the concrete key paths a wildcard `keyPath`
+ * expands to. `undefined` when the key path has no wildcard.
+ */
+
+/**
  * A Relation field that points at a given collection, resolved down to everything needed to locate
  * its stored values within the entries holding the field.
  * @typedef {object} ResolvedRelationField
@@ -3348,6 +3373,7 @@
  * @property {Set<string>} warnings Collected warning messages.
  * @property {Set<CollectedMediaField>} mediaFields Collected media fields.
  * @property {Set<CollectedRelationField>} relationFields Collected relation fields.
+ * @property {Set<CollectedRichTextField>} richTextFields Collected RichText and Markdown fields.
  * @property {Set<string>} formatLocales Locale codes DateTime fields write their values in with the
  * `localize_format` option, whose Day.js locales are loaded before the content is.
  */

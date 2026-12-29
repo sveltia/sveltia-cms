@@ -208,4 +208,12 @@ export const parseRichTextFieldConfig = (args) => {
   checkSingleLineOptions(args);
   checkImageFields(args);
   checkToolbarMenus(args);
+
+  const { config, context, collectors } = args;
+
+  // Its editor components can have Relation fields, whose references are looked up later
+  collectors.richTextFields.add({
+    fieldConfig: /** @type {MarkdownField | RichTextField} */ (config),
+    context,
+  });
 };

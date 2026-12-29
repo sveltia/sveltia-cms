@@ -1283,6 +1283,10 @@ readonly_reference: このエントリーは読み取り専用のため、参照
 # {$entries} is a comma-separated list of entries, each shown as “Collection › Entry”
 cannot_rename_referenced_entry: '以下の読み取り専用エントリーが現在の名前で参照しているため、このエントリーの名前を変更できません: {$entries}'
 # {$entries} is a comma-separated list of entries, each shown as “Collection › Entry”
+cannot_rename_component_referenced_entry: '次のエントリー内のこのエントリーへの参照を自動的に更新できないため、名前を変更できません: {$entries}。先にこれらの参照を削除または変更してください。'
+# Shown in the deletion dialog for a reference made by an editor component in an entry’s body
+cannot_update_component_reference: このコンポーネント内の参照は自動的に削除できません。
+# {$entries} is a comma-separated list of entries, each shown as “Collection › Entry”
 cannot_move_referenced_asset: '以下の読み取り専用エントリーで使用されているため、このアセットを移動または名前変更できません: {$entries}'
 
 # Navigation: back links and list labels

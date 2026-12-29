@@ -359,10 +359,38 @@ describe('workflow/publish', () => {
       vi.mocked(planCascadeDelete).mockReturnValueOnce(
         /** @type {any} */ ({ targets: [{ entry: other }], blockers: [] }),
       );
+      workflowService.fetchMergeState.mockResolvedValueOnce({
+        headSHA: 'abc',
+        onConfiguredBranches: true,
+        files: /** @type {any} */ ([{ path: 'other.md', status: 'modified' }]),
+        complete: true,
+      });
 
       await publishWorkflowEntry(entry);
 
       expect(allEntries.current[0].commitDate?.getTime()).toBeGreaterThan(commitDate.getTime());
+    });
+
+    test('leaves an entry the pull request hasn’t changed as it is after a removal', async () => {
+      const entry = createEntry('cms/posts/hello', 'pending_deletion');
+
+      const other = /** @type {any} */ ({
+        id: 'other',
+        locales: { _default: { path: 'other.md', content: { body: '::author[hello]' } } },
+      });
+
+      const rewritten = { locales: { _default: { path: 'other.md', content: { body: '' } } } };
+
+      upsertUnpublishedEntry(entry);
+      allEntries.current = [other];
+      // The reference made by an editor component isn’t updated by an earlier version of the CMS
+      vi.mocked(planCascadeDelete).mockReturnValueOnce(
+        /** @type {any} */ ({ targets: [{ entry: { ...other, ...rewritten } }], blockers: [] }),
+      );
+
+      await publishWorkflowEntry(entry);
+
+      expect(allEntries.current).toEqual([other]);
     });
 
     test('takes the assets a removing pull request deleted off the asset list', async () => {

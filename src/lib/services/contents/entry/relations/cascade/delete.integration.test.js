@@ -92,7 +92,7 @@ vi.mock('@sveltia/i18n', async () =>
 
 vi.mock('$lib/services/config', () => ({
   cmsConfig: { current: {} },
-  collectors: { relationFields: new Set() },
+  collectors: { relationFields: new Set(), richTextFields: new Set() },
 }));
 
 vi.mock('$lib/services/contents/collection', async (importOriginal) => ({

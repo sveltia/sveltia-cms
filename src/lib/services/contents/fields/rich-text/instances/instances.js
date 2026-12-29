@@ -13,7 +13,10 @@ import {
 } from '$lib/services/contents/fields/rich-text/components/matches';
 import { selectOutermostMatches } from '$lib/services/contents/fields/rich-text/components/overlaps';
 import { getPropsFromMatch } from '$lib/services/contents/fields/rich-text/components/props';
-import { findTextSegments, isAnchoredPattern } from '$lib/services/contents/resave/segments';
+import {
+  findTextSegments,
+  isAnchoredPattern,
+} from '$lib/services/contents/fields/rich-text/instances/segments';
 
 /**
  * @import { TextEditorSyntax } from '@sveltia/ui';
@@ -45,6 +48,8 @@ const TABLE_DELIMITER_ROW_REGEX = /^(?=.*\|)[ \t>|:-]*-[ \t|:-]*$/;
  * @property {string} trailing Newlines at the end of the match, which are kept.
  * @property {boolean} [isProtected] Whether the instance can’t be changed because of where it is,
  * like in a style sheet or an indented code block.
+ * @property {boolean} [isUnreadable] Whether the value has syntax that can’t be read, in which case
+ * every instance is protected.
  */
 
 /**
@@ -154,6 +159,19 @@ export const findBlockInstances = (value, defs, { isLiteral, onSkip }) => {
 };
 
 /**
+ * Get the ranges of the lines of a value, without the markers of the block each line is in, which
+ * the editor doesn’t pass on to the components.
+ * @param {string} value Value.
+ * @returns {TextRange[]} Ranges.
+ */
+export const getLineContentRanges = (value) =>
+  getLines(value).map(({ text, start, end }) => {
+    const [prefix = ''] = text.match(LINE_PREFIX_REGEX) ?? [];
+
+    return /** @type {TextRange} */ ([start + prefix.length, end]);
+  });
+
+/**
  * Find the instances of the inline components, which are matched in the content of each line.
  * @param {string} value Value.
  * @param {ResolvedEditorComponentDefinition[]} defs Definitions of the inline components.
@@ -189,12 +207,7 @@ export const findInlineInstances = (value, defs, { isLiteral, blocks, rawLineRan
     });
   };
 
-  // Without the markers of the block each line is in
-  const lines = getLines(value).map(({ text, start, end }) => {
-    const [prefix = ''] = text.match(LINE_PREFIX_REGEX) ?? [];
-
-    return /** @type {TextRange} */ ([start + prefix.length, end]);
-  });
+  const lines = getLineContentRanges(value);
 
   defs.forEach((def, order) => {
     // A tag is read with the syntax, which takes the context of the whole value

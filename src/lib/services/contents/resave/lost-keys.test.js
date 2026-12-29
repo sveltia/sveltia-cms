@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { listLostKeys, losesValues } from './lost-keys';
+import { listLostKeys } from './lost-keys';
 
 describe('listLostKeys()', () => {
   test('finds nothing when only the order or the empty values differ', () => {
@@ -63,17 +63,5 @@ describe('listLostKeys()', () => {
   test('ignores a file that isn’t made of properties', () => {
     expect(listLostKeys('text', 'other')).toEqual([]);
     expect(listLostKeys(['a'], ['b'])).toEqual([]);
-  });
-});
-
-describe('losesValues()', () => {
-  test('finds nothing when values are only added, changed or blank', () => {
-    expect(losesValues({ a: 'x', b: { c: '' }, d: [1] }, { a: 'y', d: [2, 3], e: 1 })).toBe(false);
-  });
-
-  test('finds a nested property or list item that’s gone', () => {
-    expect(losesValues({ a: { b: 'x', c: 'y' } }, { a: { b: 'x' } })).toBe(true);
-    expect(losesValues({ a: ['x', 'y'] }, { a: ['x'] })).toBe(true);
-    expect(losesValues({ a: false }, {})).toBe(true);
   });
 });

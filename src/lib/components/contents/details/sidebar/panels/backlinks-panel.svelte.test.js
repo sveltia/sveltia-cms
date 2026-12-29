@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, test } from 'vitest';
 import { page } from 'vitest/browser';
 
+import { customComponentRegistry } from '$lib/services/api/registries';
 import { createMockEntry, initTestConfig, setEntries } from '$lib/test/config';
 import { createMockDraft, renderWithDraft } from '$lib/test/draft';
 
@@ -14,6 +15,14 @@ const tagEntry = createMockEntry({
 
 describe('BacklinksPanel', () => {
   beforeAll(async () => {
+    customComponentRegistry.set('tag-chip', {
+      id: 'tag-chip',
+      label: 'Tag Chip',
+      fields: [{ name: 'tag', widget: 'relation', collection: 'tags' }],
+      pattern: /^::tag\[(?<tag>[\w-]*)\]$/m,
+      // eslint-disable-next-line jsdoc/require-jsdoc
+      toBlock: ({ tag }) => `::tag[${tag}]`,
+    });
     await initTestConfig({
       collections: [
         {
@@ -57,6 +66,15 @@ describe('BacklinksPanel', () => {
             },
           ],
         },
+        {
+          name: 'notes',
+          label: 'Notes',
+          folder: 'content/notes',
+          fields: [
+            { name: 'title', widget: 'string' },
+            { name: 'body', widget: 'markdown' },
+          ],
+        },
         // Shares its label with the singletons
         {
           name: 'downloads',
@@ -95,6 +113,11 @@ describe('BacklinksPanel', () => {
       tagEntry,
       createMockEntry({ slug: 'hello', content: { _default: { title: 'Hello', tag: 'svelte' } } }),
       createMockEntry({ slug: 'again', content: { _default: { title: 'Again', tag: 'svelte' } } }),
+      createMockEntry({
+        slug: 'chips',
+        folder: 'content/notes',
+        content: { _default: { title: 'Chips', body: 'Text\n\n::tag[svelte]' } },
+      }),
       createMockEntry({ slug: 'world', content: { _default: { title: 'World', tag: 'react' } } }),
       createMockEntry({
         slug: 'general',
@@ -177,6 +200,20 @@ describe('BacklinksPanel', () => {
     await expect.element(groups.first().getByRole('button')).toHaveTextContent('Manual');
     await groups.last().getByRole('button', { name: 'Home Page' }).click();
     await expect.poll(() => window.location.hash).toBe('#/collections/_singletons/entries/home');
+  });
+
+  test('lists an entry referencing the entry only from an editor component', async () => {
+    window.location.hash = '#/collections/tags/entries/svelte';
+
+    await renderWithDraft(BacklinksPanel, {
+      draft: createMockDraft({
+        collectionName: 'tags',
+        draft: { isNew: false, originalEntry: tagEntry },
+      }),
+    });
+
+    await page.getByRole('group', { name: 'Notes' }).getByRole('button', { name: 'Chips' }).click();
+    await expect.poll(() => window.location.hash).toBe('#/collections/notes/entries/chips');
   });
 
   test('reports an entry without backlinks', async () => {

@@ -34,6 +34,9 @@ vi.mock('$lib/services/contents/editor/slug', () => ({ hasEntrySlug: vi.fn(() =>
 vi.mock('$lib/services/contents/entry/relations', () => ({
   getReferencingRelationFields: vi.fn(() => []),
 }));
+vi.mock('$lib/services/contents/entry/relations/components', () => ({
+  getReferencingRichTextFields: vi.fn(() => []),
+}));
 vi.mock('$lib/services/user/env.svelte', () => ({ env: { isSmallScreen: false } }));
 vi.mock('$lib/services/workflow', () => ({
   getUnpublishedEntryByDraft: vi.fn(),

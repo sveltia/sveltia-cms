@@ -113,19 +113,21 @@ const getUpdatedEntry = (entry) => {
  * @param {InternalCollection} args.collection Collection the entry belongs to.
  * @param {Entry | undefined} args.updatedEntry Published version of the entry.
  * @param {boolean} args.deletion Whether the entry is being deleted.
+ * @param {boolean} [args.components] Whether to update the references made by editor components.
  * @returns {CascadeTarget[]} Referencing entries, with their references rewritten.
  */
-const getReferencingTargets = ({ entry, collection, updatedEntry, deletion }) => {
+const getReferencingTargets = ({ entry, collection, updatedEntry, deletion, components }) => {
   const { fileName } = entry.workflow;
   const collectionFile = getCollectionFile(collection, fileName);
 
   return deletion
-    ? getDeletionTargets(entry, { collection, collectionFile })
+    ? getDeletionTargets(entry, { collection, collectionFile, components })
     : collectRenameTargets({
         collection,
         collectionFile,
         originalEntry: updatedEntry,
         savingEntry: entry,
+        components,
       });
 };
 
@@ -138,8 +140,9 @@ const getReferencingTargets = ({ entry, collection, updatedEntry, deletion }) =>
  * checking their paths alone would let any change to such an entry through.
  *
  * A pull request saved by an earlier version of the CMS holds these files without the previous path
- * of each entry added to its `aliases`, so that form is accepted as well. It’s only worked out when
- * a file on the branch differs from the current form.
+ * of each entry added to its `aliases`, or without the references made by editor components
+ * updated, or both, so those forms are accepted as well. They’re only worked out when a file on the
+ * branch differs from the current form.
  * @param {object} args Arguments.
  * @param {UnpublishedEntry} args.entry Unpublished entry being published.
  * @param {InternalCollection | undefined} args.collection Collection the entry belongs to.
@@ -162,19 +165,21 @@ const getExpectedRewrites = async ({
     return new Map();
   }
 
-  const targets = getReferencingTargets({ entry, collection, updatedEntry, deletion });
+  const targetArgs = { entry, collection, updatedEntry, deletion };
+  const targets = getReferencingTargets(targetArgs);
 
   /**
    * Build the files written along with the entry.
    * @param {{ recordRedirects?: boolean }} options Options.
+   * @param {CascadeTarget[]} [referencingTargets] Referencing entries.
    * @returns {Promise<Map<string, string | null>>} Text of each file, keyed by path.
    */
-  const build = async (options) => {
+  const build = async (options, referencingTargets = targets) => {
     /** @type {Map<string, string | null>} */
     const files = new Map();
 
     const [{ changes: cascadeChanges }, { changes: moveChanges }] = await Promise.all([
-      buildTargetChanges({ targets, ...options }),
+      buildTargetChanges({ targets: referencingTargets, ...options }),
       moved
         ? buildNestedMoveChanges({
             collection,
@@ -204,13 +209,29 @@ const getExpectedRewrites = async ({
     ([path, text]) => branchFiles.has(path) && branchFiles.get(path)?.text !== text,
   );
 
-  const earlier = differs ? await build({ recordRedirects: false }) : undefined;
+  /** @type {Map<string, string | null>[]} */
+  const earlierForms = [];
+
+  if (differs) {
+    const plainTargets = getReferencingTargets({ ...targetArgs, components: false });
+
+    earlierForms.push(
+      ...(await Promise.all([
+        build({ recordRedirects: false }),
+        build({}, plainTargets),
+        build({ recordRedirects: false }, plainTargets),
+      ])),
+    );
+  }
 
   return new Map(
     [...current].map(([path, text]) => [
       path,
-      // The redirects only change the text of a file, never which files are written
-      earlier ? [text, /** @type {string | null} */ (earlier.get(path))] : [text],
+      // The earlier forms only change the text of a file, or leave it out
+      [
+        text,
+        ...earlierForms.filter((form) => form.has(path)).map((form) => form.get(path) ?? null),
+      ],
     ]),
   );
 };

@@ -3,6 +3,7 @@ import { getAdditions } from '$lib/services/app/additions';
 import { applyMergedAssetMetadata } from '$lib/services/assets/metadata-changes';
 import { getCollection } from '$lib/services/contents/collection';
 import { getCollectionFile } from '$lib/services/contents/collection/files';
+import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { productionSHA } from '$lib/services/deployments';
 import { followMergedCommit } from '$lib/services/deployments/resolve';
 import { shareInFlight } from '$lib/services/utils/cache';
@@ -216,21 +217,23 @@ const mergePullRequest = async (workflow, entry, pullRequest) => {
  * selection it was deleted with. This has to be called while the deleted entry is still in the
  * store, as it’s what the references are matched against. The merge commit is what
  * changed them, so they’re dated now, which also tells that a copy of their files cached earlier
- * is outdated.
+ * is outdated. An entry whose files the pull request hasn’t changed is left out: one opened by an
+ * earlier version of the CMS doesn’t update the references made by editor components.
  * @param {UnpublishedEntry} entry Unpublished entry being removed.
  * @param {ReturnType<typeof getEventHookArgs>} hookArgs Collection of the entry, if it’s still
  * configured.
+ * @param {WorkflowMergeState['files']} files Files of the pull request.
  * @returns {Map<string, Entry>} Entries keyed by ID.
  */
-const getCascadedEntries = (entry, hookArgs) => {
+const getCascadedEntries = (entry, hookArgs, files) => {
   const commitDate = new Date();
+  const changedPaths = new Set(files.map(({ path }) => path));
 
   return new Map(
     hookArgs
-      ? getDeletionTargets(entry, hookArgs).map(({ entry: target }) => [
-          target.id,
-          { ...target, commitDate },
-        ])
+      ? getDeletionTargets(entry, hookArgs)
+          .filter(({ entry: target }) => getEntryPaths(target).some((p) => changedPaths.has(p)))
+          .map(({ entry: target }) => [target.id, { ...target, commitDate }])
       : [],
   );
 };
@@ -281,7 +284,12 @@ const completeMerge = async ({ entry, mergeState, hookArgs, companionHookArgs })
   // they would show the stale references until the next reload. The references are worked out again
   // rather than remembered from when the pull request was opened, because the entries may have been
   // reloaded since; this has to happen before the entry is settled, while it’s still in the store
-  const cascadedEntries = getCascadedEntries(entry, deletion ? hookArgs : undefined);
+  const cascadedEntries = getCascadedEntries(
+    entry,
+    deletion ? hookArgs : undefined,
+    mergeState.files,
+  );
+
   // The files the pull request removes or moves elsewhere are gone from the configured branch now,
   // which includes the assets stored with an entry that has been deleted or renamed. They’re still
   // on the asset list, as the pull request only added its own files there

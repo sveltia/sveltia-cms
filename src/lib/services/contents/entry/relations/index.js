@@ -7,12 +7,11 @@ import { findRelationTargets } from '$lib/services/contents/fields/relation/help
 
 /**
  * @import {
- * CollectedRelationField,
  * ConfigParserContext,
  * FlattenedEntryContent,
  * ResolvedRelationField,
  * } from '$lib/types/private';
- * @import { FieldKeyPath, ListFieldWithSubField } from '$lib/types/public';
+ * @import { Field, FieldKeyPath, ListFieldWithSubField } from '$lib/types/public';
  */
 
 /**
@@ -77,7 +76,10 @@ const getContentTypedKeyPath = ({
 /**
  * Resolve the key path of a Relation field within an entry’s flattened content, from the parser
  * context recorded while the config was parsed.
- * @param {CollectedRelationField} collected Collected Relation field.
+ * @param {object} collected Collected field, a Relation field or another one, e.g. a RichText
+ * field.
+ * @param {Field & { multiple?: boolean }} collected.fieldConfig Field configuration.
+ * @param {ConfigParserContext} collected.context Field parser context.
  * @returns {{ keyPath: FieldKeyPath, valuePattern: RegExp | undefined }} Key path and, when it
  * contains a `*` wildcard, a pattern matching the concrete key paths holding the field’s values.
  */

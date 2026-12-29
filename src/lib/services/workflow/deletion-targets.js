@@ -21,7 +21,14 @@ import { getDeletionSelection } from '$lib/services/workflow';
  * @param {InternalCollection} context.collection Collection the entry belongs to.
  * @param {InternalCollectionFile | undefined} context.collectionFile Collection file, if the entry
  * belongs to a file or singleton collection.
+ * @param {boolean} [context.components] Whether to remove the references made by editor components.
+ * `false` reproduces the files earlier versions of the CMS wrote.
  * @returns {CascadeTarget[]} Referencing entries, with their references rewritten.
  */
-export const getDeletionTargets = (entry, { collection, collectionFile }) =>
-  planCascadeDelete({ collection, collectionFile, entries: getDeletionSelection(entry) }).targets;
+export const getDeletionTargets = (entry, { collection, collectionFile, components }) =>
+  planCascadeDelete({
+    collection,
+    collectionFile,
+    entries: getDeletionSelection(entry),
+    components,
+  }).targets;

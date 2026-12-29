@@ -5,19 +5,7 @@
 
 import { isObject } from '@sveltia/utils/object';
 
-import { flattenKeys } from '$lib/services/utils/object';
-
-/**
- * Check whether a value holds nothing, so leaving it out of a file loses nothing.
- * @param {any} value Value.
- * @returns {boolean} Result.
- */
-const isBlank = (value) =>
-  value === undefined ||
-  value === null ||
-  value === '' ||
-  // A TOML date is an object without properties
-  (typeof value === 'object' && !(value instanceof Date) && Object.values(value).every(isBlank));
+import { isBlank } from '$lib/services/contents/fields/rich-text/instances/lost-values';
 
 /**
  * Get the items of a list as saved in the new file, which can be a map of the items by one of their
@@ -95,20 +83,4 @@ export const listLostKeys = (original, updated) => {
         !isBlank(value) && (isBlank(updated?.[key]) || losesItems(value, updated[key])),
     )
     .map(([key]) => key);
-};
-
-/**
- * Check whether anything an object holds, at any depth, is gone from the new one, like a property
- * of a nested object or an item of a list. Values that have only changed aren’t reported. Unlike
- * {@link listLostKeys}, a nested property that’s gone counts as well.
- * @param {Record<string, any>} original Old object.
- * @param {Record<string, any>} updated New object.
- * @returns {boolean} Result.
- */
-export const losesValues = (original, updated) => {
-  const updatedMap = flattenKeys(updated);
-
-  return Object.entries(flattenKeys(original)).some(
-    ([keyPath, value]) => !isBlank(value) && isBlank(updatedMap[keyPath]),
-  );
 };

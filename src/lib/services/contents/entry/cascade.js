@@ -81,6 +81,11 @@ export const compactList = ({ content, listKeyPath, isStale }) => {
  * @param {FlattenedEntryContent} args.content Updated content.
  * @param {Map<FieldKeyPath, Field>} args.fields Fields to check, keyed by key path — the field
  * itself rather than an item within it, which is what the validator looks at.
+ * @param {string} [args.componentName] ID of the editor component the fields belong to, whose own
+ * values `content` then holds, as `draft.fields` holds its fields.
+ * @param {(fieldConfig: any, keyPath: FieldKeyPath) => { fieldLabel: string, keyPath: string }}
+ * [args.describe] Function naming a field of an editor component in a blocker.
+ * @param {string} [args.message] Message to report each field with instead of validating it.
  * @returns {CascadeDeleteBlocker[]} Blockers, one per invalid or read-only field.
  */
 export const getFieldBlockers = ({
@@ -91,13 +96,19 @@ export const getFieldBlockers = ({
   locale,
   content,
   fields,
+  componentName,
+  describe,
+  message,
 }) => {
   // Only the `readonly` option counts, as explained in `isEntryReadonly()`
   const readonly = isConfigReadonly({ collection, collectionFile }) || isEntryReadonly(entry);
 
   // The `condition` option of a field can refer to one that is only stored in the default locale
   const currentValues = Object.fromEntries(
-    Object.entries(entry.locales).map(([code, localizedEntry]) => [code, localizedEntry.content]),
+    Object.entries(entry.locales).map(([code, localizedEntry]) => [
+      code,
+      componentName ? content : localizedEntry.content,
+    ]),
   );
 
   return [...fields].flatMap(([keyPath, fieldConfig]) => {
@@ -106,6 +117,8 @@ export const getFieldBlockers = ({
 
     if (readonly) {
       messages = [_('readonly_reference')];
+    } else if (message) {
+      messages = [message];
     } else {
       const validity = validateAnyField({
         draft: { ...draft, currentValues },
@@ -113,6 +126,7 @@ export const getFieldBlockers = ({
         keyPath,
         value: content[keyPath],
         valueMap: content,
+        componentName,
         // A fresh map, so the field is validated rather than skipped as already validated
         validities: { [locale]: {} },
       });
@@ -129,7 +143,12 @@ export const getFieldBlockers = ({
     const collectionName = collection.name;
     // A companion file’s own label tells which file of the entry holds the field
     const companionLabel = /** @type {InternalEntryCollection} */ (collection)._companion?.label;
-    const fieldLabel = getFieldLabel({ config: fieldConfig });
+
+    // A field of an editor component is named along with the component holding it
+    const { fieldLabel, keyPath: blockerKeyPath } = describe?.(fieldConfig, keyPath) ?? {
+      fieldLabel: getFieldLabel({ config: fieldConfig }),
+      keyPath,
+    };
 
     return [
       /** @type {CascadeDeleteBlocker} */ ({
@@ -139,7 +158,7 @@ export const getFieldBlockers = ({
         entry,
         summary: getEntrySummary(collection, entry),
         locale,
-        keyPath,
+        keyPath: blockerKeyPath,
         messages,
       }),
     ];

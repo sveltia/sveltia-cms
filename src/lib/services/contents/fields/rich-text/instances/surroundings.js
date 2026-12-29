@@ -13,14 +13,14 @@ import {
   HEADING_UNDERLINE_REGEX,
   SINGLE_LINE_BLOCK_REGEX,
 } from '$lib/services/contents/fields/rich-text/components/lines';
+import { findRawLineRanges } from '$lib/services/contents/fields/rich-text/instances/raw-lines';
 import {
   matchFenceOpen,
   startsHTMLBlock,
 } from '$lib/services/contents/fields/rich-text/previews/syntax';
-import { findRawLineRanges } from '$lib/services/contents/resave/raw-lines';
 
 /**
- * @import { Instance } from '$lib/services/contents/resave/instances';
+ * @import { Instance } from '$lib/services/contents/fields/rich-text/instances/instances';
  */
 
 /**
@@ -68,7 +68,7 @@ const TABLE_REGEX = /^(?=.*\|)[ \t|:]*-[ \t|:-]*$(?:\n[^|\n]*\|.*)*$(?![^])/m;
  * @param {Pick<Instance, 'index' | 'end'>} instance Instance.
  * @returns {{ before: string, after: string }} Text.
  */
-const getParagraph = (value, { index, end }) => ({
+export const getParagraph = (value, { index, end }) => ({
   before: value.slice(value.lastIndexOf('\n\n', index) + 1, index),
   after: value.slice(end).split('\n\n', 1)[0],
 });
@@ -198,6 +198,28 @@ const findNextText = (text, instances, instanceIndex) => {
 };
 
 /**
+ * Find the start of the line an instance is on if there are only characters used in the markers of
+ * quotes and lists before it. The rest of the line isn’t read, as a long one can have thousands of
+ * instances.
+ * @param {string} text Text.
+ * @param {number} index Index of the instance.
+ * @returns {number | undefined} Index of the line, or `undefined` if there is any other text.
+ */
+const findPrefixStart = (text, index) => {
+  let start = index;
+
+  while (start && /[\s\d>*+.)-]/.test(text[start - 1])) {
+    start -= 1;
+
+    if (text[start] === '\n') {
+      return start + 1;
+    }
+  }
+
+  return start ? undefined : 0;
+};
+
+/**
  * Check if the text following an instance is in an HTML block the instance starts, where Markdown
  * is literal text.
  * @param {string} text Text.
@@ -208,7 +230,11 @@ const findNextText = (text, instances, instanceIndex) => {
 const isFollowedByRawText = (text, instances, instanceIndex) => {
   const { index, end } = instances[instanceIndex];
   const nextIndex = findNextText(text, instances, instanceIndex);
-  const lineStart = getLineStart(text, index);
+  const lineStart = findPrefixStart(text, index);
+
+  if (lineStart === undefined) {
+    return false;
+  }
 
   const [prefix] = /** @type {RegExpMatchArray} */ (
     text.slice(lineStart, index).match(CONTAINER_PREFIX_REGEX)
@@ -252,9 +278,8 @@ const isFollowedByRawText = (text, instances, instanceIndex) => {
  * @returns {boolean} Result.
  */
 const joinsAdjacentLine = (text, { index, end }) => {
-  const lineStart = getLineStart(text, index);
-
-  if (lineStart !== index) {
+  // Only the character before is looked at, as a long line can have thousands of instances
+  if (index && text[index - 1] !== '\n') {
     return false;
   }
 

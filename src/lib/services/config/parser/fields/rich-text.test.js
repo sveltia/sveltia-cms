@@ -9,7 +9,7 @@ vi.mock('$lib/services/config/parser/utils/validator');
 /** @type {any} */
 const context = { collection: { name: 'posts' }, typedKeyPath: 'body' };
 /** @type {any} */
-const collectors = { errors: new Set(), warnings: new Set() };
+const collectors = { errors: new Set(), warnings: new Set(), richTextFields: new Set() };
 
 describe('parseRichTextFieldConfig', () => {
   test('checks for the deprecated camelCase `editorComponents` option', () => {
@@ -24,6 +24,16 @@ describe('parseRichTextFieldConfig', () => {
       collectors,
       UNSUPPORTED_OPTIONS: [{ prop: 'editorComponents', newProp: 'editor_components' }],
     });
+  });
+
+  test('collects the field, to look up the references its editor components make', () => {
+    /** @type {any} */
+    const config = { name: 'body', widget: 'richtext' };
+
+    collectors.richTextFields.clear();
+    parseRichTextFieldConfig({ config, context, collectors });
+
+    expect([...collectors.richTextFields]).toEqual([{ fieldConfig: config, context }]);
   });
 });
 

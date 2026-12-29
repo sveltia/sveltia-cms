@@ -1,6 +1,9 @@
 import { describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
+import { customComponentRegistry } from '$lib/services/api/registries';
+import { AUTHOR_CARD, registerComponents } from '$lib/test/component-references';
+import { createMockEntry, initTestConfig, setEntries } from '$lib/test/config';
 import { createMockDraft, renderWithDraft } from '$lib/test/draft';
 
 import DeleteEntryDialog from './delete-entry-dialog.svelte';
@@ -71,5 +74,55 @@ describe('DeleteEntryDialog', () => {
       .toMatchTextContent(
         'This entry hasn’t been published yet, so deleting it will discard it completely.',
       );
+  });
+
+  test('refuses to delete an entry an editor component requires', async () => {
+    registerComponents(AUTHOR_CARD);
+    await initTestConfig({
+      collections: [
+        { name: 'authors', folder: 'content/authors', fields: [{ name: 'title' }] },
+        {
+          name: 'posts',
+          label: 'Posts',
+          folder: 'content/posts',
+          fields: [{ name: 'title' }, { name: 'body', label: 'Body', widget: 'markdown' }],
+        },
+      ],
+    });
+
+    const jane = createMockEntry({
+      slug: 'jane',
+      folder: 'content/authors',
+      content: { _default: { title: 'Jane' } },
+    });
+
+    setEntries([
+      jane,
+      createMockEntry({
+        slug: 'hello',
+        content: { _default: { title: 'Hello', body: '::author[jane]' } },
+      }),
+    ]);
+
+    await renderWithDraft(DeleteEntryDialog, {
+      draft: createMockDraft({
+        collectionName: 'authors',
+        draft: { isNew: false, originalEntry: jane },
+      }),
+      props: {
+        open: true,
+        discardsDraft: false,
+        useWorkflow: false,
+        withAssets: false,
+        onOk: vi.fn(async () => {}),
+        onClose: vi.fn(),
+      },
+    });
+
+    const dialog = page.getByRole('alertdialog');
+
+    await expect.element(dialog).toMatchTextContent('Body › Author Card › Author');
+    await expect.element(dialog.getByRole('button', { name: 'Delete' })).toBeDisabled();
+    customComponentRegistry.clear();
   });
 });

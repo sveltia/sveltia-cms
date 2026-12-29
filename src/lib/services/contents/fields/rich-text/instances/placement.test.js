@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { applyRewrites } from './placement';
 
 /**
- * @import { Instance } from './instances';
+ * @import { Instance } from '$lib/services/contents/fields/rich-text/instances/instances';
  */
 
 /**
