@@ -66,7 +66,7 @@ equation_display: Отображение
 equation_inline: В строке
 equation_block: Отдельным блоком
 # Error message below the TeX input; Don’t localize `$`
-equation_invalid: Это нельзя записать между знаками доллара. Проверьте, нет ли в формуле `$`, его нужно записывать как `\\$`.
+equation_invalid: 'Это нельзя записать между знаками доллара. Проверьте, нет ли в формуле символа `$`: его нужно записывать как `\\$`.'
 
 # ==============================================================================
 # Common UI Elements
@@ -200,8 +200,8 @@ sign_in_error:
   TOKEN_REFRESH_FAILED: Не удалось обновить токен доступа. Попробуйте позже.
   MALFORMED_RESPONSE: Сервер ответил некорректными данными. Попробуйте позже.
   # Errors the Git host reports when it sends the user back from its authorization page. {$reason} is the untranslated reason it gave, e.g. “The requested scope is invalid, unknown, or malformed.” or an error code like invalid_scope
-  AUTH_REQUEST_DENIED: 'Вход был отменён, или Git-хостинг отклонил его: {$reason}'
-  AUTH_REQUEST_FAILED: 'Git-хостинг не смог авторизовать вход: {$reason}'
+  AUTH_REQUEST_DENIED: 'Вход был отменён, или Git-сервис отклонил его: {$reason}'
+  AUTH_REQUEST_FAILED: 'Git-сервис не смог авторизовать вход: {$reason}'
 
 # Backend and repository validation errors
 # Shown when the configured backend or repository is invalid or inaccessible
@@ -262,7 +262,7 @@ sign_in_with_mobile_instruction: Отсканируйте QR-код ниже с 
 # Confirmation dialog shown when the CMS is opened with a sign-in link from the mobile sign-in
 # QR code. {$account} is the account name, {$service} is the Git service name, e.g. GitHub
 sign_in_with_link: Вход по ссылке
-sign_in_with_link_confirmation: По этой ссылке вы войдёте как {$account} в {$service}, а настройки будут скопированы с устройства, на котором она была создана. Ключи API и настройки, сохранённые на этом устройстве, будут заменены настройками из ссылки. Продолжайте, только если вы создали эту ссылку сами.
+sign_in_with_link_confirmation: По этой ссылке вы войдёте как {$account} в {$service}, а настройки будут скопированы с устройства, на котором она была создана. Ключи API и настройки, сохранённые на этом устройстве, будут заменены теми, что содержатся в ссылке. Продолжайте, только если вы создали эту ссылку сами.
 
 # Sign-in with Sveltia CMS Additions, which manages its own user accounts instead of the Git
 # service’s. Don’t localize “Sveltia CMS Additions”
@@ -401,12 +401,12 @@ additions:
     previous_secret: Предыдущий секрет администратора
     unlock: Разблокировать
     rekey: Начать заново
-    rekey_confirmation: Если начать заново, учётные данные приложения GitHub App и другие сохранённые секреты будут удалены, все пользователи выйдут из системы, а их учётные записи на Git-хостинге будут отвязаны. Администратору придётся привязать каждого пользователя заново. Регистрация по правилам регистрации приостанавливается, пока администратор не включит её снова. Пароли сохранятся. Продолжить?
+    rekey_confirmation: Если начать заново, учётные данные приложения GitHub App и другие сохранённые секреты будут удалены, все пользователи выйдут из системы, а их учётные записи в Git-сервисе будут отвязаны. Администратору придётся привязать каждого пользователя заново. Регистрация по правилам регистрации будет приостановлена, пока администратор не включит её снова. Пароли сохранятся. Продолжить?
     data_key_title: Ключ данных
     data_key_description: Ключ данных шифрует секреты, которые хранит сервис. При смене секрета администратора ключ данных не меняется, поэтому, если секрет мог стать известен посторонним, смените его, а затем смените здесь ключ данных.
     rotate_data_key: Сменить ключ данных
     rotate_data_key_confirmation: Все сохранённые секреты будут зашифрованы новым ключом данных, а все пользователи, включая вас, выйдут из системы. Подключения, учётные записи провайдеров и пароли сохранятся. Продолжить?
-    data_key_rotated: Ключ данных сменён, и все пользователи вышли из системы. Всё, что уже могли прочитать, остаётся скомпрометированным, поэтому замените также сохранённые ключи и токены на своём Git-хостинге и в других сервисах.
+    data_key_rotated: Ключ данных сменён, и все пользователи вышли из системы. Всё, что уже могли прочитать, остаётся скомпрометированным, поэтому замените также сохранённые ключи и токены в своём Git-сервисе и в других сервисах.
     try_again: Попробовать ещё раз
     result:
       ok: GitHub подключён. Теперь вы можете войти.
@@ -901,7 +901,7 @@ custom_pages: Страницы
 mobile_promo_title: Sveltia CMS теперь доступна на мобильных устройствах!
 mobile_promo_button: Попробуйте
 
-# New language infobar: encouraging users to switch to a newly available language
+# New language infobar: offering users another UI language, such as their browser’s
 # {$locale} is the localized language name, e.g., “French”
 new_language_available: Sveltia CMS теперь доступна на языке {$locale}!
 change_language: Изменить язык
@@ -1153,16 +1153,18 @@ page_x_of_y: Страница {$page :integer} из {$count :integer}
 all_x_entries_on_page_selected: |
   .input {$count :integer}
   .match $count
-    one  {{ На этой странице выбрана {$count} запись. }}
-    few  {{ На этой странице выбраны {$count} записи. }}
-    many {{ На этой странице выбрано {$count} записей. }}
-    *    {{ На этой странице выбрано {$count} записей. }}
+    1    {{ На этой странице выбрана {$count} запись. }}
+    one  {{ На этой странице выбраны все записи: {$count}. }}
+    few  {{ На этой странице выбраны все {$count} записи. }}
+    many {{ На этой странице выбраны все {$count} записей. }}
+    *    {{ На этой странице выбраны все {$count} записей. }}
 # Button in the banner that selects the entries on the other pages too. {$count} is the total number
 # of entries
 select_all_x_entries: |
   .input {$count :integer}
   .match $count
-    one  {{ Выбрать всё: {$count} запись }}
+    1    {{ Выбрать {$count} запись }}
+    one  {{ Выбрать все записи: {$count} }}
     few  {{ Выбрать все {$count} записи }}
     many {{ Выбрать все {$count} записей }}
     *    {{ Выбрать все {$count} записей }}
@@ -1170,7 +1172,8 @@ select_all_x_entries: |
 all_x_entries_selected: |
   .input {$count :integer}
   .match $count
-    one  {{ Выбрана {$count} запись. }}
+    1    {{ Выбрана {$count} запись. }}
+    one  {{ Выбраны все записи: {$count}. }}
     few  {{ Выбраны все {$count} записи. }}
     many {{ Выбраны все {$count} записей. }}
     *    {{ Выбраны все {$count} записей. }}
@@ -2076,7 +2079,7 @@ template_saved: Шаблон сохранён.
 # Error shown when a template couldn’t be saved
 saving_template_failed: Не удалось сохранить шаблон. Попробуйте ещё раз.
 # Option in the create button menu to rename or delete templates
-manage_templates: Управление шаблонами…
+manage_templates: Управлять шаблонами…
 # Title of the dialog listing templates, and the accessible name of the list
 manage_templates_title: Управление шаблонами
 # Text shown in the dialog listing templates when there are none
@@ -2193,7 +2196,7 @@ asset_request_title: |
     *    {{ {$count} изменённых файлов }}
 asset_discard_confirm_title: Отбросить изменения
 asset_discard_confirm_uploads: Загруженные файлы будут удалены. Это действие нельзя отменить.
-asset_discard_confirm_other: Ожидающие изменения будут отброшены. Файлы останутся без изменений.
+asset_discard_confirm_other: Изменения, ожидающие рассмотрения, будут отброшены. Файлы останутся без изменений.
 asset_publish_confirm_title: Опубликовать изменения
 asset_publish_confirm_upload: Загруженные файлы будут опубликованы на вашем сайте.
 asset_publish_confirm_delete: Удалённые файлы будут убраны с вашего сайта.
@@ -2423,9 +2426,9 @@ content_preview: Предпросмотр содержимого
 
 # Live preview in the preview pane
 live_preview:
-  connecting: Подключение к живому предпросмотру…
-  unavailable: Живой предпросмотр недоступен, поэтому показывается встроенный предпросмотр.
-  unavailable_same_origin: Живой предпросмотр недоступен, поэтому показывается встроенный предпросмотр. У страницы с тем же источником, что и CMS, нет хранилища, а её скрипты и шрифты должны отдаваться с заголовками CORS. Подробности в консоли браузера.
+  connecting: Подключение к предпросмотру в реальном времени…
+  unavailable: Предпросмотр в реальном времени недоступен, поэтому показывается встроенный.
+  unavailable_same_origin: Предпросмотр в реальном времени недоступен, поэтому показывается встроенный. У страницы с тем же источником, что и CMS, нет хранилища, а её скрипты и шрифты должны отдаваться с заголовками CORS. Подробности в консоли браузера.
   unavailable_redirected: Страница предпросмотра была перенаправлена на источник CMS, поэтому показывается встроенный предпросмотр. Проверьте параметр `site_url`.
   out_of_date: Предпросмотр устарел.
   invalid_entry: В записи есть недопустимые значения, поэтому страницу невозможно отобразить.
@@ -3499,7 +3502,7 @@ config:
     # {$collection}, {$file}, {$folder}, {$component}, and {$field} are the offending config item names
     collection: коллекция {$collection}
     file: файл {$file}
-    folder: Папка {$folder}
+    folder: папка {$folder}
     component: компонент {$component}
     # Don’t localize `{$field}`
     field: поле `{$field}`
@@ -3712,7 +3715,7 @@ config:
     # Don’t localize `path`
     companion_file_no_path: У сопутствующего файла должен быть задан параметр `path`.
     # {$path} is the option value; Don’t localize `path`
-    invalid_companion_file_path: Параметр `path` сопутствующего файла `{$path}` недействителен. Это должен быть путь относительно папки коллекции без расширения файла.
+    invalid_companion_file_path: Параметр `path` сопутствующего файла имеет недействительное значение `{$path}`. Это должен быть путь относительно папки коллекции без расширения файла.
     # {$path} is the option value; Don’t localize `path` and `companion_files`. The curly brackets
     # are escaped with backslashes for MessageFormat 2
     invalid_companion_path_tag: Параметр `path` со значением `{$path}` недействителен. Тег `\{\{slug\}\}` — единственный тег шаблона, поддерживаемый вместе с параметром `companion_files`.
@@ -4117,7 +4120,7 @@ config_editor:
   # Item of the collection list standing for the settings of a collection group
   group_settings: Настройки группы
   # Choice of the Collection Group list for an item that isn’t in a group
-  no_collection_group: Нет
+  no_collection_group: Без группы
   # Action to move the items of a collection group out of it and remove the group
   ungroup_collections: Разгруппировать
   ungroup_collections_confirm: Вынести элементы из этой группы? Группа и её параметры будут удалены.
@@ -4154,7 +4157,7 @@ config_editor:
   companion_files: Сопутствующие файлы
   add_companion_file: Добавить сопутствующий файл
   # {$name} is the companion file label or name
-  delete_companion_file_confirm: Удалить «{$name}»? Файлы его содержимого останутся в репозитории.
+  delete_companion_file_confirm: Удалить «{$name}»? Его файлы содержимого останутся в репозитории.
   # Don’t localize `nested`, `meta.path` and `file`
   companion_files_unsupported: Сопутствующие файлы нельзя использовать вместе с параметром `nested`, `meta.path` или `file`.
   # Below the input for the path of a new companion file. The curly brackets are escaped; Don’t localize `slug`
@@ -4192,7 +4195,7 @@ config_editor:
   # The `condition` option of a field, which shows it only when other fields have certain values.
   # {$number} is the position of the rule
   condition_rule: Правило {$number}
-  condition_combinator: Объединять правила с помощью
+  condition_combinator: Способ объединения правил
   condition_field: Поле
   condition_operator: Оператор
   condition_value: Значение
@@ -4260,7 +4263,7 @@ config_editor:
   # Dialog shown on saving when fields have been renamed, removed or added, to update the content
   # files along with the configuration
   content_update:
-    title: Обновление содержимого
+    title: Обновить содержимое
     # Title and button of the dialog when only options in the configuration are updated
     save: Сохранить
     intro: 'Некоторые поля изменились. Выберите, что обновить в файлах содержимого: изменения будут зафиксированы вместе с конфигурацией.'
@@ -4378,11 +4381,11 @@ change_set:
       many {{ {$count} файлов }}
       *    {{ {$count} файлов }}
   working_notice: Вы работаете над набором изменений «{$name}». Ваши изменения рассматриваются и публикуются вместе.
-  review: Рецензировать
+  review: Просмотреть
   leave: Выйти
   preview: Открыть предпросмотр
   publish: Опубликовать
-  publish_title: Публикация набора изменений
+  publish_title: Опубликовать набор изменений
   publish_message: Все изменения в этом наборе будут опубликованы вместе.
   publish_failed: Не удалось опубликовать набор изменений. Попробуйте ещё раз.
   # Warning in the dialog confirming the publishing, when the user has edits not saved yet
@@ -4453,9 +4456,9 @@ workflow:
     # Stands for someone whose account no longer exists
     unknown_author: Неизвестный пользователь
     # Note on a review made before the entry was last changed
-    outdated: Устарело
+    outdated: Устарела
     # Note on a review that has been dismissed on the Git service
-    dismissed: Отклонено
+    dismissed: Отклонена
     # Note on a review or comment by someone who can’t make changes to the repository
     outsider: Нет доступа на запись
     refresh: Обновить
@@ -4474,7 +4477,7 @@ workflow:
     reply: Ответить
     # Accessible name of the text box of a reply
     reply_label: Ваш ответ
-    resolve: Решено
+    resolve: Отметить решённым
     reopen: Открыть снова
     # Heading of a collapsed resolved comment. {$label} is the field label
     resolved_label: 'Решено: {$label}'
@@ -4532,15 +4535,15 @@ workflow:
     discard_message: Написанное вами не отправлено и будет потеряно.
     discard: Отбросить
     # Notice at the top of the entry editor. {$names} lists who asked for changes
-    changes_requested_by: 'Изменения запрошены: {$names}.'
-    changes_requested_by_updated: 'Изменения запрошены: {$names}. С тех пор запись обновлялась.'
+    changes_requested_by: 'Изменения запросили: {$names}.'
+    changes_requested_by_updated: 'Изменения запросили: {$names}. С тех пор запись обновлялась.'
   # Notifications in the global toolbar, shown above the title of the entry or change set, or the
   # number of files
   review_notifications:
     # The signed-in user is asked to review the change
     review_requested: Запрошена ваша рецензия
     # Reviewers have asked the signed-in user to revise their change. {$names} lists the reviewers
-    changes_requested: 'Изменения запрошены: {$names}'
+    changes_requested: 'Изменения запросили: {$names}'
   # Summary of the reviews of an unpublished entry, shown on the cards of the Editorial Workflow page
   review_badge:
     changes_requested: Запрошены изменения
@@ -4660,12 +4663,12 @@ workflow:
   confirm_publishing_entry_after_build: Вы уверены, что хотите опубликовать эту запись? Изменения появятся на сайте после его пересборки.
   # Publish dialogs of entries, change sets and asset requests: warning shown when reviewers have
   # requested changes, which doesn’t prevent publishing. {$names} is the list of those reviewers
-  publish_changes_requested: 'Запрошены изменения: {$names}.'
+  publish_changes_requested: 'Изменения запросили: {$names}.'
   # Same as above, when changes have been made since they were requested
-  publish_changes_requested_updated: 'Запрошены изменения: {$names}. С тех пор внесены новые изменения.'
+  publish_changes_requested_updated: 'Изменения запросили: {$names}. С тех пор внесены новые изменения.'
   # Same place, when changes have been made since every approval. {$names} is the list of those who
   # approved
-  publish_approval_outdated: 'Одобрена более ранняя версия: {$names}. С тех пор внесены новые изменения.'
+  publish_approval_outdated: 'Более раннюю версию одобрили: {$names}. С тех пор внесены новые изменения.'
   # Publish and schedule dialogs: heading of the list of the files in the media folder that are
   # published along with the entry, followed by the note on each file, next to its path
   files_published_along: 'Вместе с записью будут опубликованы эти файлы:'
@@ -4919,7 +4922,7 @@ prefs:
     youtube:
       api_keys:
         title: Ключ API YouTube
-        description: Управление ключом API для <a>поиска на YouTube</a>.
+        description: Управляйте ключом API для <a>поиска на YouTube</a>.
       # API key input label. {$service} is “YouTube”
       field_label: Ключ API {$service}
 
@@ -4945,9 +4948,9 @@ prefs:
       # Provider step of the dialog
       provider: Провайдер
       provider_description: Выберите провайдера или добавьте свою конечную точку, например Ollama или LLM-шлюз.
-      new_provider: Новая своя конечная точка
+      new_provider: Новая пользовательская конечная точка
       next: Далее
-      provider_name: Имя провайдера
+      provider_name: Название провайдера
       api_type: Тип API
       api_type_default: По умолчанию
       api_type_chat_completions: API Chat Completions
@@ -4958,14 +4961,14 @@ prefs:
       api_key: Ключ API (необязательно)
       # Model step of the dialog
       model_id: Идентификатор модели
-      model_name: Отображаемое имя
+      model_name: Отображаемое название
       model_url: URL конечной точки (необязательно)
       vision: Принимает изображения
       thinking: Думает перед ответом
       max_output_tokens: Максимум выходных токенов
       error:
-        missing_name: Введите имя провайдера.
-        duplicate_name: Провайдер с таким именем уже существует.
+        missing_name: Введите название провайдера.
+        duplicate_name: Провайдер с таким названием уже существует.
         invalid_url: Введите действительный URL, начинающийся с http:// или https://.
         missing_id: Введите идентификатор модели.
         duplicate_id: У этого провайдера уже есть модель с таким идентификатором.
@@ -5026,7 +5029,7 @@ prefs:
         removed: Заголовок авторизации удалён.
     resave:
       title: Пересохранение содержимого
-      description: После изменения конфигурации, например порядка полей, сохраните все записи заново, чтобы они были записаны в новом формате одним коммитом. Само содержимое не меняется, а текст Markdown остаётся как есть, за исключением того, что компоненты редактора записываются с их текущим выводом. Комментарии в файлах удаляются, кроме тех, что находятся в начале, и тех, что заданы параметром поля «comment».
+      description: После изменения конфигурации, например порядка полей, сохраните все записи заново, чтобы они были записаны в новом формате одним коммитом. Само содержимое не меняется, а текст Markdown остаётся как есть, за исключением того, что компоненты редактора записываются в том виде, в котором они генерируются сейчас. Комментарии в файлах удаляются, кроме тех, что находятся в начале, и тех, что заданы параметром поля «comment».
       button_label: Пересохранить всё содержимое
       checking: Проверка файлов…
       nothing: Все файлы уже в текущем формате.
