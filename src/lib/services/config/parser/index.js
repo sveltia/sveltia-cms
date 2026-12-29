@@ -1,4 +1,5 @@
 import { customComponentRegistry } from '$lib/services/api/registries';
+import { resolveSiteLocale } from '$lib/services/app/locales';
 import { warnDeprecation } from '$lib/services/config/deprecations';
 import { parseAiProviders } from '$lib/services/config/parser/ai-providers';
 import { parseBackendConfig } from '$lib/services/config/parser/backend';
@@ -30,8 +31,6 @@ import { isHttpURL, isNonEmptyString } from '$lib/services/utils/string';
 const UNSUPPORTED_OPTIONS = [
   // Sveltia CMS doesn’t use a proxy server for local workflow, so this option is not applicable.
   { type: 'warning', prop: 'local_backend', strKey: 'unsupported_ignored_option' },
-  // Sveltia CMS detects user’s locale from the browser, so this option is not applicable.
-  { type: 'warning', prop: 'locale', strKey: 'unsupported_ignored_option' },
   // Sveltia CMS doesn’t have performance issues with searching content, so this option is not
   // applicable.
   { type: 'warning', prop: 'search', strKey: 'unsupported_ignored_option' },
@@ -119,6 +118,20 @@ export const parseCmsConfig = (cmsConfig, collectors, { partial = false } = {}) 
     collectors,
   });
   checkFieldConditions(cmsConfig, collectors);
+
+  const { locale } = cmsConfig;
+
+  // The value is used as the initial UI language; see `initAppLocale()`
+  if (isNonEmptyString(locale) && !resolveSiteLocale(locale)) {
+    addMessage({
+      type: 'warning',
+      strKey: 'unsupported_ui_locale',
+      values: { locale },
+      context: { cmsConfig },
+      collectors,
+    });
+  }
+
   parseAiProviders(cmsConfig, collectors);
 
   checkUnsupportedOptions({

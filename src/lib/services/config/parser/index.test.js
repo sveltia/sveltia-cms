@@ -19,6 +19,7 @@ const mockI18nStrings = vi.hoisted(() => ({
   'config.error.invalid_sanitize_replacement': 'Unsafe replacement: {replacement}',
   'config.error.invalid_url_option': 'Invalid URL in {option}: {url}',
   'config.error.i18n_invalid_default_locale': 'Unknown default locale: {locale}',
+  'config.warning.unsupported_ui_locale': 'Unsupported UI locale: {locale}',
   'config.error_locator.collection': 'Collection: {collection}',
   'config.error_locator.file': 'File: {file}',
   'config.error_locator.field': 'Field: {field}',
@@ -28,7 +29,13 @@ const mockI18nStrings = vi.hoisted(() => ({
 }));
 
 vi.mock('@sveltia/i18n', async () =>
-  (await import('$lib/test/i18n')).createI18nMock({ strings: mockI18nStrings, locale: 'en-US' }),
+  (await import('$lib/test/i18n')).createI18nMock({
+    strings: mockI18nStrings,
+    locale: 'en-US',
+    exports: {
+      negotiateLocale: /** @type {any} */ (await vi.importActual('@sveltia/i18n')).negotiateLocale,
+    },
+  }),
 );
 
 const mockIsObject = vi.hoisted(() => vi.fn());
@@ -117,7 +124,7 @@ describe('Config Parser', () => {
         { partial: true },
       );
 
-      // No missing collections or media folder, nor the ignored `locale` option
+      // No missing collections or media folder
       expect([...collectors.errors]).toEqual(['Invalid URL in site_url: example.com']);
       expect(collectors.warnings.size).toBe(0);
     });
@@ -152,6 +159,36 @@ describe('Config Parser', () => {
       parseCmsConfig(config, collectors);
 
       expect(collectors.errors.size).toBe(0);
+    });
+
+    it.each([
+      ['th', ['Unsupported UI locale: th']],
+      ['fa', []],
+      ['zh_Hans', []],
+      ['', []],
+      [undefined, []],
+    ])('should check the `locale` option %o', (locale, warnings) => {
+      const collectors = createCollectors();
+
+      parseCmsConfig(
+        /** @type {any} */ ({
+          backend: { name: 'github', repo: 'owner/repo' },
+          media_folder: '/media',
+          locale,
+          collections: [
+            {
+              name: 'posts',
+              label: 'Posts',
+              folder: 'content/posts',
+              fields: [{ name: 'title', widget: 'string' }],
+            },
+          ],
+        }),
+        collectors,
+      );
+
+      expect([...collectors.errors]).toEqual([]);
+      expect([...collectors.warnings]).toEqual(warnings);
     });
 
     it('should collect errors for an unsafe slug replacement', () => {

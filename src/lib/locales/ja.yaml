@@ -885,9 +885,9 @@ custom_pages: ページ
 mobile_promo_title: Sveltia CMS がモバイルに対応しました！
 mobile_promo_button: 試してみる
 
-# New language infobar: encouraging users to switch to a newly available language
+# New language infobar: offering users another UI language, such as their browser’s
 # {$locale} is the localized language name, e.g., “French”
-new_language_available: Sveltia CMS が {$locale} に対応しました！
+new_language_available: Sveltia CMS は {$locale} でも利用できます。
 change_language: 言語を変更
 
 # Live reload infobar: shown when the CMS runs on a page that a framework’s development server (e.g.
@@ -3753,6 +3753,8 @@ config:
     localize_format_without_i18n: '`localize_format` オプションが `true` に設定されていますが、コレクションで i18n が有効になっていないため、値は英語で書き込まれます。代わりに `de` のようなロケールコードを指定してください。'
     # {$locale} is the locale code from the configuration; Don’t localize `localize_format`
     localize_format_unsupported_locale: '`localize_format` オプションに指定された `{$locale}` はサポートされていないロケールのため、値は英語で書き込まれます。'
+    # {$locale} is the locale code from the configuration; Don’t localize `locale`
+    unsupported_ui_locale: '`locale` オプションに指定された `{$locale}` はサポートされていない UI 言語のため、代わりにブラウザーの言語が使用されます。'
     # Don’t localize `preview_path`
     preview_path_no_date_field: '`preview_path` オプションで日時タグが使用されていますが、コレクションに参照可能な DateTime フィールドがないため、プレビューリンクは表示されません。'
     # {$name} is the field name from the configuration; Don’t localize `preview_path_date_field`

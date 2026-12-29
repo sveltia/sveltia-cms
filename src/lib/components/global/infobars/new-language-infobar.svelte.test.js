@@ -6,7 +6,7 @@ import { render } from 'vitest-browser-svelte';
 import { setState } from '$lib/services/app/onboarding';
 import { backendName } from '$lib/services/backends';
 import { repository } from '$lib/services/backends/git/github/repository';
-import { prefs } from '$lib/services/user/prefs.svelte';
+import { navigatorLocale, prefs, siteLocale } from '$lib/services/user/prefs.svelte';
 
 import NewLanguageInfobar from './new-language-infobar.svelte';
 
@@ -28,6 +28,8 @@ describe('NewLanguageInfobar', () => {
 
   afterEach(() => {
     setNavigatorLanguage(language);
+    navigatorLocale.current = undefined;
+    siteLocale.current = undefined;
   });
 
   test('offers to switch to the browser’s language once the preference is loaded', async () => {
@@ -39,7 +41,7 @@ describe('NewLanguageInfobar', () => {
     await expect
       .element(page.getByRole('status'))
       .toHaveTextContent(
-        'info Information Sveltia CMS is now available in \u2068日本語\u2069! Change Language Later',
+        'info Information Sveltia CMS is also available in \u2068日本語\u2069. Change Language Later',
       );
 
     await page.getByRole('button', { name: 'Change Language' }).click();
@@ -91,6 +93,82 @@ describe('NewLanguageInfobar', () => {
     await new Promise((resolve) => {
       setTimeout(resolve, 100);
     });
+    expect(container.querySelector('.infobar')).toBeNull();
+  });
+
+  /**
+   * Render the infobar and wait long enough for it to have shown up, if it was going to.
+   * @returns {Promise<HTMLElement>} Container.
+   */
+  const renderAndWait = async () => {
+    const { container } = await render(NewLanguageInfobar, {});
+
+    await new Promise((resolve) => {
+      setTimeout(resolve, 100);
+    });
+
+    return container;
+  };
+
+  test('offers the browser’s language over the site’s to an automatic user', async () => {
+    navigatorLocale.current = 'ja';
+    siteLocale.current = 'fa';
+    prefs.locale = 'auto';
+
+    await render(NewLanguageInfobar, {});
+
+    await expect.element(page.getByRole('status')).toMatchTextContent('\u2068日本語\u2069');
+    await page.getByRole('button', { name: 'Change Language' }).click();
+    // The language is picked explicitly from now on
+    expect(prefs.locale).toBe('ja');
+  });
+
+  test('withdraws the offer once the user picks the offered language elsewhere', async () => {
+    navigatorLocale.current = 'ja';
+    siteLocale.current = 'fa';
+    prefs.locale = 'auto';
+
+    const { container } = await render(NewLanguageInfobar, {});
+
+    await expect.element(page.getByRole('button', { name: 'Change Language' })).toBeVisible();
+    // As the Settings dialog does
+    prefs.locale = 'ja';
+    await expect.poll(() => container.querySelector('.infobar')).toBeNull();
+  });
+
+  test('offers another script of the site’s language to an automatic user', async () => {
+    navigatorLocale.current = 'zh-TW';
+    siteLocale.current = 'zh-CN';
+    prefs.locale = 'auto';
+
+    await render(NewLanguageInfobar, {});
+
+    await expect.element(page.getByRole('button', { name: 'Change Language' })).toBeVisible();
+  });
+
+  test.each([
+    ['the site doesn’t ask for a locale', 'ja', undefined],
+    ['the browser’s language is the site’s', 'ja', 'ja'],
+    ['the browser’s is a regional variant of the site’s', 'en-GB', 'en-US'],
+    ['the browser’s language isn’t known', undefined, 'ja'],
+  ])('stays hidden for an automatic user when %s', async (_label, browser, site) => {
+    navigatorLocale.current = browser;
+    siteLocale.current = site;
+    prefs.locale = 'auto';
+
+    const container = await renderAndWait();
+
+    expect(container.querySelector('.infobar')).toBeNull();
+  });
+
+  test('stays hidden for a user who picked the browser’s language', async () => {
+    // The strings may still be loading, in which case the app locale isn’t the picked one yet
+    setNavigatorLanguage('ja-JP');
+    siteLocale.current = 'fa';
+    prefs.locale = 'ja';
+
+    const container = await renderAndWait();
+
     expect(container.querySelector('.infobar')).toBeNull();
   });
 

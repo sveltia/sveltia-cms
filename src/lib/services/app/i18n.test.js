@@ -32,7 +32,8 @@ vi.mock('$lib/locales/en-US.yaml', () => ({ default: mockEnData }));
 vi.mock('$lib/locales/en-US.yaml?omit=additions', () => ({ default: mockEnData }));
 vi.mock('$lib/locales/ja.yaml', () => ({ default: mockJaData }));
 
-vi.mock('@sveltia/i18n', () => ({
+vi.mock('@sveltia/i18n', async () => ({
+  negotiateLocale: /** @type {any} */ (await vi.importActual('@sveltia/i18n')).negotiateLocale,
   addMessages: mockAddMessages,
   getLocaleFromNavigator: mockGetLocaleFromNavigator,
   init: mockInit,
@@ -91,8 +92,17 @@ const mockNavigatorLocale = vi.hoisted(() => ({
   current: /** @type {string | undefined} */ (undefined),
 }));
 
+const mockSiteLocale = vi.hoisted(() => ({
+  current: /** @type {string | undefined} */ (undefined),
+}));
+
+const mockCmsConfig = vi.hoisted(() => ({ current: /** @type {any} */ (undefined) }));
+
+vi.mock('$lib/services/config/state', () => ({ cmsConfig: mockCmsConfig }));
+
 vi.mock('$lib/services/user/prefs.svelte', () => ({
   navigatorLocale: mockNavigatorLocale,
+  siteLocale: mockSiteLocale,
   PREFS_STORAGE_KEY: 'sveltia-cms.prefs',
 }));
 
@@ -143,6 +153,9 @@ describe('i18n', () => {
     setStoredLocale('en-US');
     setNavigatorLocale('en-US');
     mockNavigatorLocale.current = undefined;
+    mockSiteLocale.current = undefined;
+    mockCmsConfig.current = undefined;
+    mockEffects.length = 0;
     vi.stubGlobal('window', mockWindow);
     mockComponentStrings['en-CA'] = { button: 'Button' };
     mockComponentStrings['en-GB'] = { button: 'Button (UK)' };
@@ -385,7 +398,8 @@ describe('i18n', () => {
     });
 
     it('should bundle the default locale only and register loaders for the others', async () => {
-      const { APP_LOCALES, initAppLocale } = await import('./i18n.js');
+      const { APP_LOCALES } = await import('./locales.js');
+      const { initAppLocale } = await import('./i18n.js');
 
       initAppLocale();
 
@@ -844,8 +858,8 @@ describe('i18n', () => {
       mockEffects.length = 0;
       initAppLocale();
 
-      // The effect runs when the app locale changes
-      expect(mockEffects).toHaveLength(1);
+      // The first effect follows the configuration, the second one the app locale
+      expect(mockEffects).toHaveLength(2);
 
       await getLoader('ja')();
 
@@ -854,7 +868,7 @@ describe('i18n', () => {
 
       // Simulate the user switching to Japanese
       /** @type {any} */ (locale).current = 'ja';
-      mockEffects[0]();
+      mockEffects[1]();
       await vi.waitFor(() => {
         expect(mockLocalStorage.set).toHaveBeenCalledWith('sveltia-cms.locale', {
           _locale: 'ja',
@@ -968,6 +982,121 @@ describe('i18n', () => {
         _version: '1.2.3',
         ...remoteStrings.ja,
       });
+    });
+  });
+
+  describe('site locale', () => {
+    /**
+     * Make both `sveltia-cms.prefs` and the remembered site locale readable from the local storage.
+     * @param {object} args Arguments.
+     * @param {string} [args.pref] Language preference.
+     * @param {string} [args.site] Raw value stored for the site locale.
+     */
+    const setStorage = ({ pref = 'auto', site }) => {
+      mockWebStorage.getItem.mockImplementation((key) => {
+        if (key === 'sveltia-cms.site-locale') {
+          return site ?? null;
+        }
+
+        return JSON.stringify({ locale: pref });
+      });
+    };
+
+    /**
+     * Set the configuration, then run the effect following it again, once the app has started.
+     * @param {any} config Configuration, or `undefined` while it isn’t loaded.
+     */
+    const loadConfig = (config) => {
+      mockCmsConfig.current = config;
+      mockEffects[0]();
+    };
+
+    it.each([
+      ['the site locale over the browser’s language', 'auto', '"fa"', 'fa'],
+      ['the preference over the site locale', 'ja', '"fa"', 'ja'],
+      ['the browser’s language without a site locale', 'auto', undefined, 'en-GB'],
+      ['the browser’s language for an unavailable one', 'auto', '"th"', 'en-GB'],
+      ['the browser’s language for corrupt data', 'auto', '{ not json', 'en-GB'],
+    ])('should start with %s', async (_label, pref, site, expected) => {
+      setStorage({ pref, site });
+      setNavigatorLocale('en-GB');
+
+      const { initAppLocale } = await import('./i18n.js');
+
+      initAppLocale();
+
+      expect(mockInit).toHaveBeenCalledWith({
+        fallbackLocale: 'en-US',
+        initialLocale: expected,
+      });
+      expect(mockSiteLocale.current).toBe(site === '"fa"' ? 'fa' : undefined);
+    });
+
+    it('should remember the site locale of the configuration', async () => {
+      const { initAppLocale } = await import('./i18n.js');
+
+      initAppLocale();
+      loadConfig({ locale: 'zh_Hant' });
+
+      expect(mockSiteLocale.current).toBe('zh-TW');
+      expect(mockLocalStorage.set).toHaveBeenCalledWith('sveltia-cms.site-locale', 'zh-TW');
+    });
+
+    it.each([
+      ['has no `locale` option', {}],
+      ['asks for an unsupported one', { locale: 'th' }],
+      ['is partial but asks for an unsupported one', { locale: 'th', _partial: true }],
+    ])('should forget the site locale once the configuration %s', async (_label, config) => {
+      setStorage({ site: '"fa"' });
+
+      const { initAppLocale } = await import('./i18n.js');
+
+      initAppLocale();
+      expect(mockSiteLocale.current).toBe('fa');
+      loadConfig(config);
+
+      expect(mockSiteLocale.current).toBeUndefined();
+      expect(mockLocalStorage.delete).toHaveBeenCalledWith('sveltia-cms.site-locale');
+    });
+
+    it.each([
+      ['isn’t loaded', undefined],
+      ['is the public part of one, without the option', { _partial: true }],
+    ])('should keep the site locale while the configuration %s', async (_label, config) => {
+      setStorage({ site: '"fa"' });
+
+      const { initAppLocale } = await import('./i18n.js');
+
+      initAppLocale();
+      loadConfig(config);
+
+      expect(mockSiteLocale.current).toBe('fa');
+      expect(mockLocalStorage.delete).not.toHaveBeenCalledWith('sveltia-cms.site-locale');
+    });
+
+    it('should follow a change to the configuration', async () => {
+      const { initAppLocale } = await import('./i18n.js');
+
+      initAppLocale();
+      loadConfig({ locale: 'fr', _partial: true });
+      expect(mockSiteLocale.current).toBe('fr');
+
+      loadConfig({ locale: 'ja' });
+      expect(mockSiteLocale.current).toBe('ja');
+    });
+
+    it('should ignore a storage that can’t be written', async () => {
+      mockLocalStorage.set.mockRejectedValue(new Error('Quota exceeded'));
+
+      const { initAppLocale } = await import('./i18n.js');
+
+      initAppLocale();
+      loadConfig({ locale: 'fr' });
+      await new Promise((resolve) => {
+        setTimeout(resolve);
+      });
+
+      expect(mockSiteLocale.current).toBe('fr');
     });
   });
 

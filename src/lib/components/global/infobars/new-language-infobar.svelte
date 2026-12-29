@@ -1,11 +1,17 @@
 <script>
-  import { _, locale as appLocale, locales as availableLocales } from '@sveltia/i18n';
+  import { _, locales as availableLocales } from '@sveltia/i18n';
   import { Button, Infobar } from '@sveltia/ui';
   import { untrack } from 'svelte';
 
+  import { getOfferForPickedLocale, getOfferForSiteLocale } from '$lib/services/app/locales';
   import { getState, setState } from '$lib/services/app/onboarding';
   import { getLocaleLabel } from '$lib/services/contents/i18n';
-  import { AUTO_PREF_VALUE, prefs } from '$lib/services/user/prefs.svelte';
+  import {
+    AUTO_PREF_VALUE,
+    navigatorLocale,
+    prefs,
+    siteLocale,
+  } from '$lib/services/user/prefs.svelte';
 
   let newLocale = $state('');
   let showInfobar = $state(false);
@@ -13,29 +19,27 @@
   let checked = false;
 
   /**
-   * Show the infobar if the user has not seen it yet, the user’s browser language is different from
-   * the current app locale, and the user’s browser language is available in the app. Only relevant
-   * when the user has explicitly picked a language; see the effect below.
+   * Show the infobar if the user has not seen it yet, and there’s a language to offer.
+   * @param {string} localePref Language preference.
    */
-  const showInfobarIfNeeded = async () => {
+  const showInfobarIfNeeded = async (localePref) => {
     if (await getState('newLanguageCta')) {
       return;
     }
 
-    const currentLocale = appLocale.current;
-    const longLang = navigator.language;
-    const [shortLang] = longLang.split('-');
-
-    if (longLang === currentLocale || shortLang === currentLocale) {
-      return;
-    }
-
     newLocale =
-      availableLocales.find((locale) => locale === longLang) ??
-      availableLocales.find((locale) => locale.split('-')[0] === shortLang) ??
-      '';
+      localePref === AUTO_PREF_VALUE
+        ? getOfferForSiteLocale({
+            navigatorLocale: navigatorLocale.current,
+            siteLocale: siteLocale.current,
+          })
+        : getOfferForPickedLocale({
+            browserLanguage: navigator.language,
+            pickedLocale: localePref,
+            availableLocales,
+          });
 
-    if (newLocale && newLocale !== currentLocale) {
+    if (newLocale) {
       showInfobar = true;
     }
   };
@@ -61,16 +65,17 @@
       // up right after the user has picked a language on the Settings dialog
       checked = true;
 
-      // The infobar is pointless while the language preference is `auto`, because the UI already
-      // follows the browser’s language settings
-      if (locale !== AUTO_PREF_VALUE) {
-        showInfobarIfNeeded();
-      }
+      showInfobarIfNeeded(locale);
     });
   });
 </script>
 
-<Infobar show={showInfobar} dismissible={false} --sui-infobar-message-justify-content="center">
+<!-- The offer is moot once the user has picked the offered language on the Settings dialog -->
+<Infobar
+  show={showInfobar && prefs.locale !== newLocale}
+  dismissible={false}
+  --sui-infobar-message-justify-content="center"
+>
   {_('new_language_available', {
     locale: newLocale,
     values: { locale: getLocaleLabel(newLocale, { displayLocale: newLocale }) },

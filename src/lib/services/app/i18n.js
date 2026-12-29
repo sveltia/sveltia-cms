@@ -13,8 +13,10 @@ import { LocalStorage } from '@sveltia/utils/storage';
 // The strings of Sveltia CMS Additions come with its chunk
 import defaultLocaleStrings from '$lib/locales/en-US.yaml?omit=additions';
 import { UNPKG_BASE_URL, version } from '$lib/services/app';
+import { APP_LOCALES, resolveSiteLocale } from '$lib/services/app/locales';
 import { PUBLISHED_LOCALE_LOADERS } from '$lib/services/app/published-locales';
-import { navigatorLocale, PREFS_STORAGE_KEY } from '$lib/services/user/prefs.svelte';
+import { cmsConfig } from '$lib/services/config/state';
+import { navigatorLocale, PREFS_STORAGE_KEY, siteLocale } from '$lib/services/user/prefs.svelte';
 import {
   createDerivedState,
   createRawState,
@@ -26,13 +28,6 @@ import {
  * other locales are loaded from the CDN on demand.
  */
 const DEFAULT_APP_LOCALE = 'en-US';
-
-/**
- * List of all the available application locales, injected by Vite at build time based on the file
- * names in the `$lib/locales` directory.
- * @type {string[]}
- */
-export const APP_LOCALES = import.meta.env.VITE_APP_LOCALES.split(',');
 
 /**
  * Get the application locale that best matches the browser’s language settings. The negotiation
@@ -66,6 +61,12 @@ const REMOTE_LOCALE_FETCH_TIMEOUT = 5000;
  * users rarely switch languages.
  */
 const LOCALE_CACHE_KEY = 'sveltia-cms.locale';
+/**
+ * Local storage key remembering the locale the site configuration asks for, with the `locale`
+ * option. The configuration is loaded asynchronously, after the app has started, so without this
+ * the UI would be shown in the browser’s language first on every visit.
+ */
+const SITE_LOCALE_STORAGE_KEY = 'sveltia-cms.site-locale';
 /**
  * Strings for the locales loaded during the session, keyed with the locale code. The `dictionary`
  * of `sveltia-i18n` holds compiled `Intl.MessageFormat` objects rather than the original strings,
@@ -278,13 +279,48 @@ const getStoredLocale = () => {
     const { locale } = JSON.parse(globalThis.localStorage.getItem(PREFS_STORAGE_KEY) || '{}') ?? {};
 
     // Ignore anything that’s not an available locale: the default `auto` value, which is resolved
-    // from the browser’s language settings below, a locale that’s no longer available, as well as
-    // the legacy `en` value, which is migrated once the preferences are loaded
+    // from the site’s locale or the browser’s language settings below, a locale that’s no longer
+    // available, as well as the legacy `en` value, which is migrated once the preferences are
+    // loaded
     return APP_LOCALES.includes(locale) ? locale : undefined;
   } catch {
     // The local storage may be unavailable, e.g. when cookies are blocked, or the stored data may
     // be corrupt
     return undefined;
+  }
+};
+
+/**
+ * Get the site locale remembered in the local storage from a previous visit. It’s read
+ * synchronously for the same reason as {@link getStoredLocale}.
+ * @returns {string | undefined} Locale code, or `undefined` if there’s none or it’s no longer
+ * available.
+ */
+const getStoredSiteLocale = () => {
+  try {
+    const locale = JSON.parse(globalThis.localStorage.getItem(SITE_LOCALE_STORAGE_KEY) ?? 'null');
+
+    return APP_LOCALES.includes(locale) ? locale : undefined;
+  } catch {
+    // The local storage may be unavailable, or the stored data may be corrupt
+    return undefined;
+  }
+};
+
+/**
+ * Remember the site locale for the next visit, or forget it if the configuration no longer asks for
+ * one.
+ * @param {string | undefined} locale Locale code.
+ */
+const storeSiteLocale = async (locale) => {
+  try {
+    if (locale) {
+      await LocalStorage.set(SITE_LOCALE_STORAGE_KEY, locale);
+    } else {
+      await LocalStorage.delete(SITE_LOCALE_STORAGE_KEY);
+    }
+  } catch {
+    // The local storage may be unavailable or the quota may be exceeded
   }
 };
 
@@ -365,12 +401,36 @@ export const initAppLocale = () => {
     navigatorLocale.current = getNavigatorLocale();
   });
 
+  // Until the configuration is loaded, assume it still asks for the locale it did last time
+  siteLocale.current = getStoredSiteLocale();
+
   // `init()` triggers the loader for the initial locale, but we don’t wait for it: the app is
   // rendered with the default locale strings, which are always bundled, then switches to the
   // requested locale as soon as its strings are loaded
   init({
     fallbackLocale: DEFAULT_APP_LOCALE,
-    initialLocale: getStoredLocale() ?? navigatorLocale.current,
+    initialLocale: getStoredLocale() ?? siteLocale.current ?? navigatorLocale.current,
+  });
+
+  // Apply the `locale` option of the configuration once it’s loaded, and whenever it changes
+  createRootEffect(() => {
+    const config = cmsConfig.current;
+
+    // Keep the current value while the configuration is being loaded or couldn’t be loaded
+    if (!config) {
+      return;
+    }
+
+    // The public part of a configuration may leave the option to the private configuration file
+    if (config._partial && config.locale === undefined) {
+      return;
+    }
+
+    // Don’t read the state back after writing it, which would run the effect a second time
+    const locale = resolveSiteLocale(config.locale);
+
+    siteLocale.current = locale;
+    storeSiteLocale(locale);
   });
 
   // Keep the cache in sync with the active locale, including when the language is switched with the

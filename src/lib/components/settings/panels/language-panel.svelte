@@ -30,7 +30,7 @@
 
   /**
    * Selected language preference, which is {@link AUTO_PREF_VALUE} rather than a locale code while
-   * the UI follows the browser’s language settings.
+   * the UI follows the site’s locale or the browser’s language settings.
    */
   const selectedLocale = $derived(prefs.locale ?? AUTO_PREF_VALUE);
 

@@ -983,6 +983,14 @@ describe('config/init', () => {
       expect(cmsConfig.current?.app_title).toBeUndefined();
     });
 
+    it('should mark the public part of a config as partial', async () => {
+      const backend = { name: 'github', repo: 'owner/repo', private_config: 'config.yml' };
+
+      await applyRawConfig({ backend }, { partial: true });
+
+      expect(cmsConfig.current?._partial).toBe(true);
+    });
+
     it('should check the whole config unless it is partial', async () => {
       const { collectors } = await import('$lib/services/config');
 

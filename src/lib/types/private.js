@@ -76,6 +76,8 @@
  * @typedef {object} CmsConfigExtraProps
  * @property {string} _siteURL `site_url` or the current `location.origin` if it’s not set.
  * @property {string} _baseURL The base/origin of `_siteURL`.
+ * @property {boolean} [_partial] Whether this is the public part of a configuration whose rest is
+ * in a private configuration file, which hasn’t been read yet.
  * @property {CollectionGroupInfo[]} [_collectionGroups] Collection groups, whose items have been
  * moved to the `collections` and `singletons` options.
  */
@@ -150,7 +152,7 @@
  * @property {'auto' | 'dark' | 'light'} [theme] Selected UI theme, or `auto` to follow the system’s
  * color scheme.
  * @property {InternalLocaleCode | 'auto'} [locale] Selected UI locale, e.g. `en-US`, or `auto` to
- * follow the browser’s language settings.
+ * follow the site’s `locale` option, or the browser’s language settings without it.
  * @property {boolean} [useDraftBackup] Whether to use the entry draft backup mechanism.
  * @property {boolean} [closeOnSave] Whether to close the entry editor after saving a draft.
  * @property {boolean} [closeWithEscape] Whether to close the entry editor by pressing the Escape

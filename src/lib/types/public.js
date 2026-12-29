@@ -3821,6 +3821,9 @@
  * [manually initializing the CMS](https://sveltiacms.app/docs/api/initialization). This works
  * only in the `CMS.init()` method’s `config` option. Default: `true`.
  * @property {Backend} backend Backend options.
+ * @property {string} [locale] Initial UI language, as a language tag like `fa` or `pt-BR`. The
+ * Netlify/Decap CMS codes, like `zh_Hans`, are accepted as well. Users can change the language in
+ * the Settings dialog at any time. Default: the browser’s language.
  * @property {'' | PublishModeType | PublishModeOptions} [publish_mode] Publish mode, or an object
  * with the publish mode and its options. An empty string is the same as `simple`. Default:
  * `simple`. It can be overridden for each collection with the collection-level `publish_mode`

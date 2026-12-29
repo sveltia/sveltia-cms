@@ -51,11 +51,31 @@ let appliedLocalePref;
 
 /**
  * Locale that best matches the browser’s language settings, used while the language preference is
- * {@link AUTO_PREF_VALUE}. It’s populated by `initAppLocale()` and kept up to date there, so that
- * the UI follows a change to those settings without a page reload.
+ * {@link AUTO_PREF_VALUE} and the site doesn’t ask for another locale. It’s populated by
+ * `initAppLocale()` and kept up to date there, so that the UI follows a change to those settings
+ * without a page reload.
  * @type {{ current: string | undefined }}
  */
 export const navigatorLocale = $state({ current: undefined });
+
+/**
+ * Locale the site configuration asks for with the `locale` option, which takes precedence over the
+ * browser’s language settings while the language preference is {@link AUTO_PREF_VALUE}. It’s
+ * populated by `initAppLocale()`, from the value remembered on the previous visit until the
+ * configuration is loaded.
+ * @type {{ current: string | undefined }}
+ */
+export const siteLocale = $state({ current: undefined });
+
+/**
+ * Get the locale the UI is meant to be in for the given language preference. Unlike
+ * `appLocale.current`, it doesn’t depend on whether the strings have been loaded.
+ * @param {string | undefined} localePref Language preference.
+ * @returns {string | undefined} Locale code. For {@link AUTO_PREF_VALUE}, the site’s locale, or the
+ * browser’s if the site doesn’t ask for one.
+ */
+export const resolveLocalePref = (localePref) =>
+  localePref === AUTO_PREF_VALUE ? (siteLocale.current ?? navigatorLocale.current) : localePref;
 
 $effect.root(() => {
   (async () => {
@@ -140,7 +160,7 @@ $effect.root(() => {
   // locale that failed to load are fetched from the CDN again.
   $effect(() => {
     const { locale: localePref } = prefs;
-    const locale = localePref === AUTO_PREF_VALUE ? navigatorLocale.current : localePref;
+    const locale = resolveLocalePref(localePref);
 
     if (!locale || !appLocales.includes(locale)) {
       return;
@@ -149,9 +169,10 @@ $effect.root(() => {
     // Don’t track the current locale, which would make this effect re-run on every locale change
     const previousLocale = untrack(() => appLocale.current);
     // Whether the user picked the language, as opposed to the stored preference being applied on
-    // startup or the browser’s language settings changing. A failed switch is reverted, while a
-    // stored preference or an automatic switch is kept, the former so that it can be retried on the
-    // next visit, the latter so that the language keeps following the browser
+    // startup, or the browser’s language settings or the site’s locale changing. A failed switch is
+    // reverted, while a stored preference or an automatic switch is kept, the former so that it can
+    // be retried on the next visit, the latter so that the language keeps following the site or
+    // the browser
     const switchedByUser = storedLocaleApplied && localePref !== AUTO_PREF_VALUE;
 
     storedLocaleApplied = true;

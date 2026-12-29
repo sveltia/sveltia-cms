@@ -143,18 +143,18 @@ test.describe('new language', () => {
     // The offer is meant to be written in the language it offers, as the infobar asks for the
     // strings of that locale. But the production bundle only includes the English strings, and
     // only fetches those of another locale once it’s picked, so the offer falls back to English.
-    // Once the strings are loaded for the offer, expect “Sveltia CMS が 日本語 に対応しました！”
+    // Once the strings are loaded for the offer, expect “Sveltia CMS は 日本語 でも利用できます。”
     // with the buttons “言語を変更” and “後で”
-    const infobar = page.getByRole('status').filter({ hasText: 'is now available in' });
+    const infobar = page.getByRole('status').filter({ hasText: 'is also available in' });
 
-    await expect(infobar).toHaveText(/Sveltia CMS is now available in \u2068日本語\u2069!/);
+    await expect(infobar).toHaveText(/Sveltia CMS is also available in \u2068日本語\u2069\./);
     await expect(infobar.getByRole('button', { name: 'Change Language' })).toBeVisible();
   });
 
   test('switches to the offered language', async ({ cms, page }) => {
     await cms.open();
 
-    const infobar = page.getByRole('status').filter({ hasText: 'is now available in' });
+    const infobar = page.getByRole('status').filter({ hasText: 'is also available in' });
 
     await infobar.getByRole('button', { name: 'Change Language' }).click();
 
@@ -165,7 +165,7 @@ test.describe('new language', () => {
   test('doesn’t offer it again once declined', async ({ cms, page }) => {
     await cms.open();
 
-    const infobar = page.getByRole('status').filter({ hasText: 'is now available in' });
+    const infobar = page.getByRole('status').filter({ hasText: 'is also available in' });
 
     await infobar.getByRole('button', { name: 'Later' }).click();
     await expect(infobar).toBeHidden();
