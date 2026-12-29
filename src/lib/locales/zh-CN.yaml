@@ -4382,7 +4382,7 @@ workflow:
   # request instead of committing a deletion to the configured branch. Keep the wording free of
   # Git jargon, as editors are often non-technical.
   # Used when the entry has never been published, so nothing of it is left afterwards
-  confirm_deleting_unpublished_entry: 此条目尚未发布，删除后将被彻底删除。
+  confirm_deleting_unpublished_entry: 此条目尚未发布，删除后将被彻底丢弃。
   # Used when the entry updates one that is already live, which stays untouched. The dialog is
   # titled “Discard Changes”, so the wording is about discarding, not deleting
   confirm_discarding_entry_changes: 此条目有未发布的更改。放弃这些更改将恢复已发布的版本。条目本身不会被删除。
