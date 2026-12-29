@@ -1,3 +1,4 @@
+import { isCompanionCollectionName } from '$lib/services/contents/collection/companion-names';
 import { applyPartialContent } from '$lib/services/contents/draft/create/partial-content';
 import { getField } from '$lib/services/contents/entry/fields';
 import { isPairedList } from '$lib/services/contents/fields/list/pairing';
@@ -22,7 +23,9 @@ import { readTemplateValues } from '$lib/services/contents/templates/values';
  */
 
 /**
- * Get the template a new entry of an entry collection starts with.
+ * Get the template a new entry of an entry collection starts with. A template only covers the main
+ * file, so a companion file never takes one, even though its internal collection inherits the
+ * `default_template` option.
  * @param {object} args Arguments.
  * @param {InternalCollection} args.collection Collection that the entry belongs to.
  * @param {string} [args.templateId] Requested template ID. `undefined` for the collection’s
@@ -32,7 +35,7 @@ import { readTemplateValues } from '$lib/services/contents/templates/values';
  * @returns {EntryTemplate | undefined} Template, or `undefined` for a blank entry.
  */
 export const getNewEntryTemplate = ({ collection, templateId, isIndexFile = false }) => {
-  if (collection._type !== 'entry' || isIndexFile) {
+  if (collection._type !== 'entry' || isIndexFile || isCompanionCollectionName(collection.name)) {
     return undefined;
   }
 

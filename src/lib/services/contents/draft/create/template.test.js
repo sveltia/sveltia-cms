@@ -85,6 +85,16 @@ describe('getNewEntryTemplate()', () => {
     expect(getEntryTemplate).not.toHaveBeenCalled();
   });
 
+  it('should not look up a template for a companion file', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const companion = { ...collection, name: 'posts>itinerary' };
+
+    expect(getNewEntryTemplate({ collection: companion })).toBeUndefined();
+    expect(getEntryTemplate).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
   it('should warn about an unknown template', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
