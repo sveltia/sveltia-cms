@@ -1420,7 +1420,8 @@
  * @property {boolean} [allow_remove] Whether to allow users to remove items from the list. Default:
  * `true`.
  * @property {boolean} [allow_duplicate] Whether to allow users to duplicate items in the list.
- * Default: `true`.
+ * Default: the value of `allow_add`. Set it to `true` to keep duplicating available when
+ * `allow_add` is `false`.
  * @property {boolean} [allow_reorder] Whether to allow users to reorder items in the list. Default:
  * `true`.
  * @property {boolean} [add_to_top] Whether to add new items to the top of the list instead of the

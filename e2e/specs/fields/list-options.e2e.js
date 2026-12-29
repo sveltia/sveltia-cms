@@ -5,7 +5,8 @@ import { getEditor, getField } from '../../fixtures/ui.js';
  * A page whose List fields each turn off or change one of the list controls: adding, removing,
  * duplicating and reordering items, adding them to the top, and collapsing the items or the whole
  * list, with a list of objects, a list of strings and a list with types for the options that apply
- * to each. Two Object fields are collapsed only once filled.
+ * to each. Two Object fields are collapsed only once filled. A list that doesn’t allow adding still
+ * allows duplicating, so its items keep the value of their Hidden field.
  */
 const CONFIG = {
   backend: { name: 'test-repo' },
@@ -133,6 +134,18 @@ const CONFIG = {
           collapsed: 'auto',
           fields: [{ name: 'city', label: 'City', required: false }],
         },
+        {
+          name: 'sessions',
+          label: 'Sessions',
+          label_singular: 'Session',
+          widget: 'list',
+          allow_add: false,
+          allow_duplicate: true,
+          fields: [
+            { name: 'template', widget: 'hidden' },
+            { name: 'topic', label: 'Topic' },
+          ],
+        },
       ],
     },
   ],
@@ -176,6 +189,9 @@ const HOME = [
   '  email: hello@example.com',
   'address:',
   "  city: ''",
+  'sessions:',
+  '  - template: evening',
+  '    topic: Planets',
   '',
 ].join('\n');
 
@@ -250,6 +266,23 @@ test('hides the Add buttons and the item options of a list that doesn’t allow 
         'links: []\n',
       ),
     );
+});
+
+test('duplicates an item of a list that allows duplicating but not adding', async ({
+  cms,
+  page,
+}) => {
+  const sessions = getField(page, 'Sessions');
+
+  await expect(sessions.getByRole('button', { name: /Add/ })).toHaveCount(0);
+  await sessions.getByRole('button', { name: 'List Item Options' }).click();
+  await expect(page.getByRole('menuitem')).toHaveText(['Duplicate', 'Copy']);
+  await page.getByRole('menuitem', { name: 'Duplicate' }).click();
+  await expect(sessions.getByText('2 Sessions')).toBeVisible();
+  await save(page);
+
+  // The hidden value, which a blank item would lack, is in both items
+  await expect.poll(() => readHome(cms)).toBe(`${HOME}  - template: evening\n    topic: Planets\n`);
 });
 
 test('hides the Remove buttons of a list of strings that doesn’t allow removing', async ({

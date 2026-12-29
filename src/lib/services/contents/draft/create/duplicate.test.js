@@ -779,6 +779,66 @@ describe('contents/draft/create/duplicate', () => {
       expect(newDraft.currentValues.ja['items.0.secret']).toBe('new-value-en');
     });
 
+    it('should keep the value of a hidden field without a default value', async () => {
+      mockEntryDraft.currentValues = {
+        en: { 'items.0.template': 'hero', 'tags.0': 'a', 'tags.1': 'b', lang: 'en' },
+        // The second item only exists in this locale
+        ja: { 'items.0.template': 'old', 'items.1.template': 'card', 'tags.0': 'c', lang: 'ja' },
+      };
+
+      mockGetField.mockImplementation((/** @type {any} */ { keyPath }) => {
+        if (keyPath === 'items') {
+          return { widget: 'list', i18n: 'duplicate', fields: [] };
+        }
+
+        if (/^items\.\d+\.template$/.test(keyPath)) {
+          return { widget: 'hidden' };
+        }
+
+        if (keyPath === 'tags') {
+          return { widget: 'hidden', i18n: 'duplicate' };
+        }
+
+        return keyPath === 'lang' ? { widget: 'hidden', i18n: true } : undefined;
+      });
+
+      const newDraft = /** @type {any} */ (await duplicateDraft(entryDraft));
+
+      expect(mockGetHiddenFieldDefaultValueMap).not.toHaveBeenCalled();
+      expect(newDraft.currentValues).toEqual({
+        en: { 'items.0.template': 'hero', 'tags.0': 'a', 'tags.1': 'b', lang: 'en' },
+        ja: {
+          'items.0.template': 'hero',
+          'items.1.template': 'card',
+          'tags.0': 'a',
+          'tags.1': 'b',
+          lang: 'ja',
+        },
+      });
+    });
+
+    it('should replace the value of a hidden field without a default with a provided one', () => {
+      const fieldConfig = { widget: 'hidden', i18n: true };
+      const valueMap = { 'tags.0': 'a', 'tags.1': 'b' };
+
+      mockGetField.mockImplementation((/** @type {any} */ { keyPath }) =>
+        keyPath === 'tags' ? fieldConfig : undefined,
+      );
+
+      resetUniqueValues({
+        getFieldArgs: /** @type {any} */ ({ collectionName: 'posts' }),
+        locale: 'en',
+        defaultLocale: 'en',
+        valueMap,
+        canonicalSlugKey: 'translationKey',
+        aliasesKey: undefined,
+        orderFieldKey: undefined,
+        providedValues: { 'tags.0': 'c' },
+      });
+
+      expect(valueMap).toEqual({ 'tags.0': 'c' });
+    });
+
     it('should drop a duplicated hidden field the default locale doesn’t hold', async () => {
       mockEntryDraft.currentValues.ja.hiddenField = 'old-value';
 

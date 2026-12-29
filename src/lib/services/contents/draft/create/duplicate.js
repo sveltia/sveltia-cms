@@ -22,7 +22,7 @@ import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields
 import { isArrayItemKeyPath } from '$lib/services/contents/entry/key-paths';
 import { getEntryDisplayLocale } from '$lib/services/contents/entry/paths';
 import { getSlugKey } from '$lib/services/contents/entry/slug-key';
-import { pickSubtree } from '$lib/services/contents/entry/subtree';
+import { deleteSubtree, pickSubtree } from '$lib/services/contents/entry/subtree';
 import { findHiddenField } from '$lib/services/contents/fields/hidden/helpers';
 import { getInitialValue as getInitialUuidValue } from '$lib/services/contents/fields/uuid/helpers';
 import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
@@ -120,8 +120,12 @@ export const resetUniqueValues = ({
     if (locale === sourceLocale || isFieldTranslatable(fieldConfig.i18n)) {
       if (hidden) {
         // An object or array value is flattened into key paths below the field’s own, e.g.
-        // `tags.0`, which are replaced along with it once all the old values are gone
-        delete valueMap[keyPath];
+        // `tags.0`, which are replaced along with it once all the old values are gone. A field
+        // without a default value keeps its value, unless a provider gives it another one below
+        if (hidden.fieldConfig.default !== undefined) {
+          delete valueMap[keyPath];
+        }
+
         hiddenFields.set(hidden.keyPath, hidden.fieldConfig);
       } else {
         valueMap[keyPath] = getRenewedUniqueValue({
@@ -143,7 +147,10 @@ export const resetUniqueValues = ({
       })
     ) {
       if (hidden) {
-        delete valueMap[keyPath];
+        if (hidden.fieldConfig.default !== undefined) {
+          delete valueMap[keyPath];
+        }
+
         duplicatedHiddenKeyPaths.add(hidden.keyPath);
       } else {
         // Cleared for `fillUuidValues()` to copy the source locale’s new value
@@ -166,8 +173,9 @@ export const resetUniqueValues = ({
         defaultValues: providedValues,
       })
     ) {
+      deleteSubtree(valueMap, keyPath);
       Object.assign(valueMap, provided);
-    } else {
+    } else if (fieldConfig.default !== undefined) {
       valueMap[keyPath] = getRenewedUniqueValue({ fieldConfig, keyPath, locale, defaultLocale });
     }
   });
@@ -203,7 +211,14 @@ export const propagateDuplicatedValues = ({
   // locale’s new value rather than keeping the original entry’s or getting one of their own
   duplicatedHiddenFieldMap.forEach((keyPaths, locale) => {
     keyPaths.forEach((keyPath) => {
-      Object.assign(currentValues[locale], pickSubtree(sourceValueMap, keyPath));
+      const values = pickSubtree(sourceValueMap, keyPath);
+
+      // A field without a default value still has its old value here, which it keeps if the source
+      // locale has none
+      if (Object.keys(values).length) {
+        deleteSubtree(currentValues[locale], keyPath);
+        Object.assign(currentValues[locale], values);
+      }
     });
   });
 

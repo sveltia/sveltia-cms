@@ -942,6 +942,40 @@ describe('ListEditorComplex (more)', () => {
     await expect.element(page.getByRole('menuitem', { name: 'Add Item Above' })).toBeVisible();
   });
 
+  test('offers Duplicate without Add if duplicating is explicitly allowed', async () => {
+    const { draft } = await renderEditor(
+      { ...authorsField, allow_add: false, allow_duplicate: true },
+      { 'authors.0.name': 'Melvin' },
+    );
+
+    expect(page.getByRole('button', { name: /Add\W+Author/ }).elements()).toHaveLength(0);
+    await page.getByRole('button', { name: 'List Item Options' }).click();
+    await expect.element(page.getByRole('menuitem', { name: 'Copy' })).toBeVisible();
+    expect(page.getByRole('menuitem').elements()).toHaveLength(2);
+    await page.getByRole('menuitem', { name: 'Duplicate' }).click();
+    await expect.poll(() => getStoredItems(draft, 'authors')).toHaveLength(2);
+    expect(getStoredItems(draft, 'authors')[1].name).toBe('Melvin');
+  });
+
+  test('offers no Duplicate in a full list, even if explicitly allowed', async () => {
+    await renderEditor(
+      { ...authorsField, allow_add: false, allow_duplicate: true, max: 2 },
+      { 'authors.0.name': 'Melvin', 'authors.1.name': 'Elsie' },
+    );
+
+    await page.getByRole('button', { name: 'List Item Options' }).first().click();
+    await expect.element(page.getByRole('menuitem', { name: 'Copy' })).toBeVisible();
+    expect(page.getByRole('menuitem', { name: 'Duplicate' }).elements()).toHaveLength(0);
+  });
+
+  test('offers no Duplicate by default if adding isn’t allowed', async () => {
+    await renderEditor({ ...authorsField, allow_add: false }, { 'authors.0.name': 'Melvin' });
+
+    await page.getByRole('button', { name: 'List Item Options' }).click();
+    await expect.element(page.getByRole('menuitem', { name: 'Copy' })).toBeVisible();
+    expect(page.getByRole('menuitem', { name: 'Duplicate' }).elements()).toHaveLength(0);
+  });
+
   test('shows shorter summaries on a small screen', async () => {
     env.isSmallScreen = true;
 

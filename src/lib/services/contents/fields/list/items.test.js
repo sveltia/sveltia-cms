@@ -392,6 +392,25 @@ describe('createListItem()', () => {
       expect(fr.choices).not.toBe(en.choices);
     });
 
+    test('keeps the value of a Hidden field without a default value', () => {
+      /** @type {import('$lib/types/public').Field[]} */
+      const fields = [
+        { name: 'template', widget: 'hidden' },
+        { name: 'meta', widget: 'hidden' },
+      ];
+
+      const valueList = [{ template: 'hero', meta: { size: 'large' } }];
+      const item = createListItem({ ...args, subFields: fields, valueList, dupIndex: 0 });
+
+      expect(item).toMatchObject({ template: 'hero', meta: { size: 'large' } });
+      expect(item.meta).not.toBe(valueList[0].meta);
+
+      // So does a pasted item
+      expect(
+        createListItem({ ...args, subFields: fields, valueList: [], sourceItem: valueList[0] }),
+      ).toMatchObject({ template: 'hero', meta: { size: 'large' } });
+    });
+
     test('resolves the type of a duplicated item of a list with variable types', () => {
       /** @type {any[]} */
       const types = [{ name: 'author', fields: [{ name: 'id', widget: 'uuid' }] }];

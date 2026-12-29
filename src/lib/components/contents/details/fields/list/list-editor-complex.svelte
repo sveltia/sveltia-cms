@@ -109,7 +109,7 @@
     // Field type-specific options
     allow_add: allowAdd = true,
     allow_remove: allowRemove = true,
-    allow_duplicate: allowDuplicate = true,
+    allow_duplicate: allowDuplicate = allowAdd,
     allow_reorder: allowReorder = true,
     summary,
     thumbnail: thumbnailFieldName,

@@ -14,7 +14,13 @@ import { isDuplicatedField, isFieldInLocale } from '$lib/services/contents/i18n/
  * InternalLocaleCode,
  * LocaleContentMap,
  * } from '$lib/types/private';
- * @import { ComputeField, Field, FieldKeyPath, UuidField } from '$lib/types/public';
+ * @import {
+ * ComputeField,
+ * Field,
+ * FieldKeyPath,
+ * HiddenField,
+ * UuidField,
+ * } from '$lib/types/public';
  */
 
 /**
@@ -29,7 +35,8 @@ export const UNIQUE_VALUE_FIELD_TYPES = ['uuid', 'compute', 'hidden'];
  * share the values unique to its source: a UUID field gets a new UUID, unless it’s empty, which is
  * filled in later as with a new entry or item; a Compute field with a UUID tag is cleared, as it
  * keeps the UUIDs found in its current value when it’s resolved again; and a Hidden field gets its
- * default value again, which can hold a UUID tag as well. Any other field keeps its value.
+ * default value again, which can hold a UUID tag as well. Any other field keeps its value, and so
+ * does a Hidden field without a default value, as the user would have no way to enter it again.
  * @param {object} args Arguments.
  * @param {Field} args.fieldConfig Field configuration.
  * @param {FieldKeyPath} args.keyPath Field key path.
@@ -49,7 +56,7 @@ export const getRenewedUniqueValue = ({ fieldConfig, keyPath, value, locale, def
     return hasUuidTag(/** @type {ComputeField} */ (fieldConfig).value) ? '' : value;
   }
 
-  if (fieldType === 'hidden') {
+  if (fieldType === 'hidden' && /** @type {HiddenField} */ (fieldConfig).default !== undefined) {
     return getHiddenFieldDefaultValueMap({ fieldConfig, keyPath, locale, defaultLocale })[keyPath];
   }
 

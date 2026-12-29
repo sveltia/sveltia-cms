@@ -253,6 +253,16 @@ describe('getRenewedUniqueValue()', () => {
     );
   });
 
+  test('keeps the value of a Hidden field without a default value', () => {
+    const fieldConfig = { name: 'x', widget: 'hidden' };
+
+    expect(getRenewedUniqueValue({ ...args, fieldConfig, value: 'hero' })).toBe('hero');
+    // An empty default value is still a default value
+    expect(
+      getRenewedUniqueValue({ ...args, fieldConfig: { ...fieldConfig, default: '' }, value: 'a' }),
+    ).toBe('');
+  });
+
   test('keeps the value of any other field', () => {
     const fieldConfig = { name: 'x', widget: 'string' };
 

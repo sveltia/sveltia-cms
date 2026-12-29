@@ -94,16 +94,18 @@
 >
   {#snippet popup()}
     <Menu ariaLabel={_('list_item_options')}>
+      {#if allowDuplicate && !hasMaxItems}
+        <MenuItem
+          label={_('duplicate')}
+          disabled={isAddDisabled || unknownType}
+          onclick={() => addItem({ index: index + 1, dupIndex: index })}
+        />
+      {/if}
       {#if allowAdd && !hasMaxItems}
-        {#if allowDuplicate}
-          <MenuItem
-            label={_('duplicate')}
-            disabled={isAddDisabled || unknownType}
-            onclick={() => addItem({ index: index + 1, dupIndex: index })}
-          />
-        {/if}
         {@render addPositionItems(index, 'above')}
         {@render addPositionItems(index + 1, 'below')}
+      {/if}
+      {#if (allowDuplicate || allowAdd) && !hasMaxItems}
         <Divider />
       {/if}
       <!-- An item can be copied from a read-only list as well -->

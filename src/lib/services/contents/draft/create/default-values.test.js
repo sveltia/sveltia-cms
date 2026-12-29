@@ -858,8 +858,8 @@ describe('with i18n', () => {
 
     const other = await duplicateDraft(/** @type {any} */ ({ current: draft }));
 
-    expect(other?.currentValues.en['media.mark']).not.toBe('provided');
-    expect(other?.currentValues.en['media.mark']).not.toBe('mine');
+    // The field has no default value, so it keeps the value of the original entry
+    expect(other?.currentValues.en['media.mark']).toBe('mine');
   });
 
   test('gives the list items of a duplicate no values meant for other items', async () => {
