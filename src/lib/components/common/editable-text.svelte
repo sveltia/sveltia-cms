@@ -108,6 +108,14 @@
   };
 
   /**
+   * Get the dialog an element is in. An editor pane is a `<dialog>` as well, which is just a box on
+   * the page unless it’s shown as a modal in the preview fullscreen mode.
+   * @param {Element | undefined} element Element.
+   * @returns {Element | null | undefined} Dialog, if any.
+   */
+  const getDialog = (element) => element?.closest('dialog:not(.pane-wrapper), dialog:modal');
+
+  /**
    * Cancel the editing with the Escape key, wherever the focus is, as it may have left the text
    * field, e.g. with a click on a blank area. The key is used up, so it doesn’t also close the
    * entry editor.
@@ -119,7 +127,7 @@
       !event.defaultPrevented &&
       matchesShortcuts(event, 'Escape') &&
       // A dialog opened meanwhile, such as a confirmation, takes the key itself
-      /** @type {Element} */ (event.target).closest('dialog') === wrapper?.closest('dialog')
+      getDialog(/** @type {Element} */ (event.target)) === getDialog(wrapper)
     ) {
       event.preventDefault();
       event.stopPropagation();

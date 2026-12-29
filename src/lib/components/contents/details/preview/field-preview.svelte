@@ -128,7 +128,8 @@
       click picks that one. Not on a touch screen, where the hover state sticks after a tap */
 
     @media (hover: hover) {
-      &:hover:not(:has([data-key-path]:hover)) {
+      /* Not in fullscreen mode, where a click does nothing */
+      &:hover:not(:has([data-key-path]:hover), :global(:modal *)) {
         background-color: color-mix(in srgb, var(--sui-color-background-hover) 50%, transparent);
       }
     }

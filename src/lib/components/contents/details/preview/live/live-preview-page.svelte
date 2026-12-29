@@ -13,6 +13,7 @@
   import { buildEntryMessage } from '$lib/services/contents/editor/live-preview/draft-data';
   import { createPageConnection } from '$lib/services/contents/editor/live-preview/page-connection';
   import { createPreviewUpdater } from '$lib/services/contents/editor/live-preview/updater';
+  import { exitPreviewFullscreenFromPage } from '$lib/services/contents/editor/preview-fullscreen.svelte';
   import { entryEditorSettings } from '$lib/services/contents/editor/settings';
 
   /**
@@ -205,6 +206,12 @@
        */
       onFocus: (keyPath) => {
         highlightEditorField({ locale, keyPath });
+      },
+      /**
+       * Leave fullscreen mode, the only thing the key does while the preview has the focus.
+       */
+      onEscapeKey: () => {
+        exitPreviewFullscreenFromPage(iframe);
       },
     });
 

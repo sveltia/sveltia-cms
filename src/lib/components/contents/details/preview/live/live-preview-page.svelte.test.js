@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
 import { cmsConfig } from '$lib/services/config';
+import { exitPreviewFullscreenFromPage } from '$lib/services/contents/editor/preview-fullscreen.svelte';
 import { entryEditorSettings } from '$lib/services/contents/editor/settings';
 import { createMockDraft, renderWithDraft } from '$lib/test/draft';
 
@@ -18,6 +19,9 @@ const mocks = vi.hoisted(() => ({
   buildEntryMessage: vi.fn(),
 }));
 
+vi.mock('$lib/services/contents/editor/preview-fullscreen.svelte', () => ({
+  exitPreviewFullscreenFromPage: vi.fn(),
+}));
 vi.mock('$lib/services/contents/editor/live-preview/draft-data', () => ({
   getPreviewData: mocks.getPreviewData,
   buildEntryMessage: mocks.buildEntryMessage,
@@ -91,6 +95,12 @@ describe('LivePreviewPage', () => {
       locale: '_default',
       keyPath: 'title',
     });
+
+    connectionArgs().onEscapeKey();
+    expect(exitPreviewFullscreenFromPage).toHaveBeenCalledExactlyOnceWith(
+      document.querySelector('iframe'),
+    );
+
     connectionArgs().onLost();
     await expect.element(page.getByText('Connecting to the live preview…')).toBeVisible();
     connectionArgs().onTimeout();

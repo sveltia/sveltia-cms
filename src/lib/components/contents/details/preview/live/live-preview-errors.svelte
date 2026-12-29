@@ -7,6 +7,7 @@
   import { Alert, Button } from '@sveltia/ui';
 
   import { highlightEditorField } from '$lib/services/contents/editor/fields';
+  import { exitPreviewFullscreen } from '$lib/services/contents/editor/preview-fullscreen.svelte';
 
   /**
    * @import { InternalLocaleCode } from '$lib/types/private';
@@ -58,6 +59,8 @@
               variant="link"
               {label}
               onclick={() => {
+                // The field is in the Edit Pane, which is behind the preview in fullscreen mode
+                exitPreviewFullscreen();
                 highlightEditorField({ locale, keyPath });
               }}
             />

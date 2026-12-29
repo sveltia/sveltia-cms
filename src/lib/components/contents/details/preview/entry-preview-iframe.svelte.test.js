@@ -3,6 +3,10 @@ import { createRawSnippet } from 'svelte';
 import { describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 
+import {
+  fullscreenPaneId,
+  togglePreviewFullscreen,
+} from '$lib/services/contents/editor/preview-fullscreen.svelte';
 import { createMockDraft, renderWithDraft } from '$lib/test/draft';
 
 import EntryPreviewIframe from './entry-preview-iframe.svelte';
@@ -61,6 +65,24 @@ describe('EntryPreviewIframe', () => {
     expect(
       [...doc.querySelectorAll('link[rel="stylesheet"]')].map((el) => el.getAttribute('href')),
     ).toEqual(['https://example.com/a.css', 'https://example.com/b.css']);
+  });
+
+  test('leaves fullscreen mode with the Escape key pressed in the frame', async () => {
+    const { container } = await renderWithDraft(EntryPreviewIframe, {
+      draft: createMockDraft(),
+      props: { locale: 'en', styleURLs: [], children },
+    });
+
+    await expect
+      .poll(() => getDocument(container)?.querySelector('.preview-content')?.textContent)
+      .toBe('Hello');
+    togglePreviewFullscreen('a');
+
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+
+    getDocument(container)?.querySelector('.preview-content')?.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(fullscreenPaneId.current).toBeUndefined();
   });
 
   test('adds the styles for the field previews, but not for a React component', async () => {

@@ -78,7 +78,8 @@ self.postMessage({ type: 'sveltia-cms:ready', version: 1 });
 `;
 
 /**
- * A page that shows the drafts it’s given, and asks for a field to be highlighted when clicked.
+ * A page that shows the drafts it’s given, asks for a field to be highlighted when clicked, and
+ * tells when the Escape key is pressed.
  */
 const PAGE = `<!DOCTYPE html>
 <html lang="en">
@@ -98,6 +99,11 @@ const PAGE = `<!DOCTYPE html>
       };
       document.querySelector('#title').addEventListener('click', () => {
         port1.postMessage({ type: 'sveltia-cms:focus', keyPath: 'title' });
+      });
+      document.addEventListener('keydown', ({ key }) => {
+        if (key === 'Escape') {
+          port1.postMessage({ type: 'sveltia-cms:escape' });
+        }
       });
       parent.postMessage({ type: 'sveltia-cms:ready', version: 1 }, location.origin, [port2]);
     </script>
@@ -196,6 +202,33 @@ test.describe('with a renderer worker', () => {
     await expect(preview.getByRole('heading', { name: 'Hello' })).toBeVisible();
   });
 
+  test('fills the page in fullscreen mode, left with the Escape key in the frame', async ({
+    cms,
+    page,
+  }) => {
+    const editor = await createEntry({ cms, page });
+    const pane = page.getByRole('dialog', { name: /^Preview/ });
+
+    const heading = editor
+      .frameLocator('iframe[title="Content Preview"]')
+      .getByRole('heading', { name: 'Hello' });
+
+    await editor.getByRole('textbox', { name: 'Title' }).fill('Hello');
+    await expect(heading).toBeVisible();
+    await editor.getByRole('button', { name: 'Enter Fullscreen' }).click();
+    // The click is ignored, but moves the focus to the frame
+    await heading.click();
+    await page.waitForTimeout(200);
+    await expect(pane).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(pane).toBeHidden();
+    await expect(editor).toBeVisible();
+
+    // The preview is still live
+    await editor.getByRole('textbox', { name: 'Title' }).fill('Hello again');
+    await expect(heading).toHaveText('Hello again');
+  });
+
   test('gives the renderer the file list and the files it asks for', async ({ cms, page }) => {
     await cms.open();
     await cms.seed({
@@ -284,6 +317,35 @@ test.describe('with a page', () => {
     await editor.getByRole('textbox', { name: 'Body' }).focus();
     await preview.getByRole('heading', { name: 'Hello' }).click();
     await expect(editor.getByRole('textbox', { name: 'Title' })).toBeFocused();
+
+    // Not in fullscreen mode, which hides the field
+    const pane = page.getByRole('dialog', { name: /^Preview/ });
+
+    await editor.getByRole('button', { name: 'Enter Fullscreen' }).click();
+    await preview.getByRole('heading', { name: 'Hello' }).click();
+    await page.waitForTimeout(200);
+    await expect(pane).toBeVisible();
+
+    // The page has the focus, and passes the key on
+    await page.keyboard.press('Escape');
+    await expect(pane).toBeHidden();
+    await expect(editor).toBeVisible();
+
+    // A click right afterwards, which the page could have lured the user into, is ignored
+    const box = /** @type {{ x: number, y: number }} */ (
+      await editor.getByRole('button', { name: 'Enter Fullscreen' }).boundingBox()
+    );
+
+    await page.mouse.click(box.x + 8, box.y + 8);
+    await page.waitForTimeout(600);
+    await expect(pane).toBeHidden();
+    await page.mouse.click(box.x + 8, box.y + 8);
+    await expect(pane).toBeVisible();
+    await pane.getByRole('button', { name: 'Exit Fullscreen' }).click();
+
+    // The same page is still connected
+    await editor.getByRole('textbox', { name: 'Title' }).fill('Hello again');
+    await expect(preview.getByRole('heading', { name: 'Hello again' })).toBeVisible();
   });
 });
 

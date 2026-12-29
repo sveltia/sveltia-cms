@@ -8,6 +8,10 @@ import {
 import { backendName } from '$lib/services/backends';
 import { repository } from '$lib/services/backends/git/github/repository';
 import { getCollection } from '$lib/services/contents/collection';
+import {
+  exitPreviewFullscreen,
+  fullscreenPaneId,
+} from '$lib/services/contents/editor/preview-fullscreen.svelte';
 import { entryEditorSettings } from '$lib/services/contents/editor/settings';
 import { deployPollTimedOut } from '$lib/services/deployments';
 import { recheckDeployments } from '$lib/services/deployments/poll';
@@ -215,6 +219,30 @@ describe('PaneHeader', () => {
     expect(draft.currentLocales.fr).toBe(true);
     // The translatable field starts empty rather than duplicated from the default locale
     expect(draft.currentValues.fr).toEqual({ title: '' });
+  });
+
+  test('has a button for the fullscreen mode of a preview pane', async () => {
+    exitPreviewFullscreen();
+    await renderHeader({
+      thisPane: createRawState({ mode: 'preview', locale: 'en' }),
+      thatPane: createRawState({ mode: 'edit', locale: 'en' }),
+    });
+
+    await page.getByRole('button', { name: 'Enter Fullscreen' }).click();
+    expect(fullscreenPaneId.current).toBe('pane-1-header');
+    await page.getByRole('button', { name: 'Exit Fullscreen' }).click();
+    expect(fullscreenPaneId.current).toBeUndefined();
+  });
+
+  test.each([
+    ['an edit pane', { mode: 'edit', locale: 'en' }, false],
+    ['a disabled locale', { mode: 'preview', locale: 'de' }, false],
+    ['a small screen', { mode: 'preview', locale: 'en' }, true],
+  ])('has no fullscreen button for %s', async (_name, pane, small) => {
+    env.isSmallScreen = small;
+    await renderHeader({ thisPane: createRawState(pane) });
+    await expect.element(page.getByRole('toolbar')).toBeInTheDocument();
+    expect(page.getByRole('button', { name: 'Enter Fullscreen' }).elements()).toHaveLength(0);
   });
 
   test('links to the entry on the live site', async () => {

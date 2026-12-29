@@ -17,6 +17,10 @@ import {
   editorSecondPane,
   showContentOverlay,
 } from '$lib/services/contents/editor';
+import {
+  fullscreenPaneId,
+  togglePreviewFullscreen,
+} from '$lib/services/contents/editor/preview-fullscreen.svelte';
 import { entryEditorSettings } from '$lib/services/contents/editor/settings';
 import { env } from '$lib/services/user/env.svelte';
 import { prefs } from '$lib/services/user/prefs.svelte';
@@ -145,6 +149,22 @@ describe('ContentDetailsOverlay with companion files', () => {
     await expect.element(editor.getByRole('textbox', { name: 'Title' })).toBeVisible();
     await tab('Validity').click();
     await expect.element(office).toHaveValue('Bern');
+  });
+
+  test('ends fullscreen mode when the tab of the pane is hidden', async () => {
+    const entryDraft = await renderNewEntry();
+
+    await page.getByRole('button', { name: 'Enter Fullscreen' }).click();
+    expect(fullscreenPaneId.current).toBe('second-pane-header');
+
+    // The tabs are behind the pane, but the app can show another file
+    /** @type {any} */ (entryDraft.current).activeFile = 'validity';
+    await expect.poll(() => fullscreenPaneId.current).toBeUndefined();
+    expect(document.querySelector('dialog:modal')).toBeNull();
+
+    // A pane of a hidden file can’t be in the mode
+    togglePreviewFullscreen('second-pane-header');
+    await expect.poll(() => fullscreenPaneId.current).toBeUndefined();
   });
 
   test('marks and shows the file with an error, and highlights a field in it', async () => {

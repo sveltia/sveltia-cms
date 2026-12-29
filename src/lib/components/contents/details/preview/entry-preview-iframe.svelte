@@ -25,6 +25,7 @@
     getPreviewFrameFieldStyles,
     observeComponentStyles,
   } from '$lib/services/contents/editor/preview-frame-styles';
+  import { handlePreviewFullscreenEscape } from '$lib/services/contents/editor/preview-fullscreen.svelte';
   import { getCanonicalLocale, getDirection } from '$lib/services/contents/i18n';
 
   /**
@@ -223,6 +224,8 @@
       // In the capture phase, so the preview can’t stop the events from getting here
       contentDocument?.addEventListener('pointerdown', markInteracted, true);
       contentDocument?.addEventListener('keydown', markInteracted, true);
+      // After any listener of the preview, which can use the Escape key up
+      contentDocument?.addEventListener('keydown', handlePreviewFullscreenEscape);
 
       try {
         await mountComponent();

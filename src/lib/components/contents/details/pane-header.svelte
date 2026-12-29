@@ -19,6 +19,11 @@
   import { getValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
   import { getLocaleContentLabel } from '$lib/services/contents/editor/panes';
   import {
+    fullscreenPaneId,
+    isPreviewFullscreenAvailable,
+    togglePreviewFullscreen,
+  } from '$lib/services/contents/editor/preview-fullscreen.svelte';
+  import {
     getPreviewViewportState,
     updatePreviewViewport,
   } from '$lib/services/contents/editor/preview-viewport';
@@ -110,6 +115,9 @@
   /* v8 ignore next -- the header is only rendered for a pane while the draft is there */
   const canPreview = $derived(entryDraft.current?.canPreview ?? true);
   const previewViewport = $derived(getPreviewViewportState(entryDraft.current, thisPane.current));
+  const canFullscreen = $derived(
+    isPreviewFullscreenAvailable(entryDraft.current, thisPane.current),
+  );
   // Without another pane on a large screen, the switcher offers the preview in this pane, even when
   // there’s only one locale to switch between
   const previewInThisPane = $derived(
@@ -174,6 +182,26 @@
       >
         {#snippet startIcon()}
           <Icon name="devices" />
+        {/snippet}
+      </Button>
+    {/if}
+    {#if canFullscreen}
+      {const fullscreen = $derived(fullscreenPaneId.current === id)}
+      {const fullscreenLabel = $derived(
+        _(fullscreen ? 'exit_preview_fullscreen' : 'enter_preview_fullscreen'),
+      )}
+      <Button
+        variant="ghost"
+        iconic
+        class="preview-fullscreen-toggle"
+        aria-label={fullscreenLabel}
+        tooltip={fullscreenLabel}
+        onclick={() => {
+          togglePreviewFullscreen(id);
+        }}
+      >
+        {#snippet startIcon()}
+          <Icon name={fullscreen ? 'fullscreen_exit' : 'fullscreen'} />
         {/snippet}
       </Button>
     {/if}

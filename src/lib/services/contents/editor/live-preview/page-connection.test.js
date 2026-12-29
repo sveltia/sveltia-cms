@@ -31,6 +31,7 @@ const setUp = ({ opaque = false } = {}) => {
     onLost: vi.fn(),
     onEscape: vi.fn(),
     onFocus: vi.fn(),
+    onEscapeKey: vi.fn(),
   };
 
   const connection = createPageConnection({ iframe, opaque, ...callbacks });
@@ -113,6 +114,17 @@ describe.each([
     port.onmessage({ data: undefined });
     receive({ type: 'sveltia-cms:focus', keyPath: 'b' });
     expect(onFocus).toHaveBeenCalledExactlyOnceWith('a');
+  });
+
+  test('takes the Escape key over the port only', () => {
+    const { connection, receive, onEscapeKey, port } = setUp({ opaque });
+
+    connection.navigate(`${ORIGIN}/a/`);
+    receive(ready);
+    receive({ type: 'sveltia-cms:escape' });
+    expect(onEscapeKey).not.toHaveBeenCalled();
+    port.onmessage({ data: { type: 'sveltia-cms:escape' } });
+    expect(onEscapeKey).toHaveBeenCalledOnce();
   });
 
   test.each([

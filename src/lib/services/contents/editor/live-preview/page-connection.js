@@ -34,6 +34,8 @@ import {
  * has loaded a page on the CMS’s own origin, e.g. after a redirect.
  * @param {(keyPath: string) => void} args.onFocus Function called when the page asks for a field
  * to be highlighted.
+ * @param {() => void} args.onEscapeKey Function called when the page says the Escape key has been
+ * pressed in it, which the CMS can’t see on its own.
  * @returns {PageConnection} Connection.
  */
 export const createPageConnection = ({
@@ -44,6 +46,7 @@ export const createPageConnection = ({
   onLost,
   onEscape,
   onFocus,
+  onEscapeKey,
 }) => {
   /** @type {string | undefined} Origin of the page’s messages. */
   let origin;
@@ -116,6 +119,8 @@ export const createPageConnection = ({
       unanswered = 0;
     } else if (type === 'sveltia-cms:focus' && typeof keyPath === 'string') {
       onFocus(keyPath);
+    } else if (type === 'sveltia-cms:escape') {
+      onEscapeKey();
     }
   };
 

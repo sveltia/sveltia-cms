@@ -2168,6 +2168,9 @@ preview_file: '{$name} をプレビュー'
 # Responsive design mode of the preview pane, which shows the preview at the size of a device.
 # Label of the button that turns the mode on and off
 responsive_design_mode: レスポンシブデザインモード
+# Fullscreen mode of the preview pane. Labels of the button that turns the mode on and off
+enter_preview_fullscreen: 全画面表示
+exit_preview_fullscreen: 全画面表示を終了
 # Accessible label of the bar of controls above the preview
 preview_size_controls: プレビューサイズの操作
 # Accessible label of the menu of viewport sizes

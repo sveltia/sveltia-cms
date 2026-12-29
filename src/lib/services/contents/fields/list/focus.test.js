@@ -28,7 +28,13 @@ describe('isFocusLeaving', () => {
       </div>
       <dialog><button id="in-dialog"></button></dialog>
       <div popover="manual"><button id="in-popover"></button></div>
+      <dialog open class="pane-wrapper"><input id="in-other-pane" /></dialog>
     `;
+  });
+
+  // An editor pane is a `<dialog>` without being an overlay
+  test('tells the focus has left when it goes to another pane', () => {
+    expect(check('in-other-pane')).toBe(true);
   });
 
   test('tells the focus has left only when it goes elsewhere in the page', () => {

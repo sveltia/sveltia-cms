@@ -9,6 +9,10 @@ import {
   receivesFrameEvents,
   scrollThroughOverlay,
 } from '$lib/services/contents/editor/live-preview/interaction';
+import {
+  fullscreenPaneId,
+  togglePreviewFullscreen,
+} from '$lib/services/contents/editor/preview-fullscreen.svelte';
 
 vi.mock('$lib/services/contents/editor/fields', () => ({
   highlightPreviewTemplateField: vi.fn(),
@@ -79,6 +83,21 @@ describe('listenToFrame()', () => {
 
     doc.querySelector('form')?.dispatchEvent(submit);
     expect(submit.defaultPrevented).toBe(true);
+  });
+});
+
+describe('listenToFrame() in fullscreen mode', () => {
+  test('leaves the mode with the Escape key', () => {
+    const doc = parse('<p>x</p>');
+
+    listenToFrame(doc, 'en');
+    togglePreviewFullscreen('a');
+
+    const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Escape' });
+
+    doc.querySelector('p')?.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(fullscreenPaneId.current).toBeUndefined();
   });
 });
 

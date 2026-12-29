@@ -123,6 +123,30 @@ describe('EditableText', () => {
     expect(onKeyDown).toHaveBeenCalledOnce();
   });
 
+  // An editor pane is a `<dialog>` which is just a box, unlike the page around it
+  test('cancels with the Escape key once the focus has left the pane it’s in', async () => {
+    const props = await renderEditableText();
+    const pane = document.createElement('dialog');
+    const wrapper = /** @type {HTMLElement} */ (document.querySelector('.editable-text'));
+    const parent = /** @type {HTMLElement} */ (wrapper.parentElement);
+
+    pane.className = 'pane-wrapper';
+    pane.setAttribute('open', '');
+    parent.append(pane);
+    pane.append(wrapper);
+    onTestFinished(() => {
+      parent.append(wrapper);
+      pane.remove();
+    });
+
+    await page.getByRole('button', { name: 'Rename' }).click();
+    await expect.element(page.getByRole('textbox')).toHaveFocus();
+    /** @type {HTMLElement} */ (document.activeElement).blur();
+    expect(document.activeElement).toBe(document.body);
+    await userEvent.keyboard('{Escape}');
+    await expect.poll(() => props.editing).toBe(false);
+  });
+
   test('doesn’t apply the text with the Enter key that commits an IME conversion', async () => {
     const props = await renderEditableText();
 

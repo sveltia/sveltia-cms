@@ -22,7 +22,8 @@ export const isFocusLeaving = ({ currentTarget, relatedTarget }) => {
     return false;
   }
 
-  const overlay = target.closest('dialog, [popover]');
+  // An editor pane is a `<dialog>` as well, which is only an overlay in the preview fullscreen mode
+  const overlay = target.closest('dialog:not(.pane-wrapper), [popover]');
 
   // The editor itself can be in a dialog
   return !overlay || overlay.contains(root);

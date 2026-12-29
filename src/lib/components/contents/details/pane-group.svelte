@@ -17,6 +17,7 @@
 
   import PaneBody from '$lib/components/contents/details/pane-body.svelte';
   import PaneHeader from '$lib/components/contents/details/pane-header.svelte';
+  import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import {
     getPaneLabel,
     getPaneSizes,
@@ -24,6 +25,11 @@
     savePaneSplit,
   } from '$lib/services/contents/editor/panes';
   import { afterPendingFieldUpdates } from '$lib/services/contents/editor/pending';
+  import {
+    attachPreviewFullscreen,
+    fullscreenPaneId,
+    isPreviewFullscreenAvailable,
+  } from '$lib/services/contents/editor/preview-fullscreen.svelte';
 
   /**
    * @import { EntryEditorPane } from '$lib/types/private';
@@ -36,10 +42,13 @@
    * @property {string | undefined} paneStateKey Key the pane sizes are saved under.
    * @property {string} [idSuffix] Suffix of the element IDs, which tells the panes of the files of
    * an entry apart.
+   * @property {boolean} [hidden] Whether the panes are those of a file not currently shown.
    */
 
+  const entryDraft = getEntryDraftContext();
+
   /** @type {Props} */
-  let { firstPane, secondPane, paneStateKey, idSuffix = '' } = $props();
+  let { firstPane, secondPane, paneStateKey, idSuffix = '', hidden = false } = $props();
 
   /**
    * Width of the first pane in pixels, used to place the pane swap button over the gutter between
@@ -77,14 +86,32 @@
 )}
   {const thisPane = $derived(position === 'first' ? firstPane : secondPane)}
   {const thatPane = $derived(position === 'first' ? secondPane : firstPane)}
-  <div class="pane-wrapper">
+  {const paneId = $derived(`${position}-pane-header${idSuffix}`)}
+  {const fullscreen = $derived(fullscreenPaneId.current === paneId)}
+  <!-- A non-modal `<dialog>` is just a box, until it’s shown as a modal in fullscreen mode. Until
+    then, it’s an unnamed `group`, which screen readers pass over -->
+  <dialog
+    open
+    class="pane-wrapper"
+    role={fullscreen ? undefined : 'group'}
+    aria-label={fullscreen ? getPaneLabel({ locale, mode }) : undefined}
+    {@attach attachPreviewFullscreen({
+      paneId,
+      /**
+       * Check whether the pane can be in fullscreen mode.
+       * @returns {boolean} Result.
+       */
+      isAvailable: () =>
+        !hidden && isPreviewFullscreenAvailable(entryDraft.current, thisPane.current),
+    })}
+  >
     <Group
       class="pane"
       ariaLabel={getPaneLabel({ locale, mode })}
       data-locale={locale}
       data-mode={mode}
     >
-      <PaneHeader id={`${position}-pane-header${idSuffix}`} {thisPane} {thatPane} />
+      <PaneHeader id={paneId} {thisPane} {thatPane} />
       {#if position === 'first'}
         <PaneBody
           id={`first-pane-body${idSuffix}`}
@@ -101,7 +128,7 @@
         />
       {/if}
     </Group>
-  </div>
+  </dialog>
 {/snippet}
 
 {#if firstPane.current && secondPane.current}
@@ -146,6 +173,32 @@
 <style>
   .pane-wrapper {
     display: contents;
+    /* Reset the color the browser gives a `<dialog>`, which its content would inherit */
+    color: inherit;
+
+    /* Fill the page in fullscreen mode */
+    &:modal {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      box-sizing: border-box;
+      margin: 0;
+      border: 0;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+        env(safe-area-inset-left);
+      width: 100dvw;
+      height: 100dvh;
+      max-width: none;
+      max-height: none;
+      overflow: hidden;
+      color: var(--sui-color-text);
+      background-color: var(--sui-color-background);
+
+      &::backdrop {
+        background: transparent;
+      }
+    }
 
     :global {
       & > .pane {

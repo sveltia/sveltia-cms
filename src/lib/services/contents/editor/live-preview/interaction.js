@@ -2,6 +2,7 @@ import {
   highlightPreviewTemplateField,
   rememberSelection,
 } from '$lib/services/contents/editor/fields';
+import { handlePreviewFullscreenEscape } from '$lib/services/contents/editor/preview-fullscreen.svelte';
 
 /**
  * @import { InternalLocaleCode } from '$lib/types/private';
@@ -73,6 +74,7 @@ export const listenToFrame = (doc, locale) => {
   doc.addEventListener('click', preventNavigation);
   doc.addEventListener('auxclick', preventNavigation);
   doc.addEventListener('keydown', listener);
+  doc.addEventListener('keydown', handlePreviewFullscreenEscape);
   doc.addEventListener('submit', (event) => event.preventDefault());
 };
 

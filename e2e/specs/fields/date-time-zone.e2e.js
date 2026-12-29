@@ -82,7 +82,7 @@ const getControls = (editor) => {
 const pickZone = async (page, zone, city, name) => {
   await zone.click();
 
-  const popup = page.locator('dialog:not([inert])');
+  const popup = page.locator('dialog.modal:not([inert])');
 
   await popup.getByRole('searchbox').fill(city);
   await popup.getByRole('option', { name: new RegExp(name) }).click();

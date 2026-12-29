@@ -1,3 +1,4 @@
+import { sleep } from '@sveltia/utils/misc';
 import { flushSync } from 'svelte';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
@@ -16,6 +17,10 @@ import {
   showContentOverlay,
   showDuplicateToast,
 } from '$lib/services/contents/editor';
+import {
+  exitPreviewFullscreen,
+  fullscreenPaneId,
+} from '$lib/services/contents/editor/preview-fullscreen.svelte';
 import { entryEditorSettings } from '$lib/services/contents/editor/settings';
 import { sidebarSheetPanel } from '$lib/services/contents/editor/sidebar';
 import { user } from '$lib/services/user/account.svelte';
@@ -156,6 +161,7 @@ describe('ContentDetailsOverlay', () => {
     lockedBranch.current = undefined;
     allUnpublishedEntries.current = [];
     window.history.replaceState(null, '');
+    exitPreviewFullscreen();
   });
 
   test('shows the editor and the preview side by side', async () => {
@@ -292,6 +298,52 @@ describe('ContentDetailsOverlay', () => {
           .getByRole('textbox', { name: 'Name' }),
       )
       .toHaveFocus();
+  });
+
+  test('shows the preview pane in fullscreen mode, ignoring field requests', async () => {
+    const { container } = await renderOverlay(createDraft());
+    const editor = page.getByRole('group', { name: 'Content Editor' });
+    const enter = editor.getByRole('button', { name: 'Enter Fullscreen' });
+
+    await enter.click();
+
+    const dialog = page.getByRole('dialog', { name: 'Preview \u2068English\u2069 Content' });
+    const exit = dialog.getByRole('button', { name: 'Exit Fullscreen' });
+
+    await expect.element(dialog).toBeVisible();
+    await expect.element(exit).toHaveFocus();
+    expect(dialog.element().matches(':modal')).toBe(true);
+    expect(dialog.element().getBoundingClientRect().width).toBe(window.innerWidth);
+
+    // A field clicked in the preview changes nothing
+    await dialog.getByRole('heading', { name: 'Body' }).click();
+    window.postMessage(
+      { type: 'highlight-editor-field', payload: { locale: 'fr', keyPath: 'body' } },
+      window.location.origin,
+    );
+    await sleep(200);
+    expect(fullscreenPaneId.current).toBe('second-pane-header');
+    expect(editorFirstPane.current).toEqual({ mode: 'edit', locale: 'en' });
+    expect(editorSecondPane.current).toEqual({ mode: 'preview', locale: 'en' });
+
+    await exit.click();
+    await expect.element(enter).toHaveFocus();
+    expect(container.querySelector('dialog:modal')).toBeNull();
+
+    // The mode ends once the pane shows the editor
+    await enter.click();
+    editorSecondPane.current = { mode: 'edit', locale: 'fr' };
+    await expect.poll(() => fullscreenPaneId.current).toBeUndefined();
+    expect(container.querySelector('dialog:modal')).toBeNull();
+    expect(container.querySelectorAll('dialog.pane-wrapper[open][role="group"]')).toHaveLength(2);
+  });
+
+  test('ends fullscreen mode when the overlay is closed', async () => {
+    const { entryDraft } = await renderOverlay(createDraft());
+
+    await page.getByRole('button', { name: 'Enter Fullscreen' }).click();
+    entryDraft.current = null;
+    await expect.poll(() => fullscreenPaneId.current).toBeUndefined();
   });
 
   test('marks the draft as interacted', async () => {
