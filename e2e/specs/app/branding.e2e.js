@@ -8,6 +8,10 @@ import { BASE_CONFIG, expect, test } from '../../fixtures/test.js';
  * Path of the site’s logo.
  */
 const LOGO_PATH = '/images/acme-logo.svg';
+/**
+ * Path of the site’s favicon.
+ */
+const FAVICON_PATH = '/favicon.ico';
 
 /**
  * Serve the site’s logo, a red square.
@@ -20,6 +24,21 @@ const serveLogo = async (page) => {
       body:
         '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64">' +
         '<rect width="64" height="64" fill="red"/></svg>',
+    }),
+  );
+};
+
+/**
+ * Serve the site’s favicon, an SVG image under an `.ico` name. Only its URL and type matter here.
+ * @param {Page} page Page.
+ */
+const serveFavicon = async (page) => {
+  await page.route(`**${FAVICON_PATH}`, (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body:
+        '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16">' +
+        '<rect width="16" height="16" fill="blue"/></svg>',
     }),
   );
 };
@@ -115,6 +134,28 @@ test.describe('with `logo`', () => {
       await expect(page.getByRole('button', { name: 'Visit Live Site' })).toHaveCount(0);
       await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', LOGO_PATH);
     });
+  });
+});
+
+test.describe('with `logo` and `favicon`', () => {
+  test.use({ config: { ...BASE_CONFIG, logo: { src: LOGO_PATH }, favicon: FAVICON_PATH } });
+
+  test('uses the favicon in the browser tab only', async ({ cms, page }) => {
+    await serveLogo(page);
+    await serveFavicon(page);
+    await cms.open();
+
+    await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', FAVICON_PATH);
+    await expect(page.locator('link[rel="icon"]')).toHaveAttribute(
+      'type',
+      'image/vnd.microsoft.icon',
+    );
+    await expect(page.locator(`img[src="${LOGO_PATH}"]`)).toBeVisible();
+    await cms.signIn();
+
+    await expect(
+      page.getByRole('button', { name: 'Visit Live Site' }).locator(`img[src="${LOGO_PATH}"]`),
+    ).toBeVisible();
   });
 });
 

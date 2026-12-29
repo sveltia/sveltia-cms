@@ -45,11 +45,20 @@ export const appLogoURL = createDerivedState(
 );
 
 /**
- * The app logo MIME type, derived from the app logo URL. It extracts the MIME type from data URLs
- * or uses the file extension for regular URLs.
+ * The favicon URL, derived from the CMS configuration’s `favicon` field, falling back to the app
+ * logo. The app icons use the logo instead, as favicons are often small `.ico` files that would
+ * upscale badly or fail to transform.
  */
-export const appLogoType = createDerivedState(() => {
-  const url = appLogoURL.current;
+export const appFaviconURL = createDerivedState(
+  () => cmsConfig.current?.favicon || appLogoURL.current,
+);
+
+/**
+ * The favicon MIME type, derived from the favicon URL. It extracts the MIME type from data URLs or
+ * uses the file extension for regular URLs.
+ */
+export const appFaviconType = createDerivedState(() => {
+  const url = appFaviconURL.current;
   const match = url.match(IMAGE_DATA_URL_REGEX);
 
   if (match) {

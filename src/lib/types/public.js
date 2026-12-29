@@ -3510,8 +3510,8 @@
  * Custom logo options.
  * @typedef {object} LogoOptions
  * @property {string} [src] Absolute URL or absolute path to the site logo that will be displayed on
- * the entrance page and the browser’s tab (favicon). A square image works best. Falls back to the
- * deprecated `logo_url` option.
+ * the entrance page, and in the browser’s tab unless the `favicon` option is set. A square image
+ * works best. Falls back to the deprecated `logo_url` option.
  * @property {boolean} [show_in_header] Whether to show the logo in the header. It has no effect
  * unless a custom logo is set with `src`. Default: `true`.
  */
@@ -3822,6 +3822,9 @@
  * DEPRECATED: This option is superseded by the new `logo.src` option. See the documentation
  * https://sveltiacms.app/docs/customization/branding#logo for details.
  * @property {LogoOptions} [logo] Site logo options.
+ * @property {string} [favicon] Absolute URL or absolute path to the icon displayed in the browser’s
+ * tab. If the configuration is split with the `backend.private_config` option, put it in the public
+ * file to have the icon on the sign-in page as well. Default: the logo.
  * @property {ThemeOptions} [theme] Theme options to customize the colors, fonts and corners of the
  * UI. If the configuration is split with the `backend.private_config` option, put it in the public
  * file to have the theme on the sign-in page as well.

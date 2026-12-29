@@ -18,9 +18,9 @@
   import ForkPermissionDialog from '$lib/components/workflow/fork-permission-dialog.svelte';
   import OpenAuthoringIndicator from '$lib/components/workflow/open-authoring-indicator.svelte';
   import {
+    appFaviconType,
+    appFaviconURL,
     appIconURLs,
-    appLogoType,
-    appLogoURL,
     appManifestURL,
     appTitle,
   } from '$lib/services/app/branding';
@@ -140,7 +140,7 @@
   <meta name="robots" content="noindex" />
   {#if cmsConfigLoaded.current}
     <title>{documentTitle}</title>
-    <link rel="icon" href={appLogoURL.current} type={appLogoType.current} />
+    <link rel="icon" href={appFaviconURL.current} type={appFaviconType.current} />
     {#if appIconURLs.current}
       <link rel="apple-touch-icon" href={appIconURLs.current.large} />
     {/if}

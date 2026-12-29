@@ -11,8 +11,9 @@ import {
 } from '$lib/services/utils/media/image/transform';
 
 import {
+  appFaviconType,
+  appFaviconURL,
   appIconURLs,
-  appLogoType,
   appLogoURL,
   appManifestURL,
   appTitle,
@@ -36,6 +37,7 @@ vi.mock('$lib/services/utils/mime', () => ({
       if (url.endsWith('.svg')) return 'image/svg+xml';
       if (url.endsWith('.jpg') || url.endsWith('.jpeg')) return 'image/jpeg';
       if (url.endsWith('.webp')) return 'image/webp';
+      if (url.endsWith('.ico')) return 'image/vnd.microsoft.icon';
       return null;
     }),
   },
@@ -171,13 +173,45 @@ describe('branding', () => {
     });
   });
 
-  describe('appLogoType derived state', () => {
+  describe('appFaviconURL derived state', () => {
+    it('returns DEFAULT_APP_LOGO_URL when nothing is configured', () => {
+      cmsConfig.current = /** @type {any} */ (undefined);
+
+      expect(appFaviconURL.current).toBe(DEFAULT_APP_LOGO_URL);
+    });
+
+    it('falls back to logo.src, then to the deprecated logo_url', () => {
+      cmsConfig.current = /** @type {any} */ ({
+        logo: { src: '/logo.png' },
+        logo_url: '/legacy-logo.svg',
+      });
+
+      expect(appFaviconURL.current).toBe('/logo.png');
+
+      cmsConfig.current = /** @type {any} */ ({ logo_url: '/legacy-logo.svg' });
+
+      expect(appFaviconURL.current).toBe('/legacy-logo.svg');
+    });
+
+    it('prefers favicon over the logo, which stays unchanged', () => {
+      cmsConfig.current = /** @type {any} */ ({
+        favicon: '/favicon.ico',
+        logo: { src: '/logo.png' },
+        logo_url: '/legacy-logo.svg',
+      });
+
+      expect(appFaviconURL.current).toBe('/favicon.ico');
+      expect(appLogoURL.current).toBe('/logo.png');
+    });
+  });
+
+  describe('appFaviconType derived state', () => {
     it('extracts MIME type from data URL', () => {
       const dataURL = 'data:image/png;base64,iVBORw0KG';
 
       cmsConfig.current = /** @type {any} */ ({ logo: { src: dataURL } });
 
-      const value = appLogoType.current;
+      const value = appFaviconType.current;
 
       expect(value).toBe('image/png');
     });
@@ -187,7 +221,7 @@ describe('branding', () => {
 
       cmsConfig.current = /** @type {any} */ ({ logo: { src: dataURL } });
 
-      const value = appLogoType.current;
+      const value = appFaviconType.current;
 
       expect(value).toBe('image/svg+xml');
     });
@@ -197,7 +231,7 @@ describe('branding', () => {
 
       cmsConfig.current = /** @type {any} */ ({ logo: { src: url } });
 
-      const value = appLogoType.current;
+      const value = appFaviconType.current;
 
       expect(value).toBe('image/png');
     });
@@ -207,7 +241,7 @@ describe('branding', () => {
 
       cmsConfig.current = /** @type {any} */ ({ logo: { src: url } });
 
-      const value = appLogoType.current;
+      const value = appFaviconType.current;
 
       expect(value).toBe('image/svg+xml');
     });
@@ -217,7 +251,7 @@ describe('branding', () => {
 
       cmsConfig.current = /** @type {any} */ ({ logo: { src: url } });
 
-      const value = appLogoType.current;
+      const value = appFaviconType.current;
 
       expect(value).toBe('image/jpeg');
     });
@@ -227,7 +261,7 @@ describe('branding', () => {
 
       cmsConfig.current = /** @type {any} */ ({ logo: { src: url } });
 
-      const value = appLogoType.current;
+      const value = appFaviconType.current;
 
       expect(value).toBeUndefined();
     });
@@ -235,9 +269,27 @@ describe('branding', () => {
     it('returns image/svg+xml when using DEFAULT_APP_LOGO_URL', () => {
       cmsConfig.current = /** @type {any} */ (undefined);
 
-      const value = appLogoType.current;
+      const value = appFaviconType.current;
 
       expect(value).toBe('image/svg+xml');
+    });
+
+    it('returns the type of the favicon rather than the logo’s', () => {
+      cmsConfig.current = /** @type {any} */ ({
+        favicon: '/favicon.ico',
+        logo: { src: '/logo.png' },
+      });
+
+      expect(appFaviconType.current).toBe('image/vnd.microsoft.icon');
+    });
+
+    it('extracts MIME type from a favicon data URL', () => {
+      cmsConfig.current = /** @type {any} */ ({
+        favicon: 'data:image/x-icon;base64,AAABAAEA',
+        logo: { src: '/logo.png' },
+      });
+
+      expect(appFaviconType.current).toBe('image/x-icon');
     });
   });
 
@@ -338,6 +390,31 @@ describe('branding', () => {
         width: 192,
         height: 192,
       });
+    });
+
+    it('generates icons from the logo even if a favicon is set', async () => {
+      const mockBlob = new Blob(['fake-image-data'], { type: 'image/png' });
+
+      // @ts-expect-error - partial mock of Response
+      vi.mocked(global.fetch).mockResolvedValue({
+        ok: true,
+        blob: () => Promise.resolve(mockBlob),
+      });
+
+      vi.mocked(transformImage).mockResolvedValue(mockBlob);
+      vi.mocked(encodeBase64).mockResolvedValue('base64-data');
+
+      cmsConfig.current = /** @type {any} */ ({
+        favicon: '/favicon.ico',
+        logo: { src: '/logo.png' },
+      });
+
+      await vi.waitFor(() => {
+        expect(appIconURLs.current).toBeDefined();
+      });
+
+      expect(global.fetch).toHaveBeenCalledWith('/logo.png');
+      expect(global.fetch).not.toHaveBeenCalledWith('/favicon.ico');
     });
 
     it('returns undefined when fetch fails', async () => {
