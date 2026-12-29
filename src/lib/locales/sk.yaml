@@ -262,7 +262,7 @@ sign_in_with_mobile_instruction: Na prihlásenie bez hesla naskenujte QR kód ni
 # Confirmation dialog shown when the CMS is opened with a sign-in link from the mobile sign-in
 # QR code. {$account} is the account name, {$service} is the Git service name, e.g. GitHub
 sign_in_with_link: Prihlásiť sa pomocou odkazu
-sign_in_with_link_confirmation: Tento odkaz vás prihlási ako {$account} v službe {$service} a skopíruje nastavenia zo zariadenia, na ktorom bol vytvorený. API kľúče a nastavenia uložené v tomto zariadení sa nahradia tými z odkazu. Pokračujte, iba ak ste odkaz vytvorili sami.
+sign_in_with_link_confirmation: Tento odkaz vás prihlási ako {$account} v službe {$service} a skopíruje nastavenia zo zariadenia, na ktorom bol vytvorený. API kľúče a nastavenia uložené na tomto zariadení sa nahradia tými z odkazu. Pokračujte, iba ak ste odkaz vytvorili sami.
 
 # Sign-in with Sveltia CMS Additions, which manages its own user accounts instead of the Git
 # service’s. Don’t localize “Sveltia CMS Additions”
@@ -320,7 +320,7 @@ additions:
   # Shown on the sign-in page to an admin while GitLab rejects the stored token
   repair:
     title: Sú potrebné nové GitLab tokeny
-    description: GitLab už neprijíma token, ktorým sa tento web k nemu pripája, takže obsah sa nedá načítať. Ak chcete pokračovať, zadajte nové tokeny. Ak chcete zachovať súčasnú aplikáciu, nechajte polia OAuth prázdne.
+    description: GitLab už neprijíma token, ktorým sa tento web k nemu pripája, takže obsah sa nedá načítať. Ak chcete pokračovať, zadajte nové tokeny. Ak chcete zachovať súčasnú aplikáciu, nechajte OAuth polia prázdne.
     try_again: Skúsiť sa prihlásiť znova
   setup:
     use_admin_secret: Použiť tajný kľúč správcu
@@ -331,7 +331,7 @@ additions:
     generate_secret: Vygenerovať tajný kľúč
     generated_secret: Vygenerovaný tajný kľúč
     copy_secret: Kopírovať tajný kľúč
-    generate_secret_description: Skopírujte ho, nastavte ako `ADMIN_SECRET` vo svojej službe Sveltia CMS Additions, napr. ako secret v ovládacom paneli Cloudflare, ak to vaša platforma vyžaduje, znova ju nasaďte a potom ho zadajte sem. Nikam sa neukladá, preto si kópiu uschovajte v správcovi hesiel.
+    generate_secret_description: Skopírujte ho, nastavte ho ako `ADMIN_SECRET` vo svojej službe Sveltia CMS Additions, napr. ako secret v ovládacom paneli Cloudflare, ak to vaša platforma vyžaduje, službu znova nasaďte, a potom ho zadajte sem. Nikam sa neukladá, preto si kópiu uschovajte v správcovi hesiel.
     continue: Pokračovať
     back: Späť na prihlásenie
     admin_title: Účet správcu
@@ -401,12 +401,12 @@ additions:
     previous_secret: Predchádzajúci tajný kľúč správcu
     unlock: Odomknúť
     rekey: Začať odznova
-    rekey_confirmation: Ak začnete odznova, odstránia sa prihlasovacie údaje GitHub App a ostatné uložené tajné kľúče, všetci budú odhlásení a všetkým sa zruší prepojenie s účtom na Git hostingu. Správca musí každého používateľa znova prepojiť. Registrácie podľa pravidiel registrácie sú pozastavené, kým ich správca znova nezapne. Heslá zostanú zachované. Pokračovať?
+    rekey_confirmation: Ak začnete odznova, odstránia sa prihlasovacie údaje GitHub App a ostatné uložené tajné kľúče, všetci budú odhlásení a všetkým sa zruší prepojenie s účtom na Git hostingu. Správca bude musieť každého používateľa znova prepojiť. Registrácie podľa pravidiel budú pozastavené, kým ich správca znova nezapne. Heslá zostanú zachované. Pokračovať?
     data_key_title: Dátový kľúč
     data_key_description: Dátový kľúč šifruje tajné údaje, ktoré služba ukladá. Pri zmene tajného kľúča správcu zostáva dátový kľúč rovnaký, takže ak mohol tajný kľúč uniknúť, zmeňte ho a potom tu vymeňte dátový kľúč.
     rotate_data_key: Vymeniť dátový kľúč
     rotate_data_key_confirmation: Všetky uložené tajné údaje sa zašifrujú novým dátovým kľúčom a všetci vrátane vás budú odhlásení. Pripojenia, účty poskytovateľov a heslá zostanú zachované. Pokračovať?
-    data_key_rotated: Dátový kľúč bol vymenený a všetci boli odhlásení. Čo už mohol niekto prečítať, zostáva odhalené, preto nahraďte aj uložené kľúče a tokeny vo svojom Git hostingu a ďalších službách.
+    data_key_rotated: Dátový kľúč bol vymenený a všetci boli odhlásení. Čo už mohol niekto prečítať, zostáva odhalené, preto nahraďte aj uložené kľúče a tokeny vo svojom Git hostingu a v ďalších službách.
     try_again: Skúsiť znova
     result:
       ok: GitHub je pripojený. Teraz sa môžete prihlásiť.
@@ -582,7 +582,7 @@ additions:
       rule_members_hidden: Pomocou tohto pravidla sa nemôže zaregistrovať nikto, pretože Sveltia CMS Additions v službe {$service} nevidí, kto patrí do tejto skupiny.
       # Shown in the sign-up rules while they’re paused, e.g. after Start Over. {$service} is the
       # Git host, e.g. GitHub
-      rules_paused_notice: Registrácie podľa týchto pravidiel sú pozastavené. Ak ste použili možnosť začať odznova, všetkým sa zrušilo prepojenie s účtom v službe {$service}. Najprv znova prepojte účty existujúcich používateľov a až potom registrácie zapnite. Inak by dostali nové účty, aj keby ich staré boli deaktivované.
+      rules_paused_notice: Registrácie podľa týchto pravidiel sú pozastavené. Ak ste použili tlačidlo Začať odznova, všetkým sa zrušilo prepojenie s {$service} účtom. Najprv znova prepojte účty existujúcich používateľov a až potom registrácie zapnite. Inak by dostali nové účty, aj keby ich staré boli deaktivované.
       # Label of the switch that pauses or resumes sign-ups through the rules
       rules_enabled: Povoliť registráciu podľa týchto pravidiel
       resume_rules: Znova zapnúť registrácie
@@ -636,7 +636,7 @@ additions:
       oauth_off: Nenastavené
       repository_tokens: Tokeny, ktoré služba vydáva, sú obmedzené na tento repozitár.
       # Shown for a Forgejo instance where the limit of tokens couldn’t be checked
-      repository_tokens_unverified: Sveltia CMS Additions nedokázalo overiť, že tokeny, ktoré vydáva, sú obmedzené na tento repozitár. Ak to chcete skontrolovať znova, nahraďte pripojenie nižšie. Ak sa táto správa stále zobrazuje, aktualizujte na Forgejo 15 alebo novšie a dovtedy udeľte účtom botov prístup iba k tomuto repozitáru.
+      repository_tokens_unverified: Sveltia CMS Additions nedokázalo overiť, že tokeny, ktoré vydáva, sú obmedzené na tento repozitár. Ak to chcete skontrolovať znova, nahraďte pripojenie nižšie. Ak sa táto správa stále zobrazuje, aktualizujte Forgejo na verziu 15 alebo novšiu a dovtedy udeľte účtom botov prístup iba k tomuto repozitáru.
       # {$service} is the Git host, e.g. Gitea
       all_repositories: '{$service} nedokáže obmedziť token na jeden repozitár, preto účtom botov udeľte prístup iba k tomuto repozitáru.'
       statuses:
@@ -647,7 +647,7 @@ additions:
         unreachable: Nepodarilo sa pripojiť ku Git hostingu. Skúste to znova neskôr.
       check_again: Skontrolovať znova
       replace_title: Nahradiť pripojenie
-      replace_description: Zadajte účty botov znova, napríklad po zmene hesla. Ak nemeníte URL inštancie, polia OAuth môžete nechať prázdne a súčasná aplikácia zostane.
+      replace_description: Zadajte účty botov znova, napríklad po zmene hesla. Ak nemeníte URL inštancie, OAuth polia môžete nechať prázdne a súčasná aplikácia zostane.
       project: Projekt
       # {$username} is the user the token belongs to, {$date} the date the token expires
       token_expires: „{$username}“, vyprší {$date}
@@ -655,7 +655,7 @@ additions:
       token_no_expiry: „{$username}“, bez obmedzenia platnosti
       # {$branch} is the default branch
       branch_not_writable: Token editora nemôže pushovať do vetvy „{$branch}“. V projekte na GitLabe povoľte push pre rolu Developer v časti Settings → Repository → Protected branches.
-      replace_tokens_description: Zadajte tokeny znova, napríklad po zrušení niektorého z nich. Ak nemeníte URL inštancie, polia OAuth môžete nechať prázdne a súčasná aplikácia zostane.
+      replace_tokens_description: Zadajte tokeny znova, napríklad po zrušení niektorého z nich. Ak nemeníte URL inštancie, OAuth polia môžete nechať prázdne a súčasná aplikácia zostane.
       token_statuses:
         credentials_missing: Tokeny sa stratili pri výmene tajného kľúča správcu. Zadajte ich nižšie znova.
         credentials_rejected: GitLab neprijíma jeden z tokenov, napríklad preto, že bol zrušený, vypršala jeho platnosť alebo prišiel o rolu. Zadajte tokeny nižšie znova.
@@ -703,7 +703,7 @@ additions:
     invalid_credentials_input: 'Prihlasovacie údaje sa nepodarilo uložiť: {$detail}'
     user_disabled: Tento účet je deaktivovaný. Požiadajte o pomoc správcu.
     too_many_attempts: Príliš veľa pokusov. Skúste to znova neskôr.
-    too_many_comments: Táto položka alebo tento web má príliš veľa komentárov, takže ďalšie už nemožno pridať.
+    too_many_comments: Táto položka alebo tento web má príliš veľa komentárov, takže ďalšie sa už nedajú pridať.
     body_too_large: Požiadavka bola príliš veľká.
     wrong_password: Aktuálne heslo je nesprávne.
     same_password: Zvoľte nové heslo, ktoré sa líši od aktuálneho.
@@ -732,7 +732,7 @@ additions:
     rule_group_not_connected: Sveltia CMS Additions v službe {$provider} nevidí, kto patrí do skupiny pravidla registrácie.
     provider_not_set_up: Sveltia CMS Additions zatiaľ nie je pripojené k službe {$provider}. Požiadajte správcu, aby dokončil nastavenie.
     provider_sign_in_unavailable: Na prihlásenie cez {$provider} je potrebná OAuth aplikácia. Najprv ju pridajte k pripojeniu v časti Git hosting.
-    provider_access_required: Váš účet {$provider} nemá prístup na zápis do repozitára, takže nemôžete naplánovať publikovanie.
+    provider_access_required: Váš {$provider} účet nemá prístup na zápis do repozitára, takže nemôžete naplánovať publikovanie.
     invalid_url: Na tejto URL nie je inštancia Gitea ani Forgejo. Skontrolujte, či sa začína na `https://`.
     invalid_repository: Repozitár musí byť v tvare `owner/name`.
     invalid_bot_credentials: Git hosting neprijíma používateľské meno a heslo účtu bota. Účet bota nemôže používať dvojfaktorové overenie.
@@ -2127,7 +2127,7 @@ assets_submitted_for_review: |
     one {{ Médium bolo odoslané na kontrolu. }}
     few {{ {$count} médiá boli odoslané na kontrolu. }}
     *   {{ {$count} médií bolo odoslaných na kontrolu. }}
-assets_replacement_needs_direct_changes: Toto nahradenie mení aj položky, ktoré sa zatiaľ nedajú skontrolovať z knižnice médií. Ak chcete médium nahradiť, nastavte `direct_asset_changes`.
+assets_replacement_needs_direct_changes: Toto nahradenie mení aj položky a také zmeny sa zatiaľ nedajú skontrolovať v knižnici médií. Ak chcete médium nahradiť, zapnite možnosť `direct_asset_changes`.
 assets_replacement_spans_reviews: Súbory sa nedajú nahradiť naraz, pretože čakajú na kontrolu v rôznych pull requestoch. Najprv ich publikujte alebo zahoďte.
 asset_awaiting_review: Čaká na kontrolu
 asset_awaiting_review_note: Tento súbor je uložený na kontrolu a na vašom webe sa neobjaví, kým sa nepublikuje.
@@ -2142,11 +2142,11 @@ asset_request_title: |
     few {{ {$count} zmenené súbory }}
     *   {{ {$count} zmenených súborov }}
 asset_discard_confirm_title: Zahodiť zmeny
-asset_discard_confirm_uploads: Nahraté súbory sa odstránia. Túto akciu nemožno vrátiť späť.
+asset_discard_confirm_uploads: Nahraté súbory sa odstránia. Táto akcia sa nedá vrátiť späť.
 asset_discard_confirm_other: Čakajúce zmeny sa zahodia. Súbory zostanú bez zmeny.
 asset_publish_confirm_title: Publikovať zmeny
 asset_publish_confirm_upload: Nahraté súbory sa publikujú na vašom webe.
-asset_publish_confirm_delete: Odstránené súbory sa odstránia z vášho webu.
+asset_publish_confirm_delete: Odstránené súbory zmiznú z vášho webu.
 asset_publish_confirm_metadata: Zmeny metadát sa publikujú.
 assets_pending_change: Súbor má zmeny, ktoré čakajú na kontrolu. Najprv ich publikujte alebo zahoďte.
 asset_request_not_allowed: S pull requestom sa to teraz nedá urobiť. Mohol sa zmeniť jeho stav alebo vaše oprávnenia.
@@ -2162,8 +2162,8 @@ asset_request_file_metadata: Metadáta súboru {$path}
 asset_request_metadata_unavailable: Obsah nie je dostupný. Skontrolujte pull request v službe Git.
 # Warning in the dialog confirming that files are published, listing the ones that may be unsafe
 publish_active_files: 'Tieto súbory nie sú bežné médiá ani dokumenty a môžu na vašom webe spúšťať skripty alebo meniť spôsob jeho zostavenia. Publikujte ich, iba ak im dôverujete:'
-assets_deletion_needs_direct_changes: Odstránením tohto média sa zmenia aj položky, ktoré sa zatiaľ nedajú skontrolovať z knižnice médií. Ak chcete médium odstrániť, nastavte `direct_asset_changes`.
-assets_deletion_now_used: Súbory, ktoré sa majú odstrániť, teraz používajú položky, takže odstránenie sa nedá publikovať. Aktualizujte položky alebo odstránenie zahoďte.
+assets_deletion_needs_direct_changes: Odstránením tohto média sa zmenia aj položky a také zmeny sa zatiaľ nedajú skontrolovať v knižnici médií. Ak chcete médium odstrániť, zapnite možnosť `direct_asset_changes`.
+assets_deletion_now_used: Položky teraz používajú súbory, ktoré sa majú odstrániť, takže odstránenie sa nedá publikovať. Aktualizujte položky alebo odstránenie zahoďte.
 asset_urls_copied: |
   .input {$count :integer}
   .match $count
@@ -2297,7 +2297,7 @@ editor_options: Možnosti editora
 # Preview controls
 show_second_pane: Zobraziť druhý panel
 show_preview: Zobraziť náhľad
-preview_file: Náhľad {$name}
+preview_file: Náhľad súboru {$name}
 # Responsive design mode of the preview pane, which shows the preview at the size of a device.
 # Label of the button that turns the mode on and off
 responsive_design_mode: Režim responzívneho zobrazenia
@@ -2365,13 +2365,13 @@ content_preview: Náhľad obsahu
 live_preview:
   connecting: Pripája sa k živému náhľadu…
   unavailable: Živý náhľad nie je dostupný, preto sa zobrazuje vstavaný náhľad.
-  unavailable_same_origin: Živý náhľad nie je dostupný, preto sa zobrazuje vstavaný náhľad. Stránka na rovnakom pôvode (origin) ako CMS nemá úložisko a jej skripty a písma sa musia poskytovať s hlavičkami CORS. Pozrite si konzolu prehliadača.
+  unavailable_same_origin: Živý náhľad nie je dostupný, preto sa zobrazuje vstavaný náhľad. Stránka na rovnakom pôvode (origin) ako CMS nemá úložisko a server musí jej skripty a písma posielať s CORS hlavičkami. Pozrite si konzolu prehliadača.
   unavailable_redirected: Stránka náhľadu bola presmerovaná na pôvod (origin) CMS, preto sa zobrazuje vstavaný náhľad. Skontrolujte možnosť `site_url`.
   out_of_date: Náhľad je neaktuálny.
-  invalid_entry: Položka má neplatné hodnoty, takže stránku nemožno vykresliť.
+  invalid_entry: Položka má neplatné hodnoty, takže sa stránka nedá vykresliť.
   not_found: Web nemá pre túto položku žiadnu stránku.
   render_failed: Stránku sa nepodarilo vykresliť.
-  no_url: Adresu stránky zatiaľ nemožno určiť. Vyplňte polia, ktoré používa.
+  no_url: Adresa stránky sa zatiaľ nedá určiť. Vyplňte polia, z ktorých sa skladá.
 
 # Locale content options
 # {$locale} is the localized language name for the content options menu, e.g., English
@@ -2456,14 +2456,14 @@ site_status:
   # Name of the popup opened from the indicator, read by screen readers
   label: Stav webu
   # Button label in the toolbar while the site is being updated with the saved change
-  building: Zostavuje sa…
+  building: Aktualizuje sa…
   # Button label once the saved change is live, shown for a few seconds
   updated: Web je aktualizovaný
   # Button label when the site couldn’t be updated with the saved change
-  failed: Zostavenie zlyhalo
+  failed: Aktualizácia zlyhala
   # Explanation in the popup while the site is being updated. The changes may be someone else’s, as
   # the indicator also appears when a build is already running at sign-in
-  building_description: Web sa aktualizuje najnovšími zmenami. Môže to trvať niekoľko minút.
+  building_description: Web sa aktualizuje o najnovšie zmeny. Môže to trvať niekoľko minút.
   # Explanation in the popup once the change is live
   updated_description: Najnovšie zmeny sú už na webe.
   # Explanation in the popup when the site couldn’t be updated. The failure may lie in the site’s own
@@ -3148,12 +3148,12 @@ assets_dialog:
 
   # YouTube panel of a Video field. Don’t localize “YouTube”
   youtube:
-    enter_link: 'Vložte odkaz na video na YouTube alebo jeho ID:'
+    enter_link: 'Vložte odkaz na YouTube video alebo jeho ID:'
     # Status of the pasted value
     checking: Kontroluje sa video…
-    invalid: Toto nie je odkaz ani ID videa na YouTube.
+    invalid: Toto nie je odkaz na YouTube video ani jeho ID.
     ready: Video je vybrané.
-    unverified: Video sa nepodarilo skontrolovať, pravdepodobne pre problém so sieťou. Stále ho môžete vložiť.
+    unverified: Video sa nepodarilo skontrolovať, pravdepodobne kvôli problému so sieťou. Stále ho môžete vložiť.
     unavailable: Toto video neexistuje, je súkromné alebo sa nedá vložiť.
     # YouTube search, with the user’s own YouTube Data API key
     search_heading: Hľadať na YouTube
@@ -3215,7 +3215,7 @@ assets_dialog:
   # Photo credit dialog (stock photos)
   photo_credit:
     title: Autor fotografie
-    video_title: Uvedenie autora videa
+    video_title: Autor videa
     description: 'Ak je to možné, uveďte nasledujúci údaj o autorovi:'
     # {$field} is the label of the Markdown field the credit is added to
     insert_to_field: Vložiť do poľa {$field}
@@ -3267,7 +3267,7 @@ editor_components:
   link: Odkaz
   caption: Popis
   # Divider marking where the excerpt of an entry ends, written as `<!--more-->`
-  more: Značka More
+  more: Tag More
 
 # DateTime field: labels of the properties saved with the `fields` option
 date_time_properties:
@@ -3285,7 +3285,7 @@ image_properties:
   width: Šírka
   height: Výška
   # Length of a video in whole seconds
-  duration: Trvanie (sekundy)
+  duration: Čas trvania (sekundy)
   # Focal point of an image: the part kept in view when the image is cropped
   focus: Ohniskový bod
   # When the photo was taken
@@ -3493,7 +3493,7 @@ config:
     # Don’t localize `per_page` and `pagination`
     invalid_pagination_per_page: Možnosť `per_page` v `pagination` musí byť kladné celé číslo, napríklad `50`.
     # Don’t localize `publish_mode`, `stages`, `draft`, `pending_review` and `pending_publish`
-    invalid_publish_mode_stages: Možnosť `stages` v `publish_mode` musí začínať na `draft` a uvádzať fázy v poradí `draft`, `pending_review`, `pending_publish` bez opakovania.
+    invalid_publish_mode_stages: Možnosť `stages` v `publish_mode` musí začínať na `draft` a uvádzať stavy v poradí `draft`, `pending_review`, `pending_publish` bez opakovania.
     # {$provider} is the provider name and {$url} is the configured value; Don’t localize `ai_providers`
     invalid_ai_provider_url: Možnosť `ai_providers` poskytovateľa „{$provider}“ obsahuje URL `{$url}`, ale musí to byť absolútna URL začínajúca na `https://` alebo `http://`.
     # {$provider} is the provider name and {$model} is the model ID; Don’t localize `ai_providers` and `url`
@@ -3551,13 +3551,13 @@ config:
     # {$option} is an option name such as `slug` or `summary` and {$name} is the field name or template tag from the configuration
     option_field_not_found: Možnosť `{$option}` odkazuje na `{$name}`, ale žiadne také pole nie je definované.
     # {$name} is the fieldset name from the configuration; Don’t localize `fieldsets`
-    fieldset_not_found: Sada polí „{$name}“ je zahrnutá, ale nie je definovaná v možnosti `fieldsets`.
+    fieldset_not_found: Sada polí „{$name}“ je uvedená v `include`, ale nie je definovaná v možnosti `fieldsets`.
     # {$path} is the names of the fieldsets including each other, e.g. `card → link → card`; Don’t localize `max_depth`
-    circular_fieldset: 'Sada polí zahŕňa sama seba: {$path}. Ak ju chcete opakovať do určitej hĺbky, pridajte možnosť `max_depth` do zahrnutia, ktoré uzatvára slučku.'
+    circular_fieldset: 'Sada polí zahŕňa sama seba: {$path}. Ak ju chcete opakovať do určitej hĺbky, pridajte možnosť `max_depth` do `include`, ktorý uzatvára cyklus.'
     # {$name} is the fieldset name and {$path} is the names of the fieldsets including each other, e.g. `card → card`
     fieldset_in_own_list: 'Sada polí „{$name}“ zahŕňa sama seba v tom istom zozname polí: {$path}. Opakovať sa môže iba v poli typu List alebo Object.'
     # {$name} is the fieldset name, and {$min} and {$max} are numbers; Don’t localize `max_depth`
-    invalid_fieldset_max_depth: Možnosť `max_depth` zahrnutia sady „{$name}“ musí byť celé číslo od {$min} do {$max}.
+    invalid_fieldset_max_depth: Možnosť `max_depth` v `include` sady polí „{$name}“ musí byť celé číslo od {$min} do {$max}.
     # {$name} is the fieldset name and {$max} is a formatted number; Don’t localize `max_depth`
     fieldset_too_large: Po opakovaní sady polí „{$name}“ má konfigurácia viac než {$max} polí. Znížte hodnotu možnosti `max_depth` alebo zahrňte sadu na menej miestach.
     # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
@@ -3587,7 +3587,7 @@ config:
     # {$name} is the field name from the configuration; Don’t localize `view_filters`
     invalid_view_filter_field: Možnosť `view_filters` odkazuje na pole s názvom `{$name}`, ale v kolekcii nie je definované žiadne také pole.
     # {$name} is the field name from the configuration; Don’t localize `view_filters`, `pattern`, `Boolean`, `Relation`, `Select`, `String` and `List`
-    unsupported_view_filter_field: Možnosť `view_filters` nemôže ponúknuť hodnoty poľa `{$name}` na filtrovanie. Bez `pattern` alebo porovnávacej možnosti je podporované iba pole typu Boolean, Relation, Select, String alebo List bez podpolí.
+    unsupported_view_filter_field: Možnosť `view_filters` nemôže ponúknuť hodnoty poľa `{$name}` na filtrovanie. Bez `pattern` alebo porovnávacieho operátora je podporované iba pole typu Boolean, Relation, Select, String alebo List bez vnorených polí.
     # {$count} is the 1-based view group index in the configuration array; Don’t localize `name`
     missing_view_group_name: Skupina zobrazenia {$count} musí mať možnosť `name` definovanú ako neprázdny reťazec.
     # {$name} is the invalid or duplicate view group name
@@ -3596,7 +3596,7 @@ config:
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `name`
     missing_view_filter_name: Filter zobrazenia {$count} musí mať možnosť `name` definovanú ako neprázdny reťazec.
     # {$count} is the 1-based view filter index in the configuration array; Don’t localize `label` and `pattern`
-    missing_view_filter_label: Filter zobrazenia {$count} musí mať možnosť `label`, ak má možnosť `pattern` alebo porovnávaciu možnosť.
+    missing_view_filter_label: Filter zobrazenia {$count} musí mať možnosť `label`, ak má možnosť `pattern` alebo porovnávací operátor.
     # {$name} is the invalid or duplicate view filter name
     invalid_view_filter_name: Názov filtra zobrazenia `{$name}` je neplatný. Nesmie obsahovať špeciálne znaky.
     duplicate_view_filter_name: Názvy filtrov zobrazenia musia byť unikátne, ale `{$name}` sa používa viackrát.
@@ -3605,7 +3605,7 @@ config:
     # {$name} is the default view filter name from the configuration; Don’t localize `default` and `view_filters`
     invalid_view_filter_default: Možnosť `default` vo `view_filters` je nastavená na `{$name}`, ale žiadny filter zobrazenia nemá taký názov.
     # {$name} is the default view filter name from the configuration; Don’t localize `default`, `view_filters` and `pattern`
-    unsupported_view_filter_default: Možnosť `default` vo `view_filters` je nastavená na `{$name}`, ale filter zobrazenia bez `pattern` alebo porovnávacej možnosti nemá hodnotu, ktorá by sa dala predvolene použiť.
+    unsupported_view_filter_default: Možnosť `default` vo `view_filters` je nastavená na `{$name}`, ale filter zobrazenia bez možnosti `pattern` alebo porovnávacieho operátora nemá hodnotu, ktorú by mohol predvolene použiť.
     # {$count} is the 1-based collection index in the configuration array; Don’t localize `name`
     missing_collection_name: Kolekcia {$count} musí mať možnosť `name` definovanú ako neprázdny reťazec.
     # {$name} is the invalid or duplicate collection name
@@ -3615,7 +3615,7 @@ config:
     missing_collection_group_name: Skupina kolekcií {$count} musí mať možnosť `name` definovanú ako neprázdny reťazec.
     # {$name} is the invalid or duplicate collection group name
     invalid_collection_group_name: Názov skupiny kolekcií `{$name}` je neplatný. Nesmie obsahovať špeciálne znaky.
-    duplicate_collection_group_name: Názvy skupín kolekcií musia byť jedinečné, ale `{$name}` sa používa viac než raz.
+    duplicate_collection_group_name: Názvy skupín kolekcií musia byť unikátne, ale `{$name}` sa používa viac než raz.
     # {$count} is the 1-based file index inside a file collection; Don’t localize `name`
     missing_collection_file_name: Súbor kolekcie {$count} musí mať možnosť `name` definovanú ako neprázdny reťazec.
     # {$name} is the invalid or duplicate collection file name
@@ -3629,7 +3629,7 @@ config:
     missing_companion_file_name: Sprievodný súbor {$count} musí mať možnosť `name` definovanú ako neprázdny reťazec.
     # {$name} is the invalid or duplicate companion file name
     invalid_companion_file_name: Názov sprievodného súboru `{$name}` je neplatný. Nesmie obsahovať špeciálne znaky.
-    duplicate_companion_file_name: Názvy sprievodných súborov musia byť jedinečné, ale `{$name}` sa používa viac než raz.
+    duplicate_companion_file_name: Názvy sprievodných súborov musia byť unikátne, ale `{$name}` sa používa viac než raz.
     # Don’t localize `fields` and `field_groups`
     companion_file_no_fields: Sprievodný súbor musí mať možnosť `fields` alebo `field_groups` definovanú aspoň s jedným poľom.
     # Don’t localize `path`
@@ -3638,13 +3638,13 @@ config:
     invalid_companion_file_path: Cesta `path` sprievodného súboru `{$path}` je neplatná. Musí to byť cesta relatívna k priečinku kolekcie bez prípony súboru.
     # {$path} is the option value; Don’t localize `path` and `companion_files`. The curly brackets
     # are escaped with backslashes for MessageFormat 2
-    invalid_companion_path_tag: Možnosť `path` s hodnotou `{$path}` je neplatná. S možnosťou `companion_files` je podporovaná iba šablónová značka `\{\{slug\}\}`.
+    invalid_companion_path_tag: Možnosť `path` s hodnotou `{$path}` je neplatná. S možnosťou `companion_files` je podporovaný iba parameter `\{\{slug\}\}`.
     # {$path} is the option value; Don’t localize `path` and `companion_files`
-    companion_path_slug_required: Možnosť `path` s hodnotou `{$path}` je neplatná. S možnosťou `companion_files` musí obsahovať značku `\{\{slug\}\}`.
+    companion_path_slug_required: Možnosť `path` s hodnotou `{$path}` je neplatná. S možnosťou `companion_files` musí obsahovať parameter `\{\{slug\}\}`.
     # {$path} is the option value
     duplicate_companion_path: Cesta `{$path}` je rovnaká ako cesta iného súboru tejto položky.
     # Don’t localize `i18n`, `locale` and `folder`
-    companion_file_i18n_required: Sprievodný súbor musí mať definovanú možnosť `i18n`, ak sa v ceste `folder` používa zástupný symbol `locale`.
+    companion_file_i18n_required: Sprievodný súbor musí mať definovanú možnosť `i18n`, ak sa v ceste `folder` používa parameter `locale`.
     # Don’t localize `companion_files`
     unsupported_companion_files: Možnosť `companion_files` je podporovaná iba v kolekcii položiek.
     # {$prop} is the option name; Don’t localize `companion_files`
@@ -3683,7 +3683,7 @@ config:
     # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
     hidden_field_locale_without_i18n: Možnosť `default` poľa Hidden používa parameter `\{\{locale\}\}`, ale kolekcia nemá zapnuté i18n, takže obsah nemá jazyk, ktorým by sa dal doplniť.
     # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
-    compute_field_locale_without_i18n: Možnosť `value` poľa typu Compute používa zástupný symbol `\{\{locale\}\}`, ale i18n nie je pre kolekciu zapnuté, takže obsah nemá jazyk, ktorým by sa dal vyplniť.
+    compute_field_locale_without_i18n: Možnosť `value` poľa typu Compute používa parameter `\{\{locale\}\}`, ale kolekcia nemá zapnuté i18n, takže obsah nemá jazyk, ktorý by sa doň dal dosadiť.
     # {$timeZone} is the invalid IANA timezone identifier from the configuration
     invalid_timezone: 'Neplatné časové pásmo: {$timeZone}. Musí to byť platný identifikátor časového pásma IANA, napríklad `America/New_York` alebo `Asia/Tokyo`.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
@@ -3711,15 +3711,15 @@ config:
     # {$name} is the field name from the configuration
     condition_unknown_field: Možnosť `condition` odkazuje na pole s názvom `{$name}`, ale také pole nie je definované.
     condition_wildcard: Možnosť `condition` nemôže používať `*`, ako v `{$name}`.
-    condition_list_path: Možnosť `condition` nemôže odkazovať na pole v položkách zoznamu, ako je `{$name}`. Odkážte na súrodenecké pole alebo na celý zoznam.
+    condition_list_path: Možnosť `condition` nemôže odkazovať na pole v položkách zoznamu, ako napríklad `{$name}`. Odkážte na pole na rovnakej úrovni alebo na celý zoznam.
     # {$path} is the fields referring to each other, e.g. `columns → display → columns`
-    circular_condition: 'Kruhová podmienka: {$path}.'
+    circular_condition: 'Cyklická podmienka: {$path}.'
     # Don’t localize `on_demand`, `output`, `unset_optional_fields` and `true`
     on_demand_without_unset: Možnosť `on_demand` vyžaduje, aby bola možnosť `unset_optional_fields` v globálnych možnostiach `output` nastavená na `true`.
     # Don’t localize `on_demand`, `required` and `false`
-    on_demand_required: Možnosť `on_demand` sa nedá použiť na povinnom poli. Nastavte možnosť `required` na `false`.
+    on_demand_required: Možnosť `on_demand` sa nedá použiť pri povinnom poli. Nastavte možnosť `required` na `false`.
     # Don’t localize `on_demand`
-    on_demand_unsupported: Možnosť `on_demand` nie je pre toto pole podporovaná, pretože ho nemožno nechať nenastavené.
+    on_demand_unsupported: Možnosť `on_demand` nie je pre toto pole podporovaná, pretože toto pole sa nedá nechať nenastavené.
     # Don’t localize `field`, `fields`, `field_groups` and `types`
     invalid_list_field: Pole typu List nemôže mať súčasne možnosti `field`, `fields` (alebo `field_groups`) a `types`.
     # {$widget} is the configured widget value of the invalid variable type; Don’t localize `widget` and `object`
@@ -3763,7 +3763,7 @@ config:
     # {$name} is the subfield name; Don’t localize `map_key_field` and `required`
     list_field_map_key_not_required: Možnosť `map_key_field` poľa List odkazuje na `{$name}`, ale toto vnorené pole nemôže byť voliteľné, pretože každá položka potrebuje kľúč. Odstráňte jeho možnosť `required`.
     # {$name} is the subfield name; Don’t localize `map_key_field` and `condition`
-    list_field_map_key_conditional: Možnosť `map_key_field` poľa typu List odkazuje na `{$name}`, ale toto podpole nemožno skryť, pretože každá položka zoznamu potrebuje kľúč. Odstráňte jeho možnosť `condition`.
+    list_field_map_key_conditional: Možnosť `map_key_field` poľa typu List odkazuje na `{$name}`, ale toto vnorené pole sa nedá skryť, pretože každá položka zoznamu potrebuje kľúč. Odstráňte jeho možnosť `condition`.
     # {$name} is the subfield name; Don’t localize `map_key_field`, `i18n: false` and `i18n: duplicate`
     list_field_map_key_not_localized: 'Možnosť `map_key_field` poľa List odkazuje na `{$name}`, ale toto vnorené pole nemôže mať `i18n: false`, pretože položky potrebujú kľúč v každom jazyku. Použite `i18n: duplicate` alebo túto možnosť odstráňte.'
     # Don’t localize `i18n`, `duplicate_if_empty`, `multiple` and `true`
@@ -3820,7 +3820,7 @@ config:
     # Don’t localize `file` and `collections`
     relation_field_file_with_collections: Možnosť `file` sa nedá použiť spolu s možnosťou `collections`. Namiesto toho ju definujte v položke `collections`.
     # {$first} and {$second} are collection names, followed by a file name after a slash if any; Don’t localize `value_field` and `collection`
-    relation_field_value_collision: Kolekcie `{$first}` a `{$second}` majú rovnakú šablónu `value_field`, takže položku jednej možno zameniť s položkou druhej. Pridajte do nej značku `\{\{collection\}\}` alebo odlišnú predponu.
+    relation_field_value_collision: Kolekcie `{$first}` a `{$second}` majú rovnakú šablónu `value_field`, takže sa položka jednej môže zameniť s položkou druhej. Pridajte do nej parameter `\{\{collection\}\}` alebo odlišnú predponu.
     # {$collection}, {$file}, and {$field} are referenced names that could not be resolved
     relation_field_invalid_collection: Odkazovaná kolekcia `{$collection}` je neplatná alebo nie je definovaná.
     relation_field_invalid_collection_file: Odkazovaný súbor `{$file}` je neplatný alebo nie je definovaný.
@@ -3828,7 +3828,7 @@ config:
     relation_field_missing_file_name: Pri vzťahu ku kolekcii súborov musí byť definovaná možnosť `file`.
     # Don’t localize `slug_field`, `value_field` and `slug`
     slug_field_conflict: Možnosť `slug_field` nemôže používať vlastnosť `{$key}`, ktorú už používa možnosť `{$option}`.
-    relation_field_slug_field: Vlastnosť `{$field}` sa neukladá v kolekcii `{$collection}`, ktorá používa možnosť `slug_field`. Namiesto toho použite v možnosti `value_field` značku `\{\{slug\}\}`.
+    relation_field_slug_field: Vlastnosť `{$field}` sa neukladá v kolekcii `{$collection}`, ktorá používa možnosť `slug_field`. Namiesto toho použite v možnosti `value_field` parameter `\{\{slug\}\}`.
     relation_field_invalid_value_field: Odkazované pole hodnoty `{$field}` je neplatné alebo nie je definované.
     # {$collection} is the referenced collection name; Don’t localize `file`, `value_field` and `slug`.
     # The curly brackets are escaped with backslashes for MessageFormat 2
@@ -3883,16 +3883,16 @@ config:
     unsupported_ignored_option: Možnosť `{$prop}` nie je vo Sveltia CMS podporovaná. Bude ignorovaná.
     # {$name} is the name of a stock photo service, such as “Unsplash”. {$option} is an option path from
     # the configuration, such as `media_libraries.stock_assets.providers[0]`
-    retired_stock_provider: Poskytovateľ fotiek {$name} z fotobanky už nie je podporovaný a bude sa ignorovať. Odstráňte ho z `{$option}`.
+    retired_stock_provider: Fotobanka {$name} už nie je podporovaná a bude sa ignorovať. Odstráňte ju z `{$option}`.
     # {$option} is an option path such as `theme.colors.accent` and {$value} is the configured value
     invalid_theme_option: Možnosť `{$option}` je nastavená na `{$value}`, čo sa nedá použiť, takže sa použije predvolená hodnota.
     invalid_preview_size: Veľkosť náhľadu `{$name}` sa ignoruje. Hodnoty `width` a `height` musia byť celé čísla od {$min} do {$max}.
     # Don’t localize `editor.live_preview` and `preview_path`
-    live_preview_without_preview_path: Možnosť `editor.live_preview` je zapnutá, ale `preview_path` nie je nastavená, preto sa zobrazuje vstavaný náhľad.
+    live_preview_without_preview_path: Možnosť `editor.live_preview` je zapnutá, ale možnosť `preview_path` nie je nastavená, preto sa zobrazuje vstavaný náhľad.
     # Don’t localize `stages`, `publish_mode`, `editorial_workflow` and {$type}, which is `preview` or `simple`
     publish_mode_stages_ignored: Možnosť `stages` v `publish_mode` sa vzťahuje iba na režim publikovania `editorial_workflow`, takže pri `{$type}` sa ignoruje.
     # Don’t localize `external_review`, `publish_mode`, `editorial_workflow` and `draft`
-    publish_mode_external_review_ignored: Možnosť `external_review` v `publish_mode` sa vzťahuje iba na režim publikovania `editorial_workflow` s fázou kontroly po `draft`, preto sa ignoruje.
+    publish_mode_external_review_ignored: Možnosť `external_review` v `publish_mode` sa vzťahuje iba na režim publikovania `editorial_workflow` so stavom na kontrolu po `draft`, preto sa ignoruje.
     # Don’t localize `direct_publish`, `publish_mode` and `external_review`
     publish_mode_direct_publish_ignored: Možnosť `direct_publish` v `publish_mode` sa ignoruje, pretože je zapnutá možnosť `external_review`.
     # {$provider} is the provider name; Don’t localize `ai_providers`, `apiKey` and `${input:…}`
@@ -3906,7 +3906,7 @@ config:
     # {$name} is a button or component name and {$option} is `buttons` or `editor_components`; Don’t localize them and `multiline: false`
     single_line_block_item: 'Položka `{$name}` v možnosti `{$option}` sa ignoruje, pretože pole s `multiline: false` môže obsahovať iba vložený (inline) obsah.'
     # {$name} is a button or component name; Don’t localize `toolbar_menus`
-    toolbar_menu_item_unsupported: Položka `{$name}` v možnosti `toolbar_menus` sa ignoruje, pretože ju nemožno umiestniť do ponuky na paneli nástrojov.
+    toolbar_menu_item_unsupported: Položka `{$name}` v možnosti `toolbar_menus` sa ignoruje, pretože sa nedá umiestniť do menu na paneli nástrojov.
     # {$name} is a button or component name; Don’t localize `toolbar_menus`
     toolbar_menu_item_duplicate: Položka `{$name}` je v možnosti `toolbar_menus` uvedená viac než raz, preto sa použije iba prvá.
     # {$name} is a button or component name; Don’t localize `toolbar_menus`, `buttons` and `editor_components`
@@ -3928,11 +3928,11 @@ config:
     # {$name} is a template tag like `fields.total`; Don’t localize `value`
     compute_field_reference_cycle: Možnosť `value` poľa Compute odkazuje na `{$name}`, iné pole Compute, ktoré priamo alebo cez iné polia odkazuje späť na toto pole, takže ich hodnoty sa nikdy neustália.
     # {$widget} is a field type name, {$option} is an option name and {$tag} is a template tag
-    unsupported_template_tag: Možnosť `{$option}` poľa typu {$widget} používa `{$tag}`, čo nie je podporované, takže sa nenahradí ničím.
+    unsupported_template_tag: Možnosť `{$option}` poľa typu {$widget} používa `{$tag}`, čo nie je podporované, takže sa nahradí prázdnou hodnotou.
     # {$suggestion} is a template tag to use instead; see above for the others
-    unsupported_template_tag_suggestion: Možnosť `{$option}` poľa typu {$widget} používa `{$tag}`, čo nie je podporované, takže sa nenahradí ničím. Namiesto toho použite `{$suggestion}`.
+    unsupported_template_tag_suggestion: Možnosť `{$option}` poľa typu {$widget} používa `{$tag}`, čo nie je podporované, takže sa nahradí prázdnou hodnotou. Namiesto toho použite `{$suggestion}`.
     # {$option} is an option name and {$tag} is a template tag; Don’t localize `fields.*`
-    hidden_field_unsupported_field_tag: Možnosť `{$option}` poľa typu Hidden používa `{$tag}`, čo nie je podporované, takže sa nenahradí ničím. Na odkazovanie na iné pole použite pole typu Compute.
+    hidden_field_unsupported_field_tag: Možnosť `{$option}` poľa typu Hidden používa `{$tag}`, čo nie je podporované, takže sa nahradí prázdnou hodnotou. Na odkazovanie na iné pole použite pole typu Compute.
     # Don’t localize `localize_format`, `true` and `de`
     localize_format_without_i18n: Možnosť `localize_format` má hodnotu `true`, ale pre kolekciu nie je zapnutá internacionalizácia (i18n), takže hodnota sa zapíše v angličtine. Namiesto toho nastavte možnosť na kód jazyka, napríklad `de`.
     # {$locale} is the locale code from the configuration; Don’t localize `localize_format`
@@ -3944,7 +3944,7 @@ config:
     # {$name} is the template tag from the configuration; Don’t localize `preview_path`
     preview_path_field_not_found: Možnosť `preview_path` odkazuje na `{$name}`, ale v kolekcii nie je definované žiadne také pole, takže odkaz na náhľad sa nezobrazí.
     # Don’t localize `link_path`
-    link_path_no_date_field: Možnosť `link_path` používa značky dátumu a času, ale kolekcia nemá žiadne pole typu DateTime, z ktorého by sa dali prečítať, takže sa položka nebude ponúkať ako odkaz.
+    link_path_no_date_field: Možnosť `link_path` používa parametre dátumu a času, ale kolekcia nemá žiadne pole typu DateTime, z ktorého by sa dali prečítať, takže sa položka nebude ponúkať ako odkaz.
     # {$name} is the field name from the configuration; Don’t localize `preview_path_date_field`
     link_path_date_field_not_found: Možnosť `preview_path_date_field` odkazuje na pole s názvom `{$name}`, ale žiadne pole typu DateTime s týmto názvom nie je definované, takže sa položka nebude ponúkať ako odkaz.
     # {$name} is the template tag from the configuration; Don’t localize `link_path`
@@ -3956,9 +3956,9 @@ config:
     # Don’t localize `slug`, `template` and `auto_increment`
     slug_template_ignored: Možnosť `template` v `slug` sa ignoruje, pretože slugy namiesto toho čísluje možnosť `auto_increment`.
     # Don’t localize `slug_field`, `i18n` and `localize`
-    slug_field_not_localized: Možnosť `slug_field` nemá bez lokalizovaných slugov žiadny účinok. Zapnite možnosť slugu v `i18n` alebo použite príznak `localize` v šablóne slugu spolu so štruktúrou i18n, ktorá má súbor pre každý jazyk.
-    slug_field_nested: Možnosť `slug_field` nemá žiadny účinok v kolekcii s vnorenými položkami.
-    slug_field_field: Možnosť `slug_field` nemá žiadny účinok, pretože je definované pole s názvom `{$key}`.
+    slug_field_not_localized: Možnosť `slug_field` nemá bez lokalizovaných slugov žiadny efekt. Zapnite možnosť slugu v `i18n` alebo použite príznak `localize` v šablóne slugu spolu so štruktúrou i18n, ktorá má súbor pre každý jazyk.
+    slug_field_nested: Možnosť `slug_field` nemá žiadny efekt v kolekcii s vnorenými položkami.
+    slug_field_field: Možnosť `slug_field` nemá žiadny efekt, pretože je definované pole s názvom `{$key}`.
     # {$file} is the file path; Don’t localize `file`, `locale`, `i18n`, `false`,
     # `omit_default_locale_from_file_path` and the example paths. The curly brackets in the examples
     # are escaped with backslashes for MessageFormat 2
@@ -3998,7 +3998,7 @@ config_editor:
     private_config: Konfiguráciu tu nie je možné upraviť, pretože jej časť je v súkromnom konfiguračnom súbore.
     no_file_access: S týmto backendom nie je možné konfiguráciu upraviť.
     read_only: Konfiguráciu nemôžete upraviť, pretože v repozitári nemôžete robiť zmeny.
-    other_branch: Konfiguráciu tu nemožno upravovať, pretože pracujete v inej vetve než nakonfigurovanej, kým web poskytuje svoju vlastnú konfiguráciu.
+    other_branch: Konfigurácia sa tu nedá upravovať, pretože pracujete v inej vetve než v nakonfigurovanej a web načítava vlastnú konfiguráciu.
   # Finding the configuration file in the repository
   locating: V repozitári sa hľadá konfiguračný súbor…
   # {$url} is the URL the configuration file is served at
@@ -4071,12 +4071,12 @@ config_editor:
   companion_files: Sprievodné súbory
   add_companion_file: Pridať sprievodný súbor
   # {$name} is the companion file label or name
-  delete_companion_file_confirm: Odstrániť „{$name}“? Jeho súbory s obsahom zostanú v repozitári.
+  delete_companion_file_confirm: Odstrániť sprievodný súbor „{$name}“? Jeho súbory s obsahom zostanú v repozitári.
   # Don’t localize `nested`, `meta.path` and `file`
   companion_files_unsupported: Sprievodné súbory sa nedajú použiť s možnosťou `nested`, `meta.path` ani `file`.
   # Below the input for the path of a new companion file. The curly brackets are escaped; Don’t localize `slug`
   companion_path_description: Cesta relatívna k priečinku kolekcie bez prípony súboru, napr. \{\{slug\}\}/details.
-  companion_path_error: Zadajte cestu relatívnu k priečinku kolekcie, ktorá obsahuje \{\{slug\}\}.
+  companion_path_error: Zadajte cestu relatívnu k priečinku kolekcie. Cesta musí obsahovať \{\{slug\}\}.
   # Field tree
   add_field: Pridať pole
   add_subfield: Pridať vnorené pole
@@ -4103,13 +4103,13 @@ config_editor:
   fieldset_missing: Táto sada polí nie je definovaná.
   edit_fieldset: Upraviť sadu polí
   # Shown below the input for the `max_depth` option of an include of a fieldset; Don’t localize `required` and `false`
-  fieldset_max_depth_description: 'Koľkokrát sa môže sada polí vnoriť vrátane tej vonkajšej. Pole typu List, ktoré ju opakuje, by malo mať `required: false`, inak sa najvnútornejší prázdny zoznam nedá uložiť.'
+  fieldset_max_depth_description: 'Koľkokrát sa môže sada polí vnoriť vrátane najvonkajšej. Pole typu List, ktoré ju opakuje, by malo mať `required: false`, inak sa najvnútornejší prázdny zoznam nedá uložiť.'
   # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
   edit_in_field_list: Ak chcete túto položku upraviť, vyberte ju v zozname polí.
   # The `condition` option of a field, which shows it only when other fields have certain values.
   # {$number} is the position of the rule
   condition_rule: Pravidlo {$number}
-  condition_combinator: Kombinovať pravidlá pomocou
+  condition_combinator: Spôsob kombinovania pravidiel
   condition_field: Pole
   condition_operator: Operátor
   condition_value: Hodnota
@@ -4117,7 +4117,7 @@ config_editor:
   choose_value: Vyberte hodnotu
   add_rule: Pridať pravidlo
   delete_rule: Odstrániť pravidlo
-  condition_unsupported: Túto podmienku tu nemožno upravovať. Upravte ju v konfiguračnom súbore.
+  condition_unsupported: Táto podmienka sa tu nedá upraviť. Upravte ju v konfiguračnom súbore.
   delete_condition: Odstrániť podmienku
   # Fieldsets tab
   fieldsets: Sady polí
@@ -4129,7 +4129,7 @@ config_editor:
   delete_fieldset_confirm: Odstrániť „{$name}“?
   delete_used_fieldset_confirm: Odstrániť sadu polí „{$name}“? Jej polia sa skopírujú všade, kde je použitá.
   # {$name} is the fieldset name
-  recursive_fieldset_not_deletable: Sadu „{$name}“ nemožno odstrániť, kým je zahrnutá inde, pretože zahŕňa sama seba. Najprv tieto zahrnutia odstráňte.
+  recursive_fieldset_not_deletable: Sada polí „{$name}“ sa nedá odstrániť, kým ju používa `include` inde, pretože zahŕňa sama seba. Najprv tieto `include` odstráňte.
   # Choice between a new field or variable type, and including a fieldset
   add_kind: Čo pridať
   new_field: Nové pole
@@ -4143,7 +4143,7 @@ config_editor:
   delete_confirm: Odstrániť „{$name}“? Súbory s obsahom zostanú v repozitári.
   delete_divider_confirm: Odstrániť tento oddeľovač?
   # {$name} is the collection group label or name
-  delete_collection_group_confirm: Odstrániť „{$name}“ a všetko v nej? Súbory s obsahom zostanú v repozitári.
+  delete_collection_group_confirm: Odstrániť skupinu kolekcií „{$name}“ a všetko v nej? Súbory s obsahom zostanú v repozitári.
   # {$name} is the field or variable type label or name
   delete_field_confirm: Odstrániť „{$name}“? Hodnoty zadané v tomto poli zostanú v súboroch s obsahom, pokiaľ sa ich pri ukladaní nerozhodnete odstrániť.
   # {$name} is the file label or name
@@ -4210,9 +4210,9 @@ config_editor:
     # Why a file is left as it is
     skip_reason:
       conflict: Pod novým názvom už hodnota existuje.
-      shared: Iná kolekcia používajúca ten istý súbor toto pole stále má.
+      shared: Iná kolekcia, ktorá používa ten istý súbor, toto pole stále má.
       body_field: Zmena sa týka tela súboru.
-      read_only: Súbor nemožno zmeniť.
+      read_only: Súbor sa nedá zmeniť.
       data_loss: Opätovným uložením by súbor stratil časť údajov.
       failed: Súbor sa nepodarilo skontrolovať. Podrobnosti nájdete v konzole prehliadača.
     # Shown after a shortened list of files; {$count} is the number of files not listed
@@ -4301,20 +4301,20 @@ change_set:
   # Warning in the dialog confirming the publishing, when the user has edits not saved yet
   unsaved_drafts: Vaše neuložené koncepty v tejto sade zmien sa nepublikujú.
   # Error notification when the changes are saved but no review can be started for them
-  open_request_failed: Pre túto sadu zmien sa nepodarilo otvoriť požiadavku na kontrolu. Vaše zmeny sú uložené. Ak to chcete skúsiť znova, znova načítajte stránku.
+  open_request_failed: Pre túto sadu zmien sa nepodarilo otvoriť požiadavku na kontrolu. Vaše zmeny sú uložené. Ak to chcete skúsiť ešte raz, znova načítajte stránku.
   discard_title: Zahodiť sadu zmien
-  discard_message: Všetky zmeny v tejto sade sa stratia. Túto akciu nemožno vrátiť späť.
+  discard_message: Všetky zmeny v tejto sade sa stratia. Táto akcia sa nedá vrátiť späť.
   discard_failed: Sadu zmien sa nepodarilo zahodiť. Skúste to znova.
   status_failed: Stav sa nepodarilo zmeniť. Skúste to znova.
   # Accessible name of the menu to move a change set to another stage
   change_status: Zmeniť stav sady zmien
-  empty: Zatiaľ žiadne zmeny. Ak chcete do tejto sady niečo pridať, upravte položku alebo médium a uložte ho.
+  empty: Zatiaľ žiadne zmeny. Ak chcete do tejto sady niečo pridať, upravte a uložte položku alebo médium.
   other_files: Iné súbory
-  deleted: (odstránené)
+  deleted: (odstránený)
   # Error notifications when publishing is refused: the set has been committed to since it was
   # opened, or holds changes the CMS can’t show
   publish_refused_changed: Táto sada zmien sa zmenila, odkedy ste ju otvorili. Pred publikovaním znova načítajte stránku a skontrolujte najnovšiu verziu.
-  publish_refused_other: Túto sadu zmien tu nemožno publikovať, pretože obsahuje zmeny, ktoré vám CMS nedokáže zobraziť. Požiadajte vývojára, aby ju skontroloval.
+  publish_refused_other: Táto sada zmien sa tu nedá publikovať, pretože obsahuje zmeny, ktoré vám CMS nedokáže zobraziť. Požiadajte vývojára, aby ju skontroloval.
   # Warning on the change set screen when someone else has added changes, and the button to load them
   changed_elsewhere: Táto sada zmien sa zmenila inde. Skôr než budete pokračovať, znova ju načítajte a skontrolujte najnovšiu verziu.
   reload: Načítať znova
@@ -4368,15 +4368,15 @@ workflow:
     # Note on a review made before the entry was last changed
     outdated: Zastaraná
     # Note on a review that has been dismissed on the Git service
-    dismissed: Zamietnutá
+    dismissed: Zrušená
     # Note on a review or comment by someone who can’t make changes to the repository
     outsider: Bez prístupu na zápis
     refresh: Obnoviť
     # Notes in the Review panel and dialog, for a public and a private repository, and for one that
     # may be either. {$service} is the Git service name
     visibility_public: Komentáre sa zverejňujú v službe {$service}, kde ich môže čítať ktokoľvek.
-    visibility_private: Komentáre sa zverejňujú v službe {$service}, kde ich môže čítať každý, kto má prístup k repozitáru.
-    visibility_unknown: Komentáre sa zverejňujú v službe {$service}. Ak je repozitár verejný, môže ich čítať ktokoľvek.
+    visibility_private: Komentáre sa ukladajú v službe {$service}, kde ich môže čítať každý, kto má prístup k repozitáru.
+    visibility_unknown: Komentáre sa ukladajú v službe {$service}. Ak je repozitár verejný, môže ich čítať ktokoľvek.
     # Added to the notes above for a user whose reviews are posted through a shared account
     visibility_signature: Vaše kontroly obsahujú vaše meno a používateľské meno.
     load_failed: Kontroly sa nepodarilo načítať.
@@ -4403,14 +4403,14 @@ workflow:
     failed: Vašu kontrolu sa nepodarilo odoslať. Skúste to znova.
     submitted: Vaša kontrola bola odoslaná.
     # Section of the Review panel listing who is asked to review
-    requested_reviewers: Vyžiadaní recenzenti
+    requested_reviewers: Vyžiadaní kontrolóri
     no_requested_reviewers: O kontrolu zatiaľ nebol nikto požiadaný.
     request_review: Vyžiadať kontrolu
     # Accessible name of the button to withdraw a review request. {$name} is the person
     remove_reviewer: 'Odobrať: {$name}'
-    no_candidates: Už nie je koho ďalšieho požiadať.
+    no_candidates: Už nie je nikto ďalší, koho by ste mohli požiadať.
     candidates_failed: Zoznam ľudí sa nepodarilo načítať.
-    reviewer_failed: Recenzentov sa nepodarilo aktualizovať. Skúste to znova.
+    reviewer_failed: Kontrolórov sa nepodarilo aktualizovať. Skúste to znova.
     # Shown in the Review panel when the entry has no unpublished changes
     nothing_to_review: Nie je čo kontrolovať.
     # Explains why the Review button is disabled
@@ -4441,7 +4441,7 @@ workflow:
     file_deleted: Odstránený
     file_metadata: Zmenené metadáta
     # Confirmation shown when the Review dialog is closed with text that hasn’t been sent
-    discard_title: Zahodiť kontrolu?
+    discard_title: Zahodiť rozpísanú kontrolu?
     discard_message: Čo ste napísali, ešte nebolo odoslané a stratí sa.
     discard: Zahodiť
     # Notice at the top of the entry editor. {$names} lists who asked for changes
@@ -4451,7 +4451,7 @@ workflow:
   # number of files
   review_notifications:
     # The signed-in user is asked to review the change
-    review_requested: Žiada sa o vašu kontrolu
+    review_requested: Čaká na vašu kontrolu
     # Reviewers have asked the signed-in user to revise their change. {$names} lists the reviewers
     changes_requested: 'Žiadosť o zmeny od: {$names}'
   # Summary of the reviews of an unpublished entry, shown on the cards of the Editorial Workflow page
@@ -4582,7 +4582,7 @@ workflow:
   # as a draft, which the user’s own changes are added to. {$name} is the name of that person and
   # {$time} when the draft was last saved
   existing_draft: Používateľ {$name} má v tejto položke nepublikované zmeny, naposledy uložené {$time}. Všetko, čo uložíte, sa k nim pridá.
-  compare_with_published: Porovnať s publikovanou
+  compare_with_published: Porovnať s publikovanou verziou
   # Publish dialogs: warning shown when the entry has unpublished changes that someone else saved.
   # {$name} is the name of that person
   publishes_others_changes: Publikujú sa tým aj zmeny, ktoré do tejto položky uložil používateľ {$name}.
@@ -4607,7 +4607,7 @@ workflow:
   # Error notification when an entry can’t be published from the CMS, because it uses an SVG image
   # in a field that doesn’t allow SVG images, as they can contain a script that would run on the
   # site. Keep the wording free of Git jargon
-  publish_refused_svg_images: Túto položku tu nemožno publikovať, pretože používa obrázok SVG, ktorý môže obsahovať skript. Použite iný formát obrázka alebo požiadajte vývojára, aby obrázok skontroloval a povolil v poli obrázky SVG.
+  publish_refused_svg_images: Táto položka sa tu nedá publikovať, pretože používa SVG obrázok, ktorý môže obsahovať skript. Použite iný formát obrázka alebo požiadajte vývojára, aby obrázok skontroloval a povolil v poli SVG obrázky.
   review_on_x: Skontrolovať v službe {$service}
   from_fork: Z forku
   fork_entry_editable: Táto položka pochádza z pull requestu prispievateľa otvoreného z „{$fork}“. Vaše zmeny sa ukladajú do jeho vetvy. Pull request skontrolujte a mergnite v službe Git.
@@ -4620,7 +4620,7 @@ workflow:
   publish_changes_reviewed_externally: |
     .input {$count :integer}
     .match $count
-      one {{ Táto zmena aktualizuje aj položky alebo súbory v kolekcii „{$collections}“, ktoré sa musia skontrolovať v službe {$service}, takže sa nedá publikovať hneď. Namiesto toho uložte položku na kontrolu. }}
+      one {{ Táto zmena aktualizuje aj položky alebo súbory v kolekcii „{$collections}“, ktoré sa musia skontrolovať v službe {$service}, takže sa zmena nedá publikovať hneď. Namiesto toho uložte položku na kontrolu. }}
       few {{ Táto zmena aktualizuje aj položky alebo súbory v týchto kolekciách: {$collections}. Musia sa skontrolovať v službe {$service}, takže sa zmena nedá publikovať hneď. Namiesto toho uložte položku na kontrolu. }}
       *   {{ Táto zmena aktualizuje aj položky alebo súbory v týchto kolekciách: {$collections}. Musia sa skontrolovať v službe {$service}, takže sa zmena nedá publikovať hneď. Namiesto toho uložte položku na kontrolu. }}
   # Error shown in the save error dialog when an entry can’t be saved for review, because a request
@@ -4844,16 +4844,16 @@ prefs:
     # Section to add models of the user’s own, such as one served by Ollama on their computer
     custom_models:
       title: Vaše vlastné modely
-      description: Pridajte vlastné modely, napríklad model, ktorý poskytuje Ollama na vašom počítači. Ukladajú sa iba v tomto prehliadači.
+      description: Pridajte vlastné modely, napríklad model spustený cez Ollama na vašom počítači. Ukladajú sa iba v tomto prehliadači.
       add: Pridať model
       edit: Upraviť model
       delete: Odstrániť model
       # {$model} is the model name
-      confirm_delete: Naozaj chcete odstrániť model „{$model}“? Ak je posledný, odstráni sa aj jeho poskytovateľ.
+      confirm_delete: Naozaj chcete odstrániť model „{$model}“? Ak je to posledný model poskytovateľa, odstráni sa aj poskytovateľ.
       # Provider step of the dialog
       provider: Poskytovateľ
-      provider_description: Vyberte poskytovateľa alebo pridajte vlastný koncový bod, napríklad Ollama alebo LLM bránu.
-      new_provider: Nový vlastný koncový bod
+      provider_description: Vyberte poskytovateľa alebo pridajte vlastný endpoint, napríklad Ollama alebo LLM gateway.
+      new_provider: Nový vlastný endpoint
       next: Ďalej
       provider_name: Názov poskytovateľa
       api_type: Typ API
@@ -4861,13 +4861,13 @@ prefs:
       api_type_chat_completions: Chat Completions API
       api_type_responses: Responses API
       api_type_messages: Messages API
-      url: URL koncového bodu
+      url: URL endpointu
       url_placeholder: http://localhost:11434
       api_key: API kľúč (voliteľné)
       # Model step of the dialog
       model_id: ID modelu
       model_name: Zobrazovaný názov
-      model_url: URL koncového bodu (voliteľné)
+      model_url: URL endpointu (voliteľné)
       vision: Prijíma obrázky
       thinking: Pred odpoveďou premýšľa
       max_output_tokens: Maximálny počet výstupných tokenov
@@ -4877,7 +4877,7 @@ prefs:
         invalid_url: Zadajte platnú URL začínajúcu sa na http:// alebo https://.
         missing_id: Zadajte ID modelu.
         duplicate_id: Tento poskytovateľ už má model s týmto ID.
-        missing_url: Zadajte URL koncového bodu modelu alebo poskytovateľa.
+        missing_url: Zadajte URL endpointu modelu alebo poskytovateľa.
 
   # Accessibility panel
   accessibility:
@@ -4934,7 +4934,7 @@ prefs:
         removed: Autorizačná hlavička bola odobraná.
     resave:
       title: Znova uložiť obsah
-      description: Po zmene konfigurácie, napríklad poradia polí, znova uložte všetky položky v jednom commite, aby sa zapísali v novom formáte. Samotný obsah sa nezmení a text v Markdowne zostane bez zmeny, iba editorové komponenty sa zapíšu so svojím aktuálnym výstupom. Komentáre v súboroch sa odstránia, okrem tých na začiatku a tých, ktoré sú nastavené možnosťou poľa „comment“.
+      description: Po zmene konfigurácie, napríklad poradia polí, znova uložte všetky položky v jednom commite, aby sa zapísali v novom formáte. Samotný obsah sa nezmení a text v Markdowne zostane bez zmeny, iba komponenty textového editora sa zapíšu so svojím aktuálnym výstupom. Komentáre v súboroch sa odstránia, okrem tých na začiatku a tých, ktoré sú nastavené možnosťou poľa „comment“.
       button_label: Znova uložiť všetok obsah
       checking: Kontrolujú sa súbory…
       nothing: Všetky súbory sú už v aktuálnom formáte.
@@ -4947,9 +4947,9 @@ prefs:
       failed: |
         .input {$count :integer}
         .match $count
-          one {{ {$count} súbor nemožno znova uložiť a zostane bez zmeny. Podrobnosti nájdete v konzole prehliadača. }}
-          few {{ {$count} súbory nemožno znova uložiť a zostanú bez zmeny. Podrobnosti nájdete v konzole prehliadača. }}
-          *   {{ {$count} súborov nemožno znova uložiť a zostane bez zmeny. Podrobnosti nájdete v konzole prehliadača. }}
+          one {{ {$count} súbor sa nedá znova uložiť a zostane bez zmeny. Podrobnosti nájdete v konzole prehliadača. }}
+          few {{ {$count} súbory sa nedajú znova uložiť a zostanú bez zmeny. Podrobnosti nájdete v konzole prehliadača. }}
+          *   {{ {$count} súborov sa nedá znova uložiť a zostane bez zmeny. Podrobnosti nájdete v konzole prehliadača. }}
       check_failed: Súbory sa nepodarilo skontrolovať. Skúste to znova.
       save_failed: Obsah sa nepodarilo znova uložiť. Skúste to znova.
       confirm_button: Znova uložiť
