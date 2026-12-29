@@ -406,7 +406,7 @@ additions:
     data_key_description: Dátový kľúč šifruje tajné údaje, ktoré služba ukladá. Pri zmene tajného kľúča správcu zostáva dátový kľúč rovnaký, takže ak mohol tajný kľúč uniknúť, zmeňte ho a potom tu vymeňte dátový kľúč.
     rotate_data_key: Vymeniť dátový kľúč
     rotate_data_key_confirmation: Všetky uložené tajné údaje sa zašifrujú novým dátovým kľúčom a všetci vrátane vás budú odhlásení. Pripojenia, účty poskytovateľov a heslá zostanú zachované. Pokračovať?
-    data_key_rotated: Dátový kľúč bol vymenený a všetci boli odhlásení. Údaje, ktoré už niekto mohol prečítať, to neochráni, preto nahraďte aj uložené kľúče a tokeny vo svojom Git hostingu a v ďalších službách.
+    data_key_rotated: Dátový kľúč bol vymenený a všetci boli odhlásení. Čo už mohol niekto prečítať, zostáva odhalené, preto nahraďte aj uložené kľúče a tokeny vo svojom Git hostingu a v ďalších službách.
     try_again: Skúsiť znova
     result:
       ok: GitHub je pripojený. Teraz sa môžete prihlásiť.
@@ -4934,7 +4934,7 @@ prefs:
         removed: Autorizačná hlavička bola odobraná.
     resave:
       title: Znova uložiť obsah
-      description: Po zmene konfigurácie, napríklad poradia polí, znova uložte všetky položky v jednom commite, aby sa zapísali v novom formáte. Samotný obsah sa nezmení a text v Markdowne zostane bez zmeny, iba vložené komponenty sa zapíšu so svojím aktuálnym výstupom. Komentáre v súboroch sa odstránia, okrem tých na začiatku a tých, ktoré sú nastavené možnosťou poľa „comment“.
+      description: Po zmene konfigurácie, napríklad poradia polí, znova uložte všetky položky v jednom commite, aby sa zapísali v novom formáte. Samotný obsah sa nezmení a text v Markdowne zostane bez zmeny, iba komponenty textového editora sa zapíšu so svojím aktuálnym výstupom. Komentáre v súboroch sa odstránia, okrem tých na začiatku a tých, ktoré sú nastavené možnosťou poľa „comment“.
       button_label: Znova uložiť všetok obsah
       checking: Kontrolujú sa súbory…
       nothing: Všetky súbory sú už v aktuálnom formáte.
