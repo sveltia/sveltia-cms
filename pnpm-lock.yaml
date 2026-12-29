@@ -39,8 +39,8 @@ importers:
         specifier: ^1.6.1
         version: 1.6.1(svelte@5.63.0(@typescript-eslint/types@8.77.0))
       '@sveltia/ui':
-        specifier: ^0.113.0
-        version: 0.113.0(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@6.0.3)
+        specifier: ^0.113.1
+        version: 0.113.1(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@6.0.3)
       '@sveltia/utils':
         specifier: ^0.14.0
         version: 0.14.0
@@ -72,11 +72,11 @@ importers:
         specifier: ^5.2.1
         version: 5.2.1
       isomorphic-dompurify:
-        specifier: ^4.10.0
-        version: 4.10.0(@napi-rs/canvas@1.2.1)
+        specifier: ^4.11.0
+        version: 4.11.0(@napi-rs/canvas@1.2.1)
       isomorphic-git:
-        specifier: ^1.45.16
-        version: 1.45.16
+        specifier: ^1.46.0
+        version: 1.46.0
       leaflet:
         specifier: ^1.9.4
         version: 1.9.4
@@ -217,8 +217,8 @@ importers:
         specifier: ^4.2.0
         version: 4.2.0(prettier@3.10.3)(svelte@5.63.0(@typescript-eslint/types@8.77.0))
       sonda:
-        specifier: ^0.14.0
-        version: 0.14.0
+        specifier: ^0.15.0
+        version: 0.15.0
       stylelint:
         specifier: ^18.3.0
         version: 18.3.0
@@ -610,22 +610,22 @@ packages:
   '@discourse/heic@1.0.0':
     resolution: {integrity: sha512-YMW5o0bHvhL4rjzGt7kpr8geqMEhP7yS20Hh5eMJtDOmHuCqn+icpNLr1ImFygU/yN39MUHVenETXcpDG6PPww==}
 
-  '@es-joy/escodegen@5.0.1':
-    resolution: {integrity: sha512-0sOnDSVMt7Zg5qmXz4ab1yOXrUi0QmSPqpm5d547puNdJxT0J+Xdip2F/5j07nuE1pW131AX5jFUvOIfZPYNRg==}
-    engines: {node: ^22.16.0 || >=24.0.0}
+  '@es-joy/escodegen@5.0.2':
+    resolution: {integrity: sha512-rrlLMiuSDijxlfyi4mwPcGemhHtxcRSNu0BR/L/yp6amphh4VntRCC8E4o1wcSsEjNyrkyQVCY+kxLX0um4Msw==}
+    engines: {node: ^20.19.0 || ^22.13.0 || >=24}
     hasBin: true
 
   '@es-joy/estraverse@7.1.1':
     resolution: {integrity: sha512-h2d737iS0LFAqypZOmXizu54qAbHofI/RpD30Zom03O6BCXKHuFevWKPcGarZbGq82h7qSBb5G6kLdhTMO+caw==}
     engines: {node: '>=4.0'}
 
-  '@es-joy/esutils@3.0.0':
-    resolution: {integrity: sha512-K8M2b2ixqOiF5B+qYJIWIznFtvbD8biX2mj31pXmXAaTRUUd2x6anAFZk4GVGXz7sX9tOkx+z6TaQc/paeVCeg==}
-    engines: {node: ^22.16.0 || >=24.0.0}
+  '@es-joy/esutils@3.0.1':
+    resolution: {integrity: sha512-zAzqqV/Av2LuPBiblMzAo0i4kn1ws+9gtJwberWn7c5XkbrhCwCyAH6ru1bhOaQ30A3HXgl00ZJaqKWUgYNCQA==}
+    engines: {node: ^20.19.0 || ^22.13.0 || >=24}
 
-  '@es-joy/jsdoccomment@1.2.14':
-    resolution: {integrity: sha512-xgrHwTWw44XS2vGr8ED2JIebSm+F7L8xeWwN4q1x4OgA5yJSoIkzyg/fg1dJfYEn3cnDtBUgd0sS8YITegsBFA==}
-    engines: {node: ^22.22.2 || >=24.15.0}
+  '@es-joy/jsdoccomment@1.2.15':
+    resolution: {integrity: sha512-mBr9AyKmpB9pQk6/TIvJX+hY+bqMZgOcuXSd9EyGEDj6OmrWLqV9vqWd4dpsPw9RG/Tyq+KmE7pw1+z6X16gXA==}
+    engines: {node: ^20.19.0 || ^22.13.0 || >=24}
 
   '@es-joy/resolve.exports@1.2.0':
     resolution: {integrity: sha512-Q9hjxWI5xBM+qW2enxfe8wDKdFWMfd0Z29k5ZJnuBqD/CasY5Zryj09aCA6owbGATWz+39p5uIdaHXpopOcG8g==}
@@ -1260,8 +1260,8 @@ packages:
     peerDependencies:
       svelte: ^5.0.0
 
-  '@sveltia/ui@0.113.0':
-    resolution: {integrity: sha512-W+eCV3bSVPDLftPNG1NVhRvLFEmvsLoeyMC4WLopIzzv/MnHduUAVWNX/Uz1lfozDtAGVnVJ3eJRysRPt9iAog==}
+  '@sveltia/ui@0.113.1':
+    resolution: {integrity: sha512-BL7/YQeT52HjkfNlKetM5Sgw0neAKunkHfS1KycixS8TSWmnlg15WF0UfRA/rWLCi+Sj8NSxaRHVYyfKchg2VQ==}
     peerDependencies:
       svelte: ^5.0.0
 
@@ -1772,8 +1772,12 @@ packages:
     resolution: {integrity: sha512-hsU18Ae8CDTR6Kgu9DYf0EbCr/a5iGL0rytQDobUcdpYOKokk8LEjVphnXkDkgpi0wYVsqrXuP0bZxJaTqdgoA==}
     engines: {node: '>= 0.4'}
 
-  async-lock@1.5.0:
-    resolution: {integrity: sha512-JgULma1mWaHlyJ67lvicyel5Cq+k55bXafE0gyvJBdHkH0vdE/IGGDF1glNyRInisNS6pZL2oho96S6Hw68kfQ==}
+  async-generator-function@1.0.0:
+    resolution: {integrity: sha512-+NAXNqgCrB95ya4Sr66i1CL2hqLVckAk7xwRYWdcm39/ELQ6YNn1aw5r0bdQtqNZgQpEWzc5yc/igXc7aL5SLA==}
+    engines: {node: '>= 0.4'}
+
+  async-lock@1.6.0:
+    resolution: {integrity: sha512-vaPbxYmIr1bWDntkx8Zxc3PZl86+lfwtkHCZmRL5S6Lmcfu7JIqIKcOynDhhWYkshnUgVqkNc9a57qOIhGdrEQ==}
 
   available-typed-arrays@1.0.7:
     resolution: {integrity: sha512-wvUjBtSGN7+7SjNpq/9M2Tg350UZD3q62IFZLbRAR1bSMlCo1ZaeW+BJ+D090e4hIIZLBcTDWe4Mh4jvUDajzQ==}
@@ -1926,6 +1930,10 @@ packages:
 
   comment-parser@1.4.11:
     resolution: {integrity: sha512-bZMt5Mw4GgsMmnOZ5mHsHzyexC5JgzDbyMk5P0/RMqVPbK9sL+qOQyTGO95xCWQ8VhUzCbTdKkgcgGuofaVjuw==}
+    engines: {node: '>= 12.0.0'}
+
+  comment-parser@1.5.0:
+    resolution: {integrity: sha512-We58+crFY9UN1Tfhhc9GK/TsU1MS3JiB2dXkzEt0YJwP0jf9q6q/USBHihTrbSJEJscK3m6wv7sxeUV4LycGAA==}
     engines: {node: '>= 12.0.0'}
 
   concat-map@0.0.1:
@@ -2537,8 +2545,8 @@ packages:
     resolution: {integrity: sha512-DyFP3BM/3YHTQOCUL/w0OZHR0lpKeGrxotcHWcqNEdnltqFwXVfhEBQ94eIo34AfQpo0rGki4cyIiftY06h2Fg==}
     engines: {node: 6.* || 8.* || >= 10.*}
 
-  get-intrinsic@1.3.0:
-    resolution: {integrity: sha512-9fSjSaos/fRIVIp+xSJlE6lfwhES7LNtKaCBIamHsjr2na1BiABJPo0mOjjz8GJDURarmCPGqaiVg5mfjb98CQ==}
+  get-intrinsic@1.3.1:
+    resolution: {integrity: sha512-fk1ZVEeOX9hVZ6QzoBNEC55+Ucqg4sTVwrVuigZhuRPESVFpMyXnd3sbXvPOwp7Y9riVyANiqhEuRF0G1aVSeQ==}
     engines: {node: '>= 0.4'}
 
   get-proto@1.0.1:
@@ -2831,12 +2839,12 @@ packages:
   isexe@2.0.0:
     resolution: {integrity: sha512-RHxMLp9lnKHGHRng9QFhRCMbYAcVpn69smSGcq3f36xjgVVWThj4qqLbTLlq7Ssj8B+fIQ1EuCEGI2lKsyQeIw==}
 
-  isomorphic-dompurify@4.10.0:
-    resolution: {integrity: sha512-MBjPsm6nXPjhsKevHmS4f4QewSrplcjJbBEXG96rb//NSMSGoBqKcFAaC3E66BL86qMIppLwA9evMCE3Dw+CCA==}
+  isomorphic-dompurify@4.11.0:
+    resolution: {integrity: sha512-XFncjvRkzCsbnb7I0bPbvjgRTrnmI9BqX/nFkhHHYe1o82YY2ILI4dcbeYhcdvduc9quiDf2GpEckiGR8AwM5w==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
 
-  isomorphic-git@1.45.16:
-    resolution: {integrity: sha512-+GyfWVBmUmaO0Bf8xneG1NL7G1y7rFw2wmNjTZogHBMJwafZjyo0W7WiGx1JCHZG0yzEi51mYxItp9au9Q4Iew==}
+  isomorphic-git@1.46.0:
+    resolution: {integrity: sha512-Hze1WieQMOuvVsrG1EIo8KP1XJvhQSTvoSLPLSQTK9ySgBzWfQcOTvvZA/DLeTtKPp5uAfUwSmZJZxWsqBQ3cg==}
     engines: {node: '>=14.17'}
     hasBin: true
 
@@ -3591,8 +3599,8 @@ packages:
     resolution: {integrity: sha512-j7WyPdf0CJoutMzMoPLF/bVXHtKZIT9Rb4eGeEbWw8X2t5oirjPgpL+OpaENZrILYaXqYwnVH+qgUwVbl+pUJQ==}
     engines: {node: '>= 18'}
 
-  sonda@0.14.0:
-    resolution: {integrity: sha512-NAneRzAkk8KTW1G/Z8n3kUIUjZ8u6B1yRGq1onkD+D93CSOq/aTRVkHHutD/9R6M72Jei3AIpCbkSr8tjzZVdw==}
+  sonda@0.15.0:
+    resolution: {integrity: sha512-z6jRDX19hk5iE11IT6qSsBN4m0Q6hhVV1hvfImFyTd6KUDyKxP7oI2qeMSDgV0PgYhsOyc69jedCpGsNm+Wxuw==}
     engines: {node: '>=22.12'}
     hasBin: true
 
@@ -4475,11 +4483,11 @@ snapshots:
 
   '@discourse/heic@1.0.0': {}
 
-  '@es-joy/escodegen@5.0.1':
+  '@es-joy/escodegen@5.0.2':
     dependencies:
       '@es-joy/estraverse': 7.1.1
-      '@es-joy/esutils': 3.0.0
-      '@es-joy/jsdoccomment': 1.2.14
+      '@es-joy/esutils': 3.0.1
+      '@es-joy/jsdoccomment': 1.2.15
       '@types/estree': 1.0.11
       esprima: 4.0.1
       optionator: 0.9.4
@@ -4488,11 +4496,11 @@ snapshots:
 
   '@es-joy/estraverse@7.1.1': {}
 
-  '@es-joy/esutils@3.0.0':
+  '@es-joy/esutils@3.0.1':
     dependencies:
       '@types/estree': 1.0.11
 
-  '@es-joy/jsdoccomment@1.2.14':
+  '@es-joy/jsdoccomment@1.2.15':
     dependencies:
       '@types/estree': 1.0.11
       '@typescript-eslint/types': 8.77.0
@@ -4997,7 +5005,7 @@ snapshots:
       messageformat: 4.1.0
       svelte: 5.63.0(@typescript-eslint/types@8.77.0)
 
-  '@sveltia/ui@0.113.0(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@6.0.3)':
+  '@sveltia/ui@0.113.1(svelte@5.63.0(@typescript-eslint/types@8.77.0))(typescript@6.0.3)':
     dependencies:
       '@lexical/clipboard': 0.54.0(typescript@6.0.3)
       '@lexical/code-core': 0.54.0(typescript@6.0.3)
@@ -5470,7 +5478,7 @@ snapshots:
       define-properties: 1.2.1
       es-abstract: 1.24.2
       es-errors: 1.3.0
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
       is-array-buffer: 3.0.5
 
   assertion-error@2.0.1: {}
@@ -5485,7 +5493,9 @@ snapshots:
 
   async-function@1.0.0: {}
 
-  async-lock@1.5.0: {}
+  async-generator-function@1.0.0: {}
+
+  async-lock@1.6.0: {}
 
   available-typed-arrays@1.0.7:
     dependencies:
@@ -5552,13 +5562,13 @@ snapshots:
     dependencies:
       call-bind-apply-helpers: 1.0.2
       es-define-property: 1.0.1
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
       set-function-length: 1.2.2
 
   call-bound@1.0.4:
     dependencies:
       call-bind-apply-helpers: 1.0.2
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
 
   callsites@3.1.0: {}
 
@@ -5621,6 +5631,8 @@ snapshots:
       esprima: 4.0.1
 
   comment-parser@1.4.11: {}
+
+  comment-parser@1.5.0: {}
 
   concat-map@0.0.1: {}
 
@@ -5924,7 +5936,7 @@ snapshots:
       es-set-tostringtag: 2.1.0
       es-to-primitive: 1.3.4
       function.prototype.name: 1.2.0
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
       get-proto: 1.0.1
       get-symbol-description: 1.1.0
       globalthis: 1.0.4
@@ -5978,7 +5990,7 @@ snapshots:
       es-errors: 1.3.0
       es-set-tostringtag: 2.1.0
       function-bind: 1.1.2
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
       globalthis: 1.0.4
       gopd: 1.2.0
       has-property-descriptors: 1.0.2
@@ -5999,7 +6011,7 @@ snapshots:
   es-set-tostringtag@2.1.0:
     dependencies:
       es-errors: 1.3.0
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
       has-tostringtag: 1.0.2
       hasown: 2.0.4
 
@@ -6096,7 +6108,7 @@ snapshots:
   eslint-plugin-import-x@4.20.4(@typescript-eslint/parser@8.77.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(@typescript-eslint/utils@8.77.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0):
     dependencies:
       cjs-module-lexer: 2.3.0
-      comment-parser: 1.4.11
+      comment-parser: 1.5.0
       debug: 4.4.3(supports-color@7.2.0)
       es-module-lexer: 3.0.6
       eslint: 9.39.5(supports-color@7.2.0)
@@ -6114,8 +6126,8 @@ snapshots:
 
   eslint-plugin-jsdoc@65.10.4(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3):
     dependencies:
-      '@es-joy/escodegen': 5.0.1
-      '@es-joy/jsdoccomment': 1.2.14
+      '@es-joy/escodegen': 5.0.2
+      '@es-joy/jsdoccomment': 1.2.15
       '@es-joy/resolve.exports': 1.2.0
       '@typescript-eslint/utils': 8.77.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
       are-docs-informative: 0.1.2
@@ -6420,13 +6432,16 @@ snapshots:
 
   get-caller-file@2.0.5: {}
 
-  get-intrinsic@1.3.0:
+  get-intrinsic@1.3.1:
     dependencies:
+      async-function: 1.0.0
+      async-generator-function: 1.0.0
       call-bind-apply-helpers: 1.0.2
       es-define-property: 1.0.1
       es-errors: 1.3.0
       es-object-atoms: 1.1.2
       function-bind: 1.1.2
+      generator-function: 2.0.1
       get-proto: 1.0.1
       gopd: 1.2.0
       has-symbols: 1.1.0
@@ -6442,7 +6457,7 @@ snapshots:
     dependencies:
       call-bound: 1.0.4
       es-errors: 1.3.0
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
 
   get-tsconfig@4.14.8:
     dependencies:
@@ -6581,7 +6596,7 @@ snapshots:
     dependencies:
       call-bind: 1.0.9
       call-bound: 1.0.4
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
 
   is-async-function@2.1.1:
     dependencies:
@@ -6613,7 +6628,7 @@ snapshots:
   is-data-view@1.0.3:
     dependencies:
       call-bound: 1.0.4
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
       is-typed-array: 1.1.15
 
   is-date-object@1.1.0:
@@ -6707,13 +6722,13 @@ snapshots:
   is-weakset@2.0.4:
     dependencies:
       call-bound: 1.0.4
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
 
   isarray@2.0.5: {}
 
   isexe@2.0.0: {}
 
-  isomorphic-dompurify@4.10.0(@napi-rs/canvas@1.2.1):
+  isomorphic-dompurify@4.11.0(@napi-rs/canvas@1.2.1):
     dependencies:
       dompurify: 3.5.2
       jsdom: 31.3.0(@napi-rs/canvas@1.2.1)
@@ -6721,9 +6736,9 @@ snapshots:
       - '@napi-rs/canvas'
       - '@noble/hashes'
 
-  isomorphic-git@1.45.16:
+  isomorphic-git@1.46.0:
     dependencies:
-      async-lock: 1.5.0
+      async-lock: 1.6.0
       clean-git-ref: 2.0.1
       crc-32: 1.2.2
       diff3: 0.0.3
@@ -6737,7 +6752,7 @@ snapshots:
     dependencies:
       define-data-property: 1.1.4
       es-object-atoms: 1.1.2
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
       get-proto: 1.0.1
       has-symbols: 1.1.0
       set-function-name: 2.0.2
@@ -7085,7 +7100,7 @@ snapshots:
   own-keys@1.0.2:
     dependencies:
       call-bound: 1.0.4
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
       object-keys: 1.1.1
       safe-push-apply: 1.0.0
 
@@ -7281,7 +7296,7 @@ snapshots:
       es-abstract: 1.24.2
       es-errors: 1.3.0
       es-object-atoms: 1.1.2
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
       get-proto: 1.0.1
       which-builtin-type: 1.2.1
 
@@ -7351,7 +7366,7 @@ snapshots:
     dependencies:
       call-bind: 1.0.9
       call-bound: 1.0.4
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
       has-symbols: 1.1.0
       isarray: 2.0.5
 
@@ -7391,7 +7406,7 @@ snapshots:
       define-data-property: 1.1.4
       es-errors: 1.3.0
       function-bind: 1.1.2
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
       gopd: 1.2.0
       has-property-descriptors: 1.0.2
 
@@ -7423,14 +7438,14 @@ snapshots:
     dependencies:
       call-bound: 1.0.4
       es-errors: 1.3.0
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
       object-inspect: 1.14.0
 
   side-channel-weakmap@1.0.2:
     dependencies:
       call-bound: 1.0.4
       es-errors: 1.3.0
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
       object-inspect: 1.14.0
       side-channel-map: 1.0.1
 
@@ -7460,7 +7475,7 @@ snapshots:
 
   smol-toml@1.9.1: {}
 
-  sonda@0.14.0:
+  sonda@0.15.0:
     dependencies:
       '@jridgewell/remapping': 2.3.5
       tiny-open: 1.3.0
@@ -7530,7 +7545,7 @@ snapshots:
       es-abstract: 1.24.2
       es-errors: 1.3.0
       es-object-atoms: 1.1.2
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
       gopd: 1.2.0
       has-symbols: 1.1.0
       internal-slot: 1.1.0
