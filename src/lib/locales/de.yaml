@@ -3620,7 +3620,7 @@ config:
     # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
     hidden_field_locale_without_i18n: Die Option `default` eines Felds vom Typ Hidden verwendet den Platzhalter `\{\{locale\}\}`, für die Sammlung ist i18n aber nicht aktiviert, daher gibt es keine Sprache, mit der er gefüllt werden kann.
     # curly brackets in the placeholder are escaped with backslashes for MessageFormat 2
-    compute_field_locale_without_i18n: Die Option `value` eines Compute-Feldes verwendet den Platzhalter `\{\{locale\}\}`, i18n ist für die Sammlung aber nicht aktiviert. Der Inhalt hat daher keine Sprache, mit der er gefüllt werden könnte.
+    compute_field_locale_without_i18n: Die Option `value` eines Berechnungs-Feldes verwendet den Platzhalter `\{\{locale\}\}`, i18n ist für die Sammlung aber nicht aktiviert. Der Inhalt hat daher keine Sprache, mit der er gefüllt werden könnte.
     # {$timeZone} is the invalid IANA timezone identifier from the configuration
     invalid_timezone: 'Ungültige Zeitzone: {$timeZone}. Es muss eine gültige IANA-Zeitzonen-Kennung wie `America/New_York` oder `Asia/Tokyo` sein.'
     # {$prop} is the deprecated option name and {$newProp} is the supported replacement option
@@ -3869,7 +3869,7 @@ config:
     # {$suggestion} is a template tag to use instead; see above for the others
     unsupported_template_tag_suggestion: Die Option `{$option}` eines Feldes vom Typ {$widget} verwendet `{$tag}`. Das wird nicht unterstützt und bleibt daher leer. Verwenden Sie stattdessen `{$suggestion}`.
     # {$option} is an option name and {$tag} is a template tag; Don’t localize `fields.*`
-    hidden_field_unsupported_field_tag: Die Option `{$option}` eines Hidden-Feldes verwendet `{$tag}`. Das wird nicht unterstützt und bleibt daher leer. Verwenden Sie ein Compute-Feld, um auf ein anderes Feld zu verweisen.
+    hidden_field_unsupported_field_tag: Die Option `{$option}` eines Felds vom Typ Hidden verwendet `{$tag}`. Das wird nicht unterstützt und bleibt daher leer. Verwenden Sie ein Berechnungs-Feld, um auf ein anderes Feld zu verweisen.
     # Don’t localize `localize_format`, `true` and `de`
     localize_format_without_i18n: Die Option `localize_format` ist `true`, für die Sammlung ist i18n aber nicht aktiviert, daher wird der Wert auf Englisch geschrieben. Setzen Sie die Option stattdessen auf einen Sprachcode wie `de`.
     # {$locale} is the locale code from the configuration; Don’t localize `localize_format`
@@ -4241,7 +4241,7 @@ change_set:
   status_failed: Der Status konnte nicht geändert werden. Bitte erneut versuchen.
   # Accessible name of the menu to move a change set to another stage
   change_status: Status des Änderungspakets ändern
-  empty: Noch keine Änderungen. Bearbeiten und speichern Sie einen Eintrag oder ein Medium, um es diesem Änderungspaket hinzuzufügen.
+  empty: Noch keine Änderungen. Bearbeiten und speichern Sie einen Eintrag oder ein Medium, um die Änderung diesem Änderungspaket hinzuzufügen.
   other_files: Weitere Dateien
   deleted: (gelöscht)
   # Error notifications when publishing is refused: the set has been committed to since it was
@@ -4304,7 +4304,7 @@ workflow:
     dismissed: Verworfen
     # Note on a review or comment by someone who can’t make changes to the repository
     outsider: Kein Schreibzugriff
-    refresh: Aktualisieren
+    refresh: Neu laden
     # Notes in the Review panel and dialog, for a public and a private repository, and for one that
     # may be either. {$service} is the Git service name
     visibility_public: Kommentare werden auf {$service} veröffentlicht, wo alle sie lesen können.
@@ -4863,7 +4863,7 @@ prefs:
         removed: Authorization-Header entfernt.
     resave:
       title: Inhalte neu speichern
-      description: Speichern Sie nach einer Änderung der Konfiguration, z. B. der Reihenfolge der Felder, alle Einträge neu, damit sie in einem einzigen Commit im neuen Format geschrieben werden. Der Inhalt selbst ändert sich nicht, und Markdown-Text bleibt, wie er ist. Nur Editor-Komponenten werden mit ihrer aktuellen Ausgabe geschrieben. Kommentare in den Dateien werden entfernt, außer denen am Anfang und denen, die mit der Feldoption „comment“ gesetzt sind.
+      description: Speichern Sie nach einer Änderung der Konfiguration, z. B. der Reihenfolge der Felder, alle Einträge neu, damit sie in einem einzigen Commit im neuen Format geschrieben werden. Der Inhalt selbst ändert sich nicht, und Markdown-Text bleibt, wie er ist, außer dass Editor-Komponenten mit ihrer aktuellen Ausgabe geschrieben werden. Kommentare in den Dateien werden entfernt, außer denen am Anfang und denen, die mit der Feldoption „comment“ gesetzt sind.
       button_label: Alle Inhalte neu speichern
       checking: Die Dateien werden geprüft…
       nothing: Alle Dateien haben bereits das aktuelle Format.
@@ -4890,8 +4890,8 @@ keyboard_shortcuts_:
   view_content_library: Inhaltsbibliothek anzeigen
   view_asset_library: Medienbibliothek anzeigen
   search: Nach Einträgen und Medien suchen
-  next_page: Zur nächsten Seite einer Liste mit Seiten wechseln
-  previous_page: Zur vorherigen Seite einer Liste mit Seiten wechseln
+  next_page: Zur nächsten Seite einer mehrseitigen Liste wechseln
+  previous_page: Zur vorherigen Seite einer mehrseitigen Liste wechseln
   create_entry: Neuen Eintrag anlegen
   save_entry: Eintrag speichern
   cancel_editing: Bearbeitung des Eintrags abbrechen
