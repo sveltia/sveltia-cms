@@ -19,4 +19,8 @@ export const trackDraft = (draft) => {
   draft.pendingEntries?.forEach((pendingEntry) => void pendingEntry.changes);
   // The files map holds `File` objects, and a file can be replaced
   Object.values(draft.files).forEach(({ file }) => void file);
+  // A companion file that doesn’t exist yet is only written once the user has edited it
+  void draft.interacted;
+  // The companion files are saved along with the entry
+  draft.companionFiles?.forEach(({ draft: fileDraft }) => trackDraft(fileDraft));
 };

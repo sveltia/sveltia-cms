@@ -22,6 +22,7 @@ import { getDraftAssetMetadataChanges } from '$lib/services/contents/draft/asset
 import { cancelBackup } from '$lib/services/contents/draft/backup';
 import { getBackupSlug } from '$lib/services/contents/draft/backup/keys';
 import { deleteBackup } from '$lib/services/contents/draft/backup/storage';
+import { getSavingFileDraft } from '$lib/services/contents/draft/companion-locales';
 import { getFileDrafts } from '$lib/services/contents/draft/file-drafts';
 import {
   getNewPendingEntriesByCollection,
@@ -208,8 +209,6 @@ const buildChanges = async ({
       updateEntry,
     });
 
-    changes.push(...cascadeChanges);
-
     // Moving an entry in a collection with nested entries takes everything below it to the new
     // location
     const { changes: moveChanges, savingEntries: movedEntries } = await buildNestedMoveChanges({
@@ -217,9 +216,16 @@ const buildChanges = async ({
       originalEntry,
       savingEntry,
       updateEntry,
+      updatedEntries: cascadeEntries,
     });
 
-    changes.push(...moveChanges);
+    // An entry both moved and referring to the renamed one is written by the move alone, which
+    // holds the new reference
+    const movedIds = new Set(movedEntries.map(({ id }) => id));
+    const movedCascadeEntries = cascadeEntries.filter(({ id }) => movedIds.has(id));
+    const movedPaths = new Set(movedCascadeEntries.flatMap((entry) => getEntryPaths(entry)));
+
+    changes.push(...cascadeChanges.filter(({ path }) => !movedPaths.has(path)), ...moveChanges);
 
     return {
       // The locales turned off have served their purpose in the change plan, deleting their files
@@ -228,7 +234,7 @@ const buildChanges = async ({
       plannedEntry: savingEntry,
       changes,
       savingAssets,
-      cascadeEntries,
+      cascadeEntries: cascadeEntries.filter(({ id }) => !movedIds.has(id)),
       movedEntries,
       updatedByHooks,
     };
@@ -595,7 +601,10 @@ const commitChanges = async ({
           changes,
           savingEntries: [
             ...(writeMain ? [savingEntry] : []),
-            ...companionEntries.map(({ entry }) => entry),
+            // A companion file whose every locale is deleted has no entry left
+            ...companionEntries.flatMap(({ entry }) =>
+              Object.keys(entry.locales).length ? [entry] : [],
+            ),
             ...otherSavingEntries,
           ],
           savingAssets,
@@ -762,6 +771,7 @@ const assignValues = ({ draft, companionDrafts, saveMain }) => {
  * @property {{ collectionName: string, entry: Entry }[]} companionEntries Entries of the companion
  * files, each with its companion collection.
  * @property {PendingEntry[]} pendingEntries Entries created from a Relation field.
+ * @property {string[]} deletedEntryIds IDs of the companion entries whose files are all deleted.
  * @property {Entry[]} otherSavingEntries Other entries rewritten or created in the same commit,
  * the pending ones included.
  */
@@ -787,7 +797,7 @@ const planSave = async ({ draft, useWorkflow, recreate, directPublish }) => {
   // The same entry can be referred to from more than one file
   const referencedEntries = [
     ...new Map(
-      [draft, ...companionDrafts]
+      [draft, ...companionDrafts.map((fileDraft) => getSavingFileDraft({ draft, fileDraft }))]
         .flatMap(getReferencedPendingEntries)
         .map((pendingEntry) => [pendingEntry.entry.id, pendingEntry]),
     ).values(),
@@ -888,6 +898,9 @@ const planSave = async ({ draft, useWorkflow, recreate, directPublish }) => {
       collectionName: fileDrafts[index].collectionName,
       entry,
     })),
+    deletedEntryIds: companion.savingEntries.flatMap(({ id, locales }) =>
+      Object.keys(locales).length ? [] : [id],
+    ),
     pendingEntries,
     otherSavingEntries,
   };
@@ -932,7 +945,7 @@ export const saveEntry = async ({
   // gone
   const recreate = conflict?.type === 'deleted';
   const plan = await planSave({ draft, useWorkflow, recreate, directPublish });
-  const { savingEntry, writeMain, pendingEntries, otherSavingEntries } = plan;
+  const { savingEntry, writeMain, pendingEntries, otherSavingEntries, deletedEntryIds } = plan;
 
   const results = await commitChanges({
     ...plan,
@@ -946,6 +959,11 @@ export const saveEntry = async ({
       skipCI,
     },
   });
+
+  // The store only replaces the entries saved, so one with every file deleted has to be removed
+  if (!useWorkflow && deletedEntryIds.length) {
+    allEntries.current = allEntries.current.filter(({ id }) => !deletedEntryIds.includes(id));
+  }
 
   await finishSave({
     draft,

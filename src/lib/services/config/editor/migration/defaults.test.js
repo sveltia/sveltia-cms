@@ -20,6 +20,15 @@ describe('canFillField()', () => {
     expect(check({ name: 'a' })).toBe(false);
     expect(check({ name: 'a', default: null })).toBe(false);
     expect(check({ name: 'a', default: '{{now}}' })).toBe(false);
+    // A property of an expanded field gets its default as well
+    expect(
+      check({
+        name: 'a',
+        widget: 'image',
+        fields: ['src', { name: 'alt', default: '{{title}}' }],
+        default: '/a.jpg',
+      }),
+    ).toBe(false);
     expect(check({ name: 'a', widget: 'list', default: ['{{title}}'] })).toBe(false);
   });
 
@@ -114,17 +123,30 @@ describe('resolveField()', () => {
   });
 
   test('leaves other fields as they are, in a copy that keeps the ID', () => {
-    const seo = { name: 's', widget: 'seo', fields: ['title'] };
-
-    const [node] = getFieldNodes(config, {
-      fields: [markOrigins({ fieldsets: { a: [seo] } }).fieldsets.a[0]],
-    });
-
+    const field = { name: 'a', widget: 'string' };
+    const [node] = getFieldNodes(config, { fields: [markOrigins({ fields: [field] }).fields[0]] });
     const result = resolveField(config, node);
 
-    expect(result).toEqual(seo);
-    expect(result).not.toBe(seo);
+    expect(result).toEqual(field);
+    expect(result).not.toBe(node.item);
     expect(getOrigin(result)).toBe(node.origin);
-    expect(resolve({ name: 'a' })).toEqual({ name: 'a' });
+  });
+
+  test('expands the fields the CMS turns into Object or List fields', () => {
+    // An SEO field is an Object field to the CMS, so filling it takes the same shape
+    expect(resolve({ name: 's', widget: 'seo', fields: ['title'] })).toMatchObject({
+      widget: 'object',
+      fields: [{ name: 'title' }],
+    });
+    expect(resolve({ name: 'i', widget: 'image', fields: ['src'] })).toMatchObject({
+      widget: 'object',
+      fields: [{ name: 'src', widget: 'image' }],
+    });
+    expect(resolve({ name: 'd', widget: 'datetime', fields: ['datetime'] })).toMatchObject({
+      widget: 'object',
+      fields: [{ name: 'datetime', widget: 'datetime' }],
+    });
+    // An SEO field without the `fields` option gets the default properties
+    expect(resolve({ name: 's', widget: 'seo' }).fields.length).toBeGreaterThan(0);
   });
 });

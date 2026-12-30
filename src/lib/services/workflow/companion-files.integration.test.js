@@ -1073,6 +1073,40 @@ describe('keeping track', () => {
       { name: 'notes', previousPaths: [] },
     ]);
   });
+
+  test('removes a companion file along with the only locale it has', async () => {
+    const [collection] = CONFIG.collections;
+
+    await initTestConfig(
+      /** @type {any} */ ({
+        ...CONFIG,
+        collections: [{ ...collection, slug: '{{title | localize}}' }],
+      }),
+    );
+    await load({
+      [`${DIR}/hello/index.en.md`]: '---\ntitle: Hello\ntranslationKey: hello\n---\n',
+      [`${DIR}/bonjour/index.fr.md`]: '---\ntitle: Bonjour\ntranslationKey: hello\n---\n',
+      [`${DIR}/bonjour/validity.fr.yaml`]: 'office: Berne\n',
+    });
+
+    const path = `${DIR}/bonjour/validity.fr.yaml`;
+
+    const { draft } = edit(
+      allEntries.current.find(({ locales }) => locales.en?.path === `${DIR}/hello/index.en.md`),
+    );
+
+    draft.interacted = true;
+    draft.currentLocales.fr = false;
+
+    const saved = /** @type {any} */ (await saveEntry({ draft }));
+
+    expect(getCommitted()).toContain(`delete ${path}`);
+    expect(saved.workflow.companionFiles).toMatchObject([
+      { name: 'validity', entry: undefined, previousPaths: [path] },
+    ]);
+    // It can be published before the pull request is read again
+    expect(await findUnexpectedChanges(saved, [{ path, status: 'removed' }])).toEqual([]);
+  });
 });
 
 describe('change sets and external review', () => {

@@ -41,6 +41,10 @@ vi.mock('$lib/services/backends/branch-selection', () => ({
   isChangeSetsEnabled: vi.fn(),
   switchChangeSet: vi.fn(),
 }));
+vi.mock('$lib/services/contents/collection/admin-singletons', () => ({
+  isHiddenSingleton: vi.fn((collectionName) => collectionName === '_singletons'),
+}));
+vi.mock('$lib/services/contents/collection/files', () => ({ getCollectionFile: vi.fn() }));
 vi.mock('$lib/services/contents/editor/route', () => ({
   getUnpublishedEntryEditorPath: vi.fn(({ slug }) => `/collections/posts/entries/${slug}`),
 }));
@@ -113,7 +117,7 @@ const request = (number, summary = nothing, own = false) => ({
  */
 const entry = (slug, pullRequest, status = 'pending_review') => ({
   slug,
-  workflow: { pullRequest, status },
+  workflow: { pullRequest, status, collectionName: 'posts' },
 });
 
 /**
@@ -284,5 +288,28 @@ describe('workflow/reviews/notifications', () => {
     open({ pullRequest, changeSet: true });
     expect(switchChangeSet).not.toHaveBeenCalled();
     expect(goto).toHaveBeenCalledWith('/workflow');
+  });
+});
+
+describe('entries of hidden singletons', () => {
+  /**
+   * Create an entry of a singleton the user can’t see.
+   * @param {any} pullRequest Pull request.
+   * @returns {any} Entry.
+   */
+  const hidden = (pullRequest) => ({
+    slug: 'site',
+    workflow: { pullRequest, status: 'pending_review', collectionName: '_singletons' },
+  });
+
+  test('notify nobody, unless the pull request has a visible entry too', () => {
+    const shared = request(2, asked);
+
+    set(boardStages, ['draft', 'pending_review', 'pending_publish']);
+    set(allUnpublishedEntries, [hidden(request(1, asked)), hidden(shared), entry('post', shared)]);
+
+    expect(reviewNotifications.current.map(({ id, entry: e }) => [id, e?.slug])).toEqual([
+      ['review_requested-2', 'post'],
+    ]);
   });
 });

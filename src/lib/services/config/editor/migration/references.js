@@ -6,6 +6,7 @@
 import { isObject } from '@sveltia/utils/object';
 
 import { getCollectionItems } from '$lib/services/config/collection-holders';
+import { createDefaultCollector } from '$lib/services/config/editor/migration/default-values';
 import { nameImplicitFields } from '$lib/services/config/editor/migration/implicit-fields';
 import { getSubRoot, getTopRoot } from '$lib/services/config/editor/migration/key-paths';
 import { getOrigin } from '$lib/services/config/editor/migration/origins';
@@ -50,7 +51,10 @@ import { SINGLETONS_COLLECTION_NAME } from '$lib/services/contents/collection/co
 
 /**
  * The versions of the configuration along with what has been found so far.
- * @typedef {ReferenceContext & { collector: ReturnType<typeof createCollector> }} CollectorContext
+ * @typedef {ReferenceContext & {
+ * collector: ReturnType<typeof createCollector>,
+ * defaults: ReturnType<typeof createDefaultCollector>,
+ * }} CollectorContext
  */
 
 /**
@@ -135,6 +139,10 @@ const visitHolder = (ctx, { from, to }, label) => {
       const old = same ?? moved?.node;
       const nodeLevels = moved?.levels ?? oldInner;
       const nodePath = `${path}.${node.name}`;
+
+      if (old) {
+        ctx.defaults.register(node, old, nodePath);
+      }
 
       addSlots(ctx, {
         slots: getFieldSlots(node.raw),
@@ -387,7 +395,9 @@ const visitGlobalOptions = (ctx) => {
 export const updateFieldReferences = ({ original, config }) => {
   const next = cloneConfig(config);
   const collector = createCollector();
-  const ctx = { ...createReferenceContext(original, next), collector };
+  const context = createReferenceContext(original, next);
+  const defaults = createDefaultCollector(context);
+  const ctx = { ...context, collector, defaults };
 
   visitHolders(ctx);
   visitCollections(ctx);
@@ -397,6 +407,8 @@ export const updateFieldReferences = ({ original, config }) => {
     .apply()
     // A global option has no prefix
     .map(({ option, ...rest }) => ({ option: option.replace(/^\./, ''), ...rest }));
+
+  references.push(...defaults.apply());
 
   // Done last, as the options written here already have the new names
   ctx.newHolders.forEach((info) => {

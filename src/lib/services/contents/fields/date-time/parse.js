@@ -6,6 +6,7 @@ import dayjsTimeZone from 'dayjs/plugin/timezone';
 import dayjsUTC from 'dayjs/plugin/utc';
 
 import { isZonePicked, parseDateTimeConfig } from './config.js';
+import { getEpochInTimeZone } from './epoch.js';
 import { getFormatLocale } from './locales.js';
 
 /**
@@ -211,7 +212,7 @@ export const formatInLocale = (instance, format, localeKey) =>
 const getDateInTimeZone = (wallTime, timeZone) =>
   timeZone === 'UTC'
     ? wallTime.toDate()
-    : dayjs.tz(wallTime.format('YYYY-MM-DDTHH:mm:ss.SSS'), timeZone).toDate();
+    : new Date(getEpochInTimeZone(wallTime.valueOf(), timeZone).epoch);
 
 /**
  * Parse an ISO 8601 value. A value with a UTC offset is an instant on its own, while one without

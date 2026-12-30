@@ -16,6 +16,7 @@ import {
 } from '$lib/services/utils/date';
 
 import { parseDateTimeConfig } from './config.js';
+import { parseOffset } from './epoch.js';
 import { getFormatLocale } from './locales.js';
 import {
   getDate,
@@ -26,7 +27,7 @@ import {
   isValidDate,
   parseWithFormatFallback,
 } from './parse.js';
-import { formatInstantInTimeZone, formatInTimeZone } from './value.js';
+import { formatAtOffset, formatInstantInTimeZone } from './value.js';
 
 /**
  * @import { Dayjs } from 'dayjs';
@@ -86,7 +87,7 @@ const OFFSET_TEXT_REGEX = /[+-]\d{2}:?\d{2}/g;
  */
 const isWrittenWithOffset = (value, instant, format, localeKey) =>
   [...new Set(value.match(OFFSET_TEXT_REGEX))].some(
-    (offset) => formatInTimeZone(instant.utcOffset(offset), format, localeKey) === value,
+    (offset) => formatAtOffset(instant.valueOf(), parseOffset(offset), format, localeKey) === value,
   );
 
 /**

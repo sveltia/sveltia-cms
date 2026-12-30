@@ -47,4 +47,44 @@ describe('trackDraft()', () => {
     expect(run).toHaveBeenCalledTimes(6);
     cleanUp();
   });
+
+  test('tracks the companion file drafts as well', () => {
+    /**
+     * Create the draft of a file.
+     * @returns {any} Draft.
+     */
+    const createFileDraft = () =>
+      createState({
+        currentValues: { en: createValueMap({ note: 'a' }) },
+        currentLocales: { en: true },
+        currentSlugs: {},
+        slugEditor: {},
+        files: {},
+        interacted: false,
+      });
+
+    const fileDraft = createFileDraft();
+    const draft = /** @type {any} */ (createFileDraft());
+
+    draft.companionFiles = [{ name: 'meta', draft: fileDraft }];
+
+    const run = vi.fn();
+
+    const cleanUp = $effect.root(() => {
+      $effect(() => {
+        trackDraft(draft);
+        run();
+      });
+    });
+
+    flushSync();
+    fileDraft.currentValues.en.note = 'b';
+    flushSync();
+    fileDraft.currentLocales.en = false;
+    flushSync();
+    fileDraft.interacted = true;
+    flushSync();
+    expect(run).toHaveBeenCalledTimes(4);
+    cleanUp();
+  });
 });

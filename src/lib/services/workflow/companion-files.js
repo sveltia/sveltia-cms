@@ -266,7 +266,8 @@ export const getWrittenCompanionFileVersions = ({
     return {
       name: companionName,
       collectionName: companionCollectionName,
-      entry,
+      // A file whose every locale is deleted has no entry left
+      entry: Object.keys(entry.locales).length ? entry : undefined,
       previousPaths: publishedFile
         ? getEntryPaths(publishedFile).filter((path) => !paths.has(path))
         : [],

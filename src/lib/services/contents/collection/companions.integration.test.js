@@ -332,6 +332,103 @@ describe('companion files', () => {
     ).toBe('en-slug');
   });
 
+  test('merges the files of a companion whose collection shares its folder with another', async () => {
+    const localized = {
+      ...COLLECTION,
+      slug: '{{title | localize}}',
+      filter: { field: 'kind', value: 'application' },
+      fields: [...COLLECTION.fields, { name: 'kind', widget: 'hidden' }],
+      companion_files: [
+        {
+          ...COLLECTION.companion_files[0],
+          i18n: true,
+          fields: [{ name: 'note', widget: 'string', i18n: true }],
+        },
+      ],
+    };
+
+    await loadConfig({
+      ...SITE,
+      collections: [
+        // Listed first, so it’s the first match for every main file
+        {
+          name: 'page',
+          folder: 'content/application',
+          path: '{{slug}}/index',
+          i18n: true,
+          filter: { field: 'kind', value: 'page' },
+          fields: [
+            { name: 'title', widget: 'string', i18n: true },
+            { name: 'kind', widget: 'hidden' },
+          ],
+        },
+        localized,
+        TAGS,
+      ],
+    });
+    expect(cmsConfigErrors.current).toEqual([]);
+
+    await load({
+      'content/application/en-slug/index.en.md':
+        '---\ntitle: A\nkind: application\ntranslationKey: k\n---\n',
+      'content/application/de-slug/index.de.md':
+        '---\ntitle: B\nkind: application\ntranslationKey: k\n---\n',
+      'content/application/en-slug/validity.en.yaml': 'note: en\n',
+      'content/application/de-slug/validity.de.yaml': 'note: de\n',
+    });
+
+    const companions = getEntriesByCollection('application>validity');
+
+    expect(companions.map(({ slug }) => slug)).toEqual(['en-slug']);
+    expect(Object.keys(companions[0].locales).sort()).toEqual(['de', 'en']);
+  });
+
+  test('gives a companion file matching two parents to the one with a main entry', async () => {
+    /**
+     * Define a collection with a companion file.
+     * @param {string} name Collection name.
+     * @param {string} path Path of the main files.
+     * @returns {object} Collection.
+     */
+    const parent = (name, path) => ({
+      ...COLLECTION,
+      name,
+      path,
+      slug: '{{title | localize}}',
+      companion_files: [
+        {
+          ...COLLECTION.companion_files[0],
+          i18n: true,
+          fields: [{ name: 'note', widget: 'string', i18n: true }],
+        },
+      ],
+    });
+
+    await loadConfig({
+      ...SITE,
+      collections: [
+        // The companion files match this one first, while the main files are the other one’s
+        parent('first', '{{slug}}/page'),
+        parent('second', '{{slug}}/index'),
+        TAGS,
+      ],
+    });
+
+    await load({
+      'content/application/en-slug/index.en.md':
+        '---\ntitle: A\nkind: second\ntranslationKey: k\n---\n',
+      'content/application/de-slug/index.de.md':
+        '---\ntitle: B\nkind: second\ntranslationKey: k\n---\n',
+      'content/application/en-slug/validity.en.yaml': 'note: en\n',
+      'content/application/de-slug/validity.de.yaml': 'note: de\n',
+    });
+
+    const companions = getEntriesByCollection('second>validity');
+
+    expect(companions.map(({ slug }) => slug)).toEqual(['en-slug']);
+    expect(Object.keys(companions[0].locales).sort()).toEqual(['de', 'en']);
+  });
+
   test('tells the files in one folder apart when they’re those of two entries', async () => {
     await loadConfig({
       ...SITE,

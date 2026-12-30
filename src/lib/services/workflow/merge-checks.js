@@ -141,8 +141,9 @@ const getReferencingTargets = ({ entry, collection, updatedEntry, deletion, comp
  *
  * A pull request saved by an earlier version of the CMS holds these files without the previous path
  * of each entry added to its `aliases`, or without the references made by editor components
- * updated, or both, so those forms are accepted as well. They’re only worked out when a file on the
- * branch differs from the current form.
+ * updated, or both. An entry that moves along can also hold its references to the moved entry as
+ * they were. So those forms are accepted as well. They’re only worked out when a file on the branch
+ * differs from the current form.
  * @param {object} args Arguments.
  * @param {UnpublishedEntry} args.entry Unpublished entry being published.
  * @param {InternalCollection | undefined} args.collection Collection the entry belongs to.
@@ -170,11 +171,12 @@ const getExpectedRewrites = async ({
 
   /**
    * Build the files written along with the entry.
-   * @param {{ recordRedirects?: boolean }} options Options.
+   * @param {{ recordRedirects?: boolean, updatedEntries?: Entry[] }} options Options.
+   * `updatedEntries` is for the entries moving along: see {@link buildNestedMoveChanges}.
    * @param {CascadeTarget[]} [referencingTargets] Referencing entries.
    * @returns {Promise<Map<string, string | null>>} Text of each file, keyed by path.
    */
-  const build = async (options, referencingTargets = targets) => {
+  const build = async ({ updatedEntries, ...options }, referencingTargets = targets) => {
     /** @type {Map<string, string | null>} */
     const files = new Map();
 
@@ -185,6 +187,7 @@ const getExpectedRewrites = async ({
             collection,
             originalEntry: updatedEntry,
             savingEntry: entry,
+            updatedEntries,
             ...options,
           })
         : { changes: [] },
@@ -214,12 +217,15 @@ const getExpectedRewrites = async ({
 
   if (differs) {
     const plainTargets = getReferencingTargets({ ...targetArgs, components: false });
+    // The entries moving along were moved as stored, without the references updated
+    /** @type {Entry[]} */
+    const updatedEntries = [];
 
     earlierForms.push(
       ...(await Promise.all([
-        build({ recordRedirects: false }),
-        build({}, plainTargets),
-        build({ recordRedirects: false }, plainTargets),
+        build({ recordRedirects: false, updatedEntries }),
+        build({ updatedEntries }, plainTargets),
+        build({ recordRedirects: false, updatedEntries }, plainTargets),
       ])),
     );
   }

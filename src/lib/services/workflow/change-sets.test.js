@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { callEventHooks } from '$lib/services/api/events';
 import { getAssetFoldersByPath } from '$lib/services/assets/folders';
 import { isInCmsFolder } from '$lib/services/assets/reserved';
+import { backend } from '$lib/services/backends';
 import { mergeLockedBranch } from '$lib/services/backends/branch-access';
 import { changeSet } from '$lib/services/backends/branch-selection';
 import { PUBLISH_REFUSED } from '$lib/services/backends/git/shared/publish-refusal';
@@ -60,6 +61,14 @@ const workflow = vi.hoisted(() => ({
 
 vi.mock('$lib/services/backends', () => ({
   backend: { current: { repository: { branch: 'cms/=changes/a', baseBranch: 'main' } } },
+}));
+vi.mock('$lib/services/contents/file/process', () => ({
+  prepareEntries: vi.fn(async ([{ text, path }]) => ({
+    entries: JSON.parse(text).map((/** @type {any} */ content) => ({
+      locales: { _default: { path, content } },
+    })),
+    errors: [],
+  })),
 }));
 vi.mock('@sveltia/utils/crypto', () => ({ generateUUID: vi.fn(() => '3f2a9c00') }));
 vi.mock('$lib/services/api/events', () => ({ callEventHooks: vi.fn() }));
@@ -757,6 +766,70 @@ describe('publishChangeSet()', () => {
     expect(workflow.publish).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'pending_publish', files: request.files }),
     );
+  });
+
+  describe('with a file holding all entries', () => {
+    const path = 'content/all.json';
+    const files = [{ path, status: 'modified', mode: '100644' }];
+    const fetchFileText = vi.fn();
+
+    /**
+     * Get the titles of the entries the `prePublish` hooks have run on.
+     * @returns {string[]} Titles.
+     */
+    const getHookedTitles = () =>
+      vi
+        .mocked(callEventHooks)
+        .mock.calls.filter(([{ type }]) => type === 'prePublish')
+        .map(([{ entry }]) => entry.locales._default.content.title);
+
+    beforeEach(() => {
+      Object.assign(/** @type {any} */ (backend.current), { fetchFileText });
+      workflow.fetchMergeState.mockResolvedValue(createState({ files }));
+      allEntries.current = /** @type {any} */ (
+        ['B', 'A', 'C', 'A'].map((title, arrayIndex) => ({
+          id: `${arrayIndex}`,
+          arrayIndex,
+          paths: [path],
+          locales: { _default: { path, content: { title } } },
+        }))
+      );
+    });
+
+    afterEach(() => {
+      delete (/** @type {any} */ (backend.current).fetchFileText);
+    });
+
+    test('runs the hooks only on the entries the set adds or changes', async () => {
+      fetchFileText.mockResolvedValue(JSON.stringify([{ title: 'A' }, { title: 'B' }]));
+
+      await publishChangeSet(createRequest({ files: [{ path }] }));
+
+      expect(fetchFileText).toHaveBeenCalledExactlyOnceWith(path, { working: true });
+      // The second `A` is one more than the base branch has
+      expect(getHookedTitles()).toEqual(['C', 'A']);
+      expect(callEventHooks).toHaveBeenCalledTimes(4);
+    });
+
+    test('runs the hooks on every entry of a new file', async () => {
+      fetchFileText.mockResolvedValue(undefined);
+
+      await publishChangeSet(createRequest({ files: [{ path }] }));
+
+      expect(getHookedTitles()).toEqual(['B', 'A', 'C', 'A']);
+    });
+
+    test('refuses to publish when the base branch file can’t be read', async () => {
+      fetchFileText.mockRejectedValue(new Error('offline'));
+
+      await expect(publishChangeSet(createRequest({ files: [{ path }] }))).rejects.toThrow(
+        'offline',
+      );
+
+      // A hook may be there to block the publishing, so it can’t be skipped
+      expect(callEventHooks).not.toHaveBeenCalled();
+      expect(workflow.publish).not.toHaveBeenCalled();
+    });
   });
 
   test('joins a publish in flight', async () => {

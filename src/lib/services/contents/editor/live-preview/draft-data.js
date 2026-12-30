@@ -1,11 +1,17 @@
 import { getBlobRegex } from '@sveltia/utils/file';
 
+import { getImageReplacements } from '$lib/services/assets/data/image-references';
 import { toRepoPath } from '$lib/services/backends/root-dir';
 import { filterRealValues } from '$lib/services/contents/draft';
 import { getVisibleValueSnapshot } from '$lib/services/contents/draft/conditions';
 import { getReferencedPendingEntrySet } from '$lib/services/contents/draft/pending-entries';
 import { planEntryAssetMoves } from '$lib/services/contents/draft/save/asset-move';
 import { createSavingEntryData } from '$lib/services/contents/draft/save/changes';
+import {
+  buildCompanionFileChanges,
+  getCompanionDraftsToWrite,
+  prepareEntryFiles,
+} from '$lib/services/contents/draft/save/companion-files';
 import { applyDraftUrlSlug } from '$lib/services/contents/draft/save/entry-path';
 import { getSlugs } from '$lib/services/contents/draft/slugs';
 import { PROTOCOL_VERSION } from '$lib/services/contents/editor/live-preview/constants';
@@ -24,6 +30,7 @@ import { unflattenKeys } from '$lib/services/utils/object';
  * InternalCollection,
  * InternalLocaleCode,
  * } from '$lib/types/private';
+ * @import { EntryAssetMovePlan } from '$lib/services/contents/draft/save/asset-move';
  */
 
 /**
@@ -98,15 +105,18 @@ export const splitChanges = (changes) => {
  * @param {Entry} args.originalEntry Entry as it is stored now.
  * @param {Entry} args.savingEntry Entry as it would be saved.
  * @param {FileChange[]} args.changes Changes the save would make apart from the moves.
+ * @param {EntryAssetMovePlan} [args.plan] Plan made beforehand for an entry with companion files.
  * @returns {Map<string, string>} New paths keyed by the old ones.
  */
-const getPreviewMoves = ({ collection, originalEntry, savingEntry, changes }) => {
-  const { movedFolders, moves } = planEntryAssetMoves({
-    collection,
-    originalEntry,
-    savingEntry,
-    takenPaths: new Set(changes.map(({ path }) => path)),
-  });
+const getPreviewMoves = ({ collection, originalEntry, savingEntry, changes, plan }) => {
+  const { movedFolders, moves } =
+    plan ??
+    planEntryAssetMoves({
+      collection,
+      originalEntry,
+      savingEntry,
+      takenPaths: new Set(changes.map(({ path }) => path)),
+    });
 
   if (!getSlugKey({ collection })) {
     return movedFolders;
@@ -142,26 +152,70 @@ export const getPreviewData = async ({ draft, locale }) => {
   const { defaultLocale } = config._i18n;
   /** @type {Asset[]} */
   const reusedAssets = [];
+  const slugs = getSlugs({ draft });
+
+  // The companion files a save would write along with the main one
+  const fileDrafts = draft.companionFiles
+    ? getCompanionDraftsToWrite({ draft, slugs, recreate: false })
+    : [];
+
+  const prepared = fileDrafts.length
+    ? await prepareEntryFiles({
+        draft,
+        fileDrafts,
+        slugs,
+        recreate: false,
+        dryRun: true,
+        reusedAssets,
+      })
+    : undefined;
 
   const { savingEntry, changes, savingAssets } = await createSavingEntryData({
     draft,
-    slugs: getSlugs({ draft }),
+    slugs,
     runPreSave: false,
     dryRun: true,
     reusedAssets,
+    ...(prepared ? { prepared: prepared.main, assetMovePlan: prepared.assetMovePlan } : {}),
   });
+
+  if (prepared) {
+    const companion = await buildCompanionFileChanges({
+      draft,
+      fileDrafts,
+      slugs,
+      prepared,
+      otherReplacements: getImageReplacements({ changes, savingAssets }),
+      dryRun: true,
+    });
+
+    // The same asset metadata can be changed by more than one file of the entry
+    const paths = new Set(changes.map(({ path }) => path));
+
+    changes.push(...companion.changes.filter(({ path }) => !paths.has(path)));
+    savingAssets.push(...companion.savingAssets);
+  }
 
   // The entries created or edited from a Relation field are saved along with this one, so the page
   // can refer to them before they are in the repository. They are read from the draft rather than
   // from the snapshots a save takes, which copy the files, so their blob URLs would be made again
   // on every update
-  const referenced = draft.pendingEntries?.length ? getReferencedPendingEntrySet(draft) : undefined;
+  const pendingEntries = [draft, ...fileDrafts].flatMap((fileDraft) => {
+    if (!fileDraft.pendingEntries?.length) {
+      return [];
+    }
 
-  const pendingChanges = referenced
-    ? draft.pendingEntries
-        .filter((pendingEntry) => referenced.has(pendingEntry))
-        .flatMap((pendingEntry) => pendingEntry.changes)
-    : [];
+    const referenced = getReferencedPendingEntrySet(fileDraft);
+
+    return fileDraft.pendingEntries.filter((pendingEntry) => referenced.has(pendingEntry));
+  });
+
+  // The same entry can be referred to from more than one file, in which case the last one is saved
+  const pendingChanges = [
+    ...new Map(
+      pendingEntries.map((pendingEntry) => [pendingEntry.entry.id, pendingEntry]),
+    ).values(),
+  ].flatMap((pendingEntry) => pendingEntry.changes);
 
   // The entries of a collection stored in one file are formatted into the whole file
   const { changes: combinedChanges } = await combineArrayFileChanges([
@@ -196,7 +250,13 @@ export const getPreviewData = async ({ draft, locale }) => {
     ...splitChanges(combinedChanges),
     savingAssets: [...savingAssets, ...reusedAssets],
     movedFolders: originalEntry
-      ? getPreviewMoves({ collection, originalEntry, savingEntry, changes })
+      ? getPreviewMoves({
+          collection,
+          originalEntry,
+          savingEntry,
+          changes,
+          plan: prepared?.assetMovePlan,
+        })
       : new Map(),
   };
 };

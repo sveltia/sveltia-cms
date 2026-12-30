@@ -3,14 +3,21 @@
  * its configuration to do so.
  */
 
+import { isObject } from '@sveltia/utils/object';
+
+import { expandDateTimeFieldList } from '$lib/services/config/date-time-fields';
 import {
   getChildNodes,
   getFieldNodes,
+  getListNodes,
   getShape,
   getSingleNodes,
   getTypeNodes,
 } from '$lib/services/config/editor/migration/tree';
 import { cloneConfig } from '$lib/services/config/editor/session';
+import { isFieldsetInclude } from '$lib/services/config/fieldset-include';
+import { expandImageFieldList } from '$lib/services/config/image-fields';
+import { expandSeoFieldList, isOrdinaryField } from '$lib/services/config/seo-fields';
 import { isAutoNowField } from '$lib/services/contents/fields/date-time/auto-now';
 
 /**
@@ -44,13 +51,16 @@ const hasDynamicDefault = ({ default: value, default_localized: localized }) =>
 
 /**
  * Check whether a field or anything below it has a default value with a template tag. Filling in an
- * object or list item gives the subfields their default values as well.
+ * object or list item gives the subfields their default values as well, and so do the properties of
+ * an SEO, Image or DateTime field.
  * @param {Record<string, any>} config Configuration.
  * @param {FieldNode} node Node of the field.
  * @returns {boolean} Result.
  */
 const hasDynamicValue = (config, node) =>
   hasDynamicDefault(node.item) ||
+  (Array.isArray(node.item.fields) &&
+    node.item.fields.some((item) => isObject(item) && hasDynamicDefault(item))) ||
   getChildNodes(config, node).some((child) => hasDynamicValue(config, child));
 
 /**
@@ -93,29 +103,54 @@ export const canFillField = (config, node) => {
  * Get a copy of the configuration of a field with its fieldsets included and field groups merged.
  * @param {Record<string, any>} config Configuration.
  * @param {FieldNode} node Node of the field.
+ * @returns {Record<string, any>} Field.
+ */
+const mergeField = (config, node) => {
+  const shape = getShape(node);
+  const field = cloneConfig(node.item);
+  /**
+   * Resolve the nodes of some fields.
+   * @param {FieldNode[]} nodes Nodes.
+   * @returns {Record<string, any>[]} Fields.
+   */
+  const mergeAll = (nodes) => nodes.map((child) => mergeField(config, child));
+
+  if (node.item.widget === 'seo') {
+    // An SEO field lists its properties along with its fields, which can be includes
+    if (Array.isArray(node.item.fields)) {
+      field.fields = node.item.fields.flatMap((item) =>
+        isFieldsetInclude(item) || isOrdinaryField(item)
+          ? mergeAll(getListNodes(config, [item], { holder: node.item, includes: node.includes }))
+          : [cloneConfig(item)],
+      );
+    }
+  } else if (shape === 'object' || shape === 'list:fields') {
+    field.fields = mergeAll(getFieldNodes(config, node.item, node.includes));
+    delete field.field_groups;
+  } else if (shape === 'list:field') {
+    [field.field] = mergeAll(getSingleNodes(config, node));
+  } else if (shape === 'types' || shape === 'list:types') {
+    field.types = mergeAll(getTypeNodes(config, node));
+  }
+
+  return field;
+};
+
+/**
+ * Get the configuration of a field the way the CMS uses it: with its fieldsets included, its field
+ * groups merged, and the SEO fields, and the Image and DateTime fields with the `fields` option,
+ * expanded into Object or List fields, as when the configuration is checked.
+ * @param {Record<string, any>} config Configuration.
+ * @param {FieldNode} node Node of the field.
  * @returns {Field} Field.
  */
 export const resolveField = (config, node) => {
-  const shape = getShape(node);
-  const field = cloneConfig(node.item);
+  const fields = [mergeField(config, node)];
 
-  /**
-   * Resolve the fields of a holder.
-   * @param {Record<string, any>} holder Holder.
-   * @returns {Field[]} Fields.
-   */
-  const resolveFields = (holder) =>
-    getFieldNodes(config, holder, node.includes).map((child) => resolveField(config, child));
+  // The same order as in `checkConfig()`, each going through the subfields
+  expandSeoFieldList(fields);
+  expandImageFieldList(fields, { cmsConfig: /** @type {any} */ (config) });
+  expandDateTimeFieldList(fields);
 
-  // An SEO field lists its properties along with its fields, so it’s left as is
-  if (node.item.widget !== 'seo' && (shape === 'object' || shape === 'list:fields')) {
-    field.fields = resolveFields(node.item);
-    delete field.field_groups;
-  } else if (shape === 'list:field') {
-    [field.field] = getSingleNodes(config, node).map((child) => resolveField(config, child));
-  } else if (shape === 'types' || shape === 'list:types') {
-    field.types = getTypeNodes(config, node).map((child) => resolveField(config, child));
-  }
-
-  return /** @type {Field} */ (field);
+  return /** @type {Field} */ (fields[0]);
 };

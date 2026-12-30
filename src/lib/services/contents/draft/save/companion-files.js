@@ -2,6 +2,11 @@ import equal from 'fast-deep-equal';
 
 import { getCompanionFileEntries } from '$lib/services/contents/collection/companions';
 import { getDraftAssetMetadataChanges } from '$lib/services/contents/draft/asset-metadata';
+import {
+  getCompanionSlugs,
+  getDroppedLocales,
+  getSavingFileDraft,
+} from '$lib/services/contents/draft/companion-locales';
 import { isCompanionFileToSave } from '$lib/services/contents/draft/entry-modified';
 import { getHostDraft, setHostDraft } from '$lib/services/contents/draft/host-draft';
 import { planEntryAssetMoves } from '$lib/services/contents/draft/save/asset-move';
@@ -145,7 +150,8 @@ const getStoredCompanionEntries = (draft) =>
 /**
  * Get the drafts of the companion files to be written by a save: those that have been changed, and,
  * when the slug of the entry has been changed, every other file that exists, which has to move
- * along. A file that doesn’t exist yet isn’t created by a rename.
+ * along. A file that doesn’t exist yet isn’t created by a rename. Each draft is given as a save
+ * would write it, see {@link getSavingFileDraft}.
  * @param {object} args Arguments.
  * @param {EntryDraft} args.draft Main draft.
  * @param {EntrySlugVariants} args.slugs Slugs the entry is saved with.
@@ -153,12 +159,19 @@ const getStoredCompanionEntries = (draft) =>
  * deleted it since the draft was opened.
  * @returns {EntryDraft[]} Companion file drafts.
  */
-export const getCompanionDraftsToWrite = ({ draft, slugs, recreate }) => {
+export const getCompanionDraftsToWrite = ({ draft, slugs: mainSlugs, recreate }) => {
+  const slugs = getCompanionSlugs({ draft, slugs: mainSlugs });
+  /**
+   * Get a draft as a save would write it.
+   * @param {EntryDraft} fileDraft Companion file draft.
+   * @returns {EntryDraft} Draft.
+   */
+  const toSaving = (fileDraft) => getSavingFileDraft({ draft, fileDraft });
   const modified = new Set(getCompanionDraftsToSave(draft));
   const { originalEntry, companionFiles = [] } = draft;
 
   if (draft.isNew || !originalEntry || !companionFiles.length) {
-    return [...modified];
+    return [...modified].map(toSaving);
   }
 
   const existingEntries = getStoredCompanionEntries(draft);
@@ -169,26 +182,35 @@ export const getCompanionDraftsToWrite = ({ draft, slugs, recreate }) => {
 
     if (!entry) {
       // A file deleted along with the entry by someone else comes back with it
-      return isModified || (recreate && fileDraft.originalEntry) ? [fileDraft] : [];
+      return isModified || (recreate && fileDraft.originalEntry) ? [toSaving(fileDraft)] : [];
     }
 
     const base = fileDraft.originalEntry;
 
     if (!isMoved({ fileDraft, entry, slugs })) {
-      if (!isModified) {
+      // A file added by someone else in a locale turned off in the main draft has to be deleted
+      const dropped = getDroppedLocales({ draft, locales: Object.keys(entry.locales) });
+
+      if (!isModified && !dropped.length) {
         return [];
       }
 
       // A file added by someone else has to be updated: the Git services other than GitHub refuse
       // to create one that exists
-      return [base ? fileDraft : createStoredDraft({ fileDraft, entry, keepValues: true })];
+      return [
+        toSaving(
+          base && (isModified || equal(base.locales, entry.locales))
+            ? fileDraft
+            : createStoredDraft({ fileDraft, entry, keepValues: isModified }),
+        ),
+      ];
     }
 
     if (base && (isModified || equal(base.locales, entry.locales))) {
-      return [fileDraft];
+      return [toSaving(fileDraft)];
     }
 
-    return [createStoredDraft({ fileDraft, entry, keepValues: isModified })];
+    return [toSaving(createStoredDraft({ fileDraft, entry, keepValues: isModified }))];
   });
 };
 
@@ -213,11 +235,21 @@ const isDeleted = ({ originalEntry, collectionName }, storedEntries) =>
  * {@link getCompanionDraftsToWrite}.
  * @param {EntrySlugVariants} args.slugs Slugs of the entry.
  * @param {boolean} args.recreate Whether the entry is written anew.
+ * @param {boolean} [args.dryRun] Whether to only work out what a save would write, e.g. for the
+ * live preview.
+ * @param {Asset[]} [args.reusedAssets] List the stored assets referred to are added to.
  * @returns {Promise<PreparedEntryFiles>} Prepared data.
  */
-export const prepareEntryFiles = async ({ draft, fileDrafts, slugs, recreate }) => {
+export const prepareEntryFiles = async ({
+  draft,
+  fileDrafts,
+  slugs,
+  recreate,
+  dryRun = false,
+  reusedAssets,
+}) => {
   const { collection, originalEntry } = draft;
-  const main = await prepareSavingEntryData({ draft, slugs });
+  const main = await prepareSavingEntryData({ draft, slugs, dryRun, reusedAssets });
   /** @type {PreparedEntryData[]} */
   const companions = [];
 
@@ -229,7 +261,9 @@ export const prepareEntryFiles = async ({ draft, fileDrafts, slugs, recreate }) 
       await prepareSavingEntryData({
         draft: fileDraft,
         // A companion file has no canonical slug
-        slugs: { ...slugs, canonicalSlug: undefined },
+        slugs: { ...getCompanionSlugs({ draft, slugs }), canonicalSlug: undefined },
+        dryRun,
+        reusedAssets,
         priorSavingAssets: [main, ...companions].flatMap(({ savingAssets }) => savingAssets),
       }),
     );
@@ -288,6 +322,7 @@ export const prepareEntryFiles = async ({ draft, fileDrafts, slugs, recreate }) 
  * @param {EntrySlugVariants} args.slugs Slugs of the entry.
  * @param {PreparedEntryFiles} args.prepared Data from {@link prepareEntryFiles}.
  * @param {ImageReplacement[]} args.otherReplacements Images replaced in the other files.
+ * @param {boolean} [args.dryRun] See {@link prepareEntryFiles}.
  * @returns {Promise<{ changes: FileChange[], savingAssets: Asset[], savingEntries: Entry[] }>} File
  * changes, files to save and entries of the companion files.
  */
@@ -297,6 +332,7 @@ export const buildCompanionFileChanges = async ({
   slugs,
   prepared: { companions, assetMovePlan },
   otherReplacements,
+  dryRun = false,
 }) => {
   /** @type {FileChange[]} */
   const changes = [];
@@ -312,10 +348,11 @@ export const buildCompanionFileChanges = async ({
     const result = await createSavingEntryData({
       draft: fileDraft,
       // A companion file has no canonical slug
-      slugs: { ...slugs, canonicalSlug: undefined },
+      slugs: { ...getCompanionSlugs({ draft, slugs }), canonicalSlug: undefined },
       // The main file being written anew doesn’t mean this one is gone
       recreate: isDeleted(fileDraft, existingEntries),
       runPreSave: false,
+      dryRun,
       otherReplacements,
       prepared: companions[index],
       assetMovePlan,

@@ -7,6 +7,7 @@ import dayjsTimeZone from 'dayjs/plugin/timezone';
 import dayjsUTC from 'dayjs/plugin/utc';
 
 import { parseDateTimeConfig } from './config.js';
+import { getEpochInTimeZone, getZoneOffset } from './epoch.js';
 import { getFormatLocale } from './locales.js';
 import { formatInLocale, getDate, getParser, parseWithFormatFallback } from './parse.js';
 import { getTimeZoneForStoredValue } from './timezone.js';
@@ -138,20 +139,17 @@ export const getCurrentDateTime = (
 };
 
 /**
- * Format an instant in a time zone, as returned by `dayjs.tz()`, with its wall time and offset in
- * the zone. Day.js keeps such an instance as a `Date` in the browser’s time zone shifted by the
- * offsets, so formatting it directly shifts a wall time in the browser’s DST gap by an hour. The
- * wall time is therefore read as UTC, and the offset applied without converting it again. The
- * Unix timestamp tokens would read that shifted wall time, so the instant’s timestamp is written in
- * their place.
- * @param {dayjs.Dayjs} instant Instant in a time zone.
+ * Format an instant with its wall time at the given UTC offset. The wall time is read as UTC, and
+ * the offset applied without converting it again, as Day.js would otherwise involve the browser’s
+ * time zone, shifting a wall time around its DST change. The Unix timestamp tokens would read that
+ * shifted wall time, so the instant’s timestamp is written in their place.
+ * @param {number} epoch Instant in milliseconds.
+ * @param {number} offset UTC offset in minutes.
  * @param {string} format Format string.
  * @param {string} [localeKey] Day.js locale, as returned by `getFormatLocale()`.
  * @returns {string} Formatted value.
  */
-export const formatInTimeZone = (instant, format, localeKey) => {
-  const epoch = instant.valueOf();
-  const offset = instant.utcOffset();
+export const formatAtOffset = (epoch, offset, format, localeKey) => {
   const wallTime = dayjs.utc(epoch + offset * 60_000);
 
   const _format = format.replaceAll(/\[[^\]]+]|X|x/g, (token) =>
@@ -164,19 +162,22 @@ export const formatInTimeZone = (instant, format, localeKey) => {
 };
 
 /**
- * Convert an instant to a time zone and format it there. Only the zone’s offset is taken from
- * `.tz()`, which creates its instance from the wall time in the browser’s time zone, shifting one
- * in the browser’s DST gap by an hour.
+ * Convert an instant to a time zone and format it there.
  * @param {dayjs.Dayjs} instant Instant.
  * @param {string | undefined} timeZone IANA time zone name, or `undefined` for the browser’s.
  * @param {string} format Format string.
  * @param {string} [localeKey] Day.js locale, as returned by `getFormatLocale()`.
  * @returns {string} Formatted value.
  */
-export const formatInstantInTimeZone = (instant, timeZone, format, localeKey) =>
-  timeZone
-    ? formatInTimeZone(instant.utcOffset(instant.tz(timeZone).utcOffset()), format, localeKey)
-    : formatInLocale(instant, format, localeKey);
+export const formatInstantInTimeZone = (instant, timeZone, format, localeKey) => {
+  if (!timeZone) {
+    return formatInLocale(instant, format, localeKey);
+  }
+
+  const epoch = instant.valueOf();
+
+  return formatAtOffset(epoch, getZoneOffset(epoch, timeZone), format, localeKey);
+};
 
 /**
  * Get the final storable value from the input value.
@@ -259,11 +260,14 @@ export const getCurrentValue = ({
     // Read the wall time in the zone rather than keeping it with `.tz(zone, true)`, which uses the
     // zone’s offset at the instant the time was parsed as in the browser’s zone, a different one
     // around a DST change; then optionally convert to UTC
-    const instant = dayjs.tz(parsed.format('YYYY-MM-DDTHH:mm:ss'), effectiveTimeZone);
+    const { epoch, offset } = getEpochInTimeZone(
+      dayjs.utc(parsed.format('YYYY-MM-DDTHH:mm:ss')).valueOf(),
+      effectiveTimeZone,
+    );
 
     return _outputUTC
-      ? formatInLocale(instant.utc(), format, localeKey)
-      : formatInTimeZone(instant, format, localeKey);
+      ? formatInLocale(dayjs.utc(epoch), format, localeKey)
+      : formatAtOffset(epoch, offset, format, localeKey);
   }
 
   if (dateOnly) {
@@ -287,14 +291,18 @@ export const getCurrentValue = ({
 
   if (_outputUTC) {
     // Convert the local/custom-timezone input to UTC for storage.
-    const dt = timeZone ? dayjs.tz(inputValue, timeZone) : dayjs(inputValue);
+    const dt = timeZone
+      ? dayjs.utc(getEpochInTimeZone(dayjs.utc(inputValue).valueOf(), timeZone).epoch)
+      : dayjs(inputValue).utc();
 
-    return dt.utc().format();
+    return dt.format();
   }
 
   if (timeZone && inputTimeZone !== 'local') {
     // Preserve the configured custom timezone offset when output_utc is false.
-    return formatInTimeZone(dayjs.tz(inputValue, timeZone), 'YYYY-MM-DDTHH:mm:ssZ');
+    const { epoch, offset } = getEpochInTimeZone(dayjs.utc(inputValue).valueOf(), timeZone);
+
+    return formatAtOffset(epoch, offset, 'YYYY-MM-DDTHH:mm:ssZ');
   }
 
   return hasSeconds ? inputValue : `${inputValue}${timeSuffix}`;

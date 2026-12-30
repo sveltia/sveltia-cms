@@ -29,26 +29,38 @@ import { awaitPendingFieldUpdates } from '$lib/services/contents/editor/pending'
 export const revealInvalidFields = async ({ draft, enforceRequired = true }) => {
   /** @type {{ name: string, draft: EntryDraft }[]} */
   const invalidFiles = [];
-  const names = new Set(getFilesToValidate(draft).map(({ name }) => name));
+
+  const savingDrafts = new Map(
+    getFilesToValidate(draft).map(({ name, draft: fileDraft }) => [name, fileDraft]),
+  );
 
   // eslint-disable-next-line no-restricted-syntax
   for (const file of getFileDrafts(draft)) {
     const { name, draft: fileDraft } = file;
+    const savingDraft = savingDrafts.get(name);
 
     // A file that doesn’t exist yet and hasn’t been edited isn’t going to be created, so it’s left
     // alone until the user edits it
-    if (!names.has(name)) {
+    if (!savingDraft) {
       fileDraft.validities = Object.fromEntries(
         Object.keys(fileDraft.validities).map((locale) => [locale, {}]),
       );
       fileDraft.validationMessages = Object.fromEntries(
         Object.keys(fileDraft.validationMessages).map((locale) => [locale, {}]),
       );
-    } else if (
+    } else {
       // eslint-disable-next-line no-await-in-loop
-      !(await validateEntry({ draft: fileDraft, enforceRequired }))
-    ) {
-      invalidFiles.push(file);
+      const valid = await validateEntry({ draft: savingDraft, enforceRequired });
+
+      // The errors are shown in the draft open in the editor
+      if (savingDraft !== fileDraft) {
+        fileDraft.validities = savingDraft.validities;
+        fileDraft.validationMessages = savingDraft.validationMessages;
+      }
+
+      if (!valid) {
+        invalidFiles.push(file);
+      }
     }
   }
 

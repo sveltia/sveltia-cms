@@ -33,6 +33,10 @@ vi.mock('$lib/services/backends/branch-selection', async () => {
     isChangeSetsEnabled: vi.fn(() => flags.changeSets.current),
   };
 });
+vi.mock('$lib/services/contents/collection/admin-singletons', () => ({
+  isHiddenSingleton: vi.fn((collectionName) => collectionName === '_singletons'),
+}));
+vi.mock('$lib/services/contents/collection/files', () => ({ getCollectionFile: vi.fn() }));
 vi.mock('$lib/services/config/readonly', async () => {
   flags.readonly = await createBox(false);
 
@@ -77,7 +81,9 @@ const set = (box, value) => {
  * @param {string[]} stages Stages.
  * @returns {any[]} Entries.
  */
-const entries = (...stages) => stages.map((stage) => ({ stage }));
+const entries = (...stages) =>
+  stages.map((stage) => ({ stage, workflow: { collectionName: 'posts' } }));
+
 /**
  * Build a list of requests with the given statuses.
  * @param {string[]} statuses Statuses.
@@ -153,5 +159,19 @@ describe('reviewCount', () => {
     changeSetRequests.current = [];
 
     expect(reviewCount.current).toEqual({ stage: 'pending_review', count: 0 });
+  });
+});
+
+describe('entries of hidden singletons', () => {
+  test('aren’t counted, as the board doesn’t list them', () => {
+    set(boardStages, ['draft', 'pending_review', 'pending_publish']);
+    set(assetRequests, []);
+    set(changeSetRequests, []);
+    set(allUnpublishedEntries, [
+      ...entries('pending_review'),
+      { stage: 'pending_review', workflow: { collectionName: '_singletons', fileName: 'site' } },
+    ]);
+
+    expect(reviewCount.current).toEqual({ stage: 'pending_review', count: 1 });
   });
 });

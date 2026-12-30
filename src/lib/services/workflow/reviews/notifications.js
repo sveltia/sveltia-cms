@@ -17,6 +17,7 @@ import { env } from '$lib/services/user/env.svelte';
 import { createDerivedState } from '$lib/services/utils/state.svelte';
 import { allUnpublishedEntries, workflowDataReady, workflowEnabled } from '$lib/services/workflow';
 import { assetRequests } from '$lib/services/workflow/asset-branch';
+import { getBoardEntries } from '$lib/services/workflow/board-entries';
 import { getChangeSetId } from '$lib/services/workflow/branch';
 import { changeSetRequests } from '$lib/services/workflow/change-set-state';
 import { openAuthoring } from '$lib/services/workflow/open-authoring';
@@ -74,7 +75,8 @@ const subjects = createDerivedState(() => {
 
   /** @type {NotificationSubject[]} */
   const all = [
-    ...allUnpublishedEntries.current.map((entry) => ({
+    // An entry hidden from the user can’t be opened, nor does it show up on the board
+    ...getBoardEntries(allUnpublishedEntries.current).map((entry) => ({
       pullRequest: entry.workflow.pullRequest,
       entry,
     })),

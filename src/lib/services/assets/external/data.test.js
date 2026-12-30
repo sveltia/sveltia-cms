@@ -414,7 +414,7 @@ describe('assets/external/data', () => {
       const file = new File(['x'], 'ok.png', { type: 'image/png' });
       const options = { filename_template: '{{filename}}-{{uuid_short}}' };
 
-      await prepareExternalUploads([file], options, { replacing: true });
+      await prepareExternalUploads([file], options, { originalAsset: createAsset('ok.png') });
 
       expect(processFile).toHaveBeenCalledWith(file, options, { nameTemplate: undefined });
     });
@@ -431,6 +431,28 @@ describe('assets/external/data', () => {
 
   describe('uploadExternalAssets', () => {
     const file = new File(['x'], 'c.png', { type: 'image/png' });
+
+    it('should encode a replacement in the format of the asset', async () => {
+      cmsConfig.current = /** @type {any} */ ({
+        media_libraries: {
+          all: { transformations: { raster_image: { format: 'webp', quality: 80 } } },
+        },
+      });
+
+      await uploadExternalAssets([file], { originalAsset: createAsset('photo.jpg') });
+      await uploadExternalAssets([file]);
+
+      const [[, replacing], [, uploading]] = /** @type {any[][]} */ (
+        vi.mocked(processFile).mock.calls
+      );
+
+      expect(replacing.transformations).toEqual({
+        raster_image: { format: 'jpeg', quality: 80 },
+      });
+      expect(uploading.transformations).toEqual({
+        raster_image: { format: 'webp', quality: 80 },
+      });
+    });
 
     it('should upload valid files and prepend them to the list', async () => {
       const replaced = createAsset('b.png');

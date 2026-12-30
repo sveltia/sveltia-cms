@@ -54,11 +54,11 @@
     getNextAssetRequestStage,
   } from '$lib/services/workflow/asset-stages';
   import { createBoardActions } from '$lib/services/workflow/board-actions.svelte';
+  import { getBoardEntries } from '$lib/services/workflow/board-entries';
   import {
     ASSET_REQUEST_MESSAGES,
     COLUMN_LABELS,
     getBoardAnnouncement,
-    getBoardEntries,
     getDiscardMessages,
     getPublishMessages,
     groupEntriesByStatus,

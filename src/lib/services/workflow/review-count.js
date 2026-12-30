@@ -9,6 +9,7 @@ import { createDerivedState } from '$lib/services/utils/state.svelte';
 import { allUnpublishedEntries, workflowDataReady, workflowEnabled } from '$lib/services/workflow';
 import { assetRequests } from '$lib/services/workflow/asset-branch';
 import { getAssetRequestStage } from '$lib/services/workflow/asset-stages';
+import { getBoardEntries } from '$lib/services/workflow/board-entries';
 import { getChangeSetStage } from '$lib/services/workflow/change-set-stages';
 import { changeSetRequests } from '$lib/services/workflow/change-set-state';
 import { openAuthoring } from '$lib/services/workflow/open-authoring';
@@ -60,7 +61,7 @@ export const reviewCount = createDerivedState(() => {
   }
 
   const stages = [
-    ...allUnpublishedEntries.current.map(getStageOfEntry),
+    ...getBoardEntries(allUnpublishedEntries.current).map(getStageOfEntry),
     ...assetRequests.current.map((request) => getAssetRequestStage(request)),
     ...(isChangeSetsEnabled() ? changeSetRequests.current.map(getChangeSetStage) : []),
   ];

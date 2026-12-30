@@ -131,13 +131,17 @@ describe('getPreviewData()', () => {
 
     const pendingEntries = [
       {
+        entry: { id: 'new' },
         changes: [
           { action: 'create', path: 'authors/new.md', data: 'name: New' },
           { action: 'create', path: 'authors/b.png', data: image },
         ],
       },
       // Not referenced
-      { changes: [{ action: 'create', path: 'authors/other.md', data: 'name: Other' }] },
+      {
+        entry: { id: 'other' },
+        changes: [{ action: 'create', path: 'authors/other.md', data: 'name: Other' }],
+      },
     ];
 
     const { files, assets } = await getPreviewData({

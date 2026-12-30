@@ -1155,6 +1155,52 @@ describe('workflow/merge-checks', () => {
       );
     });
 
+    test('accepts an entry moved along by an earlier version without its references updated', async () => {
+      const path = 'content/pages/company/team/index.md';
+      const previousPath = 'content/pages/about/team/index.md';
+
+      mockPublishedEntries([
+        createPublishedEntry('about', ['content/pages/about/index.md'], 'about/index'),
+      ]);
+      vi.mocked(buildNestedMoveChanges).mockImplementation(
+        async ({ updatedEntries, recordRedirects = true }) => ({
+          changes: /** @type {any[]} */ ([
+            {
+              action: 'move',
+              path,
+              previousPath,
+              data: `${updatedEntries ? 'old' : 'new'} ${recordRedirects}`,
+            },
+          ]),
+          savingEntries: [],
+        }),
+      );
+
+      /**
+       * Check the changes of a pull request holding the given text.
+       * @param {string} text File text.
+       * @returns {Promise<string[]>} Unexpected changes.
+       */
+      const check = (text) =>
+        findUnexpectedChanges(
+          createEntry({
+            collectionName: 'pages',
+            paths: ['content/pages/company/index.md'],
+            subPath: 'company/index',
+            previousPaths: ['content/pages/about/index.md'],
+            files: [{ path, text }],
+          }),
+          /** @type {any[]} */ ([{ path, status: 'renamed', mode, previousPath }]),
+        );
+
+      expect(await check('new true')).toEqual([]);
+      expect(await check('old true')).toEqual([]);
+      expect(await check('old false')).toEqual([]);
+      expect(await check('edited')).toEqual([path]);
+
+      vi.mocked(buildNestedMoveChanges).mockResolvedValue({ changes: [], savingEntries: [] });
+    });
+
     test('tells the moved entry from its descendants after a reload', async () => {
       const team = createPublishedEntry(
         'team',

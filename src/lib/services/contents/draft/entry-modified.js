@@ -1,4 +1,5 @@
 import { isDraftModified } from '$lib/services/contents/draft';
+import { getSavingFileDraft } from '$lib/services/contents/draft/companion-locales';
 import { getFileDrafts, MAIN_FILE } from '$lib/services/contents/draft/file-drafts';
 import { collectComputeFields } from '$lib/services/contents/draft/update/compute';
 import { indexListItems } from '$lib/services/contents/entry/content-index';
@@ -66,7 +67,8 @@ export const isCompanionFileToSave = ({ draft, fileDraft, prepare = (value) => v
   }
 
   if (fileDraft.originalEntry) {
-    return isDraftModified(prepare(fileDraft));
+    // A file in a locale turned off in the main draft is deleted
+    return isDraftModified(getSavingFileDraft({ draft, fileDraft: prepare(fileDraft) }));
   }
 
   return !!fileDraft.interacted && isDraftModified(restoreComputedValues(prepare(fileDraft)));
@@ -76,15 +78,22 @@ export const isCompanionFileToSave = ({ draft, fileDraft, prepare = (value) => v
  * Get the files of an entry that exist or are going to be created by a save, which are those to be
  * validated. A companion file that doesn’t exist yet and hasn’t been edited is left out.
  * @param {EntryDraft} draft Main draft.
- * @returns {{ name: string, draft: EntryDraft }[]} Files, the main one first.
+ * @returns {{ name: string, draft: EntryDraft }[]} Files, the main one first. A companion file
+ * draft is given as a save would write it, see {@link getSavingFileDraft}.
  */
 export const getFilesToValidate = (draft) =>
-  getFileDrafts(draft).filter(
-    ({ name, draft: fileDraft }) =>
-      name === MAIN_FILE ||
-      !!fileDraft.originalEntry ||
-      isCompanionFileToSave({ draft, fileDraft }),
-  );
+  getFileDrafts(draft)
+    .filter(
+      ({ name, draft: fileDraft }) =>
+        name === MAIN_FILE ||
+        !!fileDraft.originalEntry ||
+        isCompanionFileToSave({ draft, fileDraft }),
+    )
+    .map((file) =>
+      file.name === MAIN_FILE
+        ? file
+        : { ...file, draft: getSavingFileDraft({ draft, fileDraft: file.draft }) },
+    );
 
 /**
  * Check whether an entry has been modified: the main file, or any companion file that would be

@@ -26,6 +26,7 @@ import { cmsConfig } from '$lib/services/config';
 import { getSlugs } from '$lib/services/contents/draft/slugs';
 import {
   getDefaultMediaLibraryOptions,
+  getReplacementTransformations,
   normalizeFileNameTemplate,
   normalizeMaxFileSize,
   normalizeTransformations,
@@ -285,15 +286,28 @@ export const loadExternalAssets = async (service) => {
  * @param {SharedMediaLibraryOptions} options Media library options, which include the file size
  * limit, the transformations to apply and the template to rename the files with.
  * @param {object} [extraOptions] Extra options.
- * @param {boolean} [extraOptions.replacing] Whether the file replaces an existing asset, taking
- * over its name, so the file isn’t renamed with the template.
+ * @param {ExternalAsset} [extraOptions.originalAsset] Asset the file replaces, taking over its
+ * name, so the file isn’t renamed with the template, and a raster image is encoded in the asset’s
+ * format.
  * @param {EntryDraft | null} [extraOptions.draft] Draft of the entry the files are added to, whose
  * current values fill the template. Without one, the entry tags get random values.
  * @returns {Promise<{ validFiles: File[], oversizedFileNames: string[], invalidFileNames: string[]
  * }>} Files that can be uploaded, and the names of the files that were rejected.
  */
-export const prepareExternalUploads = async (files, options, { replacing = false, draft } = {}) => {
-  const nameTemplate = replacing ? undefined : normalizeFileNameTemplate(options.filename_template);
+export const prepareExternalUploads = async (files, options, { originalAsset, draft } = {}) => {
+  const nameTemplate = originalAsset
+    ? undefined
+    : normalizeFileNameTemplate(options.filename_template);
+
+  const uploadOptions = originalAsset
+    ? {
+        ...options,
+        transformations: getReplacementTransformations(
+          options.transformations,
+          originalAsset.fileName,
+        ),
+      }
+    : options;
 
   const nameContext =
     nameTemplate && draft
@@ -301,7 +315,7 @@ export const prepareExternalUploads = async (files, options, { replacing = false
       : undefined;
 
   const processed = await Promise.all(
-    files.map((file) => processFile(file, options, { nameTemplate, nameContext })),
+    files.map((file) => processFile(file, uploadOptions, { nameTemplate, nameContext })),
   );
 
   const { validFiles, oversizedFiles, invalidFiles } = partitionProcessedFiles(processed);
@@ -331,7 +345,7 @@ export const uploadExternalAssets = async (files, { originalAsset } = {}) => {
   const { validFiles, oversizedFileNames, invalidFileNames } = await prepareExternalUploads(
     files,
     getSharedMediaLibraryOptions(),
-    { replacing: !!originalAsset },
+    { originalAsset },
   );
 
   if (service && validFiles.length) {

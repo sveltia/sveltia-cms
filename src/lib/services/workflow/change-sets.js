@@ -26,6 +26,7 @@ import { getEntrySummary } from '$lib/services/contents/entry/summary';
 import { isEntryTemplatePath } from '$lib/services/contents/templates';
 import { shareInFlight } from '$lib/services/utils/cache';
 import { canMergePullRequest } from '$lib/services/workflow';
+import { findChangedArrayEntries } from '$lib/services/workflow/array-file-changes';
 import { getChangeSetBranchName, truncateSlugBytes } from '$lib/services/workflow/branch';
 import { applyMovedRequest, upsertByBranch } from '$lib/services/workflow/branch-list';
 import {
@@ -365,30 +366,37 @@ export const moveChangeSet = async (request, status, { reviewBody } = {}) => {
  * Get the event hook arguments for the entries a change set adds or changes, which the CMS has
  * loaded from its branch.
  * @param {WorkflowPullRequest} request Pull request.
- * @returns {Parameters<typeof runPrePublishHook>[0][]} Arguments, without the hook type.
+ * @returns {Promise<Parameters<typeof runPrePublishHook>[0][]>} Arguments, without the hook type.
  */
-const getHookArgs = (request) => {
+const getHookArgs = async (request) => {
   const paths = new Set(request.files.filter((f) => !f.deleted).map(({ path }) => path));
 
-  return allEntries.current.flatMap((entry) => {
+  const candidates = allEntries.current.flatMap((entry) => {
     const path = getEntryPaths(entry).find((p) => paths.has(p));
     const match = path ? getFileCollections(path, entry)[0] : undefined;
 
     // The hooks only see the main file of an entry with companion files
-    if (!match || isCompanionCollectionName(match.folder.collectionName)) {
+    if (!path || !match || isCompanionCollectionName(match.folder.collectionName)) {
       return [];
     }
 
-    const { folder, collection } = match;
-
-    return [
-      /** @type {Parameters<typeof runPrePublishHook>[0]} */ ({
-        entry,
-        collection,
-        collectionFile: getCollectionFile(collection, folder.fileName),
-      }),
-    ];
+    return [{ entry, path, ...match }];
   });
+
+  // Entries stored in one file share its path, so which of them the set changes takes its base
+  const arrayEntries = candidates.filter(({ entry }) => entry.arrayIndex !== undefined);
+  const changed = arrayEntries.length ? await findChangedArrayEntries(arrayEntries) : undefined;
+
+  return candidates
+    .filter(({ entry }) => entry.arrayIndex === undefined || changed?.has(entry))
+    .map(
+      ({ entry, folder, collection }) =>
+        /** @type {Parameters<typeof runPrePublishHook>[0]} */ ({
+          entry,
+          collection,
+          collectionFile: getCollectionFile(collection, folder.fileName),
+        }),
+    );
 };
 
 /**
@@ -487,7 +495,7 @@ const mergeChangeSet = async (request) => {
   assertSeen(request);
   verifyChangeSet(request, mergeState);
 
-  let hookArgs = getHookArgs(request);
+  let hookArgs = await getHookArgs(request);
   let current = request;
   const results = await Promise.all(hookArgs.map(runPrePublishHook));
   const updates = results.filter((update) => !!update);

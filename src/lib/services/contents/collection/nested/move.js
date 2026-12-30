@@ -21,6 +21,7 @@ import { createSyntheticDraft } from '$lib/services/contents/entry/changes';
 import { mapEntryContent } from '$lib/services/contents/entry/locales';
 import { recordSitePaths } from '$lib/services/contents/entry/path-records';
 import { getEntryLocaleFile } from '$lib/services/contents/entry/paths';
+import { collectRenameTargets } from '$lib/services/contents/entry/relations/cascade/update';
 import { resolveFileConfig } from '$lib/services/contents/file/config';
 import { getBaseName } from '$lib/services/utils/file';
 
@@ -259,6 +260,11 @@ const buildMoveChanges = async ({ collection, originalEntry, movedEntry, draft, 
  * @param {Entry} args.savingEntry Moved entry being saved.
  * @param {SavingEntryUpdater} [args.updateEntry] Function to make other changes to an entry below
  * the moved one that belong to the same commit.
+ * @param {Entry[]} [args.updatedEntries] Entries with the references to the renamed entry already
+ * updated, and `updateEntry` already applied, as returned by `buildCascadeChanges()`. An entry
+ * below the moved one is moved from that version rather than the stored one, so its move holds the
+ * new references; the caller has to leave out the cascade’s own change to it. Without the option,
+ * the references are worked out here, e.g. to reproduce the files of a save.
  * @param {IndexedDB} [args.cacheDB] Pre-opened file-cache database to reuse.
  * @param {boolean} [args.recordRedirects] Whether to record the previous paths of the moved entries
  * on the live site in their `aliases`. `false` reproduces the files earlier versions of the CMS
@@ -272,6 +278,7 @@ export const buildNestedMoveChanges = async ({
   originalEntry,
   savingEntry,
   updateEntry = async (entry) => entry,
+  updatedEntries,
   cacheDB,
   recordRedirects = true,
 }) => {
@@ -322,12 +329,26 @@ export const buildNestedMoveChanges = async ({
     ]),
   );
 
+  // The entries below referring to the renamed one are moved with the references updated
+  const updated = new Map(updatedEntries?.map((entry) => [entry.id, entry]));
+
+  const referencing = new Map(
+    updatedEntries
+      ? []
+      : collectRenameTargets({ collection, originalEntry, savingEntry }).map(({ entry }) => [
+          entry.id,
+          entry,
+        ]),
+  );
+
   const movedEntries = (
     await Promise.all(
       descendants.map(async (entry) => {
         const movedEntry = moveEntry({
           // Before the move, as a relative path to an asset depends on where the entry is
-          entry: await updateEntry(entry, collection),
+          entry:
+            updated.get(entry.id) ??
+            (await updateEntry(referencing.get(entry.id) ?? entry, collection)),
           dirMove,
           localeDirMoves,
         });

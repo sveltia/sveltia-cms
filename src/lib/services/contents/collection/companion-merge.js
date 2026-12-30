@@ -50,48 +50,82 @@ export const mergeLocalizedCompanionEntries = (entries) => {
   }
 
   const items = entries.flatMap((entry) => {
-    const collectionName = getEntryFoldersByPath(Object.values(entry.locales)[0].path)[0]
-      ?.collectionName;
+    const folders = getEntryFoldersByPath(Object.values(entry.locales)[0].path);
+    // The first match tells whether the file is a companion one
+    const isCompanion = isCompanionCollectionName(folders[0]?.collectionName);
 
-    return (isCompanionCollectionName(collectionName) ? splitByFile(entry) : [entry]).map(
-      (item) => ({ entry: item, collectionName }),
-    );
+    // Collections can share a folder, e.g. told apart by a filter, so a file can belong to several
+    const collectionNames = folders
+      .map(({ collectionName }) => collectionName)
+      .filter((collectionName) => isCompanionCollectionName(collectionName) === isCompanion);
+
+    return (isCompanion ? splitByFile(entry) : [entry]).map((item) => ({
+      entry: item,
+      collectionNames,
+      isCompanion,
+    }));
   });
 
   /** @type {Map<string | undefined, Entry[]>} */
   const entriesByCollection = new Map();
 
-  items.forEach(({ entry, collectionName }) => {
-    getOrCreate(entriesByCollection, collectionName, () => []).push(entry);
+  items.forEach(({ entry, collectionNames, isCompanion }) => {
+    if (!isCompanion) {
+      collectionNames.forEach((collectionName) => {
+        getOrCreate(entriesByCollection, collectionName, () => []).push(entry);
+      });
+    }
   });
+
+  /**
+   * Find the main entry of a companion file.
+   * @param {Entry} entry Companion entry.
+   * @param {(string | undefined)[]} collectionNames Companion collections the file matches.
+   * @returns {{ main: Entry, collectionName: string } | undefined} Main entry, and the companion
+   * collection it’s found with.
+   */
+  const findMain = (entry, collectionNames) => {
+    // A file can match the companion files of two collections, only one of which has its entry
+    // eslint-disable-next-line no-restricted-syntax
+    for (const collectionName of collectionNames) {
+      const { parentName } = /** @type {{ parentName: string }} */ (
+        parseCompanionCollectionName(collectionName)
+      );
+
+      const main = findEntryBySlug(
+        entriesByCollection.get(parentName) ?? [],
+        entry,
+        getCollection(parentName)?._i18n.defaultLocale,
+      );
+
+      if (main) {
+        return { main, collectionName: /** @type {string} */ (collectionName) };
+      }
+    }
+
+    return undefined;
+  };
 
   /** @type {Map<Entry, Map<string, number>>} */
   const positions = new Map();
   /** @type {Entry[]} */
   const merged = [];
 
-  items.forEach(({ entry, collectionName }) => {
-    const names = parseCompanionCollectionName(collectionName);
+  items.forEach(({ entry, collectionNames, isCompanion }) => {
+    const found = isCompanion ? findMain(entry, collectionNames) : undefined;
 
-    const main = names
-      ? findEntryBySlug(
-          entriesByCollection.get(names.parentName) ?? [],
-          entry,
-          getCollection(names.parentName)?._i18n.defaultLocale,
-        )
-      : undefined;
-
-    if (!main) {
+    if (!found) {
       merged.push(entry);
 
       return;
     }
 
+    const { main, collectionName } = found;
     const mainPositions = getOrCreate(positions, main, () => new Map());
-    const position = mainPositions.get(/** @type {string} */ (collectionName));
+    const position = mainPositions.get(collectionName);
 
     if (position === undefined) {
-      mainPositions.set(/** @type {string} */ (collectionName), merged.length);
+      mainPositions.set(collectionName, merged.length);
       merged.push(entry.slug === main.slug ? entry : { ...entry, slug: main.slug });
     } else {
       const previous = merged[position];
