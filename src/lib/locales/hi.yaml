@@ -1999,7 +1999,7 @@ enter_template_name: टेम्पलेट के लिए नाम दर�
 # Note shown when a template with the entered name exists
 template_replace_note: इस नाम का टेम्पलेट पहले से मौजूद है। उसे बदल दिया जाएगा।
 # Note shown when some files or related entries of the entry can’t be part of the template
-template_assets_note: जो फ़ाइलें सहेजी नहीं गई हैं या सिर्फ़ इसी एंट्री की हैं, और बिना सहेजी एंट्रियों के संदर्भ शामिल नहीं किए जाएँगे।
+template_assets_note: जो फ़ाइलें सहेजी नहीं गई हैं या सिर्फ़ इसी एंट्री की हैं, वे और बिना सहेजी एंट्रियों के संदर्भ शामिल नहीं किए जाएँगे।
 # Toast shown after an entry has been saved as a template
 template_saved: टेम्पलेट सहेजा गया।
 # Error shown when a template couldn’t be saved
@@ -2420,7 +2420,7 @@ site_status:
   updated_description: नवीनतम बदलाव अब साइट पर लाइव हैं।
   # Explanation in the popup when the site couldn’t be updated. The failure may lie in the site’s own
   # code rather than the change, so the editor is told not to assume it’s theirs, and who to ask
-  failed_description: नवीनतम बदलाव सहेज लिए गए हैं, लेकिन वे अभी लाइव नहीं हैं क्योंकि साइट अपडेट नहीं की जा सकी। ज़रूरी नहीं कि इसकी वजह आपके बदलाव ही हों। अगर समस्या बनी रहे, तो अपने साइट एडमिनिस्ट्रेटर से संपर्क करें।
+  failed_description: नवीनतम बदलाव सहेज लिए गए हैं, लेकिन वे अभी लाइव नहीं हैं क्योंकि साइट अपडेट नहीं की जा सकी। ज़रूरी नहीं कि इसकी वजह आपके बदलाव ही हों। अगर समस्या बनी रहे, तो अपने साइट एडमिन से संपर्क करें।
   # Button in the popup to ask the CI/CD provider again after a failure
   check_again: फिर से जाँचें
   # Button in the popup to hide the indicator after a failure
@@ -3135,7 +3135,7 @@ assets_dialog:
     network: फ़ाइल प्राप्त नहीं की जा सकी, शायद इसलिए कि उसका सर्वर इसकी अनुमति नहीं देता। आप फिर भी URL को जैसा है वैसा ही डाल सकते हैं, या फ़ाइल डाउनलोड करके उसे अपलोड कर सकते हैं।
     http: सर्वर ने एक त्रुटि लौटाई। URL जाँचें और फिर से कोशिश करें, या URL को जैसा है वैसा ही डालें।
     image_type: यह URL किसी इमेज की ओर संकेत नहीं करता।
-    video_type: URL किसी वीडियो की ओर संकेत नहीं करता।
+    video_type: यह URL किसी वीडियो की ओर संकेत नहीं करता।
     file_type: यह URL किसी फ़ाइल की नहीं, बल्कि एक वेब पेज की ओर संकेत करता है।
     size: फ़ाइल आकार की सीमा से बड़ी है।
     timeout: सर्वर ने जवाब देने में बहुत ज़्यादा समय लिया। कृपया बाद में फिर से कोशिश करें, या URL को जैसा है वैसा ही डालें।
@@ -3155,7 +3155,7 @@ assets_dialog:
   # Photo credit dialog (stock photos)
   photo_credit:
     title: फ़ोटो क्रेडिट
-    video_title: वीडियो का श्रेय
+    video_title: वीडियो क्रेडिट
     description: 'हो सके तो नीचे दिया गया क्रेडिट इस्तेमाल करें:'
     # {$field} is the label of the Markdown field the credit is added to
     insert_to_field: '{$field} में डालें'
@@ -3208,8 +3208,8 @@ editor_components:
 
 # DateTime field: labels of the properties saved with the `fields` option
 date_time_properties:
-  datetime: दिनांक और समय
-  timezone: समय क्षेत्र
+  datetime: तारीख और समय
+  timezone: टाइमज़ोन
 
 # Image field: labels of the properties saved along with the image
 image_properties:
@@ -3496,7 +3496,7 @@ config:
     # {$name} is the fieldset name, and {$min} and {$max} are numbers; Don’t localize `max_depth`
     invalid_fieldset_max_depth: “{$name}” include का `max_depth` विकल्प {$min} और {$max} के बीच का पूर्णांक होना चाहिए।
     # {$name} is the fieldset name and {$max} is a formatted number; Don’t localize `max_depth`
-    fieldset_too_large: “{$name}” फ़ील्डसेट को दोहराने पर कॉन्फ़िगरेशन में {$max} से ज़्यादा फ़ील्ड हो जाती हैं। `max_depth` विकल्प कम करें, या फ़ील्डसेट को कम जगहों पर शामिल करें।
+    fieldset_too_large: “{$name}” फ़ील्डसेट को दोहराने पर कॉन्फ़िगरेशन में {$max} से ज़्यादा फ़ील्ड हो जाते हैं। `max_depth` विकल्प कम करें, या फ़ील्डसेट को कम जगहों पर शामिल करें।
     # {$fieldset} is the fieldset name and {$name} is the name of a field in it; Don’t localize `types` and `fields`
     fieldset_invalid_type: “{$fieldset}” फ़ील्डसेट को `types` विकल्प में शामिल नहीं किया जा सकता, क्योंकि इसका `{$name}` फ़ील्ड `fields` विकल्प वाला Object फ़ील्ड नहीं है।
     # {$name} is the field name from the configuration and {$widget} is its field type; Don’t localize `thumbnail`
@@ -3524,7 +3524,7 @@ config:
     # {$name} is the field name from the configuration; Don’t localize `view_filters`
     invalid_view_filter_field: '`view_filters` विकल्प `{$name}` नाम के फ़ील्ड को संदर्भित करता है, लेकिन कलेक्शन में ऐसा कोई फ़ील्ड परिभाषित नहीं है।'
     # {$name} is the field name from the configuration; Don’t localize `view_filters`, `pattern`, `Boolean`, `Relation`, `Select`, `String` and `List`
-    unsupported_view_filter_field: '`view_filters` विकल्प `{$name}` के मानों को फ़िल्टर के लिए पेश नहीं कर सकता। `pattern` या तुलना विकल्प के बिना, सिर्फ़ बिना सबफ़ील्ड वाली Boolean, Relation, Select, String या List फ़ील्ड समर्थित है।'
+    unsupported_view_filter_field: '`view_filters` विकल्प `{$name}` के मानों को फ़िल्टर के लिए पेश नहीं कर सकता। `pattern` या तुलना विकल्प के बिना, सिर्फ़ बिना सबफ़ील्ड वाला Boolean, Relation, Select, String या List फ़ील्ड समर्थित है।'
     # {$count} is the 1-based view group index in the configuration array; Don’t localize `name`
     missing_view_group_name: व्यू समूह {$count} में `name` विकल्प एक गैर-खाली स्ट्रिंग के रूप में परिभाषित होना चाहिए।
     # {$name} is the invalid or duplicate view group name
@@ -3646,9 +3646,9 @@ config:
     # {$field} is the field name from the configuration; Don’t localize `eq`, `in` and `empty`
     condition_no_operator: '`{$field}` के `condition` नियम में एक ऑपरेटर होना चाहिए, जैसे `eq`, `in` या `empty`।'
     # {$name} is the field name from the configuration
-    condition_unknown_field: '`condition` विकल्प `{$name}` नाम की फ़ील्ड का संदर्भ देता है, लेकिन ऐसी कोई फ़ील्ड परिभाषित नहीं है।'
+    condition_unknown_field: '`condition` विकल्प `{$name}` नाम के फ़ील्ड का संदर्भ देता है, लेकिन ऐसा कोई फ़ील्ड परिभाषित नहीं है।'
     condition_wildcard: '`condition` विकल्प `*` का इस्तेमाल नहीं कर सकता, जैसे `{$name}` में।'
-    condition_list_path: '`condition` विकल्प सूची आइटम की किसी फ़ील्ड का संदर्भ नहीं दे सकता, जैसे `{$name}`। किसी सिबलिंग फ़ील्ड या पूरी सूची का संदर्भ दें।'
+    condition_list_path: '`condition` विकल्प सूची आइटम के किसी फ़ील्ड का संदर्भ नहीं दे सकता, जैसे `{$name}`। किसी सिबलिंग फ़ील्ड या पूरी सूची का संदर्भ दें।'
     # {$path} is the fields referring to each other, e.g. `columns → display → columns`
     circular_condition: 'चक्रीय शर्त: {$path}।'
     # Don’t localize `on_demand`, `output`, `unset_optional_fields` and `true`
@@ -3751,7 +3751,7 @@ config:
     seo_invalid_length: '`{$name}` प्रॉपर्टी का `length` विकल्प वर्णों की न्यूनतम और अधिकतम संख्या की सूची होना चाहिए, जैसे `[50, 60]`।'
     # {$name} is the property name; Don’t localize `use_ai`, `title` and `description`
     seo_ai_unsupported_property: '`{$name}` प्रॉपर्टी के लिए `use_ai` विकल्प उपलब्ध नहीं है। इसे `title` या `description` के साथ इस्तेमाल करें।'
-    relation_field_no_collection: relation के लिए `collection` या `collections` में से कोई एक विकल्प परिभाषित होना चाहिए।
+    relation_field_no_collection: रिलेशन के लिए `collection` या `collections` में से कोई एक विकल्प परिभाषित होना चाहिए।
     # Don’t localize `collection` and `collections`
     relation_field_collection_and_collections: '`collection` और `collections` विकल्प एक साथ इस्तेमाल नहीं किए जा सकते।'
     # Don’t localize `file` and `collections`
@@ -3869,23 +3869,23 @@ config:
     # {$suggestion} is a template tag to use instead; see above for the others
     unsupported_template_tag_suggestion: '{$widget} फ़ील्ड का `{$option}` विकल्प `{$tag}` इस्तेमाल करता है, जो समर्थित नहीं है, इसलिए इसका कोई मान नहीं निकलता। इसके बजाय `{$suggestion}` इस्तेमाल करें।'
     # {$option} is an option name and {$tag} is a template tag; Don’t localize `fields.*`
-    hidden_field_unsupported_field_tag: किसी Hidden फ़ील्ड का `{$option}` विकल्प `{$tag}` इस्तेमाल करता है, जो समर्थित नहीं है, इसलिए इसका कोई मान नहीं निकलता। किसी दूसरी फ़ील्ड का संदर्भ देने के लिए Compute फ़ील्ड इस्तेमाल करें।
+    hidden_field_unsupported_field_tag: किसी Hidden फ़ील्ड का `{$option}` विकल्प `{$tag}` इस्तेमाल करता है, जो समर्थित नहीं है, इसलिए इसका कोई मान नहीं निकलता। किसी दूसरे फ़ील्ड का संदर्भ देने के लिए Compute फ़ील्ड इस्तेमाल करें।
     # Don’t localize `localize_format`, `true` and `de`
     localize_format_without_i18n: '`localize_format` विकल्प `true` है, लेकिन कलेक्शन के लिए i18n सक्षम नहीं है, इसलिए मान अंग्रेज़ी में लिखा जाता है। इसके बजाय विकल्प को `de` जैसे लोकेल कोड पर सेट करें।'
     # {$locale} is the locale code from the configuration; Don’t localize `localize_format`
     localize_format_unsupported_locale: '`localize_format` विकल्प `{$locale}` पर सेट है, जो समर्थित लोकेल नहीं है, इसलिए मान अंग्रेज़ी में लिखा जाता है।'
     # Don’t localize `preview_path`
-    preview_path_no_date_field: '`preview_path` विकल्प दिनांक और समय टैग का उपयोग करता है, लेकिन कलेक्शन में उन्हें पढ़ने के लिए कोई DateTime फ़ील्ड नहीं है, इसलिए पूर्वावलोकन लिंक नहीं दिखाया जाएगा।'
+    preview_path_no_date_field: '`preview_path` विकल्प तारीख और समय टैग का उपयोग करता है, लेकिन कलेक्शन में उन्हें पढ़ने के लिए कोई DateTime फ़ील्ड नहीं है, इसलिए पूर्वावलोकन लिंक नहीं दिखाया जाएगा।'
     # {$name} is the field name from the configuration; Don’t localize `preview_path_date_field`
     preview_path_date_field_not_found: '`preview_path_date_field` विकल्प `{$name}` नाम के फ़ील्ड को संदर्भित करता है, लेकिन उस नाम का कोई DateTime फ़ील्ड परिभाषित नहीं है, इसलिए पूर्वावलोकन लिंक नहीं दिखाया जाएगा।'
     # {$name} is the template tag from the configuration; Don’t localize `preview_path`
     preview_path_field_not_found: '`preview_path` विकल्प `{$name}` को संदर्भित करता है, लेकिन कलेक्शन में ऐसा कोई फ़ील्ड परिभाषित नहीं है, इसलिए पूर्वावलोकन लिंक नहीं दिखाया जाएगा।'
     # Don’t localize `link_path`
-    link_path_no_date_field: '`link_path` विकल्प दिनांक और समय टैग का इस्तेमाल करता है, लेकिन कलेक्शन में उन्हें पढ़ने के लिए कोई DateTime फ़ील्ड नहीं है, इसलिए एंट्री को लिंक के रूप में सुझाया नहीं जाएगा।'
+    link_path_no_date_field: '`link_path` विकल्प तारीख और समय टैग का इस्तेमाल करता है, लेकिन कलेक्शन में उन्हें पढ़ने के लिए कोई DateTime फ़ील्ड नहीं है, इसलिए एंट्री को लिंक के रूप में सुझाया नहीं जाएगा।'
     # {$name} is the field name from the configuration; Don’t localize `preview_path_date_field`
-    link_path_date_field_not_found: '`preview_path_date_field` विकल्प `{$name}` नाम की फ़ील्ड का संदर्भ देता है, लेकिन इस नाम की कोई DateTime फ़ील्ड परिभाषित नहीं है, इसलिए एंट्री को लिंक के रूप में सुझाया नहीं जाएगा।'
+    link_path_date_field_not_found: '`preview_path_date_field` विकल्प `{$name}` नाम के फ़ील्ड का संदर्भ देता है, लेकिन इस नाम का कोई DateTime फ़ील्ड परिभाषित नहीं है, इसलिए एंट्री को लिंक के रूप में सुझाया नहीं जाएगा।'
     # {$name} is the template tag from the configuration; Don’t localize `link_path`
-    link_path_field_not_found: '`link_path` विकल्प `{$name}` का संदर्भ देता है, लेकिन कलेक्शन में ऐसी कोई फ़ील्ड परिभाषित नहीं है, इसलिए एंट्री को लिंक के रूप में सुझाया नहीं जाएगा।'
+    link_path_field_not_found: '`link_path` विकल्प `{$name}` का संदर्भ देता है, लेकिन कलेक्शन में ऐसा कोई फ़ील्ड परिभाषित नहीं है, इसलिए एंट्री को लिंक के रूप में सुझाया नहीं जाएगा।'
     # {$name} is the default identifier field name; Don’t localize `identifier_field` and `slug`
     missing_identifier_field: कलेक्शन में नई एंट्रियों को नाम देने के लिए कोई `{$name}` फ़ील्ड नहीं है, इसलिए हर नई एंट्री को एक रैंडम स्लग मिलता है। एक `{$name}` फ़ील्ड जोड़ें, या `identifier_field` या `slug` विकल्प सेट करें।
     # Don’t localize `slug`, `i18n`, `multiple_files`, `multiple_folders` and `multiple_root_folders`
@@ -3895,7 +3895,7 @@ config:
     # Don’t localize `slug_field`, `i18n` and `localize`
     slug_field_not_localized: स्थानीयकृत स्लग के बिना `slug_field` विकल्प का कोई असर नहीं होता। `i18n` का स्लग विकल्प चालू करें या स्लग टेम्पलेट में `localize` फ़्लैग इस्तेमाल करें, साथ ही ऐसी i18n संरचना रखें जिसमें हर लोकेल की अपनी फ़ाइल हो।
     slug_field_nested: नेस्टेड एंट्रियों वाले कलेक्शन में `slug_field` विकल्प का कोई असर नहीं होता।
-    slug_field_field: '`slug_field` विकल्प का कोई असर नहीं होता, क्योंकि `{$key}` नाम की एक फ़ील्ड परिभाषित है।'
+    slug_field_field: '`slug_field` विकल्प का कोई असर नहीं होता, क्योंकि `{$key}` नाम का एक फ़ील्ड परिभाषित है।'
     # {$file} is the file path; Don’t localize `file`, `locale`, `i18n`, `false`,
     # `omit_default_locale_from_file_path` and the example paths. The curly brackets in the examples
     # are escaped with backslashes for MessageFormat 2
@@ -3973,7 +3973,7 @@ config_editor:
   # Choice of the Collection Group list for an item that isn’t in a group
   no_collection_group: कोई नहीं
   # Action to move the items of a collection group out of it and remove the group
-  ungroup_collections: अनग्रुप करें
+  ungroup_collections: ग्रुप से निकालें
   ungroup_collections_confirm: इस ग्रुप के आइटम इससे बाहर ले जाएँ? ग्रुप और उसके विकल्प हटा दिए जाते हैं।
   # Label of a collection list item without a name
   unnamed: बेनाम
@@ -3996,7 +3996,7 @@ config_editor:
   discard_settings: सेटिंग्स हटाएँ
   discard_settings_confirm: इस चयन के साथ “{$name}” की कुछ सेटिंग्स नहीं रखी जा सकतीं। उन्हें हटाएँ?
   # Shown in the Index File tab while the index file has no fields of its own
-  index_file_no_fields: इंडेक्स फ़ाइल कलेक्शन की फ़ील्ड इस्तेमाल करती है। इसे अपनी फ़ील्ड देने के लिए कोई फ़ील्ड जोड़ें।
+  index_file_no_fields: इंडेक्स फ़ाइल कलेक्शन के फ़ील्ड इस्तेमाल करती है। इसे अपने फ़ील्ड देने के लिए कोई फ़ील्ड जोड़ें।
   no_options: यहाँ संपादित करने के लिए कुछ नहीं है।
   no_schema: विकल्प संपादित नहीं किए जा सकते, क्योंकि CMS के इस बिल्ड में कॉन्फ़िगरेशन स्कीमा शामिल नहीं है।
   # Tabs of a collection or singleton
@@ -4033,14 +4033,14 @@ config_editor:
   ungroup_fields: फ़ील्ड को ग्रुप से निकालें
   ungroup_fields_confirm: फ़ील्ड को उनके ग्रुप से बाहर निकालें? ग्रुप और उनके विकल्प हटा दिए जाएँगे।
   # {$name} is the field group label or name
-  delete_field_group_confirm: “{$name}” और उसकी फ़ील्ड हटाएँ? उनमें दर्ज मान सामग्री फ़ाइलों में बने रहेंगे, जब तक आप सहेजते समय उन्हें हटाने का विकल्प न चुनें।
+  delete_field_group_confirm: “{$name}” और उसके फ़ील्ड हटाएँ? उनमें दर्ज मान सामग्री फ़ाइलों में बने रहेंगे, जब तक आप सहेजते समय उन्हें हटाने का विकल्प न चुनें।
   # Kind of an item standing for the fields defined together in the `fieldsets` option
   fieldset: फ़ील्डसेट
   fieldset_description: इस फ़ील्डसेट के फ़ील्ड “फ़ील्डसेट” टैब में परिभाषित हैं। उन्हें बदलने का असर हर उस जगह होता है जहाँ यह फ़ील्डसेट शामिल है।
   fieldset_missing: यह फ़ील्डसेट परिभाषित नहीं है।
   edit_fieldset: फ़ील्डसेट संपादित करें
   # Shown below the input for the `max_depth` option of an include of a fieldset; Don’t localize `required` and `false`
-  fieldset_max_depth_description: 'फ़ील्डसेट को कितनी बार नेस्ट किया जा सकता है, सबसे बाहरी वाले को मिलाकर। इसे दोहराने वाली List फ़ील्ड में `required: false` होना चाहिए, वरना सबसे अंदर की खाली सूची सहेजी नहीं जा सकती।'
+  fieldset_max_depth_description: 'फ़ील्डसेट को कितनी बार नेस्ट किया जा सकता है, सबसे बाहरी वाले को मिलाकर। इसे दोहराने वाले List फ़ील्ड में `required: false` होना चाहिए, वरना सबसे अंदर की खाली सूची सहेजी नहीं जा सकती।'
   # Shown in place of the options of an item in the properties of an SEO field that is a field or a fieldset
   edit_in_field_list: इस आइटम को संपादित करने के लिए, इसे फ़ील्ड की सूची में चुनें।
   # The `condition` option of a field, which shows it only when other fields have certain values.
@@ -4117,13 +4117,13 @@ config_editor:
     title: सामग्री अपडेट करें
     # Title and button of the dialog when only options in the configuration are updated
     save: सहेजें
-    intro: कुछ फ़ील्ड बदल गई हैं। चुनें कि आपकी सामग्री फ़ाइलों में क्या अपडेट किया जाए, जिसे कॉन्फ़िगरेशन के साथ कमिट किया जाता है।
+    intro: कुछ फ़ील्ड बदल गए हैं। चुनें कि आपकी सामग्री फ़ाइलों में क्या अपडेट किया जाए, जिसे कॉन्फ़िगरेशन के साथ कमिट किया जाता है।
     # Headings of the groups of changes
     type:
-      rename: नाम बदली गई फ़ील्ड
-      rename_type: नाम बदले गए वेरिएबल प्रकार
-      remove: हटाई गई फ़ील्ड के मान हटाएँ
-      fill: नई फ़ील्ड के डिफ़ॉल्ट मान जोड़ें
+      rename: नाम बदले गए फ़ील्ड
+      rename_type: नाम बदले गए वेरिएबल टाइप
+      remove: हटाए गए फ़ील्ड के मान हटाएँ
+      fill: नए फ़ील्ड के डिफ़ॉल्ट मान जोड़ें
     # {$name} is the collection or file name
     index_file: '{$name} (इंडेक्स फ़ाइल)'
     references: कॉन्फ़िगरेशन में अपडेट किए गए विकल्प
@@ -4146,7 +4146,7 @@ config_editor:
     skip_reason:
       conflict: नए नाम के तहत पहले से एक मान मौजूद है।
       shared: उसी फ़ाइल का इस्तेमाल करने वाले किसी दूसरे कलेक्शन में अब भी यह फ़ील्ड है।
-      body_field: बदलाव में फ़ाइल का मुख्य भाग शामिल है।
+      body_field: बदलाव में फ़ाइल की बॉडी शामिल है।
       read_only: फ़ाइल बदली नहीं जा सकती।
       data_loss: फ़ाइल को फिर से सहेजने पर उसका कुछ डेटा खो जाएगा।
       failed: फ़ाइल की जाँच नहीं की जा सकी। विवरण के लिए ब्राउज़र कंसोल देखें।
@@ -4327,7 +4327,7 @@ workflow:
     # Heading of a resolved discussion started on the Git service
     resolved_thread: हल की गई चर्चा
     # Where a discussion started on the Git service is. {$path} is a file path, {$line} a line number
-    thread_line: '{$path}, पंक्ति {$line}'
+    thread_line: '{$path}, लाइन {$line}'
     # Link to a discussion the CMS can’t reply to. {$service} is the Git service name
     reply_on: '{$service} पर जवाब दें'
     # Accessible name of the button with a field label that jumps to the field. {$label} is the label
@@ -4863,7 +4863,7 @@ prefs:
         removed: Authorization हेडर हटाया गया।
     resave:
       title: सामग्री फिर से सहेजें
-      description: कॉन्फ़िगरेशन बदलने के बाद, जैसे फ़ील्ड का क्रम, अपनी सभी एंट्रियों को एक ही कमिट में फिर से सहेजें, ताकि वे नए फ़ॉर्मैट में लिखी जाएँ। सामग्री ख़ुद नहीं बदली जाती, और Markdown टेक्स्ट जैसा है वैसा ही रहता है, सिवाय इसके कि एडिटर कंपोनेंट अपने मौजूदा आउटपुट के साथ लिखे जाते हैं। फ़ाइलों की टिप्पणियाँ हटा दी जाती हैं, सिवाय सबसे ऊपर वाली टिप्पणियों और “comment” फ़ील्ड विकल्प से सेट की गई टिप्पणियों के।
+      description: कॉन्फ़िगरेशन बदलने के बाद, जैसे फ़ील्ड का क्रम, अपनी सभी एंट्रियों को एक ही कमिट में फिर से सहेजें, ताकि वे नए फ़ॉर्मैट में लिखी जाएँ। सामग्री ख़ुद नहीं बदली जाती, और Markdown टेक्स्ट जैसा है वैसा ही रहता है, सिवाय इसके कि एडिटर कॉम्पोनेंट अपने मौजूदा आउटपुट के साथ लिखे जाते हैं। फ़ाइलों की टिप्पणियाँ हटा दी जाती हैं, सिवाय सबसे ऊपर वाली टिप्पणियों और “comment” फ़ील्ड विकल्प से सेट की गई टिप्पणियों के।
       button_label: सभी सामग्री फिर से सहेजें
       checking: फ़ाइलों की जाँच की जा रही है…
       nothing: सभी फ़ाइलें पहले से मौजूदा फ़ॉर्मैट में हैं।
