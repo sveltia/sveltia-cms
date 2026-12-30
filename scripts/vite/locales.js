@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url';
 import { isObject } from '@sveltia/utils/object';
 import { parse as parseYAML } from 'yaml';
 
+import { getStringPlan, pickMessages } from './chunk-strings.js';
 import { resolveModuleDir } from './utils.js';
 
 /**
@@ -76,44 +77,57 @@ const squashStrings = (value) => {
 /**
  * Transform YAML files into JS object modules, stripping comments and squashing multiline strings.
  * This also handles `?raw` imports used by dependencies such as `@sveltia/ui`, and two queries that
- * split a locale file between the main bundle and a chunk: `?only=key` keeps just the top-level
- * section with the key, e.g. the strings of the `additions` chunk, and `?omit=key` the others.
+ * split the English strings between the main bundle and the chunks, see `chunk-strings.js`: `?main`
+ * keeps the strings of the main bundle, and `?chunk=name` those the chunk registers. Only builds
+ * are split; the development server and the tests keep every string in the main bundle, so a chunk
+ * has none of its own.
  * @returns {import('vite').Plugin} Vite plugin.
  */
-export const yamlToJS = () => ({
-  name: 'yaml-to-js',
-  enforce: 'pre',
-  // eslint-disable-next-line jsdoc/require-jsdoc
-  async load(id) {
-    const [cleanId, query = ''] = id.split('?');
+export const yamlToJS = () => {
+  let isBuild = false;
 
-    if (!cleanId.endsWith('.yaml') && !cleanId.endsWith('.yml')) return null;
+  return {
+    name: 'yaml-to-js',
+    enforce: 'pre',
+    // Let `config/messages.js` know whether the messages of the configuration are split off
+    // eslint-disable-next-line jsdoc/require-jsdoc
+    config: (_config, { command }) =>
+      command === 'build'
+        ? { define: { 'import.meta.env.VITE_SPLIT_STRINGS': JSON.stringify('true') } }
+        : undefined,
+    // eslint-disable-next-line jsdoc/require-jsdoc
+    configResolved: ({ command }) => {
+      isBuild = command === 'build';
+    },
+    // eslint-disable-next-line jsdoc/require-jsdoc
+    async load(id) {
+      const [cleanId, query = ''] = id.split('?');
 
-    const content = await readFile(cleanId, 'utf-8');
-    const params = new URLSearchParams(query);
-    const only = params.get('only');
-    const omit = params.get('omit');
-    /** @type {any} */
-    let parsed = squashStrings(parseYAML(content));
+      if (!cleanId.endsWith('.yaml') && !cleanId.endsWith('.yml')) return null;
 
-    if (only) {
-      parsed = { [only]: parsed[only] };
-    }
+      const content = await readFile(cleanId, 'utf-8');
+      const params = new URLSearchParams(query);
+      const chunk = params.get('chunk');
+      /** @type {any} */
+      let parsed = squashStrings(parseYAML(content));
 
-    if (omit) {
-      const { [omit]: _omitted, ...rest } = parsed;
+      if (chunk) {
+        const keys = isBuild ? getStringPlan().chunks.get(chunk) : undefined;
 
-      parsed = rest;
-    }
+        parsed = keys ? pickMessages(parsed, keys) : {};
+      } else if (params.has('main') && isBuild) {
+        parsed = pickMessages(parsed, getStringPlan().main);
+      }
 
-    if (params.has('raw')) {
-      // Return a JSON string so that the runtime `yaml.parse` call in dependencies still works
-      return `export default ${JSON.stringify(JSON.stringify(parsed))};`;
-    }
+      if (params.has('raw')) {
+        // Return a JSON string so that the runtime `yaml.parse` call in dependencies still works
+        return `export default ${JSON.stringify(JSON.stringify(parsed))};`;
+      }
 
-    return `export default ${JSON.stringify(parsed)};`;
-  },
-});
+      return `export default ${JSON.stringify(parsed)};`;
+    },
+  };
+};
 
 /**
  * Read a YAML file and parse it, stripping comments and squashing multiline strings, just like the

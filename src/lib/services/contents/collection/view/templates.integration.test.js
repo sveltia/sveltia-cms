@@ -319,8 +319,8 @@ describe('DateTime field with a time zone', () => {
    */
   const getEvents = () => /** @type {InternalEntryCollection} */ (getCollection('events'));
 
-  beforeAll(() => {
-    initTestConfig({
+  beforeAll(async () => {
+    await initTestConfig({
       collections: [
         {
           name: 'events',

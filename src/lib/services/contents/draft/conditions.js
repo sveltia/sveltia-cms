@@ -3,6 +3,7 @@
  */
 
 import { customComponentRegistry } from '$lib/services/api/registries';
+import { cmsConfig } from '$lib/services/config';
 import {
   getFieldValueMapSnapshot,
   getValueMapSnapshot,
@@ -230,27 +231,75 @@ export const isDraftFieldShown = (args) =>
  * @param {EntryDraft} draft Entry draft.
  * @param {InternalLocaleCode} locale Locale.
  * @param {FlattenedEntryContent} [content] Values of the locale, if not the ones in the draft.
+ * @param {ConditionContext['flags']} [flags] See {@link ConditionContext}.
  * @returns {FlattenedEntryContent} Values.
  */
-export const getVisibleValues = (draft, locale, content = draft.currentValues[locale]) => {
+export const getVisibleValues = (
+  draft,
+  locale,
+  content = draft.currentValues[locale],
+  flags = undefined,
+) => {
   if (!content || !hasAnyCondition(draft.fields)) {
     return content;
   }
 
   const { shared } = getDraftConditionContext({ draft, locale });
 
-  return removeHiddenValues({ content, fields: draft.fields, locale, shared });
+  return removeHiddenValues({ content, fields: draft.fields, locale, shared, flags });
 };
 
 /**
+ * Results of {@link getVisibleValueSnapshot}, keyed by the snapshot of the locale’s values, along
+ * with what else they were worked out from. A plain `WeakMap`, as it’s only a memo.
+ * @type {WeakMap<FlattenedEntryContent, { locale: InternalLocaleCode, defaultValues:
+ * FlattenedEntryContent, fields: EntryDraft['fields'], config: object | undefined, result:
+ * FlattenedEntryContent }>}
+ */
+const visibleSnapshotCache = new WeakMap();
+
+/**
  * Get a snapshot of the values of a locale of an entry draft without those of hidden fields. It’s
- * replaced rather than changed as the draft is edited. See {@link getValueMapSnapshot}.
+ * replaced rather than changed as the draft is edited, and shared between callers, so it mustn’t be
+ * changed. See {@link getValueMapSnapshot}.
  * @param {EntryDraft} draft Entry draft.
  * @param {InternalLocaleCode} locale Locale.
  * @returns {FlattenedEntryContent} Values. An empty object if unavailable.
  */
-export const getVisibleValueSnapshot = (draft, locale) =>
-  getVisibleValues(draft, locale, getValueMapSnapshot(draft, locale));
+export const getVisibleValueSnapshot = (draft, locale) => {
+  const content = getValueMapSnapshot(draft, locale);
+
+  if (!hasAnyCondition(draft.fields)) {
+    return content;
+  }
+
+  // Everything the result depends on is read before the cache is looked up, so a `$derived` depends
+  // on it when the result is reused as well
+  const defaultValues = getValueMapSnapshot(draft, getDraftI18nConfig(draft).defaultLocale);
+  const config = cmsConfig.current;
+  const { fields } = draft;
+  const cached = visibleSnapshotCache.get(content);
+
+  if (
+    cached?.locale === locale &&
+    cached.defaultValues === defaultValues &&
+    cached.fields === fields &&
+    cached.config === config
+  ) {
+    return cached.result;
+  }
+
+  /** @type {NonNullable<ConditionContext['flags']>} */
+  const flags = {};
+  const result = getVisibleValues(draft, locale, content, flags);
+
+  // A condition comparing with the current time can change the result at any moment
+  if (!flags.usesCurrentTime) {
+    visibleSnapshotCache.set(content, { locale, defaultValues, fields, config, result });
+  }
+
+  return result;
+};
 
 /**
  * Get the value of a field of an entry draft, unless the field is hidden. Called from a `$derived`,

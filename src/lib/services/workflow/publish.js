@@ -198,7 +198,8 @@ const applyPrePublishHooks = async (entry, hookArgs, companionHookArgs) => {
  * @returns {Promise<WorkflowPullRequest>} Updated pull request.
  */
 const markPullRequestReady = async (entry) =>
-  (await updateWorkflowStatus(entry, 'pending_publish')).workflow.pullRequest;
+  (await updateWorkflowStatus(entry, 'pending_publish', { skipReviewReload: true })).workflow
+    .pullRequest;
 
 /**
  * Merge the given pull request, and cancel any publish scheduled for its entry.

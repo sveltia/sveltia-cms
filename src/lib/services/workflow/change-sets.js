@@ -309,11 +309,12 @@ export const verifyChangeSet = (request, state) => {
  * @param {object} [options] Options.
  * @param {string} [options.reviewBody] Text of a review approving the set, submitted with the
  * approval the move to the ready stage makes.
+ * @param {boolean} [options.skipReviewReload] See {@link reviewPullRequest}.
  * @returns {Promise<WorkflowPullRequest>} Updated pull request.
  * @throws {Error} When the set can’t be moved, including, with a `PUBLISH_REFUSED` message, when it
  * has been committed to elsewhere, or can’t be approved; see {@link verifyBeforeApproval}.
  */
-export const moveChangeSet = async (request, status, { reviewBody } = {}) => {
+export const moveChangeSet = async (request, status, { reviewBody, skipReviewReload } = {}) => {
   // Marking the set ready approves it
   if (status === 'pending_publish') {
     assertSeen(request);
@@ -354,9 +355,11 @@ export const moveChangeSet = async (request, status, { reviewBody } = {}) => {
 
   if (status === 'pending_publish') {
     // Pinned to the commit the user has seen, not whatever the backend reports now
-    await reviewPullRequest({ ...next, headSHA: request.headSHA }, true, verified, reviewBody);
+    await reviewPullRequest({ ...next, headSHA: request.headSHA }, true, verified, reviewBody, {
+      skipReviewReload,
+    });
   } else if (previous === 'pending_publish') {
-    await reviewPullRequest(next, false);
+    await reviewPullRequest(next, false, undefined, undefined, { skipReviewReload });
   }
 
   return next;
@@ -517,7 +520,9 @@ const mergeChangeSet = async (request) => {
   // A draft pull request can’t be merged, which it is when published straight from the drafting
   // stage, so it’s moved on first, which approves it as well
   const target =
-    current.status === 'draft' ? await moveChangeSet(current, 'pending_publish') : current;
+    current.status === 'draft'
+      ? await moveChangeSet(current, 'pending_publish', { skipReviewReload: true })
+      : current;
 
   await workflow.publish(target);
   await Promise.all(hookArgs.map((args) => callEventHooks({ ...args, type: 'postPublish' })));

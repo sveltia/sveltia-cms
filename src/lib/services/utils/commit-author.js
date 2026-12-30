@@ -14,7 +14,24 @@ export const getCommitAuthorName = (author) => author?.name || author?.login || 
  * A `Co-authored-by` trailer line, with the name and the email.
  * @see https://docs.github.com/en/pull-requests/committing-changes-to-your-project/creating-and-editing-commits/creating-a-commit-with-multiple-authors
  */
-const CO_AUTHOR_TRAILER_REGEX = /^Co-authored-by:[^\S\r\n]*([^<\r\n]+?)[^\S\r\n]*<([^<>\r\n]*)>/im;
+const CO_AUTHOR_TRAILER_REGEX = /^Co-authored-by:[^\S\r\n]*([^<\r\n]+?)[^\S\r\n]*<([^<>\r\n]*)>/gim;
+
+/**
+ * Get everyone a commit made by an app credits in a `Co-authored-by` trailer: see
+ * {@link getBotCoAuthor}. Part of the message can be written by a user, who could add a line that
+ * looks like a trailer before the one the app appends, so where it matters who made the change,
+ * check them all rather than the first.
+ * @param {{ name?: string | null } | null | undefined} author Commit author.
+ * @param {string | null | undefined} message Commit message, or its body.
+ * @returns {{ name: string, email: string }[]} Co-authors, if the commit was authored by a bot.
+ */
+export const getBotCoAuthors = (author, message) =>
+  author?.name?.endsWith('[bot]')
+    ? [...(message ?? '').matchAll(CO_AUTHOR_TRAILER_REGEX)].map(([, name, email]) => ({
+        name,
+        email,
+      }))
+    : [];
 
 /**
  * Get the person an app made a commit for, e.g. a Sveltia CMS Additions user whose changes are
@@ -26,12 +43,4 @@ const CO_AUTHOR_TRAILER_REGEX = /^Co-authored-by:[^\S\r\n]*([^<\r\n]+?)[^\S\r\n]
  * @returns {{ name: string, email: string } | undefined} The first co-author, if the commit was
  * authored by a bot and credits one.
  */
-export const getBotCoAuthor = (author, message) => {
-  if (!author?.name?.endsWith('[bot]')) {
-    return undefined;
-  }
-
-  const [, name, email] = CO_AUTHOR_TRAILER_REGEX.exec(message ?? '') ?? [];
-
-  return name ? { name, email } : undefined;
-};
+export const getBotCoAuthor = (author, message) => getBotCoAuthors(author, message)[0];

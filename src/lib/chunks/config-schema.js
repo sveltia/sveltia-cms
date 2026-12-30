@@ -5,4 +5,9 @@
  * shares the schema with it. The modules they share with the rest of the app come from the main
  * bundle, see `shareMainModules()` in `scripts/vite/chunks.js`.
  */
+import strings from '$lib/locales/en-US.yaml?chunk=config-schema';
+import { registerChunkStrings } from '$lib/services/app/chunk-strings';
+
 export { getConfigSchemas, validateConfigSchema } from '$lib/services/config/schema';
+
+registerChunkStrings(strings);

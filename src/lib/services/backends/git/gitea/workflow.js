@@ -6,6 +6,7 @@ import {
   getWorkflowRepository,
   isOpenAuthoringConfigured,
 } from '$lib/services/backends/git/gitea/fork';
+import { fetchPullRequestCommits } from '$lib/services/backends/git/gitea/pull-request-commits';
 import {
   createPullRequest,
   deleteBranch,
@@ -61,6 +62,7 @@ import {
 } from '$lib/services/backends/git/shared/workflow';
 import {
   fetchOpenRequests,
+  forgettingReviews,
   skipsFileContents,
   skipsFiles,
 } from '$lib/services/backends/git/shared/workflow-reads';
@@ -344,7 +346,7 @@ export const approve = (pullRequest, body) =>
  * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoListPullReviews
  * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoDeletePullReview
  */
-export const withdrawApproval = (pullRequest) =>
+export const withdrawApproval = forgettingReviews((pullRequest) =>
   withdrawOwnApprovals(repository, pullRequest, {
     /**
      * List the reviews of the pull request, across all pages.
@@ -359,7 +361,8 @@ export const withdrawApproval = (pullRequest) =>
      * @returns {Promise<unknown>} Response.
      */
     withdrawReview: (path) => fetchAPI(path, { method: 'DELETE', responseType: 'text' }),
-  });
+  }),
+);
 
 /**
  * Map of the file statuses the REST API reports to {@link WorkflowChangedFile} ones. A copy adds a
@@ -598,6 +601,7 @@ export default {
   fetchBranchHead,
   fetchMergeState,
   fetchUnchangedPaths,
+  fetchPullRequestCommits,
   publish,
   discard,
   createBranch,

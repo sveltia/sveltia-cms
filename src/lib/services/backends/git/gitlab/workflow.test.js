@@ -153,6 +153,7 @@ describe('GitLab Editorial Workflow service', () => {
       fetchBranchHead: expect.any(Function),
       fetchMergeState: expect.any(Function),
       fetchUnchangedPaths: expect.any(Function),
+      fetchPullRequestCommits: expect.any(Function),
       publish: expect.any(Function),
       discard: expect.any(Function),
       createBranch: expect.any(Function),

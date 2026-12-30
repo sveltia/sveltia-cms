@@ -523,3 +523,67 @@ describe('fetchReviewerCandidates', () => {
     await expect(fetchReviewerCandidates(pullRequest)).rejects.toThrow('Failed');
   });
 });
+
+describe('reusing the reviews on a reload', () => {
+  const settled = /** @type {any} */ ({
+    ...pullRequest,
+    updatedDate: new Date('2026-01-01T00:00:00Z'),
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockReviews([apiReview(1, 'APPROVED', 'writer')]);
+  });
+
+  /**
+   * Read the states, and count the listings of reviews made so far.
+   * @param {any} [request] Pull request.
+   * @returns {Promise<number>} Count.
+   */
+  const read = async (request = settled) => {
+    await fetchReviewStates([request]);
+
+    return vi.mocked(fetchPages).mock.calls.length;
+  };
+
+  test('lists them once while the commit and the date stay the same', async () => {
+    expect(await read()).toBe(1);
+    expect(await read()).toBe(1);
+    expect(await read({ ...settled, headSHA: 'def' })).toBe(2);
+    expect(await read({ ...settled, updatedDate: new Date('2026-01-01T00:00:01Z') })).toBe(3);
+  });
+
+  test('works out whom to trust each time', async () => {
+    const first = await fetchReviewStates([settled]);
+
+    expect(first.get(1)?.reviews[0].trusted).toBe(true);
+    vi.mocked(getRepositoryInfo).mockResolvedValue({ permissions: {}, private: true });
+
+    const second = await fetchReviewStates([settled]);
+
+    expect(second.get(1)?.isPublic).toBe(false);
+    expect(fetchPages).toHaveBeenCalledOnce();
+  });
+
+  test.each([
+    ['submitting a review', () => submitReview(settled, { verdict: 'commented', body: 'x' })],
+    ['asking for a review', () => setReviewerRequest(settled, { login: 'a' }, true)],
+    ['withdrawing a request', () => setReviewerRequest(settled, { login: 'a' }, false)],
+    ['reading the activity', () => fetchReviewActivity(settled)],
+  ])('lists them again after %s', async (_, change) => {
+    await read();
+    await change();
+
+    const listed = vi.mocked(fetchPages).mock.calls.length;
+
+    expect(await read()).toBe(listed + 1);
+  });
+
+  test('lists them again after a change that failed', async () => {
+    await read();
+    respond({ [`${REPO}/pulls/1/reviews`]: new Error('Failed') });
+    await expect(submitReview(settled, { verdict: 'commented', body: 'x' })).rejects.toThrow();
+
+    expect(await read()).toBe(2);
+  });
+});

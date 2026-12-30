@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { backend } from '$lib/services/backends';
 import { changeSet } from '$lib/services/backends/branch-selection';
 import { dataGeneration, repositoryHead } from '$lib/services/backends/git/shared/head';
+import { forgetAllReviews } from '$lib/services/backends/git/shared/workflow-reads';
 import { checkForRemoteChanges } from '$lib/services/backends/refresh';
 import { cmsConfig } from '$lib/services/config';
 import {
@@ -80,6 +81,7 @@ vi.mock('$lib/services/workflow', () => ({
 }));
 vi.mock('$lib/services/workflow/entries');
 vi.mock('$lib/services/workflow/reviews/load', () => ({ loadReviewStates: vi.fn() }));
+vi.mock('$lib/services/backends/git/shared/workflow-reads', () => ({ forgetAllReviews: vi.fn() }));
 
 describe('workflow/load', () => {
   const fetchPullRequests = vi.fn();
@@ -283,6 +285,17 @@ describe('workflow/load', () => {
       fetchPullRequests.mockResolvedValue(entries.map(({ workflow }) => workflow.pullRequest));
       vi.mocked(convertPullRequests).mockResolvedValue({ entries, assets });
     };
+
+    test('forgets the reviews read before only when asked to', async () => {
+      loadedState.current = true;
+      mockListing([]);
+
+      await reloadUnpublishedEntries({ fresh: true });
+      expect(forgetAllReviews).not.toHaveBeenCalled();
+
+      await reloadUnpublishedEntries({ fresh: true, rereadReviews: true });
+      expect(forgetAllReviews).toHaveBeenCalledOnce();
+    });
 
     const fetchBranchHead = vi.fn();
 

@@ -11,11 +11,19 @@
 
   import { pendingConfigStatus } from '$lib/services/config/pending';
 
+  // Spelled out, so a build keeps just these of the configuration editor strings in the main bundle
+  const MESSAGE_KEYS = {
+    pending: 'config_editor.pending',
+    discarded: 'config_editor.discarded',
+    failed: 'config_editor.failed',
+    waiting: 'config_editor.waiting',
+  };
+
   const status = $derived(pendingConfigStatus.current);
 </script>
 
 {#if status !== 'none'}
   <Infobar status={status === 'pending' || status === 'waiting' ? 'info' : 'warning'}>
-    {_(`config_editor.${status}`)}
+    {_(MESSAGE_KEYS[status])}
   </Infobar>
 {/if}

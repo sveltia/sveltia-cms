@@ -8,6 +8,9 @@
  * chunks. The modules it shares with the rest of the app come from the main bundle, see
  * `shareMainModules()` in `scripts/vite/chunks.js`.
  */
+import strings from '$lib/locales/en-US.yaml?chunk=workflow';
+import { registerChunkStrings } from '$lib/services/app/chunk-strings';
+
 export { default as githubWorkflow } from '$lib/services/backends/git/github/workflow';
 export { default as ReviewDialog } from '$lib/components/workflow/reviews/review-dialog.svelte';
 export { default as ReviewPanelBody } from '$lib/components/workflow/reviews/review-panel-body.svelte';
@@ -44,3 +47,5 @@ export {
 } from '$lib/services/workflow/removal';
 export { saveWorkflowChanges } from '$lib/services/workflow/save';
 export { updateWorkflowStatus } from '$lib/services/workflow/status';
+
+registerChunkStrings(strings);

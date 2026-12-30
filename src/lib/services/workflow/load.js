@@ -1,6 +1,7 @@
 import equal from 'fast-deep-equal';
 
 import { createStaleCheck, repositoryHead } from '$lib/services/backends/git/shared/head';
+import { forgetAllReviews } from '$lib/services/backends/git/shared/workflow-reads';
 import { tryCheckForRemoteChanges } from '$lib/services/backends/remote-check';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { runConcurrently } from '$lib/services/utils/scheduling';
@@ -435,14 +436,20 @@ const reload = async (workflow) => {
  * @param {boolean} [options.fresh] Make sure the pull requests are listed after the call, rather
  * than joining a reload already in flight, which may have listed them before a change the caller
  * knows about.
+ * @param {boolean} [options.rereadReviews] Read the reviews from the service even if they seem not
+ * to have changed, e.g. when the user asks for the latest.
  * @returns {Promise<boolean>} Whether anything has changed.
  * @throws {Error} When the backend couldn’t be reached.
  */
-export const reloadUnpublishedEntries = async ({ fresh = false } = {}) => {
+export const reloadUnpublishedEntries = async ({ fresh = false, rereadReviews = false } = {}) => {
   const workflow = getReadyWorkflow();
 
   if (!workflow || !unpublishedEntriesLoaded.current) {
     return false;
+  }
+
+  if (rereadReviews) {
+    forgetAllReviews();
   }
 
   if (fresh && pendingReload) {

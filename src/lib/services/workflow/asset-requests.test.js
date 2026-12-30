@@ -585,6 +585,9 @@ describe('workflow/asset-requests', () => {
       expect(reviewPullRequest).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ branch: BRANCH }),
         false,
+        undefined,
+        undefined,
+        { skipReviewReload: undefined },
       );
 
       await moveAssetRequest(request, 'pending_review');
@@ -617,6 +620,7 @@ describe('workflow/asset-requests', () => {
         true,
         verified,
         'Good',
+        { skipReviewReload: undefined },
       );
     });
 

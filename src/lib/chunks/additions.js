@@ -5,8 +5,6 @@
  * can use it synchronously once the user is signed in; see `loadAdditions()`. The modules it shares
  * with the rest of the app come from the main bundle, see `shareMainModules()` in `vite.config.js`.
  */
-import { addMessages } from '@sveltia/i18n';
-
 import AuditPanel from '$lib/components/additions/admin/audit-panel.svelte';
 import ConnectionPanel from '$lib/components/additions/admin/connection-panel.svelte';
 import CredentialsPanel from '$lib/components/additions/admin/credentials-panel.svelte';
@@ -14,12 +12,11 @@ import DomainsPanel from '$lib/components/additions/admin/domains-panel.svelte';
 import GitHubPanel from '$lib/components/additions/admin/github-panel.svelte';
 import SignInPanel from '$lib/components/additions/admin/sign-in-panel.svelte';
 import UsersPanel from '$lib/components/additions/admin/users-panel.svelte';
-import strings from '$lib/locales/en-US.yaml?only=additions';
+import strings from '$lib/locales/en-US.yaml?chunk=additions';
 import { isServiceVersionAtLeast } from '$lib/services/additions/auth.svelte';
+import { registerChunkStrings } from '$lib/services/app/chunk-strings';
 
-// The English strings, which the main bundle leaves out; the other locales have them in their own
-// files, loaded from the CDN
-addMessages('en-US', strings);
+registerChunkStrings(strings);
 
 /**
  * Check whether the service has the audit log endpoint, which came with v1.4.0.

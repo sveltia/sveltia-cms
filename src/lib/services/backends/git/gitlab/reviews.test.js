@@ -16,6 +16,7 @@ import {
   withdrawApproval,
 } from '$lib/services/backends/git/gitlab/reviews';
 import { fetchAPI, fetchGraphQL } from '$lib/services/backends/git/shared/api';
+import { dataGeneration } from '$lib/services/backends/git/shared/head';
 
 vi.mock('$lib/services/app/additions', () => ({ isAdditionsEnabled: vi.fn() }));
 vi.mock('$lib/services/backends/git/shared/api');
@@ -650,5 +651,73 @@ describe('GitLab reviews', () => {
 
       await expect(setReviewerRequest(pr, bob, true)).rejects.toThrow('couldn’t be changed');
     });
+  });
+});
+
+describe('reusing the earlier notes on a reload', () => {
+  /** @type {{ updatedAt: string, startCursor: string }} */
+  let latest;
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    dataGeneration.current += 1;
+    latest = { updatedAt: '2026-01-01T00:00:00Z', startCursor: 'x' };
+    vi.mocked(fetchAPI).mockResolvedValue({});
+    vi.mocked(fetchGraphQL).mockImplementation(async (query, variables) => {
+      if (/** @type {any} */ (variables)?.iids) {
+        const { updatedAt, startCursor } = latest;
+        const notes = { nodes: [], pageInfo: { hasPreviousPage: true, startCursor } };
+
+        return { project: { mergeRequests: { nodes: [{ iid: '5', updatedAt, notes }] } } };
+      }
+
+      return /** @type {any} */ (variables)?.cursor
+        ? { project: { mergeRequest: { notes: { nodes: [note(1, RECORD)] } } } }
+        : activityPage([]);
+    });
+  });
+
+  /**
+   * Read the states.
+   * @returns {Promise<number>} Number of readings of earlier notes so far.
+   */
+  const read = async () => {
+    const states = await fetchReviewStates([pr]);
+
+    expect(states.get(5)?.reviews.map(({ id }) => id)).toEqual(['1']);
+
+    return vi.mocked(fetchGraphQL).mock.calls.filter(([, v]) => /** @type {any} */ (v)?.cursor)
+      .length;
+  };
+
+  test('reads them once until the merge request or its latest notes change', async () => {
+    expect(await read()).toBe(1);
+    expect(await read()).toBe(1);
+    latest.updatedAt = '2026-01-01T00:05:00Z';
+    expect(await read()).toBe(2);
+    latest.startCursor = 'y';
+    expect(await read()).toBe(3);
+  });
+
+  test('reads them each time for a merge request updated a moment ago', async () => {
+    latest.updatedAt = new Date().toISOString();
+
+    expect(await read()).toBe(1);
+    expect(await read()).toBe(2);
+  });
+
+  test.each([
+    ['adding a comment', () => addReviewComment(pr, 'x')],
+    ['submitting a review', () => submitReview(pr, { verdict: 'commented', body: 'x' })],
+    ['withdrawing an approval', () => withdrawApproval(pr)],
+    ['replying', () => replyToThread(pr, '1', 'x')],
+    ['resolving a thread', () => resolveThread(pr, '1', true)],
+    ['reading the activity', () => fetchReviewActivity(pr)],
+    ['changing the reviewers', () => setReviewerRequest(pr, { id: 2 }, true).catch(() => {})],
+  ])('reads them again after %s', async (_, change) => {
+    await read();
+    await change();
+
+    expect(await read()).toBe(2);
   });
 });

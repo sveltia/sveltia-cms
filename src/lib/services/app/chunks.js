@@ -27,3 +27,32 @@ export const createChunkModule = (
     loader: () => loadChunk(name),
     notLoadedMessage,
   });
+
+/**
+ * Load a chunk, giving up after the given time. A request can be left hanging rather than fail,
+ * e.g. by a firewall.
+ * @template T
+ * @param {LazyModule<T>} chunkModule Loader made with {@link createChunkModule}.
+ * @param {object} options Options.
+ * @param {number} options.timeout How long to wait, in milliseconds.
+ * @param {string} options.timeoutMessage Error message if the time runs out.
+ * @returns {Promise<T>} Chunk.
+ * @throws {Error} If the chunk can’t be loaded in time.
+ */
+export const loadChunkWithin = async (chunkModule, { timeout, timeoutMessage }) => {
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let timer;
+
+  try {
+    return await Promise.race([
+      chunkModule.load(),
+      new Promise((_resolve, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error(timeoutMessage));
+        }, timeout);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+};

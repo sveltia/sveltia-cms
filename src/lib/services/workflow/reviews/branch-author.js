@@ -6,8 +6,6 @@
  */
 
 import { backend } from '$lib/services/backends';
-import { MAX_FILE_COMMITS } from '$lib/services/backends/git/shared/commits';
-import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { user } from '$lib/services/user/account.svelte';
 import { createRawState } from '$lib/services/utils/state.svelte';
 import { isBotSession, isOwnCommitEmail } from '$lib/services/workflow/reviews/session';
@@ -78,21 +76,23 @@ export const getBranchAuthorship = (subject) =>
 export const isAssumedBranchAuthor = (subject) => getBranchAuthorship(subject) ?? true;
 
 /**
- * Read the commits of the branch to find out whether one is the user’s. Commits also on the
- * configured branch aren’t the work under review. Nothing is read for a session of the user’s own.
- * The history read is capped, so not finding the user in a history that has reached the cap says
- * nothing.
+ * Read the commits of the pull request to find out whether one is the user’s. Those are the ones
+ * on its branch but not on the configured branch, which is the work under review. Nothing is read
+ * for a session of the user’s own. Not finding the user in a list that may lack some commits says
+ * nothing, and neither does a list of another head commit than the one under review.
  * @param {AuthoredSubject} subject What is under review.
  * @returns {Promise<void>}
  */
 export const loadBranchAuthor = async (subject) => {
-  const { branch, headSHA, files } = getPullRequest(subject);
-  const fetchFileCommits = backend.current?.fetchFileCommits;
+  const pullRequest = getPullRequest(subject);
+  const { number, headSHA } = pullRequest;
+  const fetchCommits = backend.current?.workflow?.fetchPullRequestCommits;
   const key = getKey(subject);
 
   if (
     !isBotSession() ||
-    !fetchFileCommits ||
+    !fetchCommits ||
+    number === undefined ||
     !headSHA ||
     !getOwnEmail() ||
     pending.has(key) ||
@@ -103,29 +103,20 @@ export const loadBranchAuthor = async (subject) => {
 
   pending.add(key);
 
-  const paths = [
-    ...new Set([
-      ...('workflow' in subject ? getEntryPaths(subject, { includePrevious: true }) : []),
-      ...files.flatMap(({ path, previousPath }) => (previousPath ? [path, previousPath] : [path])),
-    ]),
-  ];
-
   try {
-    const [published, drafted] = await Promise.all([
-      fetchFileCommits(paths),
-      fetchFileCommits(paths, { sha: headSHA, branch }),
-    ]);
+    const { headSHA: listedSHA, commits, complete } = await fetchCommits(pullRequest);
 
-    const shared = new Set(published.map(({ sha }) => sha));
+    // The Git service may not have caught up with a push yet, so the list isn’t kept, and it’s read
+    // again the next time
+    if (listedSHA !== headSHA || (complete && !commits.some(({ sha }) => sha === headSHA))) {
+      return;
+    }
 
-    const found = drafted.some(
-      ({ sha, authorEmail }) => !shared.has(sha) && isOwnCommitEmail(authorEmail),
-    );
+    const found = commits.some(({ authorEmails }) => authorEmails.some(isOwnCommitEmail));
 
     branchAuthors.current = {
       ...branchAuthors.current,
-      // The list is that of all the files together, so this errs on the side of not knowing
-      [key]: !found && drafted.length >= MAX_FILE_COMMITS ? undefined : found,
+      [key]: found || (complete ? false : undefined),
     };
   } catch (/** @type {any} */ ex) {
     // Not stored, so the next time it’s opened tries again

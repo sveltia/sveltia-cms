@@ -13,7 +13,8 @@ const { mockLoad, mockValidate, mockStorage } = vi.hoisted(() => ({
   mockStorage: new Map(),
 }));
 
-vi.mock('$lib/services/app/chunks', () => ({
+vi.mock('$lib/services/app/chunks', async (importOriginal) => ({
+  ...(await importOriginal()),
   /**
    * Stand-in for the chunk loader.
    * @returns {{ load: any }} Loader.

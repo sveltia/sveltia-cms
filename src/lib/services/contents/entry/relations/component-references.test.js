@@ -11,6 +11,7 @@ import {
   createComponentReferenceScanner,
   mayHaveInstances,
 } from '$lib/services/contents/entry/relations/component-references';
+import { getFieldComponentDefs } from '$lib/services/contents/entry/relations/components';
 import { getComponentDef } from '$lib/services/contents/fields/rich-text/components/definitions';
 import {
   AUTHOR_CARD,
@@ -25,6 +26,13 @@ vi.mock('$lib/services/config', () => ({
   cmsConfig: { current: {} },
   collectors: { relationFields: new Set(), richTextFields: new Set() },
 }));
+
+// Counts the calls made by the scanner
+vi.mock('$lib/services/contents/entry/relations/components', async (importOriginal) => {
+  const original = /** @type {Record<string, any>} */ (await importOriginal());
+
+  return { ...original, getFieldComponentDefs: vi.fn(original.getFieldComponentDefs) };
+});
 
 /** @type {any} */
 let posts;
@@ -422,5 +430,67 @@ describe('createComponentReferenceScanner()', () => {
 
     expect(values(references)).toEqual(['a']);
     expect(references[0].keyPath).toBe('blocks.0.body');
+  });
+});
+
+describe('component definitions reused by a scanner', () => {
+  /**
+   * Scan the same body of two posts with one scanner.
+   * @param {string} body Body.
+   * @returns {any[]} References found in both.
+   */
+  const scanTwice = (body) => {
+    const fieldConfig = { name: 'body', widget: 'markdown' };
+
+    posts = {
+      name: 'posts',
+      _type: 'entry',
+      fields: [fieldConfig],
+      _file: { extension: 'md' },
+      _i18n: { defaultLocale: '_default' },
+    };
+    fieldConfigCacheMap.clear();
+
+    const findReferences = createComponentReferenceScanner({
+      target: { collectionName: 'authors' },
+      isReference: () => true,
+    });
+
+    return ['a', 'b'].flatMap((slug) =>
+      findReferences({
+        entry: createMockEntry({ slug, content: { _default: { body } } }),
+        fields: [
+          /** @type {any} */ ({
+            fieldConfig,
+            sourceCollection: posts,
+            isIndexFile: false,
+            keyPath: 'body',
+          }),
+        ],
+        locale: '_default',
+      }),
+    );
+  };
+
+  test('works them out once per field and chain of components', () => {
+    registerComponents(BOX, MENTION);
+    vi.mocked(getFieldComponentDefs).mockClear();
+
+    const references = scanTwice('<box>\n@(john)\n</box>\n\n<box>\n@(jane)\n</box>');
+
+    expect(values(references)).toEqual(['john', 'jane', 'john', 'jane']);
+    // Once for the field of the entry, and once for the field within the box
+    expect(getFieldComponentDefs).toHaveBeenCalledTimes(2);
+  });
+
+  test('keeps the ones excluding a component from being nested in itself apart', () => {
+    registerComponents(BOX, MENTION);
+    vi.mocked(getFieldComponentDefs).mockClear();
+
+    scanTwice('<box>\n<box>\n@(john)\n</box>\n</box>');
+
+    expect(
+      vi.mocked(getFieldComponentDefs).mock.calls.map(([args]) => args.parentComponentNames),
+    ).toEqual([undefined, ['x-box']]);
   });
 });

@@ -60,15 +60,14 @@ declare module '*.yaml' {
 }
 
 /**
- * A top-level section of a locale file, or the rest of it, split between the main bundle and a
- * chunk by the `yamlToJS` Vite plugin.
+ * The English strings, split between the main bundle and the chunks by the `yamlToJS` Vite plugin.
  */
-declare module '*.yaml?only=additions' {
+declare module '*.yaml?main' {
   const content: Record<string, any>;
   export default content;
 }
 
-declare module '*.yaml?omit=additions' {
+declare module '$lib/locales/en-US.yaml?chunk=*' {
   const content: Record<string, any>;
   export default content;
 }

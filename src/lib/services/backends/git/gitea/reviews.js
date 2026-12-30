@@ -7,6 +7,12 @@ import {
   getPullRequestPath,
   getRepositoryPath,
 } from '$lib/services/backends/git/shared/repository';
+import {
+  forgetReviews,
+  forgettingReviews,
+  getListedRevision,
+  readReviewsOnce,
+} from '$lib/services/backends/git/shared/workflow-reads';
 import { user } from '$lib/services/user/account.svelte';
 import { getOrCreateAsync } from '$lib/services/utils/cache';
 import { runConcurrently } from '$lib/services/utils/scheduling';
@@ -246,9 +252,35 @@ const parsePublic = (info) =>
     : undefined;
 
 /**
+ * Get the reviews of a pull request, reusing those read before while its head commit and the date
+ * it was updated at stay the same: see {@link readReviewsOnce}. Submitting and dismissing a review,
+ * asking for one and withdrawing the request, and pushing a commit all move the date, as they add
+ * to the timeline. Deleting a review, restoring a dismissed one and editing its text don’t, so
+ * those made elsewhere show up once the reading has expired. Only what the service returned is
+ * kept; whom to trust is worked out each time.
+ * @param {WorkflowPullRequest} pullRequest Pull request.
+ * @returns {Promise<Record<string, any>[]>} Reviews.
+ */
+const fetchCurrentReviews = (pullRequest) => {
+  const { number, headSHA, updatedDate } = /** @type {WorkflowPullRequest & { number: number }} */ (
+    pullRequest
+  );
+
+  return readReviewsOnce({
+    number,
+    key: `${headSHA} ${updatedDate?.getTime()} ${getListedRevision(number)}`,
+    updatedDate,
+    /**
+     * Read the reviews.
+     * @returns {Promise<Record<string, any>[]>} Reviews.
+     */
+    read: () => fetchReviews(number),
+  });
+};
+
+/**
  * Read the verdicts given on the pull requests. There’s no batch API, so the reviews of each are
- * listed. The result isn’t cached, as deleting a review doesn’t change the date the pull request
- * was updated at, so it couldn’t be told apart from a current one.
+ * listed, unless they’re known to be the same as before: see {@link fetchCurrentReviews}.
  * @param {WorkflowPullRequest[]} pullRequests Pull requests.
  * @returns {Promise<Map<number, ReviewState>>} States by pull request number. A pull request that
  * can’t be read is left out.
@@ -274,7 +306,7 @@ export const fetchReviewStates = async (pullRequests) => {
 
     try {
       states.set(number, {
-        ...parseReviews(await fetchReviews(number), pullRequest, isTrusted),
+        ...parseReviews(await fetchCurrentReviews(pullRequest), pullRequest, isTrusted),
         isPublic,
       });
     } catch {
@@ -344,6 +376,9 @@ export const fetchReviewActivity = async (pullRequest) => {
   const { number } = /** @type {{ number: number }} */ (pullRequest);
   const path = getPullRequestPath(repository, number);
 
+  // This is read when something may have changed, so the states are read again as well
+  forgetReviews(number);
+
   const [isTrusted, apiReviews, apiGeneralComments, info] = await Promise.all([
     createTrustCheck(),
     fetchReviews(number),
@@ -400,7 +435,7 @@ export const fetchReviewActivity = async (pullRequest) => {
  * @param {string} review.body Text of the review.
  * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoCreatePullReview
  */
-export const submitReview = async (pullRequest, { verdict, body }) => {
+export const submitReview = forgettingReviews(async (pullRequest, { verdict, body }) => {
   await fetchAPI(
     `${getPullRequestPath(repository, /** @type {number} */ (pullRequest.number))}/reviews`,
     {
@@ -412,7 +447,7 @@ export const submitReview = async (pullRequest, { verdict, body }) => {
       },
     },
   );
-};
+});
 
 /**
  * Add a general comment to a pull request.
@@ -493,7 +528,7 @@ export const fetchReviewerCandidates = async (pullRequest) => {
  * @param {boolean} requested Whether to ask for a review.
  * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoCreatePullReviewRequests
  */
-export const setReviewerRequest = async (pullRequest, reviewer, requested) => {
+export const setReviewerRequest = forgettingReviews(async (pullRequest, reviewer, requested) => {
   // A withdrawal is answered with `204 No Content`, which can’t be parsed as JSON
   await fetchAPI(
     `${getPullRequestPath(repository, /** @type {number} */ (pullRequest.number))}` +
@@ -504,4 +539,4 @@ export const setReviewerRequest = async (pullRequest, reviewer, requested) => {
       body: { reviewers: [reviewer.login] },
     },
   );
-};
+});

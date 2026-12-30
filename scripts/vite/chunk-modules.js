@@ -1,5 +1,5 @@
 import { createHash } from 'crypto';
-import { existsSync, readdirSync, readFileSync, statSync } from 'fs';
+import { existsSync, readFileSync, statSync } from 'fs';
 import path from 'path';
 
 import { compile, compileModule, parse as parseSvelte } from 'svelte/compiler';
@@ -15,10 +15,12 @@ import svelteConfig from '../../svelte.config.js';
 
 /**
  * @typedef {object} ChunkModules
- * @property {Set<string>} mainFiles Absolute paths of the modules in the chunk directories that the
- * main bundle keeps, as the rest of the app imports them.
+ * @property {Set<string>} mainFiles Absolute paths of the source modules the main bundle reaches
+ * from its entry.
  * @property {Set<string>} ownFiles Absolute paths of the modules bundled into the chunks, the
  * entries included.
+ * @property {Map<string, Set<string>>} chunkFiles Absolute paths of the modules bundled into each
+ * chunk, keyed by the path of its entry. A module more than one chunk uses is listed for each.
  * @property {SharedModule[]} sharedModules Modules the chunks import from the main bundle, in a
  * fixed order: the main bundle shares each with the export names in the same order, so a chunk can
  * take them by their positions.
@@ -31,10 +33,6 @@ import svelteConfig from '../../svelte.config.js';
  * Root of the source modules, which the `$lib` alias points to.
  */
 const LIB_DIR = path.resolve('src/lib');
-/**
- * Directory of the test helpers.
- */
-const TEST_DIR = `${path.join(LIB_DIR, 'test')}${path.sep}`;
 /**
  * Suffixes tried in turn to resolve a source module specifier, as with the `resolve.extensions`
  * option of the build.
@@ -119,13 +117,21 @@ const resolveSourceModule = (specifier, importer) => {
 const isDataFile = (file) => /\.(?:ya?ml|json)(?:\?|$)/.test(file);
 
 /**
+ * Whether the given module is JavaScript or a Svelte component, whose imports can be read, rather
+ * than a data file or an asset imported with a query, such as `?raw`.
+ * @param {string} file Absolute path of the module, possibly with a query.
+ * @returns {boolean} Result.
+ */
+export const isCodeFile = (file) => /\.(?:js|svelte)$/.test(file);
+
+/**
  * Get the JavaScript code of a module as the build sees it: a Svelte component or a module that
  * uses runes is compiled first, with the options the build compiles it with, as the compiled code
  * imports the Svelte runtime as well.
  * @param {string} file Absolute path of the module.
  * @returns {string} Code.
  */
-const getModuleCode = (file) => {
+export const getModuleCode = (file) => {
   const source = readFileSync(file, 'utf-8');
   const options = { filename: file, generate: /** @type {const} */ ('client'), dev: false };
 
@@ -190,19 +196,6 @@ const getNamespaceMembers = (ast, namespace) => {
 
   return [...names];
 };
-
-/**
- * List the source modules of the app, leaving out the tests and their helpers, which aren’t in the
- * main bundle, so what they import isn’t either.
- * @param {string} dir Directory to look in.
- * @returns {string[]} Absolute file paths.
- */
-const listSourceModules = (dir) =>
-  readdirSync(dir, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && /\.(?:js|svelte)$/.test(entry.name))
-    .filter((entry) => !entry.name.endsWith('.test.js'))
-    .map((entry) => path.join(entry.parentPath, entry.name))
-    .filter((file) => !file.startsWith(TEST_DIR));
 
 /**
  * Get the static imports and re-exports of a JavaScript module, along with the names it takes.
@@ -376,15 +369,50 @@ const assertConstantExports = (file, names) => {
 };
 
 /**
+ * Get the source modules the main bundle reaches from its entry, following static and dynamic
+ * imports and re-exports. The chunk entries aren’t reached: they’re loaded with `loadChunk()`, and
+ * the development server and the npm build import them with `import.meta.glob()`, which isn’t
+ * followed. A chunk never owns one of these modules, so there is no second copy of one.
+ * @param {string} mainEntry Absolute path of the main entry.
+ * @param {string[]} bundledPackages Names of the packages the chunks bundle themselves, which these
+ * modules mustn’t import.
+ * @returns {Set<string>} Absolute paths.
+ * @throws {Error} If a module imports one of the bundled packages.
+ */
+const getReachableModules = (mainEntry, bundledPackages) => {
+  const files = new Set([mainEntry]);
+
+  // A `Set` is visited in the order of insertion, including what’s added while it’s visited
+  files.forEach((file) => {
+    if (!isCodeFile(file)) {
+      return;
+    }
+
+    const specifiers = getImportSpecifiers(file);
+
+    assertNoBundledPackages(file, specifiers, bundledPackages);
+
+    specifiers.filter(isSourceSpecifier).forEach((specifier) => {
+      const resolved = resolveSourceModule(specifier, file);
+
+      if (resolved) {
+        files.add(resolved);
+      }
+    });
+  });
+
+  return files;
+};
+
+/**
  * Tell which modules the chunks built from the given entries bundle themselves and which they take
- * from the main bundle. A chunk owns the modules in its directories, except those the rest of the
- * app imports as well, e.g. the constants of a backend that the configuration parser checks, and
- * the modules those import in turn: they’re in the main bundle anyway, and a second copy of a
- * module that holds state would not share it. Everything else a chunk imports, packages included,
- * comes from the main bundle, except the packages listed to be bundled into the chunks.
+ * from the main bundle. A chunk owns every source module it imports that the main bundle doesn’t
+ * reach from its entry; a module the main bundle reaches is shared by it, along with every package,
+ * except the packages listed to be bundled into the chunks. A module several chunks own is put in a
+ * file of its own by the chunk build, which the chunks import, so there is only one copy of it.
  * @param {object} args Arguments.
  * @param {string[]} args.entries Paths of the chunk entries, e.g. `src/lib/chunks/gitlab.js`.
- * @param {string[]} args.ownDirs Paths of the directories whose modules the chunks own.
+ * @param {string} [args.mainEntry] Path of the entry of the main bundle.
  * @param {string[]} [args.bundledPackages] Names of the packages the chunks bundle themselves,
  * which the main bundle mustn’t import.
  * @returns {ChunkModules} Modules.
@@ -392,67 +420,29 @@ const assertConstantExports = (file, names) => {
  * bundled packages, or it can’t share one of the exports a chunk imports, see
  * {@link assertConstantExports}.
  */
-export const getChunkModules = ({ entries, ownDirs, bundledPackages = [] }) => {
+export const getChunkModules = ({
+  entries,
+  mainEntry = path.join(LIB_DIR, 'main.js'),
+  bundledPackages = [],
+}) => {
   const entryFiles = entries.map((entry) => path.resolve(entry));
-  const dirs = ownDirs.map((dir) => `${path.resolve(dir)}${path.sep}`);
-  /**
-   * Whether the given file is in one of the directories the chunks own.
-   * @param {string} file Absolute file path.
-   * @returns {boolean} Result.
-   */
-  const isInOwnDir = (file) => dirs.some((dir) => file.startsWith(dir));
-  /** @type {Set<string>} */
-  const mainFiles = new Set();
-  /** @type {string[]} */
-  const mainQueue = [];
-
-  // Find the modules in the chunk directories that the rest of the app imports
-  listSourceModules(LIB_DIR)
-    .filter((file) => !isInOwnDir(file) && !entryFiles.includes(file))
-    .forEach((file) => {
-      const specifiers = getImportSpecifiers(file);
-
-      assertNoBundledPackages(file, specifiers, bundledPackages);
-
-      specifiers.forEach((specifier) => {
-        const resolved = isSourceSpecifier(specifier)
-          ? resolveSourceModule(specifier, file)
-          : undefined;
-
-        if (resolved && isInOwnDir(resolved) && !mainFiles.has(resolved)) {
-          mainFiles.add(resolved);
-          mainQueue.push(resolved);
-        }
-      });
-    });
-
-  // Along with the modules in the chunk directories that those import
-  while (mainQueue.length) {
-    const file = /** @type {string} */ (mainQueue.shift());
-
-    if (!isDataFile(file)) {
-      assertNoBundledPackages(file, getImportSpecifiers(file), bundledPackages);
-    }
-
-    (isDataFile(file) ? [] : getImports(file)).forEach(({ specifier }) => {
-      const resolved = isSourceSpecifier(specifier)
-        ? resolveSourceModule(specifier, file)
-        : undefined;
-
-      if (resolved && isInOwnDir(resolved) && !mainFiles.has(resolved)) {
-        mainFiles.add(resolved);
-        mainQueue.push(resolved);
-      }
-    });
-  }
-
-  const ownFiles = new Set(entryFiles);
-  const ownQueue = [...entryFiles];
+  const mainFiles = getReachableModules(path.resolve(mainEntry), bundledPackages);
   /** @type {Map<string, Set<string>>} */
   const sharedNames = new Map();
+  /** @type {Map<string, string[]>} */
+  const ownImports = new Map();
+  const ownFiles = new Set(entryFiles);
 
-  while (ownQueue.length) {
-    const file = /** @type {string} */ (ownQueue.shift());
+  // A `Set` is visited in the order of insertion, including what’s added while it’s visited
+  ownFiles.forEach((file) => {
+    if (!isCodeFile(file)) {
+      return;
+    }
+
+    /** @type {string[]} */
+    const owned = [];
+
+    ownImports.set(file, owned);
 
     getImports(file).forEach(({ specifier, names }) => {
       // Left to the chunk build to bundle
@@ -468,17 +458,9 @@ export const getChunkModules = ({ entries, ownDirs, bundledPackages = [] }) => {
 
       // A data file is bundled wherever it’s imported, under its own query, e.g. the part of a
       // locale file a chunk needs
-      if (isDataFile(id)) {
+      if (isDataFile(id) || (path.isAbsolute(id) && !mainFiles.has(id))) {
         ownFiles.add(id);
-
-        return;
-      }
-
-      if (isInOwnDir(id) && !mainFiles.has(id)) {
-        if (!ownFiles.has(id)) {
-          ownFiles.add(id);
-          ownQueue.push(id);
-        }
+        owned.push(id);
 
         return;
       }
@@ -488,7 +470,17 @@ export const getChunkModules = ({ entries, ownDirs, bundledPackages = [] }) => {
       names.forEach((name) => set.add(name));
       sharedNames.set(id, set);
     });
-  }
+  });
+
+  const chunkFiles = new Map(
+    entryFiles.map((entry) => {
+      const files = new Set([entry]);
+
+      files.forEach((file) => ownImports.get(file)?.forEach((id) => files.add(id)));
+
+      return [entry, files];
+    }),
+  );
 
   const sharedModules = [...sharedNames.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
@@ -512,5 +504,5 @@ export const getChunkModules = ({ entries, ownDirs, bundledPackages = [] }) => {
     .digest('hex')
     .slice(0, 12);
 
-  return { mainFiles, ownFiles, sharedModules, layoutId };
+  return { mainFiles, ownFiles, chunkFiles, sharedModules, layoutId };
 };

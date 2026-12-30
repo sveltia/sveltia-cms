@@ -31,6 +31,7 @@ describe('getLazyWorkflowService()', () => {
       'fetchBranchHead',
       'fetchMergeState',
       'fetchUnchangedPaths',
+      'fetchPullRequestCommits',
       'publish',
       'discard',
       'createBranch',

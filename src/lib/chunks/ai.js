@@ -7,6 +7,8 @@
  * `shareMainModules()` in `scripts/vite/chunks.js`.
  */
 import AssistantChat from '$lib/components/contents/details/sidebar/assistant/assistant-chat.svelte';
+import strings from '$lib/locales/en-US.yaml?chunk=ai';
+import { registerChunkStrings } from '$lib/services/app/chunk-strings';
 
 export { AssistantChat };
 export { analyzeImageWithAi } from '$lib/services/integrations/ai/image-analysis-api';
@@ -14,3 +16,5 @@ export { generateImage } from '$lib/services/integrations/ai/image-api';
 export { generateSeoTextWithAi } from '$lib/services/integrations/ai/seo-generation-api';
 export { translateWithAi } from '$lib/services/integrations/translators/ai-translation-api';
 export { translateWithGoogle } from '$lib/services/integrations/translators/google-api';
+
+registerChunkStrings(strings);

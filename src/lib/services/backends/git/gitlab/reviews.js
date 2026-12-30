@@ -3,6 +3,11 @@ import { getMergeRequestPath } from '$lib/services/backends/git/gitlab/merge-req
 import { getProjectId, repository } from '$lib/services/backends/git/gitlab/repository';
 import { fetchAPI, fetchGraphQL } from '$lib/services/backends/git/shared/api';
 import { fetchAllListPages } from '$lib/services/backends/git/shared/workflow';
+import {
+  forgetReviews,
+  forgettingReviews,
+  readReviewsOnce,
+} from '$lib/services/backends/git/shared/workflow-reads';
 import { splitIntoChunks } from '$lib/services/utils/array';
 import { completeConnection, fetchPagesBackward } from '$lib/services/utils/paging';
 import { runConcurrently } from '$lib/services/utils/scheduling';
@@ -100,6 +105,7 @@ const FETCH_REVIEW_STATES_QUERY = `
       mergeRequests(iids: $iids, first: ${STATE_CHUNK_SIZE}) {
         nodes {
           ${MERGE_REQUEST_FIELDS}
+          updatedAt
           notes(filter: ONLY_COMMENTS, last: 30) {
             pageInfo {
               hasPreviousPage
@@ -326,16 +332,39 @@ const parsePublic = (project) =>
   project?.visibility ? project.visibility === 'public' : undefined;
 
 /**
- * Get all the notes on a merge request, reading those the merge request came without.
+ * Get all the notes on a merge request, reading those the merge request came without. Every one is
+ * needed, so a change request can’t be hidden by commenting a lot. The earlier ones are reused
+ * while the merge request hasn’t been updated and the latest ones start at the same note: see
+ * {@link readReviewsOnce}. Adding and editing a note move that date, though no more than once a
+ * minute, and deleting one may not, so what is read is only kept for a while.
  * @param {Record<string, any>} mergeRequest Merge request returned by the GraphQL API.
  * @returns {Promise<Record<string, any>[]>} Notes, oldest first.
  */
-const completeNotes = ({ iid, notes }) =>
-  completeConnection(notes, async (cursor) => {
-    const { project } = await fetchGraphQL(FETCH_EARLIER_NOTES_QUERY, { iid, cursor });
+const completeNotes = async ({ iid, updatedAt, notes }) => {
+  const { nodes = [], pageInfo } = notes ?? {};
 
-    return project.mergeRequest.notes;
+  if (!pageInfo?.hasPreviousPage) {
+    return nodes;
+  }
+
+  const earlier = await readReviewsOnce({
+    number: Number(iid),
+    key: `${updatedAt} ${pageInfo.startCursor}`,
+    updatedDate: new Date(updatedAt),
+    /**
+     * Read the notes before the latest ones.
+     * @returns {Promise<Record<string, any>[]>} Notes.
+     */
+    read: () =>
+      completeConnection({ pageInfo }, async (cursor) => {
+        const { project } = await fetchGraphQL(FETCH_EARLIER_NOTES_QUERY, { iid, cursor });
+
+        return project.mergeRequest.notes;
+      }),
   });
+
+  return [...earlier, ...nodes];
+};
 
 /**
  * Read the verdicts given on the merge requests. A merge request that can’t be read is left out.
@@ -422,6 +451,9 @@ const fetchDiscussions = async (iid) => {
  * @see https://docs.gitlab.com/api/graphql/reference/#discussion
  */
 export const fetchReviewActivity = async (pullRequest) => {
+  // This is read when something may have changed, so the states are read again as well
+  forgetReviews(pullRequest.number);
+
   const { mergeRequest, discussions, isPublic } = await fetchDiscussions(
     String(pullRequest.number),
   );
@@ -490,12 +522,12 @@ export const neutralizeQuickActions = (body) => body.replace(/^(\r*)\//gm, '$1\u
  * @param {string} body Text.
  * @see https://docs.gitlab.com/api/notes/#create-new-merge-request-note
  */
-export const addReviewComment = async (pullRequest, body) => {
+export const addReviewComment = forgettingReviews(async (pullRequest, body) => {
   await fetchAPI(`${getMergeRequestPath(pullRequest.number)}/notes`, {
     method: 'POST',
     body: { body: neutralizeQuickActions(body) },
   });
-};
+});
 
 /**
  * Fetch whether the signed-in user has approved the merge request, and whether they may.
@@ -518,13 +550,13 @@ export const fetchApprovalState = async (path) => {
  * @param {WorkflowPullRequest} pullRequest Merge request.
  * @see https://docs.gitlab.com/api/merge_request_approvals/
  */
-export const withdrawApproval = async (pullRequest) => {
+export const withdrawApproval = forgettingReviews(async (pullRequest) => {
   const path = getMergeRequestPath(pullRequest.number);
 
   if ((await fetchApprovalState(path)).hasApproved) {
     await fetchAPI(`${path}/unapprove`, { method: 'POST' });
   }
-};
+});
 
 /**
  * Submit a review that doesn’t approve the merge request. The note is what counts. Draft notes are
@@ -559,12 +591,12 @@ export const submitReview = async (pullRequest, { verdict, body }) => {
  * @param {string} body Text.
  * @see https://docs.gitlab.com/api/discussions/#add-note-to-existing-merge-request-thread
  */
-export const replyToThread = async (pullRequest, threadId, body) => {
+export const replyToThread = forgettingReviews(async (pullRequest, threadId, body) => {
   await fetchAPI(
     `${getMergeRequestPath(pullRequest.number)}/discussions/${encodeURIComponent(threadId)}/notes`,
     { method: 'POST', body: { body: neutralizeQuickActions(body) } },
   );
-};
+});
 
 /**
  * Resolve or reopen a discussion.
@@ -573,12 +605,12 @@ export const replyToThread = async (pullRequest, threadId, body) => {
  * @param {boolean} resolved Whether it’s resolved.
  * @see https://docs.gitlab.com/api/discussions/#resolve-a-merge-request-thread
  */
-export const resolveThread = async (pullRequest, threadId, resolved) => {
+export const resolveThread = forgettingReviews(async (pullRequest, threadId, resolved) => {
   await fetchAPI(
     `${getMergeRequestPath(pullRequest.number)}/discussions/${encodeURIComponent(threadId)}`,
     { method: 'PUT', body: { resolved } },
   );
-};
+});
 
 /**
  * List the project members who can be asked to review a merge request: the active ones with the
@@ -625,7 +657,7 @@ export const fetchReviewerCandidates = async (pullRequest) => {
  * @throws {Error} When the reviewers couldn’t be changed as asked.
  * @see https://docs.gitlab.com/api/merge_requests/#update-mr
  */
-export const setReviewerRequest = async (pullRequest, user, requested) => {
+export const setReviewerRequest = forgettingReviews(async (pullRequest, user, requested) => {
   const userId = Number(user.id);
   const result = await fetchGraphQL(FETCH_REVIEWERS_QUERY, { iid: String(pullRequest.number) });
   const mergeRequest = result?.project?.mergeRequest;
@@ -666,4 +698,4 @@ export const setReviewerRequest = async (pullRequest, user, requested) => {
   if (savedIds.has(userId) !== requested || otherIds.some((id) => !savedIds.has(id))) {
     throw new Error('GitLab didn’t change the reviewers as requested.');
   }
-};
+});

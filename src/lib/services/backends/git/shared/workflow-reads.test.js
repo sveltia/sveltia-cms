@@ -1,11 +1,23 @@
-import { beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { changeSet } from '$lib/services/backends/branch-selection';
 import { dataGeneration } from '$lib/services/backends/git/shared/head';
 import { getChangeSetBranchName } from '$lib/services/workflow/branch';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 
-import { fetchOpenRequests, openReadCache, skipsFileContents, skipsFiles } from './workflow-reads';
+import {
+  fetchOpenRequests,
+  forgetAllReviews,
+  forgetReviews,
+  forgettingReviews,
+  getListedRevision,
+  MAX_REVIEW_AGE,
+  openReadCache,
+  readReviewsOnce,
+  SETTLE_TIME,
+  skipsFileContents,
+  skipsFiles,
+} from './workflow-reads';
 
 /**
  * @import { ForkHead } from '$lib/types/private';
@@ -138,5 +150,181 @@ describe('workflow reads', () => {
     expect(skipsFileContents()).toBe(true);
     expect(skipsFiles(entry)).toBe(true);
     expect(skipsFiles(set)).toBe(false);
+  });
+});
+
+describe('review reads', () => {
+  const readReviews = vi.fn();
+  const updatedDate = new Date('2026-01-01T00:00:00Z');
+
+  /**
+   * Read the reviews of pull request 1.
+   * @param {object} [overrides] Arguments to override.
+   * @returns {Promise<any>} Result.
+   */
+  const get = (overrides = {}) =>
+    readReviewsOnce({ number: 1, key: 'k', updatedDate, read: readReviews, ...overrides });
+
+  beforeEach(() => {
+    dataGeneration.current += 1;
+    vi.useFakeTimers({ now: new Date('2026-01-02T00:00:00Z') });
+    readReviews.mockImplementation(async () => [{ id: 1 }]);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test('reads once for the same key, giving each caller a copy', async () => {
+    const first = await get();
+
+    first[0].id = 2;
+
+    const second = await get();
+
+    second[0].id = 3;
+
+    expect(await get()).toEqual([{ id: 1 }]);
+    expect(readReviews).toHaveBeenCalledOnce();
+  });
+
+  test('reads again once every review is forgotten, dropping a read under way', async () => {
+    await get();
+    forgetAllReviews();
+
+    const underWay = get();
+
+    forgetAllReviews();
+    await underWay;
+    await get();
+    await get();
+
+    expect(readReviews).toHaveBeenCalledTimes(3);
+  });
+
+  test('reads again for another key or session, and once it has expired', async () => {
+    await get();
+    await get({ key: 'k2' });
+    expect(readReviews).toHaveBeenCalledTimes(2);
+
+    vi.advanceTimersByTime(MAX_REVIEW_AGE - 1);
+    await get({ key: 'k2' });
+    expect(readReviews).toHaveBeenCalledTimes(2);
+
+    vi.advanceTimersByTime(1);
+    await get({ key: 'k2' });
+    expect(readReviews).toHaveBeenCalledTimes(3);
+
+    dataGeneration.current += 1;
+    await get({ key: 'k2' });
+    expect(readReviews).toHaveBeenCalledTimes(4);
+  });
+
+  test.each([
+    ['just updated', new Date(Date.parse('2026-01-02T00:00:00Z') - SETTLE_TIME)],
+    ['without a date', undefined],
+    ['with an invalid date', new Date('nope')],
+  ])('keeps nothing of a pull request %s', async (_, date) => {
+    await get({ updatedDate: date });
+    await get({ updatedDate: date });
+
+    expect(readReviews).toHaveBeenCalledTimes(2);
+  });
+
+  test('keeps nothing of a failed read', async () => {
+    readReviews.mockRejectedValueOnce(new Error('Failed'));
+    await expect(get()).rejects.toThrow('Failed');
+    await get();
+
+    expect(readReviews).toHaveBeenCalledTimes(2);
+  });
+
+  test('forgets a pull request, along with a read under way', async () => {
+    await get();
+    forgetReviews(1);
+    forgetReviews(undefined);
+    await get();
+    expect(readReviews).toHaveBeenCalledTimes(2);
+
+    forgetReviews(1);
+    readReviews.mockImplementationOnce(async () => {
+      forgetReviews(1);
+
+      return [];
+    });
+    await get();
+    await get();
+    expect(readReviews).toHaveBeenCalledTimes(4);
+  });
+
+  test('forgets after a change, whether it worked or not', async () => {
+    const write = vi.fn(async (_pullRequest, value) => value);
+    const change = forgettingReviews(write);
+
+    await get();
+    expect(await change({ number: 1 }, 'done')).toBe('done');
+    await get();
+    expect(readReviews).toHaveBeenCalledTimes(2);
+
+    write.mockRejectedValueOnce(new Error('Failed'));
+    await expect(change({ number: 1 }, '')).rejects.toThrow('Failed');
+    await get();
+    expect(readReviews).toHaveBeenCalledTimes(3);
+  });
+
+  test('records what was listed, and drops the reviews of what no longer is', async () => {
+    const pullRequests = /** @type {any[]} */ ([
+      { number: 1, headSHA: 'c1', updatedDate },
+      { headSHA: 'c2' },
+    ]);
+
+    /**
+     * List the pull requests.
+     * @param {any[]} items Pull requests.
+     * @returns {Promise<any>} Result.
+     */
+    const list = (items) =>
+      fetchOpenRequests({
+        // eslint-disable-next-line jsdoc/require-jsdoc
+        fetchLabelled: async () => items,
+        // eslint-disable-next-line jsdoc/require-jsdoc
+        fetchFork: async () => [],
+      });
+
+    forkedRepository.current = undefined;
+    await get();
+    await list(pullRequests);
+    expect(getListedRevision(1)).toBe(`c1 ${updatedDate.getTime()}`);
+    expect(getListedRevision(2)).toBe('');
+    await get();
+    expect(readReviews).toHaveBeenCalledOnce();
+
+    await list([]);
+    expect(getListedRevision(1)).toBe('');
+    await get();
+    expect(readReviews).toHaveBeenCalledTimes(2);
+  });
+
+  test('keeps nothing when the listing says the pull request was just updated', async () => {
+    await fetchOpenRequests({
+      // eslint-disable-next-line jsdoc/require-jsdoc
+      fetchLabelled: async () => /** @type {any[]} */ ([{ number: 1, updatedDate: new Date() }]),
+      // eslint-disable-next-line jsdoc/require-jsdoc
+      fetchFork: async () => [],
+    });
+
+    await get();
+    await get();
+    expect(readReviews).toHaveBeenCalledTimes(2);
+  });
+
+  test('gives back a file list only until it has expired', () => {
+    const cache = openReadCache();
+
+    cache.rememberFileList(1, 'k', []);
+    vi.advanceTimersByTime(MAX_REVIEW_AGE);
+
+    expect(cache.restoreFileList(1, 'k')).toEqual([]);
+    expect(cache.restoreFileList(1, 'k', MAX_REVIEW_AGE)).toBeUndefined();
   });
 });

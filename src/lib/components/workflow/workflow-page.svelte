@@ -231,9 +231,13 @@
   const refresh = async () => {
     refreshing = true;
 
-    await actions.reportRequest(reloadUnpublishedEntries({ fresh: true }), REFRESH_MESSAGES, () => {
-      refreshing = false;
-    });
+    await actions.reportRequest(
+      reloadUnpublishedEntries({ fresh: true, rereadReviews: true }),
+      REFRESH_MESSAGES,
+      () => {
+        refreshing = false;
+      },
+    );
   };
 
   /**

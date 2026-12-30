@@ -276,11 +276,16 @@ export const publishAssetRequest = async (pullRequest) => {
  * @param {object} [options] Options.
  * @param {string} [options.reviewBody] Text of a review approving the files, submitted with the
  * approval.
+ * @param {boolean} [options.skipReviewReload] See {@link reviewPullRequest}.
  * @returns {Promise<void>}
  * @throws {Error} When the pull request is no longer in the store, or can’t be updated, including,
  * with a `PUBLISH_REFUSED` message, when it can’t be approved; see {@link verifyBeforeApproval}.
  */
-export const moveAssetRequest = async (pullRequest, status, { reviewBody } = {}) => {
+export const moveAssetRequest = async (
+  pullRequest,
+  status,
+  { reviewBody, skipReviewReload } = {},
+) => {
   const current = assetRequests.current.find(({ branch }) => branch === pullRequest.branch);
 
   if (!current) {
@@ -315,12 +320,13 @@ export const moveAssetRequest = async (pullRequest, status, { reviewBody } = {})
       true,
       verified,
       reviewBody,
+      { skipReviewReload },
     );
   }
 
   // The approval given for the ready stage doesn’t outlive it
   if (current.status === 'pending_publish' && status !== 'pending_publish') {
-    await reviewPullRequest(current, false);
+    await reviewPullRequest(current, false, undefined, undefined, { skipReviewReload });
   }
 };
 

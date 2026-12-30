@@ -6,6 +6,11 @@
  * `getLazyOperations()`. The modules it shares with the rest of the app come from the main bundle,
  * see `shareMainModules()` in `scripts/vite/chunks.js`.
  */
+import strings from '$lib/locales/en-US.yaml?chunk=cloud-storage';
+import { registerChunkStrings } from '$lib/services/app/chunk-strings';
+
 export { azureBlobStorageOperations as azureBlobStorage } from '$lib/services/integrations/media-libraries/cloud/azure-blob-storage-api';
 export { s3Operations as s3 } from '$lib/services/integrations/media-libraries/cloud/s3/core';
 export { uploadcareOperations as uploadcare } from '$lib/services/integrations/media-libraries/cloud/uploadcare-api';
+
+registerChunkStrings(strings);

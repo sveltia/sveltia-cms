@@ -7,6 +7,7 @@ import {
   isOpenAuthoringConfigured,
 } from '$lib/services/backends/git/github/fork';
 import { fetchAliasedBatch } from '$lib/services/backends/git/github/graphql';
+import { fetchPullRequestCommits } from '$lib/services/backends/git/github/pull-request-commits';
 import {
   createPullRequest,
   deleteBranch,
@@ -944,6 +945,7 @@ export default {
   fetchBranchHead,
   fetchMergeState,
   fetchUnchangedPaths,
+  fetchPullRequestCommits,
   publish,
   discard,
   createBranch,

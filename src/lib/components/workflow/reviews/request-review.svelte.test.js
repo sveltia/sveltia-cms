@@ -204,17 +204,21 @@ describe('RequestReview', () => {
   });
 
   test('looks up the commits for a session posting through the bot account', async () => {
-    const fetchFileCommits = vi.fn(async () => []);
+    const fetchPullRequestCommits = vi.fn(async () => ({
+      headSHA: 'abc',
+      commits: [{ sha: 'abc', authorEmails: ['ada@example.com'] }],
+      complete: true,
+    }));
 
     await initTestConfig({
       publish_mode: 'editorial_workflow',
       backend: { name: 'github', repo: 'me/site', auth_type: 'additions', base_url: 'https://a' },
     });
-    /** @type {any} */ (backend).current = { fetchFileCommits };
+    /** @type {any} */ (backend).current = { workflow: { fetchPullRequestCommits } };
     user.account = /** @type {any} */ ({ login: 'bot', email: 'me@example.com' });
     await renderReview();
 
-    await vi.waitFor(() => expect(fetchFileCommits).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(fetchPullRequestCommits).toHaveBeenCalledOnce());
     await expect.element(button('Approve')).toBeEnabled();
   });
 });

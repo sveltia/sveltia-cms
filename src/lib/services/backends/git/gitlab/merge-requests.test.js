@@ -19,6 +19,7 @@ import {
 } from '$lib/services/backends/git/gitlab/merge-requests';
 import { fetchAPI, fetchGraphQL } from '$lib/services/backends/git/shared/api';
 import { dataGeneration } from '$lib/services/backends/git/shared/head';
+import { MAX_REVIEW_AGE } from '$lib/services/backends/git/shared/workflow-reads';
 import { cmsConfig } from '$lib/services/config';
 import { parseForkBranchName } from '$lib/services/workflow/forks';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
@@ -1219,6 +1220,94 @@ describe('GitLab merge requests', () => {
       ]);
 
       await expect(fetchOpenMergeRequests('cms/posts/hello')).resolves.toEqual([]);
+    });
+  });
+
+  describe('reusing the file list on a reload', () => {
+    /** @type {string | undefined} */
+    let branchHead;
+    /** @type {any[]} */
+    let diffs;
+
+    beforeEach(() => {
+      branchHead = 'abc123';
+      diffs = [{ new_path: 'a.md', old_path: 'a.md' }];
+      vi.mocked(fetchAPI).mockImplementation(async (path) => {
+        if (path.includes('/repository/branches/')) {
+          return { commit: { id: branchHead } };
+        }
+
+        return path.includes('/compare') ? { diffs: [] } : diffs;
+      });
+    });
+
+    /**
+     * List the files of a merge request.
+     * @param {object} [overrides] Properties of the merge request.
+     * @returns {Promise<{ mergeRequest: any, reads: number }>} Result, with the number of times
+     * the diffs have been read.
+     */
+    const list = async (overrides = {}) => {
+      const mergeRequest = /** @type {any} */ ({
+        number: 1,
+        branch: 'cms/posts/hello',
+        headSHA: 'abc123',
+        files: [],
+        ...overrides,
+      });
+
+      await fetchMergeRequestFileList(mergeRequest);
+
+      return {
+        mergeRequest,
+        reads: vi.mocked(fetchAPI).mock.calls.filter(([path]) => path.includes('/diffs')).length,
+      };
+    };
+
+    test('reads the diffs once for a commit, and the branch head each time', async () => {
+      const first = await list();
+      const second = await list();
+
+      expect(second.reads).toBe(1);
+      expect(second.mergeRequest.files).toEqual(first.mergeRequest.files);
+      expect(second.mergeRequest.files[0]).not.toBe(first.mergeRequest.files[0]);
+      expect(
+        vi.mocked(fetchAPI).mock.calls.filter(([path]) => path.includes('/branches/')),
+      ).toHaveLength(2);
+      expect((await list({ headSHA: 'def' })).reads).toBe(2);
+    });
+
+    test('compares once the branch has moved on, whatever has been read', async () => {
+      await list();
+      branchHead = 'def';
+
+      const { mergeRequest } = await list();
+
+      expect(mergeRequest.headSHA).toBe('def');
+      expect(mergeRequest.files).toEqual([]);
+    });
+
+    test.each([
+      ['a branch that has moved on in a fork', () => ({ head: 'def', fork: {} })],
+      ['a branch that is gone', () => ({ head: undefined })],
+    ])('keeps no list of %s', async (_, setUp) => {
+      const { head, fork } = /** @type {{ head?: string, fork?: any }} */ (setUp());
+
+      branchHead = head;
+      await list({ fork });
+
+      expect((await list({ fork })).reads).toBe(2);
+    });
+
+    test('keeps no empty list, nor one for longer than a while', async () => {
+      diffs = [];
+      await list();
+      diffs = [{ new_path: 'a.md', old_path: 'a.md' }];
+      expect((await list()).reads).toBe(2);
+
+      vi.useFakeTimers({ now: Date.now() + MAX_REVIEW_AGE });
+      expect((await list()).reads).toBe(3);
+      vi.useRealTimers();
     });
   });
 });

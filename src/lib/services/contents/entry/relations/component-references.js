@@ -100,6 +100,17 @@ const MAX_DEPTH = 16;
  */
 
 /**
+ * What the scan of the values of a field of the entry needs.
+ * @typedef {object} RootScan
+ * @property {RootFieldContext} root Root field context.
+ * @property {ResolvedEditorComponentDefinition[]} defs Components available in the field.
+ * @property {Set<string>} ids IDs of the components that can hold a reference.
+ * @property {Map<MarkdownField | RichTextField, Map<string, ResolvedEditorComponentDefinition[]>>}
+ * nestedDefs Components available in the fields within components, keyed by field and the IDs of
+ * the components they’re in.
+ */
+
+/**
  * @typedef {object} ScanArgs
  * @property {Entry} entry Entry to scan.
  * @property {ResolvedRichTextField[]} fields Fields of its collection (and file).
@@ -276,18 +287,27 @@ export const createComponentReferenceScanner = ({
    * @param {MarkdownField | RichTextField} args.fieldConfig Field configuration.
    * @param {RootFieldContext} args.root Root field context.
    * @param {Set<string>} args.ids IDs of the components that can hold a reference.
+   * @param {ResolvedEditorComponentDefinition[]} args.defs Components available in the field of
+   * the entry.
+   * @param {Map<MarkdownField | RichTextField, Map<string, ResolvedEditorComponentDefinition[]>>}
+   * args.nestedDefs Cache of the components available in the fields within components.
    * @param {ComponentStep[]} args.steps Instances the value is in.
    * @param {FieldKeyPath} [args.propKeyPath] Key path of the field within the last instance.
    * @param {(steps: ComponentStep[], relation: Pick<ComponentReference,
    * 'relationFieldConfig' | 'relationKeyPath' | 'value'>) => void} args.onFind Function called with
    * each Relation field value.
    */
-  const scanValue = (value, { fieldConfig, root, ids, steps, propKeyPath, onFind }) => {
-    const defs = getFieldComponentDefs({
-      fieldConfig,
-      root,
-      parentComponentNames: steps.map(({ def }) => def.id),
-    });
+  const scanValue = (value, args) => {
+    const { fieldConfig, root, ids, defs: rootDefs, nestedDefs, steps, propKeyPath, onFind } = args;
+    const parentComponentNames = steps.map(({ def }) => def.id);
+
+    const defs = steps.length
+      ? getOrCreate(
+          getOrCreate(nestedDefs, fieldConfig, () => new Map()),
+          JSON.stringify(parentComponentNames),
+          () => getFieldComponentDefs({ fieldConfig, root, parentComponentNames }),
+        )
+      : rootDefs;
 
     const components = findComponents(value, {
       fieldConfig,
@@ -326,6 +346,8 @@ export const createComponentReferenceScanner = ({
               fieldConfig: /** @type {MarkdownField | RichTextField} */ (field),
               root,
               ids,
+              defs: rootDefs,
+              nestedDefs,
               steps: nextSteps,
               propKeyPath: keyPath,
               onFind,
@@ -343,15 +365,16 @@ export const createComponentReferenceScanner = ({
    * What the scan of a field needs, which only depends on its configuration and syntax, so it’s
    * worked out once for all the entries.
    * @type {WeakMap<MarkdownField | RichTextField, Map<TextEditorSyntax | undefined,
-   * { root: RootFieldContext, ids: Set<string> }>>}
+   * RootScan>>}
    */
   const rootCache = new WeakMap();
 
   /**
-   * Get the root context of a field and the components that can hold a reference.
+   * Get the root context of a field, the components available in it, the ones that can hold a
+   * reference, and a cache of the components available within them.
    * @param {MarkdownField | RichTextField} fieldConfig Field configuration.
    * @param {TextEditorSyntax | undefined} syntax Syntax.
-   * @returns {{ root: RootFieldContext, ids: Set<string> }} Result.
+   * @returns {RootScan} Result.
    */
   const getRoot = (fieldConfig, syntax) =>
     getOrCreate(
@@ -361,7 +384,12 @@ export const createComponentReferenceScanner = ({
         const root = { rootFieldConfig: fieldConfig, syntax };
         const defs = getFieldComponentDefs({ fieldConfig, root });
 
-        return { root, ids: getReferencingComponentIds({ defs, root, target }) };
+        return {
+          root,
+          defs,
+          ids: getReferencingComponentIds({ defs, root, target }),
+          nestedDefs: new Map(),
+        };
       },
     );
 

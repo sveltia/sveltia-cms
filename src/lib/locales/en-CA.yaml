@@ -3403,6 +3403,7 @@ config:
     parse_failed: The configuration file could not be parsed.
     parse_failed_invalid_object: The configuration file is not a valid JavaScript object.
     parse_failed_unsupported_type: The configuration file is not a valid file type. Only YAML, TOML and JSON are supported.
+    details_unavailable: The configuration has errors, but their details couldn’t be loaded. Check your connection and reload the page.
     no_collection: Collections are not defined.
     # Don’t localize `hide`
     no_visible_collection: At least one collection must be visible. Check the `hide` option.

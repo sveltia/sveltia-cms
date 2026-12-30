@@ -205,6 +205,15 @@ export const buildTargetChanges = async ({ targets, cacheDB, recordRedirects = t
   }
 
   const db = resolveCacheDB(cacheDB);
+  /** @type {Map<string, Entry>} */
+  const originalEntries = new Map();
+
+  allEntries.current.forEach((entry) => {
+    // The first entry with an ID wins
+    if (!originalEntries.has(entry.id)) {
+      originalEntries.set(entry.id, entry);
+    }
+  });
 
   const savingTargets = targets.map(({ entry, collection, collectionFile }) => {
     const isIndexFile = isCollectionIndexFile(collection, entry);
@@ -217,7 +226,7 @@ export const buildTargetChanges = async ({ targets, cacheDB, recordRedirects = t
       entry: recordSitePaths({
         collection,
         isIndexFile,
-        originalEntry: allEntries.current.find(({ id }) => id === entry.id),
+        originalEntry: originalEntries.get(entry.id),
         entry,
         recordRedirects,
       }),

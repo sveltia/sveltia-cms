@@ -455,6 +455,7 @@ describe('moveChangeSet()', () => {
       true,
       expect.any(Function),
       undefined,
+      { skipReviewReload: undefined },
     );
   });
 
@@ -496,7 +497,9 @@ describe('moveChangeSet()', () => {
 
     workflow.updateStatus.mockResolvedValue(request);
     await moveChangeSet(request, 'draft');
-    expect(reviewPullRequest).toHaveBeenCalledWith(expect.anything(), false);
+    expect(reviewPullRequest).toHaveBeenCalledWith(expect.anything(), false, undefined, undefined, {
+      skipReviewReload: undefined,
+    });
   });
 
   test('reviews nothing between the earlier stages', async () => {
@@ -762,6 +765,8 @@ describe('publishChangeSet()', () => {
       true,
       expect.any(Function),
       undefined,
+      // The merge follows
+      { skipReviewReload: true },
     );
     expect(workflow.publish).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'pending_publish', files: request.files }),
@@ -911,6 +916,8 @@ describe('publishChangeSet()', () => {
         expect.objectContaining({ headSHA: 'bbb' }),
         true,
         expect.any(Function),
+        undefined,
+        { skipReviewReload: true },
       );
       // The callback has nothing left to check
       await vi.mocked(reviewPullRequest).mock.calls[0][2]?.();

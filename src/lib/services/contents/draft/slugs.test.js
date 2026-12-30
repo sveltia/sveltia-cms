@@ -7,6 +7,8 @@ import {
   getEntriesByCollection,
   getEntriesInCollectionFolder,
 } from '$lib/services/contents/collection/entries';
+import { createValueMap } from '$lib/services/contents/draft/create/versioned-map.svelte';
+import * as conditionModule from '$lib/services/contents/fields/condition';
 import { getCompanionEntries, getUnpublishedEntriesByCollection } from '$lib/services/workflow';
 
 import {
@@ -1825,6 +1827,105 @@ describe('draft/slugs', () => {
           de: '4',
         });
       });
+    });
+  });
+
+  describe('with a `condition` option', () => {
+    const collection = {
+      name: 'posts',
+      _type: 'entry',
+      identifier_field: 'title',
+      slug: '{{title}}',
+      _i18n: {
+        defaultLocale: 'en',
+        structure: 'multiple_files',
+        canonicalSlug: { key: 'translationKey', value: '{{slug}}' },
+      },
+    };
+
+    /**
+     * Make a new draft with a hidden field in each locale.
+     * @param {(values: Record<string, any>) => Record<string, any>} wrap Function making the value
+     * map of a locale.
+     * @returns {any} Draft.
+     */
+    const makeDraft = (wrap) => ({
+      collection,
+      collectionName: 'posts',
+      isNew: true,
+      defaultLocale: 'en',
+      originalLocales: {},
+      currentLocales: { en: true, fr: true, de: true },
+      currentSlugs: {},
+      slugEditor: {},
+      pendingEntries: [],
+      files: {},
+      fields: [
+        { name: 'title', widget: 'string', i18n: true },
+        { name: 'on', widget: 'boolean' },
+        { name: 'extra', widget: 'string', condition: { field: 'on', eq: true } },
+      ],
+      currentValues: Object.fromEntries(
+        ['en', 'fr', 'de'].map((locale) => [
+          locale,
+          wrap({ title: locale, on: false, extra: 'e' }),
+        ]),
+      ),
+    });
+
+    beforeEach(async () => {
+      const { fillTemplate } = vi.mocked(await import('$lib/services/common/template'));
+
+      vi.restoreAllMocks();
+      // Replace whatever the tests above have left behind
+      fillTemplate.mockReset();
+      fillTemplate.mockImplementation((template, { content }) =>
+        template.replace(TEMPLATE_TAG_REPLACE_REGEX, (_match, tag) => content[tag.split(' ')[0]]),
+      );
+    });
+
+    it('should work out the visible values of each locale once', () => {
+      const draft = makeDraft((values) => createValueMap(values));
+      const remove = vi.spyOn(conditionModule, 'removeHiddenValues');
+
+      expect(getSlugs({ draft }).defaultLocaleSlug).toBe('en');
+      getSlugs({ draft });
+
+      // Only the default locale is needed, as the slugs aren’t localized
+      expect(remove).toHaveBeenCalledTimes(1);
+      expect(getFillSlugOptions({ draft }).content.extra).toBeUndefined();
+
+      draft.currentValues.en.on = true;
+
+      expect(getFillSlugOptions({ draft }).content.extra).toBe('e');
+      expect(remove).toHaveBeenCalledTimes(2);
+    });
+
+    it('should fill the options once for all the localized slugs', () => {
+      const draft = makeDraft((values) => createValueMap(values));
+
+      draft.collection = {
+        ...collection,
+        slug: '{{title | localize}}',
+        _i18n: {
+          ...collection._i18n,
+          i18nEnabled: true,
+          structureMap: { i18nMultiFile: true },
+        },
+      };
+
+      const remove = vi.spyOn(conditionModule, 'removeHiddenValues');
+
+      expect(getSlugs({ draft }).localizedSlugs).toEqual({ en: 'en', fr: 'fr', de: 'de' });
+      expect(remove).toHaveBeenCalledTimes(3);
+    });
+
+    it('should work with a draft without live value maps', () => {
+      const draft = makeDraft((values) => values);
+
+      expect(getSlugs({ draft }).defaultLocaleSlug).toBe('en');
+      draft.currentValues.en.title = 'changed';
+      expect(getSlugs({ draft }).defaultLocaleSlug).toBe('changed');
     });
   });
 });

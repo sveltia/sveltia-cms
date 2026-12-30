@@ -1,5 +1,4 @@
 import { readdirSync } from 'fs';
-import path from 'path';
 
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import React from 'react';
@@ -8,7 +7,9 @@ import { build } from 'vite';
 import { SHARED_MODULES_KEY_PREFIX, SHARED_REACT_KEY } from '../../src/lib/chunks/constants.js';
 import svelteConfig from '../../svelte.config.js';
 
-import { getChunkModules, isBundledPackage } from './chunk-modules.js';
+import { BUNDLED_PACKAGES, getAppChunkModules, resetAppChunkModules } from './app-chunks.js';
+import { isBundledPackage } from './chunk-modules.js';
+import { resetStringPlan } from './chunk-strings.js';
 import { yamlToJS } from './locales.js';
 import { minifyComponentCss } from './minify-css.js';
 import { bundleSchema } from './schema.js';
@@ -31,107 +32,6 @@ const CHUNKS = Object.fromEntries(
     .filter((fileName) => fileName.endsWith('.js') && fileName !== 'constants.js')
     .map((fileName) => [fileName.replace(/\.js$/, ''), `${CHUNK_ENTRY_DIR}/${fileName}`]),
 );
-
-/**
- * Chunks made of app modules rather than a package, which take the modules they share with the rest
- * of the app from the main bundle, keyed by chunk name: the AI services and the AI Assistant panel,
- * which only users with an API key use, the backends a site may not use, the Map field, which few
- * sites have, the live preview, which is an option, the Asset Library and the asset dialogs, the
- * configuration schema and its validator, which are only needed once the configuration changes, the
- * configuration editor, which only developers use, the image editor and the Create Image panels,
- * which are only needed once a user edits or creates an image, the settings and the re-saving of
- * all content, which only those who open the settings need, and Sveltia CMS Additions. The value is
- * the directories whose modules the chunk owns. See {@link getChunkModules}.
- */
-const APP_CHUNK_DIRS = {
-  additions: ['src/lib/components/additions', 'src/lib/services/additions'],
-  ai: [
-    'src/lib/components/contents/details/sidebar/assistant',
-    'src/lib/services/contents/editor/assistant',
-    'src/lib/services/integrations/ai',
-    'src/lib/services/integrations/translators',
-    'src/lib/services/integrations/web-search',
-  ],
-  assets: ['src/lib/components/assets', 'src/lib/services/assets'],
-  'cloud-storage': ['src/lib/services/integrations/media-libraries/cloud'],
-  'config-schema': ['src/lib/services/config/schema'],
-  'config-editor': ['src/lib/components/admin/config-editor', 'src/lib/services/config/editor'],
-  fs: ['src/lib/services/backends/fs'],
-  gitea: ['src/lib/services/backends/git/gitea'],
-  gitlab: ['src/lib/services/backends/git/gitlab'],
-  'live-preview': [
-    'src/lib/components/contents/details/preview/live',
-    'src/lib/services/contents/editor/live-preview',
-  ],
-  'image-tools': [
-    'src/lib/components/assets/shared/image-creation',
-    'src/lib/components/assets/shared/image-editor',
-    'src/lib/services/assets/image-creation',
-    'src/lib/services/assets/image-editor',
-  ],
-  map: ['src/lib/services/contents/fields/map'],
-  revisions: [
-    'src/lib/components/contents/details/revisions',
-    'src/lib/services/contents/entry/revisions',
-  ],
-  settings: ['src/lib/components/settings', 'src/lib/services/contents/resave'],
-  workflow: [
-    'src/lib/components/workflow',
-    'src/lib/services/backends/git/github',
-    'src/lib/services/backends/git/shared',
-    'src/lib/services/workflow',
-  ],
-};
-
-/**
- * Directories the main bundle must import nothing from, so their chunk stays out of it entirely. A
- * backend chunk shares a few constants with the configuration parser, but every module of Sveltia
- * CMS Additions is reached through `getAdditions()`, which keeps a site without it from paying
- * for it. A stray import would quietly pull the module into the main bundle, so the build fails
- * instead.
- */
-const SEALED_CHUNK_DIRS = APP_CHUNK_DIRS.additions;
-/**
- * Packages bundled into the app chunks that import them, rather than shared by the main bundle,
- * which keeps them out of it: ones only chunk-owned modules use and that hold no state, so a chunk
- * can have its own copy. The build fails if the main bundle imports one of them. Don’t list a
- * package such as `@sveltia/ui`, `svelte` or `yaml`, whose state a second copy wouldn’t share.
- */
-const BUNDLED_PACKAGES = ['@cfworker/json-schema', 'diff', 'virtual:config-schema'];
-/**
- * The modules the app chunks own and those they share with the main bundle, worked out on first
- * use, as it takes reading the whole source.
- * @type {import('./chunk-modules.js').ChunkModules | undefined}
- */
-let appChunkModules;
-
-/**
- * Get the modules the app chunks own and those they share with the main bundle.
- * @returns {import('./chunk-modules.js').ChunkModules} Modules.
- * @throws {Error} If the main bundle imports a module of a chunk in {@link SEALED_CHUNK_DIRS}.
- */
-const getAppChunkModules = () => {
-  appChunkModules ??= getChunkModules({
-    entries: Object.keys(APP_CHUNK_DIRS).map((name) => CHUNKS[name]),
-    ownDirs: Object.values(APP_CHUNK_DIRS).flat(),
-    bundledPackages: BUNDLED_PACKAGES,
-  });
-
-  const sealedDirs = SEALED_CHUNK_DIRS.map((dir) => `${path.resolve(dir)}${path.sep}`);
-
-  const leaked = [...appChunkModules.mainFiles].filter((file) =>
-    sealedDirs.some((dir) => file.startsWith(dir)),
-  );
-
-  if (leaked.length) {
-    throw new Error(
-      `The main bundle imports modules of the additions chunk: ${leaked.join(', ')}. Use ` +
-        '`getAdditions()` instead.',
-    );
-  }
-
-  return appChunkModules;
-};
 
 /**
  * Get the global property the main bundle shares the modules of the app chunks on. It names the
@@ -181,7 +81,8 @@ export const collectSharedModules = ({ enabled = false } = {}) => {
       buildStart: () => {
         // Read the source again for each CDN build, which `build:watch` runs on every change
         if (enabled) {
-          appChunkModules = undefined;
+          resetAppChunkModules();
+          resetStringPlan();
         }
       },
     },

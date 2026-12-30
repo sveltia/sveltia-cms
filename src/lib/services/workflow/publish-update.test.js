@@ -191,6 +191,9 @@ describe('recheckPullRequest()', () => {
       pullRequest,
       true,
       expect.any(Function),
+      undefined,
+      // The merge follows
+      { skipReviewReload: true },
     );
   });
 

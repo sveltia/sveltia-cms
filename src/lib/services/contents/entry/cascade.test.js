@@ -372,6 +372,39 @@ describe('buildTargetChanges()', () => {
     allEntries.current = [];
   });
 
+  test('looks the original entries up without searching for each, taking the first', async () => {
+    const collection = {
+      ...postsCollection,
+      preview_path: 'posts/{{slug}}/',
+      fields: [],
+      _i18n: { defaultLocale: 'en' },
+    };
+
+    /**
+     * Make a post with a tag.
+     * @param {string} tag Tag.
+     * @returns {any} Post.
+     */
+    const createTagged = (tag) => ({
+      ...createPost('a'),
+      locales: { en: { slug: 'a', path: 'content/posts/a.md', content: { tag } } },
+    });
+
+    const published = [createTagged('x'), createTagged('z')];
+    const find = vi.spyOn(published, 'find');
+
+    allEntries.current = published;
+    getPreviewPath.mockImplementation(({ content }) => `posts/${content.tag}/`);
+
+    const { savingEntries } = await buildTargetChanges({
+      targets: [{ entry: createTagged('y'), collection }],
+    });
+
+    expect(savingEntries[0].locales.en.content['aliases.0']).toBe('/posts/x/');
+    expect(find).not.toHaveBeenCalled();
+    allEntries.current = [];
+  });
+
   test('passes the collection file along', async () => {
     const collection = { name: 'config', _type: 'file' };
     const collectionFile = { name: 'general' };

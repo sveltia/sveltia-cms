@@ -177,7 +177,10 @@ export const recheckPullRequest = async ({
   await verify(mergeState);
 
   if (status === 'pending_publish') {
-    await reviewPullRequest(pullRequest, true, async () => {});
+    // The merge follows, so the reviews aren’t read again
+    await reviewPullRequest(pullRequest, true, async () => {}, undefined, {
+      skipReviewReload: true,
+    });
   }
 
   return mergeState;

@@ -1,8 +1,14 @@
+// @vitest-environment happy-dom
+
+import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { customComponentRegistry } from '$lib/services/api/registries';
+import { cmsConfig } from '$lib/services/config';
+import { createValueMap } from '$lib/services/contents/draft/create/versioned-map.svelte';
 import * as conditionModule from '$lib/services/contents/fields/condition';
 import { getDraftSharedValues } from '$lib/services/contents/i18n/shared-values';
+import { createRootEffect } from '$lib/services/utils/state.svelte';
 
 import {
   getDraftConditionContext,
@@ -314,5 +320,109 @@ describe('isDraftFieldInHiddenGroup() at any depth', () => {
     );
 
     expect(isDraftFieldInHiddenGroup(draft, 'body:c1:secret')).toBe(false);
+  });
+});
+
+describe('getVisibleValueSnapshot() reuse', () => {
+  /**
+   * Make a draft with live value maps.
+   * @param {any[]} [draftFields] Fields.
+   * @returns {any} Draft.
+   */
+  const makeLiveDraft = (draftFields = fields) => ({
+    fields: draftFields,
+    collection: { _i18n: { defaultLocale: 'en' } },
+    currentValues: {
+      en: createValueMap({ on: false, x: 'X' }),
+      fr: createValueMap({ on: false, x: 'Y' }),
+    },
+  });
+
+  beforeEach(() => {
+    vi.mocked(getDraftSharedValues).mockReturnValue(undefined);
+    cmsConfig.current = /** @type {any} */ ({});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    cmsConfig.current = undefined;
+  });
+
+  test('works the values out once until they change', () => {
+    const draft = makeLiveDraft();
+    const remove = vi.spyOn(conditionModule, 'removeHiddenValues');
+    const first = getVisibleValueSnapshot(draft, 'fr');
+
+    expect(first).toEqual({ on: false });
+    expect(getVisibleValueSnapshot(draft, 'fr')).toBe(first);
+    expect(remove).toHaveBeenCalledTimes(1);
+
+    draft.currentValues.fr.on = true;
+
+    expect(getVisibleValueSnapshot(draft, 'fr')).toEqual({ on: true, x: 'Y' });
+    expect(remove).toHaveBeenCalledTimes(2);
+  });
+
+  test('works them out again when anything else they depend on changes', () => {
+    const draft = makeLiveDraft();
+    const first = getVisibleValueSnapshot(draft, 'fr');
+
+    // A value of the default locale, which a condition can read
+    draft.currentValues.en.on = true;
+
+    const second = getVisibleValueSnapshot(draft, 'fr');
+
+    expect(second).not.toBe(first);
+
+    cmsConfig.current = /** @type {any} */ ({});
+
+    const third = getVisibleValueSnapshot(draft, 'fr');
+
+    expect(third).not.toBe(second);
+
+    draft.fields = [...fields];
+
+    expect(getVisibleValueSnapshot(draft, 'fr')).not.toBe(third);
+  });
+
+  test('doesn’t keep a result that depends on the current time', () => {
+    const draft = makeLiveDraft([
+      { name: 'on', widget: 'boolean' },
+      { name: 'date', widget: 'datetime' },
+      { name: 'x', condition: { field: 'date', lt: '{{now}}' } },
+    ]);
+
+    draft.currentValues.en.date = '2000-01-01T00:00:00';
+
+    const remove = vi.spyOn(conditionModule, 'removeHiddenValues');
+
+    getVisibleValueSnapshot(draft, 'en');
+    getVisibleValueSnapshot(draft, 'en');
+
+    expect(remove).toHaveBeenCalledTimes(2);
+  });
+
+  test('keeps a derived value up to date, a reused result included', () => {
+    const draft = makeLiveDraft();
+
+    // Fill the cache outside of the effect, so the effect only gets reused results
+    getVisibleValueSnapshot(draft, 'fr');
+
+    /** @type {any[]} */
+    const seen = [];
+
+    const stop = createRootEffect(() => {
+      seen.push(getVisibleValueSnapshot(draft, 'fr'));
+    });
+
+    flushSync();
+    draft.currentValues.fr.on = true;
+    flushSync();
+    draft.currentValues.en.on = true;
+    flushSync();
+    stop();
+
+    expect(seen).toHaveLength(3);
+    expect(seen[1]).toEqual({ on: true, x: 'Y' });
   });
 });

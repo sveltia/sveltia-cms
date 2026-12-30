@@ -20,6 +20,7 @@ import {
 } from '$lib/services/backends/git/shared/pull-request-helpers';
 import { deleteRemoteBranch, fetchAllListPages } from '$lib/services/backends/git/shared/workflow';
 import {
+  MAX_REVIEW_AGE,
   openReadCache,
   skipsFileContents,
   skipsFiles,
@@ -190,6 +191,11 @@ export const fetchBranchHead = (branch) => {
  * request trails, the files are listed by comparing the configured branch with the branch head
  * instead, which reflects the push right away. The branch head becomes the head on record either
  * way: the contents are read at it, and a save checks the branch against it.
+ * The diffs listed while the branch is at the merge request’s head are reused while that commit and
+ * the target branch stay the same, for {@link MAX_REVIEW_AGE} at most: GitLab stores them along
+ * with the merge request, and only replaces them without a new commit when the branches change, or
+ * when the target branch is force-pushed or takes in some of the commits. The branch head is read
+ * each time.
  * @param {WorkflowPullRequest} mergeRequest Merge request to complete.
  * @see https://docs.gitlab.com/api/merge_requests/#list-merge-request-diffs
  * @see https://docs.gitlab.com/api/repositories/#compare-branches-tags-or-commits
@@ -197,20 +203,32 @@ export const fetchBranchHead = (branch) => {
 export const fetchMergeRequestFileList = async (mergeRequest) => {
   const { number, branch, headSHA } = mergeRequest;
   const projectPath = `/projects/${getProjectId()}`;
+  const cache = openReadCache();
+  const key = headSHA && `${headSHA} ${getBaseBranch(repository)}`;
+  const id = /** @type {number} */ (number);
+  const cached = cache.restoreFileList(id, key, MAX_REVIEW_AGE);
 
   const [branchHead, diffs] = await Promise.all([
     fetchBranchHead(branch),
-    fetchAllListPages(
-      `${getMergeRequestPath(number)}/diffs?per_page=${MAX_ITEMS.files}`,
-      MAX_ITEMS.files,
-    ),
+    cached
+      ? undefined
+      : fetchAllListPages(
+          `${getMergeRequestPath(number)}/diffs?per_page=${MAX_ITEMS.files}`,
+          MAX_ITEMS.files,
+        ),
   ]);
 
   // A branch that’s gone leaves nothing to compare, so the merge request is all there is to go by.
   // So does a contributor’s branch in their fork: a commit it has gained since the merge request
   // was refreshed is only in the fork, which the comparison on the configured project can’t reach
   if (!branchHead || branchHead === headSHA || mergeRequest.fork) {
-    mergeRequest.files = diffs.map(parseDiff);
+    mergeRequest.files = cached ?? /** @type {Record<string, any>[]} */ (diffs).map(parseDiff);
+
+    // A list that may describe another commit is read again, and so is an empty one, which is what
+    // a merge request shows while GitLab is still working out its diffs
+    if (!cached && branchHead === headSHA && mergeRequest.files.length) {
+      cache.rememberFileList(id, key, mergeRequest.files);
+    }
 
     return;
   }

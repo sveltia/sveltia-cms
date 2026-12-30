@@ -16,6 +16,7 @@ import { trackDeployingEntry } from '$lib/services/workflow/deploy';
 import { checkReviewedHead, verifyMergeState } from '$lib/services/workflow/merge-checks';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 import { publishReviewedEntry, publishWorkflowEntry } from '$lib/services/workflow/publish';
+import { refreshReview } from '$lib/services/workflow/reviews/load';
 import { reviewPullRequest } from '$lib/services/workflow/status';
 import { upsertUnpublishedEntry } from '$lib/services/workflow/unpublished-store';
 import { createCompanion, createEntry, workflowService } from '$lib/test/workflow';
@@ -77,6 +78,7 @@ vi.mock('$lib/services/contents/entry/changes', () => ({
     })),
   ),
 }));
+vi.mock('$lib/services/workflow/reviews/load', () => ({ refreshReview: vi.fn() }));
 vi.mock('$lib/services/workflow/status', async (importOriginal) => {
   const actual = /** @type {any} */ (await importOriginal());
 
@@ -254,6 +256,8 @@ describe('workflow/publish', () => {
         expect.objectContaining({ branch: 'cms/posts/hello', status: 'pending_publish' }),
       );
       expect(allUnpublishedEntries.current).toEqual([]);
+      // The merge follows the approval, so the reviews aren’t read again
+      expect(refreshReview).not.toHaveBeenCalled();
     });
 
     test('takes the assets a renaming pull request moved away off the asset list', async () => {
@@ -739,6 +743,9 @@ describe('workflow/publish', () => {
         expect.objectContaining({ headSHA: 'def' }),
         true,
         expect.any(Function),
+        undefined,
+        // The merge follows
+        { skipReviewReload: true },
       );
       expect(workflowService.approve).toHaveBeenCalledBefore(workflowService.publish);
       expect(workflowService.publish).toHaveBeenCalledWith(

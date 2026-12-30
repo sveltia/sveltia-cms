@@ -10,8 +10,8 @@ import defaultComponentStrings from '@sveltia/ui/locales/en-US.yaml';
 import { getPathInfo } from '@sveltia/utils/file';
 import { LocalStorage } from '@sveltia/utils/storage';
 
-// The strings of Sveltia CMS Additions come with its chunk
-import defaultLocaleStrings from '$lib/locales/en-US.yaml?omit=additions';
+// A build leaves out the strings only a chunk needs, which the chunk registers
+import defaultLocaleStrings from '$lib/locales/en-US.yaml?main';
 import { UNPKG_BASE_URL, version } from '$lib/services/app';
 import { APP_LOCALES, resolveSiteLocale } from '$lib/services/app/locales';
 import { PUBLISHED_LOCALE_LOADERS } from '$lib/services/app/published-locales';

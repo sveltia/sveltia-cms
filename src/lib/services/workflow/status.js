@@ -2,7 +2,7 @@ import { getAdditions } from '$lib/services/app/additions';
 import { PUBLISH_REFUSED } from '$lib/services/backends/git/shared/publish-refusal';
 import { isEntryAlreadyPublished, openAuthoring } from '$lib/services/workflow/open-authoring';
 import { isPullRequestAuthor } from '$lib/services/workflow/pull-request-author';
-import { loadReviewActivity } from '$lib/services/workflow/reviews/load';
+import { refreshReview } from '$lib/services/workflow/reviews/load';
 import { isBotSession } from '$lib/services/workflow/reviews/session';
 import { reviewNotice } from '$lib/services/workflow/reviews/state';
 import { isTakenBack } from '$lib/services/workflow/schedule';
@@ -91,11 +91,20 @@ export const verifyBeforeApproval = async (pullRequest, verify) => {
  * @param {() => Promise<void>} [verify] Function that checks the pull request can be approved at
  * its head commit, required to approve it. Not called when no approval is attempted.
  * @param {string} [body] Text of the review, when approving.
+ * @param {object} [options] Options.
+ * @param {boolean} [options.skipReviewReload] Whether not to read the reviews again afterwards, as
+ * the caller does so itself, or the pull request is about to be merged.
  * @returns {Promise<void>}
  * @throws {Error} A `PUBLISH_REFUSED` error when the verification refuses the pull request, or an
  * error when neither the approval nor its text could be submitted.
  */
-export const reviewPullRequest = async (pullRequest, approved, verify, body) => {
+export const reviewPullRequest = async (
+  pullRequest,
+  approved,
+  verify,
+  body,
+  { skipReviewReload = false } = {},
+) => {
   const { number } = pullRequest;
 
   if (number === undefined) {
@@ -129,7 +138,9 @@ export const reviewPullRequest = async (pullRequest, approved, verify, body) => 
     }
 
     // Shown on the card and in the editor. Not awaited, as the status change doesn’t depend on it
-    loadReviewActivity(pullRequest, { force: true });
+    if (!skipReviewReload) {
+      refreshReview(pullRequest);
+    }
   } catch (/** @type {any} */ ex) {
     if (ex?.message === PUBLISH_REFUSED) {
       throw ex;
@@ -159,10 +170,11 @@ export const reviewPullRequest = async (pullRequest, approved, verify, body) => 
  * @param {object} args Arguments.
  * @param {string | undefined} args.reviewedHeadSHA Head commit the user has reviewed.
  * @param {string} [args.reviewBody] Text of the review.
+ * @param {boolean} [args.skipReviewReload] See {@link reviewPullRequest}.
  * @returns {Promise<void>}
  * @throws {Error} See {@link reviewPullRequest}.
  */
-export const approveEntry = async (entry, { reviewedHeadSHA, reviewBody }) => {
+export const approveEntry = async (entry, { reviewedHeadSHA, reviewBody, skipReviewReload }) => {
   const workflow = getWorkflowService();
   const { pullRequest } = entry.workflow;
 
@@ -173,6 +185,7 @@ export const approveEntry = async (entry, { reviewedHeadSHA, reviewBody }) => {
       await verifyReviewedEntry(workflow, entry, reviewedHeadSHA);
     },
     reviewBody,
+    { skipReviewReload },
   );
 };
 
@@ -216,6 +229,7 @@ const cancelScheduleOfMovedEntry = async (entry, pullRequest) => {
  * as `undefined` means the user hasn’t seen any version of the pull request, so it isn’t approved.
  * @param {string} [options.reviewBody] Text of a review approving the entry. Submitted with the
  * approval, or as a comment when there is no approval.
+ * @param {boolean} [options.skipReviewReload] See {@link reviewPullRequest}.
  * @returns {Promise<UnpublishedEntry>} Updated entry.
  * @throws {Error} When the status can’t be changed, including, with a `PUBLISH_REFUSED` message,
  * when the pull request can’t be approved as the user has reviewed it.
@@ -281,10 +295,14 @@ export const updateWorkflowStatus = async (entry, status, options = {}) => {
     // Pinned to the commit verified, not whatever the backend reports now
     const { headSHA } = entry.workflow.pullRequest;
 
-    await reviewPullRequest({ ...newPullRequest, headSHA }, true, verified, options.reviewBody);
+    await reviewPullRequest({ ...newPullRequest, headSHA }, true, verified, options.reviewBody, {
+      skipReviewReload: options.skipReviewReload,
+    });
   } else {
     if (prevStatus === 'pending_publish' && editable.includes(status)) {
-      await reviewPullRequest(newPullRequest, false);
+      await reviewPullRequest(newPullRequest, false, undefined, undefined, {
+        skipReviewReload: options.skipReviewReload,
+      });
     }
 
     if (options.reviewBody) {

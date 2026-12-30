@@ -4,6 +4,7 @@
  */
 
 import { createStaleCheck } from '$lib/services/backends/git/shared/head';
+import { forgetReviews } from '$lib/services/backends/git/shared/workflow-reads';
 import { cmsConfig } from '$lib/services/config';
 import { allUnpublishedEntries } from '$lib/services/workflow';
 import { assetRequests } from '$lib/services/workflow/asset-branch';
@@ -35,6 +36,16 @@ const stateStamps = new Map();
  * @type {{ promise: Promise<void>, isStale: () => boolean, again: boolean } | undefined}
  */
 let pendingStates;
+/**
+ * How long activity read is taken for current, so e.g. opening the Review panel right after the
+ * editor doesn’t read it again. A new head or stage, and `force`, read it again regardless.
+ */
+const ACTIVITY_FRESH_MS = 30_000;
+/**
+ * When the activity of each pull request was last read, and as of which version of it.
+ * @type {Map<number, { time: number, version: string }>}
+ */
+const activityReads = new Map();
 /**
  * Activity read in flight.
  * @typedef {object} PendingActivity
@@ -77,6 +88,25 @@ const getOpenPullRequests = () =>
   );
 
 /**
+ * Get what tells the versions of a pull request apart, going by what is known of it.
+ * @param {WorkflowPullRequest} pullRequest Pull request.
+ * @returns {string} Version.
+ */
+const getVersion = ({ headSHA, status, updatedDate }) =>
+  `${headSHA}:${status}:${updatedDate?.getTime()}`;
+
+/**
+ * Store the verdicts read about a pull request.
+ * @param {number} number Pull request number.
+ * @param {ReviewState} state State.
+ * @param {number} position Position of the read.
+ */
+const setState = (number, state, position) => {
+  stateStamps.set(number, position);
+  reviewStates.current = { ...reviewStates.current, [number]: state };
+};
+
+/**
  * Store what has been read about a pull request.
  * @param {number} number Pull request number.
  * @param {import('$lib/services/workflow/reviews/state').ReviewActivityState} state State.
@@ -86,12 +116,13 @@ const setActivity = (number, state) => {
 };
 
 /**
- * Read all the reviews and comments on a pull request. What was read before stays in the store
- * meanwhile, but isn’t taken for current, as nothing tells of a new reply.
+ * Read all the reviews and comments on a pull request, unless that was just done for the same
+ * version of it. What was read before stays in the store meanwhile, but isn’t taken for current, as
+ * nothing tells of a new reply.
  * @param {WorkflowPullRequest} pullRequest Pull request.
  * @param {object} [options] Options.
- * @param {boolean} [options.force] Read again even if it’s being read, as something has changed
- * since.
+ * @param {boolean} [options.force] Read again even if it’s being read or was just read, as
+ * something has changed since.
  * @returns {Promise<ReviewActivity | undefined>} Activity, or the one read before if reading fails.
  */
 export const loadReviewActivity = async (pullRequest, { force = false } = {}) => {
@@ -106,6 +137,18 @@ export const loadReviewActivity = async (pullRequest, { force = false } = {}) =>
 
   if (!force && pending && !pending.isStale()) {
     return pending.promise;
+  }
+
+  const version = getVersion(pullRequest);
+  const read = activityReads.get(number);
+
+  if (
+    !force &&
+    known?.status === 'loaded' &&
+    read?.version === version &&
+    Date.now() - read.time < ACTIVITY_FRESH_MS
+  ) {
+    return known.activity;
   }
 
   const isStale = createStaleCheck();
@@ -132,11 +175,8 @@ export const loadReviewActivity = async (pullRequest, { force = false } = {}) =>
         const { reviews, requestedReviewers, isPublic } = activity;
 
         setActivity(number, { status: 'loaded', activity });
-        stateStamps.set(number, current);
-        reviewStates.current = {
-          ...reviewStates.current,
-          [number]: { reviews, requestedReviewers, isPublic },
-        };
+        activityReads.set(number, { time: Date.now(), version });
+        setState(number, { reviews, requestedReviewers, isPublic }, current);
       }
     } catch (/** @type {any} */ ex) {
       // eslint-disable-next-line no-console
@@ -157,6 +197,49 @@ export const loadReviewActivity = async (pullRequest, { force = false } = {}) =>
   pendingActivities.set(number, { promise, isStale, sequence: current });
 
   return promise;
+};
+
+/**
+ * Bring what is shown of the reviews of a pull request up to date after it has been approved or
+ * the approval withdrawn. Everything said is only read again if it has been looked at; otherwise
+ * the verdicts alone are, which is all a card on the board shows. A failure is only logged.
+ * @param {WorkflowPullRequest} pullRequest Pull request.
+ * @returns {Promise<void>}
+ */
+export const refreshReview = async (pullRequest) => {
+  const { number } = /** @type {{ number: number }} */ (pullRequest);
+
+  if (reviewActivities.current[number]) {
+    await loadReviewActivity(pullRequest, { force: true });
+
+    return;
+  }
+
+  const workflow = getWorkflowService();
+
+  if (!workflow.fetchReviewStates || !isReviewInUse()) {
+    return;
+  }
+
+  const isStale = createStaleCheck();
+
+  sequence += 1;
+
+  const current = sequence;
+
+  // What a backend keeps of the reviews is from before the approval
+  forgetReviews(number);
+
+  try {
+    const state = (await workflow.fetchReviewStates([pullRequest])).get(number);
+
+    if (state && !isStale() && (stateStamps.get(number) ?? 0) < current) {
+      setState(number, state, current);
+    }
+  } catch (/** @type {any} */ ex) {
+    // eslint-disable-next-line no-console
+    console.error(ex);
+  }
 };
 
 /**
@@ -261,4 +344,5 @@ export const _resetReviewLoadState = () => {
   stateStamps.clear();
   pendingStates = undefined;
   pendingActivities.clear();
+  activityReads.clear();
 };

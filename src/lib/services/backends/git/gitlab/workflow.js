@@ -13,6 +13,7 @@ import {
   getMergeRequestPath,
   updateDescription,
 } from '$lib/services/backends/git/gitlab/merge-requests';
+import { fetchPullRequestCommits } from '$lib/services/backends/git/gitlab/pull-request-commits';
 import { getProjectId, repository } from '$lib/services/backends/git/gitlab/repository';
 import {
   addReviewComment,
@@ -634,6 +635,7 @@ export default {
   fetchBranchHead,
   fetchMergeState,
   fetchUnchangedPaths,
+  fetchPullRequestCommits,
   publish,
   discard,
   createBranch,

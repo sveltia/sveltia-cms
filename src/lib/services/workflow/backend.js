@@ -23,6 +23,7 @@ const WORKFLOW_METHOD_NAMES = [
   'fetchBranchHead',
   'fetchMergeState',
   'fetchUnchangedPaths',
+  'fetchPullRequestCommits',
   'publish',
   'discard',
   'createBranch',

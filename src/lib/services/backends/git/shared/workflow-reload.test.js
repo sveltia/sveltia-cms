@@ -7,10 +7,15 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { changeSet } from '$lib/services/backends/branch-selection';
 import { _resetApiSettings } from '$lib/services/backends/git/gitea/api';
 import { repository as giteaRepository } from '$lib/services/backends/git/gitea/repository';
-import { fetchPullRequests as fetchGiteaRequests } from '$lib/services/backends/git/gitea/workflow';
+import { fetchReviewStates as fetchGiteaReviews } from '$lib/services/backends/git/gitea/reviews';
+import {
+  fetchPullRequests as fetchGiteaRequests,
+  withdrawApproval as withdrawGiteaApproval,
+} from '$lib/services/backends/git/gitea/workflow';
 import { repository as githubRepository } from '$lib/services/backends/git/github/repository';
 import { fetchPullRequests as fetchGitHubRequests } from '$lib/services/backends/git/github/workflow';
 import { repository as gitlabRepository } from '$lib/services/backends/git/gitlab/repository';
+import { fetchReviewStates as fetchGitLabReviews } from '$lib/services/backends/git/gitlab/reviews';
 import { fetchPullRequests as fetchGitLabRequests } from '$lib/services/backends/git/gitlab/workflow';
 import { fetchAPI, fetchGraphQL } from '$lib/services/backends/git/shared/api';
 import { dataGeneration } from '$lib/services/backends/git/shared/head';
@@ -143,6 +148,7 @@ const answerGitLabREST = (path) => {
   return path.includes(`labels=${encodeURIComponent(getAllStatusLabels()[0])}`)
     ? server.requests.map(({ number, branch: name, head }) => ({
         iid: number,
+        updated_at: '2026-01-01T00:00:00Z',
         source_branch: name,
         target_branch: 'main',
         sha: head,
@@ -160,6 +166,7 @@ const answerGitLabREST = (path) => {
 const toGiteaItem = ({ number, branch, head }) => ({
   number,
   title: `Title ${number}`,
+  updated_at: '2026-01-01T00:00:00Z',
   head: { ref: branch, sha: head, repo_id: 1 },
   base: { ref: 'main', sha: server.base, repo_id: 1 },
   labels: [{ name: getAllStatusLabels()[0] }],
@@ -252,8 +259,9 @@ const services = [
     repository: gitlabRepository,
     graphQL: answerGitLab,
     rest: answerGitLabREST,
-    // 12 labels and the permissions, then the branch head, the diffs and the contents of each
-    counts: { cold: 313, reload: 213, changed: 214, set: 16 },
+    // 12 labels and the permissions, then the branch head, the diffs and the contents of each; then
+    // the branch head alone
+    counts: { cold: 313, reload: 113, changed: 115, set: 16 },
   },
   {
     name: 'gitea',
@@ -426,5 +434,120 @@ describe('gitea file list reuse', () => {
 
     // Labels, list, pull request and file list; the contents are those of the same commit
     expect(countRequests()).toBe(4);
+  });
+});
+
+describe('review reload of 30 pull requests with 100 comments each', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    _resetApiSettings();
+    dataGeneration.current += 1;
+    changeSet.current = undefined;
+    server = {
+      requests: Array.from({ length: 30 }, (_, i) => ({
+        number: i + 1,
+        branch: `cms/posts/entry-${i + 1}`,
+        head: `head${i + 1}`,
+      })),
+      base: 'base1',
+      missing: new Set(),
+      fail: false,
+    };
+  });
+
+  test('gitea lists the reviews once', async () => {
+    cmsConfig.current = /** @type {any} */ ({ backend: { name: 'gitea' } });
+    Object.assign(giteaRepository, { owner: 'owner', repo: 'repo', branch: 'main' });
+
+    /**
+     * Answer a REST request, with no reviews, assignees or permissions.
+     * @param {string} path API path.
+     * @returns {Promise<any>} Response.
+     */
+    const answer = async (path) => {
+      if (/\/(reviews|assignees)/.test(path)) {
+        return [];
+      }
+
+      return path === '/repos/owner/repo' ? { permissions: {} } : answerGitea(path);
+    };
+
+    vi.mocked(fetchAPI).mockImplementation(/** @type {any} */ (answer));
+
+    /**
+     * List the pull requests and read their reviews.
+     * @returns {Promise<{ pullRequests: any[], reviews: number }>} Result.
+     */
+    const reload = async () => {
+      vi.mocked(fetchAPI).mockClear();
+
+      const pullRequests = await fetchGiteaRequests();
+
+      await fetchGiteaReviews(pullRequests);
+
+      return {
+        pullRequests,
+        reviews: vi.mocked(fetchAPI).mock.calls.filter(([path]) => path.includes('/reviews'))
+          .length,
+      };
+    };
+
+    expect((await reload()).reviews).toBe(30);
+
+    const { pullRequests, reviews } = await reload();
+
+    expect(reviews).toBe(0);
+
+    // Deleting a review leaves the date as it is, so it has to be forgotten
+    await withdrawGiteaApproval(pullRequests[0]);
+    expect((await reload()).reviews).toBe(1);
+  });
+
+  test('gitlab reads the earlier notes once', async () => {
+    cmsConfig.current = /** @type {any} */ ({ backend: { name: 'gitlab' } });
+    Object.assign(gitlabRepository, { owner: 'owner', repo: 'repo', branch: 'main' });
+    vi.mocked(fetchAPI).mockImplementation(/** @type {any} */ (answerGitLabREST));
+
+    /**
+     * Answer a GraphQL query, with earlier notes to read for every merge request.
+     * @param {string} query Query.
+     * @param {any} variables Variables.
+     * @returns {Promise<any>} Response data.
+     */
+    const answer = async (query, variables) => {
+      if (variables.cursor) {
+        return { project: { mergeRequest: { notes: { nodes: [] } } } };
+      }
+
+      if (!query.includes('notes(')) {
+        return answerGitLab(query, variables);
+      }
+
+      const nodes = variables.iids.map((/** @type {string} */ iid) => ({
+        iid,
+        updatedAt: '2026-01-01T00:00:00Z',
+        notes: { nodes: [], pageInfo: { hasPreviousPage: true, startCursor: iid } },
+      }));
+
+      return { project: { mergeRequests: { nodes } } };
+    };
+
+    vi.mocked(fetchGraphQL).mockImplementation(/** @type {any} */ (answer));
+
+    /**
+     * List the merge requests and read their reviews.
+     * @returns {Promise<number>} Number of requests.
+     */
+    const reload = async () => {
+      countRequests();
+      await fetchGitLabReviews(await fetchGitLabRequests());
+
+      return countRequests();
+    };
+
+    // 12 labels, the permissions and 2 of verdicts, then 30 branch heads, along with the diffs,
+    // contents and earlier notes of each the first time only
+    expect(await reload()).toBe(135);
+    expect(await reload()).toBe(45);
   });
 });

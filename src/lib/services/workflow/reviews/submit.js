@@ -105,16 +105,23 @@ const submitFeedback = async (pullRequest, verdict, body) => {
 /**
  * Check that the pull request is still at the commit reviewed, asking the Git service, as the CMS
  * may not have heard of a new commit yet. Only the head is compared: feedback on a pull request
- * that can’t be merged is fine.
+ * that can’t be merged is fine, so the head of its branch is all that’s read. The branch of a
+ * contributor’s fork may not be readable by a maintainer, e.g. in a private fork, so the pull
+ * request itself is read for one of those.
  * @param {WorkflowPullRequest} pullRequest Pull request.
  * @param {string | undefined} reviewedHeadSHA Head commit shown to the user.
  * @returns {Promise<void>}
  * @throws {Error} A `PUBLISH_REFUSED` error when it has moved on.
  */
 const assertHeadUnchanged = async (pullRequest, reviewedHeadSHA) => {
-  const { headSHA } = await getWorkflowService().fetchMergeState(pullRequest);
+  const workflow = getWorkflowService();
 
-  if (headSHA !== reviewedHeadSHA) {
+  const headSHA = pullRequest.fork
+    ? (await workflow.fetchMergeState(pullRequest)).headSHA
+    : await workflow.fetchBranchHead(pullRequest.branch);
+
+  // A branch that’s gone has no head, which counts as a change
+  if (!headSHA || headSHA !== reviewedHeadSHA) {
     throw createEntryChangedRefusal();
   }
 };
@@ -137,7 +144,8 @@ const moveAfterReview = async (move) => {
 };
 
 /**
- * Read the conversation again after something has been posted.
+ * Read the conversation again after something has been posted. This is the one read after a review,
+ * so the status change it makes is told not to read it as well.
  * @param {WorkflowPullRequest} pullRequest Pull request.
  * @returns {Promise<void>}
  */
@@ -146,10 +154,17 @@ const reloadActivity = async (pullRequest) => {
 };
 
 /**
+ * Options for moving what is reviewed.
+ * @typedef {object} MoveOptions
+ * @property {string} [reviewBody] Text of a review approving it.
+ * @property {boolean} [skipReviewReload] Whether not to read the reviews again.
+ */
+
+/**
  * What is reviewed, with how to move and approve it.
  * @typedef {object} ReviewTarget
  * @property {ReviewSubject} subject Entry or pull request, from the store.
- * @property {(status: WorkflowStatus, options?: { reviewBody?: string }) => Promise<unknown>} move
+ * @property {(status: WorkflowStatus, options?: MoveOptions) => Promise<unknown>} move
  * Function that changes the stage. Moving to the ready stage approves the pull request, with the
  * review body passed along.
  * @property {(reviewBody: string) => Promise<void>} approve Function that approves the pull request
@@ -213,10 +228,10 @@ const submitReview = async ({
         await submitFeedback(pullRequest, verdict, body);
 
         if (verdict === 'changes_requested' && stage !== 'draft') {
-          await moveAfterReview(() => move('draft'));
+          await moveAfterReview(() => move('draft', { skipReviewReload: true }));
         }
       } else if (stage !== 'pending_publish' && stages.includes('pending_publish')) {
-        await move('pending_publish', { reviewBody: body });
+        await move('pending_publish', { reviewBody: body, skipReviewReload: true });
       } else {
         await approve(body);
       }
@@ -265,7 +280,8 @@ export const submitEntryReview = async ({ entry, ...args }) => {
              * Approve the entry.
              * @type {ReviewTarget['approve']}
              */
-            approve: (reviewBody) => approveEntry(current, { reviewedHeadSHA, reviewBody }),
+            approve: (reviewBody) =>
+              approveEntry(current, { reviewedHeadSHA, reviewBody, skipReviewReload: true }),
           }
         : undefined;
     },
@@ -320,6 +336,7 @@ export const submitRequestReview = async ({ pullRequest: { branch }, move, ...ar
                   (isAsset ? verifyAssetRequest : verifyChangeSet)(current, state);
                 },
                 reviewBody,
+                { skipReviewReload: true },
               ),
           }
         : undefined;

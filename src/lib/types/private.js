@@ -869,6 +869,16 @@
  */
 
 /**
+ * Commits of a pull request that aren’t on its base branch, as listed by the Git service.
+ * @typedef {object} PullRequestCommitList
+ * @property {string} [headSHA] Head commit of the pull request the list is of, if known.
+ * @property {{ sha: string, authorEmails: string[] }[]} commits Commits, each with the email
+ * addresses of its author, and of the person an app made it for, if it credits one.
+ * @property {boolean} complete Whether every commit on the branch but not on the configured branch
+ * is certainly listed.
+ */
+
+/**
  * Editorial Workflow implementation provided by a backend service.
  * @typedef {object} WorkflowBackendService
  * @property {() => Promise<WorkflowPullRequest[]>} fetchPullRequests Function to fetch all the open
@@ -885,6 +895,8 @@
  * any, is the text of the review.
  * @property {(pullRequest: WorkflowPullRequest) => Promise<void>} withdrawApproval Function to
  * withdraw the signed-in user’s approval of the pull request, if they have given one.
+ * @property {(pullRequest: WorkflowPullRequest) => Promise<PullRequestCommitList>}
+ * fetchPullRequestCommits Function to list the commits of the pull request.
  * @property {(branch: string) => Promise<string | undefined>} fetchBranchHead Function to fetch
  * the commit the workflow branch points at, or `undefined` if the branch is gone. Two editors
  * working on the same entry share its branch, so a save compares this with the head it last

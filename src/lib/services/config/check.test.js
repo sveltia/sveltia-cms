@@ -2,11 +2,17 @@ import { describe, expect, test, vi } from 'vitest';
 
 import { checkConfig } from './check';
 
-const { mockValidateConfigSchema, mockParseCmsConfig } = vi.hoisted(() => ({
+const { mockValidateConfigSchema, mockParseCmsConfig, mockMessages } = vi.hoisted(() => ({
   mockValidateConfigSchema: vi.fn(),
   mockParseCmsConfig: vi.fn(),
+  mockMessages: {
+    lacksConfigMessages: vi.fn(() => false),
+    loadConfigMessages: vi.fn(),
+    replaceUntranslatedMessages: vi.fn(),
+  },
 }));
 
+vi.mock('$lib/services/config/messages', () => mockMessages);
 vi.mock('$lib/services/config/parser', () => ({ parseCmsConfig: mockParseCmsConfig }));
 
 /**
@@ -281,5 +287,45 @@ describe('checkConfig() with collection groups', () => {
     await check({ collection_groups: [{ name: 'a b' }] }, collectors, { partial: true });
 
     expect([...collectors.errors]).toEqual([]);
+  });
+
+  test('checks again once the messages it collected have their strings', async () => {
+    const collectors = /** @type {any} */ ({ errors: new Set(), warnings: new Set() });
+
+    mockMessages.lacksConfigMessages.mockReturnValueOnce(true);
+    mockMessages.loadConfigMessages.mockResolvedValueOnce(true);
+    mockParseCmsConfig
+      .mockImplementationOnce(() => {
+        collectors.errors.add('config.error.a');
+      })
+      .mockImplementationOnce(() => {
+        collectors.errors.add('A');
+      });
+
+    await check({ collections: [] }, collectors);
+
+    expect([...collectors.errors]).toEqual(['A']);
+  });
+
+  test('replaces the messages if their strings can’t be loaded', async () => {
+    const collectors = /** @type {any} */ ({ errors: new Set(), warnings: new Set() });
+
+    mockMessages.lacksConfigMessages.mockReturnValueOnce(true);
+    mockMessages.loadConfigMessages.mockResolvedValueOnce(false);
+    mockParseCmsConfig.mockReset();
+
+    await expect(check({ collections: [] }, collectors)).resolves.toEqual({ collections: [] });
+    expect(mockMessages.replaceUntranslatedMessages).toHaveBeenCalledWith(collectors);
+    expect(mockParseCmsConfig).toHaveBeenCalledTimes(1);
+  });
+
+  test('fails as the parser does, whether or not messages were collected', async () => {
+    const collectors = /** @type {any} */ ({ errors: new Set(), warnings: new Set() });
+
+    mockParseCmsConfig.mockImplementation(() => {
+      throw new Error('unexpected');
+    });
+
+    await expect(check({}, collectors)).rejects.toThrow('unexpected');
   });
 });

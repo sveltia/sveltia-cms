@@ -16,12 +16,14 @@ import {
   hasLocalizedSlugs,
   SLUG_EDITOR_TAG,
 } from '$lib/services/contents/collection/slug';
-import { getVisibleValues } from '$lib/services/contents/draft/conditions';
+import { getVisibleValues, getVisibleValueSnapshot } from '$lib/services/contents/draft/conditions';
+import { getValueMapVersion } from '$lib/services/contents/draft/create/versioned-map.svelte';
 import {
   fillCanonicalSlug,
   getContentDateTimeParts,
 } from '$lib/services/contents/entry/canonical-slug';
 import { getSlugKey } from '$lib/services/contents/entry/slug-key';
+import { hasAnyCondition } from '$lib/services/contents/fields/condition-shape';
 import { getOrCreate } from '$lib/services/utils/cache';
 import { getBaseName } from '$lib/services/utils/file';
 import { isNumeric } from '$lib/services/utils/number';
@@ -123,6 +125,19 @@ export const getSlugDirPath = (draft, locale) => {
 };
 
 /**
+ * Get the values of a locale that fill a slug, without those of hidden fields. With a `condition`
+ * option, working them out means going through all the values, so the shared result for the value
+ * map’s current version is used. A draft without a live value map has no version to share by.
+ * @param {EntryDraft} draft Entry draft.
+ * @param {InternalLocaleCode} locale Locale.
+ * @returns {FlattenedEntryContent} Values, which mustn’t be changed.
+ */
+const getSlugValues = (draft, locale) =>
+  hasAnyCondition(draft.fields) && getValueMapVersion(draft.currentValues[locale]) !== undefined
+    ? getVisibleValueSnapshot(draft, locale)
+    : getVisibleValues(draft, locale);
+
+/**
  * Get the date/time parts that fill the date/time tags, e.g. `{{year}}`, in a new entry’s slug and
  * path templates. Like Decap CMS, they come from the entry’s date, which is the value of the first
  * DateTime field named `date`, `publishDate` or `publish_date` in the default locale, so that a
@@ -130,11 +145,12 @@ export const getSlugDirPath = (draft, locale) => {
  * zone with the `timezone` slug option set to `local`, while a date-only value is read as written.
  * As the slug is only filled for a new entry, changing the date later doesn’t rename the file.
  * @param {EntryDraft} draft Entry draft.
+ * @param {FlattenedEntryContent} [values] Values of the default locale, if already worked out.
  * @returns {Record<string, string> | undefined} Date/time parts, or `undefined` if the collection
  * has no such field or it’s empty, in which case the time of the save is used.
  * @see https://github.com/decaporg/decap-website/pull/183
  */
-export const getEntryDateTimeParts = (draft) => {
+export const getEntryDateTimeParts = (draft, values) => {
   const { collection, collectionFile } = draft;
 
   const {
@@ -148,7 +164,7 @@ export const getEntryDateTimeParts = (draft) => {
      * Get the values going to be saved. A draft without a date field may not have any.
      * @returns {FlattenedEntryContent | undefined} Values.
      */
-    getContent: () => getVisibleValues(draft, defaultLocale),
+    getContent: () => values ?? getSlugValues(draft, defaultLocale),
     locale: defaultLocale,
   });
 };
@@ -174,15 +190,17 @@ export const getFillSlugOptions = ({ draft }) => {
     _i18n: { defaultLocale },
   } = collectionFile ?? collection;
 
+  const values = getSlugValues(draft, defaultLocale);
+
   return {
     collection: /** @type {InternalEntryCollection} */ (collection),
     content: {
-      ...resolveBlobURLs(getVisibleValues(draft, defaultLocale), files),
+      ...resolveBlobURLs(values, files),
       // Slug candidate for the default locale
       _slug: getCurrentSlug(draft, defaultLocale),
     },
     locale: defaultLocale,
-    dateTimeParts: getEntryDateTimeParts(draft),
+    dateTimeParts: getEntryDateTimeParts(draft, values),
     isIndexFile,
     randomValues: getRandomValues(draft),
   };
@@ -300,6 +318,8 @@ export const getNextSlugNumber = ({ draft, pendingEntries = draft.pendingEntries
  * @param {string} args.defaultLocaleSlug Default locale’s entry slug, which a numbered slug shares.
  * @param {boolean} [args.templateOnly] See {@link getSlugTemplate}.
  * @param {Map<InternalLocaleCode, string>} [args.numberedSlugs] See {@link getSlugs}.
+ * @param {FillTemplateOptions} [args.fillSlugOptions] Result of {@link getFillSlugOptions}, if
+ * already worked out.
  * @returns {string} Localized slug.
  */
 export const getLocalizedSlug = ({
@@ -309,6 +329,7 @@ export const getLocalizedSlug = ({
   defaultLocaleSlug,
   templateOnly = false,
   numberedSlugs = undefined,
+  fillSlugOptions = undefined,
 }) => {
   const { isNew, originalLocales, files } = draft;
   const _slug = getCurrentSlug(draft, locale);
@@ -324,9 +345,9 @@ export const getLocalizedSlug = ({
       return getBaseName(defaultLocaleSlug);
     }
 
-    const visibleValues = getVisibleValues(draft, locale);
+    const visibleValues = getSlugValues(draft, locale);
     // The entry’s date and random values are shared by every locale
-    const options = getFillSlugOptions({ draft });
+    const options = fillSlugOptions ?? getFillSlugOptions({ draft });
 
     return fillTemplate(getSlugTemplate({ draft, locale, templateOnly }), {
       ...options,
@@ -362,6 +383,7 @@ export const getLocalizedSlug = ({
  * @param {string} args.defaultLocaleSlug Default locale’s entry slug.
  * @param {boolean} [args.templateOnly] See {@link getSlugTemplate}.
  * @param {Map<InternalLocaleCode, string>} [args.numberedSlugs] See {@link getSlugs}.
+ * @param {FillTemplateOptions} [args.fillSlugOptions] See {@link getLocalizedSlug}.
  * @returns {LocaleSlugMap | undefined} Localized slug map.
  */
 export const getLocalizedSlugs = ({
@@ -369,6 +391,7 @@ export const getLocalizedSlugs = ({
   defaultLocaleSlug,
   templateOnly = false,
   numberedSlugs = undefined,
+  fillSlugOptions = undefined,
 }) => {
   const { collection, collectionFile, currentLocales } = draft;
 
@@ -400,6 +423,7 @@ export const getLocalizedSlugs = ({
               defaultLocaleSlug,
               templateOnly,
               numberedSlugs,
+              fillSlugOptions,
             });
 
       return [locale, slug];
@@ -501,6 +525,7 @@ export const getSlugs = ({
     defaultLocaleSlug,
     templateOnly,
     numberedSlugs,
+    fillSlugOptions,
   });
 
   // With the `slug_field` option, every file is named after the default locale’s slug, so the
