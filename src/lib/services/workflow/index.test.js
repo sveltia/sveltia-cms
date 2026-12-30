@@ -23,6 +23,7 @@ import {
   getPublishAction,
   getPublishedVersion,
   getPullRequestEntries,
+  getRenamedUnpublishedEntry,
   getUnpublishedEntriesByCollection,
   getUnpublishedEntry,
   getUnpublishedEntryByBranch,
@@ -617,6 +618,133 @@ describe('workflow/index', () => {
       expect(
         getUnpublishedEntry({ collectionName: 'settings', subPath: 'data/site.yml' }),
       ).toBeUndefined();
+    });
+  });
+
+  describe('getRenamedUnpublishedEntry', () => {
+    const published = /** @type {any} */ ({
+      subPath: 'a',
+      locales: { _default: { path: 'content/posts/a.md' } },
+    });
+
+    /**
+     * Create an unpublished entry that has moved from the given paths.
+     * @param {string} subPath Entry sub path.
+     * @param {string[]} previousPaths Previous paths.
+     * @param {string} [collectionName] Collection name.
+     * @returns {any} Unpublished entry.
+     */
+    const createMovedEntry = (subPath, previousPaths, collectionName = 'posts') => {
+      const entry = createEntry({ collectionName, subPath });
+
+      entry.workflow.previousPaths = previousPaths;
+
+      return entry;
+    };
+
+    /**
+     * Look up the entry that has renamed the published one.
+     * @returns {any} Unpublished entry, if any.
+     */
+    const find = () => getRenamedUnpublishedEntry({ collectionName: 'posts', entry: published });
+
+    test('finds the entry that has renamed the published one', () => {
+      const renamed = createMovedEntry('b', ['content/posts/a.md']);
+
+      allUnpublishedEntries.current = [createMovedEntry('c', ['content/posts/x.md']), renamed];
+
+      expect(find()).toBe(renamed);
+    });
+
+    test('finds the same entry as the list when several have renamed the published one', () => {
+      allEntries.current = [published];
+      allUnpublishedEntries.current = [
+        createMovedEntry('b', ['content/posts/a.md']),
+        createMovedEntry('c', ['content/posts/a.md']),
+      ];
+
+      const renamed = find();
+
+      expect(renamed?.subPath).toBe('c');
+      expect(swapUnpublishedEntries([published], allUnpublishedEntries.current)).toEqual([renamed]);
+    });
+
+    test('ignores an entry moved along with the nested one the draft is of', () => {
+      /**
+       * Create a published page.
+       * @param {string} subPath Entry sub path.
+       * @returns {any} Entry.
+       */
+      const createPage = (subPath) => ({
+        id: subPath,
+        subPath,
+        locales: { _default: { path: `content/posts/${subPath}.md` } },
+      });
+
+      const child = createPage('old/child/index');
+      const parent = createPage('old/index');
+
+      const moved = createMovedEntry('new/index', [
+        'content/posts/old/child/index.md',
+        'content/posts/old/index.md',
+      ]);
+
+      allEntries.current = [child, parent];
+      allUnpublishedEntries.current = [moved];
+
+      expect(getRenamedUnpublishedEntry({ collectionName: 'posts', entry: parent })).toBe(moved);
+      expect(getRenamedUnpublishedEntry({ collectionName: 'posts', entry: child })).toBeUndefined();
+    });
+
+    test('ignores an entry deleted along with an edit to another one', () => {
+      const edited = /** @type {any} */ ({
+        subPath: 'b',
+        locales: { _default: { path: 'content/posts/b.md' } },
+      });
+
+      allEntries.current = [published, edited];
+      allUnpublishedEntries.current = [createMovedEntry('b', ['content/posts/a.md'])];
+
+      expect(find()).toBeUndefined();
+    });
+
+    test('finds the entry when only one of its locales has been renamed', () => {
+      const entry = /** @type {any} */ ({
+        subPath: 'a',
+        locales: { en: { path: 'content/posts/a.en.md' }, fr: { path: 'content/posts/a.fr.md' } },
+      });
+
+      const renamed = createMovedEntry('b', ['content/posts/a.en.md']);
+
+      renamed.locales = {
+        en: { path: 'content/posts/b.en.md' },
+        fr: { path: 'content/posts/a.fr.md' },
+      };
+      allEntries.current = [entry];
+      allUnpublishedEntries.current = [renamed];
+
+      expect(getRenamedUnpublishedEntry({ collectionName: 'posts', entry })).toBe(renamed);
+    });
+
+    test('ignores a previous path the entry still occupies, e.g. that of an array file', () => {
+      allUnpublishedEntries.current = [createMovedEntry('a', ['content/posts/a.md'])];
+
+      expect(find()).toBeUndefined();
+    });
+
+    test('ignores an entry of another collection', () => {
+      allUnpublishedEntries.current = [createMovedEntry('b', ['content/posts/a.md'], 'pages')];
+
+      expect(find()).toBeUndefined();
+    });
+
+    test('ignores an entry from a contributor’s fork', () => {
+      const fork = createMovedEntry('b', ['content/posts/a.md']);
+
+      fork.workflow.pullRequest = createMockForkPullRequest({ slug: 'b' });
+      allUnpublishedEntries.current = [fork];
+
+      expect(find()).toBeUndefined();
     });
   });
 

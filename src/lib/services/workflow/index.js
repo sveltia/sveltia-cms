@@ -9,7 +9,7 @@ import { isDraftReadonly } from '$lib/services/config/readonly';
 import { allEntries, findEntryByPaths } from '$lib/services/contents';
 import { getCollection } from '$lib/services/contents/collection';
 import { getHostDraft } from '$lib/services/contents/draft/host-draft';
-import { getEntryPaths } from '$lib/services/contents/entry/paths';
+import { getEntryPaths, getOwnPreviousPaths } from '$lib/services/contents/entry/paths';
 import {
   createDerivedState,
   createRawState,
@@ -285,6 +285,58 @@ const isAddressedEntry = (entry, { collectionName, subPath }) =>
  */
 export const getUnpublishedEntry = ({ collectionName, subPath }) =>
   unpublishedEntries.current.find((entry) => isAddressedEntry(entry, { collectionName, subPath }));
+
+/**
+ * Get the depth of the given entry in its collection.
+ * @param {Entry} entry Entry.
+ * @returns {number} Number of path segments in its sub path.
+ */
+const getSubPathDepth = ({ subPath }) => subPath.split('/').length;
+
+/**
+ * Find the unpublished entry whose pull request has renamed or moved the given published entry, so
+ * that the editor route of the published entry opens the pending version rather than starting a
+ * second pull request. Only a previous path the unpublished entry no longer occupies counts:
+ * `previousPaths` is also recorded by a save that renames nothing, and all the entries of an array
+ * file collection share one path, so opening one item would otherwise open another’s draft. The
+ * paths can include those of the entries moved along with a nested one, if the Git service reports
+ * their files as deleted and added rather than renamed, so the draft is taken to be that of the
+ * topmost entry. Nor can a pull request that edits one entry while deleting another pass the
+ * deletion off as a rename: a draft still at a path of a published entry is that entry’s. Entries
+ * from contributors’ forks are left out. See {@link unpublishedEntries}.
+ * @param {object} args Arguments.
+ * @param {string} args.collectionName Collection name.
+ * @param {Entry} args.entry Published entry.
+ * @returns {UnpublishedEntry | undefined} Unpublished entry.
+ */
+export const getRenamedUnpublishedEntry = ({ collectionName, entry }) => {
+  const paths = new Set(getEntryPaths(entry));
+  const depth = getSubPathDepth(entry);
+
+  // The last one wins if there are several, as in {@link swapUnpublishedEntries}
+  return getUnpublishedEntriesByCollection(collectionName).findLast((unpublishedEntry) => {
+    const currentPaths = new Set(getEntryPaths(unpublishedEntry));
+    const currentEntry = findEntryByPaths(currentPaths);
+
+    // Some of the locales can stay where they are, in which case it’s the given entry
+    if (currentEntry && currentEntry !== entry) {
+      return false;
+    }
+
+    const vacatedPaths = getOwnPreviousPaths(unpublishedEntry).filter(
+      (path) => !currentPaths.has(path),
+    );
+
+    return (
+      vacatedPaths.some((path) => paths.has(path)) &&
+      !vacatedPaths.some((path) => {
+        const publishedEntry = findEntryByPaths([path]);
+
+        return !!publishedEntry && getSubPathDepth(publishedEntry) < depth;
+      })
+    );
+  });
+};
 
 /**
  * Find the unpublished entry that matches the given collection name and entry sub path in the pull

@@ -5,11 +5,16 @@ import {
   findRouteEntry,
   findRouteUnpublishedEntry,
 } from '$lib/services/contents/editor/route-entry';
-import { getForkUnpublishedEntry, getUnpublishedEntry } from '$lib/services/workflow';
+import {
+  getForkUnpublishedEntry,
+  getRenamedUnpublishedEntry,
+  getUnpublishedEntry,
+} from '$lib/services/workflow';
 
 vi.mock('$lib/services/contents/collection/entries', () => ({ getEntriesByCollection: vi.fn() }));
 vi.mock('$lib/services/workflow', () => ({
   getForkUnpublishedEntry: vi.fn(),
+  getRenamedUnpublishedEntry: vi.fn(),
   getUnpublishedEntry: vi.fn(),
 }));
 
@@ -21,6 +26,7 @@ beforeEach(() => {
   vi.mocked(getEntriesByCollection).mockReturnValue([published]);
   vi.mocked(getUnpublishedEntry).mockReturnValue(undefined);
   vi.mocked(getForkUnpublishedEntry).mockReturnValue(undefined);
+  vi.mocked(getRenamedUnpublishedEntry).mockReturnValue(undefined);
 });
 
 describe('findRouteUnpublishedEntry()', () => {
@@ -42,6 +48,25 @@ describe('findRouteEntry()', () => {
     expect(findRouteEntry({ ...route, subPath: 'gone' })).toBeUndefined();
 
     vi.mocked(getUnpublishedEntry).mockReturnValue(unpublished);
+    expect(findRouteEntry(route)).toBe(unpublished);
+  });
+
+  test('finds the pending version that has renamed the published entry', () => {
+    const renamed = /** @type {any} */ ({ subPath: 'renamed', workflow: {} });
+
+    vi.mocked(getRenamedUnpublishedEntry).mockReturnValue(renamed);
+    expect(findRouteEntry(route)).toBe(renamed);
+    expect(getRenamedUnpublishedEntry).toHaveBeenCalledWith({
+      collectionName: 'posts',
+      entry: published,
+    });
+  });
+
+  test('prefers an unpublished entry at the sub path to one renamed away from it', () => {
+    vi.mocked(getUnpublishedEntry).mockReturnValue(unpublished);
+    vi.mocked(getRenamedUnpublishedEntry).mockReturnValue(
+      /** @type {any} */ ({ subPath: 'renamed', workflow: {} }),
+    );
     expect(findRouteEntry(route)).toBe(unpublished);
   });
 

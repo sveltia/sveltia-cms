@@ -93,6 +93,7 @@ vi.mock('$lib/services/user/env.svelte', () => ({ env: { isSmallScreen: false } 
 
 vi.mock('$lib/services/workflow', () => ({
   getForkUnpublishedEntry: vi.fn(),
+  getRenamedUnpublishedEntry: vi.fn(),
   getUnpublishedEntriesByCollection: vi.fn(),
   getUnpublishedEntry: vi.fn(),
   mergeUnpublishedEntries: vi.fn(),

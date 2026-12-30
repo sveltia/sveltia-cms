@@ -1,5 +1,9 @@
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
-import { getForkUnpublishedEntry, getUnpublishedEntry } from '$lib/services/workflow';
+import {
+  getForkUnpublishedEntry,
+  getRenamedUnpublishedEntry,
+  getUnpublishedEntry,
+} from '$lib/services/workflow';
 
 /**
  * @import { Entry, UnpublishedEntry } from '$lib/types/private';
@@ -35,7 +39,10 @@ export const findRouteUnpublishedEntry = ({ collectionName, subPath, pullRequest
 
 /**
  * Find the entry an editor route of an entry collection addresses: the unpublished version if there
- * is one, or the published version otherwise. See {@link findRouteUnpublishedEntry}.
+ * is one, or the published version otherwise. A route to a published entry that a pull request has
+ * renamed or moved, e.g. a bookmark of its old URL, addresses the pending version, so that saving
+ * it doesn’t open a second pull request. An unpublished entry at the sub path itself wins over
+ * that. See {@link findRouteUnpublishedEntry}.
  * @param {object} args Arguments.
  * @param {string} args.collectionName Collection name.
  * @param {string} args.subPath Entry sub path.
@@ -55,5 +62,11 @@ export const findRouteEntry = ({ collectionName, subPath, pullRequestNumber }) =
 
   // Not `listedEntries`, which a collection with nested entries limits to the folder being browsed,
   // while an entry can also be opened with a deep link
-  return getEntriesByCollection(collectionName).find((entry) => entry.subPath === subPath);
+  const published = getEntriesByCollection(collectionName).find(
+    (entry) => entry.subPath === subPath,
+  );
+
+  return published
+    ? (getRenamedUnpublishedEntry({ collectionName, entry: published }) ?? published)
+    : undefined;
 };

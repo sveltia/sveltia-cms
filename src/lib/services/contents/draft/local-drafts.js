@@ -199,6 +199,12 @@ const toLocalDraft = (collection, backup) => {
       ? findRouteEntry({ collectionName, subPath, pullRequestNumber })
       : undefined;
 
+  // The route opens the draft that has renamed the entry at this sub path, where the backup, which
+  // is looked up by the draft’s sub path, wouldn’t be restored. Keep it until the rename is gone
+  if (entry && entry.subPath !== subPath) {
+    return undefined;
+  }
+
   if (entry) {
     return {
       ...base,

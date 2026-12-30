@@ -27,7 +27,11 @@ import {
 import { showContentOverlay } from '$lib/services/contents/editor';
 import { user } from '$lib/services/user/account.svelte';
 import { prefs } from '$lib/services/user/prefs.svelte';
-import { getForkUnpublishedEntry, getUnpublishedEntry } from '$lib/services/workflow';
+import {
+  getForkUnpublishedEntry,
+  getRenamedUnpublishedEntry,
+  getUnpublishedEntry,
+} from '$lib/services/workflow';
 import { createMockEntry } from '$lib/test/factories';
 
 vi.mock('@sveltia/i18n', () => ({ _: vi.fn((key) => key), locale: { current: 'en' } }));
@@ -59,6 +63,7 @@ vi.mock('$lib/services/contents/entry/summary', async (importOriginal) => ({
 vi.mock('$lib/services/user/prefs.svelte', () => ({ prefs: {} }));
 vi.mock('$lib/services/workflow', () => ({
   getForkUnpublishedEntry: vi.fn(),
+  getRenamedUnpublishedEntry: vi.fn(),
   getUnpublishedEntry: vi.fn(),
 }));
 
@@ -93,6 +98,7 @@ beforeEach(() => {
   vi.mocked(getEntriesByCollection).mockReturnValue([]);
   vi.mocked(getUnpublishedEntry).mockReturnValue(undefined);
   vi.mocked(getForkUnpublishedEntry).mockReturnValue(undefined);
+  vi.mocked(getRenamedUnpublishedEntry).mockReturnValue(undefined);
 });
 
 describe('loadStoredBackups()', () => {
@@ -280,6 +286,21 @@ describe('getLocalDrafts()', () => {
       title: 'Summary of _index',
       path: '/collections/posts/entries/_index',
     });
+  });
+
+  test('leaves out the edits to an entry a pull request has renamed since', () => {
+    vi.mocked(getEntriesByCollection).mockReturnValue([createMockEntry({ slug: 'hello' })]);
+    vi.mocked(getRenamedUnpublishedEntry).mockReturnValue(
+      /** @type {any} */ ({ subPath: 'renamed' }),
+    );
+
+    expect(getDraft(createBackup('hello', { baseEntry: { subPath: 'hello' } }))).toBeUndefined();
+    expect(getDraft(createBackup('hello'))).toBeUndefined();
+    // Nor is it taken for a new index file
+    vi.mocked(getEntriesByCollection).mockReturnValue([
+      /** @type {any} */ ({ slug: '_index', subPath: '_index', locales: {} }),
+    ]);
+    expect(getDraft(createBackup('_index'))).toBeUndefined();
   });
 
   test('leaves out a draft whose entry is gone or another one', () => {
