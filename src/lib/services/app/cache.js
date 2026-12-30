@@ -8,7 +8,11 @@ import {
   TEST_BACKEND_ROOT_DIR_NAME,
 } from '$lib/services/backends/fs/test-constants';
 import { gitBackendServices } from '$lib/services/backends/git/services';
-import { LEGACY_USER_STORAGE_KEYS } from '$lib/services/user/constants';
+import {
+  LEGACY_USER_STORAGE_KEYS,
+  SIGNED_OUT_USER,
+  USER_STORAGE_KEY,
+} from '$lib/services/user/constants';
 
 /**
  * Names of the IndexedDB object stores holding cached file contents and directory listings,
@@ -116,7 +120,8 @@ const deleteDatabase = async (name) =>
 
 /**
  * Delete the local storage entries written by the CMS, leaving any entry owned by the site hosting
- * the CMS untouched.
+ * the CMS untouched. A sign-out is then left in place of the user, so the other tabs, which ignore
+ * a removed entry, end their sessions rather than write the preferences, API keys included, back.
  * @returns {Promise<void>}
  */
 const clearLocalStorage = async () => {
@@ -126,6 +131,7 @@ const clearLocalStorage = async () => {
     );
 
     await Promise.all(keys.map((key) => LocalStorage.delete(key)));
+    await LocalStorage.set(USER_STORAGE_KEY, SIGNED_OUT_USER);
   } catch {
     // Storage access may be denied, e.g. when third-party cookies are blocked
   }
@@ -135,7 +141,7 @@ const clearLocalStorage = async () => {
  * Delete all the data the CMS keeps in the browser: the IndexedDB databases holding cached files,
  * asset thumbnails, draft backups and UI settings, the local storage entries holding the user’s
  * sign-in state and preferences, the files stored by the `test-repo` backend, and the service
- * worker with the files it keeps.
+ * worker with the files it keeps. The user is signed out of the other tabs as well.
  * @returns {Promise<void>}
  */
 export const eraseAllData = async () => {
@@ -144,10 +150,9 @@ export const eraseAllData = async () => {
   // Before the local storage is cleared, which tells the service worker to remove
   await syncServiceWorker(undefined);
 
+  // Before the databases are deleted, as the other tabs stop using them once signed out
+  await clearLocalStorage();
+
   // None of these reject, so they can all run at once
-  await Promise.all([
-    ...names.map((name) => deleteDatabase(name)),
-    clearLocalStorage(),
-    clearTestBackendFiles(),
-  ]);
+  await Promise.all([...names.map((name) => deleteDatabase(name)), clearTestBackendFiles()]);
 };

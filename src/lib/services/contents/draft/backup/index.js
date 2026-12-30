@@ -31,6 +31,11 @@ import { createDeepState, getSnapshot } from '$lib/services/utils/state.svelte';
  */
 let backupTimeout = 0;
 /**
+ * Draft whose backup is scheduled by {@link scheduleBackup}.
+ * @type {EntryDraft | undefined}
+ */
+let scheduledDraft;
+/**
  * Incremented as each draft is checked for a backup by {@link restoreBackupIfNeeded}, so only the
  * latest check can ask about its backup, even if an earlier one is slower to look it up.
  */
@@ -301,6 +306,26 @@ export const resetBackupToastState = () => {
  */
 export const cancelBackup = () => {
   globalThis.clearTimeout(backupTimeout);
+  scheduledDraft = undefined;
+};
+
+/**
+ * Make the backup scheduled by {@link scheduleBackup} now, if any, as the session is about to end,
+ * after which there would be nowhere to store it. The store is taken before anything is awaited.
+ */
+export const flushBackup = async () => {
+  const draft = scheduledDraft;
+
+  cancelBackup();
+
+  if (draft) {
+    try {
+      await saveBackup(draft);
+    } catch (ex) {
+      // eslint-disable-next-line no-console
+      console.error('Failed to back up the draft.', ex);
+    }
+  }
 };
 
 /**
@@ -313,7 +338,9 @@ export const scheduleBackup = (draft) => {
   cancelBackup();
 
   if (draft && isBackupAvailable()) {
+    scheduledDraft = draft;
     backupTimeout = globalThis.setTimeout(() => {
+      scheduledDraft = undefined;
       saveBackup(draft);
     }, 500);
   }

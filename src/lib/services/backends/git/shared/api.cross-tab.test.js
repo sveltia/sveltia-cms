@@ -53,6 +53,11 @@ const server = { accessToken: '', refreshToken: '', count: 0 };
  * @type {((event: any) => void)[]}
  */
 let storageListeners = [];
+/**
+ * Error class of the tab opened last, as each tab loads the modules anew.
+ * @type {typeof import('./token-refresh-error').TokenRefreshRefusedError}
+ */
+let TokenRefreshRefusedError;
 
 /**
  * Handle a request to the mocked server.
@@ -100,6 +105,8 @@ const openTab = async (account) => {
   vi.doMock('$lib/services/user/account.svelte', () => ({ user }));
 
   const api = await import('./api');
+
+  ({ TokenRefreshRefusedError } = await import('./token-refresh-error'));
 
   Object.assign(api.apiConfig, {
     clientId: 'client-id',
@@ -196,34 +203,62 @@ describe('Token refresh across tabs', () => {
     expect(server.count).toBe(1);
   });
 
-  it('should refresh when no user is stored', async () => {
+  it('should refresh but store nothing when no user is stored', async () => {
     const tab = await openTab(ALICE);
 
     storage.clear();
     await expect(tab.api.fetchAPI('/user')).resolves.toEqual({ ok: true });
     expect(server.count).toBe(1);
-    expect(getStoredUser()).toEqual({ ...ALICE, token: 'access-1', refreshToken: 'refresh-1' });
+    expect(tab.user.account?.token).toBe('access-1');
+    expect(storage.size).toBe(0);
+  });
+
+  it('should not refresh a session ended on another tab', async () => {
+    const bob = { ...ALICE, id: 2, login: 'bob', token: 'bob', refreshToken: 'bob' };
+    const tab = await openTab(ALICE);
+
+    await [{ signedOut: true }, bob].reduce(async (previous, stored) => {
+      await previous;
+      storage.set(USER_STORAGE_KEY, JSON.stringify(stored));
+      await expect(tab.api.fetchAPI('/user')).rejects.toThrow(TokenRefreshRefusedError);
+      expect(getStoredUser()).toEqual(stored);
+    }, Promise.resolve());
+
+    expect(server.count).toBe(0);
+    expect(tab.user.account).toEqual(ALICE);
+  });
+
+  it('should drop the tokens if signed out while refreshing', async () => {
+    const tab = await openTab(ALICE);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url, init) => {
+        const response = await handleRequest(url, init);
+
+        if (url === TOKEN_URL) {
+          storage.set(USER_STORAGE_KEY, JSON.stringify({ signedOut: true }));
+        }
+
+        return response;
+      }),
+    );
+
+    await expect(tab.api.fetchAPI('/user')).rejects.toThrow(TokenRefreshRefusedError);
+    expect(tab.user.account).toEqual(ALICE);
+    expect(getStoredUser()).toEqual({ signedOut: true });
   });
 
   it('should not take the tokens of another account', async () => {
     const tab = await openTab(ALICE);
 
-    // Someone else has signed in on another tab
-    storage.set(
-      USER_STORAGE_KEY,
-      JSON.stringify({ ...ALICE, id: 2, login: 'bob', token: 'bob', refreshToken: 'bob' }),
-    );
-    await expect(tab.api.fetchAPI('/user')).resolves.toEqual({ ok: true });
-    expect(tab.user.account).toEqual({ ...ALICE, token: 'access-1', refreshToken: 'refresh-1' });
-
-    // Nor of the same account on another backend
-    server.accessToken = 'unknown';
+    // The same account on another backend
     storage.set(
       USER_STORAGE_KEY,
       JSON.stringify({ ...ALICE, backendName: 'github', token: 'gh', refreshToken: 'gh' }),
     );
     await expect(tab.api.fetchAPI('/user')).resolves.toEqual({ ok: true });
-    expect(tab.user.account?.token).toBe('access-2');
+    expect(tab.user.account?.token).toBe('access-1');
   });
 
   it('should not take the tokens of the same account ID on another host', async () => {

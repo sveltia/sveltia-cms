@@ -555,4 +555,53 @@ describe('prefs service', () => {
     // Should not throw
     await expect(wait()).resolves.toBeUndefined();
   });
+
+  it('should save the preferences right away, once loaded', async () => {
+    /** @type {(value: any) => void} */
+    let load = () => undefined;
+
+    mockLocalStorage.get.mockReturnValueOnce(
+      new Promise((resolve) => {
+        load = resolve;
+      }),
+    );
+
+    const { prefs, savePrefs } = await import('./prefs.svelte.js');
+
+    await savePrefs();
+    expect(mockLocalStorage.set).not.toHaveBeenCalled();
+
+    load({ theme: 'dark' });
+    await wait();
+    mockLocalStorage.set.mockClear();
+    await savePrefs();
+    expect(mockLocalStorage.set).toHaveBeenCalledWith(
+      'sveltia-cms.prefs',
+      expect.objectContaining({ theme: prefs.theme }),
+    );
+
+    mockLocalStorage.set.mockRejectedValueOnce(new Error('Quota'));
+    await expect(savePrefs()).resolves.toBeUndefined();
+  });
+
+  it('should replace the preferences with the stored ones', async () => {
+    mockLocalStorage.get.mockResolvedValue({
+      apiKeys: { google: 'key' },
+      logins: { cloud: 'me' },
+    });
+
+    const { prefs, reloadPrefs } = await import('./prefs.svelte.js');
+
+    await wait();
+    mockLocalStorage.get.mockResolvedValue({ apiKeys: {}, theme: 'light' });
+
+    await expect(reloadPrefs()).resolves.toBe(true);
+    expect(prefs.apiKeys).toEqual({});
+    expect(prefs.theme).toBe('light');
+    expect(prefs).not.toHaveProperty('logins');
+
+    mockLocalStorage.get.mockRejectedValue(new Error('SecurityError'));
+    await expect(reloadPrefs()).resolves.toBe(false);
+    expect(prefs.theme).toBe('light');
+  });
 });

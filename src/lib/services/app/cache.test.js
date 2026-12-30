@@ -18,7 +18,7 @@ vi.mock('$lib/services/backends/git/services', () => ({
 
 vi.mock('@sveltia/utils/storage', () => ({
   IndexedDB: vi.fn(),
-  LocalStorage: { keys: vi.fn(), delete: vi.fn() },
+  LocalStorage: { keys: vi.fn(), delete: vi.fn(), set: vi.fn() },
 }));
 
 /** @type {import('vitest').Mock} */
@@ -162,6 +162,22 @@ describe('eraseAllData()', () => {
     // Any entry owned by the site hosting the CMS is left alone
     expect(LocalStorage.delete).not.toHaveBeenCalledWith('my-site.cart');
     expect(removeEntry).toHaveBeenCalledWith('sveltia-cms-test', { recursive: true });
+  });
+
+  test('signs the other tabs out once the preferences are gone, before deleting the databases', async () => {
+    backend.current = { name: 'github', repository: { databaseName: 'github:owner/repo' } };
+    LocalStorage.keys.mockResolvedValue(['sveltia-cms.prefs', 'sveltia-cms.user']);
+
+    await eraseAllData();
+
+    expect(LocalStorage.set).toHaveBeenCalledExactlyOnceWith('sveltia-cms.user', {
+      signedOut: true,
+    });
+
+    const [order] = LocalStorage.set.mock.invocationCallOrder;
+
+    expect(Math.max(...LocalStorage.delete.mock.invocationCallOrder)).toBeLessThan(order);
+    expect(order).toBeLessThan(deleteDatabase.mock.invocationCallOrder[0]);
   });
 
   test('deletes the databases left behind by other repositories', async () => {

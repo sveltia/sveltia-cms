@@ -286,6 +286,20 @@ describe('updateUser, signOutUser and deleteUser', () => {
     expect(user.account).toMatchObject({ name: 'Ada', email: undefined });
   });
 
+  test('leave someone else who has signed in meanwhile alone', async () => {
+    additionsUsers.users = /** @type {any} */ (USERS);
+
+    const other = { backendName: 'github', login: 'other', role: 'viewer', refreshToken: 'other' };
+
+    vi.mocked(fetchAdditions).mockImplementation(async () => {
+      user.account = /** @type {any} */ (other);
+
+      return { users: USERS };
+    });
+    await updateUser('u1', { role: 'editor', name: 'Ada' });
+    expect(user.account).toEqual(other);
+  });
+
   test('don’t list the users again once the admin has given up the role', async () => {
     additionsUsers.users = /** @type {any} */ (USERS);
 

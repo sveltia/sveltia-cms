@@ -635,6 +635,24 @@ describe('changeName', () => {
     expect(user.account).toMatchObject({ name: 'Ed Itor', token: 'ghs_new' });
   });
 
+  test('leaves a user who signed out during the request signed out', async () => {
+    await ['/v1/auth/profile', '/v1/auth/session'].reduce(async (previous, signOutPath) => {
+      await previous;
+      user.account = /** @type {any} */ ({ ...ACCOUNT });
+      vi.mocked(fetchAdditions).mockImplementation(async (path) => {
+        if (path === signOutPath) {
+          user.account = undefined;
+        }
+
+        return path === '/v1/auth/session' ? SESSION : { user: SESSION.user };
+      });
+
+      await changeName('Ed Itor');
+
+      expect(user.account).toBeUndefined();
+    }, Promise.resolve());
+  });
+
   test('passes on a refused change', async () => {
     const error = new Error('Invalid', { cause: { status: 400, code: 'invalid_body' } });
 
@@ -691,6 +709,46 @@ describe('changePassword', () => {
     await changePassword('old password', 'new password');
 
     expect(user.account).toMatchObject({ token: 'ghs_old', refreshToken: 'session-2' });
+  });
+
+  test('ends the new session if the user signed out during the request', async () => {
+    user.account = /** @type {any} */ ({ ...ACCOUNT });
+    vi.mocked(fetchAdditions).mockImplementation(async (path) => {
+      if (path === '/v1/auth/password') {
+        user.account = undefined;
+
+        return { session_token: 'session-2' };
+      }
+
+      return path === '/version' ? VERSION : {};
+    });
+
+    await changePassword('old password', 'new password');
+
+    expect(user.account).toBeUndefined();
+    expect(fetchAdditions).toHaveBeenLastCalledWith('/v1/auth/sign-out', {
+      method: 'POST',
+      token: 'session-2',
+    });
+  });
+
+  test('leaves another user who signed in during the request signed in', async () => {
+    const bob = /** @type {any} */ ({ ...ACCOUNT, login: 'bob', refreshToken: 'session-bob' });
+
+    user.account = /** @type {any} */ ({ ...ACCOUNT });
+    vi.mocked(fetchAdditions).mockImplementation(async (path) => {
+      if (path === '/v1/auth/password') {
+        user.account = bob;
+
+        return { session_token: 'session-2' };
+      }
+
+      return path === '/version' ? VERSION : {};
+    });
+
+    await changePassword('old password', 'new password');
+
+    expect(user.account).toEqual(bob);
   });
 
   test('keeps the session when the change is refused', async () => {
@@ -841,7 +899,11 @@ describe('cancelPasswordChange', () => {
 
 describe('linkProviderAccount', () => {
   test('links the account in a popup, carries on with the new session and ends the old one', async () => {
-    user.account = /** @type {any} */ ({ backendName: 'github', refreshToken: 'session-1' });
+    user.account = /** @type {any} */ ({
+      backendName: 'github',
+      login: 'editor',
+      refreshToken: 'session-1',
+    });
     vi.mocked(initClientSideAuth).mockResolvedValue({ token: 'ghu_x', refreshToken: 'session-2' });
     respond({
       '/v1/auth/link/github': { link: 'link 1&x' },
@@ -871,7 +933,7 @@ describe('linkProviderAccount', () => {
   });
 
   test('keeps the account when linking fails', async () => {
-    const account = { backendName: 'github', refreshToken: 'session-1' };
+    const account = { backendName: 'github', login: 'editor', refreshToken: 'session-1' };
 
     user.account = /** @type {any} */ (account);
     vi.mocked(initClientSideAuth).mockRejectedValue(new Error('Closed'));
@@ -881,8 +943,38 @@ describe('linkProviderAccount', () => {
     expect(user.account).toEqual(account);
   });
 
+  test('ends the new session if the user signed out while linking', async () => {
+    user.account = /** @type {any} */ ({
+      backendName: 'github',
+      login: 'editor',
+      refreshToken: 'session-1',
+    });
+    vi.mocked(initClientSideAuth).mockImplementation(async () => {
+      user.account = undefined;
+
+      return /** @type {any} */ ({ token: 'ghu_x', refreshToken: 'session-2' });
+    });
+    respond({
+      '/v1/auth/link/github': { link: 'link-1' },
+      '/v1/auth/session': SESSION,
+      '/v1/auth/sign-out': {},
+    });
+
+    await linkProviderAccount();
+
+    expect(user.account).toBeUndefined();
+    expect(fetchAdditions).toHaveBeenCalledWith('/v1/auth/sign-out', {
+      method: 'POST',
+      token: 'session-2',
+    });
+  });
+
   test('leaves a user who signed out in the meantime signed out', async () => {
-    user.account = /** @type {any} */ ({ backendName: 'github', refreshToken: 'session-1' });
+    user.account = /** @type {any} */ ({
+      backendName: 'github',
+      login: 'editor',
+      refreshToken: 'session-1',
+    });
     vi.mocked(initClientSideAuth).mockImplementation(async () => {
       user.account = undefined;
       throw new Error('Closed');

@@ -5,6 +5,7 @@ import { generatePassword } from '$lib/services/additions/user-form';
 import { getAdditionsProvider } from '$lib/services/app/additions';
 import { cmsConfig } from '$lib/services/config';
 import { user } from '$lib/services/user/account.svelte';
+import { isSameAccount } from '$lib/services/user/stored-account';
 import { createGeneration } from '$lib/services/utils/generation';
 
 /**
@@ -311,8 +312,10 @@ export const createUser = async ({ username, name, email, role, account, emailOn
  * @throws {Error} When the service refuses the change, e.g. for the last admin.
  */
 export const updateUser = async (id, changes) => {
+  const currentUser = user.account;
+
   const isSelf =
-    additionsUsers.users.find((target) => target.id === id)?.username === user.account?.login;
+    additionsUsers.users.find((target) => target.id === id)?.username === currentUser?.login;
 
   // The service takes the account on the Git host under the provider ID
   const { account, ...rest } = changes;
@@ -324,8 +327,9 @@ export const updateUser = async (id, changes) => {
     });
 
     // An admin who changes their own details sees the change straight away, e.g. losing this page
-    // with another role, or the new name in the account menu and the Account settings panel
-    if (isSelf && user.account) {
+    // with another role, or the new name in the account menu and the Account settings panel. It’s
+    // not for someone else who has signed in meanwhile
+    if (isSelf && currentUser && user.account && isSameAccount(user.account, currentUser)) {
       const { name, email, role } = changes;
 
       user.account = {

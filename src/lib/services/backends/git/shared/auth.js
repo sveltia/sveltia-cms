@@ -8,7 +8,8 @@ import {
   apiConfig as sharedApiConfig,
 } from '$lib/services/backends/git/shared/api';
 import { cmsConfig } from '$lib/services/config';
-import { USER_STORAGE_KEY } from '$lib/services/user/constants';
+import { SIGNED_OUT_USER, USER_STORAGE_KEY } from '$lib/services/user/constants';
+import { isSignedOutMarker, readStoredUser } from '$lib/services/user/stored-account';
 import { createRawState } from '$lib/services/utils/state.svelte';
 
 /**
@@ -437,8 +438,12 @@ export const initClientSideAuth = async ({
   });
 
   // Store the user info only with the backend name, so the automatic sign-in flow that triggers
-  // `finishClientSideAuth` below will work
-  await LocalStorage.set(USER_STORAGE_KEY, { backendName });
+  // `finishClientSideAuth` below will work. If the last user has signed out, that’s kept until the
+  // next one has signed in, for a tab that doesn’t know yet, e.g. in the back/forward cache
+  await LocalStorage.set(USER_STORAGE_KEY, {
+    backendName,
+    ...(isSignedOutMarker(await readStoredUser()) ? SIGNED_OUT_USER : {}),
+  });
 
   // Check if the popup was closed while we were doing async operations
   if (popup.closed) {

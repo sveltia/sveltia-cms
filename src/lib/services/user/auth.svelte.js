@@ -3,6 +3,7 @@ import { isObject } from '@sveltia/utils/object';
 import { LocalStorage } from '@sveltia/utils/storage';
 
 import {
+  getAdditions,
   isAdditionsEnabled,
   loadAdditions,
   requireAdditions,
@@ -30,9 +31,21 @@ import { resetPrivateConfig } from '$lib/services/config/private';
 import { prepareCustomFieldDefaults } from '$lib/services/contents/fields/custom/defaults';
 import { MODEL_PREF_KEYS } from '$lib/services/integrations/ai/model-pref-keys';
 import { user } from '$lib/services/user/account.svelte';
-import { LEGACY_USER_STORAGE_KEYS, USER_STORAGE_KEY } from '$lib/services/user/constants';
+import {
+  LEGACY_USER_STORAGE_KEYS,
+  SIGNED_OUT_USER,
+  USER_STORAGE_KEY,
+} from '$lib/services/user/constants';
+import { dismissPendingPrompts } from '$lib/services/user/dismiss-prompts';
 import { decodeMagicLinkData, pickMagicLinkPrefs } from '$lib/services/user/magic-link';
-import { prefs } from '$lib/services/user/prefs.svelte';
+import { prefs, reloadPrefs, savePrefs } from '$lib/services/user/prefs.svelte';
+import {
+  isSameAccount,
+  isSessionEnded,
+  isSessionEndedInStorage,
+  isSignedOutMarker,
+  readStoredUser,
+} from '$lib/services/user/stored-account';
 import { isNetworkError } from '$lib/services/utils/networking';
 import { createRawState, requestAnswer } from '$lib/services/utils/state.svelte';
 import { finishLoadingUnpublishedEntries } from '$lib/services/workflow';
@@ -142,22 +155,207 @@ const clearMagicLinkCredentials = (account) => {
 };
 
 /**
- * Clear the cached user token so the sign-in form is shown on next load. The user caches left by
- * Netlify/Decap CMS, which may also hold a token, are removed as well, and so are the credentials
- * copied with a magic link. The private configuration file, if any, is dropped too, as it’s only
- * for signed-in users.
+ * Stop showing the signed-in user’s content.
  */
-const clearUserCache = async () => {
-  clearMagicLinkCredentials();
-  await Promise.all([
-    LocalStorage.set(USER_STORAGE_KEY, {}),
-    ...LEGACY_USER_STORAGE_KEYS.map((key) => LocalStorage.delete(key)),
-  ]);
+const clearSession = async () => {
   user.account = undefined;
   auth.unauthenticated = true;
   // Once the content is no longer shown, as it may depend on the collections in the file
   await resetPrivateConfig();
 };
+
+/**
+ * Clear the cached user token so the sign-in form is shown on next load. The user caches left by
+ * Netlify/Decap CMS, which may also hold a token, are removed as well, and so are the credentials
+ * copied with a magic link. The private configuration file, if any, is dropped too, as it’s only
+ * for signed-in users. After a failure, check {@link handleEndedSession} first: once the session
+ * has ended in another tab, the stored user tells the other tabs so, or is another user. A sign-out
+ * still stored is kept, and so is a user of another CMS install on this origin who has signed in
+ * since this tab did.
+ * @param {object} [options] Options.
+ * @param {boolean} [options.signingOut] Whether the user has asked to sign out, which the other
+ * tabs are told about.
+ */
+const clearUserCache = async ({ signingOut = false } = {}) => {
+  clearMagicLinkCredentials();
+
+  const { account } = user;
+  const stored = await readStoredUser();
+  const signedOut = signingOut || isSignedOutMarker(stored);
+  const isOthers = !signingOut && !!account && !!stored?.token && !isSameAccount(stored, account);
+
+  await Promise.all([
+    isOthers ? undefined : LocalStorage.set(USER_STORAGE_KEY, signedOut ? SIGNED_OUT_USER : {}),
+    ...LEGACY_USER_STORAGE_KEYS.map((key) => LocalStorage.delete(key)),
+  ]);
+  await clearSession();
+};
+
+/**
+ * Discard everything left of a session that has been cleared.
+ */
+const discardSession = async () => {
+  await selectBackend(undefined);
+  discardSiteData();
+  // A magic link still waiting for an answer would sign the user back in
+  magicLinkConfirmation.current?.respond(false);
+  // The next person to sign in starts on the content library, rather than on the page this user
+  // left, which they may not be allowed to see, e.g. the Administration page. Nothing is shown at
+  // that path until then, so the change isn’t announced
+  goto('', { replaceState: true, notifyChange: false });
+};
+
+/**
+ * Take the preferences another tab has saved after removing the integration credentials from them,
+ * so this tab doesn’t write its own copy back. If they can’t be read, remove them here.
+ */
+const adoptStoredPrefs = async () => {
+  if (!(await reloadPrefs())) {
+    clearIntegrationCredentials();
+  }
+};
+
+/**
+ * Number of times another tab has ended the session, or signed out while no one was signed in here.
+ * See {@link createSessionEndCheck}.
+ */
+let endedSessionCount = 0;
+
+/**
+ * Create a check telling whether the session has been ended from another tab since the call, so a
+ * sign-in still on its way doesn’t bring it back.
+ * @returns {() => boolean} Function returning `true` if it has.
+ */
+const createSessionEndCheck = () => {
+  const count = endedSessionCount;
+
+  return () => count !== endedSessionCount;
+};
+
+/**
+ * Drop a sign-in to Sveltia CMS Additions waiting for a new password or new Git tokens, whose
+ * session would otherwise stay usable in this tab. Call this with no account in the user store: the
+ * session of the signed-in user has been ended by the tab they signed out from.
+ */
+const forgetPendingAdditionsSignIn = () => {
+  getAdditions()?.signOutFromAdditions();
+};
+
+/**
+ * The session being ended from another tab, if any. The sign-in form shown once the account is
+ * cleared signs in automatically, possibly as another user, which has to wait until then.
+ * @type {Promise<void> | undefined}
+ */
+let endingSession;
+
+/**
+ * End the session in this tab, as the user has signed out, or another one has signed in, on another
+ * tab. Unlike {@link signOut}, the backend session is left alone, nothing is written to the stored
+ * user, and there’s no redirect to the `logout_redirect_url`.
+ * @returns {Promise<void>} Resolves once done. It never rejects.
+ */
+const endSessionFromElsewhere = () => {
+  endedSessionCount += 1;
+  stopLoadingSiteData();
+
+  // This can happen at any time, unlike signing out, e.g. while an entry is being edited
+  try {
+    dismissPendingPrompts();
+  } catch (ex) {
+    // The session has to end all the same
+    // eslint-disable-next-line no-console
+    console.error('Failed to close the dialogs.', ex);
+  }
+
+  // The account is cleared before anything is awaited, so this doesn’t run twice
+  const cleared = clearSession();
+
+  auth.signingIn = false;
+  forgetPendingAdditionsSignIn();
+  // The preferences don’t wait for the rest, whose failure mustn’t leave the credentials behind
+  endingSession = Promise.allSettled([cleared.finally(discardSession), adoptStoredPrefs()]).then(
+    () => undefined,
+  );
+
+  return endingSession;
+};
+
+/**
+ * Check whether the session has ended in another tab, ending it here as well if that hasn’t been
+ * done yet, e.g. after a failure that may be because of it.
+ * @param {() => boolean} isEnded Check returning `true` if it has been dealt with already.
+ * @returns {Promise<boolean>} Result.
+ */
+const handleEndedSession = async (isEnded) => {
+  if (isEnded()) {
+    return true;
+  }
+
+  if (user.account && (await isSessionEndedInStorage(user.account))) {
+    await endSessionFromElsewhere();
+
+    return true;
+  }
+
+  return false;
+};
+
+/**
+ * React to a change to the stored user made by another tab.
+ * @param {any} stored Stored value.
+ */
+const onStoredUserChange = (stored) => {
+  if (user.account) {
+    if (isSessionEnded(stored, user.account)) {
+      endSessionFromElsewhere();
+    }
+  } else if (isSignedOutMarker(stored)) {
+    // An automatic sign-in may be getting ready with the cached user
+    endedSessionCount += 1;
+    // Someone not signed in here may still have the credentials in memory
+    adoptStoredPrefs();
+    forgetPendingAdditionsSignIn();
+  }
+};
+
+globalThis.addEventListener?.('storage', ({ key, newValue }) => {
+  if (key !== USER_STORAGE_KEY || !newValue) {
+    return;
+  }
+
+  /** @type {any} */
+  let stored;
+
+  try {
+    stored = JSON.parse(newValue);
+  } catch {
+    return;
+  }
+
+  onStoredUserChange(stored);
+});
+
+// A page restored from the back/forward cache has missed the `storage` events. A sign-out may have
+// been replaced since, e.g. by someone else’s failed sign-in, so the session only goes on if it’s
+// still the stored one. The preferences may have been changed as well. Without access to the
+// storage, there’s nothing to compare
+globalThis.addEventListener?.('pageshow', async ({ persisted }) => {
+  const stored = persisted ? await readStoredUser() : undefined;
+
+  if (stored === undefined) {
+    return;
+  }
+
+  if (
+    user.account &&
+    (!isObject(stored) || isSignedOutMarker(stored) || !isSameAccount(stored, user.account))
+  ) {
+    endSessionFromElsewhere();
+  } else {
+    onStoredUserChange(stored);
+    adoptStoredPrefs();
+  }
+});
 
 /**
  * Check if a request has been refused as the token has expired or been revoked, or the user has no
@@ -446,6 +644,7 @@ export const copyMagicLinkPrefs = (copiedPrefs, account) => {
  * backend is Git-based and user’s auth token is found.
  */
 export const signInAutomatically = async () => {
+  await endingSession;
   resetError();
 
   // This tab was opened with a sign-in link Sveltia CMS Additions sent by email, which the user
@@ -470,6 +669,8 @@ export const signInAutomatically = async () => {
   let _user = magicLinkUser ? await confirmMagicLink(magicLinkUser.token) : undefined;
   // The account has been verified already if the user has accepted a magic link
   const verified = !!_user;
+  // Created once any magic link has been answered, as the user signs in to it deliberately
+  const isEnded = createSessionEndCheck();
 
   // Fall back to the cached user, which also covers a declined or invalid magic link
   _user ??= await getUserCache();
@@ -483,9 +684,26 @@ export const signInAutomatically = async () => {
     resetError();
   }
 
+  // Signed out on another tab while getting ready, so the cached user just read mustn’t be used
+  if (isEnded()) {
+    return;
+  }
+
   // If no cached user info is found, simply return as we cannot sign in automatically
   if (!_user) {
     return;
+  }
+
+  // Loading the backend may have taken a while, so take the cached user as they are now, or leave
+  // them alone if they have been replaced by someone else on another tab
+  if (!verified) {
+    const currentUser = await getUserCache();
+
+    if (!currentUser || !isSameAccount(currentUser, _user)) {
+      return;
+    }
+
+    _user = currentUser;
   }
 
   // A user cached with another backend, e.g. before the site moved from GitLab to GitHub, holds a
@@ -521,6 +739,10 @@ export const signInAutomatically = async () => {
     try {
       _user = /** @type {User} */ (await _backend.signIn({ token, refreshToken, auto: true }));
     } catch (/** @type {any} */ ex) {
+      if (await handleEndedSession(isEnded)) {
+        return;
+      }
+
       // eslint-disable-next-line no-use-before-define
       if (isNetworkError(ex) && (await signInOffline(_backend))) {
         return;
@@ -539,6 +761,11 @@ export const signInAutomatically = async () => {
         logError(ex);
       }
     }
+  }
+
+  // Signed out on another tab while signing in
+  if (isEnded()) {
+    return;
   }
 
   auth.signingIn = false;
@@ -565,6 +792,10 @@ export const signInAutomatically = async () => {
   try {
     await loadRepositoryData(_backend);
   } catch (/** @type {any} */ ex) {
+    if (await handleEndedSession(isEnded)) {
+      return;
+    }
+
     // The API request may fail if the cached token has been expired or revoked. Then let the user
     // sign in again
     if (isAccessRefused(ex)) {
@@ -616,7 +847,7 @@ const resumeSession = async (_backend) => {
 
     return true;
   } catch (/** @type {any} */ ex) {
-    if (isStale()) {
+    if (await handleEndedSession(isStale)) {
       return false;
     }
 
@@ -654,6 +885,7 @@ const signInOffline = async (_backend) => {
   }
 
   const { branch } = repository;
+  const isEnded = createSessionEndCheck();
 
   startOfflineSession(async () => {
     // The default branch may have been changed since, so it’s looked up again if not configured
@@ -667,12 +899,26 @@ const signInOffline = async (_backend) => {
     await prepareCustomFieldDefaults();
     await loadCachedFiles(repository);
   } catch (ex) {
+    if (isEnded()) {
+      discardSiteData();
+
+      return true;
+    }
+
     // eslint-disable-next-line no-console
     console.error('Failed to load the cached files.', ex);
     endOfflineSession();
     repository.branch = branch;
 
     return false;
+  }
+
+  // Signed out on another tab meanwhile, so the files may have been loaded after the data of the
+  // session was discarded
+  if (isEnded()) {
+    discardSiteData();
+
+    return true;
   }
 
   // There are none to show, as they’re not cached
@@ -749,9 +995,15 @@ export const signInManually = async (_backendName, token, credentials = {}) => {
   auth.emailedSignIn = undefined;
   user.account = _user;
 
+  const isEnded = createSessionEndCheck();
+
   try {
     await loadRepositoryData(_backend);
   } catch (/** @type {any} */ ex) {
+    if (await handleEndedSession(isEnded)) {
+      return;
+    }
+
     logLoadError(ex, 'dataFetch');
     await clearUserCacheIfNeeded(ex);
   }
@@ -803,17 +1055,11 @@ export const signOut = async () => {
     console.error(ex);
   }
 
-  await clearUserCache();
+  // Saved before the other tabs are told to read them
   clearIntegrationCredentials();
-
-  await selectBackend(undefined);
-  discardSiteData();
-  // A magic link still waiting for an answer would sign the user back in
-  magicLinkConfirmation.current?.respond(false);
-  // The next person to sign in starts on the content library, rather than on the page this user
-  // left, which they may not be allowed to see, e.g. the Administration page. Nothing is shown at
-  // that path until then, so the change isn’t announced
-  goto('', { replaceState: true, notifyChange: false });
+  await savePrefs();
+  await clearUserCache({ signingOut: true });
+  await discardSession();
 
   if (redirectURL) {
     window.location.href = redirectURL;

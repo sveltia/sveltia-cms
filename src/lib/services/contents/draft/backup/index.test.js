@@ -97,6 +97,7 @@ describe('draft/backup', () => {
   let resetBackupToastState;
   let scheduleBackup;
   let cancelBackup;
+  let flushBackup;
 
   // Mock IndexedDB constructor to return our mock (must happen before importing backup module)
   // Vitest 4 requires proper constructor with 'class' keyword
@@ -135,6 +136,7 @@ describe('draft/backup', () => {
       resetBackupToastState,
       scheduleBackup,
       cancelBackup,
+      flushBackup,
     } = backupModule);
 
     // Mock stores
@@ -1554,6 +1556,29 @@ describe('draft/backup', () => {
       expect(mockBackupDB.put).toHaveBeenCalledWith(
         expect.objectContaining({ currentValues: { en: { title: 'Hello' } } }),
       );
+    });
+
+    it('should save a scheduled backup right away, once', async () => {
+      await flushBackup();
+      expect(mockBackupDB.put).not.toHaveBeenCalled();
+
+      scheduleBackup(createDraft('Hello'));
+      await flushBackup();
+      expect(mockBackupDB.put).toHaveBeenCalledOnce();
+
+      await vi.advanceTimersByTimeAsync(600);
+      await flushBackup();
+      expect(mockBackupDB.put).toHaveBeenCalledOnce();
+    });
+
+    it('should log a failure to save a scheduled backup', async () => {
+      const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      mockBackupDB.put.mockRejectedValueOnce(new Error('Quota'));
+      scheduleBackup(createDraft('Hello'));
+      await expect(flushBackup()).resolves.toBeUndefined();
+      expect(consoleErrorSpy).toHaveBeenCalledOnce();
+      consoleErrorSpy.mockRestore();
     });
 
     it('should only save the latest of the drafts scheduled in a row', async () => {

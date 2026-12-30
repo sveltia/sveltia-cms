@@ -864,6 +864,27 @@ describe('git/shared/auth', () => {
   });
 
   describe('initClientSideAuth', () => {
+    it('should keep the sign-out marker while the popup is open', async () => {
+      mockWindow.open.mockReturnValue(mockPopup);
+      vi.mocked(LocalStorage.get).mockResolvedValueOnce({ signedOut: true });
+
+      const args = {
+        backendName: 'gitlab',
+        clientId: 'test-client-id',
+        authURL: 'https://gitlab.com/oauth/authorize',
+        scope: 'api',
+      };
+
+      initClientSideAuth(args).catch(() => undefined);
+
+      await vi.waitFor(() => {
+        expect(LocalStorage.set).toHaveBeenCalledWith('sveltia-cms.user', {
+          backendName: 'gitlab',
+          signedOut: true,
+        });
+      });
+    });
+
     it('should initialize client-side auth with PKCE', async () => {
       mockWindow.open.mockReturnValue(mockPopup);
 

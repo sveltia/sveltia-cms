@@ -75,8 +75,10 @@ vi.mock('$lib/services/contents', () => ({
 }));
 
 const mockChangeTemporaryPassword = vi.hoisted(() => vi.fn());
+const mockGetAdditions = vi.hoisted(() => vi.fn());
 
 vi.mock('$lib/services/app/additions', () => ({
+  getAdditions: mockGetAdditions,
   isAdditionsEnabled: vi.fn(() => false),
   loadAdditions: vi.fn(async () => undefined),
   requireAdditions: vi.fn(() => ({ changeTemporaryPassword: mockChangeTemporaryPassword })),
@@ -87,8 +89,19 @@ vi.mock('$lib/services/user/account.svelte', () => ({
   user: mockUser,
 }));
 
+const mockReloadPrefs = vi.hoisted(() => vi.fn());
+const mockSavePrefs = vi.hoisted(() => vi.fn());
+
 vi.mock('$lib/services/user/prefs.svelte', () => ({
   prefs: mockPrefs,
+  reloadPrefs: mockReloadPrefs,
+  savePrefs: mockSavePrefs,
+}));
+
+const mockDismissPendingPrompts = vi.hoisted(() => vi.fn());
+
+vi.mock('$lib/services/user/dismiss-prompts', () => ({
+  dismissPendingPrompts: mockDismissPendingPrompts,
 }));
 
 vi.mock('$lib/services/workflow', () => ({
@@ -2200,6 +2213,9 @@ describe('auth service', () => {
       mockBackendStore.current = mockBackend;
       mockBackend.signIn.mockResolvedValue(user);
 
+      // The user is stored once signed in
+      mockLocalStorage.get.mockResolvedValue(user);
+
       const fetchError = new Error('Not a collaborator of the repository');
 
       mockBackend.fetchFiles.mockRejectedValue(fetchError);
@@ -2289,6 +2305,21 @@ describe('auth service', () => {
   });
 
   describe('signOut', () => {
+    it('should save the preferences without credentials before telling other tabs', async () => {
+      /** @type {any[]} */
+      const saved = [];
+
+      mockPrefs.apiKeys = { google: 'key' };
+      mockSavePrefs.mockImplementationOnce(async () => {
+        saved.push(structuredClone(mockPrefs), mockLocalStorage.set.mock.calls.length);
+      });
+
+      await authModule.signOut();
+
+      expect(saved).toEqual([{ apiKeys: {} }, 0]);
+      expect(mockLocalStorage.set).toHaveBeenCalledWith('sveltia-cms.user', { signedOut: true });
+    });
+
     it('should sign out and reset state', async () => {
       mockBackend.signOut.mockResolvedValue(undefined);
       mockUnpublishedEntries.current = [{}];
@@ -2334,7 +2365,7 @@ describe('auth service', () => {
       expect(mockBackend.signOut).toHaveBeenCalled();
       // The content model of the private config file is only for signed-in users
       expect(mockResetPrivateConfig).toHaveBeenCalledOnce();
-      expect(mockLocalStorage.set).toHaveBeenCalledWith('sveltia-cms.user', {});
+      expect(mockLocalStorage.set).toHaveBeenCalledWith('sveltia-cms.user', { signedOut: true });
       expect(mockBackendName.current).toEqual(undefined);
       expect(mockUser.account).toBeUndefined();
       expect(auth.unauthenticated).toBe(true);
@@ -2377,7 +2408,7 @@ describe('auth service', () => {
 
       await expect(authModule.signOut()).resolves.toBeUndefined();
 
-      expect(mockLocalStorage.set).toHaveBeenCalledWith('sveltia-cms.user', {});
+      expect(mockLocalStorage.set).toHaveBeenCalledWith('sveltia-cms.user', { signedOut: true });
       expect(mockUser.account).toBeUndefined();
       expect(consoleErrorSpy).toHaveBeenCalledWith(expect.any(Error));
 
@@ -2429,6 +2460,397 @@ describe('auth service', () => {
       expect(global.window.location.href).toBe('https://example.com/goodbye');
 
       global.window = originalWindow;
+    });
+  });
+
+  describe('session ended on another tab', () => {
+    const alice = { backendName: 'github', id: 1, login: 'alice', token: 'alice-token' };
+    const bob = { backendName: 'github', id: 2, login: 'bob', token: 'bob-token' };
+    const marker = { signedOut: true };
+    /** @type {Record<string, (event: any) => any>} */
+    let listeners;
+    /** @type {any} */
+    let stored;
+
+    /**
+     * Change the stored user as another tab would.
+     * @param {any} value New value.
+     */
+    const changeStoredUser = (value) => {
+      stored = value;
+      listeners.storage({ key: 'sveltia-cms.user', newValue: JSON.stringify(value) });
+    };
+
+    beforeEach(async () => {
+      listeners = {};
+      stored = alice;
+      mockLocalStorage.get.mockImplementation(async (key) =>
+        key === 'sveltia-cms.user' ? stored : null,
+      );
+      mockReloadPrefs.mockResolvedValue(true);
+      mockBackend.signIn.mockResolvedValue(alice);
+      mockBackend.fetchFiles.mockResolvedValue(undefined);
+
+      vi.stubGlobal('addEventListener', (/** @type {string} */ type, /** @type {any} */ func) => {
+        listeners[type] = func;
+      });
+      vi.resetModules();
+      authModule = await import('./auth.svelte.js');
+      ({ auth } = authModule);
+    });
+
+    /**
+     * Check that the session has been ended without touching the stored user.
+     */
+    const expectEnded = async () => {
+      await vi.waitFor(() => {
+        expect(mockReloadPrefs).toHaveBeenCalled();
+        // The last step
+        expect(mockGoto).toHaveBeenCalledWith('', { replaceState: true, notifyChange: false });
+      });
+
+      expect(mockUser.account).toBeUndefined();
+      expect(auth.unauthenticated).toBe(true);
+      expect(auth.signingIn).toBe(false);
+      expect(mockLocalStorage.set).not.toHaveBeenCalled();
+      expect(mockBackend.signOut).not.toHaveBeenCalled();
+      expect(mockBackendName.current).toBeUndefined();
+      expect(mockDismissPendingPrompts).toHaveBeenCalled();
+    };
+
+    it('should end the session once, after a sign-out', async () => {
+      mockUser.account = alice;
+      mockDataLoaded.current = true;
+
+      const generation = mockDataGeneration.current;
+
+      changeStoredUser(marker);
+      changeStoredUser(marker);
+      await expectEnded();
+
+      expect(mockDataLoaded.current).toBe(false);
+      expect(mockDismissPendingPrompts).toHaveBeenCalledOnce();
+      expect(mockDataGeneration.current).toBe(generation + 1);
+      expect(mockResetPrivateConfig).toHaveBeenCalledOnce();
+    });
+
+    it('should end the session once another account has signed in', async () => {
+      mockUser.account = alice;
+      changeStoredUser(bob);
+      await expectEnded();
+    });
+
+    it('should remove the credentials if the preferences can’t be read', async () => {
+      mockReloadPrefs.mockResolvedValue(false);
+      mockUser.account = alice;
+      mockPrefs.apiKeys = { google: 'key' };
+      changeStoredUser(marker);
+      await vi.waitFor(() => {
+        expect(mockPrefs.apiKeys).toEqual({});
+      });
+    });
+
+    it('should take the preferences even if another step fails', async () => {
+      mockResetPrivateConfig.mockRejectedValueOnce(new Error('Failed'));
+      mockUser.account = alice;
+      changeStoredUser(marker);
+      await expectEnded();
+    });
+
+    it('should wait for the session to be ended before signing in another user', async () => {
+      const { promise, resolve } = Promise.withResolvers();
+
+      mockResetPrivateConfig.mockReturnValueOnce(promise);
+      mockUser.account = alice;
+      mockBackend.signIn.mockResolvedValue(bob);
+      changeStoredUser(bob);
+
+      // Called by the sign-in form, shown as soon as the account is cleared
+      const signedIn = authModule.signInAutomatically();
+
+      await new Promise((done) => {
+        setTimeout(done);
+      });
+      expect(mockBackend.signIn).not.toHaveBeenCalled();
+
+      resolve(undefined);
+      await signedIn;
+      expect(mockUser.account).toEqual(bob);
+      expect(mockBackendName.current).toBe('github');
+      expect(mockLocalStorage.set).not.toHaveBeenCalled();
+    });
+
+    it('should ignore other changes', () => {
+      mockUser.account = alice;
+
+      [
+        {},
+        null,
+        { backendName: 'github' },
+        { ...bob, backendName: 'gitlab' },
+        { ...alice, login: 'renamed', token: 'new-token' },
+      ].forEach(changeStoredUser);
+
+      listeners.storage({ key: 'sveltia-cms.prefs', newValue: JSON.stringify(marker) });
+      listeners.storage({ key: 'sveltia-cms.user', newValue: null });
+      listeners.storage({ key: 'sveltia-cms.user', newValue: '{' });
+
+      expect(mockUser.account).toBe(alice);
+      expect(mockReloadPrefs).not.toHaveBeenCalled();
+      expect(mockDismissPendingPrompts).not.toHaveBeenCalled();
+    });
+
+    it('should only take the preferences while no one is signed in', async () => {
+      changeStoredUser(bob);
+      expect(mockReloadPrefs).not.toHaveBeenCalled();
+
+      changeStoredUser(marker);
+      await vi.waitFor(() => {
+        expect(mockReloadPrefs).toHaveBeenCalled();
+      });
+      expect(mockDismissPendingPrompts).not.toHaveBeenCalled();
+    });
+
+    it('should check the stored user when restored from the back/forward cache', async () => {
+      mockUser.account = alice;
+      stored = marker;
+
+      await listeners.pageshow({ persisted: false });
+      expect(mockUser.account).toBe(alice);
+
+      await listeners.pageshow({ persisted: true });
+      await expectEnded();
+    });
+
+    it('should end a restored session if the sign-out has been replaced since', async () => {
+      await [{}, null, { backendName: 'github' }, { ...bob, backendName: 'gitlab' }].reduce(
+        async (previous, value) => {
+          await previous;
+          mockReloadPrefs.mockClear();
+          mockGoto.mockClear();
+          mockUser.account = alice;
+          stored = value;
+          await listeners.pageshow({ persisted: true });
+          await expectEnded();
+        },
+        Promise.resolve(),
+      );
+    });
+
+    it('should keep a restored session that is still stored, or can’t be checked', async () => {
+      mockUser.account = alice;
+      await listeners.pageshow({ persisted: true });
+      expect(mockUser.account).toBe(alice);
+      expect(mockReloadPrefs).toHaveBeenCalledOnce();
+
+      mockLocalStorage.get.mockRejectedValue(new Error('SecurityError'));
+      await listeners.pageshow({ persisted: true });
+      expect(mockUser.account).toBe(alice);
+    });
+
+    it('should stop a sign-in under way in a restored page after a sign-out', async () => {
+      mockBackend.signIn.mockImplementation(async () => {
+        stored = marker;
+        await listeners.pageshow({ persisted: true });
+
+        return alice;
+      });
+      await authModule.signInAutomatically();
+
+      expect(mockBackend.signIn).toHaveBeenCalled();
+      expect(mockReloadPrefs).toHaveBeenCalled();
+      expect(mockUser.account).toBeUndefined();
+      expect(mockLoadRepositoryData).not.toHaveBeenCalled();
+    });
+
+    it('should end the session even if the dialogs can’t be closed', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      mockDismissPendingPrompts.mockImplementationOnce(() => {
+        throw new Error('Failed');
+      });
+      mockUser.account = alice;
+      changeStoredUser(marker);
+      await expectEnded();
+    });
+
+    it('should not clear the user of another CMS install when the access is refused', async () => {
+      mockLoadRepositoryData.mockImplementation(async () => {
+        stored = { ...bob, backendName: 'gitlab' };
+        throw new Error('Failed', { cause: { status: 401 } });
+      });
+      await authModule.signInAutomatically();
+
+      expect(mockUser.account).toBeUndefined();
+      expect(mockLocalStorage.set).not.toHaveBeenCalled();
+    });
+
+    it('should keep the sign-out when clearing the user of another backend', async () => {
+      stored = { backendName: 'gitlab', signedOut: true };
+      await authModule.signInAutomatically();
+
+      expect(mockLocalStorage.set).toHaveBeenCalledWith('sveltia-cms.user', marker);
+    });
+
+    it('should not use a cached user signed out while getting ready', async () => {
+      const { selectBackend } = await import('$lib/services/backends');
+
+      vi.mocked(selectBackend).mockImplementationOnce(async () => {
+        changeStoredUser(marker);
+
+        return /** @type {any} */ (mockBackend);
+      });
+      await authModule.signInAutomatically();
+
+      expect(mockBackend.signIn).not.toHaveBeenCalled();
+      expect(mockUser.account).toBeUndefined();
+      expect(mockLocalStorage.set).not.toHaveBeenCalled();
+    });
+
+    it('should leave another user stored while getting ready alone', async () => {
+      const { selectBackend } = await import('$lib/services/backends');
+
+      vi.mocked(selectBackend).mockImplementationOnce(async () => {
+        changeStoredUser(bob);
+
+        return /** @type {any} */ (mockBackend);
+      });
+      await authModule.signInAutomatically();
+
+      expect(mockBackend.signIn).not.toHaveBeenCalled();
+      expect(mockLocalStorage.set).not.toHaveBeenCalled();
+    });
+
+    it('should not use a cached user signed out before the event arrives', async () => {
+      const { selectBackend } = await import('$lib/services/backends');
+
+      vi.mocked(selectBackend).mockImplementationOnce(async () => {
+        stored = marker;
+
+        return /** @type {any} */ (mockBackend);
+      });
+      await authModule.signInAutomatically();
+
+      expect(mockBackend.signIn).not.toHaveBeenCalled();
+      expect(mockUser.account).toBeUndefined();
+    });
+
+    it('should drop a pending sign-in to Sveltia CMS Additions', async () => {
+      const signOutFromAdditions = vi.fn(async () => expect(mockUser.account).toBeUndefined());
+
+      mockGetAdditions.mockReturnValue({ signOutFromAdditions });
+      changeStoredUser(marker);
+      expect(signOutFromAdditions).toHaveBeenCalledOnce();
+
+      mockUser.account = alice;
+      changeStoredUser(marker);
+      expect(signOutFromAdditions).toHaveBeenCalledTimes(2);
+      await expectEnded();
+      mockGetAdditions.mockReset();
+    });
+
+    it('should not sign back in if signed out while signing in', async () => {
+      mockBackend.signIn.mockImplementation(async () => {
+        changeStoredUser(marker);
+
+        return alice;
+      });
+      await authModule.signInAutomatically();
+      await expectEnded();
+
+      expect(mockLoadRepositoryData).not.toHaveBeenCalled();
+    });
+
+    it('should show no error if signed out while a sign-in fails', async () => {
+      mockBackend.signIn.mockImplementation(async () => {
+        changeStoredUser(marker);
+        throw new Error('Failed', { cause: { status: 401 } });
+      });
+      await authModule.signInAutomatically();
+      await expectEnded();
+
+      expect(auth.signInError.message).toBe('');
+    });
+
+    it('should end the session if a sign-in fails before the event arrives', async () => {
+      mockBackend.signIn.mockImplementation(async () => {
+        stored = marker;
+        throw new Error('Refused');
+      });
+      await authModule.signInAutomatically();
+      await expectEnded();
+    });
+
+    it('should show no error if signed out while loading the data', async () => {
+      mockLoadRepositoryData.mockImplementation(async () => {
+        changeStoredUser(marker);
+        throw new Error('Failed', { cause: { status: 401 } });
+      });
+      await authModule.signInAutomatically();
+      await expectEnded();
+
+      expect(auth.signInError.message).toBe('');
+    });
+
+    it('should leave another session stored when the access is refused', async () => {
+      mockBackend.signIn.mockResolvedValue(alice);
+      mockLoadRepositoryData.mockImplementation(async () => {
+        stored = bob;
+        throw new Error('Failed', { cause: { status: 401 } });
+      });
+      await authModule.signInAutomatically();
+      await expectEnded();
+    });
+
+    it('should show no error if signed out while a manual sign-in loads the data', async () => {
+      mockLoadRepositoryData.mockImplementation(async () => {
+        changeStoredUser(marker);
+        throw new Error('Failed', { cause: { status: 401 } });
+      });
+      await authModule.signInManually('github');
+      await expectEnded();
+
+      expect(auth.signInError.message).toBe('');
+    });
+
+    it('should not cancel a manual sign-in under way', async () => {
+      mockBackend.signIn.mockImplementation(async () => {
+        changeStoredUser(marker);
+
+        return bob;
+      });
+      await authModule.signInManually('github');
+
+      expect(mockUser.account).toEqual(bob);
+      expect(auth.unauthenticated).toBe(false);
+    });
+
+    it('should not start an offline session if signed out meanwhile', async () => {
+      const { offline } = await import('$lib/services/app/connectivity');
+      const { NetworkError } = await import('$lib/services/utils/networking');
+      const repository = { branch: 'main' };
+
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      offline.current = true;
+      mockCmsConfigStore.current = { ...mockCmsConfig, service_worker: 'sw.js' };
+      mockBackendStore.current = { ...mockBackend, repository };
+      mockBackend.signIn.mockRejectedValue(new NetworkError('No answer'));
+
+      mockLoadCachedFiles.mockImplementationOnce(async () => changeStoredUser(marker));
+      await authModule.signInAutomatically();
+      await expectEnded();
+      expect(mockLoadCachedFiles).toHaveBeenCalledOnce();
+
+      mockReloadPrefs.mockClear();
+      stored = alice;
+      mockLoadCachedFiles.mockImplementationOnce(async () => {
+        changeStoredUser(marker);
+        throw new Error('No cache');
+      });
+      await authModule.signInAutomatically();
+      await expectEnded();
+      expect(mockLoadCachedFiles).toHaveBeenCalledTimes(2);
+
+      offline.current = false;
     });
   });
 });

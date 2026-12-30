@@ -77,50 +77,107 @@ export const siteLocale = $state({ current: undefined });
 export const resolveLocalePref = (localePref) =>
   localePref === AUTO_PREF_VALUE ? (siteLocale.current ?? navigatorLocale.current) : localePref;
 
+/**
+ * Whether the stored preferences have been loaded.
+ */
+let prefsLoaded = false;
+
+/**
+ * Read the stored preferences, with the defaults filled in and old values migrated.
+ * @returns {Promise<Preferences>} Preferences.
+ * @throws {Error} When the storage can’t be read.
+ */
+const readPrefs = async () => {
+  const stored = await LocalStorage.get(PREFS_STORAGE_KEY);
+  // Corrupt or foreign data under the key is as good as none
+  const _prefs = isObject(stored) ? stored : {};
+
+  _prefs.apiKeys ??= {};
+  _prefs.useDraftBackup ??= true;
+  _prefs.closeOnSave ??= true;
+  _prefs.closeWithEscape ??= true;
+  _prefs.underlineLinks ??= true;
+  _prefs.devModeEnabled ??= false;
+  _prefs.localGitCommits ??= false;
+  _prefs.defaultTranslationService ??= 'google';
+  _prefs.locale ??= AUTO_PREF_VALUE;
+
+  // Migrate the legacy `en` value, which predates the regional English variants and used to be
+  // resolved from the browser’s language settings anyway
+  if (_prefs.locale === 'en') {
+    _prefs.locale = AUTO_PREF_VALUE;
+  }
+
+  // Drop AI providers that aren’t in the format the CMS writes, which would break every AI
+  // feature, as the services are built from them
+  if ('aiProviders' in _prefs) {
+    const providers = Array.isArray(_prefs.aiProviders) ? _prefs.aiProviders : [];
+
+    _prefs.aiProviders = providers
+      .filter((provider) => isObject(provider) && typeof provider.vendor === 'string')
+      .map((provider) => ({
+        ...provider,
+        models: (Array.isArray(provider.models) ? provider.models : []).filter(
+          (/** @type {any} */ model) => isObject(model) && typeof model.id === 'string',
+        ),
+      }));
+  }
+
+  // Drop the legacy `beta` value, which was used by the removed Beta Features setting
+  delete _prefs.beta;
+
+  return _prefs;
+};
+
+/**
+ * Save the preferences right away, rather than waiting for the effect below, e.g. before telling
+ * other tabs to read them. Nothing is written if they haven’t been loaded, as they would take the
+ * place of the stored ones.
+ */
+export const savePrefs = async () => {
+  if (!prefsLoaded) {
+    return;
+  }
+
+  try {
+    await LocalStorage.set(PREFS_STORAGE_KEY, $state.snapshot(prefs));
+  } catch {
+    //
+  }
+};
+
+/**
+ * Replace the preferences with the stored ones, which another tab has changed.
+ * @returns {Promise<boolean>} Whether they could be read.
+ */
+export const reloadPrefs = async () => {
+  /** @type {Preferences} */
+  let stored;
+
+  try {
+    stored = await readPrefs();
+  } catch {
+    return false;
+  }
+
+  Object.keys(prefs)
+    .filter((key) => !(key in stored))
+    .forEach((key) => {
+      delete prefs[/** @type {keyof Preferences} */ (key)];
+    });
+  Object.assign(prefs, stored);
+  prefsLoaded = true;
+
+  return true;
+};
+
 $effect.root(() => {
   (async () => {
     prefsError.current = undefined;
 
     try {
-      const stored = await LocalStorage.get(PREFS_STORAGE_KEY);
-      // Corrupt or foreign data under the key is as good as none
-      const _prefs = isObject(stored) ? stored : {};
-
-      _prefs.apiKeys ??= {};
-      _prefs.useDraftBackup ??= true;
-      _prefs.closeOnSave ??= true;
-      _prefs.closeWithEscape ??= true;
-      _prefs.underlineLinks ??= true;
-      _prefs.devModeEnabled ??= false;
-      _prefs.localGitCommits ??= false;
-      _prefs.defaultTranslationService ??= 'google';
-      _prefs.locale ??= AUTO_PREF_VALUE;
-
-      // Migrate the legacy `en` value, which predates the regional English variants and used to be
-      // resolved from the browser’s language settings anyway
-      if (_prefs.locale === 'en') {
-        _prefs.locale = AUTO_PREF_VALUE;
-      }
-
-      // Drop AI providers that aren’t in the format the CMS writes, which would break every AI
-      // feature, as the services are built from them
-      if ('aiProviders' in _prefs) {
-        const providers = Array.isArray(_prefs.aiProviders) ? _prefs.aiProviders : [];
-
-        _prefs.aiProviders = providers
-          .filter((provider) => isObject(provider) && typeof provider.vendor === 'string')
-          .map((provider) => ({
-            ...provider,
-            models: (Array.isArray(provider.models) ? provider.models : []).filter(
-              (/** @type {any} */ model) => isObject(model) && typeof model.id === 'string',
-            ),
-          }));
-      }
-
-      // Drop the legacy `beta` value, which was used by the removed Beta Features setting
-      delete _prefs.beta;
-
-      Object.assign(prefs, _prefs);
+      Object.assign(prefs, await readPrefs());
+      prefsLoaded = true;
     } catch {
       prefsError.current = { type: 'permission_denied' };
     }

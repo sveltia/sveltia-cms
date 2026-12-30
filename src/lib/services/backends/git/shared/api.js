@@ -5,6 +5,12 @@ import { TokenRefreshRefusedError } from '$lib/services/backends/git/shared/toke
 import { user } from '$lib/services/user/account.svelte';
 import { USER_STORAGE_KEY } from '$lib/services/user/constants';
 import {
+  isSameAccount,
+  isSessionEnded,
+  readStoredUser,
+  updateStoredAccount,
+} from '$lib/services/user/stored-account';
+import {
   fetchWithNetworkError,
   isSecureURL,
   NetworkError,
@@ -85,6 +91,28 @@ const pendingRefreshes = new Map();
  */
 const requestTokenRefresh = async ({ clientId, tokenURL, refreshToken }) => {
   const sentRefreshToken = refreshToken;
+  /**
+   * Check whether the token being refreshed is the current user’s.
+   * @returns {boolean} Result.
+   */
+  const isCurrentUser = () => !!user.account && user.account.refreshToken === sentRefreshToken;
+
+  /**
+   * Refuse to refresh the current user’s session once it has ended in another tab, which would
+   * bring it back.
+   * @throws {TokenRefreshRefusedError} When the session has ended.
+   */
+  const ensureSessionNotEnded = async () => {
+    if (isCurrentUser()) {
+      const stored = await readStoredUser();
+
+      if (isCurrentUser() && isSessionEnded(stored, /** @type {User} */ (user.account))) {
+        throw new TokenRefreshRefusedError();
+      }
+    }
+  };
+
+  await ensureSessionNotEnded();
 
   const response = await requestAccessToken(
     tokenURL,
@@ -135,15 +163,17 @@ const requestTokenRefresh = async ({ clientId, tokenURL, refreshToken }) => {
    */
   const git = result?.git;
 
+  await ensureSessionNotEnded();
+
   // Update the user store with the new token and refresh token. Sveltia CMS Additions also returns
   // the user, whose role may have changed since they signed in, e.g. when an admin made them a
   // viewer, which revoked the previous token, and how to author their commits, which an admin may
   // have changed as well. Nothing is updated if the account has moved on meanwhile, e.g. to a new
   // session after a password change, or another user has signed in, as the tokens are for the
   // previous one
-  if (user.account && user.account.refreshToken === sentRefreshToken) {
+  if (isCurrentUser()) {
     user.account = {
-      ...user.account,
+      .../** @type {User} */ (user.account),
       token,
       refreshToken,
       ...(account?.role ? { role: account.role } : {}),
@@ -161,11 +191,7 @@ const requestTokenRefresh = async ({ clientId, tokenURL, refreshToken }) => {
     // Store them right away, before the lock is released, rather than waiting for the store to be
     // saved, so another tab whose token has expired as well takes them instead of refreshing with
     // the old refresh token, which a service like GitLab revokes once it’s used
-    try {
-      await LocalStorage.set(USER_STORAGE_KEY, user.account);
-    } catch {
-      //
-    }
+    await updateStoredAccount(/** @type {User} */ (user.account));
   }
 
   return { token, refreshToken };
@@ -230,11 +256,8 @@ const getStoredTokens = (storedUser) => {
   if (
     !account ||
     !isNonEmptyString(storedUser?.token) ||
-    storedUser.backendName !== account.backendName ||
-    // Another CMS install on this origin may store a session for another host
-    (!!storedUser.apiOrigin && !!account.apiOrigin && storedUser.apiOrigin !== account.apiOrigin) ||
-    storedUser.id !== account.id ||
-    // A Sveltia CMS Additions account has no ID here, so the username tells them apart
+    !isSameAccount(storedUser, account) ||
+    // A renamed user is the same account, but the tokens are only taken along with the same name
     storedUser.login !== account.login ||
     // Don’t lose the refresh token
     (!!account.refreshToken && !refreshToken)

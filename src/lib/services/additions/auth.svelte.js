@@ -18,6 +18,7 @@ import {
 } from '$lib/services/backends/git/shared/auth';
 import { cmsConfig } from '$lib/services/config';
 import { user } from '$lib/services/user/account.svelte';
+import { isSameAccount, updateStoredAccount } from '$lib/services/user/stored-account';
 
 /**
  * @import { InternalCmsConfig, SignInOptions, User } from '$lib/types/private';
@@ -514,6 +515,42 @@ export const cancelPasswordChange = async () => {
 };
 
 /**
+ * End a session on the service, which also revokes its GitHub token. Errors are ignored: the
+ * session expires on its own, and nothing the user does waits for this.
+ * @param {string} sessionToken Session token.
+ * @returns {Promise<void>}
+ */
+const endSession = async (sessionToken) => {
+  try {
+    await fetchAdditions('/v1/auth/sign-out', { method: 'POST', token: sessionToken });
+  } catch {
+    //
+  }
+};
+
+/**
+ * Check whether the given user is still signed in after a request. They may have signed out in the
+ * meantime, on this tab or another, or someone else may have signed in, which mustn’t be undone.
+ * @param {User} account User who was signed in before the request.
+ * @returns {boolean} Result.
+ */
+const isStillSignedIn = (account) => !!user.account && isSameAccount(user.account, account);
+
+/**
+ * Update the account with the user of a session, unless they’re no longer signed in.
+ * @param {string} sessionToken Session token.
+ * @returns {Promise<void>}
+ * @throws {Error} When the session can’t be read.
+ */
+const updateSessionUser = async (sessionToken) => {
+  const account = await getSessionUser(sessionToken);
+
+  if (isStillSignedIn(account)) {
+    user.account = account;
+  }
+};
+
+/**
  * Change the signed-in user’s password. The service ends every session and revokes every GitHub
  * token of the user, so the CMS carries on with the new session it returns.
  * @param {string} currentPassword Current password.
@@ -535,12 +572,19 @@ export const changePassword = async (currentPassword, newPassword) => {
     body: { current_prehash: currentPrehash, new_prehash: newPrehash },
   });
 
+  // Signed out during the request, so the new session isn’t used
+  if (!isStillSignedIn(account)) {
+    await endSession(sessionToken);
+
+    return;
+  }
+
   // Keep the new session first: the previous one has ended, and the CMS refreshes the GitHub token
   // with whatever session it has
   user.account = { ...account, refreshToken: sessionToken };
 
   try {
-    user.account = await getSessionUser(sessionToken);
+    await updateSessionUser(sessionToken);
   } catch {
     // The password has been changed anyway; the GitHub token is refreshed at the next request
   }
@@ -562,28 +606,19 @@ export const changeName = async (name) => {
     body: { name },
   });
 
+  // Signed out during the request
+  if (!isStillSignedIn(account)) {
+    return;
+  }
+
   // Shown at once, even if reading the account again fails. The account as it is now, as the
   // token may have been renewed during the request
   user.account = { .../** @type {User} */ (user.account), name: updated.name };
 
   try {
-    user.account = await getSessionUser(/** @type {string} */ (account.refreshToken));
+    await updateSessionUser(/** @type {string} */ (account.refreshToken));
   } catch {
     // The name has been changed anyway; the commit author is updated at the next token refresh
-  }
-};
-
-/**
- * End a session on the service, which also revokes its GitHub token. Errors are ignored: the
- * session expires on its own, and nothing the user does waits for this.
- * @param {string} sessionToken Session token.
- * @returns {Promise<void>}
- */
-const endSession = async (sessionToken) => {
-  try {
-    await fetchAdditions('/v1/auth/sign-out', { method: 'POST', token: sessionToken });
-  } catch {
-    //
   }
 };
 
@@ -595,7 +630,8 @@ const endSession = async (sessionToken) => {
  * @throws {Error} When linking fails or the popup is closed.
  */
 export const linkProviderAccount = async () => {
-  const { refreshToken: previousSession } = /** @type {User} */ (user.account);
+  const { account } = /** @type {{ account: User }} */ (user);
+  const { refreshToken: previousSession } = account;
 
   try {
     const provider = getBackendName();
@@ -611,12 +647,21 @@ export const linkProviderAccount = async () => {
         ).link,
     );
 
-    user.account = await getSessionUser(/** @type {string} */ (sessionToken));
+    const linked = await getSessionUser(/** @type {string} */ (sessionToken));
+
+    // Signed out on another tab while the popup was open
+    if (!isStillSignedIn(account)) {
+      await endSession(/** @type {string} */ (sessionToken));
+
+      return;
+    }
+
+    user.account = linked;
   } finally {
     // The popup flow overwrites the stored account; store it again, whatever the outcome, unless
     // the user has signed out in the meantime
-    if (user.account) {
-      user.account = { ...user.account };
+    if (isStillSignedIn(account)) {
+      await updateStoredAccount(/** @type {User} */ (user.account));
     }
   }
 
