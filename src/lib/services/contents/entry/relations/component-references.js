@@ -281,16 +281,33 @@ export const createComponentReferenceScanner = ({
   includeUnreadable = false,
 }) => {
   /**
+   * Get the components available in a field. Those of a field within components are cached by the
+   * field and the components it’s in.
+   * @param {RootScan} scan Scan of the field of the entry.
+   * @param {MarkdownField | RichTextField} fieldConfig Field configuration.
+   * @param {ComponentStep[]} steps Instances the value of the field is in.
+   * @returns {ResolvedEditorComponentDefinition[]} Component definitions.
+   */
+  const getDefs = ({ root, defs, nestedDefs }, fieldConfig, steps) => {
+    if (!steps.length) {
+      return defs;
+    }
+
+    const parentComponentNames = steps.map(({ def }) => def.id);
+
+    return getOrCreate(
+      getOrCreate(nestedDefs, fieldConfig, () => new Map()),
+      JSON.stringify(parentComponentNames),
+      () => getFieldComponentDefs({ fieldConfig, root, parentComponentNames }),
+    );
+  };
+
+  /**
    * Scan a value of a RichText field.
    * @param {string} value Value.
    * @param {object} args Arguments.
    * @param {MarkdownField | RichTextField} args.fieldConfig Field configuration.
-   * @param {RootFieldContext} args.root Root field context.
-   * @param {Set<string>} args.ids IDs of the components that can hold a reference.
-   * @param {ResolvedEditorComponentDefinition[]} args.defs Components available in the field of
-   * the entry.
-   * @param {Map<MarkdownField | RichTextField, Map<string, ResolvedEditorComponentDefinition[]>>}
-   * args.nestedDefs Cache of the components available in the fields within components.
+   * @param {RootScan} args.scan Scan of the field of the entry.
    * @param {ComponentStep[]} args.steps Instances the value is in.
    * @param {FieldKeyPath} [args.propKeyPath] Key path of the field within the last instance.
    * @param {(steps: ComponentStep[], relation: Pick<ComponentReference,
@@ -298,22 +315,13 @@ export const createComponentReferenceScanner = ({
    * each Relation field value.
    */
   const scanValue = (value, args) => {
-    const { fieldConfig, root, ids, defs: rootDefs, nestedDefs, steps, propKeyPath, onFind } = args;
-    const parentComponentNames = steps.map(({ def }) => def.id);
-
-    const defs = steps.length
-      ? getOrCreate(
-          getOrCreate(nestedDefs, fieldConfig, () => new Map()),
-          JSON.stringify(parentComponentNames),
-          () => getFieldComponentDefs({ fieldConfig, root, parentComponentNames }),
-        )
-      : rootDefs;
+    const { fieldConfig, scan, steps, propKeyPath, onFind } = args;
 
     const components = findComponents(value, {
       fieldConfig,
-      root,
-      defs,
-      ids,
+      root: scan.root,
+      defs: getDefs(scan, fieldConfig, steps),
+      ids: scan.ids,
       includeUnreadable,
     });
 
@@ -344,10 +352,7 @@ export const createComponentReferenceScanner = ({
           } else if (typeof item === 'string' && nextSteps.length < MAX_DEPTH) {
             scanValue(item, {
               fieldConfig: /** @type {MarkdownField | RichTextField} */ (field),
-              root,
-              ids,
-              defs: rootDefs,
-              nestedDefs,
+              scan,
               steps: nextSteps,
               propKeyPath: keyPath,
               onFind,
@@ -445,7 +450,7 @@ export const createComponentReferenceScanner = ({
 
         scanValue(value, {
           fieldConfig: config,
-          ...getRoot(config, syntax),
+          scan: getRoot(config, syntax),
           steps: [],
           /**
            * Collect a reference.

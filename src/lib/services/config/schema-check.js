@@ -22,11 +22,6 @@ export const VALIDATED_CONFIG_STORAGE_KEY = 'sveltia-cms.validated-configs';
  */
 const MAX_HASHES = 5;
 /**
- * How long to wait for the chunk, in milliseconds. A request can be left hanging rather than fail,
- * e.g. by a firewall, and the CMS doesn’t start until the configuration has been checked.
- */
-const LOAD_TIMEOUT = 5000;
-/**
  * Loader of the chunk holding the configuration schema and its validator.
  */
 const schemaChunk = createChunkModule('config-schema');
@@ -114,7 +109,6 @@ export const validateSchemaIfChanged = async (args) => {
 
   try {
     chunk = await loadChunkWithin(schemaChunk, {
-      timeout: LOAD_TIMEOUT,
       timeoutMessage: 'The configuration schema is taking too long to load.',
     });
   } catch (ex) {

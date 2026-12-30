@@ -28,11 +28,7 @@ import {
 } from '$lib/services/workflow/reviews/records';
 import { getReviewSignature, isBotSession } from '$lib/services/workflow/reviews/session';
 import { getWorkflowService } from '$lib/services/workflow/service';
-import {
-  approveEntry,
-  reviewPullRequest,
-  updateWorkflowStatus,
-} from '$lib/services/workflow/status';
+import { approveEntry, recordApproval, updateWorkflowStatus } from '$lib/services/workflow/status';
 
 /**
  * @import {
@@ -326,18 +322,18 @@ export const submitRequestReview = async ({ pullRequest: { branch }, move, ...ar
              * @type {ReviewTarget['approve']}
              */
             approve: (reviewBody) =>
-              reviewPullRequest(
-                current,
-                true,
-                async () => {
+              recordApproval(current, {
+                /**
+                 * Check that the pull request holds only what the CMS has shown.
+                 */
+                verify: async () => {
                   const state = await getWorkflowService().fetchMergeState(current);
 
-                  // Check that the pull request holds only what the CMS has shown
                   (isAsset ? verifyAssetRequest : verifyChangeSet)(current, state);
                 },
-                reviewBody,
-                { skipReviewReload: true },
-              ),
+                body: reviewBody,
+                skipReviewReload: true,
+              }),
           }
         : undefined;
     },

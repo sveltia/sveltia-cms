@@ -3,7 +3,8 @@
  * as only a site configured with Sveltia CMS Additions (`auth_type: additions`) needs it. It’s
  * loaded along with the backend, before the sign-in page offers anything, so the rest of the app
  * can use it synchronously once the user is signed in; see `loadAdditions()`. The modules it shares
- * with the rest of the app come from the main bundle, see `shareMainModules()` in `vite.config.js`.
+ * with the rest of the app come from the main bundle, see `shareMainModules()` in
+ * `scripts/vite/chunks.js`.
  */
 import AuditPanel from '$lib/components/additions/admin/audit-panel.svelte';
 import ConnectionPanel from '$lib/components/additions/admin/connection-panel.svelte';

@@ -89,7 +89,7 @@ const assertNoBundledPackages = (file, specifiers, bundledPackages) => {
 /**
  * Resolve a source module specifier to the absolute path of the file.
  * @param {string} specifier Module specifier, e.g. `$lib/services/config` or `./user.js`. A query,
- * e.g. `?only=additions` on a locale file, is kept on the path, as the build resolves it the same
+ * e.g. `?chunk=additions` on a locale file, is kept on the path, as the build resolves it the same
  * way.
  * @param {string} importer Absolute path of the importing module.
  * @returns {string | undefined} File path, or `undefined` if no file matches.

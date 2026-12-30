@@ -2,11 +2,13 @@
  * Listing the commits of a Gitea/Forgejo pull request.
  */
 
-import { getBaseBranch } from '$lib/services/backends/branch-selection';
 import { fetchPages } from '$lib/services/backends/git/gitea/api';
 import { repository } from '$lib/services/backends/git/gitea/repository';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
-import { toPullRequestCommit } from '$lib/services/backends/git/shared/pull-request-commits';
+import {
+  targetsBaseBranch,
+  toPullRequestCommit,
+} from '$lib/services/backends/git/shared/pull-request-commits';
 import { getPullRequestPath } from '$lib/services/backends/git/shared/repository';
 
 /**
@@ -38,8 +40,6 @@ export const fetchPullRequestCommits = async ({ number }) => {
         message: commit?.message,
       }),
     ),
-    // A pull request moved to another target branch lists what that branch lacks, which can leave
-    // out commits the configured branch doesn’t have
-    complete: item.base?.ref === getBaseBranch(repository) && complete,
+    complete: targetsBaseBranch(item.base?.ref, repository) && complete,
   };
 };

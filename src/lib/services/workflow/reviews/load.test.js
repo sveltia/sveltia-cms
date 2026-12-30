@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { dataGeneration } from '$lib/services/backends/git/shared/head';
-import { forgetReviews } from '$lib/services/backends/git/shared/workflow-reads';
 import { cmsConfig } from '$lib/services/config';
 import { allUnpublishedEntries } from '$lib/services/workflow';
 import { assetRequests } from '$lib/services/workflow/asset-branch';
@@ -32,7 +31,6 @@ vi.mock('$lib/services/backends/git/shared/head', () => {
     dataGeneration: generation,
   };
 });
-vi.mock('$lib/services/backends/git/shared/workflow-reads', () => ({ forgetReviews: vi.fn() }));
 vi.mock('$lib/services/config', () => ({ cmsConfig: { current: undefined } }));
 vi.mock('$lib/services/workflow', () => ({ allUnpublishedEntries: { current: [] } }));
 vi.mock('$lib/services/workflow/asset-branch', () => ({ assetRequests: { current: [] } }));
@@ -319,8 +317,6 @@ describe('workflow/reviews/load', () => {
       await refreshReview(request);
 
       expect(fetchReviewStates).toHaveBeenCalledExactlyOnceWith([request]);
-      expect(forgetReviews).toHaveBeenCalledExactlyOnceWith(1);
-      expect(forgetReviews).toHaveBeenCalledBefore(fetchReviewStates);
       expect(fetchReviewActivity).not.toHaveBeenCalled();
       expect(reviewStates.current[1]).toEqual(state('a'));
     });

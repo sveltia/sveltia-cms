@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { resetAppChunkModules } from './app-chunks.js';
 import {
   assertStringPlan,
   getMessageKeys,
@@ -116,5 +117,13 @@ describe('getStringPlan()', { timeout: 120000 }, () => {
     expect(main.has('config.error.missing_backend')).toBe(false);
     expect(chunks.get('config-messages')?.has('config.error.missing_backend')).toBe(true);
     expect(chunks.get('image-tools')?.size).toBeGreaterThan(0);
+  });
+
+  it('keeps the split until the modules are analyzed again', () => {
+    const plan = getStringPlan();
+
+    expect(getStringPlan()).toBe(plan);
+    resetAppChunkModules();
+    expect(getStringPlan()).not.toBe(plan);
   });
 });

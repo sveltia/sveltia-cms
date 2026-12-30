@@ -77,8 +77,8 @@ export const getSubtree = (valueMap, keyPath, { live = false } = {}) => {
  * @property {FieldKeyPath} [keyPath] Key path of the field.
  * @property {FieldKeyPath[]} [keys] Child key paths.
  * @property {any[]} [values] Values of the child key paths and the field’s own key path, in that
- * order, with an object or array replaced with its kind, as {@link getSubtree} fills a placeholder
- * in place.
+ * order, with an object or array replaced with its kind, as each snapshot has its own copy of a
+ * placeholder.
  * @property {any} [subtree] Assembled value.
  */
 

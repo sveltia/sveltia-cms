@@ -18,7 +18,7 @@ import {
 } from '$lib/services/contents/entry/changes';
 import { refreshPermalinks } from '$lib/services/contents/entry/permalink';
 import { unflattenMap } from '$lib/services/utils/object';
-import { reviewPullRequest } from '$lib/services/workflow/status';
+import { recordApproval } from '$lib/services/workflow/status';
 
 /**
  * @import {
@@ -178,7 +178,11 @@ export const recheckPullRequest = async ({
 
   if (status === 'pending_publish') {
     // The merge follows, so the reviews aren’t read again
-    await reviewPullRequest(pullRequest, true, async () => {}, undefined, {
+    await recordApproval(pullRequest, {
+      /**
+       * Pass, as the pull request has just been verified above.
+       */
+      verify: async () => {},
       skipReviewReload: true,
     });
   }

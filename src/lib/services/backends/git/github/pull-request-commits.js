@@ -2,10 +2,12 @@
  * Listing the commits of a GitHub pull request.
  */
 
-import { getBaseBranch } from '$lib/services/backends/branch-selection';
 import { repository } from '$lib/services/backends/git/github/repository';
 import { fetchGraphQL } from '$lib/services/backends/git/shared/api';
-import { toPullRequestCommit } from '$lib/services/backends/git/shared/pull-request-commits';
+import {
+  targetsBaseBranch,
+  toPullRequestCommit,
+} from '$lib/services/backends/git/shared/pull-request-commits';
 
 /**
  * @import { PullRequestCommitList, WorkflowPullRequest } from '$lib/types/private';
@@ -95,10 +97,8 @@ export const fetchPullRequestCommits = async ({ number }) => {
   return {
     headSHA: moved ? undefined : headSHA,
     commits,
-    // A pull request moved to another target branch lists what that branch lacks, which can leave
-    // out commits the configured branch doesn’t have
     complete:
-      pullRequest.baseRefName === getBaseBranch(repository) &&
+      targetsBaseBranch(pullRequest.baseRefName, repository) &&
       !pageInfo.hasNextPage &&
       totalCount < MAX_COMMITS &&
       commits.length === totalCount,

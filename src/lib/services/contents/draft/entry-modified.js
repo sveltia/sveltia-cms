@@ -48,11 +48,12 @@ const getOriginalValueSnapshots = (draft) =>
  * Get a copy of the given draft for `isDraftModified()` to compare, holding the shared value
  * map snapshots rather than the value map proxies. The check is recomputed on every keystroke, and
  * reading the values through the proxies would make it depend on every value of every locale, and
- * pay for each read. Pass it to {@link isEntryModified} as `prepare`.
+ * pay for each read. The snapshots are never behind the values, as a value map counts a write as it
+ * is made.
  * @param {EntryDraft} draft Entry draft.
  * @returns {EntryDraft} Copy of the draft.
  */
-export const getComparedDraft = (draft) => ({
+const getComparedDraft = (draft) => ({
   ...draft,
   originalValues: getOriginalValueSnapshots(draft),
   currentValues: getValueMapSnapshots(draft),
@@ -107,21 +108,23 @@ const restoreComputedValues = (draft) => {
  * @param {object} args Arguments.
  * @param {EntryDraft} args.draft Main draft.
  * @param {EntryDraft} args.fileDraft Companion file draft.
- * @param {(draft: EntryDraft) => EntryDraft} [args.prepare] Function to prepare a draft for the
- * comparison, e.g. with value map snapshots.
  * @returns {boolean} Result.
  */
-export const isCompanionFileToSave = ({ draft, fileDraft, prepare = (value) => value }) => {
+export const isCompanionFileToSave = ({ draft, fileDraft }) => {
   if (draft.isNew) {
     return true;
   }
 
   if (fileDraft.originalEntry) {
     // A file in a locale turned off in the main draft is deleted
-    return isDraftModified(getSavingFileDraft({ draft, fileDraft: prepare(fileDraft) }));
+    return isDraftModified(getSavingFileDraft({ draft, fileDraft: getComparedDraft(fileDraft) }));
   }
 
-  return !!fileDraft.interacted && isDraftModified(restoreComputedValues(prepare(fileDraft)));
+  if (!fileDraft.interacted) {
+    return false;
+  }
+
+  return isDraftModified(restoreComputedValues(getComparedDraft(fileDraft)));
 };
 
 /**
@@ -149,19 +152,17 @@ export const getFilesToValidate = (draft) =>
  * Check whether an entry has been modified: the main file, or any companion file that would be
  * written by a save.
  * @param {EntryDraft | null | undefined} draft Main draft.
- * @param {(draft: EntryDraft) => EntryDraft} [prepare] Function to prepare a draft for the
- * comparison, e.g. with value map snapshots.
  * @returns {boolean} Whether the entry has been modified. `false` if there is no draft.
  */
-export const isEntryModified = (draft, prepare = (value) => value) => {
+export const isEntryModified = (draft) => {
   if (!draft) {
     return false;
   }
 
   return (
-    isDraftModified(prepare(draft)) ||
+    isDraftModified(getComparedDraft(draft)) ||
     (draft.companionFiles ?? []).some(({ draft: fileDraft }) =>
-      isCompanionFileToSave({ draft, fileDraft, prepare }),
+      isCompanionFileToSave({ draft, fileDraft }),
     )
   );
 };

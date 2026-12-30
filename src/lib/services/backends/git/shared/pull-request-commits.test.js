@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { toPullRequestCommit } from './pull-request-commits';
+import { targetsBaseBranch, toPullRequestCommit } from './pull-request-commits';
 
 describe('toPullRequestCommit()', () => {
   const message = 'Change\n\nCo-authored-by: Jane <jane@example.com>';
@@ -42,5 +42,21 @@ describe('toPullRequestCommit()', () => {
     expect(
       toPullRequestCommit({ sha: 'a', authorName: null, authorEmail: null, message: null }),
     ).toEqual({ sha: 'a', authorEmails: [] });
+  });
+});
+
+describe('targetsBaseBranch()', () => {
+  test('takes the configured branch', () => {
+    expect(targetsBaseBranch('main', { branch: 'main' })).toBe(true);
+    expect(targetsBaseBranch('other', { branch: 'main' })).toBe(false);
+    expect(targetsBaseBranch(undefined, { branch: 'main' })).toBe(false);
+    expect(targetsBaseBranch(undefined, {})).toBe(false);
+  });
+
+  test('prefers the base branch to the branch being edited', () => {
+    const repository = { branch: 'cms/=changes/1', baseBranch: 'main' };
+
+    expect(targetsBaseBranch('main', repository)).toBe(true);
+    expect(targetsBaseBranch('cms/=changes/1', repository)).toBe(false);
   });
 });

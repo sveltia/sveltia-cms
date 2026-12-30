@@ -23,7 +23,7 @@ import { verifyReviewedEntry } from '$lib/services/workflow/verify-entry';
 
 /**
  * Check whether the signed-in user’s approval of the given pull request is recorded on the Git
- * service. See {@link reviewPullRequest}.
+ * service. See {@link recordApproval}.
  * @param {WorkflowPullRequest} pullRequest Pull request.
  * @returns {boolean} Result.
  */
@@ -40,7 +40,7 @@ const isApprovalRecorded = (pullRequest) =>
  * @param {WorkflowPullRequest} pullRequest Pull request.
  * @param {() => Promise<void>} verify Function that checks the pull request can be approved.
  * @returns {Promise<() => Promise<void>>} Function giving the result of the check, to be passed to
- * {@link reviewPullRequest} once the pull request has been moved.
+ * {@link recordApproval} once the pull request has been moved.
  * @throws {Error} A `PUBLISH_REFUSED` error when the verification refuses the pull request.
  */
 export const verifyBeforeApproval = async (pullRequest, verify) => {
@@ -67,47 +67,71 @@ export const verifyBeforeApproval = async (pullRequest, verify) => {
 };
 
 /**
- * Approve the given pull request on behalf of the signed-in user, or withdraw their approval.
- * Moving an entry to the ready stage is the CMS’s way of approving it, so the approval is recorded
- * on the Git service too, where a branch protection rule may require one before the pull request
- * can be merged; moving it back withdraws the approval, so it can’t be merged there on the strength
- * of it. The Git services don’t let anyone approve their own pull request, and an Open Authoring
- * contributor’s approval doesn’t count, so neither is attempted. Nor is a pull request a
- * contributor opened from their fork approved: the CMS has only shown the entry, not whatever else
- * their branch holds, so the approval is left to the review on the Git service.
+ * Make a change to the signed-in user’s review of a pull request, then bring what is shown of the
+ * reviews up to date. A failure is logged rather than thrown, as the status change doesn’t depend
+ * on the review, except a refused verification.
+ * @param {WorkflowPullRequest} pullRequest Pull request.
+ * @param {object} args Arguments.
+ * @param {() => Promise<void>} args.change Function that makes the change.
+ * @param {string} args.action What is being done, for the log.
+ * @param {boolean | undefined} args.skipReviewReload See {@link recordApproval}.
+ * @returns {Promise<boolean>} Whether the change was made.
+ * @throws {Error} A `PUBLISH_REFUSED` error when the verification refuses the pull request.
+ */
+const changeReview = async (pullRequest, { change, action, skipReviewReload }) => {
+  try {
+    await change();
+
+    // Shown on the card and in the editor. Not awaited, as the status change doesn’t depend on it
+    if (!skipReviewReload) {
+      refreshReview(pullRequest);
+    }
+
+    return true;
+  } catch (/** @type {any} */ ex) {
+    if (ex?.message === PUBLISH_REFUSED) {
+      throw ex;
+    }
+
+    // eslint-disable-next-line no-console
+    console.warn(`Failed to ${action} the pull request.`, ex);
+
+    return false;
+  }
+};
+
+/**
+ * Approve the given pull request on behalf of the signed-in user. Moving an entry to the ready
+ * stage is the CMS’s way of approving it, so the approval is recorded on the Git service too, where
+ * a branch protection rule may require one before the pull request can be merged. The Git services
+ * don’t let anyone approve their own pull request, and an Open Authoring contributor’s approval
+ * doesn’t count, so neither is attempted. Nor is a pull request a contributor opened from their
+ * fork approved: the CMS has only shown the entry, not whatever else their branch holds, so the
+ * approval is left to the review on the Git service.
  *
  * Likewise, anyone who can push to the branch can add changes the CMS doesn’t show, so the pull
  * request is verified before it’s approved, the way it is before it’s published. The review is a
  * bonus on top of the status change, which has already been made, so a failure doesn’t undo it: the
- * user may not be allowed to review, or to dismiss a review on GitHub. A failed approval is shown
- * as a warning, apart from through the bot account of Sveltia CMS Additions, which the Git service
- * doesn’t let approve its own pull request; a failed withdrawal is only logged. A refused
- * verification is thrown instead, for the user to be told why the pull request isn’t approved.
+ * user may not be allowed to review. A failed approval is shown as a warning, apart from through
+ * the bot account of Sveltia CMS Additions, which the Git service doesn’t let approve its own pull
+ * request. A refused verification is thrown instead, for the user to be told why the pull request
+ * isn’t approved.
  *
  * The text of a review, if any, is never lost: if the pull request isn’t approved, it’s submitted
  * as a comment.
  * @param {WorkflowPullRequest} pullRequest Pull request, whose head commit is the one approved.
- * @param {boolean} approved Whether to approve the pull request rather than withdraw the approval.
- * @param {() => Promise<void>} [verify] Function that checks the pull request can be approved at
- * its head commit, required to approve it. Not called when no approval is attempted.
- * @param {string} [body] Text of the review, when approving.
- * @param {object} [options] Options.
+ * @param {object} options Options.
+ * @param {() => Promise<void>} options.verify Function that checks the pull request can be approved
+ * at its head commit. Not called when no approval is attempted.
+ * @param {string} [options.body] Text of the review.
  * @param {boolean} [options.skipReviewReload] Whether not to read the reviews again afterwards, as
  * the caller does so itself, or the pull request is about to be merged.
  * @returns {Promise<void>}
  * @throws {Error} A `PUBLISH_REFUSED` error when the verification refuses the pull request, or an
  * error when neither the approval nor its text could be submitted.
  */
-export const reviewPullRequest = async (
-  pullRequest,
-  approved,
-  verify,
-  body,
-  { skipReviewReload = false } = {},
-) => {
-  const { number } = pullRequest;
-
-  if (number === undefined) {
+export const recordApproval = async (pullRequest, { verify, body, skipReviewReload = false }) => {
+  if (pullRequest.number === undefined) {
     return;
   }
 
@@ -129,37 +153,54 @@ export const reviewPullRequest = async (
     return;
   }
 
-  try {
-    if (approved) {
-      await /** @type {() => Promise<void>} */ (verify)();
+  const approved = await changeReview(pullRequest, {
+    action: 'approve',
+    skipReviewReload,
+    /**
+     * Verify the pull request, then approve it.
+     */
+    change: async () => {
+      await verify();
       await (body ? workflow.approve(pullRequest, body) : workflow.approve(pullRequest));
-    } else {
-      await workflow.withdrawApproval(pullRequest);
+    },
+  });
+
+  if (!approved) {
+    if (!isBotSession()) {
+      reviewNotice.current = { key: 'workflow.review.approval_failed' };
     }
 
-    // Shown on the card and in the editor. Not awaited, as the status change doesn’t depend on it
-    if (!skipReviewReload) {
-      refreshReview(pullRequest);
-    }
-  } catch (/** @type {any} */ ex) {
-    if (ex?.message === PUBLISH_REFUSED) {
-      throw ex;
-    }
-
-    // eslint-disable-next-line no-console
-    console.warn(
-      `Failed to ${approved ? 'approve' : 'withdraw the approval of'} the pull request.`,
-      ex,
-    );
-
-    if (approved) {
-      if (!isBotSession()) {
-        reviewNotice.current = { key: 'workflow.review.approval_failed' };
-      }
-
-      await keepText();
-    }
+    await keepText();
   }
+};
+
+/**
+ * Withdraw the signed-in user’s approval of the given pull request, as it’s moved back from the
+ * ready stage, so it can’t be merged on the Git service on the strength of it. Nothing is done
+ * where no approval is recorded: see {@link recordApproval}. A failure, e.g. because the user may
+ * not dismiss a review on GitHub, is only logged.
+ * @param {WorkflowPullRequest} pullRequest Pull request.
+ * @param {object} [options] Options.
+ * @param {boolean} [options.skipReviewReload] See {@link recordApproval}.
+ * @returns {Promise<void>}
+ * @throws {Error} A `PUBLISH_REFUSED` error if the Git service layer throws one.
+ */
+export const withdrawRecordedApproval = async (pullRequest, { skipReviewReload = false } = {}) => {
+  if (!isApprovalRecorded(pullRequest)) {
+    return;
+  }
+
+  const workflow = getWorkflowService();
+
+  await changeReview(pullRequest, {
+    action: 'withdraw the approval of',
+    skipReviewReload,
+    /**
+     * Withdraw the approval.
+     * @returns {Promise<void>} Nothing.
+     */
+    change: () => workflow.withdrawApproval(pullRequest),
+  });
 };
 
 /**
@@ -170,23 +211,24 @@ export const reviewPullRequest = async (
  * @param {object} args Arguments.
  * @param {string | undefined} args.reviewedHeadSHA Head commit the user has reviewed.
  * @param {string} [args.reviewBody] Text of the review.
- * @param {boolean} [args.skipReviewReload] See {@link reviewPullRequest}.
+ * @param {boolean} [args.skipReviewReload] See {@link recordApproval}.
  * @returns {Promise<void>}
- * @throws {Error} See {@link reviewPullRequest}.
+ * @throws {Error} See {@link recordApproval}.
  */
 export const approveEntry = async (entry, { reviewedHeadSHA, reviewBody, skipReviewReload }) => {
   const workflow = getWorkflowService();
   const { pullRequest } = entry.workflow;
 
-  await reviewPullRequest(
-    pullRequest,
-    true,
-    async () => {
+  await recordApproval(pullRequest, {
+    /**
+     * Check that the pull request holds what the user has reviewed.
+     */
+    verify: async () => {
       await verifyReviewedEntry(workflow, entry, reviewedHeadSHA);
     },
-    reviewBody,
-    { skipReviewReload },
-  );
+    body: reviewBody,
+    skipReviewReload,
+  });
 };
 
 /**
@@ -220,7 +262,7 @@ const cancelScheduleOfMovedEntry = async (entry, pullRequest) => {
  * Change the Editorial Workflow status of the given unpublished entry, which updates the label and
  * the draft state on the corresponding pull request. Moving the entry from the drafting or review
  * stage to the ready stage also approves the pull request, and moving it back withdraws the
- * approval; see {@link reviewPullRequest}.
+ * approval; see {@link recordApproval} and {@link withdrawRecordedApproval}.
  * @param {UnpublishedEntry} entry Unpublished entry.
  * @param {WorkflowStatus} status New status.
  * @param {object} [options] Options.
@@ -229,7 +271,7 @@ const cancelScheduleOfMovedEntry = async (entry, pullRequest) => {
  * as `undefined` means the user hasn’t seen any version of the pull request, so it isn’t approved.
  * @param {string} [options.reviewBody] Text of a review approving the entry. Submitted with the
  * approval, or as a comment when there is no approval.
- * @param {boolean} [options.skipReviewReload] See {@link reviewPullRequest}.
+ * @param {boolean} [options.skipReviewReload] See {@link recordApproval}.
  * @returns {Promise<UnpublishedEntry>} Updated entry.
  * @throws {Error} When the status can’t be changed, including, with a `PUBLISH_REFUSED` message,
  * when the pull request can’t be approved as the user has reviewed it.
@@ -291,16 +333,21 @@ export const updateWorkflowStatus = async (entry, status, options = {}) => {
   }
 
   // The approval is awaited, so a publish right after doesn’t race it to the merge
-  if (approving) {
+  if (verified) {
     // Pinned to the commit verified, not whatever the backend reports now
     const { headSHA } = entry.workflow.pullRequest;
 
-    await reviewPullRequest({ ...newPullRequest, headSHA }, true, verified, options.reviewBody, {
-      skipReviewReload: options.skipReviewReload,
-    });
+    await recordApproval(
+      { ...newPullRequest, headSHA },
+      {
+        verify: verified,
+        body: options.reviewBody,
+        skipReviewReload: options.skipReviewReload,
+      },
+    );
   } else {
     if (prevStatus === 'pending_publish' && editable.includes(status)) {
-      await reviewPullRequest(newPullRequest, false, undefined, undefined, {
+      await withdrawRecordedApproval(newPullRequest, {
         skipReviewReload: options.skipReviewReload,
       });
     }

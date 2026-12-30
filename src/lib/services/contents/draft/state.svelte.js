@@ -1,6 +1,6 @@
 import { getContext, setContext } from 'svelte';
 
-import { getComparedDraft, isEntryModified } from '$lib/services/contents/draft/entry-modified';
+import { isEntryModified } from '$lib/services/contents/draft/entry-modified';
 
 /**
  * @import { EntryDraft } from '$lib/types/private';
@@ -40,7 +40,7 @@ export class EntryDraftState {
   /**
    * Whether the current draft, or any of its companion file drafts, has been modified.
    */
-  modified = $derived(isEntryModified(this.current, getComparedDraft));
+  modified = $derived(isEntryModified(this.current));
 }
 
 /**

@@ -358,17 +358,11 @@ export const assertStringPlan = ({ keys, plan, mainModules, chunkModules, entrie
 };
 
 /**
- * The split, worked out on first use.
- * @type {StringPlan | undefined}
+ * The splits, each worked out on first use and kept by the analysis of the modules it was made
+ * from, so a new analysis, see `resetAppChunkModules()`, leads to a new split.
+ * @type {WeakMap<import('./chunk-modules.js').ChunkModules, StringPlan>}
  */
-let stringPlan;
-
-/**
- * Forget the split, so the source is read again, e.g. for the next build of `build:watch`.
- */
-export const resetStringPlan = () => {
-  stringPlan = undefined;
-};
+const stringPlans = new WeakMap();
 
 /**
  * Get the split of the English strings for the builds.
@@ -376,11 +370,14 @@ export const resetStringPlan = () => {
  * @throws {Error} If a module could show a raw key, see {@link assertStringPlan}.
  */
 export const getStringPlan = () => {
-  if (stringPlan) {
-    return stringPlan;
+  const appChunkModules = getAppChunkModules();
+  const cachedPlan = stringPlans.get(appChunkModules);
+
+  if (cachedPlan) {
+    return cachedPlan;
   }
 
-  const { mainFiles, chunkFiles } = getAppChunkModules();
+  const { mainFiles, chunkFiles } = appChunkModules;
   /** @type {Map<string, References>} */
   const cache = new Map();
 
@@ -412,7 +409,7 @@ export const getStringPlan = () => {
   const plan = planStrings({ keys, mainModules, chunkModules });
 
   assertStringPlan({ keys, plan, mainModules, chunkModules, entries });
-  stringPlan = plan;
+  stringPlans.set(appChunkModules, plan);
 
   return plan;
 };

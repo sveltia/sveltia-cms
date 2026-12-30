@@ -7,11 +7,6 @@ import { createChunkModule, loadChunkWithin } from '$lib/services/app/chunks';
  */
 
 /**
- * How long to wait for the chunk, in milliseconds. The CMS doesn’t start until the configuration
- * has been checked.
- */
-const LOAD_TIMEOUT = 5000;
-/**
  * Loader of the chunk holding the English strings of configuration errors and warnings.
  */
 const messagesChunk = createChunkModule('config-messages');
@@ -35,7 +30,6 @@ export const lacksConfigMessages = ({ errors, warnings }) =>
 export const loadConfigMessages = async () => {
   try {
     await loadChunkWithin(messagesChunk, {
-      timeout: LOAD_TIMEOUT,
       timeoutMessage: 'The configuration messages are taking too long to load.',
     });
 

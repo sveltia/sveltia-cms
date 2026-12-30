@@ -268,6 +268,14 @@ describe('unflattenMap()', () => {
     expect(items[10]).toEqual({ name: 'k' });
   });
 
+  test('leaves the placeholders in the map as they are', () => {
+    const map = { list: [], 'list.0': {}, 'list.0.a': 1, 'list.0.01': 2 };
+    const copy = structuredClone(map);
+
+    expect(unflattenMap(map)).toEqual({ list: [{ a: 1, '01': 2 }] });
+    expect(map).toEqual(copy);
+  });
+
   test('handles nested placeholders', () => {
     const content = {
       'obj.snippet.lang': 'css',

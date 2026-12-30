@@ -16,7 +16,7 @@ import { trackDeployingEntry } from '$lib/services/workflow/deploy';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 import { refreshReview } from '$lib/services/workflow/reviews/load';
 import { resetReviews, reviewNotice } from '$lib/services/workflow/reviews/state';
-import { approveEntry, updateWorkflowStatus } from '$lib/services/workflow/status';
+import { approveEntry, recordApproval, updateWorkflowStatus } from '$lib/services/workflow/status';
 import { upsertUnpublishedEntry } from '$lib/services/workflow/unpublished-store';
 import { createEntry, workflowService } from '$lib/test/workflow';
 
@@ -693,6 +693,20 @@ describe('workflow/status', () => {
       await expect(approveEntry(entry, { reviewedHeadSHA: 'old' })).rejects.toThrow(
         'publish_refused',
       );
+    });
+  });
+
+  describe('recordApproval', () => {
+    test('doesn’t approve without a check of the pull request', async () => {
+      vi.spyOn(console, 'warn').mockImplementationOnce(() => {});
+
+      await recordApproval(
+        createEntry('cms/posts/hello').workflow.pullRequest,
+        /** @type {any} */ ({}),
+      );
+
+      expect(workflowService.approve).not.toHaveBeenCalled();
+      expect(reviewNotice.current).toEqual({ key: 'workflow.review.approval_failed' });
     });
   });
 });

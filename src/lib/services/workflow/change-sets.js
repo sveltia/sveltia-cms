@@ -58,7 +58,11 @@ import {
   runPrePublishHook,
 } from '$lib/services/workflow/publish-update';
 import { getWorkflowService } from '$lib/services/workflow/service';
-import { reviewPullRequest, verifyBeforeApproval } from '$lib/services/workflow/status';
+import {
+  recordApproval,
+  verifyBeforeApproval,
+  withdrawRecordedApproval,
+} from '$lib/services/workflow/status';
 import { applyCommitToFiles } from '$lib/services/workflow/unpublished-store';
 import { classifyPath } from '$lib/services/workflow/verify';
 
@@ -309,7 +313,7 @@ export const verifyChangeSet = (request, state) => {
  * @param {object} [options] Options.
  * @param {string} [options.reviewBody] Text of a review approving the set, submitted with the
  * approval the move to the ready stage makes.
- * @param {boolean} [options.skipReviewReload] See {@link reviewPullRequest}.
+ * @param {boolean} [options.skipReviewReload] See {@link recordApproval}.
  * @returns {Promise<WorkflowPullRequest>} Updated pull request.
  * @throws {Error} When the set can’t be moved, including, with a `PUBLISH_REFUSED` message, when it
  * has been committed to elsewhere, or can’t be approved; see {@link verifyBeforeApproval}.
@@ -353,13 +357,14 @@ export const moveChangeSet = async (request, status, { reviewBody, skipReviewRel
     status,
   );
 
-  if (status === 'pending_publish') {
+  if (verified) {
     // Pinned to the commit the user has seen, not whatever the backend reports now
-    await reviewPullRequest({ ...next, headSHA: request.headSHA }, true, verified, reviewBody, {
-      skipReviewReload,
-    });
+    await recordApproval(
+      { ...next, headSHA: request.headSHA },
+      { verify: verified, body: reviewBody, skipReviewReload },
+    );
   } else if (previous === 'pending_publish') {
-    await reviewPullRequest(next, false, undefined, undefined, { skipReviewReload });
+    await withdrawRecordedApproval(next, { skipReviewReload });
   }
 
   return next;

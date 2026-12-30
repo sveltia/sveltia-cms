@@ -273,7 +273,10 @@ const transformSegment = (segment) => prefixStringKey(unescapeKeySegment(segment
  * out of a new parent object. Such segments are prefixed while unflattening, then restored. A key
  * that looks like a list index, e.g. `2024`, is a list index unless the map holds an empty object
  * at the parent key path first, as {@link flattenKeys} adds for an object with such a key.
- * @param {Record<string, any>} map Map of dot-notated keys.
+ *
+ * The library also fills an empty object or array in the map from its children, in place, so it’s
+ * given copies of them. The map can be a snapshot shared by the whole editor.
+ * @param {Record<string, any>} map Map of dot-notated keys, which is left as it is.
  * @returns {Record<string, any>} Unflattened map.
  * @see https://github.com/hughsk/flat/issues/103
  */
@@ -292,13 +295,21 @@ export const unflattenKeys = (map) => {
     );
   }
 
+  const copiedMap = Object.fromEntries(
+    entries.map(([key, value]) => [
+      key,
+      // Any array or plain object left is an empty one
+      Array.isArray(value) ? [] : isPlainObject(value) ? {} : value,
+    ]),
+  );
+
   if (
     !entries.some(([key]) => ESCAPED_KEY_REGEX.test(key) || key.split('.').some(isNumericStringKey))
   ) {
-    return unflatten(map);
+    return unflatten(copiedMap);
   }
 
-  return restoreStringKeys(unflatten(map, { transformKey: transformSegment }));
+  return restoreStringKeys(unflatten(copiedMap, { transformKey: transformSegment }));
 };
 
 /**

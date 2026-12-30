@@ -18,7 +18,7 @@ import {
   isBackupAvailable,
   putBackup,
 } from '$lib/services/contents/draft/backup/storage';
-import { getComparedDraft, isEntryModified } from '$lib/services/contents/draft/entry-modified';
+import { isEntryModified } from '$lib/services/contents/draft/entry-modified';
 import { prefs } from '$lib/services/user/prefs.svelte';
 import { createDeepState, getSnapshot } from '$lib/services/utils/state.svelte';
 
@@ -111,12 +111,11 @@ export const saveBackup = async (draft) => {
   let modified;
 
   /**
-   * Check, once, whether the draft has been modified. The values are compared through snapshots,
-   * which are up to date, rather than through the reactive value maps.
+   * Check, once, whether the draft has been modified.
    * @returns {boolean} Result.
    */
   const isModified = () => {
-    modified ??= isEntryModified(draft, getComparedDraft);
+    modified ??= isEntryModified(draft);
 
     return modified;
   };

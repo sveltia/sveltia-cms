@@ -17,7 +17,7 @@ import { checkReviewedHead, verifyMergeState } from '$lib/services/workflow/merg
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 import { publishReviewedEntry, publishWorkflowEntry } from '$lib/services/workflow/publish';
 import { refreshReview } from '$lib/services/workflow/reviews/load';
-import { reviewPullRequest } from '$lib/services/workflow/status';
+import { recordApproval } from '$lib/services/workflow/status';
 import { upsertUnpublishedEntry } from '$lib/services/workflow/unpublished-store';
 import { createCompanion, createEntry, workflowService } from '$lib/test/workflow';
 
@@ -82,7 +82,7 @@ vi.mock('$lib/services/workflow/reviews/load', () => ({ refreshReview: vi.fn() }
 vi.mock('$lib/services/workflow/status', async (importOriginal) => {
   const actual = /** @type {any} */ (await importOriginal());
 
-  return { ...actual, reviewPullRequest: vi.fn(actual.reviewPullRequest) };
+  return { ...actual, recordApproval: vi.fn(actual.recordApproval) };
 });
 vi.mock('$lib/services/deployments/resolve');
 vi.mock('$lib/services/workflow/deploy');
@@ -739,13 +739,10 @@ describe('workflow/publish', () => {
       expect(promptCommitMessage).not.toHaveBeenCalled();
       expect(additions.renewEntrySchedule).not.toHaveBeenCalled();
       expect(verifyMergeState).toHaveBeenCalledTimes(2);
-      expect(reviewPullRequest).toHaveBeenCalledExactlyOnceWith(
+      expect(recordApproval).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ headSHA: 'def' }),
-        true,
-        expect.any(Function),
-        undefined,
         // The merge follows
-        { skipReviewReload: true },
+        { verify: expect.any(Function), skipReviewReload: true },
       );
       expect(workflowService.approve).toHaveBeenCalledBefore(workflowService.publish);
       expect(workflowService.publish).toHaveBeenCalledWith(
@@ -801,7 +798,7 @@ describe('workflow/publish', () => {
 
       expect(error.cause).toEqual({ reason: 'entry_changed', paths: [] });
       expect(error.committedEntry).toBeUndefined();
-      expect(reviewPullRequest).not.toHaveBeenCalled();
+      expect(recordApproval).not.toHaveBeenCalled();
       expect(workflowService.publish).not.toHaveBeenCalled();
       // Left at the earlier head, so a reload finds the branch has moved
       expect(allUnpublishedEntries.current).toEqual([entry]);
@@ -846,7 +843,7 @@ describe('workflow/publish', () => {
       changeTitles([entry.id]);
       await publishWorkflowEntry(entry);
 
-      expect(reviewPullRequest).not.toHaveBeenCalled();
+      expect(recordApproval).not.toHaveBeenCalled();
       expect(workflowService.publish).toHaveBeenCalled();
     });
 

@@ -9,7 +9,7 @@ import {
 } from '$lib/services/contents/entry/changes';
 import { refreshPermalinks } from '$lib/services/contents/entry/permalink';
 import { recheckPullRequest, runPrePublishHook } from '$lib/services/workflow/publish-update';
-import { reviewPullRequest } from '$lib/services/workflow/status';
+import { recordApproval } from '$lib/services/workflow/status';
 
 vi.mock('$lib/services/api/immutable', () => import('$lib/test/immutable'));
 vi.mock('$lib/services/contents/entry/assets', () => ({ getAssociatedAssets: vi.fn(() => []) }));
@@ -29,7 +29,7 @@ vi.mock('$lib/services/contents/entry/changes', () => ({
 vi.mock('$lib/services/contents/entry/permalink', () => ({
   refreshPermalinks: vi.fn(({ entry }) => entry),
 }));
-vi.mock('$lib/services/workflow/status', () => ({ reviewPullRequest: vi.fn() }));
+vi.mock('$lib/services/workflow/status', () => ({ recordApproval: vi.fn() }));
 
 const collection = /** @type {any} */ ({ name: 'posts', _i18n: { defaultLocale: 'en' } });
 
@@ -187,13 +187,10 @@ describe('recheckPullRequest()', () => {
     await expect(promise).resolves.toEqual({ headSHA: 'new' });
     expect(fetchMergeState).toHaveBeenCalledTimes(2);
     expect(verify).toHaveBeenCalledExactlyOnceWith({ headSHA: 'new' });
-    expect(reviewPullRequest).toHaveBeenCalledExactlyOnceWith(
+    expect(recordApproval).toHaveBeenCalledExactlyOnceWith(
       pullRequest,
-      true,
-      expect.any(Function),
-      undefined,
       // The merge follows
-      { skipReviewReload: true },
+      { verify: expect.any(Function), skipReviewReload: true },
     );
   });
 
@@ -209,6 +206,6 @@ describe('recheckPullRequest()', () => {
         verify: vi.fn().mockRejectedValue(new Error('Refused')),
       }),
     ).rejects.toThrow('Refused');
-    expect(reviewPullRequest).not.toHaveBeenCalled();
+    expect(recordApproval).not.toHaveBeenCalled();
   });
 });

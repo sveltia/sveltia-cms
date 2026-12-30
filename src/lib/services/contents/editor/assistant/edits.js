@@ -317,10 +317,7 @@ export const applyEdit = (draft, edit) => {
   const keyPaths = getEditedKeyPaths({ keyPath, dateTime, addedObject });
 
   const previous = Object.fromEntries(
-    Object.entries(valueMap)
-      .filter(([path]) => keyPaths.some((key) => isKeyPathWithin(path, key)))
-      // The placeholder of a list in a snapshot may have been filled in. See `getSubtree()`
-      .map(([path, val]) => [path, Array.isArray(val) ? [] : val]),
+    Object.entries(valueMap).filter(([path]) => keyPaths.some((key) => isKeyPathWithin(path, key))),
   );
 
   if (dateTime) {

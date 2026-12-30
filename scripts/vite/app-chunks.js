@@ -5,7 +5,7 @@ import { getChunkModules } from './chunk-modules.js';
 /**
  * Directory of the chunk entries.
  */
-const CHUNK_ENTRY_DIR = 'src/lib/chunks';
+export const CHUNK_ENTRY_DIR = 'src/lib/chunks';
 
 /**
  * Chunks made of app modules rather than a package, which take the modules they share with the rest
@@ -69,7 +69,8 @@ export const getChunkEntry = (name) => `${CHUNK_ENTRY_DIR}/${name}.js`;
 let appChunkModules;
 
 /**
- * Forget the analysis, so the source is read again, e.g. for the next build of `build:watch`.
+ * Forget the analysis, so the source is read again, e.g. for the next build of `build:watch`. The
+ * split of the strings, which is worked out from it, is then made again as well.
  */
 export const resetAppChunkModules = () => {
   appChunkModules = undefined;

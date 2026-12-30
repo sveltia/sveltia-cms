@@ -24,7 +24,11 @@ import {
 } from '$lib/services/workflow/asset-requests';
 import { canManageAssetRequest, canPublishAssetRequest } from '$lib/services/workflow/asset-stages';
 import { getWorkflowService } from '$lib/services/workflow/service';
-import { reviewPullRequest, verifyBeforeApproval } from '$lib/services/workflow/status';
+import {
+  recordApproval,
+  verifyBeforeApproval,
+  withdrawRecordedApproval,
+} from '$lib/services/workflow/status';
 
 const BRANCH = 'cms/=assets/aaaa1111';
 
@@ -101,7 +105,8 @@ vi.mock('$lib/services/workflow/verify', async (importOriginal) => ({
 }));
 vi.mock('$lib/services/workflow/service', () => ({ getWorkflowService: vi.fn() }));
 vi.mock('$lib/services/workflow/status', () => ({
-  reviewPullRequest: vi.fn(),
+  recordApproval: vi.fn(),
+  withdrawRecordedApproval: vi.fn(),
   verifyBeforeApproval: vi.fn(),
 }));
 vi.mock('$lib/services/workflow/unpublished-store', () => ({
@@ -579,19 +584,18 @@ describe('workflow/asset-requests', () => {
       }));
 
       await moveAssetRequest(request, 'pending_publish');
-      expect(reviewPullRequest).not.toHaveBeenCalled();
+      expect(recordApproval).not.toHaveBeenCalled();
+      expect(withdrawRecordedApproval).not.toHaveBeenCalled();
 
       await moveAssetRequest(request, 'draft');
-      expect(reviewPullRequest).toHaveBeenCalledExactlyOnceWith(
+      expect(withdrawRecordedApproval).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ branch: BRANCH }),
-        false,
-        undefined,
-        undefined,
         { skipReviewReload: undefined },
       );
 
       await moveAssetRequest(request, 'pending_review');
-      expect(reviewPullRequest).toHaveBeenCalledOnce();
+      expect(withdrawRecordedApproval).toHaveBeenCalledOnce();
+      expect(recordApproval).not.toHaveBeenCalled();
     });
 
     test('approves the files moved to the ready stage, once verified', async () => {
@@ -615,12 +619,9 @@ describe('workflow/asset-requests', () => {
       await moveAssetRequest(request, 'pending_publish', { reviewBody: 'Good' });
 
       expect(workflow.fetchMergeState).toHaveBeenCalledWith(request);
-      expect(reviewPullRequest).toHaveBeenCalledExactlyOnceWith(
+      expect(recordApproval).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ branch: BRANCH, headSHA: 'head1', status: 'pending_publish' }),
-        true,
-        verified,
-        'Good',
-        { skipReviewReload: undefined },
+        { verify: verified, body: 'Good', skipReviewReload: undefined },
       );
     });
 
@@ -644,7 +645,7 @@ describe('workflow/asset-requests', () => {
       expect(verifyBeforeApproval).toHaveBeenCalledOnce();
       expect(workflow.updateStatus).not.toHaveBeenCalled();
       expect(assetRequests.current).toEqual([request]);
-      expect(reviewPullRequest).not.toHaveBeenCalled();
+      expect(recordApproval).not.toHaveBeenCalled();
     });
 
     test('refuses a pull request that is no longer there', async () => {

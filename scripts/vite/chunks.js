@@ -7,18 +7,18 @@ import { build } from 'vite';
 import { SHARED_MODULES_KEY_PREFIX, SHARED_REACT_KEY } from '../../src/lib/chunks/constants.js';
 import svelteConfig from '../../svelte.config.js';
 
-import { BUNDLED_PACKAGES, getAppChunkModules, resetAppChunkModules } from './app-chunks.js';
+import {
+  BUNDLED_PACKAGES,
+  CHUNK_ENTRY_DIR,
+  getAppChunkModules,
+  getChunkEntry,
+  resetAppChunkModules,
+} from './app-chunks.js';
 import { isBundledPackage } from './chunk-modules.js';
-import { resetStringPlan } from './chunk-strings.js';
 import { yamlToJS } from './locales.js';
 import { minifyComponentCss } from './minify-css.js';
 import { bundleSchema } from './schema.js';
 import { readPackageJson, virtualModule } from './utils.js';
-
-/**
- * Directory of the chunk entries.
- */
-const CHUNK_ENTRY_DIR = 'src/lib/chunks';
 
 /**
  * Parts of the app that are built as separate ES module chunks, keyed by chunk name: every module
@@ -30,7 +30,8 @@ const CHUNK_ENTRY_DIR = 'src/lib/chunks';
 const CHUNKS = Object.fromEntries(
   readdirSync(CHUNK_ENTRY_DIR)
     .filter((fileName) => fileName.endsWith('.js') && fileName !== 'constants.js')
-    .map((fileName) => [fileName.replace(/\.js$/, ''), `${CHUNK_ENTRY_DIR}/${fileName}`]),
+    .map((fileName) => fileName.replace(/\.js$/, ''))
+    .map((name) => [name, getChunkEntry(name)]),
 );
 
 /**
@@ -82,7 +83,6 @@ export const collectSharedModules = ({ enabled = false } = {}) => {
         // Read the source again for each CDN build, which `build:watch` runs on every change
         if (enabled) {
           resetAppChunkModules();
-          resetStringPlan();
         }
       },
     },

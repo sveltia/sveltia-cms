@@ -4,7 +4,6 @@
  */
 
 import { createStaleCheck } from '$lib/services/backends/git/shared/head';
-import { forgetReviews } from '$lib/services/backends/git/shared/workflow-reads';
 import { cmsConfig } from '$lib/services/config';
 import { allUnpublishedEntries } from '$lib/services/workflow';
 import { assetRequests } from '$lib/services/workflow/asset-branch';
@@ -58,6 +57,22 @@ const activityReads = new Map();
  * @type {Map<number, PendingActivity>}
  */
 const pendingActivities = new Map();
+
+/**
+ * Take the next position in the order of the reads.
+ * @returns {number} Position.
+ */
+const takePosition = () => {
+  sequence += 1;
+
+  return sequence;
+};
+
+/**
+ * Start a read, which is to be dropped once the session has ended or a newer read has written.
+ * @returns {{ isStale: () => boolean, position: number }} Stale-session check and position.
+ */
+const startRead = () => ({ isStale: createStaleCheck(), position: takePosition() });
 
 /**
  * Check whether reviews are of any use: with Open Authoring, or with a workflow that has a review
@@ -151,16 +166,12 @@ export const loadReviewActivity = async (pullRequest, { force = false } = {}) =>
     return known.activity;
   }
 
-  const isStale = createStaleCheck();
-
-  sequence += 1;
-
-  const current = sequence;
+  const { isStale, position } = startRead();
   /**
    * Check whether a newer read of this pull request has started, or the session has ended.
    * @returns {boolean} Result.
    */
-  const isSuperseded = () => isStale() || pendingActivities.get(number)?.sequence !== current;
+  const isSuperseded = () => isStale() || pendingActivities.get(number)?.sequence !== position;
 
   setActivity(number, { status: 'loading', activity: known?.activity });
 
@@ -176,7 +187,7 @@ export const loadReviewActivity = async (pullRequest, { force = false } = {}) =>
 
         setActivity(number, { status: 'loaded', activity });
         activityReads.set(number, { time: Date.now(), version });
-        setState(number, { reviews, requestedReviewers, isPublic }, current);
+        setState(number, { reviews, requestedReviewers, isPublic }, position);
       }
     } catch (/** @type {any} */ ex) {
       // eslint-disable-next-line no-console
@@ -194,7 +205,7 @@ export const loadReviewActivity = async (pullRequest, { force = false } = {}) =>
     return reviewActivities.current[number]?.activity;
   })();
 
-  pendingActivities.set(number, { promise, isStale, sequence: current });
+  pendingActivities.set(number, { promise, isStale, sequence: position });
 
   return promise;
 };
@@ -221,20 +232,13 @@ export const refreshReview = async (pullRequest) => {
     return;
   }
 
-  const isStale = createStaleCheck();
-
-  sequence += 1;
-
-  const current = sequence;
-
-  // What a backend keeps of the reviews is from before the approval
-  forgetReviews(number);
+  const { isStale, position } = startRead();
 
   try {
     const state = (await workflow.fetchReviewStates([pullRequest])).get(number);
 
-    if (state && !isStale() && (stateStamps.get(number) ?? 0) < current) {
-      setState(number, state, current);
+    if (state && !isStale() && (stateStamps.get(number) ?? 0) < position) {
+      setState(number, state, position);
     }
   } catch (/** @type {any} */ ex) {
     // eslint-disable-next-line no-console
@@ -249,10 +253,7 @@ export const refreshReview = async (pullRequest) => {
  */
 const readReviewStates = async (isStale) => {
   const pullRequests = getOpenPullRequests();
-
-  sequence += 1;
-
-  const startedAt = sequence;
+  const startedAt = takePosition();
 
   /** @type {Map<number, ReviewState>} */
   const fetched = pullRequests.size

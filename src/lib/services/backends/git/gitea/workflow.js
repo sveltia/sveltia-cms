@@ -335,8 +335,10 @@ export const updateStatus = (pullRequest, status) =>
  * @param {string} [body] Text of the review, if any.
  * @returns {Promise<void>}
  */
-export const approve = (pullRequest, body) =>
-  approvePullRequest(repository, pullRequest, 'APPROVED', body);
+export const approve = forgettingReviews(
+  (pullRequest, /** @type {string | undefined} */ body = undefined) =>
+    approvePullRequest(repository, pullRequest, 'APPROVED', body),
+);
 
 /**
  * Withdraw the signed-in user’s approval of the pull request by deleting their approving reviews,

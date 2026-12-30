@@ -43,7 +43,11 @@ import {
 import { reloadUnpublishedEntries } from '$lib/services/workflow/load';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 import { getWorkflowService } from '$lib/services/workflow/service';
-import { reviewPullRequest, verifyBeforeApproval } from '$lib/services/workflow/status';
+import {
+  recordApproval,
+  verifyBeforeApproval,
+  withdrawRecordedApproval,
+} from '$lib/services/workflow/status';
 
 const BRANCH = 'cms/=changes/spring-3f2a9c';
 
@@ -126,7 +130,8 @@ vi.mock('$lib/services/workflow/service', () => ({
   getWorkflowService: vi.fn(() => workflow),
 }));
 vi.mock('$lib/services/workflow/status', () => ({
-  reviewPullRequest: vi.fn(),
+  recordApproval: vi.fn(),
+  withdrawRecordedApproval: vi.fn(),
   verifyBeforeApproval: vi.fn(),
 }));
 vi.mock('$lib/services/workflow/stages', async (importOriginal) => ({
@@ -450,13 +455,11 @@ describe('moveChangeSet()', () => {
     expect(changeSetRequests.current[0].status).toBe('pending_publish');
     expect(changeSetRequests.current[0].files).toEqual(request.files);
     expect(changeSetRequests.current[1]).toBe(other);
-    expect(reviewPullRequest).toHaveBeenCalledWith(
-      expect.anything(),
-      true,
-      expect.any(Function),
-      undefined,
-      { skipReviewReload: undefined },
-    );
+    expect(recordApproval).toHaveBeenCalledWith(expect.anything(), {
+      verify: expect.any(Function),
+      body: undefined,
+      skipReviewReload: undefined,
+    });
   });
 
   test('keeps what was saved while the stage was being changed', async () => {
@@ -497,7 +500,7 @@ describe('moveChangeSet()', () => {
 
     workflow.updateStatus.mockResolvedValue(request);
     await moveChangeSet(request, 'draft');
-    expect(reviewPullRequest).toHaveBeenCalledWith(expect.anything(), false, undefined, undefined, {
+    expect(withdrawRecordedApproval).toHaveBeenCalledWith(expect.anything(), {
       skipReviewReload: undefined,
     });
   });
@@ -507,7 +510,8 @@ describe('moveChangeSet()', () => {
 
     workflow.updateStatus.mockResolvedValue(request);
     await moveChangeSet(request, 'pending_review');
-    expect(reviewPullRequest).not.toHaveBeenCalled();
+    expect(recordApproval).not.toHaveBeenCalled();
+    expect(withdrawRecordedApproval).not.toHaveBeenCalled();
   });
 });
 
@@ -517,7 +521,8 @@ describe('moveChangeSet() approval', () => {
   beforeEach(async () => {
     const actual = /** @type {any} */ (await vi.importActual('$lib/services/workflow/status'));
 
-    vi.mocked(reviewPullRequest).mockImplementation(actual.reviewPullRequest);
+    vi.mocked(recordApproval).mockImplementation(actual.recordApproval);
+    vi.mocked(withdrawRecordedApproval).mockImplementation(actual.withdrawRecordedApproval);
     vi.mocked(verifyBeforeApproval).mockImplementation(actual.verifyBeforeApproval);
     Object.assign(workflow, { approve });
     workflow.updateStatus.mockResolvedValue({ headSHA: 'zzz' });
@@ -525,7 +530,8 @@ describe('moveChangeSet() approval', () => {
   });
 
   afterEach(() => {
-    vi.mocked(reviewPullRequest).mockReset();
+    vi.mocked(recordApproval).mockReset();
+    vi.mocked(withdrawRecordedApproval).mockReset();
   });
 
   const request = createRequest({ status: 'pending_review' });
@@ -760,14 +766,12 @@ describe('publishChangeSet()', () => {
     await publishChangeSet(request);
 
     expect(workflow.updateStatus).toHaveBeenCalledWith(request, 'pending_publish');
-    expect(reviewPullRequest).toHaveBeenCalledWith(
-      expect.anything(),
-      true,
-      expect.any(Function),
-      undefined,
+    expect(recordApproval).toHaveBeenCalledWith(expect.anything(), {
+      verify: expect.any(Function),
+      body: undefined,
       // The merge follows
-      { skipReviewReload: true },
-    );
+      skipReviewReload: true,
+    });
     expect(workflow.publish).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'pending_publish', files: request.files }),
     );
@@ -912,15 +916,13 @@ describe('publishChangeSet()', () => {
         expect.objectContaining({ branch: BRANCH, pullRequest: request }),
       );
       expect(reviewedHead.current).toBe('bbb');
-      expect(reviewPullRequest).toHaveBeenCalledWith(
-        expect.objectContaining({ headSHA: 'bbb' }),
-        true,
-        expect.any(Function),
-        undefined,
-        { skipReviewReload: true },
-      );
+      expect(recordApproval).toHaveBeenCalledWith(expect.objectContaining({ headSHA: 'bbb' }), {
+        verify: expect.any(Function),
+        body: undefined,
+        skipReviewReload: true,
+      });
       // The callback has nothing left to check
-      await vi.mocked(reviewPullRequest).mock.calls[0][2]?.();
+      await vi.mocked(recordApproval).mock.calls[0][1]?.verify?.();
       expect(workflow.publish).toHaveBeenCalledWith(
         expect.objectContaining({
           headSHA: 'bbb',
@@ -952,7 +954,7 @@ describe('publishChangeSet()', () => {
         expect.objectContaining({ headSHA: 'bbb' }),
         'pending_publish',
       );
-      expect(reviewPullRequest).toHaveBeenCalledOnce();
+      expect(recordApproval).toHaveBeenCalledOnce();
     });
 
     test('keeps the new head when the merge fails', async () => {
@@ -963,7 +965,7 @@ describe('publishChangeSet()', () => {
 
       await expect(publishChangeSet(request)).rejects.toThrow('refused');
       expect(changeSetRequests.current[0].headSHA).toBe('bbb');
-      expect(reviewPullRequest).not.toHaveBeenCalled();
+      expect(recordApproval).not.toHaveBeenCalled();
     });
 
     test('refuses a commit that has landed on top of one made elsewhere', async () => {
@@ -979,7 +981,7 @@ describe('publishChangeSet()', () => {
         expect.objectContaining({ cause: { reason: 'entry_changed', paths: [] } }),
       );
       expect(reviewedHead.current).toBe('aaa');
-      expect(reviewPullRequest).not.toHaveBeenCalled();
+      expect(recordApproval).not.toHaveBeenCalled();
       expect(workflow.publish).not.toHaveBeenCalled();
     });
 

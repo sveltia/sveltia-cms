@@ -24,11 +24,7 @@ import {
   submitRequestReview,
 } from '$lib/services/workflow/reviews/submit';
 import { getWorkflowService } from '$lib/services/workflow/service';
-import {
-  approveEntry,
-  reviewPullRequest,
-  updateWorkflowStatus,
-} from '$lib/services/workflow/status';
+import { approveEntry, recordApproval, updateWorkflowStatus } from '$lib/services/workflow/status';
 
 vi.mock('@sveltia/i18n', () => ({ _: vi.fn((key) => key) }));
 vi.mock('$lib/services/config/readonly', () => ({ isReadonly: vi.fn() }));
@@ -80,7 +76,7 @@ vi.mock('$lib/services/workflow/service', () => ({
 }));
 vi.mock('$lib/services/workflow/status', () => ({
   approveEntry: vi.fn(),
-  reviewPullRequest: vi.fn(),
+  recordApproval: vi.fn(),
   updateWorkflowStatus: vi.fn(),
 }));
 
@@ -391,7 +387,7 @@ describe('workflow/reviews/submit', () => {
         skipReviewReload: true,
       });
       expect(service.submitReview).not.toHaveBeenCalled();
-      expect(reviewPullRequest).not.toHaveBeenCalled();
+      expect(recordApproval).not.toHaveBeenCalled();
     });
 
     test.each([
@@ -402,16 +398,14 @@ describe('workflow/reviews/submit', () => {
       await submit(request, 'approved');
 
       expect(move).not.toHaveBeenCalled();
-      expect(reviewPullRequest).toHaveBeenCalledWith(
-        request,
-        true,
-        expect.any(Function),
-        expect.any(String),
-        { skipReviewReload: true },
-      );
+      expect(recordApproval).toHaveBeenCalledWith(request, {
+        verify: expect.any(Function),
+        body: expect.any(String),
+        skipReviewReload: true,
+      });
 
       const verify = /** @type {() => Promise<void>} */ (
-        vi.mocked(reviewPullRequest).mock.calls[0][2]
+        vi.mocked(recordApproval).mock.calls[0][1]?.verify
       );
 
       service.fetchMergeState.mockResolvedValue('state');

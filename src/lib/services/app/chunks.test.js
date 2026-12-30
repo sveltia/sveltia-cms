@@ -54,4 +54,18 @@ describe('loadChunkWithin()', () => {
     await result;
     vi.useRealTimers();
   });
+
+  test('gives up after 5 seconds by default', async () => {
+    vi.useFakeTimers();
+    vi.mocked(loadChunk).mockReturnValue(new Promise(() => {}));
+
+    const reject = vi.fn();
+
+    loadChunkWithin(createChunkModule('map'), { timeoutMessage: 'Too slow.' }).catch(reject);
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(reject).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(reject).toHaveBeenCalledExactlyOnceWith(new Error('Too slow.'));
+    vi.useRealTimers();
+  });
 });
