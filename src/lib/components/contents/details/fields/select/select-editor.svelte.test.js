@@ -94,6 +94,36 @@ describe('SelectEditor', () => {
       await page.getByRole('option', { name: 'e' }).click();
       expect(props.currentValue).toBe('e');
     });
+
+    test.each([
+      { value: 0, options: [1, 0, 2] },
+      { value: false, options: [true, false, null] },
+      { value: null, options: [true, false, null] },
+    ])('labels a plain $value option in the radio buttons', async ({ value, options }) => {
+      const { props } = await renderEditor({ config: { options }, currentValue: options[0] });
+      const radio = page.getByRole('radio', { name: String(value), exact: true });
+
+      await expect.element(radio).not.toBeChecked();
+      await radio.click();
+      await expect.element(radio).toBeChecked();
+      expect(props.currentValue).toBe(value);
+    });
+
+    test.each([0, false, null])('labels a plain %s option in the dropdown', async (value) => {
+      const { props } = await renderEditor({
+        config: { options: [1, 2, 0, true, false, null] },
+        currentValue: 1,
+      });
+
+      const select = page.getByRole('combobox');
+
+      await select.click();
+      await page.getByRole('searchbox').fill(String(value));
+      await expect.element(page.getByRole('option')).toHaveAccessibleName(String(value));
+      await page.getByRole('option').click();
+      await expect.element(select).toHaveTextContent(String(value));
+      expect(props.currentValue).toBe(value);
+    });
   });
 
   describe('multiple', () => {
@@ -131,6 +161,49 @@ describe('SelectEditor', () => {
       await page.getByRole('option', { name: 'e' }).click();
 
       expect(draft.currentValues._default).toEqual({ 'category.0': 'b', 'category.1': 'e' });
+    });
+
+    test.each([0, false, null])('labels a plain %s option in the checkboxes', async (value) => {
+      const { draft } = await renderEditor({
+        config: { options: [1, 0, false, null], multiple: true },
+        currentValue: [1],
+        values: { 'category.0': 1 },
+      });
+
+      await page.getByRole('checkbox', { name: String(value), exact: true }).click();
+      expect(draft.currentValues._default).toEqual({ 'category.0': 1, 'category.1': value });
+    });
+
+    test.each([0, false, null])('labels a plain %s option in the tags', async (value) => {
+      const { draft } = await renderEditor({
+        // The search box is shown when more than five options are left to pick
+        config: { options: [1, 2, 3, 0, true, false, null], multiple: true },
+        currentValue: [1],
+        values: { 'category.0': 1 },
+      });
+
+      await page.getByRole('combobox').click();
+      await page.getByRole('searchbox').fill(String(value));
+      await expect.element(page.getByRole('option')).toHaveAccessibleName(String(value));
+      await page.getByRole('option').click();
+      expect(draft.currentValues._default).toEqual({ 'category.0': 1, 'category.1': value });
+    });
+
+    test('labels the tags of selected plain 0, false and null options', async () => {
+      const { draft } = await renderEditor({
+        config: { options: [1, 2, 0, true, false, null], multiple: true },
+        currentValue: [0, false, null],
+        values: { 'category.0': 0, 'category.1': false, 'category.2': null },
+      });
+
+      const tags = page.getByRole('grid').getByRole('row');
+
+      await expect.element(tags.nth(0)).toMatchTextContent('0');
+      await expect.element(tags.nth(1)).toMatchTextContent('false');
+      await expect.element(tags.nth(2)).toMatchTextContent('null');
+
+      await tags.nth(0).getByRole('button').click();
+      expect(draft.currentValues._default).toEqual({ 'category.0': false, 'category.1': null });
     });
   });
 });

@@ -45,12 +45,14 @@
    * changes, so the list is kept as long as it holds the same options, and a different list means
    * they have changed. The selector doesn’t follow a change to the options, so it’s rendered again
    * then, which is cheaper to tell by the identity of the list than by serializing every option.
+   * The label of a plain option is made a string, because the selectors take a falsy value, such as
+   * `0`, `false` or `null`, for a missing label. The value keeps its type.
    */
   const options = createStableDerivedState(() =>
     fieldOptions.map(
       (option) =>
         /** @type {SelectFieldSelectorOption} */ (
-          isObject(option) ? option : { label: option, value: option }
+          isObject(option) ? option : { label: String(option), value: option }
         ),
     ),
   );
