@@ -16,6 +16,7 @@ import { allEntries } from '$lib/services/contents';
 import { getCollection, getCollectionLabel } from '$lib/services/contents/collection';
 import { countEntries } from '$lib/services/contents/collection/companions';
 import { contentUpdatesToast } from '$lib/services/contents/collection/data';
+import { hasNestedEntries } from '$lib/services/contents/collection/nested';
 import { buildNestedMoveChanges } from '$lib/services/contents/collection/nested/move';
 import { isDraftModified } from '$lib/services/contents/draft';
 import { getDraftAssetMetadataChanges } from '$lib/services/contents/draft/asset-metadata';
@@ -570,7 +571,7 @@ const commitChanges = async ({
   savingAssets,
   options,
 }) => {
-  const { collectionName, fileName, originalEntry } = draft;
+  const { collection, collectionName, fileName, originalEntry } = draft;
 
   try {
     return useWorkflow
@@ -581,9 +582,9 @@ const commitChanges = async ({
           options,
           collectionName,
           fileName,
-          // The slug the entry goes by, which is its path within the collection folder in a nested
-          // collection, so an entry doesn’t take the branch of another with the same file name
-          slug: savingEntry.slug,
+          // An entry in a nested collection goes by its path within the collection folder, so it
+          // doesn’t take the branch of another with the same file name
+          slug: hasNestedEntries(collection) ? savingEntry.subPath : savingEntry.slug,
           originalEntry,
           keepMain: !writeMain,
           companionEntries,

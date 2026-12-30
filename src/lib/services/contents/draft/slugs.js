@@ -5,7 +5,9 @@ import { getOrphanedCompanionEntries } from '$lib/services/contents/collection/c
 import { getEntriesInCollectionFolder } from '$lib/services/contents/collection/entries';
 import { getIndexFile } from '$lib/services/contents/collection/entries/index-file';
 import {
+  getEntryDirPath,
   getSharedEntryFileName,
+  hasNestedFileEntries,
   stripIndexFileName,
   usesCustomEntryPath,
 } from '$lib/services/contents/collection/nested';
@@ -22,6 +24,7 @@ import {
   fillCanonicalSlug,
   getContentDateTimeParts,
 } from '$lib/services/contents/entry/canonical-slug';
+import { getFileSubPath } from '$lib/services/contents/entry/paths';
 import { getSlugKey } from '$lib/services/contents/entry/slug-key';
 import { hasAnyCondition } from '$lib/services/contents/fields/condition-shape';
 import { getOrCreate } from '$lib/services/utils/cache';
@@ -31,14 +34,17 @@ import { getPullRequestEntries } from '$lib/services/workflow';
 
 /**
  * @import {
+ * Entry,
  * EntryDraft,
  * EntryFileMap,
  * EntrySlugVariants,
  * FillTemplateOptions,
  * FlattenedEntryContent,
+ * InternalCollection,
  * InternalEntryCollection,
  * InternalLocaleCode,
  * LocaleSlugMap,
+ * LocalizedEntry,
  * PendingEntry,
  * } from '$lib/types/private';
  */
@@ -98,14 +104,76 @@ export const getChosenDirPath = ({ collection, currentPath }, locale) =>
   });
 
 /**
- * Get the folder where an entry’s slug is filed as a bare name, as chosen with the path editor of a
- * collection with nested entries, when the entry’s file is named after its slug. That’s the case
- * for a new entry, and for a locale just enabled for an existing entry. The slug of an entry in
- * such a collection is otherwise its sub path, e.g. `docs/intro`, so a new slug has to be unique
- * among the entries in that folder rather than compared with the sub paths of every entry. Where
- * every entry shares one file name, the entry gets a folder of its own, which is checked with the
- * path instead. In another locale, that’s the localized counterpart of the folder; see
- * {@link getChosenDirPath}.
+ * Check whether the draft is of an existing entry stored as a regular file in a collection with
+ * nested entries. Its slug is its sub path, e.g. `docs/intro`, of which only the last segment, the
+ * file name, can be edited as a slug. The folder is chosen with the path editor.
+ * @param {EntryDraft} draft Entry draft.
+ * @returns {boolean} Result.
+ */
+export const isExistingNestedFile = ({ collection, isNew, isIndexFile }) =>
+  !isNew && !isIndexFile && hasNestedFileEntries(collection);
+
+/**
+ * Get the part of a slug that can be edited: the file name for an existing entry stored as a
+ * regular file in a collection with nested entries, or else the slug as is.
+ * @param {EntryDraft} draft Entry draft.
+ * @param {string} slug Slug in the draft.
+ * @returns {string} Editable part of the slug.
+ */
+export const getEditableSlug = (draft, slug) =>
+  isExistingNestedFile(draft) ? getBaseName(slug) : slug;
+
+/**
+ * Get the sub path of an entry’s file in a locale, in a collection with nested entries. That’s
+ * usually the slug as well, but the slug is only the file name where the collection’s `path` option
+ * has more segments, e.g. `{{year}}/{{slug}}`, so the sub path is taken from the file path.
+ * @param {InternalCollection} collection Collection.
+ * @param {LocalizedEntry} localizedEntry Entry in the locale.
+ * @returns {string} Sub path.
+ */
+export const getLocalizedSubPath = (collection, { path, slug }) =>
+  getFileSubPath({
+    collection: /** @type {InternalEntryCollection} */ (collection),
+    path,
+    fallback: slug,
+  });
+
+/**
+ * Get the folder the file of an existing entry goes to in the given locale, in a collection with
+ * nested entries where each entry is a regular file. Unless another folder is chosen with the path
+ * editor, the file stays in the folder it’s in, even if that’s not the localized counterpart of the
+ * default locale’s folder. A locale without a file yet goes to that counterpart.
+ * @param {EntryDraft} draft Entry draft.
+ * @param {InternalLocaleCode} [locale] Locale. Default: the default locale.
+ * @returns {string} Folder path without leading and trailing slashes. An empty string for the
+ * collection folder.
+ */
+const getExistingFileDirPath = (draft, locale = draft.collection._i18n.defaultLocale) => {
+  const { collection, originalPath, currentPath } = draft;
+
+  // Both are blank without the path editor
+  if (stripSlashes(originalPath ?? '') !== stripSlashes(currentPath ?? '')) {
+    return getChosenDirPath(draft, locale);
+  }
+
+  const { subPath, locales } = /** @type {Entry} */ (draft.originalEntry);
+  // A partial entry, without the locales, can stand in for the original
+  const localizedEntry = locales?.[locale];
+
+  return localizedEntry
+    ? getEntryDirPath(getLocalizedSubPath(collection, localizedEntry))
+    : localizeDirPath({ collection, dirPath: getEntryDirPath(subPath), locale });
+};
+
+/**
+ * Get the folder where an entry’s slug is filed as a bare name, in a collection with nested entries
+ * where the entry’s file is named after its slug. For a new entry, that’s the folder chosen with
+ * the path editor; an existing entry stays in its folder unless another one is chosen. The slug of
+ * an entry in such a collection is otherwise its sub path, e.g. `docs/intro`, so a new or edited
+ * name has to be unique among the entries in that folder rather than compared with the sub paths of
+ * every entry. Where every entry shares one file name, the entry gets a folder of its own, which is
+ * checked with the path instead. In another locale, that’s the localized counterpart of the folder;
+ * see {@link getChosenDirPath}.
  * @param {EntryDraft} draft Entry draft.
  * @param {InternalLocaleCode} [locale] Locale to get the folder in. Default: the default locale.
  * @returns {string | undefined} Folder path without leading and trailing slashes, or `undefined`
@@ -114,6 +182,10 @@ export const getChosenDirPath = ({ collection, currentPath }, locale) =>
  * @see https://github.com/sveltia/sveltia-cms/issues/962
  */
 export const getSlugDirPath = (draft, locale) => {
+  if (isExistingNestedFile(draft)) {
+    return getExistingFileDirPath(draft, locale);
+  }
+
   const { collection, isNew, originalLocales } = draft;
   const isNewInLocale = isNew || (!!locale && !originalLocales?.[locale]);
 

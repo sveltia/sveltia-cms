@@ -5,18 +5,21 @@ import { getNewFolderName, slugify } from '$lib/services/common/slug';
 import { isDraftReadonly } from '$lib/services/config/readonly';
 import {
   getEntryDirPath,
+  getNestedIndexFileName,
   getSharedEntryFileName,
   hasNestedEntries,
+  hasNestedFileEntries,
 } from '$lib/services/contents/collection/nested';
 import { getOwnFolderName } from '$lib/services/contents/collection/nested/i18n';
 import { getSlugOptions, hasLocalizedSlugs } from '$lib/services/contents/collection/slug';
-import { getSlugs } from '$lib/services/contents/draft/slugs';
+import { getSlugs, isExistingNestedFile } from '$lib/services/contents/draft/slugs';
 import { getOtherEntries } from '$lib/services/contents/draft/validate/slugs';
 import { createPath, getBaseName } from '$lib/services/utils/file';
 import { getUnpublishedEntryByDraft, isPendingDeletion } from '$lib/services/workflow';
 
 /**
  * @import {
+ * Entry,
  * EntryDraft,
  * InternalEntryCollection,
  * InternalLocaleCode,
@@ -35,11 +38,34 @@ export const hasEntrySlug = (draft) =>
   !!draft && draft.collection._type === 'entry' && !draft.isIndexFile;
 
 /**
+ * Check whether an entry in a collection with nested entries has a name that can be changed. Where
+ * every entry is an index file, that’s the name of its folder. Where entries are regular files,
+ * it’s the file name, unless the name is fixed: a folder’s own index file, or a file whose name the
+ * collection’s `path` option makes from more than the slug, which would no longer be recognized as
+ * an entry. In any other collection, a file can be either, so it’s left alone.
+ * @param {InternalEntryCollection} collection Collection with nested entries.
+ * @param {string} subPath Entry’s sub path.
+ * @returns {boolean} Result.
+ */
+const canRenameNestedEntry = (collection, subPath) => {
+  if (getSharedEntryFileName(collection)) {
+    return true;
+  }
+
+  const template = collection._file.subPath;
+
+  return (
+    hasNestedFileEntries(collection) &&
+    getBaseName(subPath) !== getNestedIndexFileName(collection) &&
+    (!template || getBaseName(template) === '{{slug}}')
+  );
+};
+
+/**
  * Check whether the slug of an existing entry can be updated. The collection’s `editable` slug
- * option has to allow it, and the entry has to be identified by a name of its own: an entry in a
- * collection with nested entries that doesn’t store every entry as an index file is identified by
- * its path within the collection folder, which can’t be renamed without relocating the entry. An
- * entry awaiting deletion is read-only, and so is an entry in a read-only collection.
+ * option has to allow it, and the entry has to be identified by a name of its own; see
+ * {@link canRenameNestedEntry} for nested entries. An entry awaiting deletion is read-only, and so
+ * is an entry in a read-only collection.
  * @param {EntryDraft | null | undefined} draft Entry draft.
  * @returns {boolean} Result.
  */
@@ -56,11 +82,12 @@ export const canUpdateSlug = (draft) => {
   }
 
   // The collection is an entry collection, as checked above
-  const { collection } = /** @type {EntryDraft & { collection: InternalEntryCollection }} */ (
-    draft
-  );
+  const { collection, originalEntry } =
+    /** @type {EntryDraft & { collection: InternalEntryCollection, originalEntry: Entry }} */ (
+      draft
+    );
 
-  if (hasNestedEntries(collection) && !getSharedEntryFileName(collection)) {
+  if (hasNestedEntries(collection) && !canRenameNestedEntry(collection, originalEntry.subPath)) {
     return false;
   }
 
@@ -150,17 +177,27 @@ export const getReadonlySlugs = (draft) => {
 };
 
 /**
- * Update the slugs of an existing entry. The slugs are slugified the way a new entry’s slug is.
+ * Update the slugs of an existing entry. The slugs are slugified the way a new entry’s slug is. The
+ * slug of a regular file in a collection with nested entries is its sub path, so the file is
+ * renamed within it, leaving the folder in place.
  * @param {object} args Arguments.
  * @param {EntryDraft} args.draft Entry draft.
  * @param {Record<InternalLocaleCode, string>} args.slugs Slugs as typed, for the locales to update.
  * The other locales’ slugs are left as is.
  */
 export const updateSlugs = ({ draft, slugs }) => {
+  const { currentSlugs } = draft;
+  const nested = isExistingNestedFile(draft);
+
   draft.currentSlugs = {
-    ...draft.currentSlugs,
+    ...currentSlugs,
     ...Object.fromEntries(
-      Object.entries(slugs).map(([locale, slug]) => [locale, slugify(slug, { locale })]),
+      Object.entries(slugs).map(([locale, slug]) => {
+        const name = slugify(slug, { locale });
+        const dirPath = nested ? getEntryDirPath(currentSlugs[locale] ?? '') : '';
+
+        return [locale, createPath([dirPath, name])];
+      }),
     ),
   };
 };

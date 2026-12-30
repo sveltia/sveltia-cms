@@ -60,7 +60,11 @@ vi.mock('$lib/services/contents/collection', () => ({
           name,
           _type: 'entry',
           _file: {},
-          _i18n: { structureMap: {}, canonicalSlug: { key: 'translationKey' } },
+          _i18n: {
+            defaultLocale: 'en',
+            structureMap: {},
+            canonicalSlug: { key: 'translationKey' },
+          },
         },
         players: {
           name,
@@ -815,6 +819,75 @@ describe('workflow/entries', () => {
         );
 
         expect(entries[0].slug).toBe('new');
+      });
+
+      test('keeps the entry’s slug when only another locale’s file is renamed', async () => {
+        allEntries.current = [
+          /** @type {any} */ ({
+            id: 'published',
+            slug: 'instrumenty/dryl',
+            subPath: 'instrumenty/dryl',
+            locales: {
+              en: { slug: 'instrumenty/dryl', path: 'blog/instrumenty/dryl.en.md', content: {} },
+              ja: { slug: 'tools/drill', path: 'blog/tools/drill.ja.md', content: {} },
+            },
+          }),
+        ];
+
+        vi.mocked(createFileList)
+          .mockReturnValueOnce(
+            /** @type {any} */ ({
+              entryFiles: [
+                { path: 'blog/tools/new.ja.md', text: 'x', folder: { collectionName: 'posts' } },
+              ],
+              assetFiles: [],
+            }),
+          )
+          .mockReturnValueOnce(
+            /** @type {any} */ ({
+              entryFiles: [
+                { path: 'blog/tools/drill.ja.md', text: '', folder: { collectionName: 'posts' } },
+              ],
+              assetFiles: [],
+            }),
+          );
+
+        vi.mocked(prepareEntries).mockResolvedValue({
+          entries: [
+            /** @type {any} */ ({
+              id: 'draft',
+              slug: 'tools/new',
+              subPath: 'tools/new',
+              locales: { ja: { slug: 'tools/new', path: 'blog/tools/new.ja.md', content: {} } },
+            }),
+          ],
+          errors: [],
+        });
+
+        const { entries } = await convertPullRequest(
+          createPullRequest({
+            files: [
+              {
+                path: 'blog/tools/new.ja.md',
+                sha: 'a',
+                size: 1,
+                text: 'x',
+                deleted: false,
+                previousPath: 'blog/tools/drill.ja.md',
+              },
+            ],
+          }),
+        );
+
+        expect(entries[0]).toMatchObject({
+          slug: 'instrumenty/dryl',
+          subPath: 'instrumenty/dryl',
+          locales: {
+            en: { slug: 'instrumenty/dryl' },
+            ja: { slug: 'tools/new', path: 'blog/tools/new.ja.md' },
+          },
+          workflow: { previousPaths: ['blog/tools/drill.ja.md'] },
+        });
       });
 
       test('matches by path, so a root folder layout works the same', async () => {

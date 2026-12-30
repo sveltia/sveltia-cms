@@ -1,6 +1,5 @@
 import { stripSlashes } from '@sveltia/utils/string';
 
-import { getEntriesInCollectionFolder } from '$lib/services/contents/collection/entries';
 import {
   getMetaPathConfig,
   getNestedConfig,
@@ -13,7 +12,7 @@ import {
   keepsOriginalPath,
 } from '$lib/services/contents/draft/save/entry-path';
 import { getSlugs } from '$lib/services/contents/draft/slugs';
-import { getPullRequestEntries } from '$lib/services/workflow';
+import { getOtherEntries } from '$lib/services/contents/draft/validate/slugs';
 
 /**
  * @import { EntryDraft, LocaleValidityMap } from '$lib/types/private';
@@ -38,7 +37,7 @@ const INVALID_SEGMENT_REGEX = /(?:^|\/)(?:\.{1,2})(?:\/|$)/;
  * @see https://github.com/decaporg/decap-cms/issues/7094
  */
 const isPathTaken = (draft) => {
-  const { id, collection, currentLocales } = draft;
+  const { collection, currentLocales } = draft;
   const { defaultLocale } = collection._i18n;
   const indexFileName = getSharedEntryFileName(collection);
 
@@ -49,18 +48,11 @@ const isPathTaken = (draft) => {
   }
 
   const { defaultLocaleSlug, localizedSlugs } = getSlugs({ draft });
-
-  // The unpublished entries count too, or a folder already claimed by a draft awaiting review
-  // would be handed out twice and the two would collide when the branches are merged. So do the new
-  // entries riding along in the pull request of an entry of another collection. The entry
-  // being edited doesn’t count, and it’s told apart by the draft’s ID rather than the original
-  // entry’s: a new entry has no original, yet it’s saved under the draft’s ID, and once it is,
-  // the draft is validated again — to see whether the entry can be sent for review — while the
-  // saved entry already sits at the destination
-  const otherEntries = [
-    ...getEntriesInCollectionFolder(collection.name),
-    ...getPullRequestEntries(collection.name),
-  ].filter((entry) => entry.id !== id);
+  // The unpublished entries count too, or a folder already claimed by a draft awaiting review would
+  // be handed out twice and the two would collide when the branches are merged. The published
+  // version of the entry doesn’t, so a draft that has been moved or renamed can go back to where it
+  // was
+  const otherEntries = getOtherEntries(draft);
 
   return Object.entries(currentLocales)
     .filter(([, enabled]) => enabled)

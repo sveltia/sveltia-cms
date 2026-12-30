@@ -9,8 +9,13 @@ import {
 } from '$lib/services/contents/collection/entries';
 import { getNameInFolder, getSharedEntryFileName } from '$lib/services/contents/collection/nested';
 import { getSlugOptions } from '$lib/services/contents/collection/slug';
-import { createEntryPath } from '$lib/services/contents/draft/save/entry-path';
-import { getSlugDirPath } from '$lib/services/contents/draft/slugs';
+import { getDraftEntryLocation } from '$lib/services/contents/draft/save/entry-path';
+import {
+  getEditableSlug,
+  getLocalizedSubPath,
+  getSlugDirPath,
+  isExistingNestedFile,
+} from '$lib/services/contents/draft/slugs';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { getSlugKey, getUrlSlug } from '$lib/services/contents/entry/slug-key';
 import { getRegex } from '$lib/services/utils/regex';
@@ -80,11 +85,11 @@ export const getOtherEntries = (draft, { inFolder = true } = {}) => {
  * Get the slugs taken by the other entries of the collection, for each locale of the draft’s slugs.
  * A locale-agnostic slug, under the `_` key, can collide with another entry’s slug in any locale.
  * The entry’s own original slug in a locale never counts as taken in that locale; in another
- * locale, it can be another entry’s slug, which would be overwritten. For a new entry placed with
- * the path editor of a collection with nested entries, or a locale just enabled for an existing
- * one, only the entries in the chosen folder count, by their file names, because the slug of an
- * entry there is otherwise its sub path. With localized slugs, that’s the folder’s localized
- * counterpart in each locale but the default one. See {@link getSlugDirPath}.
+ * locale, it can be another entry’s slug, which would be overwritten. For an entry stored as a
+ * regular file in a collection with nested entries, only the entries in the folder it goes to
+ * count, by their file names, because the slug of an entry there is otherwise its sub path. With
+ * localized slugs, that’s the folder’s localized counterpart in each locale but the default one.
+ * See {@link getSlugDirPath}.
  * @param {EntryDraft} draft Entry draft.
  * @param {InternalLocaleCode[]} [locales] Locales to get the taken slugs for. Default: the locales
  * of the draft’s slugs.
@@ -113,26 +118,34 @@ export const getTakenSlugs = (draft, locales = Object.keys(draft.currentSlugs)) 
     return [getUrlSlug({ content, slugKey, slug })];
   };
 
+  /**
+   * Get the names of the files an entry has in a folder that a slug in the given locale can collide
+   * with.
+   * @param {Entry} entry Entry.
+   * @param {InternalLocaleCode} locale Locale.
+   * @param {string} dirPath Folder path.
+   * @returns {(string | undefined)[]} Names.
+   */
+  const getNamesInLocale = ({ locales: localizedEntries }, locale, dirPath) =>
+    Object.entries(localizedEntries)
+      .filter(([_locale]) => locale === '_' || locale === _locale)
+      .map(([, localizedEntry]) =>
+        getNameInFolder(getLocalizedSubPath(collection, localizedEntry), dirPath),
+      );
+
   return Object.fromEntries(
     locales.map((locale) => {
       const ownSlug = originalSlugs[locale] ?? originalSlugs._;
       // A locale-agnostic slug is stored in the folder chosen in the default locale
       const dirPath = getSlugDirPath(draft, locale === '_' ? undefined : locale);
 
-      return [
-        locale,
-        otherEntries
-          .flatMap((entry) => getSlugsInLocale(entry, locale))
-          .flatMap((slug) => {
-            if (typeof slug !== 'string' || slug === ownSlug) {
-              return [];
-            }
+      const slugs = otherEntries.flatMap((entry) =>
+        dirPath === undefined
+          ? getSlugsInLocale(entry, locale).filter((slug) => slug !== ownSlug)
+          : getNamesInLocale(entry, locale, dirPath),
+      );
 
-            const name = dirPath === undefined ? slug : getNameInFolder(slug, dirPath);
-
-            return name === undefined ? [] : [name];
-          }),
-      ];
+      return [locale, slugs.filter((slug) => typeof slug === 'string')];
     }),
   );
 };
@@ -250,39 +263,59 @@ const isSlugEditable = ({ draft, locale }) => {
 };
 
 /**
- * With the `slug_field` option, find a locale of an existing entry whose file would be written over
- * another entry’s. That can happen without the slug being edited: a file named after its localized
- * slug, written before the option was turned on, takes the default locale’s name on the next save,
- * as does the file of a locale just enabled.
+ * Check whether the files of an existing entry can be given names other than the slugs that have
+ * been checked. With the `slug_field` option, every file is named after the default locale’s slug,
+ * so a file named after its localized slug, written before the option was turned on, takes that
+ * name on the next save, as does the file of a locale just enabled. For an entry stored as a
+ * regular file in a collection with nested entries, a slug shared by the locales renames all the
+ * files, which can be in different folders.
+ * @param {EntryDraft} draft Entry draft.
+ * @returns {boolean} Result.
+ */
+const canRenameOtherFiles = (draft) => {
+  const { collection, isIndexFile, isNew, currentSlugs, originalSlugs } = draft;
+
+  if (isNew) {
+    return false;
+  }
+
+  return (
+    !!getSlugKey({ collection, isIndexFile }) ||
+    (isExistingNestedFile(draft) &&
+      Object.entries(currentSlugs).some(([locale, slug]) => slug !== originalSlugs[locale]))
+  );
+};
+
+/**
+ * Find a locale of an existing entry whose file would be written over another entry’s. See
+ * {@link canRenameOtherFiles} for when that can happen even if the slugs aren’t taken.
  * @param {EntryDraft} draft Entry draft.
  * @returns {InternalLocaleCode | undefined} Locale.
  */
 const findTakenFileLocale = (draft) => {
-  const { collection, isIndexFile, isNew, defaultLocale, originalEntry, currentLocales } = draft;
-
-  if (isNew || !getSlugKey({ collection, isIndexFile })) {
+  if (!canRenameOtherFiles(draft)) {
     return undefined;
   }
 
-  const slug = /** @type {string} */ (draft.currentSlugs[defaultLocale]);
+  const { originalEntry, currentLocales } = draft;
   /** @type {Set<string> | undefined} */
   let otherPaths;
 
   return Object.keys(currentLocales).find((locale) => {
-    const original = originalEntry?.locales[locale];
-
-    // A file that keeps its name stays where it is
-    if (!currentLocales[locale] || original?.slug === slug) {
+    if (!currentLocales[locale]) {
       return false;
     }
 
-    otherPaths ??= new Set(
-      getOtherEntries(draft).flatMap((entry) =>
-        Object.values(entry.locales).map(({ path }) => path),
-      ),
-    );
+    const { path } = getDraftEntryLocation(draft, locale);
 
-    return otherPaths.has(createEntryPath({ draft, locale, slug }));
+    // The file stays where it is
+    if (originalEntry?.locales[locale]?.path === path) {
+      return false;
+    }
+
+    otherPaths ??= new Set(getOtherEntries(draft).flatMap((entry) => getEntryPaths(entry)));
+
+    return otherPaths.has(path);
   });
 };
 
@@ -312,7 +345,8 @@ export const validateSlugs = (draft) => {
   }
 
   locales.forEach((locale) => {
-    const slug = currentSlugs[locale];
+    const currentSlug = currentSlugs[locale];
+    const slug = currentSlug && getEditableSlug(draft, currentSlug);
 
     let error = isSlugEditable({ draft, locale })
       ? validateSlug({

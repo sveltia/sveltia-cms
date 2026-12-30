@@ -25,10 +25,12 @@ import { getCanonicalSlug, getFillSlugOptions } from '$lib/services/contents/dra
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
 import { getParentKeyPath } from '$lib/services/contents/entry/key-paths';
 import { recordSitePaths } from '$lib/services/contents/entry/path-records';
+import { getFileSubPath } from '$lib/services/contents/entry/paths';
 import { refreshPermalinks } from '$lib/services/contents/entry/permalink';
 import { getSlugKey, setUrlSlug } from '$lib/services/contents/entry/slug-key';
 import { RICH_TEXT_FIELD_TYPES } from '$lib/services/contents/fields';
 import { resolveFileConfig } from '$lib/services/contents/file/config';
+import { getSlug } from '$lib/services/contents/file/process';
 import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
 import { isDuplicatedField } from '$lib/services/contents/i18n/shared-values';
 
@@ -56,19 +58,6 @@ import { isDuplicatedField } from '$lib/services/contents/i18n/shared-values';
  */
 
 /**
- * Get the sub path of a file within the collection folder.
- * @param {object} args Arguments.
- * @param {InternalEntryCollection | InternalCollectionFile} args.collection Entry collection, or
- * the collection file for a file/singleton collection, which is what holds the file configuration
- * in that case.
- * @param {string} args.path File path.
- * @param {string} args.fallback Sub path to fall back to if the path can’t be parsed.
- * @returns {string} Sub path.
- */
-const getSubPath = ({ collection: { _file }, path, fallback }) =>
-  _file.fullPathRegEx ? (path.match(_file.fullPathRegEx)?.groups?.subPath ?? fallback) : fallback;
-
-/**
  * Get the canonical slug for an entry in a collection with nested entries, where an entry is
  * identified by its path within the collection folder rather than by a bare slug. Linking the
  * localized files by the slug alone would take two entries with the same slug in different folders
@@ -90,7 +79,7 @@ const getNestedCanonicalSlug = ({ draft, slugs: { defaultLocaleSlug, localizedSl
 
   const path = createEntryPath({ draft, locale: defaultLocale, slug: defaultLocaleSlug });
 
-  const subPath = getSubPath({
+  const subPath = getFileSubPath({
     collection: /** @type {InternalEntryCollection} */ (collection),
     path,
     fallback: defaultLocaleSlug,
@@ -688,17 +677,24 @@ export const createSavingEntryData = async ({
     Object.values(localizedEntryMap).find(({ content }) => content) ??
     Object.values(localizedEntryMap)[0];
 
-  const subPath = getSubPath({ collection: entryCollection, path, fallback: defaultLocaleSlug });
+  const subPath = getFileSubPath({
+    collection: entryCollection,
+    path,
+    fallback: defaultLocaleSlug,
+  });
+
   // In a collection with nested entries, an entry is identified by its path within the collection
   // folder rather than by a file name, so that’s also the slug the entry gets when it’s read back
-  // from the repository. Use it here as well, or the entry saved in this session would differ from
-  // the same entry after a reload.
+  // from the repository, unless its `path` option has the slug along with other segments. Use it
+  // here as well, or the entry saved in this session would differ from the same entry after a
+  // reload, and so would the references to an entry being renamed.
   const nested = hasNestedEntries(collection);
+  const { subPath: subPathTemplate } = entryCollection._file;
 
   /** @type {Entry} */
   let savingEntry = {
     id,
-    slug: nested ? subPath : defaultLocaleSlug,
+    slug: nested ? getSlug({ subPath, subPathTemplate }) : defaultLocaleSlug,
     subPath,
     // An entry stored in a file with the other entries keeps its position, while a new one gets
     // one once the file is saved
@@ -711,10 +707,13 @@ export const createSavingEntryData = async ({
         nested
           ? {
               ...localizedEntry,
-              slug: getSubPath({
-                collection: entryCollection,
-                path: localizedEntry.path,
-                fallback: defaultLocaleSlug,
+              slug: getSlug({
+                subPath: getFileSubPath({
+                  collection: entryCollection,
+                  path: localizedEntry.path,
+                  fallback: defaultLocaleSlug,
+                }),
+                subPathTemplate,
               }),
             }
           : localizedEntry,

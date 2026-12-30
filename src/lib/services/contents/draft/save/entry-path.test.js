@@ -786,19 +786,20 @@ describe('contents/draft/save/entry-path', () => {
       expect(result).toBe('docs/guides/_index');
     });
 
-    it('should keep the file name of an existing entry', async () => {
-      const result = buildCustomEntryPath({
+    it('should keep the file name of an existing entry unless its slug has been edited', async () => {
+      const args = {
         draft: {
           collection,
           originalEntry: { subPath: 'docs/my-post', locales: {} },
+          originalSlugs: { _: 'docs/my-post' },
           currentPath: 'guides',
         },
-        slug: 'renamed',
         indexFileName: undefined,
         locale: 'en',
-      });
+      };
 
-      expect(result).toBe('guides/my-post');
+      expect(buildCustomEntryPath({ ...args, slug: 'docs/my-post' })).toBe('guides/my-post');
+      expect(buildCustomEntryPath({ ...args, slug: 'docs/renamed' })).toBe('guides/renamed');
     });
 
     it('should use the slug for a new entry', async () => {

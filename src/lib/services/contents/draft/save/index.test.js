@@ -274,6 +274,31 @@ describe('draft/save/index', () => {
       expect(vi.mocked(setLastCommitPublishHint)).not.toHaveBeenCalled();
     });
 
+    it('should name the pull request branch of a nested entry after its path', async () => {
+      const locales = { en: { slug: 'drill', path: 'posts/2026/drill.md', content: {} } };
+      const savingEntry = { id: 'test-id', slug: 'drill', subPath: '2026/drill', locales };
+
+      Object.assign(mockDraft.collection, { fields: [], nested: { subfolders: false } });
+      vi.mocked(isWorkflowDraft).mockReturnValue(true);
+      vi.mocked(createSavingEntryData).mockResolvedValue({
+        savingEntry,
+        changes: [],
+        savingAssets: [],
+      });
+      vi.mocked(saveWorkflowChanges).mockResolvedValue({
+        commit: { sha: 'abc', files: {} },
+        savedEntries: [savingEntry],
+        savedAssets: [],
+      });
+
+      await saveEntry();
+
+      // Not only the file name, which an entry in another folder can have too
+      expect(saveWorkflowChanges).toHaveBeenCalledWith(
+        expect.objectContaining({ slug: '2026/drill' }),
+      );
+    });
+
     it('should refuse to save a read-only entry', async () => {
       mockDraft.collection.readonly = true;
 

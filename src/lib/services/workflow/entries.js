@@ -155,7 +155,7 @@ const findPublishedEntry = ({ entry, previousPaths, collectionName, fileName }) 
  * multi-file i18n structure, an entry is spread over one file per locale and only the changed ones
  * are committed, so the rest have to come from the published version. Without them the editor shows
  * the untouched locales as disabled, and an entry whose default locale file isn’t in the pull
- * request has no slug at all, because the slug is read from that file alone.
+ * request has no slug of its own, because that’s read from that file alone.
  * @param {object} args Arguments.
  * @param {Entry} args.entry Entry parsed from the pull request.
  * @param {string[]} args.previousPaths File paths the pull request renamed the entry from.
@@ -180,22 +180,25 @@ const completeEntry = ({
     return entry;
   }
 
-  // A rename commits every locale file, so the pull request’s own slug is authoritative. Otherwise
-  // the published entry is: the slug may have come from a non-default locale file, which differs
-  // from the entry’s own slug when localized slugs are in use
-  const renamed = !!previousPaths.length && !!entry.slug;
+  // The published files the pull request leaves in place
+  const publishedLocales = Object.fromEntries(
+    Object.entries(publishedEntry.locales).filter(([, { path }]) => !deletedPaths.has(path)),
+  );
+
+  // The entry’s slug is the one in the default locale. With localized slugs, a pull request can
+  // rename the file of another locale alone, whose slug mustn’t become the entry’s own
+  const defaultLocale = getCollection(collectionName)?._i18n.defaultLocale ?? '_default';
+  const keepsDefaultFile = !entry.locales[defaultLocale] && !!publishedLocales[defaultLocale];
+  // The pull request’s own slug is authoritative if it renames the entry. Otherwise the published
+  // entry is: the slug may have come from a non-default locale file here too
+  const renamed = !!previousPaths.length && !!entry.slug && !keepsDefaultFile;
 
   return {
     ...publishedEntry,
     ...entry,
     // The pull request wins for the locales it carries; the others stay as published, unless it
     // deletes their files
-    locales: {
-      ...Object.fromEntries(
-        Object.entries(publishedEntry.locales).filter(([, { path }]) => !deletedPaths.has(path)),
-      ),
-      ...entry.locales,
-    },
+    locales: { ...publishedLocales, ...entry.locales },
     slug: renamed ? entry.slug : publishedEntry.slug,
     subPath: renamed ? entry.subPath : publishedEntry.subPath,
   };

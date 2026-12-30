@@ -28,7 +28,8 @@ vi.mock('$lib/services/contents/collection/slug', async (importOriginal) => ({
   ...(await importOriginal()),
   hasLocalizedSlugs: vi.fn(() => false),
 }));
-vi.mock('$lib/services/contents/draft/slugs', () => ({
+vi.mock('$lib/services/contents/draft/slugs', async (importOriginal) => ({
+  ...(await importOriginal()),
   getSlugs: vi.fn(),
 }));
 vi.mock('$lib/services/contents/draft/validate/slugs', () => ({
@@ -36,6 +37,7 @@ vi.mock('$lib/services/contents/draft/validate/slugs', () => ({
 }));
 vi.mock('$lib/services/workflow', () => ({
   getUnpublishedEntryByDraft: vi.fn(),
+  getPullRequestEntries: vi.fn(() => []),
   /**
    * Check whether the entry is awaiting deletion.
    * @param {any} entry Unpublished entry.
@@ -119,12 +121,48 @@ describe('contents/editor/slug', () => {
     });
 
     it('should be false for an entry identified by its path among nested entries', () => {
+      const draft = createDraft({
+        collection: { _type: 'entry', _file: {} },
+        originalEntry: { subPath: 'docs/intro' },
+      });
+
       vi.mocked(hasNestedEntries).mockReturnValue(true);
-      expect(canUpdateSlug(createDraft())).toBe(false);
+      expect(canUpdateSlug(draft)).toBe(false);
 
       // Unless every entry is an index file within a folder of its own
       vi.mocked(getSharedEntryFileName).mockReturnValue('index');
-      expect(canUpdateSlug(createDraft())).toBe(true);
+      expect(canUpdateSlug(draft)).toBe(true);
+    });
+
+    it('should tell whether a regular file among nested entries has a name of its own', () => {
+      /**
+       * Check whether the slug can be updated.
+       * @param {object} [options] Options.
+       * @param {string} [options.subPath] Entry’s sub path.
+       * @param {string} [options.template] Collection’s `path` option.
+       * @returns {boolean} Result.
+       */
+      const canUpdate = ({ subPath = 'docs/intro', template } = {}) =>
+        canUpdateSlug(
+          createDraft({
+            collection: {
+              _type: 'entry',
+              fields: [],
+              nested: { subfolders: false },
+              meta: { path: { index_file: '_index' } },
+              _file: { subPath: template },
+            },
+            originalEntry: { subPath },
+          }),
+        );
+
+      vi.mocked(hasNestedEntries).mockReturnValue(true);
+      expect(canUpdate()).toBe(true);
+      expect(canUpdate({ template: '{{slug}}' })).toBe(true);
+      expect(canUpdate({ template: '{{year}}/{{slug}}' })).toBe(true);
+      expect(canUpdate({ template: '{{slug}}/page' })).toBe(false);
+      expect(canUpdate({ template: '{{year}}-{{slug}}' })).toBe(false);
+      expect(canUpdate({ subPath: 'docs/_index' })).toBe(false);
     });
   });
 
@@ -357,6 +395,21 @@ describe('contents/editor/slug', () => {
 
       // The other locales’ slugs aren’t slugified again
       expect(draft.currentSlugs).toEqual({ en: 'Hello', fr: 'salut-monde', de: undefined });
+    });
+
+    it('should only rename the file of a nested entry', () => {
+      const draft = createDraft({
+        collection: { _type: 'entry', fields: [], nested: { subfolders: false } },
+        currentSlugs: { en: 'docs/guides/hello', fr: 'bonjour', de: undefined },
+      });
+
+      updateSlugs({ draft, slugs: { en: 'Hello World', fr: 'Salut', de: 'Hallo' } });
+
+      expect(draft.currentSlugs).toEqual({
+        en: 'docs/guides/hello-world',
+        fr: 'salut',
+        de: 'hallo',
+      });
     });
   });
 

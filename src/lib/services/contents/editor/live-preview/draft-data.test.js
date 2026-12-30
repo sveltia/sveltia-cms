@@ -20,7 +20,10 @@ vi.mock('$lib/services/contents/draft/conditions', () => ({ getVisibleValueSnaps
 vi.mock('$lib/services/contents/draft/pending-entries', () => ({
   getReferencedPendingEntrySet: vi.fn(({ pendingEntries }) => new Set(pendingEntries.slice(0, 1))),
 }));
-vi.mock('$lib/services/contents/draft/save/moved-folders', () => ({ getMovedFolders: vi.fn() }));
+vi.mock('$lib/services/contents/draft/save/moved-folders', async (importOriginal) => ({
+  ...(await importOriginal()),
+  getMovedFolders: vi.fn(),
+}));
 vi.mock('$lib/services/contents/draft/save/changes', () => ({ createSavingEntryData: vi.fn() }));
 vi.mock('$lib/services/contents/draft/slugs', () => ({ getSlugs: vi.fn(() => ({})) }));
 vi.mock('$lib/services/contents/entry/site-path', () => ({ getSitePath: vi.fn() }));

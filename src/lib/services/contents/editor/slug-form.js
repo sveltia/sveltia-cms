@@ -2,6 +2,7 @@ import { _ } from '@sveltia/i18n';
 
 import { validateNewFolderName } from '$lib/services/common/slug';
 import { getSlugOptions, hasLocalizedSlugs } from '$lib/services/contents/collection/slug';
+import { getEditableSlug } from '$lib/services/contents/draft/slugs';
 import {
   getSlugValidationMessage,
   validateSlug,
@@ -25,8 +26,9 @@ import { getBaseName } from '$lib/services/utils/file';
 
 /**
  * Get the values the Slug panel lets the user edit: the entry’s folder names, in a collection where
- * every entry is an index file within a folder of its own, or else its slugs. A locale the entry
- * has no file for has no slug to rename.
+ * every entry is an index file within a folder of its own, or else its slugs. Of the slug of any
+ * other nested entry, which is its sub path, only the file name is edited. A locale the entry has
+ * no file for has no slug to rename.
  * @param {object} args Arguments.
  * @param {EntryDraft} args.draft Entry draft.
  * @param {Record<InternalLocaleCode, string> | undefined} args.ownFolderPaths Folder the entry
@@ -66,7 +68,7 @@ export const getSlugEditRows = ({ draft, ownFolderPaths }) => {
     .map(([locale, slug]) => ({
       locale,
       ...getLabel(locale),
-      value: /** @type {string} */ (slug),
+      value: getEditableSlug(draft, /** @type {string} */ (slug)),
     }));
 };
 

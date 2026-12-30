@@ -161,6 +161,15 @@ export const getSharedEntryFileName = (collection) =>
     : getMetaPathConfig(collection)?.indexFileName;
 
 /**
+ * Check whether the entries in the given collection are regular files placed directly in its nested
+ * folders, each with a file name of its own, which is what the `subfolders: false` option does.
+ * @param {Collection | InternalCollection} collection Collection.
+ * @returns {boolean} Result.
+ */
+export const hasNestedFileEntries = (collection) =>
+  getNestedConfig(collection)?.subfolders === false;
+
+/**
  * Strip the file name shared by every entry in a collection with nested entries from the given
  * slug, which is the entry’s path within the collection folder. That name is how the content folder
  * stores an entry, not part of how the entry is referred to — in a preview URL, or in another

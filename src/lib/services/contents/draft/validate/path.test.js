@@ -63,6 +63,7 @@ const createCollection = ({ subfolders = true, metaPath = true, indexFile } = {}
   nested: { subfolders },
   meta: metaPath ? { path: { index_file: indexFile } } : undefined,
   _i18n: { defaultLocale: 'en', structureMap: {} },
+  _file: {},
 });
 
 /** @type {any} */
@@ -73,7 +74,7 @@ let currentDraft;
  * @param {any} draft Entry draft.
  */
 const setDraft = async (draft) => {
-  currentDraft = draft;
+  currentDraft = { collectionName: 'pages', ...draft };
 };
 
 /**
@@ -227,14 +228,14 @@ describe('validatePath()', () => {
   describe('duplicate destinations', () => {
     test('rejects moving an entry onto a folder that another entry owns', async () => {
       vi.mocked(getEntriesInCollectionFolder).mockReturnValue(
-        /** @type {any} */ ([{ id: 'other', subPath: 'docs/_index' }]),
+        /** @type {any} */ ([{ id: 'other', subPath: 'docs/_index', locales: {} }]),
       );
 
       await setDraft({
         collection: createCollection({ indexFile: '_index' }),
         currentLocales: { en: true },
         isNew: false,
-        originalEntry: { id: 'self', subPath: 'guides/_index' },
+        originalEntry: { id: 'self', subPath: 'guides/_index', locales: {} },
         originalPath: 'guides',
         currentPath: 'docs',
       });
@@ -247,7 +248,7 @@ describe('validatePath()', () => {
 
     test('rejects a new entry whose own folder is already taken', async () => {
       vi.mocked(getEntriesInCollectionFolder).mockReturnValue(
-        /** @type {any} */ ([{ id: 'other', subPath: 'docs/new-page/_index' }]),
+        /** @type {any} */ ([{ id: 'other', subPath: 'docs/new-page/_index', locales: {} }]),
       );
 
       await setDraft({
@@ -265,7 +266,7 @@ describe('validatePath()', () => {
     test('accepts a new entry in a folder that already holds an entry of its own', async () => {
       // The chosen folder is where the entry is created, so the folder’s own entry is no conflict
       vi.mocked(getEntriesInCollectionFolder).mockReturnValue(
-        /** @type {any} */ ([{ id: 'other', subPath: 'docs/_index' }]),
+        /** @type {any} */ ([{ id: 'other', subPath: 'docs/_index', locales: {} }]),
       );
 
       await setDraft({
@@ -280,18 +281,55 @@ describe('validatePath()', () => {
       expect(validatePath().valid).toBe(true);
     });
 
+    test('accepts the published location of an entry a pull request has moved or renamed', async () => {
+      // The published version has an ID of its own once the entries are loaded again
+      vi.mocked(getEntriesInCollectionFolder).mockReturnValue(
+        /** @type {any} */ ([
+          {
+            id: 'published',
+            subPath: 'docs/intro',
+            locales: { en: { slug: 'docs/intro', path: 'content/pages/docs/intro.md' } },
+          },
+        ]),
+      );
+      vi.mocked(getSlugs).mockReturnValue(/** @type {any} */ ({ defaultLocaleSlug: 'docs/intro' }));
+
+      await setDraft({
+        id: 'self',
+        collection: createCollection({ subfolders: false }),
+        currentLocales: { en: true },
+        isNew: false,
+        originalEntry: {
+          id: 'self',
+          subPath: 'docs/start',
+          locales: { en: { slug: 'docs/start', path: 'content/pages/docs/start.md' } },
+          workflow: { previousPaths: ['content/pages/docs/intro.md'] },
+        },
+        originalSlugs: { _: 'docs/start' },
+        currentSlugs: { _: 'docs/intro' },
+        originalPath: 'docs',
+        currentPath: 'docs',
+      });
+
+      expect(validatePath().valid).toBe(true);
+
+      // It’s another entry’s if it hasn’t come from there
+      currentDraft.originalEntry.workflow.previousPaths = [];
+      expect(validatePath().validities.en._path.duplicateError).toBe(true);
+    });
+
     test('rejects a destination already claimed by an unpublished entry', async () => {
       // The published tree is still clear, but a draft awaiting review has taken the folder
       vi.mocked(getEntriesInCollectionFolder).mockReturnValue([]);
       vi.mocked(getUnpublishedEntriesByCollection).mockReturnValue(
-        /** @type {any} */ ([{ id: 'other', subPath: 'docs/_index' }]),
+        /** @type {any} */ ([{ id: 'other', subPath: 'docs/_index', locales: {} }]),
       );
 
       await setDraft({
         collection: createCollection({ indexFile: '_index' }),
         currentLocales: { en: true },
         isNew: false,
-        originalEntry: { id: 'self', subPath: 'guides/_index' },
+        originalEntry: { id: 'self', subPath: 'guides/_index', locales: {} },
         originalPath: 'guides',
         currentPath: 'docs',
       });
@@ -303,14 +341,14 @@ describe('validatePath()', () => {
       // A new entry created from a Relation field of an entry of another collection has taken the
       // folder in that entry’s pull request
       vi.mocked(getCompanionEntries).mockReturnValueOnce(
-        /** @type {any} */ ([{ id: 'other', subPath: 'docs/_index' }]),
+        /** @type {any} */ ([{ id: 'other', subPath: 'docs/_index', locales: {} }]),
       );
 
       await setDraft({
         collection: createCollection({ indexFile: '_index' }),
         currentLocales: { en: true },
         isNew: false,
-        originalEntry: { id: 'self', subPath: 'guides/_index' },
+        originalEntry: { id: 'self', subPath: 'guides/_index', locales: {} },
         originalPath: 'guides',
         currentPath: 'docs',
       });
@@ -321,7 +359,7 @@ describe('validatePath()', () => {
 
     test('ignores the entry being edited', async () => {
       vi.mocked(getEntriesInCollectionFolder).mockReturnValue(
-        /** @type {any} */ ([{ id: 'self', subPath: 'docs/_index' }]),
+        /** @type {any} */ ([{ id: 'self', subPath: 'docs/_index', locales: {} }]),
       );
 
       await setDraft({
@@ -329,7 +367,7 @@ describe('validatePath()', () => {
         collection: createCollection({ indexFile: '_index' }),
         currentLocales: { en: true },
         isNew: false,
-        originalEntry: { id: 'self', subPath: 'docs/_index' },
+        originalEntry: { id: 'self', subPath: 'docs/_index', locales: {} },
         originalPath: 'docs',
         currentPath: 'docs',
       });
@@ -342,7 +380,7 @@ describe('validatePath()', () => {
       // soon as it’s saved, and the draft — still marked new, with no original entry — is validated
       // once more to decide whether to offer sending it for review
       vi.mocked(getUnpublishedEntriesByCollection).mockReturnValue(
-        /** @type {any} */ ([{ id: 'self', subPath: 'docs/new-page/_index' }]),
+        /** @type {any} */ ([{ id: 'self', subPath: 'docs/new-page/_index', locales: {} }]),
       );
 
       await setDraft({
@@ -442,7 +480,7 @@ describe('validatePath()', () => {
       // A nested entry without a shared index file is a regular file named after its slug, so a
       // file of the same name in the chosen folder would be overwritten
       vi.mocked(getEntriesInCollectionFolder).mockReturnValue(
-        /** @type {any} */ ([{ id: 'other', subPath: 'docs/_index' }]),
+        /** @type {any} */ ([{ id: 'other', subPath: 'docs/_index', locales: {} }]),
       );
 
       await setDraft({
@@ -457,7 +495,7 @@ describe('validatePath()', () => {
       expect(validatePath().valid).toBe(true);
 
       vi.mocked(getEntriesInCollectionFolder).mockReturnValue(
-        /** @type {any} */ ([{ id: 'other', subPath: 'docs/new-page' }]),
+        /** @type {any} */ ([{ id: 'other', subPath: 'docs/new-page', locales: {} }]),
       );
 
       expect(validatePath().validities.en._path.duplicateError).toBe(true);
@@ -466,7 +504,7 @@ describe('validatePath()', () => {
     test('checks the destination of an entry moved to another folder', async () => {
       vi.mocked(getSlugs).mockReturnValue({ defaultLocaleSlug: 'intro' });
       vi.mocked(getEntriesInCollectionFolder).mockReturnValue(
-        /** @type {any} */ ([{ id: 'other', subPath: 'docs/intro' }]),
+        /** @type {any} */ ([{ id: 'other', subPath: 'docs/intro', locales: {} }]),
       );
 
       const self = { id: 'self', subPath: 'intro', locales: { en: { slug: 'intro' } } };
@@ -487,7 +525,7 @@ describe('validatePath()', () => {
     test('checks entries left out by the collection filter', async () => {
       vi.mocked(getEntriesByCollection).mockReturnValue([]);
       vi.mocked(getEntriesInCollectionFolder).mockReturnValue(
-        /** @type {any} */ ([{ id: 'other', subPath: 'docs/new-page/_index' }]),
+        /** @type {any} */ ([{ id: 'other', subPath: 'docs/new-page/_index', locales: {} }]),
       );
 
       await setDraft({
@@ -511,7 +549,9 @@ describe('validatePath()', () => {
     const setDatedDraft = async (date) => {
       vi.mocked(getSlugs).mockReturnValue({ defaultLocaleSlug: 'asdfas' });
       vi.mocked(getEntriesInCollectionFolder).mockReturnValue(
-        /** @type {any} */ ([{ id: 'other', subPath: '2077/2077-07-03-asdfas/index' }]),
+        /** @type {any} */ ([
+          { id: 'other', subPath: '2077/2077-07-03-asdfas/index', locales: {} },
+        ]),
       );
 
       const fields = [
@@ -553,7 +593,7 @@ describe('validatePath()', () => {
     ])('checks the trimmed browsed folder unless picked: %s', async (pathPicked, valid) => {
       vi.mocked(getSlugs).mockReturnValue({ defaultLocaleSlug: 'asdfas' });
       vi.mocked(getEntriesInCollectionFolder).mockReturnValue(
-        /** @type {any} */ ([{ id: 'other', subPath: '2077/asdfas/index' }]),
+        /** @type {any} */ ([{ id: 'other', subPath: '2077/asdfas/index', locales: {} }]),
       );
 
       const fields = [

@@ -1,4 +1,3 @@
-import { getPathInfo } from '@sveltia/utils/file';
 import { stripSlashes } from '@sveltia/utils/string';
 
 import { fillTemplate } from '$lib/services/common/template';
@@ -21,7 +20,9 @@ import {
   getChosenDirPath,
   getEntryDateTimeParts,
   getRandomValues,
+  getSlugDirPath,
   getSlugs,
+  isExistingNestedFile,
 } from '$lib/services/contents/draft/slugs';
 import { getSlugKey, setUrlSlug } from '$lib/services/contents/entry/slug-key';
 import { resolveFileConfig } from '$lib/services/contents/file/config';
@@ -148,6 +149,9 @@ const buildNewEntryPath = ({ draft, slug, indexFileName, locale }) => {
  * The folder is chosen once, in the default locale. When the slugs are localized, so are the
  * folders named after them, and each locale’s file goes below the localized folder chain, in a
  * folder named after the localized slug.
+ *
+ * An entry with a file name of its own can be renamed as well as moved: the file name is the last
+ * segment of its slug, once that has been edited.
  * @param {object} args Arguments.
  * @param {EntryDraft} args.draft Entry draft.
  * @param {string} args.slug Entry slug in the locale. For an existing entry in a collection with
@@ -159,7 +163,7 @@ const buildNewEntryPath = ({ draft, slug, indexFileName, locale }) => {
  * @see https://github.com/sveltia/sveltia-cms/issues/962
  */
 export const buildCustomEntryPath = ({ draft, slug, indexFileName, locale }) => {
-  const { collection, isNew, originalEntry, currentPath } = draft;
+  const { collection, isNew, originalEntry, originalSlugs, currentPath } = draft;
   const dirPath = stripSlashes(currentPath ?? '');
   const localized = locale !== collection._i18n.defaultLocale && hasLocalizedSlugs(collection);
 
@@ -189,10 +193,14 @@ export const buildCustomEntryPath = ({ draft, slug, indexFileName, locale }) => 
   const originalSubPath =
     originalEntry?.locales[locale]?.slug ?? (localized ? undefined : originalEntry?.subPath);
 
-  const fileName = originalSubPath ? getPathInfo(originalSubPath).basename : slug;
+  // The slug of an existing entry is its sub path, whose last segment is the file name. It’s shared
+  // by every locale unless the slugs are localized, so all the files are renamed together
+  const slugLocale = localized ? locale : collection._i18n.defaultLocale;
+  const renamed = !isNew && slug !== (originalSlugs?.[slugLocale] ?? originalSlugs?._);
+  const fileName = getBaseName((!renamed && originalSubPath) || slug);
 
   // A slug filed as a bare name has been made unique within the same folder
-  return createPath([getChosenDirPath(draft, locale), fileName]);
+  return createPath([getSlugDirPath(draft, locale) ?? getChosenDirPath(draft, locale), fileName]);
 };
 
 /**
@@ -283,7 +291,9 @@ export const createEntryPath = ({ draft, locale, slug }) => {
   // the collection’s own `path` option and slug take over rather than the entry landing on a bare
   // index file in the collection folder
   // @see https://github.com/decaporg/decap-cms/issues/7094
-  const useCustomPath = usesCustomEntryPath(draft);
+  // A regular file among nested entries keeps its folder when it’s renamed, with or without the
+  // editor, so the `path` option isn’t filled again
+  const useCustomPath = usesCustomEntryPath(draft) || isExistingNestedFile(draft);
 
   if (keepsOriginalPath({ draft, locale, slug })) {
     return /** @type {Entry} */ (originalEntry).locales[locale].path;

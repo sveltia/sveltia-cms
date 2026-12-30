@@ -8,8 +8,10 @@ import { getCollection } from '$lib/services/contents/collection';
 import { isCompanionCollection } from '$lib/services/contents/collection/companion-config';
 import { getBaseCollectionName } from '$lib/services/contents/collection/companion-names';
 import {
+  getKeptFolders,
   getMovedFolders,
   getPathInMovedFolder,
+  isInFolders,
 } from '$lib/services/contents/draft/save/moved-folders';
 import { getSlugKey } from '$lib/services/contents/entry/slug-key';
 import {
@@ -38,6 +40,8 @@ import { getEntryAssetVersion } from '$lib/services/workflow/assets';
  * @typedef {object} EntryAssetMovePlan
  * @property {Map<string, string>} movedFolders Folders the entry is leaving, from
  * {@link getMovedFolders}.
+ * @property {string[]} keptFolders Folders below them that belong to entries staying where they
+ * are, from {@link getKeptFolders}. The assets in them aren’t moved.
  * @property {{ asset: Asset, path: string }[]} moves Assets to be moved, each with its new path.
  * @property {Asset[]} deletions Assets to be deleted.
  */
@@ -87,12 +91,17 @@ export const planEntryAssetMoves = ({
   const movedFolders = new Map(files.flatMap((file) => [...getMovedFolders(file)]));
 
   if (!movedFolders.size) {
-    return { movedFolders, moves: [], deletions: [] };
+    return { movedFolders, keptFolders: [], moves: [], deletions: [] };
   }
+
+  const keptFolders = getKeptFolders({ collection, originalEntry, movedFolders });
 
   // Only the versions of the assets this entry has: another pull request’s file isn’t moved along
   const assets = /** @type {Asset[]} */ (
-    allAssets.current.map((asset) => getEntryAssetVersion(asset, originalEntry)).filter(Boolean)
+    allAssets.current
+      .filter(({ path }) => !isInFolders(path, keptFolders))
+      .map((asset) => getEntryAssetVersion(asset, originalEntry))
+      .filter(Boolean)
   );
 
   /** @type {{ asset: Asset, path: string }[]} */
@@ -169,7 +178,7 @@ export const planEntryAssetMoves = ({
     });
   });
 
-  return { movedFolders, moves, deletions };
+  return { movedFolders, keptFolders, moves, deletions };
 };
 
 /**
@@ -180,7 +189,8 @@ export const planEntryAssetMoves = ({
  * pointing at files that stayed behind.
  *
  * Everything below the old folder is taken, including the assets of any descendant entry the
- * `subfolders` mode moves along with this one, as well as files in a subfolder of its own.
+ * `subfolders` mode moves along with this one, as well as files in a subfolder of its own. Without
+ * that mode, the entries below stay, and so do the assets in the folders they occupy.
  * @param {object} args Arguments.
  * @param {InternalCollection} args.collection Collection the entry belongs to.
  * @param {string} [args.fileName] Collection file name. File/singleton collection only.

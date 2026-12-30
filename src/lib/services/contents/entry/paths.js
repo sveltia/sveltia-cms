@@ -11,6 +11,8 @@ import { isUnpublishedEntry } from '$lib/services/workflow/predicates';
  * @import {
  * Entry,
  * FileConfig,
+ * InternalCollectionFile,
+ * InternalEntryCollection,
  * InternalLocaleCode,
  * LocalizedEntry,
  * UnpublishedEntry,
@@ -123,6 +125,19 @@ export const getPublishedPaths = (entry) => {
     ...new Set([...previousPaths, ...getEntryPaths(entry).filter((path) => !renamed.has(path))]),
   ];
 };
+
+/**
+ * Get the sub path of a file within the collection folder.
+ * @param {object} args Arguments.
+ * @param {InternalEntryCollection | InternalCollectionFile} args.collection Entry collection, or
+ * the collection file for a file/singleton collection, which is what holds the file configuration
+ * in that case.
+ * @param {string} args.path File path.
+ * @param {string} args.fallback Sub path to fall back to if the path can’t be parsed.
+ * @returns {string} Sub path.
+ */
+export const getFileSubPath = ({ collection: { _file }, path, fallback }) =>
+  _file.fullPathRegEx ? (path.match(_file.fullPathRegEx)?.groups?.subPath ?? fallback) : fallback;
 
 /**
  * Get the folder an entry file is stored in, relative to the collection folder, which is what the

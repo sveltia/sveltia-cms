@@ -410,6 +410,7 @@ describe('draft/validate/slugs', () => {
         nested: { depth: 5, subfolders: false },
         meta: { path: {} },
         _i18n: { defaultLocale: 'en' },
+        _file: {},
       };
       mockEntryDraft.currentSlugs = { en: '', fr: '' };
     });
@@ -468,12 +469,9 @@ describe('draft/validate/slugs', () => {
       mockEntryDraft.originalLocales = { en: true, fr: false };
       mockEntryDraft.originalPath = 'docs';
       mockEntryDraft.currentPath = 'docs';
+      mockEntryDraft.originalEntry = createEntry('3', { en: 'docs/setup' });
 
-      // The entry already has a sub path in English, which other entries’ sub paths are compared to
-      expect(getTakenSlugs(mockEntryDraft)).toEqual({
-        en: ['docs', 'docs/intro'],
-        fr: ['introduction'],
-      });
+      expect(getTakenSlugs(mockEntryDraft)).toEqual({ en: ['intro'], fr: ['introduction'] });
     });
 
     it('should count the entries in the collection folder for the root folder', () => {

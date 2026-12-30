@@ -5,7 +5,7 @@ import { getEntriesByAssets } from '$lib/services/assets/references';
 import { allAssets } from '$lib/services/assets/state';
 import { hasTemplateTags } from '$lib/services/common/template/tags';
 import { canMergeFolders, planEntryAssetMoves } from '$lib/services/contents/draft/save/asset-move';
-import { getPathInMovedFolder } from '$lib/services/contents/draft/save/moved-folders';
+import { getPathInMovedFolder, isInFolders } from '$lib/services/contents/draft/save/moved-folders';
 import { getBaseName, getDirPrefix } from '$lib/services/utils/file';
 import { getEntryAssetVersion } from '$lib/services/workflow/assets';
 
@@ -47,6 +47,7 @@ const getMovedAssetPath = (path, movedFolders) =>
  * @param {object} args Arguments.
  * @param {Map<string, string>} args.movedFolders Folders the entry is leaving, see
  * `getMovedFolders()`.
+ * @param {string[]} args.keptFolders Folders below them whose assets stay, see `getKeptFolders()`.
  * @param {Map<string, string>} args.renamedPaths New path of each asset renamed, keyed by its old
  * path.
  * @param {boolean} args.templated Whether the public path changes with the entry.
@@ -58,6 +59,7 @@ const getMovedAssetPath = (path, movedFolders) =>
  */
 const getLocaleTargets = ({
   movedFolders,
+  keptFolders,
   renamedPaths,
   templated,
   collectionName,
@@ -77,7 +79,7 @@ const getLocaleTargets = ({
   // outside the entry’s folder are left out first, so the asset list isn’t mapped on every save
   const assets = /** @type {Asset[]} */ (
     allAssets.current
-      .filter(({ path }) => path.startsWith(prefix))
+      .filter(({ path }) => path.startsWith(prefix) && !isInFolders(path, keptFolders))
       .map((asset) => getEntryAssetVersion(asset, originalEntry))
       .filter(Boolean)
   );
@@ -164,7 +166,7 @@ export const rewriteEntryAssetReferences = async ({
     return savingEntry;
   }
 
-  const { movedFolders, moves } =
+  const { movedFolders, keptFolders, moves } =
     plan ??
     planEntryAssetMoves({
       collection,
@@ -199,6 +201,7 @@ export const rewriteEntryAssetReferences = async ({
       targets = originalEntry.locales[locale]
         ? getLocaleTargets({
             movedFolders,
+            keptFolders,
             renamedPaths,
             templated,
             collectionName,
