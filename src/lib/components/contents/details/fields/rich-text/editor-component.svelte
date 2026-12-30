@@ -584,6 +584,8 @@
       if (draft) {
         deferDraftWrite(() => {
           deleteKeysByPrefix(draft[valueStoreKey][_locale], _keyPathPrefix);
+          // Deleting a value drops the text held back from it, but a field may not have one yet
+          deleteKeysByPrefix(draft.heldValues?.[_locale], _keyPathPrefix);
           deleteKeysByPrefix(draft.validities[_locale], _keyPathPrefix);
         });
       }

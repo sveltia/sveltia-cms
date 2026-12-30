@@ -14,6 +14,8 @@
   import NameInputDialog from '$lib/components/common/name-input-dialog.svelte';
   import { runCommit } from '$lib/services/backends/commit-prompt';
   import { getErrorMessage } from '$lib/services/backends/git/shared/errors';
+  import { getFileDrafts } from '$lib/services/contents/draft/file-drafts';
+  import { hasHeldValues } from '$lib/services/contents/draft/held-values';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import {
     findEntryTemplateByLabel,
@@ -50,12 +52,18 @@
       ? findEntryTemplateByLabel(collectionName, trimmedName)
       : undefined,
   );
+  // A template only takes the values, which a change held back by the rich text editor isn’t in
+  const hasHeldChange = $derived(
+    !!entryDraft.current &&
+      getFileDrafts(entryDraft.current).some(({ draft }) => hasHeldValues(draft)),
+  );
   const notes = $derived([
     ...(existingTemplate ? [_('template_replace_note')] : []),
     // Looking for the files takes a moment, so it’s only done while the dialog is open
     ...(open && entryDraft.current && hasUnsavableTemplateReferences(entryDraft.current)
       ? [_('template_assets_note')]
       : []),
+    ...(open && hasHeldChange ? [_('template_held_note')] : []),
   ]);
 
   /**

@@ -13,6 +13,7 @@
   import { backend } from '$lib/services/backends';
   import { isDraftReadonly } from '$lib/services/config/readonly';
   import { isValueMapModified } from '$lib/services/contents/draft';
+  import { getHeldKeyPaths } from '$lib/services/contents/draft/held-values';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { toggleLocale } from '$lib/services/contents/draft/update/locale';
   import { canResetEntry } from '$lib/services/contents/draft/update/reset';
@@ -90,10 +91,11 @@
   // deep-comparing a filtered copy of the whole locale
   const canRevert = $derived(
     !!thisPane.current?.locale &&
-      isValueMapModified(
+      (isValueMapModified(
         originalValues[thisPane.current.locale] ?? {},
         getValueMapSnapshot(entryDraft.current, thisPane.current.locale),
-      ),
+      ) ||
+        getHeldKeyPaths(entryDraft.current, thisPane.current.locale).length > 0),
   );
   const resetMenu = createResetMenuState(() => {
     const draft = entryDraft.current;

@@ -103,6 +103,7 @@ describe('contents/draft/create/duplicate', () => {
         },
       },
       collectionFile: undefined,
+      extraValues: { en: {}, ja: {} },
       currentValues: {
         en: {
           title: 'Test Post',

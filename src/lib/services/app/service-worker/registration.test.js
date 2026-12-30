@@ -3,6 +3,7 @@
 import { LocalStorage } from '@sveltia/utils/storage';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { richTextCheckChunk } from '$lib/services/app/rich-text-check';
 import {
   getLoadedURLs,
   getServiceWorkerPath,
@@ -21,6 +22,7 @@ vi.mock('$lib/services/config/loader', async (importOriginal) => ({
   .../** @type {object} */ (await importOriginal()),
   getConfigLinks: vi.fn(() => [{ href: '/admin/config.yml' }]),
 }));
+vi.mock('$lib/services/app/rich-text-check', () => ({ richTextCheckChunk: { load: vi.fn() } }));
 vi.mock('$lib/services/app/settings-loader', () => ({ settingsChunk: { load: vi.fn() } }));
 vi.mock('$lib/services/assets/assets-loader', () => ({ assetsChunk: { load: vi.fn() } }));
 vi.mock('$lib/services/assets/image-tools-loader', () => ({ imageToolsChunk: { load: vi.fn() } }));
@@ -151,6 +153,7 @@ describe('syncServiceWorker()', () => {
     await vi.waitFor(() => expect(settingsChunk.load).toHaveBeenCalledOnce());
     expect(assetsChunk.load).toHaveBeenCalledOnce();
     expect(imageToolsChunk.load).toHaveBeenCalledOnce();
+    expect(richTextCheckChunk.load).toHaveBeenCalledOnce();
     expect(active.postMessage).toHaveBeenCalledOnce();
     expect(active.postMessage.mock.lastCall[0].urls).toContain(loadedURLs[0].name);
 

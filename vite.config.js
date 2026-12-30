@@ -13,6 +13,7 @@ import { getAppLocales, getDayjsLocales, yamlToJS } from './scripts/vite/locales
 import { minifyComponentCss } from './scripts/vite/minify-css.js';
 import { buildNpm } from './scripts/vite/npm-build.js';
 import { copyPackageFiles, generateExtraFiles } from './scripts/vite/package-files.js';
+import { loadRichTextCheckChunk } from './scripts/vite/rich-text-check.js';
 import { bundleSchema } from './scripts/vite/schema.js';
 import { buildServiceWorker } from './scripts/vite/service-worker.js';
 import { bundleMimeTypes, bundlePackageInfo } from './scripts/vite/virtual-modules.js';
@@ -136,7 +137,21 @@ export default defineConfig({
     exclude: ['@sveltia/ui'],
     // Pre-bundle the packages the component tests only get to late in a run, or Vite discovers
     // them mid-run and reloads the browser, failing whatever tests are loading at that moment
-    include: ['create-react-class', 'htm'],
+    include: [
+      'create-react-class',
+      'htm',
+      // The parsers Sveltia UI checks a rich text change with. Vite leaves alone what an excluded
+      // package imports, but the development build of `micromark` needs `debug`, which is CommonJS
+      ...[
+        'mdast-util-from-markdown',
+        'mdast-util-gfm',
+        'mdast-util-mdx-expression',
+        'mdast-util-mdx-jsx',
+        'micromark-extension-gfm',
+        'micromark-extension-mdx-expression',
+        'micromark-extension-mdx-jsx',
+      ].map((name) => `@sveltia/ui > ${name}`),
+    ],
   },
   define: {
     ...SHARED_DEFINE,
@@ -161,6 +176,9 @@ export default defineConfig({
         {
           entryFileNames: 'sveltia-cms.mjs',
           format: 'es',
+          // Keep it a single file like the IIFE, as a site can have a copy of that file alone. Any
+          // part of the app to be loaded on demand has to be a chunk, see `buildChunks()`
+          codeSplitting: false,
           comments: {
             legal: true,
           },
@@ -193,6 +211,8 @@ export default defineConfig({
   },
   plugins: [
     ...getSharedPlugins({ cdn: true }),
+    // Only the build needs it, and it reads the modules of Sveltia UI
+    ...(process.env.VITEST ? [] : [loadRichTextCheckChunk()]),
     copyPackageFiles(),
     generateExtraFiles(),
     buildChunks({ resolve: SHARED_RESOLVE }),

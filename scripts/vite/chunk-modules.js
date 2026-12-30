@@ -204,7 +204,7 @@ const getNamespaceMembers = (ast, namespace) => {
  * @throws {Error} If the module imports or re-exports a whole namespace, whose names can’t be told
  * without parsing the imported module too.
  */
-const getImports = (file) => {
+export const getImports = (file) => {
   const ast = parseAst(getModuleCode(file));
 
   return ast.body.flatMap((node) => {
@@ -325,7 +325,7 @@ const getBoundNames = (pattern) => {
  * @param {string[]} names Names of the exports the chunks import.
  * @throws {Error} If one of them is a variable that can be reassigned.
  */
-const assertConstantExports = (file, names) => {
+export const assertConstantExports = (file, names) => {
   if (!file.endsWith('.js')) {
     return;
   }

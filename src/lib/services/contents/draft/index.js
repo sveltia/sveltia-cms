@@ -2,11 +2,13 @@ import { isObject, toRaw } from '@sveltia/utils/object';
 import { stripSlashes } from '@sveltia/utils/string';
 import equal from 'fast-deep-equal';
 
+import { hasHeldValues } from '$lib/services/contents/draft/held-values';
 import { getReferencedEditedEntries } from '$lib/services/contents/draft/pending-entries';
 import { getKeysByPrefix } from '$lib/services/contents/entry/key-paths';
 import { isPlaceholder } from '$lib/services/contents/entry/subtree';
 import { INTERNAL_PROP_PREFIX } from '$lib/services/contents/fields/internal-props';
 import { isPairOrderModified } from '$lib/services/contents/fields/key-value/order';
+import { COMPONENT_NAME_PREFIX_REGEX } from '$lib/services/contents/fields/rich-text';
 
 /**
  * Regex to match internal properties added to list items, which should be excluded from output.
@@ -303,6 +305,8 @@ export const isDraftModified = (draft) => {
     stripSlashes(originalPath ?? '') !== stripSlashes(currentPath ?? '') ||
     // Internal properties are excluded from the value comparison
     areValuesModified(draft, locales) ||
+    // A change held back by the rich text editor isn’t in the values, but the user has made it
+    hasHeldValues(draft) ||
     // Reordering the pairs of a KeyValue field changes no value, only the order they are saved in
     isPairOrderModified({ draft, isRealKey, locales }) ||
     // An existing entry edited from a Relation field is saved along with the entry, which may
@@ -326,6 +330,7 @@ export const getDraftValues = ({
   pathPicked,
   currentSlugs = {},
   currentValues = {},
+  heldValues = {},
   files,
   assetMetadata = {},
   prefilled = false,
@@ -337,6 +342,16 @@ export const getDraftValues = ({
   ...(currentPath !== undefined ? { currentPath } : {}),
   ...(pathPicked ? { pathPicked } : {}),
   currentValues: /** @type {LocaleContentMap} */ (toRaw(currentValues)),
+  // A component gets another ID when the draft is opened again, so the text of its fields couldn’t
+  // be found
+  heldValues: Object.fromEntries(
+    Object.entries(heldValues).map(([locale, valueMap]) => [
+      locale,
+      Object.fromEntries(
+        Object.entries(valueMap).filter(([keyPath]) => !COMPONENT_NAME_PREFIX_REGEX.test(keyPath)),
+      ),
+    ]),
+  ),
   files: Object.fromEntries(
     Object.entries(files).map(
       ([blobURL, { file, folder, replace, subfolderPath, nameTemplate, metadata }]) => [

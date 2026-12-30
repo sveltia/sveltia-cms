@@ -349,6 +349,7 @@
       // Depend on everything that goes into a backup, in every file of the entry
       getFileDrafts(draft).forEach(({ draft: fileDraft }) => {
         Object.values(fileDraft.currentValues).forEach(getValueMapVersion);
+        void $state.snapshot(fileDraft.heldValues);
         void $state.snapshot(fileDraft.currentLocales);
         // The files map holds `File` objects, which can’t be snapshotted; a file can be replaced
         Object.values(fileDraft.files).forEach(({ file }) => void file);

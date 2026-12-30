@@ -1,6 +1,7 @@
 import { LocalStorage } from '@sveltia/utils/storage';
 
 import { version } from '$lib/services/app';
+import { richTextCheckChunk } from '$lib/services/app/rich-text-check';
 import { CACHE_NAME, TIMESTAMP_PARAM } from '$lib/services/app/service-worker/constants';
 import { isCdnFile } from '$lib/services/app/service-worker/requests';
 import { settingsChunk } from '$lib/services/app/settings-loader';
@@ -137,10 +138,15 @@ const register = async (path) => {
 
   precache();
 
-  // The settings, the asset tools and the image tools work offline, but their chunks are only
-  // fetched once the user opens them, so load them now to have them kept as well. That can take a
-  // while, so the files above don’t wait for them
-  await Promise.allSettled([settingsChunk.load(), assetsChunk.load(), imageToolsChunk.load()]);
+  // The settings, the asset tools, the image tools and the rich text editor work offline, but their
+  // chunks are only fetched once the user opens them, so load them now to have them kept as well.
+  // That can take a while, so the files above don’t wait for them
+  await Promise.allSettled([
+    settingsChunk.load(),
+    assetsChunk.load(),
+    imageToolsChunk.load(),
+    richTextCheckChunk.load(),
+  ]);
 
   // The service worker may have been unregistered in the meantime, and its cache deleted
   if ((await LocalStorage.get(STORAGE_KEY)) === url) {

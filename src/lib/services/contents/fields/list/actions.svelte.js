@@ -1,6 +1,7 @@
 import { _ } from '@sveltia/i18n';
 import { sleep } from '@sveltia/utils/misc';
 
+import { getRemovedHeldValues, restoreHeldValues } from '$lib/services/contents/draft/held-values';
 import { updateListFieldForLocales } from '$lib/services/contents/draft/update/list';
 import { isExpanded, syncExpanderStates } from '$lib/services/contents/editor/fields';
 import { awaitPendingFieldUpdates } from '$lib/services/contents/editor/pending';
@@ -508,6 +509,7 @@ export const createListActions = ({
         id,
         index,
         values,
+        heldValues: getRemovedHeldValues(draft, `${keyPath}.${index}`),
         expanded: isExpanded(draft, `${keyPath}.${index}`),
         nestedExpanderStates: getNestedExpanderStates(draft.expanderStates._, keyPath, index),
         fieldGroupSelections: getItemFieldGroupSelections(
@@ -540,7 +542,7 @@ export const createListActions = ({
      */
     async (
       draft,
-      { id, index, values, expanded, nestedExpanderStates, fieldGroupSelections = [] },
+      { id, index, values, heldValues, expanded, nestedExpanderStates, fieldGroupSelections = [] },
     ) => {
       const options = getMutationOptions();
       const { keyPath } = options;
@@ -554,6 +556,13 @@ export const createListActions = ({
             { ...options, index, item: values[targetLocale], expanded },
           );
         }
+      });
+
+      restoreHeldValues({
+        draft,
+        keyPath: `${keyPath}.${index}`,
+        heldValues,
+        locales: Object.keys(values),
       });
 
       fieldGroupSelections.forEach(([suffix, selection]) => {

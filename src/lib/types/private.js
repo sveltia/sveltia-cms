@@ -1815,6 +1815,13 @@
  */
 
 /**
+ * Text held back by the rich text editors in a list item or Object field removed from an entry
+ * draft, in each locale, keyed like {@link RemovedObjectValues}. The key is empty for a list item
+ * that is the rich text itself.
+ * @typedef {Record<InternalLocaleCode, Record<string, string>>} RemovedHeldValues
+ */
+
+/**
  * Item removed from a List field with subfields, which is shown in its place with a button to
  * restore it until the editor is closed.
  * @typedef {object} RemovedListItem
@@ -1823,6 +1830,8 @@
  * it’s shown before, or the item count if it’s shown after every item.
  * @property {Record<InternalLocaleCode, any>} values Item value in each locale it was removed
  * from.
+ * @property {RemovedHeldValues} [heldValues] Text held back in the item, as returned by
+ * `getRemovedHeldValues()`.
  * @property {boolean} expanded Whether the item was expanded.
  * @property {[suffix: string, state: boolean][]} nestedExpanderStates Expander states of the
  * objects and lists nested in the item, as returned by `getNestedExpanderStates()`.
@@ -1888,6 +1897,9 @@
  * object containing all the current field values while editing.
  * @property {LocaleContentMap} extraValues Key is a locale code, value is a flattened object
  * containing field values in rich text editor components.
+ * @property {Record<InternalLocaleCode, Record<FieldKeyPath, string>>} [heldValues] Key is a locale
+ * code, value is an object containing the text of the rich text fields whose last change is held
+ * back, as it would make code run. The change isn’t in `currentValues` or `extraValues`.
  * @property {EntryFileMap} files Files to be uploaded.
  * @property {Record<string, EditableAssetMetadata>} [assetMetadata] Metadata edits made in a File
  * or Image field to the saved assets the entry uses, keyed by asset path, which are saved along
@@ -1977,7 +1989,7 @@
 /**
  * The values of an entry draft that a backup restores, see {@link EntryDraftBackup}.
  * @typedef {Pick<EntryDraftBackup, 'currentLocales' | 'currentSlugs' | 'currentPath' |
- * 'pathPicked' | 'currentValues' | 'files' | 'assetMetadata' | 'prefilled' |
+ * 'pathPicked' | 'currentValues' | 'heldValues' | 'files' | 'assetMetadata' | 'prefilled' |
  * 'templateId'>} EntryDraftValues
  */
 
@@ -2010,6 +2022,9 @@
  * {@link EntryDraft}. Missing if it hasn’t been.
  * @property {LocaleContentMap} currentValues Key is a locale code, value is a flattened object
  * containing all the current field values while editing.
+ * @property {Record<InternalLocaleCode, Record<FieldKeyPath, string>>} [heldValues] Text of the
+ * rich text fields whose last change is held back. See {@link EntryDraft}. Missing from a backup
+ * taken before it was introduced.
  * @property {EntryFileMap} files Files to be uploaded.
  * @property {Record<string, EditableAssetMetadata>} [assetMetadata] Metadata edits made to the
  * saved assets the entry uses, keyed by asset path. Missing from a backup taken before they were

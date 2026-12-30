@@ -1,6 +1,8 @@
+import { _ } from '@sveltia/i18n';
 import { isObject } from '@sveltia/utils/object';
 
-import { pruneHiddenValidities } from '$lib/services/contents/draft/conditions';
+import { isDraftFieldShown, pruneHiddenValidities } from '$lib/services/contents/draft/conditions';
+import { getHeldKeyPaths, getHeldValue } from '$lib/services/contents/draft/held-values';
 import {
   getCustomFieldScope,
   validateCustomField,
@@ -296,6 +298,10 @@ export const validateAnyField = (args) => {
     // key is always enforced
     relaxEmptyFieldValidity(validity, enforceRequired || !!mapKeyInfo);
   }
+
+  // A change held back by the rich text editor would be left out of the save, even of an Editorial
+  // Workflow draft
+  validity.changeHeld = getHeldValue(draft, locale, keyPath) !== undefined;
 
   return finalizeValidity(validity);
 };
@@ -776,7 +782,16 @@ export const validateFields = (valueStoreKey, { draft, enforceRequired = true })
     validities[locale] = {};
     validationMessages[locale] = {};
 
-    valueEntries.forEach(([keyPath, value]) => {
+    const heldKeyPaths = getHeldKeyPaths(draft, locale).filter(
+      (keyPath) => COMPONENT_NAME_PREFIX_REGEX.test(keyPath) === (valueStoreKey === 'extraValues'),
+    );
+
+    // A field without a value yet can have a change held back by the editor
+    const heldEntries = heldKeyPaths
+      .filter((keyPath) => !(keyPath in valueMap))
+      .map((keyPath) => /** @type {[FieldKeyPath, any]} */ ([keyPath, undefined]));
+
+    [...valueEntries, ...heldEntries].forEach(([keyPath, value]) => {
       if (
         !validateValueEntry({
           draft,
@@ -789,6 +804,23 @@ export const validateFields = (valueStoreKey, { draft, enforceRequired = true })
           enforceRequired,
         })
       ) {
+        valid = false;
+      }
+    });
+
+    // The save would leave out a held change, so it’s blocked even if the field can’t be found, as
+    // with a component within another one. The exception is a field that isn’t shown
+    heldKeyPaths.forEach((keyPath) => {
+      if (
+        !validities[locale][keyPath]?.changeHeld &&
+        isDraftFieldShown({ draft, locale, keyPath })
+      ) {
+        const validity = finalizeValidity(
+          /** @type {any} */ ({ ...DEFAULT_VALIDITY, changeHeld: true }),
+        );
+
+        validities[locale][keyPath] = validity;
+        validationMessages[locale][keyPath] = [_('validation.change_held')];
         valid = false;
       }
     });

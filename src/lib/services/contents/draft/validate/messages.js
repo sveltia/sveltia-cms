@@ -1,5 +1,6 @@
 import { _ } from '@sveltia/i18n';
 
+import { getHeldValue } from '$lib/services/contents/draft/held-values';
 import { getDraftFieldArgs, getField, isFieldMultiple } from '$lib/services/contents/entry/fields';
 import { hasKeyPath } from '$lib/services/contents/entry/key-paths';
 import { MEDIA_FIELD_TYPES } from '$lib/services/contents/fields';
@@ -103,6 +104,10 @@ export const getFieldValidationMessages = ({ validity, fieldConfig }) => {
     fieldType === 'list' ||
     fieldType === 'keyvalue' ||
     (MEDIA_FIELD_TYPES.includes(fieldType) && isFieldMultiple(fieldConfig));
+
+  if (validity.changeHeld) {
+    messages.push(_('validation.change_held'));
+  }
 
   if (validity.valueMissing) {
     messages.push(_('validation.value_missing'));
@@ -231,10 +236,12 @@ export const getInvalidFields = ({ draft, locale }) => {
       // The messages are kept until the next validation, so skip a field removed since then, e.g. a
       // list item or a rich text editor component. A list is kept as long as it has an item, which
       // is stored under `tags.0`, etc. while the list itself is validated as `tags`. A validator
-      // can report a field that has no stored value, e.g. an unset object, which is kept too
+      // can report a field that has no stored value, e.g. an unset object, which is kept too, and
+      // so is one whose first change is held back
       .filter(
         ({ keyPath, valueMap }) =>
           hasKeyPath(valueMap, keyPath) ||
+          getHeldValue(draft, locale, keyPath) !== undefined ||
           !!draft.validities?.[locale]?.[keyPath]?.validatorMessages,
       )
       .map(({ keyPath, messages, prefix, valueMap }) => {

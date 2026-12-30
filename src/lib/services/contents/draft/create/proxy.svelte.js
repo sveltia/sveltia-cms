@@ -3,6 +3,7 @@ import { isObject } from '@sveltia/utils/object';
 import { resolveCollectionAndFile } from '$lib/services/contents/collection/files';
 import { isAutoDuplicationEnabled, suspendAutoDuplication } from '$lib/services/contents/draft';
 import { createValueMap } from '$lib/services/contents/draft/create/versioned-map.svelte';
+import { createHeldValueHooks } from '$lib/services/contents/draft/held-values';
 import { revalidateField } from '$lib/services/contents/draft/validate/fields';
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
 import {
@@ -439,9 +440,13 @@ export const createProxy = ({ draft, locale: sourceLanguage, target = {}, getVal
     }
   };
 
+  const heldValueHooks = createHeldValueHooks(draft, sourceLanguage);
+
   return createValueMap(target, {
     // eslint-disable-next-line jsdoc/require-jsdoc
     onSet: (obj, /** @type {FieldKeyPath} */ keyPath, value, previousValue, added) => {
+      heldValueHooks.onSet(obj, keyPath, value, previousValue);
+
       // Skip the rest in some cases
       if ([canonicalSlugKey].includes(keyPath)) {
         return;
@@ -476,6 +481,8 @@ export const createProxy = ({ draft, locale: sourceLanguage, target = {}, getVal
     },
     // eslint-disable-next-line jsdoc/require-jsdoc
     onDelete: (obj, /** @type {FieldKeyPath} */ keyPath, previousValue) => {
+      heldValueHooks.onDelete(obj, keyPath);
+
       const { fieldConfig, getFieldArgs, valueMap } = getFieldInfo(obj, keyPath);
 
       // Update the validity and validation message in real time as well, e.g. when the last item of

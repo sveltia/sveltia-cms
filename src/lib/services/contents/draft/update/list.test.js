@@ -185,20 +185,24 @@ describe('draft/update/list', () => {
       });
     });
 
-    it('should not manipulate expander states for non-default locale', () => {
+    it('should not store expander states for non-default locale', () => {
       mockEntryDraft.currentValues.ja = {
         'tags.0': 'タグ1',
         'tags.1': 'タグ2',
       };
+
+      const expanderStates = { ...mockEntryDraft.expanderStates._ };
 
       updateListField({
         locale: 'ja',
         keyPath: 'tags',
         manipulate: ({ valueList, expanderStateList }) => {
           valueList.push('タグ3');
-          expect(expanderStateList).toEqual([]);
+          expanderStateList.push(false);
         },
       });
+
+      expect(mockEntryDraft.expanderStates._).toEqual(expanderStates);
     });
 
     it('should support custom valueStoreKey', () => {

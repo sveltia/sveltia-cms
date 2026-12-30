@@ -1,4 +1,5 @@
 import { suspendAutoDuplication } from '$lib/services/contents/draft';
+import { getHeldKeyPaths, setHeldValue } from '$lib/services/contents/draft/held-values';
 import { forEachTargetLocale } from '$lib/services/contents/draft/update/locale';
 import { isKeyPathWithin } from '$lib/services/contents/entry/key-paths';
 import { getSubtree } from '$lib/services/contents/entry/subtree';
@@ -10,6 +11,7 @@ import {
 } from '$lib/services/contents/fields/unset';
 import { getDraftI18nConfig } from '$lib/services/contents/i18n/config';
 import { flattenKeys } from '$lib/services/utils/object';
+import { getSnapshot } from '$lib/services/utils/state.svelte';
 
 /**
  * @import {
@@ -162,6 +164,29 @@ export const moveListFieldGroupSelections = (selections, keyPath, expanderStateL
   moveItemKeys(selections, keyPath, expanderStateList, /^(\d+)($|\.[^:]*$)/);
 
 /**
+ * Move the text held back by the rich text editors in a list’s items to follow the items once the
+ * list has been manipulated. That of a removed item is dropped. See
+ * {@link moveListFieldGroupSelections} for the fields of rich text editor components.
+ * @param {object} args Arguments.
+ * @param {EntryDraft} args.draft Entry draft, modified in place.
+ * @param {InternalLocaleCode} args.locale Locale.
+ * @param {FieldKeyPath} args.keyPath Dot-notated field name of the list.
+ * @param {Record<string, string>} args.heldValues Held text in the locale before the change.
+ * @param {ExpanderStateList} args.expanderStateList Manipulated list.
+ */
+const moveListHeldValues = ({ draft, locale, keyPath, heldValues, expanderStateList }) => {
+  if (!Object.keys(heldValues).length) {
+    return;
+  }
+
+  const newValues = moveItemKeys(heldValues, keyPath, expanderStateList, /^(\d+)($|\.[^:]*$)/);
+
+  new Set([...getHeldKeyPaths(draft, locale), ...Object.keys(newValues)]).forEach((key) => {
+    setHeldValue({ draft, locale, keyPath: key, value: newValues[key] });
+  });
+};
+
+/**
  * Update the value in a list field.
  * @param {object} args Arguments.
  * @param {EntryDraft} args.draft Entry draft.
@@ -183,9 +208,12 @@ export const updateListField = ({
   const { defaultLocale } = getDraftI18nConfig(draft);
   const [valueList, valueListRemainder] = getItemList(draft[valueStoreKey][locale], keyPath);
   const isDefaultLocale = locale === defaultLocale;
-  // Manipulation should only happen once with the default locale
+  // Tells where each item has gone. The expander states themselves are shared by the locales, so
+  // they’re only moved once, with the default locale
   /** @type {ExpanderStateList} */
-  const expanderStateList = isDefaultLocale ? [...Array(valueList.length).keys()] : [];
+  const expanderStateList = [...Array(valueList.length).keys()];
+  // Taken before the values are moved, which clears the held text of a field whose value changes
+  const heldValues = getSnapshot(draft.heldValues?.[locale] ?? {});
 
   manipulate({ valueList, expanderStateList });
 
@@ -194,6 +222,8 @@ export const updateListField = ({
       ...keepEmptyItems(flattenKeys(valueList, keyPath)),
       ...valueListRemainder,
     });
+
+    moveListHeldValues({ draft, locale, keyPath, heldValues, expanderStateList });
 
     if (isDefaultLocale) {
       updateObject(

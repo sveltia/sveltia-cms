@@ -16,6 +16,10 @@
   import ObjectHeader from '$lib/components/contents/details/fields/object/object-header.svelte';
   import RemovedItemNotice from '$lib/components/contents/details/fields/object/removed-item-notice.svelte';
   import { createHiddenFieldCheck } from '$lib/services/contents/draft/conditions';
+  import {
+    getRemovedHeldValues,
+    restoreHeldValues,
+  } from '$lib/services/contents/draft/held-values';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import {
     addObjectFields,
@@ -49,6 +53,7 @@
    * FieldGroupInfo,
    * InternalLocaleCode,
    * MediaFieldSource,
+   * RemovedHeldValues,
    * RemovedObjectValues,
    * } from '$lib/types/private';
    * @import {
@@ -95,7 +100,9 @@
   /**
    * Values removed with the Remove button or the checkbox, along with the locale they were removed
    * in, which can be restored while the object is gone.
-   * @type {{ locale: InternalLocaleCode, values: RemovedObjectValues } | undefined}
+   * @type {{
+   * locale: InternalLocaleCode, values: RemovedObjectValues, heldValues: RemovedHeldValues,
+   * } | undefined}
    */
   let removed = $state.raw();
 
@@ -188,11 +195,14 @@
    * Remove the object’s subfields from the entry draft.
    */
   const removeFields = () => {
+    // The Remove button is only offered while the draft is there
+    const draft = /** @type {EntryDraft} */ (entryDraft.current);
+
     removed = {
       locale,
+      heldValues: getRemovedHeldValues(draft, keyPath),
       values: removeObjectFields({
-        // The Remove button is only offered while the draft is there
-        draft: /** @type {EntryDraft} */ (entryDraft.current),
+        draft,
         valueStoreKey,
         locale,
         keyPath,
@@ -216,13 +226,12 @@
    * takes its place, so move the focus to the object’s expander button.
    */
   const restoreFields = async () => {
-    restoreObjectFields({
-      // The Restore button is only offered while the draft is there, with the removed values
-      draft: /** @type {EntryDraft} */ (entryDraft.current),
-      valueStoreKey,
-      keyPath,
-      removedValues: /** @type {{ values: RemovedObjectValues }} */ (removed).values,
-    });
+    // The Restore button is only offered while the draft is there, with the removed values
+    const draft = /** @type {EntryDraft} */ (entryDraft.current);
+    const { values, heldValues } = /** @type {NonNullable<typeof removed>} */ (removed);
+
+    restoreObjectFields({ draft, valueStoreKey, keyPath, removedValues: values });
+    restoreHeldValues({ draft, keyPath, heldValues, locales: Object.keys(values) });
     removed = undefined;
     await tick();
     focusExpander();

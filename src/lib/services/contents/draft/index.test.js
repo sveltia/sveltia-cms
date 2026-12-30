@@ -670,6 +670,7 @@ describe('getDraftValues()', () => {
       currentLocales: {},
       currentSlugs: {},
       currentValues: { en: { title: 'a' } },
+      heldValues: {},
       files: {},
     });
     expect(getDraftValues({ ...draft, prefilled: false })).not.toHaveProperty('prefilled');

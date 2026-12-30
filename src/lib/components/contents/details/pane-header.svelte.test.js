@@ -8,6 +8,7 @@ import {
 import { backendName } from '$lib/services/backends';
 import { repository } from '$lib/services/backends/git/github/repository';
 import { getCollection } from '$lib/services/contents/collection';
+import { setHeldValue } from '$lib/services/contents/draft/held-values';
 import {
   exitPreviewFullscreen,
   fullscreenPaneId,
@@ -177,6 +178,18 @@ describe('PaneHeader', () => {
     expect(draft.currentValues.en.title).toBe('Hi');
     await dialog.getByRole('button', { name: 'Revert Changes' }).click();
     await expect.poll(() => draft.currentValues.en.title).toBe('Hello');
+  });
+
+  test('can revert a change held back by the rich text editor', async () => {
+    const { draft } = await renderHeader();
+
+    setHeldValue({ draft, locale: 'en', keyPath: 'title', value: 'Hi' });
+
+    const menu = await openMenu();
+
+    await menu.getByRole('menuitem', { name: 'Revert Changes' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Revert Changes' }).click();
+    await expect.poll(() => draft.heldValues).toEqual({ en: {} });
   });
 
   test('disables and reenables a locale', async () => {

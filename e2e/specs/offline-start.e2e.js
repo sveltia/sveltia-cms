@@ -125,7 +125,11 @@ test('starts offline, and saves an edit made offline once back online', async ({
 test('opens the settings offline though they were never opened online', async ({ cms, page }) => {
   // Both are kept in chunks of their own
   await visitThenGoOffline(cms, page, {
-    files: ['/dist/chunks/settings.js', '/dist/chunks/image-tools.js'],
+    files: [
+      '/dist/chunks/settings.js',
+      '/dist/chunks/image-tools.js',
+      '/dist/chunks/rich-text-check.js',
+    ],
   });
   await page.reload();
   await expect(page.getByText('The content is from your last visit')).toBeVisible();

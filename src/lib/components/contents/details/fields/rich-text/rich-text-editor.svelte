@@ -15,8 +15,10 @@
   import EquationDialog from '$lib/components/contents/details/fields/rich-text/equation-dialog.svelte';
   import SyntaxWarning from '$lib/components/contents/details/fields/rich-text/syntax-warning.svelte';
   import { cmsConfig } from '$lib/services/config';
+  import { getHeldValue, setHeldValue } from '$lib/services/contents/draft/held-values';
   import { getDraftEntryLocation } from '$lib/services/contents/draft/save/entry-path';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
+  import { deferDraftWrite } from '$lib/services/contents/draft/update/deferred';
   import { getFieldValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
   import {
     getFieldEditorContext,
@@ -50,6 +52,7 @@
   } from '$lib/services/contents/fields/rich-text/options';
   import { updateStatements } from '$lib/services/contents/fields/rich-text/statements';
   import { getFieldSyntax } from '$lib/services/contents/fields/rich-text/syntax';
+  import { mdxEditorSyntax } from '$lib/services/contents/fields/rich-text/syntaxes/mdx';
   import { getCanonicalLocale, getDirection } from '$lib/services/contents/i18n';
   import { getAcceptedFileTypes } from '$lib/services/integrations/media-libraries/default';
   import { syncValues, watch } from '$lib/services/utils/state.svelte';
@@ -59,9 +62,15 @@
    * @import {
    * ImageInsertionOptions,
    * } from '$lib/services/contents/fields/rich-text/image-insertion.svelte';
-   * @import { FieldEditorProps, ResolvedEditorComponentDefinition } from '$lib/types/private';
+   * @import {
+   * EntryDraft,
+   * FieldEditorProps,
+   * InternalLocaleCode,
+   * ResolvedEditorComponentDefinition,
+   * } from '$lib/types/private';
    * @import {
    * EditorComponentDefinition,
+   * FieldKeyPath,
    * ImageField,
    * MarkdownField,
    * RichTextField,
@@ -109,6 +118,12 @@
    * Whether the editor has yet to write a change made by the user back to {@link inputValue}.
    */
   let pending = $state(false);
+  /**
+   * Text with a change the editor has held back, as it would make code run. It’s kept in the draft,
+   * so it’s still there when the field is shown again, e.g. after a list item has been collapsed.
+   * @type {string | undefined}
+   */
+  let heldInput = $state();
 
   const {
     // Field type-specific options
@@ -155,6 +170,8 @@
       ? undefined
       : getFieldSyntax({ fieldConfig: rootFieldConfig, keyPath, draft: entryDraft.current }),
   );
+  // The editor has to know that the syntax is MDX to tell what would run in it
+  const editorFormat = $derived(syntax?.name === mdxEditorSyntax.name ? 'mdx' : format);
   const components = $derived(
     getAvailableComponentDefs({
       fieldConfig,
@@ -292,6 +309,73 @@
     (value) => (typeof value === 'string' ? value : ''),
   );
 
+  /**
+   * Get what is needed to write the held text to the draft.
+   * @returns {{ draft: EntryDraft | null | undefined, locale: InternalLocaleCode,
+   * keyPath: FieldKeyPath, value: any }} Draft, and the field with its value.
+   */
+  const getHeldField = () => ({ draft: entryDraft.current, locale, keyPath, value: currentValue });
+
+  /**
+   * Field as it was when the editor was removed, as the props can’t be relied on after that.
+   * @type {ReturnType<typeof getHeldField> | undefined}
+   */
+  let removedField = undefined;
+
+  $effect(() => {
+    const field = getHeldField();
+
+    // The function below is also called when the field changes, right before this
+    removedField = undefined;
+
+    return () => {
+      removedField = field;
+    };
+  });
+
+  /**
+   * Take the text the editor holds back, or `undefined` once there’s none, and write it to the
+   * draft. The editor can do so while it’s being removed, when an effect would no longer run.
+   * @param {string | undefined} value Text.
+   */
+  const setHeldInput = (value) => {
+    const removed = !!removedField;
+    const field = removedField ?? getHeldField();
+
+    heldInput = value;
+
+    deferDraftWrite(() => {
+      const { draft, locale: _locale, keyPath: _keyPath, value: baseValue } = field;
+      const values = draft?.[valueStoreKey][_locale] ?? {};
+
+      // The field may have been removed along with the editor, e.g. in a list item or a component.
+      // Nobody could fix its text then, which would block the save for good. There’s no telling
+      // whether one with no value has been, unless it’s a field of the entry itself
+      if (
+        !draft ||
+        (removed &&
+          (values[_keyPath] !== baseValue ||
+            (value !== undefined && !(_keyPath in values) && /[.:]/.test(_keyPath))))
+      ) {
+        return;
+      }
+
+      setHeldValue({ draft, locale: _locale, keyPath: _keyPath, value });
+    });
+  };
+
+  // Derived, so the watcher below only reacts to another text. Otherwise it could put back the
+  // previous one just before the editor’s is written to the draft
+  const heldValue = $derived(getHeldValue(entryDraft.current, locale, keyPath));
+
+  // Also registered after the sync, as the editor compares the text with its value
+  watch(
+    () => heldValue,
+    () => {
+      heldInput = heldValue;
+    },
+  );
+
   // Registered after the sync above, so it runs right after the input value has been updated
   watch(
     () => currentValue,
@@ -337,7 +421,7 @@
         bind:this={textEditor}
         lang={getCanonicalLocale(locale)}
         dir={getDirection(locale)}
-        {format}
+        format={editorFormat}
         {syntax}
         {modes}
         {buttons}
@@ -352,6 +436,9 @@
         {multiline}
         bind:value={inputValue}
         bind:pending
+        bind:heldValue={
+          () => heldInput, (/** @type {string | undefined} */ value) => setHeldInput(value)
+        }
         flex
         {readonly}
         {required}

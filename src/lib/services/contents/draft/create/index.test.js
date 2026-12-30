@@ -1492,7 +1492,7 @@ describe('contents/draft/create/index', () => {
       );
       // Each locale gets a versioned value map of its own, holding a copy of the given values
       expect(createValueMap).toHaveBeenCalledTimes(2);
-      expect(createValueMap).toHaveBeenCalledWith(extraValues.en);
+      expect(createValueMap).toHaveBeenCalledWith(extraValues.en, expect.any(Object));
       expect(vi.mocked(createValueMap).mock.calls[0][0]).not.toBe(extraValues.en);
     });
 

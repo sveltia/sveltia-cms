@@ -13,6 +13,7 @@ import {
   syncMirroredValues,
 } from '$lib/services/contents/draft/create/default-values';
 import { populateDefaultValue } from '$lib/services/contents/draft/defaults';
+import { clearHeldValues, getHeldKeyPaths } from '$lib/services/contents/draft/held-values';
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
 import {
   getParentKeyPath,
@@ -700,6 +701,11 @@ const getResetArgs = ({ draft, valueMap, ...args }) => ({
  * @returns {boolean} Result.
  */
 export const canResetField = (args) => {
+  // A change held back by the editor goes away as well
+  if (getHeldKeyPaths(args.draft, args.locale, args.keyPath).length) {
+    return true;
+  }
+
   const values = collectFieldValues(args.valueMap, args.keyPath);
   const resetValues = { ...values };
 
@@ -728,6 +734,8 @@ export const canResetField = (args) => {
 export const resetField = (args) => {
   const { draft, locale } = args;
   const { currentValues, defaultLocale } = draft;
+
+  clearHeldValues(draft, locale, args.keyPath);
 
   // The other locales are reset here rather than by the value proxy, which copies a value to them
   // as it’s written, as the proxy can’t tell which field a List item or a KeyValue pair belongs to
@@ -821,6 +829,12 @@ const resetAllFields = ({ draft, valueStore, fields, locales, defaultLocale, act
  */
 export const canResetEntry = ({ draft, locale, action = 'clear' }) => {
   const { fields, currentValues, defaultLocale } = draft;
+  const locales = getTargetLocales(draft, locale);
+
+  // The changes held back by the editor go away as well
+  if (locales.some((targetLocale) => getHeldKeyPaths(draft, targetLocale).length)) {
+    return true;
+  }
 
   /**
    * Take a plain copy of the current values, without the internal properties.
@@ -841,7 +855,7 @@ export const canResetEntry = ({ draft, locale, action = 'clear' }) => {
     draft,
     valueStore: resetValues,
     fields,
-    locales: getTargetLocales(draft, locale),
+    locales,
     defaultLocale,
     action,
   });
@@ -863,6 +877,10 @@ export const canResetEntry = ({ draft, locale, action = 'clear' }) => {
 export const resetEntry = ({ draft, locale, action = 'clear' }) => {
   const { fields, currentValues, defaultLocale } = draft;
   const locales = getTargetLocales(draft, locale);
+
+  locales.forEach((targetLocale) => {
+    clearHeldValues(draft, targetLocale);
+  });
 
   suspendAutoDuplication(() => {
     resetAllFields({ draft, valueStore: currentValues, fields, locales, defaultLocale, action });

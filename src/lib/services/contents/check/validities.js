@@ -11,9 +11,10 @@ import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields
 
 /**
  * Flags that need the other entries or an open editor to be told: an entry of a running CMS would
- * clash with itself, and the `isValid()` results of custom fields belong to the entry being edited.
+ * clash with itself, the `isValid()` results of custom fields belong to the entry being edited, and
+ * only a rich text editor holds back a change.
  */
-const IGNORED_FLAGS = ['duplicateError', 'customError'];
+const IGNORED_FLAGS = ['duplicateError', 'customError', 'changeHeld'];
 /**
  * Validity flags that are reported.
  */

@@ -1918,6 +1918,8 @@ enter_template_name: テンプレートの名前を入力してください。
 template_replace_note: この名前のテンプレートはすでに存在します。差し替えられます。
 # Note shown when some files or related entries of the entry can’t be part of the template
 template_assets_note: 未保存のファイルや、このエントリーにのみ属するファイル、未保存のエントリーへの参照は含まれません。
+# Note shown when a change held back by the rich text editor can’t be part of the template
+template_held_note: このエントリーには、コードが追加されてしまうため保存されていない変更があります。その変更は含まれません。
 # Toast shown after an entry has been saved as a template
 template_saved: テンプレートを保存しました。
 # Error shown when a template couldn’t be saved
@@ -2481,6 +2483,9 @@ validation:
   key_not_unique: このキーは他の項目に使われています。
   # Key of a keyed List field item that is a whole number, which doesn’t keep its order in a map
   key_numeric: 項目の順序が失われるため、キーを整数のみにすることはできません。
+
+  # Change held back by the rich text editor because it would make code run
+  change_held: この項目にはコードが追加されてしまうため保存されていない変更があります。エディター内のメッセージを確認してください。
 
   # Custom field validation error
   invalid_value: 無効な値です。

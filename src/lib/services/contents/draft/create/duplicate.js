@@ -14,7 +14,9 @@ import {
   fillUuidValues,
   getRenewedUniqueValue,
 } from '$lib/services/contents/draft/create/unique-values';
+import { createValueMap } from '$lib/services/contents/draft/create/versioned-map.svelte';
 import { sharePendingEntries } from '$lib/services/contents/draft/file-drafts';
+import { createHeldValueHooks } from '$lib/services/contents/draft/held-values';
 import { setHostDraft } from '$lib/services/contents/draft/host-draft';
 import { showDuplicateToast } from '$lib/services/contents/editor';
 import { getAliasesKey, removeAliases } from '$lib/services/contents/entry/aliases';
@@ -282,6 +284,8 @@ export const createDuplicateDraftState = ({ draft, currentValues, files, default
       originalValues: structuredClone(currentValues),
       // The value proxies are created below, as they need a reference to the new draft
       currentValues: {},
+      extraValues: {},
+      heldValues: getSnapshot(draft.heldValues ?? {}),
       files,
       // Reset the validities
       validities: Object.fromEntries(Object.keys(draft.validities).map((locale) => [locale, {}])),
@@ -298,6 +302,13 @@ export const createDuplicateDraftState = ({ draft, currentValues, files, default
 
   Object.entries(currentValues).forEach(([locale, valueMap]) => {
     newDraft.currentValues[locale] = createProxy({ draft: newDraft, locale, target: valueMap });
+  });
+
+  Object.entries(draft.extraValues).forEach(([locale, valueMap]) => {
+    newDraft.extraValues[locale] = createValueMap(
+      getSnapshot(valueMap),
+      createHeldValueHooks(newDraft, locale),
+    );
   });
 
   return newDraft;

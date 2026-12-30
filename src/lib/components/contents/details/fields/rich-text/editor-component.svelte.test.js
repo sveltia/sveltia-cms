@@ -672,6 +672,15 @@ describe('EditorComponent', () => {
 
       await expect.poll(() => getStoredValues(draft).title).toBe('Hello');
 
+      const titleKeyPath = /** @type {string} */ (
+        Object.keys(draft.extraValues._default).find((key) => key.endsWith(':title'))
+      );
+
+      // The text held back in a field without a value goes away as well
+      draft.heldValues = {
+        _default: { body: 'a', [titleKeyPath.replace(/title$/, 'text')]: 'b' },
+      };
+
       // The changed values are written to the draft in a microtask, by which time the component
       // has removed its values on its way out
       props.values = { title: 'Hi' };
@@ -679,6 +688,7 @@ describe('EditorComponent', () => {
       await unmount();
 
       expect(getStoredValues(draft)).toEqual({});
+      expect(draft.heldValues).toEqual({ _default: { body: 'a' } });
     });
 
     test('doesn’t write the values the draft already holds', async () => {

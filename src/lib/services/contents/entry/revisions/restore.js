@@ -1,4 +1,5 @@
 import { suspendAutoDuplication } from '$lib/services/contents/draft';
+import { clearHeldValues } from '$lib/services/contents/draft/held-values';
 import { updateObject } from '$lib/services/contents/draft/update/list';
 import { replaceLocaleValues } from '$lib/services/contents/draft/update/replace';
 import { adaptRevision, getEntryContentMap } from '$lib/services/contents/entry/revisions/adapt';
@@ -61,6 +62,10 @@ export const getRevisionAdaptation = ({ draft, revisionEntry }) => {
  * {@link getRevisionAdaptation}.
  */
 export const restoreRevision = ({ draft, adaptation }) => {
+  Object.keys(draft.heldValues ?? {}).forEach((locale) => {
+    clearHeldValues(draft, locale);
+  });
+
   suspendAutoDuplication(() => {
     // Start from the saved entry, so unsaved edits in a locale the revision doesn’t have go too
     Object.entries(draft.originalValues).forEach(([locale, valueMap]) => {

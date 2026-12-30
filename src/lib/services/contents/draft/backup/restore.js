@@ -10,6 +10,7 @@ import { getSnapshot } from '$lib/services/utils/state.svelte';
 
 /**
  * @import { Entry, EntryDraft, EntryDraftBackup, EntryDraftValues } from '$lib/types/private';
+ * @import { FieldKeyPath } from '$lib/types/public';
  */
 
 /**
@@ -20,11 +21,11 @@ import { getSnapshot } from '$lib/services/utils/state.svelte';
  * @returns {Promise<Map<File, string>>} New blob URLs keyed by file. A file referenced more than
  * once gets one URL.
  */
-const createFileURLs = async ({ currentValues, files }) => {
+const createFileURLs = async ({ currentValues, heldValues = {}, files }) => {
   /** @type {Set<File>} */
   const referencedFiles = new Set();
 
-  Object.values(currentValues).forEach((valueMap) => {
+  [...Object.values(currentValues), ...Object.values(heldValues)].forEach((valueMap) => {
     Object.values(valueMap).forEach((value) => {
       if (typeof value === 'string') {
         [...value.matchAll(getBlobRegex('g'))].forEach(([blobURL]) => {
@@ -93,6 +94,7 @@ export const restoreBackup = async ({ backup, draft }) => {
     pathPicked,
     currentSlugs,
     currentValues,
+    heldValues = {},
     files,
     assetMetadata = {},
     pendingEntries = [],
@@ -101,6 +103,33 @@ export const restoreBackup = async ({ backup, draft }) => {
 
   // Created up front, because the draft is updated in one go below
   const fileURLs = await createFileURLs(backup);
+
+  /**
+   * Replace the blob URLs in the values with the new ones, and add the files to the draft.
+   * @param {Record<FieldKeyPath, any>} valueMap Values, modified in place.
+   */
+  const replaceFileURLs = (valueMap) => {
+    Object.entries(valueMap).forEach(([keyPath, value]) => {
+      if (typeof value === 'string') {
+        [...value.matchAll(getBlobRegex('g'))].forEach(([blobURL]) => {
+          const cache = files[blobURL];
+          const { file } = cache ?? {};
+
+          if (!cache || !file) {
+            return;
+          }
+
+          const newURL = /** @type {string} */ (fileURLs.get(file));
+
+          // The first reference to the file decides its upload options
+          draft.files[newURL] ??= cache;
+          value = value.replaceAll(blobURL, newURL);
+        });
+
+        valueMap[keyPath] = value;
+      }
+    });
+  };
 
   suspendAutoDuplication(() => {
     draft.currentLocales = currentLocales;
@@ -124,31 +153,16 @@ export const restoreBackup = async ({ backup, draft }) => {
     draft.assetMetadata = getSavableAssetMetadata(draft, assetMetadata);
 
     Object.entries(currentValues).forEach(([locale, valueMap]) => {
-      Object.entries(valueMap).forEach(([keyPath, value]) => {
-        if (typeof value === 'string') {
-          [...value.matchAll(getBlobRegex('g'))].forEach(([blobURL]) => {
-            const cache = files[blobURL];
-            const { file } = cache ?? {};
-
-            if (!cache || !file) {
-              return;
-            }
-
-            const newURL = /** @type {string} */ (fileURLs.get(file));
-
-            // The first reference to the file decides its upload options
-            draft.files[newURL] ??= cache;
-            value = value.replaceAll(blobURL, newURL);
-          });
-
-          valueMap[keyPath] = value;
-        }
-      });
+      replaceFileURLs(valueMap);
 
       // The backup may have been taken before another reorder rewrote the entry’s manual sort
       // order, which is reconciled with the entry as it is now
       replaceLocaleValues({ draft, locale, valueMap });
     });
+
+    // After the values, as writing a value drops the change held back from it
+    Object.values(heldValues).forEach(replaceFileURLs);
+    draft.heldValues = heldValues;
 
     // After the order field has been reconciled with the entry as it is now
     restoreBaseEntry({ baseEntry, draft });

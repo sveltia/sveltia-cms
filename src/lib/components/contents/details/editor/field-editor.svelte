@@ -15,6 +15,7 @@
   import { customFieldTypeRegistry } from '$lib/services/api/registries';
   import { isDraftReadonly } from '$lib/services/config/readonly';
   import { isDraftFieldHidden } from '$lib/services/contents/draft/conditions';
+  import { getHeldKeyPaths } from '$lib/services/contents/draft/held-values';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { deferDraftWrite } from '$lib/services/contents/draft/update/deferred';
   import { canResetField, resetField } from '$lib/services/contents/draft/update/reset';
@@ -189,7 +190,7 @@
       currentValueMap: valueMap,
       originalValueMap: originalValues?.[locale] ?? {},
       keyPath,
-    }),
+    }) && !getHeldKeyPaths(entryDraft.current, locale, keyPath).length,
   );
   const validity = $derived(entryDraft.current?.validities[locale][keyPath]);
   const fieldLabel = $derived(getFieldLabel({ config: fieldConfig, locale }));

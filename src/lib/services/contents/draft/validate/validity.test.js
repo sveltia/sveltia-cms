@@ -23,6 +23,7 @@ describe('DEFAULT_VALIDITY', () => {
       duplicateError: false,
       mapKeyDuplicate: false,
       mapKeyNumeric: false,
+      changeHeld: false,
     });
   });
 

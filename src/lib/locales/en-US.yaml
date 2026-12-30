@@ -2004,6 +2004,8 @@ enter_template_name: Enter a name for the template.
 template_replace_note: A template with this name already exists. It will be replaced.
 # Note shown when some files or related entries of the entry can’t be part of the template
 template_assets_note: Files that haven’t been saved or that belong to this entry only, and references to entries that haven’t been saved, won’t be included.
+# Note shown when a change held back by the rich text editor can’t be part of the template
+template_held_note: This entry has a change that hasn’t been saved because it would add code. It won’t be included.
 # Toast shown after an entry has been saved as a template
 template_saved: Template saved.
 # Error shown when a template couldn’t be saved
@@ -2598,6 +2600,9 @@ validation:
   key_not_unique: This key is used for another item.
   # Key of a keyed List field item that is a whole number, which doesn’t keep its order in a map
   key_numeric: The key can’t be a whole number, as the items would lose their order.
+
+  # Change held back by the rich text editor because it would make code run
+  change_held: This field has a change that hasn’t been saved because it would add code. See the message in the editor.
 
   # Custom field validation error
   invalid_value: Invalid value.

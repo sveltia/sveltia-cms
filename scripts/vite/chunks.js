@@ -17,6 +17,11 @@ import {
 import { isBundledPackage } from './chunk-modules.js';
 import { yamlToJS } from './locales.js';
 import { minifyComponentCss } from './minify-css.js';
+import {
+  getRichTextCheckModules,
+  RICH_TEXT_CHECK_CHUNK,
+  shareRichTextCheckModules,
+} from './rich-text-check.js';
 import { bundleSchema } from './schema.js';
 import { readPackageJson, virtualModule } from './utils.js';
 
@@ -247,6 +252,7 @@ export const buildChunks = ({ resolve }) => ({
       plugins: [
         shimReact(),
         shareMainModules(),
+        shareRichTextCheckModules(),
         yamlToJS(),
         // Reads the schema the main build has already generated
         bundleSchema(),
@@ -259,7 +265,8 @@ export const buildChunks = ({ resolve }) => ({
         reportCompressedSize: false,
         sourcemap: true,
         rolldownOptions: {
-          input: CHUNKS,
+          // The entry of the last one is in Sveltia UI
+          input: { ...CHUNKS, [RICH_TEXT_CHECK_CHUNK]: getRichTextCheckModules().entryFile },
           output: {
             format: 'es',
             entryFileNames: '[name].js',

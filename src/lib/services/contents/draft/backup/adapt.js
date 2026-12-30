@@ -123,12 +123,17 @@ export const adaptBackup = ({ backup, draft }) => {
   };
 
   const currentValues = pick(backup.currentValues, locales);
-  const [firstValues] = Object.values(backup.currentValues);
+  const heldValues = pick(backup.heldValues ?? {}, locales);
+  const [[firstLocale, firstValues] = []] = Object.entries(backup.currentValues);
 
   // None of the locales is left, as when i18n support has been turned on or off
-  if (firstValues && !Object.keys(currentValues).length) {
+  if (firstLocale && firstValues && !Object.keys(currentValues).length) {
     currentValues[defaultLocale] = firstValues;
     currentLocales[defaultLocale] = true;
+
+    if (backup.heldValues?.[firstLocale]) {
+      heldValues[defaultLocale] = backup.heldValues[firstLocale];
+    }
   }
 
   // Fill in the fields added since, as with an existing entry
@@ -138,6 +143,7 @@ export const adaptBackup = ({ backup, draft }) => {
     ...rest,
     currentLocales,
     currentValues,
+    heldValues,
     currentSlugs: {
       ...getSnapshot(draft.currentSlugs),
       // The slugs of an existing entry can be shared by the locales or not, depending on the

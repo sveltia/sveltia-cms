@@ -2,6 +2,7 @@ import { toRaw } from '@sveltia/utils/object';
 
 import { suspendAutoDuplication } from '$lib/services/contents/draft';
 import { getDefaultValues } from '$lib/services/contents/draft/defaults';
+import { clearHeldValues } from '$lib/services/contents/draft/held-values';
 import {
   copyDefaultLocaleValues,
   forEachTargetLocale,
@@ -169,6 +170,9 @@ export const removeObjectFields = ({
         valueMap[_keyPath] = null;
         delete valueMap[_keyPath];
       });
+
+      // A subfield left unset can have a change held back as well
+      clearHeldValues(draft, targetLocale, keyPath);
 
       removedValues[targetLocale] = values;
       // Enable validation

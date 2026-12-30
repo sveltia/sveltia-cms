@@ -85,6 +85,7 @@ export const createMockDraft = ({
       originalValues: structuredClone(currentValues),
       currentValues,
       extraValues: perLocale(() => ({})),
+      heldValues: {},
       files: {},
       validities: perLocale(() => ({})),
       validationMessages: perLocale(() => ({})),

@@ -13,6 +13,7 @@ import path from 'path';
 
 import { build, normalizePath } from 'vite';
 
+import { importRichTextCheck } from './rich-text-check.js';
 import { resolveModuleDir } from './utils.js';
 
 /**
@@ -323,6 +324,7 @@ export const buildNpm = ({ resolve, define, plugins, locales }) => ({
       define: { ...define, 'import.meta.env.NPM_BUILD': 'true' },
       plugins: [
         useNpmVariants(),
+        importRichTextCheck(),
         stripImportMetaAssignment(),
         bundleSvgoSource(),
         stripCdnFontFaces(),

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
+import { setHeldValue } from '$lib/services/contents/draft/held-values';
 import {
   findEntryTemplateByLabel,
   hasUnsavableTemplateReferences,
@@ -71,6 +72,15 @@ describe('SaveTemplateDialog', () => {
     await textbox.fill('Review');
     await expect.element(dialog.getByText(/It will be replaced/)).toBeVisible();
     await expect.element(dialog.getByRole('button', { name: 'Replace' })).toBeEnabled();
+  });
+
+  test('says that a change held back by the editor is left out', async () => {
+    const { draft } = await renderDialog();
+
+    await expect.element(textbox).toBeVisible();
+    expect(dialog.getByText(/It won’t be included/).elements()).toHaveLength(0);
+    setHeldValue({ draft, locale: '_default', keyPath: 'body', value: '<script>a()</script>' });
+    await expect.element(dialog.getByText(/It won’t be included/)).toBeVisible();
   });
 
   test('submits with the Enter key, and reports a failure', async () => {
