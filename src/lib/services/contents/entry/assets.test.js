@@ -18,8 +18,8 @@ const {
   mockGetAssetFoldersByPath,
   mockGetAssetFolder,
   mockAllAssets,
-  mockGetPathInfo,
   mockGetEntriesByCollection,
+  mockGetEntriesInCollectionFolder,
   mockFillEntryPathTemplate,
   mockGetOwnedEntryFolderPath,
   mockFindEntriesByAssets,
@@ -35,8 +35,8 @@ const {
   mockGetAssetFoldersByPath: vi.fn(),
   mockGetAssetFolder: vi.fn(),
   mockAllAssets: { current: /** @type {any} */ (undefined) },
-  mockGetPathInfo: vi.fn(),
   mockGetEntriesByCollection: vi.fn(() => /** @type {any[]} */ ([])),
+  mockGetEntriesInCollectionFolder: vi.fn(() => /** @type {any[]} */ ([])),
   mockFillEntryPathTemplate: vi.fn(),
   mockFindEntriesByAssets: vi.fn(),
   mockAllEntries: { current: /** @type {any[]} */ ([]) },
@@ -88,6 +88,7 @@ vi.mock('$lib/services/contents/collection/predicates', () => ({
 
 vi.mock('$lib/services/contents/collection/entries', () => ({
   getEntriesByCollection: mockGetEntriesByCollection,
+  getEntriesInCollectionFolder: mockGetEntriesInCollectionFolder,
 }));
 
 vi.mock('$lib/services/contents/collection/entries/index-file', () => ({
@@ -104,10 +105,6 @@ vi.mock('$lib/services/contents/entry', () => ({
 
 vi.mock('$lib/services/contents/entry/fields', () => ({
   getField: mockGetField,
-}));
-
-vi.mock('@sveltia/utils/file', () => ({
-  getPathInfo: mockGetPathInfo,
 }));
 
 vi.mock('@sveltia/utils/string', () => ({
@@ -448,17 +445,10 @@ describe('getAssociatedAssets', () => {
     mockGetAssetByPath.mockClear();
     mockGetAssetFoldersByPath.mockClear();
     mockGetAssetFolder.mockClear();
-    mockGetPathInfo.mockClear();
 
     // Reset to default implementations
     mockGetAssetFolder.mockReturnValue(undefined);
     mockAllAssets.current = [];
-    mockGetPathInfo.mockImplementation((path) => ({
-      dirname: path.split('/').slice(0, -1).join('/'),
-      basename: path.split('/').pop(),
-      filename: path.split('/').pop()?.split('.')[0],
-      extension: path.split('.').pop()?.includes('/') ? '' : `.${path.split('.').pop()}`,
-    }));
   });
 
   /** @type {Entry} */
@@ -1051,23 +1041,6 @@ describe('getAssociatedAssets', () => {
     mockGetAssetByPath.mockReturnValue(undefined);
     mockGetAssetFolder.mockReturnValue({ entryRelative: true });
     mockGetAssetFoldersByPath.mockReturnValue([]);
-    mockGetPathInfo.mockImplementation((path) => {
-      if (path === 'post-dir/orphaned.jpg') {
-        return {
-          dirname: 'post-dir',
-          basename: 'orphaned.jpg',
-          filename: 'orphaned',
-          extension: '.jpg',
-        };
-      }
-
-      return {
-        dirname: 'post-dir',
-        basename: 'index.md',
-        filename: 'index',
-        extension: '.md',
-      };
-    });
     mockAllAssets.current = /** @type {any} */ ([mockAsset]);
 
     const result = getAssociatedAssets({
@@ -1125,23 +1098,6 @@ describe('getAssociatedAssets', () => {
       },
     ]);
     mockGetAssetFolder.mockReturnValue({ entryRelative: true });
-    mockGetPathInfo.mockImplementation((path) => {
-      if (path === 'post-dir/shared.jpg') {
-        return {
-          dirname: 'post-dir',
-          basename: 'shared.jpg',
-          filename: 'shared',
-          extension: '.jpg',
-        };
-      }
-
-      return {
-        dirname: 'post-dir',
-        basename: 'index.md',
-        filename: 'index',
-        extension: '.md',
-      };
-    });
     mockAllAssets.current = /** @type {any} */ ([sharedAsset]);
 
     const result = getAssociatedAssets({
@@ -1190,23 +1146,6 @@ describe('getAssociatedAssets', () => {
     mockGetAssetByPath.mockReturnValue(undefined);
     mockGetAssetFolder.mockReturnValue({ entryRelative: true });
     mockGetAssetFoldersByPath.mockReturnValue([]);
-    mockGetPathInfo.mockImplementation((path) => {
-      if (path === 'post-dir/orphaned.jpg') {
-        return {
-          dirname: 'post-dir',
-          basename: 'orphaned.jpg',
-          filename: 'orphaned',
-          extension: '.jpg',
-        };
-      }
-
-      return {
-        dirname: 'post-dir',
-        basename: 'index.md',
-        filename: 'index',
-        extension: '.md',
-      };
-    });
     mockAllAssets.current = /** @type {any} */ ([mockAsset]);
 
     const result = getAssociatedAssets({
@@ -1360,23 +1299,6 @@ describe('getAssociatedAssets', () => {
     mockGetAssetByPath.mockReturnValue(undefined);
     mockGetAssetFolder.mockReturnValue({ entryRelative: true });
     mockGetAssetFoldersByPath.mockReturnValue([]);
-    mockGetPathInfo.mockImplementation((path) => {
-      if (path === 'post-dir/subfolder/nested.jpg') {
-        return {
-          dirname: 'post-dir/subfolder',
-          basename: 'nested.jpg',
-          filename: 'nested',
-          extension: '.jpg',
-        };
-      }
-
-      return {
-        dirname: 'post-dir',
-        basename: 'index.md',
-        filename: 'index',
-        extension: '.md',
-      };
-    });
     mockAllAssets.current = /** @type {any} */ ([mockAsset]);
 
     const result = getAssociatedAssets({
@@ -1402,12 +1324,6 @@ describe('getAssociatedAssets', () => {
       mockGetAssetByPath.mockReturnValue(undefined);
       mockGetAssetFoldersByPath.mockReturnValue([]);
       mockGetAssetFolder.mockReturnValue({ entryRelative: true });
-      mockGetPathInfo.mockImplementation((/** @type {string} */ path) => ({
-        dirname: path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : undefined,
-        basename: path.slice(path.lastIndexOf('/') + 1),
-        filename: path.slice(path.lastIndexOf('/') + 1),
-        extension: '',
-      }));
       mockAllAssets.current = assets;
     };
 
@@ -1426,7 +1342,7 @@ describe('getAssociatedAssets', () => {
       const childAsset = /** @type {any} */ ({ path: 'pages/about/team/child.jpg' });
 
       setupNestedEntries([ownAsset, childAsset]);
-      mockGetEntriesByCollection.mockReturnValue([parentEntry, childEntry]);
+      mockGetEntriesInCollectionFolder.mockReturnValue([parentEntry, childEntry]);
 
       expect(
         getAssociatedAssets({ entry: parentEntry, collectionName: 'pages', relative: true }),
@@ -1437,7 +1353,18 @@ describe('getAssociatedAssets', () => {
       const childAsset = /** @type {any} */ ({ path: 'pages/about/team/images/child.jpg' });
 
       setupNestedEntries([childAsset]);
-      mockGetEntriesByCollection.mockReturnValue([parentEntry, childEntry]);
+      mockGetEntriesInCollectionFolder.mockReturnValue([parentEntry, childEntry]);
+
+      expect(
+        getAssociatedAssets({ entry: parentEntry, collectionName: 'pages', relative: true }),
+      ).toEqual([]);
+    });
+
+    test('leaves out the assets of a descendant entry below an empty path segment', () => {
+      const childAsset = /** @type {any} */ ({ path: 'pages/about/team//images/child.jpg' });
+
+      setupNestedEntries([childAsset]);
+      mockGetEntriesInCollectionFolder.mockReturnValue([parentEntry, childEntry]);
 
       expect(
         getAssociatedAssets({ entry: parentEntry, collectionName: 'pages', relative: true }),
@@ -1448,7 +1375,7 @@ describe('getAssociatedAssets', () => {
       const ownAsset = /** @type {any} */ ({ path: 'pages/about/images/parent.jpg' });
 
       setupNestedEntries([ownAsset]);
-      mockGetEntriesByCollection.mockReturnValue([parentEntry, childEntry]);
+      mockGetEntriesInCollectionFolder.mockReturnValue([parentEntry, childEntry]);
 
       expect(
         getAssociatedAssets({ entry: parentEntry, collectionName: 'pages', relative: true }),
@@ -1464,7 +1391,7 @@ describe('getAssociatedAssets', () => {
       });
 
       setupNestedEntries([ownAsset]);
-      mockGetEntriesByCollection.mockReturnValue([rootEntry, parentEntry, childEntry]);
+      mockGetEntriesInCollectionFolder.mockReturnValue([rootEntry, parentEntry, childEntry]);
 
       expect(
         getAssociatedAssets({ entry: parentEntry, collectionName: 'pages', relative: true }),
@@ -1475,7 +1402,7 @@ describe('getAssociatedAssets', () => {
       const childAsset = /** @type {any} */ ({ path: 'pages/about/team/child.jpg' });
 
       setupNestedEntries([/** @type {any} */ ({ path: 'pages/about/parent.jpg' }), childAsset]);
-      mockGetEntriesByCollection.mockReturnValue([parentEntry, childEntry]);
+      mockGetEntriesInCollectionFolder.mockReturnValue([parentEntry, childEntry]);
 
       expect(
         getAssociatedAssets({ entry: childEntry, collectionName: 'pages', relative: true }),
@@ -1496,7 +1423,7 @@ describe('getAssociatedAssets', () => {
       });
 
       setupNestedEntries([enAsset, deAsset]);
-      mockGetEntriesByCollection.mockReturnValue([entry]);
+      mockGetEntriesInCollectionFolder.mockReturnValue([entry]);
 
       expect(getAssociatedAssets({ entry, collectionName: 'pages', relative: true })).toEqual([
         enAsset,
@@ -1519,7 +1446,7 @@ describe('getAssociatedAssets', () => {
       });
 
       setupNestedEntries([sharedAsset]);
-      mockGetEntriesByCollection.mockReturnValue([entry, sibling]);
+      mockGetEntriesInCollectionFolder.mockReturnValue([entry, sibling]);
       mockGetOwnedEntryFolderPath.mockReturnValueOnce(undefined);
 
       // The asset can belong to either entry, so deleting this one mustn’t take it along
@@ -1535,7 +1462,8 @@ describe('getAssociatedAssets', () => {
     const mockCollection = { name: 'posts', _type: 'entry' };
 
     const mockAsset = /** @type {Asset} */ ({
-      path: 'post-dir/orphaned.jpg',
+      // A file at the repository root has no folder
+      path: 'orphaned.jpg',
       name: 'orphaned.jpg',
       kind: 'image',
       size: 1024,
@@ -1567,23 +1495,6 @@ describe('getAssociatedAssets', () => {
     mockGetAssetByPath.mockReturnValue(undefined);
     mockGetAssetFolder.mockReturnValue({ entryRelative: true });
     mockGetAssetFoldersByPath.mockReturnValue([]);
-    mockGetPathInfo.mockImplementation((path) => {
-      if (path === 'post-dir/orphaned.jpg') {
-        return {
-          dirname: undefined, // Asset path has undefined dirname
-          basename: 'orphaned.jpg',
-          filename: 'orphaned',
-          extension: '.jpg',
-        };
-      }
-
-      return {
-        dirname: 'post-dir',
-        basename: 'index.md',
-        filename: 'index',
-        extension: '.md',
-      };
-    });
     mockAllAssets.current = /** @type {any} */ ([mockAsset]);
 
     const result = getAssociatedAssets({
@@ -1632,23 +1543,6 @@ describe('getAssociatedAssets', () => {
     mockGetAssetByPath.mockReturnValue(undefined);
     mockGetAssetFolder.mockReturnValue({ entryRelative: true });
     mockGetAssetFoldersByPath.mockReturnValue([]);
-    mockGetPathInfo.mockImplementation((path) => {
-      if (path === 'post-dir/orphaned.jpg') {
-        return {
-          dirname: 'post-dir',
-          basename: 'orphaned.jpg',
-          filename: 'orphaned',
-          extension: '.jpg',
-        };
-      }
-
-      return {
-        dirname: undefined, // Entry path has undefined dirname
-        basename: 'index.md',
-        filename: 'index',
-        extension: '.md',
-      };
-    });
     mockAllAssets.current = /** @type {any} */ ([mockAsset]);
     mockGetOwnedEntryFolderPath.mockReturnValueOnce(undefined);
 
@@ -1690,9 +1584,6 @@ describe('getEntryRelativeAssets', () => {
     mockGetAssetFoldersByPath.mockReturnValue([
       { collectionName: 'posts', fileName: undefined, entryRelative: true },
     ]);
-    mockGetPathInfo.mockImplementation((path) => ({
-      dirname: path.split('/').slice(0, -1).join('/'),
-    }));
   });
 
   test('returns nothing for an entry stored in a file with the other entries', () => {

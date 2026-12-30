@@ -1,5 +1,4 @@
 import { unique } from '@sveltia/utils/array';
-import { getPathInfo } from '@sveltia/utils/file';
 import { escapeRegExp } from '@sveltia/utils/string';
 
 import { getAssetByPath } from '$lib/services/assets';
@@ -18,7 +17,10 @@ import {
   getCompanionFileEntries,
   getExistingCompanionFileEntries,
 } from '$lib/services/contents/collection/companions';
-import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
+import {
+  getEntriesByCollection,
+  getEntriesInCollectionFolder,
+} from '$lib/services/contents/collection/entries';
 import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
 import { isArrayFileCollection } from '$lib/services/contents/collection/predicates';
 import { fillEntryPathTemplate } from '$lib/services/contents/entry';
@@ -26,6 +28,7 @@ import { getField } from '$lib/services/contents/entry/fields';
 import { getEntryDisplayLocale } from '$lib/services/contents/entry/paths';
 import { MEDIA_FIELD_TYPES } from '$lib/services/contents/fields';
 import { getOrCreate, memoizeOnSource } from '$lib/services/utils/cache';
+import { getDirName } from '$lib/services/utils/file';
 import { getSourceThumbnailURL } from '$lib/services/utils/media/video/youtube';
 import { getEntryAssetVersion } from '$lib/services/workflow/assets';
 
@@ -228,19 +231,24 @@ export const loadEntryThumbnail = (collection, entry, onLoad) => {
 };
 
 /**
- * Cache of {@link getEntryIdsByFolder} results, keyed by a collection’s entry list, which keeps its
- * identity until the entries change.
+ * Cache of {@link getEntryIdsByFolder} results, keyed by the list of entries in a collection’s
+ * folder, which keeps its identity until the entries change.
  * @type {WeakMap<Entry[], Map<string, Set<string>>>}
  */
 const entryIdsByFolderCache = new WeakMap();
 
 /**
- * Index the entries of the given collection by the folders their files are stored in.
+ * Index the entries in the folder of the given collection by the folders their files are stored in,
+ * along with the folders they occupy by themselves. The two differ for an entry file named after
+ * its slug, which sits next to its own folder, as in a collection with nested entries and a
+ * `{{year}}/{{slug}}` `path` option. An entry the collection doesn’t list, because of its `filter`
+ * option or another collection claiming it, is included, as it still owns its files.
  * @param {string} collectionName Collection name.
- * @returns {Map<string, Set<string>>} IDs of the entries with a file in each folder.
+ * @param {InternalCollection} collection Collection.
+ * @returns {Map<string, Set<string>>} IDs of the entries with a file in, or owning, each folder.
  */
-const getEntryIdsByFolder = (collectionName) => {
-  const entries = getEntriesByCollection(collectionName);
+const getEntryIdsByFolder = (collectionName, collection) => {
+  const entries = getEntriesInCollectionFolder(collectionName);
 
   return getOrCreate(entryIdsByFolderCache, entries, () => {
     /** @type {Map<string, Set<string>>} */
@@ -248,11 +256,13 @@ const getEntryIdsByFolder = (collectionName) => {
 
     entries.forEach(({ id, locales }) => {
       Object.values(locales).forEach(({ path }) => {
-        const dirPath = getPathInfo(path).dirname;
+        const dirPaths = [getDirName(path), getOwnedEntryFolderPath(collection, path)];
 
-        if (dirPath !== undefined) {
-          getOrCreate(map, dirPath, () => new Set()).add(id);
-        }
+        dirPaths.forEach((dirPath) => {
+          if (dirPath) {
+            getOrCreate(map, dirPath, () => new Set()).add(id);
+          }
+        });
       });
     });
 
@@ -261,11 +271,41 @@ const getEntryIdsByFolder = (collectionName) => {
 };
 
 /**
- * An asset along with the folder it’s stored in.
- * @typedef {object} IndexedAsset
- * @property {Asset} asset Asset.
- * @property {string} dirPath Folder the asset is stored in.
+ * Get the folder holding the given file or folder, to walk up a path one level at a time. Unlike
+ * `getDirName()`, which ignores trailing slashes, this doesn’t skip a level at an empty segment.
+ * @param {string} path File or folder path.
+ * @returns {string} Folder path, or an empty string at the root.
  */
+const getParentPath = (path) => path.slice(0, Math.max(path.lastIndexOf('/'), 0));
+
+/**
+ * Check whether the file at the given path belongs to another entry stored below a folder that an
+ * entry occupies, which owns it. In a collection with nested entries, an entry can have others
+ * stored beneath it, and each of those keeps its media in its own folder.
+ * @param {object} args Arguments.
+ * @param {string} args.path Asset path.
+ * @param {Set<string>} args.entryFolderPaths Folders the entry occupies.
+ * @param {string} args.entryId Entry ID.
+ * @param {Map<string, Set<string>>} args.entryIdsByFolder Result of {@link getEntryIdsByFolder}.
+ * @returns {boolean} Result. `false` for a file outside of the entry’s folders.
+ */
+const isInDescendantEntryFolder = ({ path, entryFolderPaths, entryId, entryIdsByFolder }) => {
+  let claimed = false;
+
+  // Walk up to the nearest folder of the entry
+  for (let dirPath = getParentPath(path); dirPath; dirPath = getParentPath(dirPath)) {
+    if (entryFolderPaths.has(dirPath)) {
+      return claimed;
+    }
+
+    const entryIds = entryIdsByFolder.get(dirPath);
+
+    // A set in the index is never empty, so it holds another entry unless it holds just this
+    claimed ||= !!entryIds && (entryIds.size > 1 || !entryIds.has(entryId));
+  }
+
+  return false;
+};
 
 /**
  * Index of `allAssets` by folder, rebuilt when the store is replaced. See
@@ -274,25 +314,13 @@ const getEntryIdsByFolder = (collectionName) => {
 const getAssetsByFolder = memoizeOnSource(
   () => allAssets.current,
   (_allAssets) => {
-    /** @type {Map<string, IndexedAsset[]>} */
+    /** @type {Map<string, Asset[]>} */
     const map = new Map();
 
     _allAssets.forEach((asset) => {
-      const dirPath = getPathInfo(asset.path).dirname;
-
-      if (dirPath === undefined) {
-        return;
-      }
-
-      const item = { asset, dirPath };
-
       // Walk up to the top-level folder
-      for (let path = dirPath; ; path = path.slice(0, path.lastIndexOf('/'))) {
-        getOrCreate(map, path, () => []).push(item);
-
-        if (!path.includes('/')) {
-          break;
-        }
+      for (let path = getParentPath(asset.path); path; path = getParentPath(path)) {
+        getOrCreate(map, path, () => []).push(asset);
       }
     });
 
@@ -305,7 +333,7 @@ const getAssetsByFolder = memoizeOnSource(
  * its own folder and each folder above it, so this is a lookup rather than a scan of the whole
  * asset library — which would otherwise be repeated for every entry being deleted at once.
  * @param {string} folderPath Folder path.
- * @returns {IndexedAsset[]} Assets, in the order of `allAssets`.
+ * @returns {Asset[]} Assets, in the order of `allAssets`.
  */
 const getAssetsBelowFolder = (folderPath) => getAssetsByFolder().get(folderPath) ?? [];
 
@@ -410,7 +438,8 @@ const getReferencedAssets = ({
 
 /**
  * Get a list of assets associated with the given entry, including those only referred to by its
- * companion files, or only stored next to them.
+ * companion files, or only stored next to them. With `relative`, a file in the folder of another
+ * entry stored below this one is left out, even if a field refers to it, as it’s that entry’s.
  * @param {object} args Arguments.
  * @param {Entry} args.entry Entry.
  * @param {string} args.collectionName Name of a collection that the entry belongs to.
@@ -451,42 +480,29 @@ export const getAssociatedAssets = ({
     );
 
     const existingPaths = new Set(assets.map(({ path }) => path));
-    const entryIdsByFolder = getEntryIdsByFolder(collectionName);
 
     entryFolderPaths.forEach((entryFolderPath) => {
-      /**
-       * Check whether the given folder belongs to an entry stored below this one, which owns the
-       * files in it. In a collection with nested entries, an entry can have others stored beneath
-       * it, and each of those keeps its media in its own folder.
-       * @param {string} assetFolderPath Folder holding an asset, at or below the entry folder.
-       * @returns {boolean} Result.
-       */
-      const isDescendantEntryFolder = (assetFolderPath) => {
-        // The entry folder is always an ancestor here, so there’s a slash to walk back to
-        let dirPath = assetFolderPath;
-
-        while (dirPath.length > entryFolderPath.length) {
-          const entryIds = entryIdsByFolder.get(dirPath);
-
-          // A set in the index is never empty, so it holds another entry unless it holds just this
-          if (entryIds && (entryIds.size > 1 || !entryIds.has(entry.id))) {
-            return true;
-          }
-
-          dirPath = dirPath.slice(0, dirPath.lastIndexOf('/'));
-        }
-
-        return false;
-      };
-
       // Include assets in the entry folder and its subfolders
-      getAssetsBelowFolder(entryFolderPath).forEach(({ asset, dirPath }) => {
-        if (!isDescendantEntryFolder(dirPath) && !existingPaths.has(asset.path)) {
+      getAssetsBelowFolder(entryFolderPath).forEach((asset) => {
+        if (!existingPaths.has(asset.path)) {
           assets.push(asset);
           existingPaths.add(asset.path);
         }
       });
     });
+
+    const entryIdsByFolder = getEntryIdsByFolder(collectionName, collection);
+
+    // Leave out the files of the entries stored below, including any that a field refers to
+    return assets.filter(
+      ({ path }) =>
+        !isInDescendantEntryFolder({
+          path,
+          entryFolderPaths,
+          entryId: entry.id,
+          entryIdsByFolder,
+        }),
+    );
   }
 
   return assets;
