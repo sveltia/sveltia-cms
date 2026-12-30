@@ -171,6 +171,8 @@ describe('UserModelSection', () => {
     await page.getByRole('option', { name: 'Default' }).click();
     await page.getByRole('combobox', { name: 'API Type' }).click();
     await page.getByRole('option', { name: 'Responses API' }).click();
+    await page.getByRole('spinbutton', { name: 'Maximum Input Tokens' }).fill('0');
+    await page.getByRole('spinbutton', { name: 'Maximum Input Tokens' }).fill('128000');
     await page.getByRole('spinbutton', { name: 'Maximum Output Tokens' }).fill('0');
     await page.getByRole('spinbutton', { name: 'Maximum Output Tokens' }).fill('4096');
     await page.getByRole('switch', { name: 'Accepts images' }).click();
@@ -192,6 +194,7 @@ describe('UserModelSection', () => {
               id: 'big',
               url: 'https://big.example',
               apiType: 'responses',
+              maxInputTokens: 128000,
               maxOutputTokens: 4096,
               vision: true,
               thinking: true,
@@ -200,6 +203,34 @@ describe('UserModelSection', () => {
         },
       ]);
     expect(Object.values(prefs.apiKeys ?? {})).toEqual(['secret']);
+  });
+
+  test('shows the token limits when editing and removes a cleared one', async () => {
+    prefs.aiProviders = [
+      {
+        vendor: 'customendpoint',
+        name: 'Ollama',
+        url: 'http://localhost:11434',
+        models: [{ id: 'a', maxInputTokens: 128000, maxOutputTokens: 4096 }],
+      },
+    ];
+
+    await render(UserModelSection, {});
+    await page.getByRole('button', { name: 'Edit Model: a' }).click();
+    await page.getByRole('button', { name: 'Next' }).click();
+
+    const input = page.getByRole('spinbutton', { name: 'Maximum Input Tokens' });
+
+    await expect.element(input).toHaveValue('128000');
+    await expect
+      .element(page.getByRole('spinbutton', { name: 'Maximum Output Tokens' }))
+      .toHaveValue('4096');
+    await input.fill('');
+    await page.getByRole('button', { name: 'Save' }).click();
+
+    await expect
+      .poll(() => prefs.aiProviders?.[0].models)
+      .toStrictEqual([{ id: 'a', maxOutputTokens: 4096 }]);
   });
 
   test('adds a model to a custom endpoint the user has added', async () => {

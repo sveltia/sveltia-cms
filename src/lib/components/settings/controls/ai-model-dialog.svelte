@@ -38,6 +38,12 @@
     onSave,
   } = $props();
 
+  /** Numeric token limits of a model, each with the key of its label. */
+  const TOKEN_LIMITS = /** @type {const} */ ([
+    { key: 'maxInputTokens', labelKey: 'prefs.ai.custom_models.max_input_tokens' },
+    { key: 'maxOutputTokens', labelKey: 'prefs.ai.custom_models.max_output_tokens' },
+  ]);
+
   /**
    * Change the options of the model.
    * @param {Partial<AiModelConfig>} changes Options to change.
@@ -91,17 +97,19 @@
       />
       <AiApiTypeSelect value={model.apiType} onSelect={(apiType) => update({ apiType })} />
     {/if}
-    <NumberInput
-      value={model.maxOutputTokens}
-      min={1}
-      ariaLabel={_('prefs.ai.custom_models.max_output_tokens')}
-      placeholder={_('prefs.ai.custom_models.max_output_tokens')}
-      oninput={(event) => {
-        const value = Number(/** @type {HTMLInputElement} */ (event.target).value);
+    {#each TOKEN_LIMITS as { key, labelKey } (key)}
+      <NumberInput
+        value={model[key]}
+        min={1}
+        ariaLabel={_(labelKey)}
+        placeholder={_(labelKey)}
+        oninput={(event) => {
+          const value = Number(/** @type {HTMLInputElement} */ (event.target).value);
 
-        update({ maxOutputTokens: value > 0 ? value : undefined });
-      }}
-    />
+          update({ [key]: value > 0 ? value : undefined });
+        }}
+      />
+    {/each}
     <Switch
       bind:checked={
         () => !!model.vision,

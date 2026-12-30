@@ -154,6 +154,32 @@ describe('getRequestMessages()', () => {
     expect(getRequestMessages(messages)).toHaveLength(MAX_SENT_MESSAGES);
     expect(getRequestMessages(messages)[0].text).toBe('2');
   });
+
+  test('leaves out the oldest messages over the limit, but not the latest exchange', () => {
+    const messages = [
+      msg('user', 'A'),
+      msg('assistant', 'B'.repeat(50)),
+      msg('user', 'C'),
+      msg('assistant', 'D'.repeat(50)),
+      msg('user', 'E'),
+    ];
+
+    /**
+     * Get the first letter of each message sent.
+     * @param {number} maxLength Maximum length.
+     * @returns {string} Letters.
+     */
+    const getSent = (maxLength) =>
+      getRequestMessages(messages, { maxLength })
+        .map(({ text }) => text[0])
+        .join('');
+
+    expect(getSent(103)).toBe('ABCDE');
+    // An answer left without its question goes as well
+    expect(getSent(102)).toBe('CDE');
+    expect(getSent(101)).toBe('CDE');
+    expect(getSent(1)).toBe('CDE');
+  });
 });
 
 describe('AssistantChat', () => {
@@ -221,6 +247,40 @@ describe('AssistantChat', () => {
       'Reply',
       'Hi',
       'Answer',
+    ]);
+  });
+
+  test('passes the model to the context, and asks for the tokens it says', async () => {
+    const chat = await createChat();
+
+    vi.mocked(createContext).mockReturnValueOnce({
+      systemPrompt: 'system',
+      truncatedKeyPaths: [],
+      canEdit: true,
+      maxTokens: 30_000,
+    });
+    chat.input = 'Hi';
+    await chat.send({ draft, locale: 'en' });
+    expect(vi.mocked(createContext).mock.lastCall?.[0].model).toBe(selected.model);
+    expect(vi.mocked(complete).mock.lastCall?.[0].maxTokens).toBe(30_000);
+  });
+
+  test('limits the length of the earlier messages by the model', async () => {
+    const chat = await createChat();
+    const long = 'a'.repeat(80_000);
+
+    chat.messages = [
+      msg('user', 'A'),
+      msg('assistant', long),
+      msg('user', 'B'),
+      msg('assistant', long),
+    ];
+    chat.input = 'C';
+    await chat.send({ draft, locale: 'en' });
+    expect(vi.mocked(complete).mock.lastCall?.[0].messages?.map(({ text }) => text)).toEqual([
+      'B',
+      long,
+      'C',
     ]);
   });
 

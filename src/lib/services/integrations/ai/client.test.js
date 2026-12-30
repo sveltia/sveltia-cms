@@ -664,6 +664,43 @@ describe('complete', () => {
     });
   });
 
+  it('should raise the output token limit on request, up to what the model generates', async () => {
+    const cases = [
+      { maxOutputTokens: 128_000, maxTokens: 30_000, expected: 30_000 },
+      { maxOutputTokens: 20_000, maxTokens: 30_000, expected: 20_000 },
+      { maxOutputTokens: 4096, maxTokens: 30_000, expected: 4096 },
+      { maxOutputTokens: 128_000, maxTokens: 100, expected: 16_000 },
+      { maxOutputTokens: undefined, maxTokens: 30_000, expected: 30_000 },
+      { maxOutputTokens: 128_000, maxTokens: undefined, expected: 16_000 },
+    ];
+
+    await Promise.all(
+      cases.map(async ({ maxOutputTokens, maxTokens }) => {
+        vi.mocked(fetch).mockResolvedValueOnce(responsesResponse());
+
+        await complete({
+          service: createService(),
+          model: createModel({
+            url: 'https://model.example/v1',
+            apiType: 'responses',
+            maxOutputTokens,
+          }),
+          apiKey: 'key',
+          ...prompts,
+          maxTokens,
+        });
+      }),
+    );
+
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.map(
+          ([, init]) => JSON.parse(/** @type {string} */ (init?.body)).max_output_tokens,
+        ),
+    ).toEqual(cases.map(({ expected }) => expected));
+  });
+
   it('should let the model options override the reasoning params', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(messagesResponse());
 

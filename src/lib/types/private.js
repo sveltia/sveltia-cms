@@ -1200,6 +1200,8 @@
  * time more of it comes. If given, the response is streamed, where the service supports it.
  * @property {AiTool[]} [tools] Tools the model can call. The request is then repeated with their
  * results until the model has answered, and the text it writes along the way is part of the answer.
+ * @property {number} [maxTokens] Number of output tokens to ask for, instead of the default of
+ * 16,000, if larger. It’s still capped by the model’s `maxOutputTokens` option.
  */
 
 /**

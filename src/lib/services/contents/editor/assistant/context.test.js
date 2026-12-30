@@ -8,9 +8,8 @@ import {
   describeFields,
   getEntryValues,
   MAX_FIELD_LINES,
-  MAX_VALUE_LENGTH,
-  MAX_VALUES_LENGTH,
 } from './context';
+import { MIN_VALUE_LENGTH, MIN_VALUES_LENGTH } from './model-limits';
 
 /**
  * @import { Field } from '$lib/types/public';
@@ -259,8 +258,13 @@ describe('getEntryValues()', () => {
         count: 1,
       },
       truncatedKeyPaths: [],
+      longestValueLength: 127,
     });
-    expect(getEntryValues(createDraft(), 'ja')).toEqual({ values: {}, truncatedKeyPaths: [] });
+    expect(getEntryValues(createDraft(), 'ja')).toEqual({
+      values: {},
+      truncatedKeyPaths: [],
+      longestValueLength: 0,
+    });
   });
 
   test('cuts a long value short, and those over the limit for all of them', () => {
@@ -268,8 +272,8 @@ describe('getEntryValues()', () => {
       createDraft({
         currentValues: {
           en: Object.fromEntries([
-            ['long', 'a'.repeat(MAX_VALUE_LENGTH + 1)],
-            ...Array.from({ length: 5 }, (_, index) => [`f${index}`, 'a'.repeat(MAX_VALUE_LENGTH)]),
+            ['long', 'a'.repeat(MIN_VALUE_LENGTH + 1)],
+            ...Array.from({ length: 5 }, (_, index) => [`f${index}`, 'a'.repeat(MIN_VALUE_LENGTH)]),
             ['last', 'a'],
           ]),
         },
@@ -277,11 +281,31 @@ describe('getEntryValues()', () => {
       'en',
     );
 
-    expect(values.long).toBe(`${'a'.repeat(MAX_VALUE_LENGTH)}… [truncated]`);
-    expect(values.f2).toBe('a'.repeat(MAX_VALUE_LENGTH));
+    expect(values.long).toBe(`${'a'.repeat(MIN_VALUE_LENGTH)}… [truncated]`);
+    expect(values.f2).toBe('a'.repeat(MIN_VALUE_LENGTH));
     expect(values.last).toBe('… [truncated]');
     expect(truncatedKeyPaths).toEqual(['long', 'f3', 'f4', 'last']);
-    expect(JSON.stringify(values).length).toBeLessThan(MAX_VALUES_LENGTH + 500);
+    expect(JSON.stringify(values).length).toBeLessThan(MIN_VALUES_LENGTH + 500);
+  });
+
+  test('tells the longest value that isn’t cut short', () => {
+    const draft = createDraft({
+      currentValues: { en: { a: 'a'.repeat(MIN_VALUE_LENGTH + 1), b: 'abc', c: 12345 } },
+    });
+
+    expect(getEntryValues(draft, 'en').longestValueLength).toBe(3);
+  });
+
+  test('marks every value over the limit for all of them with a large model', () => {
+    const limits = { maxValueLength: 100_000, maxValuesLength: 200_000 };
+
+    const draft = createDraft({
+      currentValues: {
+        en: Object.fromEntries(['a', 'b', 'c', 'd'].map((key) => [key, 'x'.repeat(100_000)])),
+      },
+    });
+
+    expect(getEntryValues(draft, 'en', limits).truncatedKeyPaths).toEqual(['c', 'd']);
   });
 });
 
@@ -373,6 +397,34 @@ describe('createContext()', () => {
     expect(readonly.canEdit).toBe(false);
     expect(readonly.systemPrompt).toContain(locked);
     expect(readonly.systemPrompt).toContain('# The entry');
+  });
+});
+
+describe('createContext() with a model', () => {
+  const draft = createDraft({ currentValues: { en: { title: 'a'.repeat(26_000) } } });
+  const args = /** @type {const} */ ({ draft, locale: 'en', includeEntry: true });
+  const large = /** @type {any} */ ({ maxInputTokens: 922_000, maxOutputTokens: 128_000 });
+
+  test('cuts a long value short by default, and sends it whole to a large model', () => {
+    expect(createContext(args).truncatedKeyPaths).toEqual(['title']);
+    expect(createContext({ ...args, model: large }).truncatedKeyPaths).toEqual([]);
+    expect(createContext({ ...args, model: large }).systemPrompt).toContain('a'.repeat(26_000));
+  });
+
+  test('asks for a longer answer when a long value may have to be given back', () => {
+    expect(createContext({ ...args, model: large }).maxTokens).toBe(30_000);
+    // Nothing to give back if the model can’t change the entry
+    expect(createContext({ ...args, includeEntry: false, model: large })).not.toHaveProperty(
+      'maxTokens',
+    );
+    // A value cut short can’t be changed
+    expect(
+      createContext({ ...args, model: /** @type {any} */ ({ maxOutputTokens: 128_000 }) }),
+    ).not.toHaveProperty('maxTokens');
+    // Without an output limit, the default is kept
+    expect(
+      createContext({ ...args, model: /** @type {any} */ ({ maxInputTokens: 922_000 }) }),
+    ).not.toHaveProperty('maxTokens');
   });
 });
 

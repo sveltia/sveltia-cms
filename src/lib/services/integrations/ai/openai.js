@@ -17,6 +17,7 @@ const models = [
   {
     id: 'gpt-6-luna',
     name: 'GPT-6 Luna',
+    maxInputTokens: 922_000,
     maxOutputTokens: 128_000,
     vision: true,
     supportsReasoningEffort: ['none', 'low', 'medium', 'high', 'xhigh', 'max'],
@@ -24,6 +25,7 @@ const models = [
   {
     id: 'gpt-6.1-terra',
     name: 'GPT-6.1 Terra',
+    maxInputTokens: 922_000,
     maxOutputTokens: 128_000,
     vision: true,
     supportsReasoningEffort: ['none', 'low', 'medium', 'high', 'xhigh', 'max'],
@@ -31,6 +33,7 @@ const models = [
   {
     id: 'gpt-6.2-sol',
     name: 'GPT-6.2 Sol',
+    maxInputTokens: 922_000,
     maxOutputTokens: 128_000,
     vision: true,
     supportsReasoningEffort: ['low', 'medium', 'high', 'xhigh', 'max'],
@@ -38,6 +41,7 @@ const models = [
   {
     id: 'gpt-6.3-astra',
     name: 'GPT-6.3 Astra',
+    maxInputTokens: 922_000,
     maxOutputTokens: 128_000,
     vision: true,
     supportsReasoningEffort: ['low', 'medium', 'high', 'xhigh', 'max'],

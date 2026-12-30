@@ -17,6 +17,7 @@ import {
   undoEdit,
 } from '$lib/services/contents/editor/assistant/edits';
 import { assistantModelPreference } from '$lib/services/contents/editor/assistant/model';
+import { getValueLimits } from '$lib/services/contents/editor/assistant/model-limits';
 import { getSources } from '$lib/services/contents/editor/assistant/sources';
 import {
   getChatStore,
@@ -63,9 +64,33 @@ import { getSnapshot } from '$lib/services/utils/state.svelte';
 export const MAX_SENT_MESSAGES = 30;
 
 /**
+ * Number of the latest messages sent whatever their length: the question, and the exchange before
+ * it, which the question is often about.
+ */
+const MIN_SENT_MESSAGES = 3;
+/**
  * Interval between the updates of an answer being received, in milliseconds.
  */
 const PARTIAL_ANSWER_INTERVAL = 100;
+
+/**
+ * Leave out the oldest messages, so that the others are no longer than a limit in total. An answer
+ * holds the whole new value of each field it changes, so a few of them can be very long.
+ * @param {AssistantMessage[]} messages Messages.
+ * @param {number} maxLength Maximum length of the text of all the messages.
+ * @returns {AssistantMessage[]} Latest messages, at least {@link MIN_SENT_MESSAGES} if there are.
+ */
+const limitLength = (messages, maxLength) => {
+  let length = 0;
+
+  const lastLeftOut = messages.findLastIndex(({ text }, index) => {
+    length += text.length;
+
+    return length > maxLength && index < messages.length - MIN_SENT_MESSAGES;
+  });
+
+  return messages.slice(lastLeftOut + 1);
+};
 
 /**
  * Get the messages to send to the model: the latest ones, without the errors and any empty one,
@@ -76,14 +101,18 @@ const PARTIAL_ANSWER_INTERVAL = 100;
  * @param {AssistantMessage[]} messages Messages of the chat.
  * @param {object} [options] Options.
  * @param {boolean} [options.vision] Whether the model accepts images.
+ * @param {number} [options.maxLength] Maximum length of the text of all the messages, without the
+ * attached files. The latest exchange is sent even if it’s longer. Default: no limit.
  * @returns {AiMessage[]} Messages to send.
  */
-export const getRequestMessages = (messages, { vision = false } = {}) => {
+export const getRequestMessages = (messages, { vision = false, maxLength = Infinity } = {}) => {
   const budget = new AttachmentBudget({ vision });
 
-  const sent = messages
+  const latest = messages
     .filter(({ role, text }) => role !== 'error' && !!text.trim())
-    .slice(-MAX_SENT_MESSAGES)
+    .slice(-MAX_SENT_MESSAGES);
+
+  const sent = limitLength(latest, maxLength)
     .reverse()
     .map(({ role, text, attachments = [] }) => {
       const { images, text: attachedText } = getAttachmentContent(attachments, budget);
@@ -324,9 +353,10 @@ export class AssistantChat {
       // The entry as it is now, before the user changes it again while waiting
       const baseValues = getSnapshot(draft.currentValues);
 
-      const { systemPrompt, truncatedKeyPaths, canEdit } = createContext({
+      const { systemPrompt, truncatedKeyPaths, canEdit, maxTokens } = createContext({
         draft,
         locale,
+        model,
         includeEntry: this.includeEntry,
         webSearch: !!tools,
       });
@@ -336,9 +366,14 @@ export class AssistantChat {
         model,
         apiKey,
         systemPrompt,
-        messages: getRequestMessages(this.messages, { vision: model.vision }),
+        messages: getRequestMessages(this.messages, {
+          vision: model.vision,
+          // As much room as the values of the entry have
+          maxLength: getValueLimits(model).maxValuesLength,
+        }),
         signal: controller.signal,
         ...(tools ? { tools } : {}),
+        ...(maxTokens ? { maxTokens } : {}),
         /**
          * Show the answer received so far.
          * @param {string} receivedText Text.

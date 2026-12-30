@@ -4841,6 +4841,7 @@ prefs:
       model_url: Endpoint URL (optional)
       vision: Accepts images
       thinking: Thinks before answering
+      max_input_tokens: Maximum Input Tokens
       max_output_tokens: Maximum Output Tokens
       error:
         missing_name: Enter a name for the provider.

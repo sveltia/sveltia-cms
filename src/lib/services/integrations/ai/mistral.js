@@ -20,6 +20,7 @@ const models = [
   {
     id: 'mistral-small-latest',
     name: 'Mistral Small 4',
+    contextWindow: 256_000,
     supportsReasoningEffort: ['none', 'high'],
     vision: true,
     modelOptions,
@@ -27,6 +28,7 @@ const models = [
   {
     id: 'mistral-large-4-0',
     name: 'Mistral Large 4',
+    contextWindow: 1_000_000,
     supportsReasoningEffort: ['low', 'medium', 'high'],
     vision: true,
     modelOptions,

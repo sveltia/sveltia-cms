@@ -3750,7 +3750,10 @@
  * @property {AiApiType} [apiType] API type of the endpoint. Default: the provider-level `apiType`
  * option, or else the type the `url` ends with, or else `chat-completions`.
  * @property {number} [maxOutputTokens] Maximum number of output tokens the model generates. A
- * request asks for 16,000 tokens at most.
+ * request asks for no more than this, and usually for 16,000 tokens at most. The AI Assistant asks
+ * for more, up to this number, if the entry has a value too long to be given back within 16,000,
+ * and sends a single value of the entry up to this length, between 20,000 characters and the limit
+ * for all the values, if the input limit of the model is known.
  * @property {boolean} [thinking] Whether the model thinks before answering. With the Messages API,
  * thinking is turned off for a translation unless the model takes a reasoning effort. Default:
  * `false`.
@@ -3769,8 +3772,11 @@
  * to search the web. Default: `true`.
  * @property {boolean} [vision] Whether the model accepts images, so it can be picked to describe an
  * image or to find its focal point. Default: `false`.
- * @property {number} [maxInputTokens] Ignored.
- * @property {number} [contextWindow] Ignored.
+ * @property {number} [maxInputTokens] Maximum number of input tokens the model takes. The AI
+ * Assistant sends half as many characters of the values of the entry, between 100,000 and 200,000.
+ * Without it or `contextWindow`, up to 100,000 characters are sent, and 20,000 of a single value.
+ * @property {number} [contextWindow] Total number of tokens of the input and the output. Without
+ * `maxInputTokens`, the input limit is this minus `maxOutputTokens`, or minus 16,000 without it.
  * @property {string[]} [editTools] Ignored.
  * @property {boolean} [streaming] Ignored. Responses are never streamed.
  * @property {boolean} [zeroDataRetentionEnabled] Ignored.

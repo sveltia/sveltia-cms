@@ -24,11 +24,18 @@ const models = [
   {
     id: 'deepseek-flash',
     name: 'DeepSeek V4.1 Flash',
+    contextWindow: 1_000_000,
     maxOutputTokens: 384_000,
     vision: true,
     modelOptions,
   },
-  { id: 'deepseek-v4-pro', name: 'DeepSeek V4 Pro', maxOutputTokens: 384_000, modelOptions },
+  {
+    id: 'deepseek-v4-pro',
+    name: 'DeepSeek V4 Pro',
+    contextWindow: 1_000_000,
+    maxOutputTokens: 384_000,
+    modelOptions,
+  },
 ];
 
 /**

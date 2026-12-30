@@ -13,6 +13,10 @@ import {
 } from '$lib/services/contents/draft/conditions';
 import { EDITS_LANGUAGE } from '$lib/services/contents/editor/assistant/answer';
 import { replaceFileURLs } from '$lib/services/contents/editor/assistant/files';
+import {
+  getAnswerTokens,
+  getValueLimits,
+} from '$lib/services/contents/editor/assistant/model-limits';
 import { EDITABLE_FIELD_TYPES } from '$lib/services/contents/editor/assistant/values';
 import { isFieldMultiple, isFieldRequired } from '$lib/services/contents/entry/fields';
 import { getDateTimeProperty } from '$lib/services/contents/fields/date-time/properties';
@@ -28,20 +32,9 @@ import { getSnapshot } from '$lib/services/utils/state.svelte';
 import { isDraftLocked } from '$lib/services/workflow';
 
 /**
- * @import { EntryDraft, InternalLocaleCode } from '$lib/types/private';
+ * @import { AiModel, EntryDraft, InternalLocaleCode } from '$lib/types/private';
  * @import { Field, FieldKeyPath, RichTextField } from '$lib/types/public';
  */
-
-/**
- * Maximum length of a field value sent to the model. A longer one, e.g. a very long article, is cut
- * short, so the request stays within the context window of a small model.
- */
-export const MAX_VALUE_LENGTH = 20_000;
-/**
- * Maximum length of all the values sent to the model, so an entry with many long fields doesn’t
- * overflow the context window either.
- */
-export const MAX_VALUES_LENGTH = 100_000;
 
 /**
  * Maximum length of a field hint sent to the model.
@@ -231,16 +224,20 @@ export const describeFields = ({ fields, locale, i18nEnabled }) => {
  * hasn’t been saved yet, and the properties the CMS adds to list items are left out, as well as the
  * fields in a hidden field group, see {@link describeFields}, and those hidden by their
  * condition. A long value is cut short, and so are those left once the limit for all the values is
- * reached.
+ * reached. The limits depend on the model, see {@link getValueLimits}.
  * @param {EntryDraft} draft Entry draft.
  * @param {InternalLocaleCode} locale Locale.
- * @returns {{ values: Record<FieldKeyPath, any>, truncatedKeyPaths: FieldKeyPath[] }} Values keyed
- * by key path, and the key paths of those cut short.
+ * @param {ReturnType<typeof getValueLimits>} [limits] Maximum lengths.
+ * @returns {{ values: Record<FieldKeyPath, any>, truncatedKeyPaths: FieldKeyPath[],
+ * longestValueLength: number }} Values keyed by key path, the key paths of those cut short, and the
+ * length of the longest string value that isn’t.
  */
-export const getEntryValues = (draft, locale) => {
+export const getEntryValues = (draft, locale, limits = getValueLimits()) => {
+  const { maxValueLength, maxValuesLength } = limits;
   /** @type {FieldKeyPath[]} */
   const truncatedKeyPaths = [];
-  let remaining = MAX_VALUES_LENGTH;
+  let remaining = maxValuesLength;
+  let longestValueLength = 0;
 
   const values = Object.fromEntries(
     // The values of fields hidden by their `condition` option are left out as well
@@ -256,10 +253,12 @@ export const getEntryValues = (draft, locale) => {
         }
 
         const text = replaceFileURLs(value, draft);
-        const result = truncate(text, Math.min(MAX_VALUE_LENGTH, remaining));
+        const result = truncate(text, Math.min(maxValueLength, remaining));
 
         if (result !== text) {
           truncatedKeyPaths.push(keyPath);
+        } else {
+          longestValueLength = Math.max(longestValueLength, text.length);
         }
 
         remaining = Math.max(remaining - result.length, 0);
@@ -268,7 +267,7 @@ export const getEntryValues = (draft, locale) => {
       }),
   );
 
-  return { values, truncatedKeyPaths };
+  return { values, truncatedKeyPaths, longestValueLength };
 };
 
 /**
@@ -392,16 +391,26 @@ const describeWebSearch = () =>
  * @param {object} args Arguments.
  * @param {EntryDraft} args.draft Entry draft.
  * @param {InternalLocaleCode} args.locale Locale being edited.
+ * @param {AiModel} [args.model] Model asked, whose limits decide how much of the entry is sent.
  * @param {boolean} args.includeEntry Whether to include the entry, which the user can leave out.
  * @param {boolean} [args.webSearch] Whether the model can search the web.
- * @returns {{ systemPrompt: string, truncatedKeyPaths: FieldKeyPath[], canEdit: boolean }} System
- * prompt, the key paths of the values cut short in it, and whether the model can propose changes,
- * which takes an entry it can see and the user can edit.
+ * @returns {{ systemPrompt: string, truncatedKeyPaths: FieldKeyPath[], canEdit: boolean,
+ * maxTokens?: number }} System prompt, the key paths of the values cut short in it, whether the
+ * model can propose changes, which takes an entry it can see and the user can edit, and the number
+ * of output tokens to ask for, if more than usual.
  */
-export const createContext = ({ draft, locale, includeEntry, webSearch = false }) => {
+export const createContext = ({ draft, locale, model, includeEntry, webSearch = false }) => {
   const { assistantInstructions } = draft;
   const canEdit = includeEntry && !isDraftLocked(draft);
-  const { values, truncatedKeyPaths } = getEntryValues(draft, locale);
+
+  const { values, truncatedKeyPaths, longestValueLength } = getEntryValues(
+    draft,
+    locale,
+    getValueLimits(model),
+  );
+
+  // A value only has to be given back if the model can change it
+  const maxTokens = canEdit && model ? getAnswerTokens(model, longestValueLength) : undefined;
 
   const systemPrompt = [
     'You are the AI Assistant of Sveltia CMS, a Git-based content management system. You help a ' +
@@ -427,5 +436,5 @@ export const createContext = ({ draft, locale, includeEntry, webSearch = false }
       : ['', 'The user has chosen not to share the entry with you this time.']),
   ].join('\n');
 
-  return { systemPrompt, truncatedKeyPaths, canEdit };
+  return { systemPrompt, truncatedKeyPaths, canEdit, ...(maxTokens ? { maxTokens } : {}) };
 };

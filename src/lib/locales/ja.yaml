@@ -4676,6 +4676,7 @@ prefs:
       model_url: エンドポイント URL (省略可)
       vision: 画像を受け付ける
       thinking: 回答前に思考する
+      max_input_tokens: 最大入力トークン数
       max_output_tokens: 最大出力トークン数
       error:
         missing_name: プロバイダー名を入力してください。
