@@ -258,6 +258,7 @@ export const createChangeLookup = (getChanges) => {
  * @param {Parameters<typeof createChangeLookup>[0]} args.getChanges See
  * {@link createChangeLookup}.
  * @param {Set<string>} args.excludeIds IDs of the entries never to update.
+ * @param {(collectionName: string) => Entry[]} [args.getEntries] See `getCandidateEntries()`.
  * @param {Map<string, CascadeTarget>} args.targets Cascade targets, keyed by entry ID.
  * @param {(args: { sourceEntry: Entry, fields: ResolvedRichTextField[] }) =>
  * ComponentResultHandler} args.getResultHandler Function called once for each source entry, which
@@ -269,6 +270,7 @@ export const collectComponentCascadeTargets = ({
   collection,
   getChanges,
   excludeIds,
+  getEntries,
   targets,
   getResultHandler,
 }) => {
@@ -286,6 +288,7 @@ export const collectComponentCascadeTargets = ({
     collectCascadeTargets({
       relation: /** @type {any} */ (fields[0]),
       excludeIds,
+      getEntries,
       targets,
       /**
        * The values depend on the Relation field of each component, which is only known once the

@@ -13,6 +13,7 @@ import { getReadyWorkflow, startLoadingPullRequests } from '$lib/services/workfl
  * the chunk before calling its counterpart there, with the same arguments.
  */
 const operations = createLazyMethods(workflowServices, (module) => module, [
+  'buildRenameChanges',
   'saveWorkflowChanges',
   'updateWorkflowStatus',
   'publishWorkflowEntry',
@@ -41,14 +42,16 @@ const operations = createLazyMethods(workflowServices, (module) => module, [
 ]);
 
 /**
- * Operations on unpublished entries that are called as they are: saving an entry’s changes to its
- * pull request, in `save.js`, moving it to another status, in `status.js`, publishing it, in
- * `publish.js`, getting it ready to be published later, in `prepare-schedule.js`, discarding and
- * deleting entries, in `removal.js`, and saving, publishing and discarding the assets uploaded from
- * the Asset Library, in `asset-requests.js`, and keeping the pull request of a change set, in
- * `change-sets.js`. Reviews are read in `reviews/load.js` and submitted in `reviews/submit.js`.
+ * Operations on unpublished entries that are called as they are: working out the changes of an
+ * entry renamed again, in `rename-changes.js`, saving an entry’s changes to its pull request, in
+ * `save.js`, moving it to another status, in `status.js`, publishing it, in `publish.js`, getting
+ * it ready to be published later, in `prepare-schedule.js`, discarding and deleting entries, in
+ * `removal.js`, and saving, publishing and discarding the assets uploaded from the Asset Library,
+ * in `asset-requests.js`, and keeping the pull request of a change set, in `change-sets.js`.
+ * Reviews are read in `reviews/load.js` and submitted in `reviews/submit.js`.
  */
 export const {
+  buildRenameChanges,
   saveWorkflowChanges,
   updateWorkflowStatus,
   publishWorkflowEntry,

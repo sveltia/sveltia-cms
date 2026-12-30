@@ -135,7 +135,7 @@ const moveEntry = ({ entry, dirMove, localeDirMoves }) => {
  * then not maintained by the CMS.
  * @see https://github.com/sveltia/sveltia-cms/issues/962
  */
-const updateCanonicalSlug = ({ collection, entry }) => {
+export const updateCanonicalSlug = ({ collection, entry }) => {
   if (!hasLocalizedSlugs(collection)) {
     return entry;
   }
@@ -187,11 +187,19 @@ const updateCanonicalSlug = ({ collection, entry }) => {
  * @param {Entry} args.movedEntry Same entry with its new paths.
  * @param {any} args.draft Synthetic draft used for serialization.
  * @param {IndexedDB} [args.cacheDB] File cache database, when available.
+ * @param {boolean} [args.dryRun] Whether the changes are only looked at.
  * @returns {Promise<FileChange[]>} Changes, one per file the entry occupies: a `move` for a file
  * that goes elsewhere, or an `update` for one that stays put but has its canonical slug refreshed.
  * @see https://github.com/sveltia/sveltia-cms/issues/984
  */
-const buildMoveChanges = async ({ collection, originalEntry, movedEntry, draft, cacheDB }) => {
+const buildMoveChanges = async ({
+  collection,
+  originalEntry,
+  movedEntry,
+  draft,
+  cacheDB,
+  dryRun,
+}) => {
   const { defaultLocale } = collection._i18n;
 
   return buildEntryFileChanges({
@@ -200,6 +208,7 @@ const buildMoveChanges = async ({ collection, originalEntry, movedEntry, draft, 
     _file: resolveFileConfig({ collection, isIndexFile: draft.isIndexFile }),
     entry: movedEntry,
     cacheDB,
+    dryRun,
     /**
      * Plan the change to a file of the entry.
      * @param {InternalLocaleCode} [locale] Locale of the file, or `undefined` for the single file.
@@ -269,6 +278,8 @@ const buildMoveChanges = async ({ collection, originalEntry, movedEntry, draft, 
  * @param {boolean} [args.recordRedirects] Whether to record the previous paths of the moved entries
  * on the live site in their `aliases`. `false` reproduces the files earlier versions of the CMS
  * wrote.
+ * @param {boolean} [args.dryRun] Whether the changes are only looked at, so nothing remembered
+ * about the files is changed.
  * @returns {Promise<{ changes: FileChange[], savingEntries: Entry[] }>} Collected changes and the
  * entries to be saved.
  * @see https://decapcms.org/docs/collection-nested/
@@ -281,6 +292,7 @@ export const buildNestedMoveChanges = async ({
   updatedEntries,
   cacheDB,
   recordRedirects = true,
+  dryRun,
 }) => {
   /** @type {{ changes: FileChange[], savingEntries: Entry[] }} */
   const noChanges = { changes: [], savingEntries: [] };
@@ -393,7 +405,14 @@ export const buildNestedMoveChanges = async ({
 
   const perEntryChanges = await Promise.all(
     movedEntries.map(({ originalEntry: source, movedEntry }) =>
-      buildMoveChanges({ collection, originalEntry: source, movedEntry, draft, cacheDB: db }),
+      buildMoveChanges({
+        collection,
+        originalEntry: source,
+        movedEntry,
+        draft,
+        cacheDB: db,
+        dryRun,
+      }),
     ),
   );
 

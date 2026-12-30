@@ -67,6 +67,9 @@ vi.mock('$lib/services/workflow/operations', () => ({
   // eslint-disable-next-line jsdoc/require-jsdoc
   saveWorkflowChanges: async (/** @type {any} */ args) =>
     (await import('$lib/services/workflow/save')).saveWorkflowChanges(args),
+  // eslint-disable-next-line jsdoc/require-jsdoc
+  buildRenameChanges: async (/** @type {any} */ args) =>
+    (await import('$lib/services/workflow/rename-changes')).buildRenameChanges(args),
   reloadUnpublishedEntries: vi.fn(),
 }));
 vi.mock('$lib/services/contents/draft/backup/storage', () => ({

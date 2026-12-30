@@ -45,6 +45,7 @@ export {
   discardWorkflowEntries,
   discardWorkflowEntry,
 } from '$lib/services/workflow/removal';
+export { buildRenameChanges } from '$lib/services/workflow/rename-changes';
 export { saveWorkflowChanges } from '$lib/services/workflow/save';
 export { updateWorkflowStatus } from '$lib/services/workflow/status';
 

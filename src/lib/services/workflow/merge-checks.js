@@ -11,7 +11,6 @@ import {
   createEntryChangedRefusal,
   createRefusal,
 } from '$lib/services/backends/git/shared/publish-refusal';
-import { findEntryByPaths } from '$lib/services/contents';
 import { getCollection } from '$lib/services/contents/collection';
 import { getCompanionFileEntries } from '$lib/services/contents/collection/companions';
 import { getCollectionFile } from '$lib/services/contents/collection/files';
@@ -21,7 +20,7 @@ import { getEntryRelativeAssets } from '$lib/services/contents/entry/assets';
 import { buildTargetChanges } from '$lib/services/contents/entry/cascade';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { collectRenameTargets } from '$lib/services/contents/entry/relations/cascade/update';
-import { getEditedCompanionPaths } from '$lib/services/workflow';
+import { getEditedCompanionPaths, getUpdatedEntry } from '$lib/services/workflow';
 import { getEntryAssetVersion } from '$lib/services/workflow/assets';
 import { getDeletionTargets } from '$lib/services/workflow/deletion-targets';
 import {
@@ -70,39 +69,6 @@ const getPathChanges = (files) =>
   });
 
 /**
- * Get the published entry the given unpublished entry updates. Unlike `getPublishedVersion()`, an
- * entry that still sits at one of its paths is matched by those alone: the paths the pull request
- * vacates are only consulted for a renamed entry, so a pull request that edits one entry while
- * deleting another can’t pass the deletion off as the rename of the first. Moving a nested entry
- * vacates the paths of the entries below it as well, so of the entries found there, the one
- * highest up the tree is the one that moved.
- * @param {UnpublishedEntry} entry Unpublished entry.
- * @returns {Entry | undefined} Published entry, if any.
- */
-const getUpdatedEntry = (entry) => {
-  const current = findEntryByPaths(getEntryPaths(entry));
-
-  if (current) {
-    return current;
-  }
-
-  /**
-   * Get the depth of the given entry in its collection.
-   * @param {Entry} e Entry.
-   * @returns {number} Number of path segments in its sub path.
-   */
-  const getDepth = (e) => e.subPath.split('/').length;
-
-  return (entry.workflow.previousPaths ?? [])
-    .map((path) => findEntryByPaths([path]))
-    .filter((e) => !!e)
-    .reduce(
-      (highest, e) => (!highest || getDepth(e) < getDepth(highest) ? e : highest),
-      /** @type {Entry | undefined} */ (undefined),
-    );
-};
-
-/**
  * Get the entries whose references to the given entry the CMS rewrites along with it: those
  * referencing its published version when it’s renamed, or when it’s deleted. A selection of entries
  * is deleted with the same rewrite in each pull request, so the references to the other entries
@@ -129,6 +95,61 @@ const getReferencingTargets = ({ entry, collection, updatedEntry, deletion, comp
         savingEntry: entry,
         components,
       });
+};
+
+/**
+ * Build the files of the other entries written along with an entry that has been renamed or moved
+ * since its published version, or is being deleted. Nothing remembered about the files is changed,
+ * as they’re only looked at.
+ * @param {object} args Arguments.
+ * @param {InternalCollection} args.collection Collection the entry belongs to.
+ * @param {Entry | undefined} args.updatedEntry Published version of the entry.
+ * @param {Entry} args.entry Entry being published or saved.
+ * @param {CascadeTarget[]} args.targets Referencing entries.
+ * @param {boolean} args.moved Whether the entry is being moved.
+ * @param {Entry[]} [args.updatedEntries] Entries moving along as they’re to be moved: see
+ * {@link buildNestedMoveChanges}.
+ * @param {boolean} [args.recordRedirects] Whether to record the previous paths in the `aliases`.
+ * @returns {Promise<Map<string, string | null>>} Text of each file, keyed by path, or `null` for a
+ * file moved away.
+ */
+export const buildRewriteFiles = async ({
+  collection,
+  updatedEntry,
+  entry,
+  targets,
+  moved,
+  updatedEntries,
+  recordRedirects,
+}) => {
+  /** @type {Map<string, string | null>} */
+  const files = new Map();
+  const options = { recordRedirects, dryRun: true };
+
+  const [{ changes: cascadeChanges }, { changes: moveChanges }] = await Promise.all([
+    buildTargetChanges({ targets, ...options }),
+    moved
+      ? buildNestedMoveChanges({
+          collection,
+          originalEntry: updatedEntry,
+          savingEntry: entry,
+          updatedEntries,
+          ...options,
+        })
+      : { changes: [] },
+  ]);
+
+  // In the order the save commits them, so a file written twice is left the way the last write
+  // leaves it
+  [...cascadeChanges, ...moveChanges].forEach(({ path, previousPath, data }) => {
+    if (previousPath) {
+      files.set(previousPath, null);
+    }
+
+    files.set(path, /** @type {string} */ (data));
+  });
+
+  return files;
 };
 
 /**
@@ -176,35 +197,15 @@ const getExpectedRewrites = async ({
    * @param {CascadeTarget[]} [referencingTargets] Referencing entries.
    * @returns {Promise<Map<string, string | null>>} Text of each file, keyed by path.
    */
-  const build = async ({ updatedEntries, ...options }, referencingTargets = targets) => {
-    /** @type {Map<string, string | null>} */
-    const files = new Map();
-
-    const [{ changes: cascadeChanges }, { changes: moveChanges }] = await Promise.all([
-      buildTargetChanges({ targets: referencingTargets, ...options }),
-      moved
-        ? buildNestedMoveChanges({
-            collection,
-            originalEntry: updatedEntry,
-            savingEntry: entry,
-            updatedEntries,
-            ...options,
-          })
-        : { changes: [] },
-    ]);
-
-    // In the order the save commits them, so a file written twice is left the way the last write
-    // leaves it
-    [...cascadeChanges, ...moveChanges].forEach(({ path, previousPath, data }) => {
-      if (previousPath) {
-        files.set(previousPath, null);
-      }
-
-      files.set(path, /** @type {string} */ (data));
+  const build = (options, referencingTargets = targets) =>
+    buildRewriteFiles({
+      collection,
+      updatedEntry,
+      entry,
+      targets: referencingTargets,
+      moved,
+      ...options,
     });
-
-    return files;
-  };
 
   const current = await build({});
 

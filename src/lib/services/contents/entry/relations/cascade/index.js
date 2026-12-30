@@ -18,14 +18,20 @@ import { getOrCreate } from '$lib/services/utils/cache';
  * @param {Set<string>} args.excludeIds IDs of the entries being saved or deleted on their own,
  * which are never rewritten here: a renamed entry is saved along with any self-reference it holds,
  * and a deleted entry takes its references away with it.
+ * @param {(collectionName: string) => Entry[]} [args.getEntries] Function listing the entries to
+ * look into in a collection, the published ones by default.
  * @returns {Entry[]} Candidate entries. Whether each one actually holds a reference is up to the
  * caller to find out.
  */
-export const getCandidateEntries = ({ relation, excludeIds }) => {
+export const getCandidateEntries = ({
+  relation,
+  excludeIds,
+  getEntries = getEntriesByCollection,
+}) => {
   const { sourceCollection, sourceCollectionFile } = relation;
   const sourceFileName = sourceCollectionFile?.name;
 
-  return getEntriesByCollection(sourceCollection.name).filter(
+  return getEntries(sourceCollection.name).filter(
     (entry) =>
       !excludeIds.has(entry.id) &&
       // In a file/singleton collection, only the file holding the field can reference it
@@ -54,6 +60,7 @@ export const getCandidateEntries = ({ relation, excludeIds }) => {
  * @param {ResolvedRelationField} args.relation Relation field to update.
  * @param {Set<string>} args.excludeIds IDs of the entries never to update. See
  * {@link getCandidateEntries}.
+ * @param {(collectionName: string) => Entry[]} [args.getEntries] See {@link getCandidateEntries}.
  * @param {Map<string, CascadeTarget>} args.targets Cascade targets, keyed by entry ID.
  * @param {(locale: InternalLocaleCode) => T} args.getLocaleValues Function to get the values to
  * look for in the entries holding the field in the given locale, such as a map of old value to new
@@ -64,6 +71,7 @@ export const getCandidateEntries = ({ relation, excludeIds }) => {
 export const collectCascadeTargets = ({
   relation,
   excludeIds,
+  getEntries,
   targets,
   getLocaleValues,
   getContentUpdater,
@@ -80,7 +88,7 @@ export const collectCascadeTargets = ({
     return;
   }
 
-  getCandidateEntries({ relation, excludeIds }).forEach((sourceEntry) => {
+  getCandidateEntries({ relation, excludeIds, getEntries }).forEach((sourceEntry) => {
     // Pick up any update another Relation field has already made to the same entry
     const entry = targets.get(sourceEntry.id)?.entry ?? sourceEntry;
     /** @type {Entry['locales']} */

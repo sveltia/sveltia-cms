@@ -737,6 +737,32 @@ export const getPublishedVersion = (entry) => {
 };
 
 /**
+ * Get the published entry the given unpublished entry updates. Unlike `getPublishedVersion()`, an
+ * entry that still sits at one of its paths is matched by those alone: the paths the pull request
+ * vacates are only consulted for a renamed entry, so a pull request that edits one entry while
+ * deleting another can’t pass the deletion off as the rename of the first. Moving a nested entry
+ * vacates the paths of the entries below it as well, so of the entries found there, the one
+ * highest up the tree is the one that moved.
+ * @param {UnpublishedEntry} entry Unpublished entry.
+ * @returns {Entry | undefined} Published entry, if any.
+ */
+export const getUpdatedEntry = (entry) => {
+  const current = findEntryByPaths(getEntryPaths(entry));
+
+  if (current) {
+    return current;
+  }
+
+  return (entry.workflow.previousPaths ?? [])
+    .map((path) => findEntryByPaths([path]))
+    .filter((e) => !!e)
+    .reduce(
+      (highest, e) => (!highest || getSubPathDepth(e) < getSubPathDepth(highest) ? e : highest),
+      /** @type {Entry | undefined} */ (undefined),
+    );
+};
+
+/**
  * Get the IDs of the published entries with changes in an open pull request: those being edited in
  * one of their own, and those edited along with an entry referring to them. Changing such an entry
  * on the configured branch as well could leave the pull request with a conflict. The unpublished

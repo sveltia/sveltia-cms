@@ -54,6 +54,8 @@ export const createSyntheticDraft = ({ collection, collectionFile, isIndexFile =
  * @param {Entry} args.entry Entry with the updated content applied.
  * @param {any} args.draft Synthetic draft from {@link createSyntheticDraft}.
  * @param {IndexedDB} [args.cacheDB] File cache database, when available.
+ * @param {boolean} [args.dryRun] Whether the changes are only looked at, so nothing remembered
+ * about the files is changed.
  * @returns {Promise<FileChange[]>} Update changes.
  */
 export const buildEntryUpdateChanges = async ({
@@ -62,6 +64,7 @@ export const buildEntryUpdateChanges = async ({
   entry,
   draft,
   cacheDB,
+  dryRun,
 }) => {
   const config = /** @type {InternalCollectionFile} */ (collectionFile ?? collection);
 
@@ -71,6 +74,7 @@ export const buildEntryUpdateChanges = async ({
     _file: resolveFileConfig({ collection, collectionFile, isIndexFile: draft.isIndexFile }),
     entry,
     cacheDB,
+    dryRun,
     /**
      * Plan the change to a file of the entry.
      * @param {InternalLocaleCode} [locale] Locale of the file, or `undefined` for the single file.

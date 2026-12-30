@@ -11,12 +11,14 @@ import { getCommitAuthor } from '$lib/services/backends/save';
 import { cmsConfig } from '$lib/services/config';
 import { allEntries } from '$lib/services/contents';
 import { resolveCacheDB } from '$lib/services/contents/draft/save/file-changes';
+import { getAssociatedCollections } from '$lib/services/contents/entry/collections';
 import {
   allUnpublishedEntries,
   getUnpublishedEntryByBranch,
   publishingBranches,
 } from '$lib/services/workflow';
 import { getUsedAssetPaths } from '$lib/services/workflow/assets';
+import { findOtherCollectionFolder } from '$lib/services/workflow/entries';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 import { saveWorkflowChanges } from '$lib/services/workflow/save';
 import { upsertUnpublishedEntry } from '$lib/services/workflow/unpublished-store';
@@ -35,7 +37,17 @@ vi.mock('$lib/services/backends/process', () => ({
   createFileList: vi.fn(() => ({ entryFiles: [], assetFiles: [] })),
 }));
 vi.mock('$lib/services/contents/collection', () => ({
-  getCollection: vi.fn(() => ({ name: 'posts', _type: 'entry' })),
+  getCollection: vi.fn(() => ({ name: 'posts', _type: 'entry', _file: {} })),
+}));
+vi.mock('$lib/services/workflow/companion-listing', () => ({
+  isCompanionListable: vi.fn((name) => name !== 'locked'),
+}));
+vi.mock('$lib/services/workflow/entries', async (importOriginal) => ({
+  ...(await importOriginal()),
+  findOtherCollectionFolder: vi.fn(),
+}));
+vi.mock('$lib/services/contents/entry/collections', () => ({
+  getAssociatedCollections: vi.fn(() => []),
 }));
 vi.mock('$lib/services/contents/collection/files', () => ({ getCollectionFile: vi.fn() }));
 vi.mock('$lib/services/backends/commit-prompt', () => ({
@@ -874,6 +886,52 @@ describe('workflow/save', () => {
         help,
         updatedGuides,
         faq,
+      ]);
+    });
+
+    test('lists the entries rewritten to refer to the entry, as after a reload', async () => {
+      const existing = createEntry('cms/posts/hello');
+      const [guides, help] = [createCompanion('guides'), createCompanion('help')];
+      const rewritten = { ...guides.entry, slug: 'rewritten' };
+      const referrer = createCompanion('faq').entry;
+      // One a reload wouldn’t list, such as one in a read-only collection
+      const locked = createCompanion('locked').entry;
+      const archived = createCompanion('archived').entry;
+
+      existing.workflow.companions = [{ ...guides, edited: true }, help];
+      upsertUnpublishedEntry(existing);
+      vi.mocked(getAssociatedCollections).mockImplementation(
+        (entry) =>
+          /** @type {any} */ (
+            entry.id === referrer.id
+              ? [{ name: 'guides', _type: 'entry' }]
+              : entry.id === locked.id
+                ? [{ name: 'locked' }]
+                : // Another collection shares the folder, and comes first
+                  [{ name: 'archive' }, { name: 'posts' }]
+          ),
+      );
+      // The entries of the collection itself aren’t listed, unless its filter leaves them out
+      vi.mocked(findOtherCollectionFolder).mockImplementation((entry) =>
+        entry.id === archived.id ? /** @type {any} */ ({ collectionName: 'archive' }) : undefined,
+      );
+
+      workflowService.savePullRequest.mockResolvedValue({
+        commit: { sha: 'def', date: new Date('2026-01-02'), files: {} },
+        pullRequest: existing.workflow.pullRequest,
+      });
+
+      const results = await saveWorkflowChanges({
+        ...args,
+        originalEntry: existing,
+        rewrittenEntries: [rewritten, referrer, locked, archived, createEntry('cms/posts/other')],
+        revertedIds: [help.entry.id],
+      });
+
+      expect(/** @type {any} */ (results.savedEntries[0]).workflow.companions).toEqual([
+        { ...guides, entry: rewritten, edited: true },
+        { collectionName: 'guides', entry: referrer, edited: true },
+        { collectionName: 'archive', entry: archived, edited: true },
       ]);
     });
 

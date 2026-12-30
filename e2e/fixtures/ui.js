@@ -473,3 +473,23 @@ export const getSearchResults = (page, name = 'Entries') =>
  */
 export const getSearchGroups = (page, name = 'Entries') =>
   page.getByRole('main').getByRole('grid', { name }).getByRole('rowgroup');
+
+/**
+ * Give the entry open in the editor another slug, without saving it.
+ * @param {CMS} cms CMS fixture.
+ * @param {Page} page Page.
+ * @param {string} slug New slug.
+ */
+export const editSlug = async (cms, page, slug) => {
+  await cms.chooseMenuItem(
+    page.getByRole('button', { name: 'Show Editor Options' }),
+    page.getByRole('menuitem', { name: 'Edit Slug' }),
+  );
+
+  const panel = page.getByRole('group', { name: 'Slug', exact: true });
+
+  await panel.getByRole('button', { name: 'Edit Slug' }).click();
+  await panel.getByRole('textbox', { name: 'Slug' }).fill(slug);
+  await panel.getByRole('textbox', { name: 'Slug' }).press('Enter');
+  await expect(panel.getByText(slug, { exact: true })).toBeVisible();
+};

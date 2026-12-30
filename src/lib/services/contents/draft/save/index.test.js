@@ -15,6 +15,7 @@ import { getCollection } from '$lib/services/contents/collection';
 import { contentUpdatesToast } from '$lib/services/contents/collection/data';
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
 import { getOrderFieldKey } from '$lib/services/contents/collection/entries/reorder/config';
+import { buildNestedMoveChanges } from '$lib/services/contents/collection/nested/move';
 import { getDraftAssetMetadataChanges } from '$lib/services/contents/draft/asset-metadata';
 import { cancelBackup } from '$lib/services/contents/draft/backup';
 import { getBackupSlug } from '$lib/services/contents/draft/backup/keys';
@@ -65,6 +66,11 @@ vi.mock('$lib/services/assets/folders', async (importOriginal) => ({
   .../** @type {object} */ (await importOriginal()),
   getAssetFoldersByPath: vi.fn(() => []),
 }));
+vi.mock('$lib/services/contents/collection/nested/move', async (importOriginal) => {
+  const module = /** @type {any} */ (await importOriginal());
+
+  return { ...module, buildNestedMoveChanges: vi.fn(module.buildNestedMoveChanges) };
+});
 vi.mock('$lib/services/contents/folders', async (importOriginal) => ({
   .../** @type {object} */ (await importOriginal()),
   getEntryFoldersByPath: vi.fn(() => []),
@@ -1540,6 +1546,28 @@ describe('draft/save/index', () => {
       // Publishing is refused if the pull request holds anything else in them
       expect(updateImagesInSavingEntry).not.toHaveBeenCalled();
       expect(saveWorkflowChanges).toHaveBeenCalledOnce();
+    });
+
+    it('should tell the pull request which entries are rewritten or moved along', async () => {
+      const referrer = /** @type {any} */ ({ id: 'referrer', slug: 'referrer', locales: {} });
+      const child = /** @type {any} */ ({ id: 'child', slug: 'child', locales: {} });
+
+      vi.mocked(isWorkflowDraft).mockReturnValue(true);
+      vi.mocked(saveWorkflowChanges).mockResolvedValue({ savedEntries: [], savedAssets: [] });
+      vi.mocked(buildCascadeChanges).mockResolvedValueOnce({
+        changes: [],
+        savingEntries: [referrer],
+      });
+      vi.mocked(buildNestedMoveChanges).mockResolvedValueOnce({
+        changes: [],
+        savingEntries: [child],
+      });
+
+      await saveEntry();
+
+      expect(saveWorkflowChanges).toHaveBeenCalledWith(
+        expect.objectContaining({ rewrittenEntries: [referrer, child] }),
+      );
     });
 
     it('should exchange the images with the pending entries, also in a pull request', async () => {

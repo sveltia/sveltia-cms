@@ -4,7 +4,6 @@ import { parseAssetFileInfo } from '$lib/services/backends/git/shared/parse-file
 import { toFileListItem } from '$lib/services/backends/git/shared/tree';
 import { createFileList } from '$lib/services/backends/process';
 import { isInRootDir } from '$lib/services/backends/root-dir';
-import { isReadonly } from '$lib/services/config/readonly';
 import { allEntries, findEntryByPaths } from '$lib/services/contents';
 import { getCollection } from '$lib/services/contents/collection';
 import { isCompanionCollectionName } from '$lib/services/contents/collection/companion-names';
@@ -13,7 +12,6 @@ import {
   matchesCollectionFilter,
 } from '$lib/services/contents/collection/entries';
 import { getCollectionFileEntry } from '$lib/services/contents/collection/files';
-import { isEntryEditableAlong } from '$lib/services/contents/entry/editable';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { prepareEntries } from '$lib/services/contents/file/process';
 import { getEntryFoldersByPath } from '$lib/services/contents/folders';
@@ -23,6 +21,7 @@ import {
   getCompanionFileVersions,
   readCompanionFiles,
 } from '$lib/services/workflow/companion-files';
+import { isCompanionListable } from '$lib/services/workflow/companion-listing';
 import { getUpstreamBranchName } from '$lib/services/workflow/forks';
 
 /**
@@ -59,7 +58,7 @@ const getEntryCollection = (name) => /** @type {InternalEntryCollection} */ (get
  * @returns {BaseEntryListItem} Entry file, with the collection’s folder if the path is in it.
  * @see https://github.com/sveltia/sveltia-cms/issues/1149
  */
-const assignToCollection = (file, collectionName) => {
+export const assignToCollection = (file, collectionName) => {
   if (file.folder.collectionName === collectionName) {
     return file;
   }
@@ -80,7 +79,7 @@ const assignToCollection = (file, collectionName) => {
  * @param {string} collectionName Name of the collection the entry was parsed for.
  * @returns {EntryFolderInfo | undefined} Folder of the other collection, if any.
  */
-const findOtherCollectionFolder = (entry, collectionName) => {
+export const findOtherCollectionFolder = (entry, collectionName) => {
   const otherFolders = getEntryFoldersByPath(getEntryPaths(entry)[0]).filter(
     (folder) => folder.collectionName !== collectionName,
   );
@@ -168,7 +167,7 @@ const findPublishedEntry = ({ entry, previousPaths, collectionName, fileName }) 
  * otherwise.
  * @returns {Entry} Entry with the unchanged locales merged in.
  */
-const completeEntry = ({
+export const completeEntry = ({
   entry,
   previousPaths,
   deletedPaths,
@@ -230,19 +229,13 @@ const parseCompanions = async (entryFiles, collectionName, deletedPaths) => {
   const isCreatable = (name) => getEntryCollection(name).create !== false;
 
   // Neither kind can be in a collection the CMS can’t write to, so its files aren’t parsed at all
-  const files = entryFiles.filter(({ folder, text }) => {
-    const collection = getCollection(folder.collectionName);
-
-    return (
+  const files = entryFiles.filter(
+    ({ folder, text }) =>
       folder.collectionName !== collectionName &&
-      // The companion files of an entry are part of it rather than entries of their own
-      !isCompanionCollectionName(folder.collectionName) &&
       folder.fileName === undefined &&
       text !== undefined &&
-      collection?._type === 'entry' &&
-      !isReadonly({ collection })
-    );
-  });
+      isCompanionListable(folder.collectionName),
+  );
 
   const results = await Promise.all(
     [...Map.groupBy(files, ({ folder }) => folder.collectionName)].map(
@@ -260,7 +253,7 @@ const parseCompanions = async (entryFiles, collectionName, deletedPaths) => {
               : [];
           }
 
-          if (!isEntryEditableAlong(getEntryCollection(companionCollectionName), publishedEntry)) {
+          if (!isCompanionListable(companionCollectionName, publishedEntry)) {
             return [];
           }
 

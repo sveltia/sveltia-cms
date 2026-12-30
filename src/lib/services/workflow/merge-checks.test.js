@@ -765,6 +765,7 @@ describe('workflow/merge-checks', () => {
       });
       expect(buildTargetChanges).toHaveBeenCalledWith({
         targets: [{ entry: home }, { entry: team }],
+        dryRun: true,
       });
       expect(collectRenameTargets).not.toHaveBeenCalled();
       allUnpublishedEntries.current = [];
@@ -1137,6 +1138,7 @@ describe('workflow/merge-checks', () => {
         collection: { name: 'pages' },
         originalEntry: published,
         savingEntry: entry,
+        dryRun: true,
       });
 
       // A descendant edited on the way isn’t moved as the CMS moves it

@@ -126,6 +126,9 @@ export const replaceReferences = ({ content, relation, replacements }) => {
  * @param {Entry} [args.originalEntry] Renamed entry as it was before the save.
  * @param {Entry} args.savingEntry Renamed entry being saved.
  * @param {boolean} [args.components] Whether to update the references made by editor components.
+ * @param {Set<string>} [args.excludeIds] IDs of further entries to leave alone.
+ * @param {(collectionName: string) => Entry[]} [args.getEntries] Function listing the entries to
+ * look into in a collection, the published ones by default.
  * @returns {{ targets: CascadeTarget[], failures: CascadeTarget[] }} Referencing entries with their
  * references updated, and those holding a reference made by an editor component that can’t be
  * updated safely.
@@ -136,6 +139,8 @@ export const planCascadeRename = ({
   originalEntry,
   savingEntry,
   components = true,
+  excludeIds: otherExcludedIds = new Set(),
+  getEntries,
 }) => {
   /** @type {Map<string, CascadeTarget>} */
   const targets = new Map();
@@ -165,6 +170,7 @@ export const planCascadeRename = ({
   // The entry’s own companion files are saved along with it
   const excludeIds = new Set([
     originalEntry.id,
+    ...otherExcludedIds,
     ...getExistingCompanionFileEntries(collection.name, [originalEntry]).map(({ id }) => id),
   ]);
 
@@ -183,6 +189,7 @@ export const planCascadeRename = ({
     collectCascadeTargets({
       relation,
       excludeIds,
+      getEntries,
       targets,
       /**
        * Get the values that change in the given locale.
@@ -217,6 +224,7 @@ export const planCascadeRename = ({
         { newValue },
       ]),
     excludeIds,
+    getEntries,
     targets,
     /**
      * Get the function that records the entries holding a reference that can’t be updated.
@@ -278,6 +286,11 @@ export const collectRenameTargets = (args) => planCascadeRename(args).targets;
  * @param {SavingEntryUpdater} [args.updateEntry] Function to make other changes to a referencing
  * entry that belong to the same commit.
  * @param {IndexedDB} [args.cacheDB] Pre-opened file-cache database to reuse.
+ * @param {Set<string>} [args.excludeIds] IDs of further entries to leave alone.
+ * @param {(collectionName: string) => Entry[]} [args.getEntries] Function listing the entries to
+ * look into in a collection, the published ones by default.
+ * @param {Entry[]} [args.originalEntries] Versions of the referencing entries before the change, if
+ * they’re not the published ones: see `buildTargetChanges()`.
  * @returns {Promise<{ changes: FileChange[], savingEntries: Entry[] }>} Collected changes and the
  * entries to be saved.
  * @throws {Error} When a referencing entry is read-only, or holds a reference made by an editor
@@ -290,6 +303,9 @@ export const buildCascadeChanges = async ({
   savingEntry,
   updateEntry = async (entry) => entry,
   cacheDB,
+  excludeIds,
+  getEntries,
+  originalEntries,
 }) => {
   /** @type {{ changes: FileChange[], savingEntries: Entry[] }} */
   const noChanges = { changes: [], savingEntries: [] };
@@ -299,6 +315,8 @@ export const buildCascadeChanges = async ({
     collectionFile,
     originalEntry,
     savingEntry,
+    excludeIds,
+    getEntries,
   });
 
   if (!targets.length && !failures.length) {
@@ -344,5 +362,6 @@ export const buildCascadeChanges = async ({
       })),
     ),
     cacheDB,
+    originalEntries,
   });
 };

@@ -15,6 +15,7 @@ import { toRepoChanges } from '$lib/services/backends/root-dir';
 import { getCommitAuthor } from '$lib/services/backends/save';
 import { findEntryByPaths } from '$lib/services/contents';
 import { resolveCacheDB } from '$lib/services/contents/draft/save/file-changes';
+import { getAssociatedCollections } from '$lib/services/contents/entry/collections';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { getChangedPaths } from '$lib/services/utils/file-changes';
 import { getUnpublishedEntryByBranch, getUnpublishedEntryBySlug } from '$lib/services/workflow';
@@ -22,6 +23,8 @@ import { mergeWorkflowAssets, removeWorkflowAssetsAt } from '$lib/services/workf
 import { getUsedAssetPaths } from '$lib/services/workflow/assets';
 import { getBranchName } from '$lib/services/workflow/branch';
 import { getWrittenCompanionFileVersions } from '$lib/services/workflow/companion-files';
+import { isCompanionListable } from '$lib/services/workflow/companion-listing';
+import { findOtherCollectionFolder } from '$lib/services/workflow/entries';
 import { parseForkBranchName } from '$lib/services/workflow/forks';
 import { getWorkflowService } from '$lib/services/workflow/service';
 import { createPullRequestTitle } from '$lib/services/workflow/title';
@@ -96,6 +99,57 @@ const mergeCompanions = (existing, added) => {
     ...existing.filter(({ entry }) => !getEntryPaths(entry).some((path) => addedPaths.has(path))),
     ...added,
   ];
+};
+
+/**
+ * Bring the entries of other collections in the pull request up to date with the entries the save
+ * has rewritten to refer to the entry, which are listed the way they would be after a reload: see
+ * `parseCompanions()`. Without them, editing such an entry from a Relation field would start from
+ * its published version and undo the rewrite.
+ * @param {object} args Arguments.
+ * @param {string} args.collectionName Collection of the entry being saved.
+ * @param {CompanionEntry[]} args.companions Entries already in the pull request.
+ * @param {Entry[]} args.rewrittenEntries Entries rewritten by the save.
+ * @param {string[]} args.revertedIds IDs of the entries put back to their published version, which
+ * are no longer part of the pull request.
+ * @returns {CompanionEntry[]} Entries.
+ */
+const updateRewrittenCompanions = ({
+  collectionName,
+  companions,
+  rewrittenEntries,
+  revertedIds,
+}) => {
+  const rewritten = new Map(rewrittenEntries.map((entry) => [entry.id, entry]));
+
+  const updated = companions.flatMap((companion) => {
+    const { id } = companion.entry;
+    const entry = rewritten.get(id);
+
+    if (entry) {
+      rewritten.delete(id);
+
+      return [{ ...companion, entry }];
+    }
+
+    return revertedIds.includes(id) ? [] : [companion];
+  });
+
+  // The entries of the same collection, which can share its folder with another one, and those a
+  // reload wouldn’t list, are left out
+  const added = [...rewritten.values()].flatMap((entry) => {
+    const names = getAssociatedCollections(entry).map(({ name }) => name);
+
+    const name = names.includes(collectionName)
+      ? findOtherCollectionFolder(entry, collectionName)?.collectionName
+      : names[0];
+
+    return name && isCompanionListable(name, entry)
+      ? [{ collectionName: name, entry, edited: true }]
+      : [];
+  });
+
+  return [...updated, ...added];
 };
 
 /**
@@ -372,6 +426,10 @@ export const commitWorkflowChanges = async ({
  * Relation field of the entry, whose changes are among the ones to be committed.
  * @param {{ collectionName: string, entry: Entry }[]} [args.companionEntries] Companion files of
  * the entry written by the save, given with their companion collections.
+ * @param {Entry[]} [args.rewrittenEntries] Other entries the save rewrites to refer to the entry,
+ * or moves along with it.
+ * @param {string[]} [args.revertedIds] IDs of the entries in the pull request the save puts back to
+ * their published version.
  * @param {boolean} [args.keepMain] Whether the main file of the entry is left as it is, in which
  * case the `savingEntry` isn’t stored.
  * @returns {Promise<ChangeResults>} Change results.
@@ -387,6 +445,8 @@ export const saveWorkflowChanges = async ({
   originalEntry,
   companions = [],
   companionEntries = [],
+  rewrittenEntries = [],
+  revertedIds = [],
   keepMain = false,
 }) => {
   // The message the user enters goes into the title of a new pull request as well as the commit
@@ -419,7 +479,15 @@ export const saveWorkflowChanges = async ({
     existingEntry,
     branch,
     originalEntry,
-    companions: mergeCompanions(existingEntry?.workflow.companions ?? [], companions),
+    companions: mergeCompanions(
+      updateRewrittenCompanions({
+        collectionName,
+        companions: existingEntry?.workflow.companions ?? [],
+        rewrittenEntries,
+        revertedIds,
+      }),
+      companions,
+    ),
     companionFiles,
   });
 

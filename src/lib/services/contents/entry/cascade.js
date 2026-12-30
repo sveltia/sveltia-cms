@@ -196,10 +196,20 @@ export const dedupeBlockers = (blockers) => {
  * @param {IndexedDB} [args.cacheDB] Pre-opened file-cache database to reuse.
  * @param {boolean} [args.recordRedirects] Whether to record the previous paths of the entries on
  * the live site in their `aliases`. `false` reproduces the files earlier versions of the CMS wrote.
+ * @param {Entry[]} [args.originalEntries] Versions of the entries before the change that take the
+ * place of those in the store, which are the published ones.
+ * @param {boolean} [args.dryRun] Whether the changes are only looked at, so nothing remembered
+ * about the files is changed.
  * @returns {Promise<{ changes: FileChange[], savingEntries: Entry[] }>} Collected changes and the
  * entries to be saved.
  */
-export const buildTargetChanges = async ({ targets, cacheDB, recordRedirects = true }) => {
+export const buildTargetChanges = async ({
+  targets,
+  cacheDB,
+  recordRedirects = true,
+  originalEntries: givenEntries = [],
+  dryRun,
+}) => {
   if (!targets.length) {
     return { changes: [], savingEntries: [] };
   }
@@ -208,7 +218,7 @@ export const buildTargetChanges = async ({ targets, cacheDB, recordRedirects = t
   /** @type {Map<string, Entry>} */
   const originalEntries = new Map();
 
-  allEntries.current.forEach((entry) => {
+  [...givenEntries, ...allEntries.current].forEach((entry) => {
     // The first entry with an ID wins
     if (!originalEntries.has(entry.id)) {
       originalEntries.set(entry.id, entry);
@@ -241,6 +251,7 @@ export const buildTargetChanges = async ({ targets, cacheDB, recordRedirects = t
         entry,
         draft: createSyntheticDraft({ collection, collectionFile, isIndexFile }),
         cacheDB: db,
+        dryRun,
       }),
     ),
   );
