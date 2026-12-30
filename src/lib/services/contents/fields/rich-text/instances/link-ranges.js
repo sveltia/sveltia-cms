@@ -55,10 +55,13 @@ const createLinkOrTagRegex = (lineSources) => {
   return new RegExp(
     [
       // The text of the link can be on multiple lines, and have an image or other text in brackets.
-      // The nearest opening bracket is looked for first, going backwards
+      // The nearest opening bracket is looked for first, going backwards. It’s an image if there is
+      // an exclamation mark before that
       [
-        String.raw`(?<=${UNESCAPED}\[(?:[^[\]\n]|\n(?![ \t]*\n)|\\[[\]]|\[[^[\]\n]*\])*?)`,
-        String.raw`\]\(${optionalSpace}${destination}(?:${space}${title})?${optionalSpace}\)`,
+        String.raw`(?<=(?<image>${UNESCAPED}!)?${UNESCAPED}\[`,
+        String.raw`(?<text>(?:[^[\]\n]|\n(?![ \t]*\n)|\\[[\]]|\[[^[\]\n]*\])*?))`,
+        String.raw`\]\(${optionalSpace}(?<destination>${destination})`,
+        String.raw`(?:${space}${title})?${optionalSpace}\)`,
       ].join(''),
       `(?=<)${UNESCAPED}(?:${[
         `<!--${comment}-->`,
@@ -84,8 +87,8 @@ const MULTILINE_LINK_OR_TAG_REGEX = createLinkOrTagRegex(LINE_SOURCES.multiple);
 
 /**
  * Regular expression to match a link reference definition, other than a footnote, capturing the
- * label. It can be in a
- * blockquote or a list item, and have the destination and title on lines of their own.
+ * label and the destination. It can be in a blockquote or a list item, and have the destination and
+ * title on lines of their own.
  * @see https://spec.commonmark.org/0.31.2/#link-reference-definitions
  */
 const LINK_DEFINITION_REGEX = (() => {
@@ -96,7 +99,8 @@ const LINK_DEFINITION_REGEX = (() => {
     [
       `(?=\\[)${CONTENT_START_SOURCE}`,
       String.raw`\[((?!\^)(?:[^\\[\]\n]|\\.)+)\]:`,
-      String.raw`${optionalSpace}(?:<[^<>\n]*>|[^\s<]\S*)(?:${space}${title})?[ \t]*$`,
+      String.raw`${optionalSpace}(?<destination><[^<>\n]*>|[^\s<]\S*)`,
+      String.raw`(?:${space}${title})?[ \t]*$`,
     ].join(''),
     'gm',
   );
@@ -174,6 +178,27 @@ export const findLinkAndTagRanges = (value, codeRanges) =>
   findRanges(value, LINK_OR_TAG_REGEX, codeRanges);
 
 /**
+ * Find the destinations of the links and images along with their titles, the HTML tags, the
+ * comments and the autolinks, all of which can go over lines. The match of a destination starts
+ * with the bracket closing the text, and has `text` and `destination` groups, and an `image` one
+ * for an image.
+ * @param {string} value Value.
+ * @param {TextRange[]} codeRanges Ranges of the code, where there are none of them.
+ * @returns {RegExpExecArray[]} Matches.
+ */
+export const findLinkAndTagMatches = (value, codeRanges) =>
+  findMatchesOutsideCode(value, MULTILINE_LINK_OR_TAG_REGEX, codeRanges);
+
+/**
+ * Find the link reference definitions, other than footnotes.
+ * @param {string} value Value.
+ * @param {TextRange[]} codeRanges Ranges of the code, where there are none of them.
+ * @returns {RegExpExecArray[]} Matches, with the label as the first group and a `destination` one.
+ */
+export const findLinkDefinitionMatches = (value, codeRanges) =>
+  findMatchesOutsideCode(value, LINK_DEFINITION_REGEX, codeRanges);
+
+/**
  * Find the link destinations, HTML tags and comments that can go over lines, and the link reference
  * definitions along with the labels that refer to them. The editor reads an inline component in
  * them, though changing it would break the link or tag.
@@ -183,7 +208,7 @@ export const findLinkAndTagRanges = (value, codeRanges) =>
  * component can’t take the place of the label.
  */
 export const findMultilineLinkAndTagRanges = (value, codeRanges) => {
-  const definitions = findMatchesOutsideCode(value, LINK_DEFINITION_REGEX, codeRanges);
+  const definitions = findLinkDefinitionMatches(value, codeRanges);
   const labels = new Set(definitions.map(([, label]) => normalizeLabel(label)));
 
   const references = labels.size
@@ -193,7 +218,7 @@ export const findMultilineLinkAndTagRanges = (value, codeRanges) => {
     : [];
 
   return [
-    ...findRanges(value, MULTILINE_LINK_OR_TAG_REGEX, codeRanges),
+    ...findLinkAndTagMatches(value, codeRanges).map(getMatchRange),
     ...definitions.map(getMatchRange),
     ...references.map(
       ({ 0: { length }, index }) => /** @type {TextRange} */ ([index - 1, index + length]),

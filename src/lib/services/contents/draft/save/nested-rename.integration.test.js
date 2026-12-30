@@ -602,13 +602,18 @@ describe('renaming a nested entry stored as a regular file', () => {
   describe('with links in a body', () => {
     const body = { name: 'body', widget: 'richtext', required: false, i18n: true };
 
-    // Links in a body are never updated, in any collection. The previous URL is kept as a redirect
+    // The previous URL is also kept as a redirect
     test.each([
       { kind: 'nested', dir: 'tools/', options: {} },
       { kind: 'flat', dir: '', options: { nested: undefined, meta: undefined } },
-    ])('leaves them alone in a $kind collection, recording a redirect', async (args) => {
+    ])('updates those by the site URL in a $kind collection', async (args) => {
       const { dir, options } = args;
-      const link = `[Drill](/${dir}drill) and [file](./drill.uk.md)`;
+      /**
+       * Get the links to a page. A relative link to the file is left alone.
+       * @param {string} name File name without the extension.
+       * @returns {string} Markdown.
+       */
+      const getLink = (name) => `[Drill](/${dir}${name}) and [file](./drill.uk.md)`;
 
       await init({
         collection: {
@@ -618,24 +623,25 @@ describe('renaming a nested entry stored as a regular file', () => {
         },
       });
       await load({
-        [`pages/${dir}drill.uk.md`]: `---\ntitle: Дриль\n---\nSee ${link}\n`,
-        [`pages/${dir}saw.uk.md`]: `---\ntitle: Пила\n---\nLike ${link}\n`,
+        [`pages/${dir}drill.uk.md`]: `---\ntitle: Дриль\n---\nSee ${getLink('drill')}\n`,
+        [`pages/${dir}saw.uk.md`]: `---\ntitle: Пила\n---\nLike ${getLink('drill')}\n`,
+        [`pages/${dir}hoe.uk.md`]: '---\ntitle: Сапа\n---\nSee [Drill](./drill.uk.md)\n',
       });
 
       const draft = await open(`pages/${dir}drill.uk.md`);
 
       updateSlugs({ draft, slugs: { _: 'power-drill' } });
 
-      // The entry with a link isn’t written
       expect(await save(draft)).toEqual([
         `move pages/${dir}drill.uk.md pages/${dir}power-drill.uk.md`,
+        `update pages/${dir}saw.uk.md`,
       ]);
 
       const { content } = getSavedEntry().locales.uk;
 
-      // Nor is a link to the entry itself
-      expect(content?.body).toBe(`See ${link}`);
+      expect(content?.body).toBe(`See ${getLink('power-drill')}`);
       expect(content?.['aliases.0']).toBe(`/${dir}drill`);
+      expect(getSavedEntry('saw').locales.uk.content?.body).toBe(`Like ${getLink('power-drill')}`);
     });
 
     test('updates the references made by an editor component', async () => {

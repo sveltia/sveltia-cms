@@ -258,6 +258,95 @@ const buildMoveChanges = async ({
 };
 
 /**
+ * Entries below a nested entry being moved, and how they move along with it.
+ * @typedef {object} NestedMovePlan
+ * @property {Entry[]} descendants Entries below the moved one, as stored. Empty if there’s nothing
+ * to move.
+ * @property {(entry: Entry) => Entry | undefined} relocate Function giving a version of one of the
+ * entries its new location. It returns `undefined` if none of its files moves.
+ */
+
+/**
+ * Find the entries that move along with a nested entry, and where they go. See
+ * {@link buildNestedMoveChanges}.
+ * @param {object} args Arguments.
+ * @param {InternalCollection} args.collection Collection of the moved entry.
+ * @param {Entry} [args.originalEntry] Moved entry as it was before the save.
+ * @param {Entry} args.savingEntry Moved entry being saved.
+ * @returns {NestedMovePlan} Plan.
+ */
+export const planNestedMoves = ({ collection, originalEntry, savingEntry }) => {
+  /** @type {NestedMovePlan} */
+  const noMoves = {
+    descendants: [],
+    /**
+     * Move nothing.
+     * @returns {undefined} Nothing.
+     */
+    relocate: () => undefined,
+  };
+
+  const indexFileName = getSharedEntryFileName(collection);
+
+  // An entry only owns its folder when it’s stored as the index file that names every entry in the
+  // `subfolders` mode. Otherwise it’s a regular file sharing the folder with its siblings and with
+  // whatever is below, none of which moves with it
+  if (!originalEntry || !indexFileName || getBaseName(originalEntry.subPath) !== indexFileName) {
+    return noMoves;
+  }
+
+  const oldDirPath = getEntryDirPath(originalEntry.subPath);
+  const newDirPath = getEntryDirPath(savingEntry.subPath);
+
+  // A folder can’t be moved into itself; the path editor rejects that before the save
+  if (!oldDirPath || isDescendantPath(oldDirPath, newDirPath)) {
+    return noMoves;
+  }
+
+  const descendants = getEntriesByCollection(collection.name).filter(
+    (entry) => entry.id !== originalEntry.id && isDescendantPath(oldDirPath, entry.subPath),
+  );
+
+  if (!descendants.length) {
+    return noMoves;
+  }
+
+  const {
+    _i18n: { allLocales },
+  } = /** @type {InternalEntryCollection} */ (collection);
+
+  /** @type {DirMove} */
+  const dirMove = { oldDir: oldDirPath, newDir: newDirPath };
+
+  // With localized slugs, the ancestor’s folder goes by a different name in each locale, and so
+  // does its destination. A locale the ancestor doesn’t have, or is only getting now, falls back to
+  // the default locale’s folder on that side
+  const localeDirMoves = Object.fromEntries(
+    allLocales.map((locale) => [
+      locale,
+      {
+        oldDir: getEntryDirPath(originalEntry.locales[locale]?.slug ?? '') || oldDirPath,
+        newDir: getEntryDirPath(savingEntry.locales[locale]?.slug ?? '') || newDirPath,
+      },
+    ]),
+  );
+
+  return {
+    descendants,
+    /**
+     * Give an entry its new location.
+     * @param {Entry} entry Entry.
+     * @returns {Entry | undefined} Moved entry.
+     */
+    relocate: (entry) => {
+      const movedEntry = moveEntry({ entry, dirMove, localeDirMoves });
+
+      return movedEntry ? updateCanonicalSlug({ collection, entry: movedEntry }) : undefined;
+    },
+  };
+};
+
+/**
  * Build the file changes that move the whole subtree of a nested entry along with the
  * entry itself. In the `subfolders` mode, an entry stored as the index file owns the folder it’s
  * stored in, so relocating it with the path editor has to take everything below that folder with
@@ -296,50 +385,11 @@ export const buildNestedMoveChanges = async ({
 }) => {
   /** @type {{ changes: FileChange[], savingEntries: Entry[] }} */
   const noChanges = { changes: [], savingEntries: [] };
-  const indexFileName = getSharedEntryFileName(collection);
-
-  // An entry only owns its folder when it’s stored as the index file that names every entry in the
-  // `subfolders` mode. Otherwise it’s a regular file sharing the folder with its siblings and with
-  // whatever is below, none of which moves with it
-  if (!originalEntry || !indexFileName || getBaseName(originalEntry.subPath) !== indexFileName) {
-    return noChanges;
-  }
-
-  const oldDirPath = getEntryDirPath(originalEntry.subPath);
-  const newDirPath = getEntryDirPath(savingEntry.subPath);
-
-  // A folder can’t be moved into itself; the path editor rejects that before the save
-  if (!oldDirPath || isDescendantPath(oldDirPath, newDirPath)) {
-    return noChanges;
-  }
-
-  const descendants = getEntriesByCollection(collection.name).filter(
-    (entry) => entry.id !== originalEntry.id && isDescendantPath(oldDirPath, entry.subPath),
-  );
+  const { descendants, relocate } = planNestedMoves({ collection, originalEntry, savingEntry });
 
   if (!descendants.length) {
     return noChanges;
   }
-
-  const {
-    _i18n: { allLocales },
-  } = /** @type {InternalEntryCollection} */ (collection);
-
-  /** @type {DirMove} */
-  const dirMove = { oldDir: oldDirPath, newDir: newDirPath };
-
-  // With localized slugs, the ancestor’s folder goes by a different name in each locale, and so
-  // does its destination. A locale the ancestor doesn’t have, or is only getting now, falls back to
-  // the default locale’s folder on that side
-  const localeDirMoves = Object.fromEntries(
-    allLocales.map((locale) => [
-      locale,
-      {
-        oldDir: getEntryDirPath(originalEntry.locales[locale]?.slug ?? '') || oldDirPath,
-        newDir: getEntryDirPath(savingEntry.locales[locale]?.slug ?? '') || newDirPath,
-      },
-    ]),
-  );
 
   // The entries below referring to the renamed one are moved with the references updated
   const updated = new Map(updatedEntries?.map((entry) => [entry.id, entry]));
@@ -356,14 +406,11 @@ export const buildNestedMoveChanges = async ({
   const movedEntries = (
     await Promise.all(
       descendants.map(async (entry) => {
-        const movedEntry = moveEntry({
+        const movedEntry = relocate(
           // Before the move, as a relative path to an asset depends on where the entry is
-          entry:
-            updated.get(entry.id) ??
+          updated.get(entry.id) ??
             (await updateEntry(referencing.get(entry.id) ?? entry, collection)),
-          dirMove,
-          localeDirMoves,
-        });
+        );
 
         if (!movedEntry) {
           return [];
@@ -376,7 +423,7 @@ export const buildNestedMoveChanges = async ({
         const rewrittenEntry = await rewriteEntryAssetReferences({
           collection,
           originalEntry: entry,
-          savingEntry: updateCanonicalSlug({ collection, entry: movedEntry }),
+          savingEntry: movedEntry,
         });
 
         return [

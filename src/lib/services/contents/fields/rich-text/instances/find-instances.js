@@ -4,26 +4,19 @@
  */
 
 import { isInlineComponentDef } from '$lib/services/contents/fields/rich-text/components/utils';
-import { findCodeLines } from '$lib/services/contents/fields/rich-text/instances/code-lines';
 import {
   findBlockInstances,
   findInlineInstances,
-  findSyntaxRanges,
 } from '$lib/services/contents/fields/rich-text/instances/instances';
 import { findLinkAndTagRanges } from '$lib/services/contents/fields/rich-text/instances/link-ranges';
 import { findProtectedRanges } from '$lib/services/contents/fields/rich-text/instances/protected-ranges';
 import { findRawLineRanges } from '$lib/services/contents/fields/rich-text/instances/raw-lines';
+import { findTextRanges } from '$lib/services/contents/fields/rich-text/instances/text-ranges';
+import { hasMathOption } from '$lib/services/contents/fields/rich-text/math';
 import {
-  findMathRanges,
-  hasMathOption,
-  maskEquations,
-} from '$lib/services/contents/fields/rich-text/math';
-import {
-  getCodeRanges,
   isWithinRanges,
   maskRanges,
 } from '$lib/services/contents/fields/rich-text/previews/syntax';
-import { mdxEditorSyntax } from '$lib/services/contents/fields/rich-text/syntaxes/mdx';
 
 /**
  * @import { TextEditorSyntax } from '@sveltia/ui';
@@ -47,23 +40,8 @@ import { mdxEditorSyntax } from '$lib/services/contents/fields/rich-text/syntaxe
  * @returns {Instance[]} Instances in the order they appear.
  */
 export const findInstances = (value, defs, { fieldConfig, rootFieldConfig, syntax, onSkip }) => {
-  const { ranges: codeLineRanges, nestedFenceRanges } = findCodeLines(value, {
-    // MDX has no indented code
-    hasIndentedCode: syntax?.name !== mdxEditorSyntax.name,
-  });
-
-  // The end of a code block after a list or blockquote marker would be taken for the start of one
-  const maskedValue = maskRanges(value, nestedFenceRanges);
-  const codeRanges = getCodeRanges(maskedValue);
-
-  const mathRanges = hasMathOption(fieldConfig, rootFieldConfig)
-    ? findMathRanges(value, { syntax })
-    : [];
-
-  // An import, an expression, or the attributes of a tag, e.g. in MDX
-  const { ranges: syntaxRanges, hasError } = syntax
-    ? findSyntaxRanges(maskEquations(value, mathRanges).masked, syntax)
-    : { ranges: [], hasError: false };
+  const { codeLineRanges, codeRanges, mathRanges, syntaxRanges, hasError, maskedValue } =
+    findTextRanges(value, { syntax, hasMath: hasMathOption(fieldConfig, rootFieldConfig) });
 
   const linkAndTagRanges = findLinkAndTagRanges(value, codeRanges);
   const rawLineRanges = findRawLineRanges(maskRanges(maskedValue, syntaxRanges));

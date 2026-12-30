@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { mdxEditorSyntax } from '$lib/services/contents/fields/rich-text/syntaxes/mdx';
 
 import { findCodeLines } from './code-lines';
-import { findProtectedRanges } from './protected-ranges';
+import { findLiteralRanges, findProtectedRanges } from './protected-ranges';
 
 describe('findProtectedRanges()', () => {
   /**
@@ -134,5 +134,34 @@ describe('findProtectedRanges()', () => {
   test('finds links and indented code, except in MDX', () => {
     expect(find('[a]: /b\n\n    c')).toEqual(['[a]: /b', '[a]', '\n    c']);
     expect(find('[a]: /b\n\n    c', { syntax: mdxEditorSyntax })).toEqual(['[a]: /b', '[a]']);
+  });
+});
+
+describe('findLiteralRanges()', () => {
+  /**
+   * Find the literal text.
+   * @param {string} value Value.
+   * @param {any} [syntax] Syntax.
+   * @returns {string[]} Text.
+   */
+  const find = (value, syntax) =>
+    findLiteralRanges(value, [], syntax).map(([start, end]) =>
+      value.slice(Math.max(start, 0), end),
+    );
+
+  test('finds code elements, comments and template tags, but no link or tag', () => {
+    const value = '<pre>a</pre> {{ b }} {% c %} [d](/e) <br>';
+
+    expect(find(value)).toEqual(expect.arrayContaining(['<pre>a</pre>', '{{ b }}', '{% c %}']));
+    expect(find('[d](/e) <br>')).toEqual([]);
+  });
+
+  test('leaves HTML to the MDX syntax in MDX', () => {
+    expect(find('<pre>a</pre>', mdxEditorSyntax)).toEqual(['<pre>a</pre>']);
+    expect(find('<!C d>', mdxEditorSyntax)).toEqual([]);
+  });
+
+  test('ignores what starts in code', () => {
+    expect(findLiteralRanges('`{{a}}`', [[0, 7]])).toEqual([]);
   });
 });

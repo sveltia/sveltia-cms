@@ -16,6 +16,7 @@ import { trackDeployingEntry } from '$lib/services/workflow/deploy';
 import { checkReviewedHead, verifyMergeState } from '$lib/services/workflow/merge-checks';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 import { publishReviewedEntry, publishWorkflowEntry } from '$lib/services/workflow/publish';
+import { buildRenameChanges } from '$lib/services/workflow/rename-changes';
 import { refreshReview } from '$lib/services/workflow/reviews/load';
 import { recordApproval } from '$lib/services/workflow/status';
 import { upsertUnpublishedEntry } from '$lib/services/workflow/unpublished-store';
@@ -78,6 +79,11 @@ vi.mock('$lib/services/contents/entry/changes', () => ({
     })),
   ),
 }));
+vi.mock('$lib/services/workflow/rename-changes', async (importOriginal) => {
+  const actual = /** @type {any} */ (await importOriginal());
+
+  return { ...actual, buildRenameChanges: vi.fn(actual.buildRenameChanges) };
+});
 vi.mock('$lib/services/workflow/reviews/load', () => ({ refreshReview: vi.fn() }));
 vi.mock('$lib/services/workflow/status', async (importOriginal) => {
   const actual = /** @type {any} */ (await importOriginal());
@@ -752,6 +758,37 @@ describe('workflow/publish', () => {
         expect.objectContaining({ id: entry.id, locales: published.locales }),
       ]);
       expect(getHookCalls().at(-1)).toEqual(['postPublish', entry.id, { title: 'Published' }]);
+    });
+
+    test('are committed with the changes a new URL of the entry takes along', async () => {
+      const entry = addEntry('pending_publish');
+      const linking = createCompanion('guides');
+      const change = { action: 'update', path: 'content/pages/home.md', data: 'linked' };
+
+      entry.workflow.companions = [linking];
+      changeTitles([entry.id]);
+      vi.mocked(buildRenameChanges).mockResolvedValueOnce(
+        /** @type {any} */ ({
+          changes: [change],
+          cascadeEntries: [{ ...linking.entry, locales: {} }],
+          movedEntries: [],
+          revertedIds: [],
+        }),
+      );
+
+      await publishWorkflowEntry(entry);
+
+      expect(buildRenameChanges).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          originalEntry: entry,
+          savingEntry: expect.objectContaining({ id: entry.id }),
+          pendingEntries: [],
+        }),
+      );
+      expect(workflowService.savePullRequest).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ changes: expect.arrayContaining([change]) }),
+      );
+      expect(allEntries.current.find(({ id }) => id === linking.entry.id)?.locales).toEqual({});
     });
 
     test('are reported with the error if the merge then fails', async () => {

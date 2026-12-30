@@ -323,6 +323,8 @@ export const prepareEntryFiles = async ({
  * @param {PreparedEntryFiles} args.prepared Data from {@link prepareEntryFiles}.
  * @param {ImageReplacement[]} args.otherReplacements Images replaced in the other files.
  * @param {boolean} [args.dryRun] See {@link prepareEntryFiles}.
+ * @param {(entry: Entry, fileDraft: EntryDraft) => Entry} [args.updateLinks] Function updating the
+ * links in a companion file to the pages that go to another URL with the save.
  * @returns {Promise<{ changes: FileChange[], savingAssets: Asset[], savingEntries: Entry[] }>} File
  * changes, files to save and entries of the companion files.
  */
@@ -333,6 +335,7 @@ export const buildCompanionFileChanges = async ({
   prepared: { companions, assetMovePlan },
   otherReplacements,
   dryRun = false,
+  updateLinks = (entry) => entry,
 }) => {
   /** @type {FileChange[]} */
   const changes = [];
@@ -356,6 +359,12 @@ export const buildCompanionFileChanges = async ({
       otherReplacements,
       prepared: companions[index],
       assetMovePlan,
+      /**
+       * Update the links in the companion file.
+       * @param {Entry} entry Entry of the companion file.
+       * @returns {Entry} Updated entry.
+       */
+      updateLinks: (entry) => updateLinks(entry, fileDraft),
     });
 
     const savingEntry = removeDisabledLocales(result.savingEntry);

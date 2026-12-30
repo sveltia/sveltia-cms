@@ -2,7 +2,11 @@
 import { describe, expect, test, vi } from 'vitest';
 
 import { getPreviewPath } from '$lib/services/contents/entry';
-import { getLinkPath, getSitePath } from '$lib/services/contents/entry/site-path';
+import {
+  getLinkPath,
+  getSitePath,
+  normalizeSitePath,
+} from '$lib/services/contents/entry/site-path';
 
 vi.mock('$lib/services/contents/entry', () => ({
   getPreviewPath: vi.fn(),
@@ -51,5 +55,15 @@ describe('Test getLinkPath()', () => {
     vi.mocked(getPreviewPath).mockReturnValue('posts/foo');
 
     expect(getLinkPath({ collection: {}, slug: 'foo' })).toBe('/posts/foo');
+  });
+});
+
+describe('Test normalizeSitePath()', () => {
+  test('should trim each segment', () => {
+    expect(normalizeSitePath(' /posts / foo /')).toBe('/posts/foo/');
+  });
+
+  test('should return `undefined` as is', () => {
+    expect(normalizeSitePath(undefined)).toBeUndefined();
   });
 });

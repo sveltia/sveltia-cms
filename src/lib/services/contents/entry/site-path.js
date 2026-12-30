@@ -5,6 +5,21 @@ import { getPreviewPath } from '$lib/services/contents/entry';
  */
 
 /**
+ * Normalize a site path for a comparison, so the whitespace a save trims off a value isn’t seen as
+ * a change of the path.
+ * @template {string | undefined} T
+ * @param {T} path Path.
+ * @returns {T} Normalized path.
+ */
+export const normalizeSitePath = (path) =>
+  /** @type {T} */ (
+    path
+      ?.split('/')
+      .map((segment) => segment.trim())
+      .join('/')
+  );
+
+/**
  * Get the given entry’s site-relative path on the live site, based on the `preview_path` option.
  * Unlike {@link getPreviewPath}, the result always has a leading slash, as Hugo and Zola resolve an
  * alias relative to the current page without one.

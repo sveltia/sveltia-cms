@@ -17,7 +17,8 @@ import {
   recheckPullRequest,
   runPrePublishHook,
 } from '$lib/services/workflow/publish-update';
-import { commitWorkflowChanges } from '$lib/services/workflow/save';
+import { buildRenameChanges } from '$lib/services/workflow/rename-changes';
+import { commitWorkflowChanges, updateRewrittenCompanions } from '$lib/services/workflow/save';
 import { getWorkflowService } from '$lib/services/workflow/service';
 import { updateWorkflowStatus } from '$lib/services/workflow/status';
 import {
@@ -127,7 +128,8 @@ const callMergeHooks = async (type, hookArgs, companionHookArgs) => {
 
 /**
  * Call the `prePublish` hooks for the entry being merged, then for the new entries that ride along
- * in its pull request, and commit whatever they have changed to the branch, all in one commit.
+ * in its pull request, and commit whatever they have changed to the branch, all in one commit. If
+ * that changes the URL of the entry’s page, like a date in it, the links in other entries follow.
  * @param {UnpublishedEntry} entry Unpublished entry.
  * @param {ReturnType<typeof getEventHookArgs>} hookArgs Arguments for the entry, if its collection
  * is still configured.
@@ -152,12 +154,24 @@ const applyPrePublishHooks = async (entry, hookArgs, companionHookArgs) => {
     updates.map(({ originalEntry, updatedEntry }) => [originalEntry, updatedEntry]),
   );
 
+  const renamed = mainUpdate
+    ? await buildRenameChanges({
+        collection: mainUpdate.collection,
+        collectionFile: mainUpdate.collectionFile,
+        originalEntry: entry,
+        savingEntry: mainUpdate.updatedEntry,
+        changes: mainUpdate.changes,
+        // The other entries the hooks have changed are written here
+        pendingEntries: companionUpdates.flatMap((update) => update?.updatedEntry ?? []),
+      })
+    : undefined;
+
   const savingEntry = mainUpdate?.updatedEntry ?? entry;
 
   // Unlike a save, this asks for no commit message, and leaves a scheduled publish alone, as the
   // merge that follows cancels it
   const { commit, unpublishedEntry } = await commitWorkflowChanges({
-    changes: updates.flatMap(({ changes }) => changes),
+    changes: [...updates.flatMap(({ changes }) => changes), ...(renamed?.changes ?? [])],
     savingEntry,
     options: {
       commitType: 'update',
@@ -172,10 +186,15 @@ const applyPrePublishHooks = async (entry, hookArgs, companionHookArgs) => {
     slug: entry.slug,
     existingEntry: entry,
     branch: pullRequest.branch,
-    companions: companions.map((companion) => ({
-      ...companion,
-      entry: updatedEntries.get(companion.entry) ?? companion.entry,
-    })),
+    companions: updateRewrittenCompanions({
+      collectionName,
+      companions: companions.map((companion) => ({
+        ...companion,
+        entry: updatedEntries.get(companion.entry) ?? companion.entry,
+      })),
+      rewrittenEntries: renamed ? [...renamed.cascadeEntries, ...renamed.movedEntries] : [],
+      revertedIds: renamed?.revertedIds ?? [],
+    }),
   });
 
   try {

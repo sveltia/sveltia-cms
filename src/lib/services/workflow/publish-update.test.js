@@ -7,6 +7,7 @@ import {
   buildEntryUpdateChanges,
   createSyntheticDraft,
 } from '$lib/services/contents/entry/changes';
+import { createOwnLinkUpdater } from '$lib/services/contents/entry/links/update';
 import { refreshPermalinks } from '$lib/services/contents/entry/permalink';
 import { recheckPullRequest, runPrePublishHook } from '$lib/services/workflow/publish-update';
 import { recordApproval } from '$lib/services/workflow/status';
@@ -25,6 +26,16 @@ vi.mock('$lib/services/contents/entry/changes', () => ({
   buildEntryUpdateChanges: vi.fn(async ({ entry }) =>
     Object.values(entry.locales).map(({ path }) => ({ action: 'update', path })),
   ),
+}));
+vi.mock('$lib/services/contents/entry/links/update', () => ({
+  createOwnLinkUpdater: vi.fn(() => ({
+    /**
+     * Keep an entry as is.
+     * @param {any} entry Entry.
+     * @returns {any} Entry.
+     */
+    update: (entry) => entry,
+  })),
 }));
 vi.mock('$lib/services/contents/entry/permalink', () => ({
   refreshPermalinks: vi.fn(({ entry }) => entry),
@@ -145,6 +156,33 @@ describe('runPrePublishHook()', () => {
 
     expect(update?.updatedEntry.locales.ja.content.url).toBe('/published');
     expect(update?.changes.map(({ path }) => path)).toEqual(['en/hello.md', 'ja/hello.md']);
+  });
+
+  test('updates the links in the entry to the URL the hooks give its page', async () => {
+    const entry = createEntry();
+    const collectionFile = /** @type {any} */ ({ name: 'file', _i18n: { defaultLocale: 'en' } });
+
+    const update = vi.fn((/** @type {any} */ saving) => ({
+      ...saving,
+      locales: {
+        ...saving.locales,
+        ja: { ...saving.locales.ja, content: { title: '[a](/new)' } },
+      },
+    }));
+
+    vi.mocked(createOwnLinkUpdater).mockReturnValueOnce(/** @type {any} */ ({ update }));
+    registerHook(({ entry: map }) => map.setIn(['data', 'title'], 'Published'));
+
+    const result = await runPrePublishHook({ entry, collection, collectionFile });
+
+    expect(createOwnLinkUpdater).toHaveBeenCalledWith({
+      collection,
+      collectionFile,
+      originalEntry: entry,
+      savingEntry: update.mock.calls[0][0],
+    });
+    expect(result?.updatedEntry.locales.ja.content.title).toBe('[a](/new)');
+    expect(result?.changes.map(({ path }) => path)).toEqual(['en/hello.md', 'ja/hello.md']);
   });
 
   test('lets a hook stop the publish, leaving the entry as it was', async () => {

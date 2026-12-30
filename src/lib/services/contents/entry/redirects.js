@@ -7,7 +7,7 @@ import {
   removeAliases,
 } from '$lib/services/contents/entry/aliases';
 import { mapEntryContent } from '$lib/services/contents/entry/locales';
-import { getSitePath } from '$lib/services/contents/entry/site-path';
+import { getSitePath, normalizeSitePath } from '$lib/services/contents/entry/site-path';
 import { isValueEmpty } from '$lib/services/utils/object';
 import { isNonEmptyString } from '$lib/services/utils/string';
 import {
@@ -66,18 +66,6 @@ const getLiveEntry = (originalEntry, collectionName) => {
 
   return originalEntry;
 };
-
-/**
- * Normalize a site path for a comparison, so the whitespace a save trims off a value isn’t seen as
- * a change of the path.
- * @param {string | undefined} path Path.
- * @returns {string | undefined} Normalized path.
- */
-const normalizePath = (path) =>
-  path
-    ?.split('/')
-    .map((segment) => segment.trim())
-    .join('/');
 
 /**
  * Replace the alias list in the given content.
@@ -190,7 +178,7 @@ export const addRedirectAliases = ({
     // A path that can’t be worked out for the new content only counts if the file has moved too
     const changed =
       previousPath !== undefined &&
-      normalizePath(previousPath) !== normalizePath(currentPath) &&
+      normalizeSitePath(previousPath) !== normalizeSitePath(currentPath) &&
       (currentPath !== undefined || liveFilePath !== path);
 
     // A draft that has gone back to the published path must not keep an alias for it
@@ -198,7 +186,8 @@ export const addRedirectAliases = ({
       !changed &&
       liveEntry !== originalEntry &&
       currentPath !== undefined &&
-      normalizePath(getPath(originalEntry, locale, undefined)) !== normalizePath(currentPath);
+      normalizeSitePath(getPath(originalEntry, locale, undefined)) !==
+        normalizeSitePath(currentPath);
 
     if (!changed && !returned) {
       return content;

@@ -77,6 +77,23 @@ const BARE_AUTOLINK_REGEX =
   /(?<![a-z\d])(?:https?:\/\/|www\.)(?:(?!\]\()[^\s<])+|(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+/gi;
 
 /**
+ * Find the raw HTML without any text to be shown, the HTML elements that hold code, and the tags
+ * and code blocks of a template language. Nothing in them is a link or a component.
+ * @param {string} value Value.
+ * @param {TextRange[]} codeRanges Ranges of the code, where there are none of them.
+ * @param {TextEditorSyntax} [syntax] Syntax of the field.
+ * @returns {TextRange[]} Ranges.
+ */
+export const findLiteralRanges = (value, codeRanges, syntax) =>
+  [
+    ...(syntax?.name === mdxEditorSyntax.name
+      ? [MDX_ELEMENT_REGEX]
+      : [RAW_HTML_REGEX, CODE_ELEMENT_REGEX]),
+    TEMPLATE_CODE_BLOCK_REGEX,
+    TEMPLATE_TAG_REGEX,
+  ].flatMap((regex) => findRanges(value, regex, codeRanges));
+
+/**
  * Find the ranges in which a component can’t be changed. One that starts along with a range is not
  * in it, as it can be a whole tag or comment itself, like `<script src="…"></script>`.
  * @param {string} value Value.
@@ -91,13 +108,7 @@ export const findProtectedRanges = (value, { codeRanges, codeLineRanges, syntax 
   const allCodeRanges = [...codeRanges, ...codeLineRanges];
 
   const ranges = [
-    ...[
-      ...(syntax?.name === mdxEditorSyntax.name
-        ? [MDX_ELEMENT_REGEX]
-        : [RAW_HTML_REGEX, CODE_ELEMENT_REGEX]),
-      TEMPLATE_CODE_BLOCK_REGEX,
-      TEMPLATE_TAG_REGEX,
-    ].flatMap((regex) => findRanges(value, regex, allCodeRanges)),
+    ...findLiteralRanges(value, allCodeRanges, syntax),
     ...findMultilineLinkAndTagRanges(value, allCodeRanges),
   ];
 

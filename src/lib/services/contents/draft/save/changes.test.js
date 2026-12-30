@@ -731,6 +731,34 @@ describe('draft/save/changes', () => {
       vi.mocked(callEventHooks).mockReset();
     });
 
+    it('should update the links after the hooks, without counting it as a hook change', async () => {
+      const { createEntryPath } = await import('./entry-path');
+      const { serializeContent } = await import('./serialize');
+      const { formatEntryFile } = await import('$lib/services/contents/file/format');
+      const { callEventHooks } = await import('$lib/services/api/events');
+
+      vi.mocked(createEntryPath).mockReturnValue('posts/test-post.md');
+      vi.mocked(serializeContent).mockImplementation(({ valueMap }) => valueMap);
+      vi.mocked(formatEntryFile).mockImplementation(async ({ content }) => content.title);
+      vi.mocked(callEventHooks).mockResolvedValue(undefined);
+
+      const updateLinks = vi.fn((/** @type {any} */ entry) => ({
+        ...entry,
+        locales: { en: { ...entry.locales.en, content: { title: 'Linked' } } },
+      }));
+
+      const result = await createSavingEntryData({
+        draft: createSimpleDraft(),
+        slugs: simpleSlugs,
+        updateLinks,
+      });
+
+      expect(callEventHooks).toHaveBeenCalledBefore(updateLinks);
+      expect(result.savingEntry.locales.en.content).toEqual({ title: 'Linked' });
+      expect(result.changes).toMatchObject([{ data: 'Linked' }]);
+      expect(result.updatedByHooks).toBe(false);
+    });
+
     it('should refresh the permalink once the prePublish hooks have changed the entry', async () => {
       const { createEntryPath } = await import('./entry-path');
       const { serializeContent } = await import('./serialize');
@@ -3519,6 +3547,40 @@ describe('draft/save/changes', () => {
         expect(pendingEntry.changes).toHaveLength(paths.length + 1);
       },
     );
+
+    it('should rebuild the file changes of an entry with links updated', async () => {
+      const { getCollection } = await import('$lib/services/contents/collection');
+      const { callEventHooks } = await import('$lib/services/api/events');
+      const { serializeContent } = await import('./serialize');
+      const { formatEntryFile } = await import('$lib/services/contents/file/format');
+
+      vi.mocked(getCollection).mockReturnValue(createCollection());
+      vi.mocked(callEventHooks).mockResolvedValue(undefined);
+      vi.mocked(serializeContent).mockImplementation(({ valueMap }) => valueMap);
+      vi.mocked(formatEntryFile).mockImplementation(async ({ content }) => content.title);
+
+      const locales = {
+        _default: { slug: 'svelte', path: 'tags/svelte.md', content: { title: 'Svelte' } },
+      };
+
+      const pendingEntry = createPendingEntry(locales);
+
+      const result = await preparePendingEntryCommit(pendingEntry, {
+        /**
+         * Change the content, as updating a link does.
+         * @param {any} entry Entry.
+         * @returns {any} Entry.
+         */
+        updateLinks: (entry) => ({
+          ...entry,
+          locales: { _default: { ...entry.locales._default, content: { title: 'Linked' } } },
+        }),
+      });
+
+      expect(result.entry.locales._default.content).toEqual({ title: 'Linked' });
+      expect(result.changes.at(-1)).toMatchObject({ path: 'tags/svelte.md', data: 'Linked' });
+      expect(pendingEntry.entry.locales).toEqual(locales);
+    });
 
     it('should rebuild the file changes of an entry using an image replaced in another', async () => {
       const { getCollection } = await import('$lib/services/contents/collection');

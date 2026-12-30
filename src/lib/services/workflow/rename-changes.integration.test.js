@@ -379,6 +379,19 @@ describe('renaming an entry again in a pull request', () => {
     expect(result.changes.map(({ path }) => path)).toEqual([getPath(hello)]);
   });
 
+  test('keeps a listed entry the save writes itself in the pull request', async () => {
+    const { entry } = await renameFirst('products', drill, rename('power-drill'), [
+      { collectionName: 'posts', entry: hello, edited: true },
+    ]);
+
+    const args = saveArgs('products', entry, rename('drill'));
+
+    expect((await buildRenameChanges(args)).revertedIds).toEqual([hello.id]);
+    expect((await buildRenameChanges({ ...args, pendingEntries: [hello] })).revertedIds).toEqual(
+      [],
+    );
+  });
+
   test('refuses to overwrite a file it can’t read', async () => {
     const { entry } = await renameFirst('products', drill, rename('power-drill'));
 

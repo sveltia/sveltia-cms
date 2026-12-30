@@ -18,6 +18,8 @@ import { buildNestedMoveChanges } from '$lib/services/contents/collection/nested
 import { planEntryAssetMoves } from '$lib/services/contents/draft/save/asset-move';
 import { getEntryRelativeAssets } from '$lib/services/contents/entry/assets';
 import { buildTargetChanges } from '$lib/services/contents/entry/cascade';
+import { getRelocations } from '$lib/services/contents/entry/links/relocations';
+import { collectLinkTargets, createLinkUpdater } from '$lib/services/contents/entry/links/update';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { collectRenameTargets } from '$lib/services/contents/entry/relations/cascade/update';
 import { getEditedCompanionPaths, getUpdatedEntry } from '$lib/services/workflow';
@@ -41,6 +43,7 @@ import { classifyPath } from '$lib/services/workflow/verify';
  * CascadeTarget,
  * Entry,
  * InternalCollection,
+ * InternalCollectionFile,
  * UnpublishedEntry,
  * WorkflowBackendService,
  * WorkflowChangedFile,
@@ -77,16 +80,21 @@ const getPathChanges = (files) =>
  * @param {object} args Arguments.
  * @param {UnpublishedEntry} args.entry Unpublished entry being published.
  * @param {InternalCollection} args.collection Collection the entry belongs to.
+ * @param {InternalCollectionFile} [args.collectionFile] Collection file of the entry.
  * @param {Entry | undefined} args.updatedEntry Published version of the entry.
  * @param {boolean} args.deletion Whether the entry is being deleted.
  * @param {boolean} [args.components] Whether to update the references made by editor components.
  * @returns {CascadeTarget[]} Referencing entries, with their references rewritten.
  */
-const getReferencingTargets = ({ entry, collection, updatedEntry, deletion, components }) => {
-  const { fileName } = entry.workflow;
-  const collectionFile = getCollectionFile(collection, fileName);
-
-  return deletion
+const getReferencingTargets = ({
+  entry,
+  collection,
+  collectionFile,
+  updatedEntry,
+  deletion,
+  components,
+}) =>
+  deletion
     ? getDeletionTargets(entry, { collection, collectionFile, components })
     : collectRenameTargets({
         collection,
@@ -95,14 +103,14 @@ const getReferencingTargets = ({ entry, collection, updatedEntry, deletion, comp
         savingEntry: entry,
         components,
       });
-};
 
 /**
  * Build the files of the other entries written along with an entry that has been renamed or moved
- * since its published version, or is being deleted. Nothing remembered about the files is changed,
- * as they’re only looked at.
+ * since its published version, whose page has gone to another URL, or that is being deleted.
+ * Nothing remembered about the files is changed, as they’re only looked at.
  * @param {object} args Arguments.
  * @param {InternalCollection} args.collection Collection the entry belongs to.
+ * @param {InternalCollectionFile} [args.collectionFile] Collection file of the entry.
  * @param {Entry | undefined} args.updatedEntry Published version of the entry.
  * @param {Entry} args.entry Entry being published or saved.
  * @param {CascadeTarget[]} args.targets Referencing entries.
@@ -110,38 +118,69 @@ const getReferencingTargets = ({ entry, collection, updatedEntry, deletion, comp
  * @param {Entry[]} [args.updatedEntries] Entries moving along as they’re to be moved: see
  * {@link buildNestedMoveChanges}.
  * @param {boolean} [args.recordRedirects] Whether to record the previous paths in the `aliases`.
+ * @param {boolean} [args.updateLinks] Whether to update the links to the pages that go to another
+ * URL. `false` is for a deletion, and reproduces the files earlier versions of the CMS wrote.
  * @returns {Promise<Map<string, string | null>>} Text of each file, keyed by path, or `null` for a
  * file moved away.
  */
 export const buildRewriteFiles = async ({
   collection,
+  collectionFile,
   updatedEntry,
   entry,
   targets,
   moved,
   updatedEntries,
   recordRedirects,
+  updateLinks = true,
 }) => {
   /** @type {Map<string, string | null>} */
   const files = new Map();
   const options = { recordRedirects, dryRun: true };
+  const placeArgs = { collection, originalEntry: updatedEntry, savingEntry: entry };
 
-  const [{ changes: cascadeChanges }, { changes: moveChanges }] = await Promise.all([
-    buildTargetChanges({ targets, ...options }),
-    moved
-      ? buildNestedMoveChanges({
+  const links = createLinkUpdater(
+    updateLinks ? getRelocations({ ...placeArgs, collectionFile }) : [],
+  );
+
+  const [{ changes: cascadeChanges }, { changes: moveChanges, savingEntries: movedEntries }] =
+    await Promise.all([
+      buildTargetChanges({
+        targets: targets.map((target) => ({ ...target, entry: links.update(target.entry) })),
+        ...options,
+      }),
+      moved
+        ? buildNestedMoveChanges({
+            ...placeArgs,
+            /**
+             * Update the links in an entry moving along.
+             * @param {Entry} movedEntry Entry.
+             * @returns {Promise<Entry>} Updated entry.
+             */
+            updateEntry: async (movedEntry) => links.update(movedEntry),
+            updatedEntries,
+            ...options,
+          })
+        : { changes: [], savingEntries: [] },
+    ]);
+
+  const { changes: linkChanges } = await buildTargetChanges({
+    targets: updatedEntry
+      ? collectLinkTargets({
+          links,
           collection,
           originalEntry: updatedEntry,
-          savingEntry: entry,
-          updatedEntries,
-          ...options,
+          excludeIds: [...targets.map((target) => target.entry), ...movedEntries].map(
+            ({ id }) => id,
+          ),
         })
-      : { changes: [] },
-  ]);
+      : [],
+    ...options,
+  });
 
   // In the order the save commits them, so a file written twice is left the way the last write
   // leaves it
-  [...cascadeChanges, ...moveChanges].forEach(({ path, previousPath, data }) => {
+  [...cascadeChanges, ...moveChanges, ...linkChanges].forEach(({ path, previousPath, data }) => {
     if (previousPath) {
       files.set(previousPath, null);
     }
@@ -154,17 +193,19 @@ export const buildRewriteFiles = async ({
 
 /**
  * Get the other entries’ files the CMS writes along with the given entry: those of the entries
- * whose references to it a rename or a deletion rewrites, and, in a nested collection with
- * subfolders, those of the entries below the folder of an entry being moved, which move along with
- * it. They’re worked out from the published entries with the same functions the CMS committed them
- * with, so the pull request has to hold them exactly as written: the board doesn’t show them, and
- * checking their paths alone would let any change to such an entry through.
+ * whose references to it a rename or a deletion rewrites, those of the entries with a link to a
+ * page whose URL changes, and, in a nested collection with subfolders, those of the entries below
+ * the folder of an entry being moved, which move along with it. They’re worked out from the
+ * published entries with the same functions the CMS committed them with, so the pull request has to
+ * hold them exactly as written: the board doesn’t show them, and checking their paths alone would
+ * let any change to such an entry through.
  *
- * A pull request saved by an earlier version of the CMS holds these files without the previous path
- * of each entry added to its `aliases`, or without the references made by editor components
- * updated, or both. An entry that moves along can also hold its references to the moved entry as
- * they were. So those forms are accepted as well. They’re only worked out when a file on the branch
- * differs from the current form.
+ * A pull request saved by an earlier version of the CMS holds these files without the links
+ * updated. An even earlier one also holds them without the previous path of each entry added to its
+ * `aliases`, or without the references made by editor components updated, or both. An entry that
+ * moves along can also hold its references to the moved entry as they were. So those forms are
+ * accepted as well. They’re only worked out when a file on the branch differs from the current
+ * form.
  * @param {object} args Arguments.
  * @param {UnpublishedEntry} args.entry Unpublished entry being published.
  * @param {InternalCollection | undefined} args.collection Collection the entry belongs to.
@@ -187,19 +228,21 @@ const getExpectedRewrites = async ({
     return new Map();
   }
 
-  const targetArgs = { entry, collection, updatedEntry, deletion };
+  const collectionFile = getCollectionFile(collection, entry.workflow.fileName);
+  const targetArgs = { entry, collection, collectionFile, updatedEntry, deletion };
   const targets = getReferencingTargets(targetArgs);
 
   /**
    * Build the files written along with the entry.
-   * @param {{ recordRedirects?: boolean, updatedEntries?: Entry[] }} options Options.
-   * `updatedEntries` is for the entries moving along: see {@link buildNestedMoveChanges}.
+   * @param {{ recordRedirects?: boolean, updatedEntries?: Entry[], updateLinks?: boolean }} options
+   * Options. `updatedEntries` is for the entries moving along: see {@link buildNestedMoveChanges}.
    * @param {CascadeTarget[]} [referencingTargets] Referencing entries.
    * @returns {Promise<Map<string, string | null>>} Text of each file, keyed by path.
    */
   const build = (options, referencingTargets = targets) =>
     buildRewriteFiles({
       collection,
+      collectionFile,
       updatedEntry,
       entry,
       targets: referencingTargets,
@@ -207,7 +250,8 @@ const getExpectedRewrites = async ({
       ...options,
     });
 
-  const current = await build({});
+  // Nothing goes to another URL with a deletion
+  const current = await build({ updateLinks: !deletion });
 
   const differs = [...current].some(
     ([path, text]) => branchFiles.has(path) && branchFiles.get(path)?.text !== text,
@@ -218,15 +262,16 @@ const getExpectedRewrites = async ({
 
   if (differs) {
     const plainTargets = getReferencingTargets({ ...targetArgs, components: false });
+    const updateLinks = false;
     // The entries moving along were moved as stored, without the references updated
-    /** @type {Entry[]} */
-    const updatedEntries = [];
+    const oldOptions = { updateLinks, updatedEntries: [] };
 
     earlierForms.push(
       ...(await Promise.all([
-        build({ recordRedirects: false, updatedEntries }),
-        build({ updatedEntries }, plainTargets),
-        build({ recordRedirects: false, updatedEntries }, plainTargets),
+        build({ updateLinks }),
+        build({ ...oldOptions, recordRedirects: false }),
+        build(oldOptions, plainTargets),
+        build({ ...oldOptions, recordRedirects: false }, plainTargets),
       ])),
     );
   }

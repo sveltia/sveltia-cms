@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import {
   getCodeRanges,
+  isEscaped,
   isWithinHTMLBlock,
   isWithinRanges,
   maskRanges,
@@ -190,5 +191,17 @@ describe('getCodeRanges() across blocks', () => {
 
   test('doesn’t split a cell at an escaped pipe', () => {
     expect(getCode('| a |\n| - |\n| `b\\|c` |')).toEqual(['`b\\|c`']);
+  });
+});
+
+describe('isEscaped()', () => {
+  test('looks for an odd number of backslashes before the character', () => {
+    expect(isEscaped('a[', 1)).toBe(false);
+    expect(isEscaped('\\[', 1)).toBe(true);
+    expect(isEscaped('\\\\[', 2)).toBe(false);
+  });
+
+  test('stops at the given index', () => {
+    expect(isEscaped('\\[', 1, 1)).toBe(false);
   });
 });

@@ -15,6 +15,8 @@ import { rewriteEntryAssetReferences } from '$lib/services/contents/draft/save/a
 import { resolveCacheDB } from '$lib/services/contents/draft/save/file-changes';
 import { buildReferenceChanges } from '$lib/services/contents/draft/save/reference-changes';
 import { buildTargetChanges } from '$lib/services/contents/entry/cascade';
+import { getBranchRelocations } from '$lib/services/contents/entry/links/relocations';
+import { createLinkUpdater, findLinkTargets } from '$lib/services/contents/entry/links/update';
 import { recordSitePaths } from '$lib/services/contents/entry/path-records';
 import { getEntryLocaleFile, getEntryPaths } from '$lib/services/contents/entry/paths';
 import {
@@ -155,17 +157,24 @@ const toBranchVersion = ({ entry, publishedEntry }, pullRequest) =>
   });
 
 /**
- * Update the references in the entries edited on the branch, from both the published version of
- * the renamed entry, which edits may have been made from, and the version on the branch.
+ * Update the references and links in the entries edited on the branch, from both the published
+ * version of the renamed entry, which edits may have been made from, and the version on the branch.
  * @param {object} args Arguments.
  * @param {BranchEdit[]} args.edits Edited entries.
  * @param {Entry[]} args.originalEntries Versions of the renamed entry to update references from.
+ * @param {ReturnType<typeof createLinkUpdater>} args.links Link updater.
  * @param {WorkflowPullRequest} args.pullRequest Pull request.
  * @param {Parameters<typeof buildCascadeChanges>[0]} args.cascadeArgs Arguments for
  * `buildCascadeChanges()`.
  * @returns {Promise<Map<string, Entry>>} Updated entries, keyed by ID.
  */
-const updateEditedReferences = async ({ edits, originalEntries, pullRequest, cascadeArgs }) => {
+const updateEditedReferences = async ({
+  edits,
+  originalEntries,
+  links,
+  pullRequest,
+  cascadeArgs,
+}) => {
   /**
    * Update the references from one version of the renamed entry.
    * @param {Map<string, Entry>} updated Entries updated so far.
@@ -192,10 +201,20 @@ const updateEditedReferences = async ({ edits, originalEntries, pullRequest, cas
   };
 
   // One after the other, as each update starts from the result of the one before
-  return originalEntries.reduce(
+  const updatedEntries = await originalEntries.reduce(
     async (result, originalEntry) => update(await result, originalEntry),
     Promise.resolve(/** @type {Map<string, Entry>} */ (new Map())),
   );
+
+  edits.forEach(({ entry }) => {
+    const linkUpdate = links.find(updatedEntries.get(entry.id) ?? entry);
+
+    if (linkUpdate) {
+      updatedEntries.set(entry.id, linkUpdate.entry);
+    }
+  });
+
+  return updatedEntries;
 };
 
 /**
@@ -236,7 +255,7 @@ const fitToBranch = (change, branchFiles) => {
 
 /**
  * Work out the changes to the other entries for a save that renames or moves an entry that already
- * has a pull request and a published version.
+ * has a pull request and a published version, or changes the URL of its page.
  * @param {object} args Arguments.
  * @param {InternalCollection} args.collection Collection of the entry.
  * @param {InternalCollectionFile} [args.collectionFile] Collection file of the entry.
@@ -270,7 +289,13 @@ export const buildRenameChanges = async ({
 
   const publishedEntry = getUpdatedEntry(branchEntry);
 
-  if (!publishedEntry || !isRelocated(branchEntry, savingEntry)) {
+  if (
+    !publishedEntry ||
+    (!isRelocated(branchEntry, savingEntry) &&
+      // The URL can also depend on any other value, like a date
+      !createLinkUpdater([{ id: publishedEntry.id, before: branchEntry, after: savingEntry }])
+        .active)
+  ) {
     return undefined;
   }
 
@@ -282,6 +307,7 @@ export const buildRenameChanges = async ({
 
   const rewrites = await buildRewriteFiles({
     collection,
+    collectionFile,
     updatedEntry: publishedEntry,
     entry: branchEntry,
     targets: branchTargets,
@@ -312,13 +338,18 @@ export const buildRenameChanges = async ({
   // An entry that both moves and refers to the renamed one is written by the move
   /** @type {Map<string, InternalCollection>} */
   const writtenEntries = new Map([
-    ...[...branchTargets, ...collectRenameTargets({ ...targetArgs, savingEntry })].map(
-      (target) => /** @type {const} */ ([target.entry.id, target.collection]),
-    ),
+    ...[
+      ...findLinkTargets({ ...targetArgs, savingEntry: branchEntry }),
+      ...findLinkTargets({ ...targetArgs, savingEntry }),
+      ...branchTargets,
+      ...collectRenameTargets({ ...targetArgs, savingEntry }),
+    ].map((target) => /** @type {const} */ ([target.entry.id, target.collection])),
     ...[...movedOnBranch.keys(), ...destinations.keys()].map(
       (id) => /** @type {const} */ ([id, collection]),
     ),
   ]);
+
+  const pendingIds = pendingEntries.map(({ id }) => id);
 
   const { edits, removedIds } = await findBranchEdits({
     branchFiles,
@@ -326,12 +357,21 @@ export const buildRenameChanges = async ({
     movedEntries: movedOnBranch,
     writtenEntries,
     // The entry itself, and those the save writes from a Relation field
-    excludeIds: new Set([publishedEntry.id, ...pendingEntries.map(({ id }) => id)]),
+    excludeIds: new Set([publishedEntry.id, ...pendingIds]),
   });
 
   const updated = await updateEditedReferences({
     edits,
     originalEntries: [publishedEntry, branchEntry],
+    links: createLinkUpdater(
+      getBranchRelocations({
+        collection,
+        collectionFile,
+        publishedEntry,
+        branchEntry,
+        savingEntry,
+      }),
+    ),
     pullRequest,
     cascadeArgs: { collection, collectionFile, savingEntry, updateEntry },
   });
@@ -353,6 +393,7 @@ export const buildRenameChanges = async ({
       savingEntry,
       updateEntry,
       excludeIds: new Set([...edits.map(({ entry }) => entry.id), ...removedIds]),
+      excludeLinkIds: pendingIds,
     },
     editedEntries,
   );
@@ -408,6 +449,7 @@ export const buildRenameChanges = async ({
       ({ id }) => id,
     ),
     ...removedIds,
+    ...pendingIds,
   ]);
 
   return {

@@ -2,7 +2,12 @@
 
 import { describe, expect, test } from 'vitest';
 
-import { findLinkAndTagRanges, findMultilineLinkAndTagRanges } from './link-ranges';
+import {
+  findLinkAndTagMatches,
+  findLinkAndTagRanges,
+  findLinkDefinitionMatches,
+  findMultilineLinkAndTagRanges,
+} from './link-ranges';
 
 describe('findLinkAndTagRanges()', () => {
   const find = (/** @type {string} */ value, /** @type {[number, number][]} */ codeRanges = []) =>
@@ -102,5 +107,44 @@ describe('findMultilineLinkAndTagRanges()', () => {
       find('[a]: /b "c"\n> [d]: </e f>\n1. - [g]:\n  /h\n        [i]: /j').slice(0, 4),
     ).toEqual(['[a]: /b "c"', '[d]: </e f>', '[g]:\n  /h', '[i]: /j']);
     expect(find('[^a]: /b\nc [d]: /e\n[f]: g h')).toEqual([]);
+  });
+});
+
+describe('findLinkAndTagMatches()', () => {
+  test('gives the destination and text of each link, and tells an image', () => {
+    const matches = findLinkAndTagMatches('[a](/b "t") ![c](</d>) \\![e](/f) <br>', []);
+
+    expect(
+      matches.map(({ 0: markup, groups }) => [
+        markup,
+        groups?.text,
+        groups?.destination,
+        groups?.image !== undefined,
+      ]),
+    ).toEqual([
+      ['](/b "t")', 'a', '/b', false],
+      ['](</d>)', 'c', '</d>', true],
+      ['](/f)', 'e', '/f', false],
+      ['<br>', undefined, undefined, false],
+    ]);
+  });
+
+  test('ignores what starts in code', () => {
+    expect(findLinkAndTagMatches('`<a\n`b>', [[0, 5]])).toEqual([]);
+  });
+});
+
+describe('findLinkDefinitionMatches()', () => {
+  test('gives the label and the destination of each definition', () => {
+    const matches = findLinkDefinitionMatches('[a]: /b "c"\n> [d]: </e f>\n[^g]: /h', []);
+
+    expect(matches.map((match) => [match[1], match.groups?.destination])).toEqual([
+      ['a', '/b'],
+      ['d', '</e f>'],
+    ]);
+  });
+
+  test('ignores a definition in code', () => {
+    expect(findLinkDefinitionMatches('```\n[a]: /b\n```', [[0, 15]])).toEqual([]);
   });
 });

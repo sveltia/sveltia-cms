@@ -643,6 +643,8 @@ export const prepareSavingEntryData = async ({ draft, ...args }) => {
  * has been taken already.
  * @param {EntryAssetMovePlan} [args.assetMovePlan] Plan of the assets moved along with an entry
  * with companion files. It’s worked out from the entry itself by default.
+ * @param {(entry: Entry) => Entry} [args.updateLinks] Function updating the links in the entry to
+ * the pages that go to another URL with the save.
  * @returns {Promise<{ savingEntry: Entry, savingAssets: Asset[], changes: FileChange[],
  * updatedByHooks: boolean }>} Saving entry, assets and file changes, and whether the event hooks
  * have updated the content.
@@ -659,6 +661,7 @@ export const createSavingEntryData = async ({
   priorSavingAssets,
   prepared,
   assetMovePlan,
+  updateLinks = (entry) => entry,
 }) => {
   const { id, collection, collectionFile } = draft;
   const { defaultLocaleSlug } = slugs;
@@ -760,6 +763,14 @@ export const createSavingEntryData = async ({
     });
   }
 
+  // A hook updating the entry replaces the content of the locales
+  const updatedByHooks = Object.values(savingEntry.locales).some(
+    ({ content }, index) => content !== contentsBeforeHooks[index],
+  );
+
+  // A hook can also change the entry’s path on the live site
+  savingEntry = updateLinks(savingEntry);
+
   changes.push(
     ...(await buildEntryFileChanges({
       draft,
@@ -782,11 +793,6 @@ export const createSavingEntryData = async ({
     })),
   );
 
-  // A hook updating the entry replaces the content of the locales
-  const updatedByHooks = Object.values(savingEntry.locales).some(
-    ({ content }, index) => content !== contentsBeforeHooks[index],
-  );
-
   return { savingEntry, savingAssets, changes, updatedByHooks };
 };
 
@@ -795,21 +801,23 @@ export const createSavingEntryData = async ({
  * it: call the `preSave` event hooks, and the `prePublish` ones if the commit publishes it, which
  * are held back until then, so they don’t run for an entry that is discarded along with the draft.
  * The images in the entry whose files are replaced in another entry of the commit are updated as
- * well. If any of this updates the entry, its file changes are built again from the updated
- * content, each the same way as before: created for a new entry, and updated for an existing one;
- * the other changes, like the assets uploaded with the entry, are kept.
- * The pending entry itself is left as is, so a retry after a failed commit starts over from it.
+ * well, and so are the links to the pages that go to another URL with the commit. If any of this
+ * updates the entry, its file changes are built again from the updated content, each the same way
+ * as before: created for a new entry, and updated for an existing one; the other changes, like the
+ * assets uploaded with the entry, are kept. The pending entry itself is left as is, so a retry
+ * after a failed commit starts over from it.
  * @param {PendingEntry} pendingEntry Pending entry.
  * @param {object} [options] Options.
  * @param {ImageReplacement[]} [options.otherReplacements] Images replaced in the other entries of
  * the commit.
  * @param {boolean} [options.directPublish] Whether the commit publishes the entry straight to the
  * configured branch.
+ * @param {(entry: Entry) => Entry} [options.updateLinks] Function updating the links in the entry.
  * @returns {Promise<PendingEntry>} Pending entry to commit.
  */
 export const preparePendingEntryCommit = async (
   pendingEntry,
-  { otherReplacements = [], directPublish = false } = {},
+  { otherReplacements = [], directPublish = false, updateLinks = (entry) => entry } = {},
 ) => {
   const { collectionName, entry, changes, baseEntry } = pendingEntry;
 
@@ -825,7 +833,7 @@ export const preparePendingEntryCommit = async (
   const collection = /** @type {InternalEntryCollection} */ (getCollection(collectionName));
 
   /** @type {Entry} */
-  const savingEntry = {
+  let savingEntry = {
     ...entry,
     locales: Object.fromEntries(
       Object.entries(locales).map(([locale, localizedEntry]) => [locale, { ...localizedEntry }]),
@@ -833,6 +841,7 @@ export const preparePendingEntryCommit = async (
   };
 
   await callBeforeCommitHooks({ directPublish, entry: savingEntry, collection, isNew });
+  savingEntry = updateLinks(savingEntry);
 
   // A hook updating the entry replaces the content of the locales
   const updated = Object.entries(savingEntry.locales).some(

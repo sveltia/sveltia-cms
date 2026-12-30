@@ -41,10 +41,10 @@ const LONE_TAG_REGEX =
  * escaped.
  * @param {string} text Text.
  * @param {number} index Index of the character.
- * @param {number} from Index to look for backslashes from.
+ * @param {number} [from] Index to look for backslashes from.
  * @returns {boolean} Result.
  */
-const isEscaped = (text, index, from) => {
+export const isEscaped = (text, index, from = 0) => {
   let count = 0;
 
   while (index - count > from && text[index - count - 1] === '\\') {

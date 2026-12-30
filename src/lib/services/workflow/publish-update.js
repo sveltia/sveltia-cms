@@ -16,6 +16,7 @@ import {
   buildEntryUpdateChanges,
   createSyntheticDraft,
 } from '$lib/services/contents/entry/changes';
+import { createOwnLinkUpdater } from '$lib/services/contents/entry/links/update';
 import { refreshPermalinks } from '$lib/services/contents/entry/permalink';
 import { unflattenMap } from '$lib/services/utils/object';
 import { recordApproval } from '$lib/services/workflow/status';
@@ -103,7 +104,16 @@ export const runPrePublishHook = async ({ entry, collection, collectionFile }) =
 
   const isIndexFile = isCollectionIndexFile(collection, entry);
   // The permalink stored with the entry can depend on a field the hooks have changed, like a date
-  const updatedEntry = refreshPermalinks({ collection, isIndexFile, entry: hookedEntry });
+  const refreshedEntry = refreshPermalinks({ collection, isIndexFile, entry: hookedEntry });
+
+  // So can the URL of its page, which the entry can have a link to
+  const updatedEntry = createOwnLinkUpdater({
+    collection,
+    collectionFile,
+    originalEntry: entry,
+    savingEntry: refreshedEntry,
+  }).update(refreshedEntry);
+
   const changedPaths = getChangedPaths(updatedEntry);
 
   const draft = createSyntheticDraft({

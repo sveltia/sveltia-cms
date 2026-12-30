@@ -52,6 +52,7 @@ import { isRequiredEnforced } from '$lib/services/contents/draft/validate/requir
 import { validateAndRevealErrors } from '$lib/services/contents/draft/validate/reveal';
 import { getEntryKey } from '$lib/services/contents/entry/entry-key';
 import { clearEntryHistoryCache } from '$lib/services/contents/entry/history';
+import { createOwnLinkUpdater } from '$lib/services/contents/entry/links/update';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { getEntrySummary } from '$lib/services/contents/entry/summary';
 import { compareWithLatest } from '$lib/services/contents/fields/relation/quick-add/host';
@@ -134,6 +135,16 @@ const takeSavingStep = async (step) => {
 };
 
 /**
+ * Get the function updating the links in what is saved to the pages that go to another URL with the
+ * save, which can be that of the entry itself.
+ * @param {EntryDraft} draft Draft being saved.
+ * @param {Entry} savingEntry Entry being saved.
+ * @returns {ReturnType<typeof createOwnLinkUpdater>} Updater.
+ */
+const getLinkUpdater = ({ collection, collectionFile, originalEntry }, savingEntry) =>
+  createOwnLinkUpdater({ collection, collectionFile, originalEntry, savingEntry });
+
+/**
  * Work out the file changes for saving the entry draft, including those of the entries and assets
  * the save takes along. An entry file that can’t be formatted, e.g. in a custom format registered
  * without a formatter, fails the save rather than being written empty.
@@ -177,6 +188,12 @@ const buildChanges = async ({
       recreate,
       otherReplacements,
       directPublish,
+      /**
+       * Update the links in the entry.
+       * @param {Entry} entry Entry.
+       * @returns {Entry} Updated entry.
+       */
+      updateLinks: (entry) => getLinkUpdater(draft, entry).update(entry, [draft]),
       ...(prepared ? { prepared: prepared.main, assetMovePlan: prepared.assetMovePlan } : {}),
     });
 
@@ -209,9 +226,11 @@ const buildChanges = async ({
       updateEntry,
     };
 
+    const hasPullRequest = !!(/** @type {any} */ (originalEntry)?.workflow);
+
     // A rename made again in a pull request is worked out from the published version instead
     const renamed =
-      useWorkflow && /** @type {any} */ (originalEntry)?.workflow
+      useWorkflow && hasPullRequest
         ? await buildRenameChanges({ ...referenceArgs, changes, pendingEntries })
         : undefined;
 
@@ -219,7 +238,13 @@ const buildChanges = async ({
       changes: referenceChanges,
       cascadeEntries,
       movedEntries,
-    } = renamed ?? (await buildReferenceChanges(referenceArgs));
+    } = renamed ??
+    (await buildReferenceChanges({
+      ...referenceArgs,
+      // Otherwise, there’s no published page to link to, or its URL doesn’t change this time
+      updateLinks: !hasPullRequest,
+      excludeLinkIds: pendingEntries.map(({ id }) => id),
+    }));
 
     changes.push(...referenceChanges);
 
@@ -420,14 +445,18 @@ const checkSavable = async ({ draft, useWorkflow, overwrite, publish }) => {
  * Prepare the commit of the entries created from a Relation field that the entry draft refers to.
  * They go into the same commit as the entry referring to them, so neither can end up without the
  * other.
- * @param {PendingEntry[]} referencedEntries Pending entries the draft refers to.
- * @param {ImageReplacement[]} replacements Images replaced in the entry draft.
- * @param {boolean} directPublish Whether the save publishes the entries without a pull request.
+ * @param {object} args Arguments.
+ * @param {PendingEntry[]} args.referencedEntries Pending entries the draft refers to.
+ * @param {ImageReplacement[]} args.replacements Images replaced in the entry draft.
+ * @param {boolean} args.directPublish Whether the save publishes the entries without a pull
+ * request.
+ * @param {(entry: Entry) => Entry} args.updateLinks Function updating the links in an entry to the
+ * pages that go to another URL with the save.
  * @returns {Promise<PendingEntry[]>} Pending entries, with their file changes and assets.
  * @throws {Error} A `saving_failed` error when an entry could not be prepared, with the original
  * error as its `cause`.
  */
-const preparePendingEntries = async (referencedEntries, replacements, directPublish) => {
+const preparePendingEntries = async ({ referencedEntries, replacements, ...options }) => {
   /** @type {PendingEntry[]} */
   const pendingEntries = [];
 
@@ -445,7 +474,7 @@ const preparePendingEntries = async (referencedEntries, replacements, directPubl
 
       pendingEntries.push(
         // eslint-disable-next-line no-await-in-loop
-        await preparePendingEntryCommit(pendingEntry, { otherReplacements, directPublish }),
+        await preparePendingEntryCommit(pendingEntry, { ...options, otherReplacements }),
       );
     }
   } catch (ex) {
@@ -832,6 +861,14 @@ const planSave = async ({ draft, useWorkflow, recreate, directPublish }) => {
   const savingAssets = writeMain ? main.savingAssets : [];
   const cascadeEntries = writeMain ? main.cascadeEntries : [];
   const movedEntries = writeMain ? main.movedEntries : [];
+  const { update } = getLinkUpdater(draft, main.plannedEntry);
+  /**
+   * Update the links in another file or entry saved along with the entry.
+   * @param {Entry} entry Entry.
+   * @param {EntryDraft} [fileDraft] Draft of the entry, if it’s a companion file.
+   * @returns {Entry} Updated entry.
+   */
+  const updateLinks = (entry, fileDraft) => update(entry, fileDraft ? [fileDraft] : undefined);
 
   const companion = await buildCompanionChanges({
     draft,
@@ -842,6 +879,7 @@ const planSave = async ({ draft, useWorkflow, recreate, directPublish }) => {
       ...referencedEntries.flatMap(getImageReplacements),
       ...getImageReplacements({ changes, savingAssets }),
     ],
+    updateLinks,
   });
 
   addChanges(changes, companion.changes);
@@ -860,11 +898,12 @@ const planSave = async ({ draft, useWorkflow, recreate, directPublish }) => {
     savingAssets.push(...moved.savingAssets);
   }
 
-  const pendingEntries = await preparePendingEntries(
+  const pendingEntries = await preparePendingEntries({
     referencedEntries,
-    getImageReplacements({ changes, savingAssets }),
+    replacements: getImageReplacements({ changes, savingAssets }),
     directPublish,
-  );
+    updateLinks,
+  });
 
   changes.push(...pendingEntries.flatMap((pendingEntry) => pendingEntry.changes));
   savingAssets.push(...pendingEntries.flatMap((pendingEntry) => pendingEntry.savingAssets));

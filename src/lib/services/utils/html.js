@@ -70,6 +70,39 @@ export const updateStartTag = (tag, element) => {
 };
 
 /**
+ * Replace the value of an attribute in a start tag, leaving everything else as written, including
+ * the quotes around the value.
+ * @param {string} tag Start tag.
+ * @param {string} name Attribute name in lower case.
+ * @param {(value: string, quote: string) => string | undefined} getNewValue Function called with
+ * the value as written and the quote around it, or an empty string without any, if the tag has the
+ * attribute. It returns a new value, escaped as needed, or `undefined` to leave it as is.
+ * @returns {string} Start tag.
+ */
+export const replaceAttributeValue = (tag, name, getNewValue) => {
+  const [tagStart] = /** @type {RegExpMatchArray} */ (tag.match(/^<[^\s/>]+/));
+  let found = false;
+
+  return `${tagStart}${tag
+    .slice(tagStart.length)
+    .replace(ATTRIBUTE_REGEX, (attribute, separator, attributeName, equal, value = '') => {
+      // Only the first attribute counts if there are several with the same name
+      if (found || attributeName.toLowerCase() !== name) {
+        return attribute;
+      }
+
+      found = true;
+
+      const quote = /^["']/.test(value) ? value[0] : '';
+      const newValue = getNewValue(quote ? value.slice(1, -1) : value, quote);
+
+      return newValue === undefined
+        ? attribute
+        : `${separator}${attributeName}${equal}${quote}${newValue}${quote}`;
+    })}`;
+};
+
+/**
  * Check if a tag found in a Markdown or HTML text sits inside another tag, e.g. in an attribute
  * value as in `<a title='<img src="a.png">'>`, where it’s text rather than an element. Such a tag
  * isn’t a reference, and must not be serialized again either, as that may change its quotes and

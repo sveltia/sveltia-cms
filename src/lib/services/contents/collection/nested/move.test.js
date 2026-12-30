@@ -4,7 +4,10 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { fillTemplate } from '$lib/services/common/template';
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
-import { buildNestedMoveChanges } from '$lib/services/contents/collection/nested/move';
+import {
+  buildNestedMoveChanges,
+  planNestedMoves,
+} from '$lib/services/contents/collection/nested/move';
 import { isEntryCollection } from '$lib/services/contents/collection/predicates';
 import { rewriteEntryAssetReferences } from '$lib/services/contents/draft/save/asset-references';
 import {
@@ -950,5 +953,33 @@ describe('buildNestedMoveChanges()', () => {
         }),
       ).toEqual({ changes: [], savingEntries: [] });
     });
+  });
+});
+
+describe('planNestedMoves()', () => {
+  test('plans nothing without anything to move', () => {
+    const plan = planNestedMoves({ collection, savingEntry: entry('1', 'guides/_index') });
+
+    expect(plan.descendants).toEqual([]);
+    expect(plan.relocate(entry('2', 'docs/a/_index'))).toBeUndefined();
+  });
+
+  test('gives the entries below and their new locations', () => {
+    vi.mocked(getEntriesByCollection).mockReturnValue([
+      entry('1', 'docs/_index'),
+      entry('2', 'docs/intro/_index'),
+      entry('3', 'other/_index'),
+    ]);
+
+    const { descendants, relocate } = planNestedMoves({
+      collection,
+      originalEntry: entry('1', 'docs/_index'),
+      savingEntry: entry('1', 'guides/_index'),
+    });
+
+    expect(descendants.map(({ id }) => id)).toEqual(['2']);
+    expect(relocate(descendants[0])?.locales.en.path).toBe('content/pages/guides/intro/_index.md');
+    // An entry outside the folder stays
+    expect(relocate(entry('3', 'other/_index'))).toBeUndefined();
   });
 });

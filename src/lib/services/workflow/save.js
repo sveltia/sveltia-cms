@@ -114,7 +114,7 @@ const mergeCompanions = (existing, added) => {
  * are no longer part of the pull request.
  * @returns {CompanionEntry[]} Entries.
  */
-const updateRewrittenCompanions = ({
+export const updateRewrittenCompanions = ({
   collectionName,
   companions,
   rewrittenEntries,
