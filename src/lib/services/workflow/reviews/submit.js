@@ -15,7 +15,11 @@ import { verifyChangeSet } from '$lib/services/workflow/change-sets';
 import { openAuthoring } from '$lib/services/workflow/open-authoring';
 import { isPullRequestAuthor } from '$lib/services/workflow/pull-request-author';
 import { loadReviewActivity } from '$lib/services/workflow/reviews/load';
-import { getReviewPermissions, getReviewSubject } from '$lib/services/workflow/reviews/permissions';
+import {
+  canGiveVerdict,
+  getReviewPermissions,
+  getReviewSubject,
+} from '$lib/services/workflow/reviews/permissions';
 import {
   buildReplyBody,
   buildResolveBody,
@@ -80,18 +84,6 @@ const assertAllowed = (allowed) => {
   if (!allowed) {
     throw createLocalizedError('Not allowed to review.', 'workflow.review.not_allowed');
   }
-};
-
-/**
- * Check that the user can give the verdict.
- * @param {ReviewVerdict} verdict Verdict.
- * @param {import('$lib/services/workflow/reviews/permissions').ReviewPermissions} permissions
- * Permissions.
- */
-const assertVerdictAllowed = (verdict, { canApprove, canRequestChanges, canComment }) => {
-  assertAllowed(
-    { approved: canApprove, changes_requested: canRequestChanges, commented: canComment }[verdict],
-  );
 };
 
 /**
@@ -201,7 +193,7 @@ const submitReview = async ({
     const { subject, move, approve } = target;
     const { pullRequest, stage, stages } = getReviewSubject(subject);
 
-    assertVerdictAllowed(verdict, getReviewPermissions(subject, { isBranchAuthor }));
+    assertAllowed(canGiveVerdict(verdict, getReviewPermissions(subject, { isBranchAuthor })));
 
     if (pullRequest.headSHA !== reviewedHeadSHA) {
       throw createEntryChangedRefusal();

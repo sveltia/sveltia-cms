@@ -7,7 +7,11 @@ import { getAssetRequestStage, getAssetRequestStages } from '$lib/services/workf
 import { getChangeSetStage, getChangeSetStages } from '$lib/services/workflow/change-set-stages';
 import { openAuthoring } from '$lib/services/workflow/open-authoring';
 import { isPullRequestAuthor } from '$lib/services/workflow/pull-request-author';
-import { getReviewPermissions, getReviewSubject } from '$lib/services/workflow/reviews/permissions';
+import {
+  canGiveVerdict,
+  getReviewPermissions,
+  getReviewSubject,
+} from '$lib/services/workflow/reviews/permissions';
 import { isBotSession } from '$lib/services/workflow/reviews/session';
 import {
   getStageOfEntry,
@@ -174,5 +178,19 @@ describe('workflow/reviews/permissions', () => {
 
     expect(getReviewSubject(asset)).toMatchObject({ stage: 'pending_review', stages });
     expect(getReviewSubject(set)).toMatchObject({ stage: 'draft', stages: ['draft'] });
+  });
+});
+
+describe('canGiveVerdict()', () => {
+  test.each([
+    ['approved', 'canApprove'],
+    ['changes_requested', 'canRequestChanges'],
+    ['commented', 'canComment'],
+  ])('allows %s with %s only', (verdict, key) => {
+    const none = { canApprove: false, canRequestChanges: false, canComment: false };
+    const only = /** @type {any} */ ({ ...none, [key]: true });
+
+    expect(canGiveVerdict(/** @type {any} */ (verdict), only)).toBe(true);
+    expect(canGiveVerdict(/** @type {any} */ (verdict), /** @type {any} */ (none))).toBe(false);
   });
 });

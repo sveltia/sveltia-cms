@@ -4,8 +4,9 @@
  */
 
 import { getAllItems, getStored, sortByDate } from '$lib/services/workflow/reviews/items';
+import { createOutdatedCheck } from '$lib/services/workflow/reviews/opinions';
 import { stripRecords } from '$lib/services/workflow/reviews/records';
-import { getReviewedCommit, readItem } from '$lib/services/workflow/reviews/trust';
+import { readItem } from '$lib/services/workflow/reviews/trust';
 
 /**
  * @import { ReviewThread, ReviewVerdict, WorkflowPullRequest } from '$lib/types/private';
@@ -179,6 +180,7 @@ export const getReviewTimeline = (pullRequest) => {
   const reads = getAllItems(pullRequest);
   const reviewIds = new Set(activity.reviews.map(({ id }) => id));
   const commentIds = new Set(activity.comments.map(({ id }) => id));
+  const isOutdated = createOutdatedCheck(reads, pullRequest);
   const { byId, byItem } = collectFieldComments(reads);
   const targets = getReplyTargets(reads, activity.threads, byId);
   /**
@@ -232,14 +234,12 @@ export const getReviewTimeline = (pullRequest) => {
         return;
       }
 
-      const commit = getReviewedCommit(read);
-
       entries.push({
         ...toMessage(read, text),
         type: 'review',
         verdict,
         dismissed: !!item.dismissed,
-        outdated: !!pullRequest.headSHA && !!commit && commit !== pullRequest.headSHA,
+        outdated: isOutdated(read),
         fieldComments: own,
       });
     } else if (text) {

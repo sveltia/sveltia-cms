@@ -1,4 +1,4 @@
-import { ENTRY_DATE_FIELD_NAMES } from '$lib/services/contents/draft/slugs';
+import { ENTRY_DATE_FIELD_NAMES } from '$lib/services/contents/entry/canonical-slug';
 import { getDateTimeConfigField, isDateTimeField } from '$lib/services/contents/entry/date-time';
 import { getAutoNowStages } from '$lib/services/contents/fields/date-time/auto-now';
 import { parseDateTimeConfig } from '$lib/services/contents/fields/date-time/config';

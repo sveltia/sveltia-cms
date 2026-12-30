@@ -10,9 +10,10 @@ import { isObject } from '@sveltia/utils/object';
 import { getOrigin } from '$lib/services/config/editor/migration/origins';
 import {
   fitIncludedItem,
+  getFieldsetLoop,
   isFieldsetInclude,
+  isValidFieldsetDepth,
   MAX_FIELDSET_DEPTH,
-  MIN_FIELDSET_DEPTH,
 } from '$lib/services/config/fieldset-include';
 
 /**
@@ -40,30 +41,16 @@ import {
  * @returns {boolean} Result.
  */
 const canInclude = (includes, { include: name, max_depth: maxDepth }) => {
-  const previous = includes.filter((entry) => entry.name === name);
+  const { previous, loopDepths } = getFieldsetLoop(includes, name, maxDepth);
 
   if (!previous.length) {
     return true;
   }
 
-  // Any of the includes making up the loop ends it
-  const loop = [
-    ...includes.slice(includes.indexOf(/** @type {any} */ (previous.at(-1))) + 1),
-    { maxDepth },
-  ];
-
-  /**
-   * Check whether a value is a valid `max_depth` option.
-   * @param {any} depth Value.
-   * @returns {boolean} Result.
-   */
-  const isValid = (depth) =>
-    Number.isInteger(depth) && depth >= MIN_FIELDSET_DEPTH && depth <= MAX_FIELDSET_DEPTH;
-
   return (
     previous.length < MAX_FIELDSET_DEPTH &&
-    loop.some((entry) => isValid(entry.maxDepth)) &&
-    !(isValid(maxDepth) && previous.length >= maxDepth)
+    loopDepths.some(isValidFieldsetDepth) &&
+    !(isValidFieldsetDepth(maxDepth) && previous.length >= maxDepth)
   );
 };
 

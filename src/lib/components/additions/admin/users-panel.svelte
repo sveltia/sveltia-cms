@@ -5,8 +5,8 @@
 
   import IssuedPasswordDialog from '$lib/components/additions/admin/issued-password-dialog.svelte';
   import UserFields from '$lib/components/additions/admin/user-fields.svelte';
-  import ErrorMessage from '$lib/components/additions/common/error-message.svelte';
   import MainArea from '$lib/components/admin/main-area.svelte';
+  import ErrorMessage from '$lib/components/common/error-message.svelte';
   import { EMAIL_SIGN_IN_METHOD } from '$lib/services/additions/email-link';
   import { TaskRunner } from '$lib/services/additions/task.svelte';
   import {

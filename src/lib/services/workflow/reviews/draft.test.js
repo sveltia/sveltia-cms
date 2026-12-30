@@ -73,6 +73,20 @@ describe('workflow/reviews/draft', () => {
     expect(draft.comments[key]).toBeUndefined();
   });
 
+  test('tells which comments have no field on screen', () => {
+    const draft = new ReviewDraft();
+
+    draft.edit(target);
+    draft.edit({ path: 'b.md', label: 'Whole entry' });
+    expect(draft.hiddenCommentKeys).toEqual([key, 'b.md']);
+
+    const remove = draft.addField(key);
+
+    expect(draft.hiddenCommentKeys).toEqual(['b.md']);
+    remove();
+    expect(draft.hiddenCommentKeys).toEqual([key, 'b.md']);
+  });
+
   test('tells what can be sent', () => {
     const draft = new ReviewDraft();
 

@@ -5,8 +5,8 @@
 
   import DoneStatus from '$lib/components/additions/admin/done-status.svelte';
   import StatusLayout from '$lib/components/additions/admin/status-layout.svelte';
-  import ErrorMessage from '$lib/components/additions/common/error-message.svelte';
   import MainArea from '$lib/components/admin/main-area.svelte';
+  import ErrorMessage from '$lib/components/common/error-message.svelte';
   import { isGitHubURL } from '$lib/services/additions/api';
   import {
     loadGitHubStatus,

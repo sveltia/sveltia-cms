@@ -8,11 +8,13 @@ import { getField } from '$lib/services/contents/entry/fields';
 import {
   getAncestorKeyPaths,
   getListItemKeyPaths,
+  getTopLevelKey,
   hasKeyPath,
   hasObject,
   isArrayItemKeyPath,
   isInRemovedObject,
   isKeyPathWithin,
+  ITEM_INDEX_SUFFIX_REGEX,
 } from '$lib/services/contents/entry/key-paths';
 import { deleteNullAncestors, deleteSubtree } from '$lib/services/contents/entry/subtree';
 import { isPairedList } from '$lib/services/contents/fields/list/pairing';
@@ -145,7 +147,11 @@ export const getSharedKeyPaths = ({ keyPaths, values, getFieldArgs }) =>
 export const getTypeKeyPath = ({ getFieldArgs, valueMap, keyPath }) => {
   const { types, typeKey = 'type' } = /** @type {ObjectFieldWithTypes} */ (
     // The key path of an item leads to the type the item is of, if any, so look up the list instead
-    getField({ ...getFieldArgs, keyPath: keyPath.replace(/\.\d+$/, ''), valueMap }) ??
+    getField({
+      ...getFieldArgs,
+      keyPath: keyPath.replace(ITEM_INDEX_SUFFIX_REGEX, ''),
+      valueMap,
+    }) ??
       // A part of a value has no field of its own, e.g. an object held by a custom field
       {}
   );
@@ -218,7 +224,7 @@ export const isInMissingObject = ({ defaultContent, valueMap, keyPath, getFieldA
 
   return (
     !!missing &&
-    !/\.\d+$/.test(missing) &&
+    !ITEM_INDEX_SUFFIX_REGEX.test(missing) &&
     getField({ ...getFieldArgs, keyPath: missing, valueMap })?.widget === 'object' &&
     !isMirroredKeyPath(getFieldArgs, valueMap, missing)
   );
@@ -498,7 +504,7 @@ export const applyPartialContent = ({
             })) ||
             // A list with the same items in every locale has none the default locale doesn’t have
             (!!defaultContent &&
-              defaultNames.includes(keyPath.split('.')[0]) &&
+              defaultNames.includes(getTopLevelKey(keyPath)) &&
               getListItemKeyPaths(keyPath).some(
                 ({ listKeyPath, itemKeyPath }) =>
                   isAlignedList(getFieldArgs, valueMap, listKeyPath) &&

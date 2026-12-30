@@ -2,7 +2,6 @@ import { _ } from '@sveltia/i18n';
 
 import { COLLECTION_LIST_KEYS, getCollectionItems } from '$lib/services/config/collection-holders';
 import { dropEmptyCollectionList } from '$lib/services/config/editor/collection-groups';
-import { moveListItemBy } from '$lib/services/config/editor/list';
 import { checkNewName, getTakenNames } from '$lib/services/config/editor/names';
 import { isFieldsetInclude } from '$lib/services/config/fieldset-include';
 
@@ -172,17 +171,6 @@ export const addCollectionItem = (holder, listKey, item) => {
 
   return holder[listKey].length - 1;
 };
-
-/**
- * Move an item of a collection list up or down by one.
- * @param {Record<string, any>} holder Configuration or collection group holding the list.
- * @param {CollectionListKey} listKey List.
- * @param {number} index Index of the item.
- * @param {-1 | 1} offset Where to move the item: `-1` up, `1` down.
- * @returns {number} New index of the item, which is the same if it can’t be moved further.
- */
-export const moveCollectionItem = (holder, listKey, index, offset) =>
-  moveListItemBy(holder[listKey], index, offset);
 
 /**
  * Remove an item from a collection list. The content files of a removed collection are left in the

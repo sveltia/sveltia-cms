@@ -5,7 +5,9 @@ import { flattenFieldGroups, getIncludeGroupProps } from '$lib/services/config/f
 import { forEachFieldHolder } from '$lib/services/config/field-holders';
 import {
   fitIncludedItem,
+  getFieldsetLoop,
   isFieldsetInclude,
+  isValidFieldsetDepth,
   MAX_FIELDSET_DEPTH,
   MIN_FIELDSET_DEPTH,
 } from '$lib/services/config/fieldset-include';
@@ -58,14 +60,6 @@ export const MAX_REPEATED_FIELDSET_ITEMS = 20000;
  * @property {Record<string, any>} [groupProps] Properties of the field group the include being
  * replaced is in, which the items get. See {@link getIncludeGroupProps}.
  */
-
-/**
- * Check whether a value can be used as the `max_depth` option of an include.
- * @param {any} value Value.
- * @returns {value is number} Result.
- */
-const isValidDepth = (value) =>
-  Number.isInteger(value) && value >= MIN_FIELDSET_DEPTH && value <= MAX_FIELDSET_DEPTH;
 
 /**
  * Check whether a fieldset is in the path more than once.
@@ -183,7 +177,7 @@ const getFieldset = ({ include: name, max_depth: maxDepth }, args) => {
     return [];
   }
 
-  if (maxDepth !== undefined && !isValidDepth(maxDepth)) {
+  if (maxDepth !== undefined && !isValidFieldsetDepth(maxDepth)) {
     addError(
       'invalid_fieldset_max_depth',
       { name, min: String(MIN_FIELDSET_DEPTH), max: String(MAX_FIELDSET_DEPTH) },
@@ -199,7 +193,7 @@ const getFieldset = ({ include: name, max_depth: maxDepth }, args) => {
     return [];
   }
 
-  const previous = path.filter((entry) => entry.name === name);
+  const { previous, loopDepths } = getFieldsetLoop(path, name, maxDepth);
   const latest = previous.at(-1);
 
   if (latest) {
@@ -213,12 +207,6 @@ const getFieldset = ({ include: name, max_depth: maxDepth }, args) => {
       return [];
     }
 
-    // The `max_depth` options of the includes making up the loop, any of which ends it
-    const loopDepths = [
-      ...path.slice(path.lastIndexOf(latest) + 1).map((entry) => entry.maxDepth),
-      maxDepth,
-    ];
-
     if (loopDepths.every((depth) => depth === undefined)) {
       addError('circular_fieldset', { path: fullPath }, args);
       status.isFailed = true;
@@ -227,13 +215,16 @@ const getFieldset = ({ include: name, max_depth: maxDepth }, args) => {
     }
 
     // An invalid value has been reported already
-    if ((maxDepth !== undefined && !isValidDepth(maxDepth)) || !loopDepths.some(isValidDepth)) {
+    if (
+      (maxDepth !== undefined && !isValidFieldsetDepth(maxDepth)) ||
+      !loopDepths.some(isValidFieldsetDepth)
+    ) {
       status.isFailed = true;
 
       return [];
     }
 
-    if (isValidDepth(maxDepth) && previous.length >= maxDepth) {
+    if (isValidFieldsetDepth(maxDepth) && previous.length >= maxDepth) {
       status.isLimited = true;
       getFieldsetNames(fieldsets, name).forEach((itemName) => status.removed.add(itemName));
 

@@ -10,7 +10,7 @@ import {
   findTimeZone,
   getDefaultTimeZone,
 } from '$lib/services/contents/fields/date-time/default-zone';
-import { getDateTimeSubFields } from '$lib/services/contents/fields/date-time/properties';
+import { getDateTimeKeyPaths } from '$lib/services/contents/fields/date-time/properties';
 import { changeTimeZone } from '$lib/services/contents/fields/date-time/zoned';
 import { getTimeZones } from '$lib/services/contents/fields/date-time/zones';
 import { isDuplicateIfEmptyField } from '$lib/services/contents/i18n/duplicate-if-empty';
@@ -105,9 +105,7 @@ const addMissingObject = ({ draft, locale, valueStoreKey = 'currentValues', keyP
  */
 const removeDateTime = ({ draft, locale, valueStoreKey = 'currentValues', keyPath, ...args }) => {
   const { fieldConfig } = args;
-  const { dateTimeField, timeZoneField } = getDateTimeSubFields(fieldConfig);
-  const dateKeyPath = `${keyPath}.${dateTimeField.name}`;
-  const zoneKeyPath = timeZoneField ? `${keyPath}.${timeZoneField.name}` : undefined;
+  const { dateTimeField, dateKeyPath, zoneKeyPath } = getDateTimeKeyPaths(fieldConfig, keyPath);
   const valueStore = draft[valueStoreKey];
 
   const followed =
@@ -162,9 +160,7 @@ const removeDateTime = ({ draft, locale, valueStoreKey = 'currentValues', keyPat
  */
 export const setDateTimeValue = ({ value, timeZone, ...target }) => {
   const { draft, locale, valueStoreKey = 'currentValues', keyPath, fieldConfig } = target;
-  const { dateTimeField, timeZoneField } = getDateTimeSubFields(fieldConfig);
-  const dateKeyPath = `${keyPath}.${dateTimeField.name}`;
-  const zoneKeyPath = timeZoneField ? `${keyPath}.${timeZoneField.name}` : undefined;
+  const { dateKeyPath, zoneKeyPath } = getDateTimeKeyPaths(fieldConfig, keyPath);
   const valueMap = draft[valueStoreKey][locale];
   const currentValue = valueMap[dateKeyPath];
   const storedZone = zoneKeyPath ? valueMap[zoneKeyPath] : undefined;
@@ -207,14 +203,12 @@ export const setDateTimeValue = ({ value, timeZone, ...target }) => {
  */
 export const setTimeZone = ({ timeZone, ...target }) => {
   const { draft, locale, valueStoreKey = 'currentValues', keyPath, fieldConfig } = target;
-  const { dateTimeField, timeZoneField } = getDateTimeSubFields(fieldConfig);
+  const { dateTimeField, dateKeyPath, zoneKeyPath } = getDateTimeKeyPaths(fieldConfig, keyPath);
 
-  if (!timeZoneField) {
+  if (!zoneKeyPath) {
     return;
   }
 
-  const dateKeyPath = `${keyPath}.${dateTimeField.name}`;
-  const zoneKeyPath = `${keyPath}.${timeZoneField.name}`;
   const valueMap = draft[valueStoreKey][locale];
 
   // A cleared optional field would otherwise be given its default date again

@@ -21,6 +21,20 @@ export const TABLE_DELIMITER_REGEX =
   /^(?:[ \t]*>)*[ \t]*\|?(?:[ \t]*:?-+:?[ \t]*\|)+(?:[ \t]*:?-+:?)?[ \t]*$/;
 
 /**
+ * Regular expression to match a table row with a pipe at both ends, which can be in a blockquote.
+ */
+const TABLE_ROW_REGEX = /^[ \t>]*\|.*\|[ \t]*$/;
+/**
+ * Regular expression to match what may be the delimiter row of a table, like `| --- | :-: |`,
+ * `--- | ---` or `|---`. It’s looser than {@link TABLE_DELIMITER_REGEX}, as it also takes a single
+ * column without a closing pipe, which GFM accepts.
+ */
+const LOOSE_TABLE_DELIMITER_REGEX = /^(?=.*\|)[ \t>|:-]*-[ \t|:-]*$/;
+/**
+ * Regular expression to match the blank line that ends a block, which can have blockquote markers.
+ */
+const BLOCK_SEPARATOR_REGEX = /\n[ \t>]*\n/;
+/**
  * Regular expression source to match the markers and indentation of the quotes and list items
  * a line is in.
  */
@@ -104,4 +118,29 @@ export const takesWholeLines = (text, start, end) => {
   BLANK_LINE_REST_REGEX.lastIndex = end;
 
   return (start === 0 || text[start - 1] === '\n') && BLANK_LINE_REST_REGEX.test(text);
+};
+
+/**
+ * Check if the given index is within a table, where a pipe ends a cell unless it’s escaped. A
+ * missed table is worse than a false one, as rewriting a component in a table would break it.
+ * @param {string} text Text.
+ * @param {number} index Index.
+ * @returns {boolean} Result.
+ */
+export const isWithinTable = (text, index) => {
+  const lineStart = getLineStart(text, index);
+  const line = getLine(text, lineStart);
+
+  if (TABLE_ROW_REGEX.test(line)) {
+    return true;
+  }
+
+  // The pipes at both ends are optional with a delimiter row, which is right below the header row
+  const lineEnd = lineStart + line.length;
+  const block = text.slice(0, lineEnd).split(BLOCK_SEPARATOR_REGEX);
+  const lines = /** @type {string} */ (block.at(-1)).split('\n');
+
+  return [...lines, getLine(text, lineEnd + 1)].some((row) =>
+    LOOSE_TABLE_DELIMITER_REGEX.test(row),
+  );
 };

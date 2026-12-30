@@ -8,8 +8,8 @@
   import { onMount } from 'svelte';
 
   import DoneStatus from '$lib/components/additions/admin/done-status.svelte';
-  import ErrorMessage from '$lib/components/additions/common/error-message.svelte';
   import MainArea from '$lib/components/admin/main-area.svelte';
+  import ErrorMessage from '$lib/components/common/error-message.svelte';
   import { saveAllowedDomains } from '$lib/services/additions/site-settings';
   import { TaskRunner } from '$lib/services/additions/task.svelte';
   import { formatAllowedDomains, parseAllowedDomains } from '$lib/services/additions/user-form';

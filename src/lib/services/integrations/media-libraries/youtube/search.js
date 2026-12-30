@@ -1,6 +1,7 @@
 import { createRequestSignal } from '$lib/services/integrations/media-libraries/youtube/signal';
 import { getOrCreateBounded } from '$lib/services/utils/cache';
 import { decodeHTMLEntities } from '$lib/services/utils/html';
+import { getLanguageScript } from '$lib/services/utils/locale';
 import { formatYouTubeVideo } from '$lib/services/utils/media/video/youtube';
 
 /**
@@ -90,10 +91,11 @@ export class YouTubeSearchError extends Error {
  * @returns {string} ISO 639-1 code, or `zh-Hans`/`zh-Hant` for Chinese.
  */
 export const getRelevanceLanguage = (locale) => {
-  const [language, ...rest] = locale.split(/[-_]/);
+  const [language] = locale.split(/[-_]/);
 
   if (language === 'zh') {
-    return rest.some((part) => ['Hant', 'TW', 'HK', 'MO'].includes(part)) ? 'zh-Hant' : 'zh-Hans';
+    // YouTube only has the two scripts, and an invalid code is taken as the Simplified one
+    return getLanguageScript(locale.replaceAll('_', '-')) === 'zh-Hant' ? 'zh-Hant' : 'zh-Hans';
   }
 
   return language;

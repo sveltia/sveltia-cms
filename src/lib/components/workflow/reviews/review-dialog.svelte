@@ -2,7 +2,8 @@
   @component
   The dialog to review an unpublished entry: the changes from the published version in every locale,
   with a comment on any changed field or the whole entry, a summary, and the buttons to comment,
-  ask for changes or approve.
+  ask for changes or approve. A pending comment whose field is no longer shown is listed above the
+  summary.
 -->
 <script>
   import { _ } from '@sveltia/i18n';
@@ -12,6 +13,7 @@
   import ReviewActions from '$lib/components/workflow/reviews/review-actions.svelte';
   import ReviewCommentField from '$lib/components/workflow/reviews/review-comment-field.svelte';
   import ReviewForm from '$lib/components/workflow/reviews/review-form.svelte';
+  import ReviewPendingComment from '$lib/components/workflow/reviews/review-pending-comment.svelte';
   import ReviewVisibilityNote from '$lib/components/workflow/reviews/review-visibility-note.svelte';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { revisionsChunk } from '$lib/services/contents/entry/revisions-loader';
@@ -77,6 +79,28 @@
   /* v8 ignore start -- the content is only rendered once the entry to show is set */
   const wholePath = $derived(shown ? getWholePath(shown) : '');
   /* v8 ignore stop */
+
+  /** Pending comments that would be sent without being seen under a field. */
+  const hiddenComments = $derived(
+    review.hiddenCommentKeys.map((key) => {
+      const { label, locale, field } = review.comments[key];
+
+      // A removed locale is named too, as the comment may be the only thing left of it
+      const name = locale
+        ? getFieldName(label, locale, [
+            ...new Set([...Object.keys(/** @type {UnpublishedEntry} */ (shown).locales), locale]),
+          ])
+        : label;
+
+      return {
+        key,
+        name,
+        textLabel: field
+          ? _('workflow.review.comment_on_field', { values: { label: name } })
+          : name,
+      };
+    }),
+  );
 
   /**
    * Load the chunk that shows the changes.
@@ -219,6 +243,16 @@
         <p class="message" role="status">{_('loading')}</p>
       {/if}
     </section>
+    {#if hiddenComments.length}
+      <div role="none">
+        {#each hiddenComments as { key, name, textLabel } (key)}
+          <div role="none" class="hidden-comment">
+            <bdi>{name}</bdi>
+            <ReviewPendingComment draft={review} commentKey={key} label={textLabel} />
+          </div>
+        {/each}
+      </div>
+    {/if}
     {#if wholePath}
       <ReviewForm draft={review} {wholePath} />
     {/if}
@@ -268,6 +302,10 @@
     &:first-child {
       margin-top: 0;
     }
+  }
+
+  .hidden-comment:not(:first-child) {
+    margin-block-start: 12px;
   }
 
   .message {

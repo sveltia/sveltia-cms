@@ -7,7 +7,7 @@ import { getVisibleValues } from '$lib/services/contents/draft/conditions';
 import { serializeContent } from '$lib/services/contents/draft/save/serialize';
 import { getAliasesKey, removeAliases } from '$lib/services/contents/entry/aliases';
 import { getDraftFieldArgs, getField, getTypedKeyPath } from '$lib/services/contents/entry/fields';
-import { hasObject } from '$lib/services/contents/entry/key-paths';
+import { getParentKeyPath, hasObject } from '$lib/services/contents/entry/key-paths';
 import { getEntryLocaleFile } from '$lib/services/contents/entry/paths';
 import { getPermalinkKey } from '$lib/services/contents/entry/permalink';
 import { getSlugKey } from '$lib/services/contents/entry/slug-key';
@@ -158,7 +158,7 @@ const omitValue = (values, keyPath) => {
  * @param {FieldKeyPath} fieldKeyPath Key path of the field.
  */
 const removeHiddenValue = (values, keyPath, fieldKeyPath) => {
-  const parentKeyPath = fieldKeyPath.split('.').slice(0, -1).join('.');
+  const parentKeyPath = getParentKeyPath(fieldKeyPath);
 
   delete values[keyPath];
 

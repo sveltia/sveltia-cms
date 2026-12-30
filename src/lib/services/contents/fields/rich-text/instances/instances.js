@@ -29,14 +29,6 @@ import {
  * the editor doesn’t pass on to the components.
  */
 const LINE_PREFIX_REGEX = /^[ \t]*(?:(?:>[ \t]*|(?:#{1,6}|[-*+]|\d{1,9}[.)])[ \t]+))+/;
-/**
- * Regular expression to match a table row with a pipe at both ends, which can be in a blockquote.
- */
-const TABLE_ROW_REGEX = /^[ \t>]*\|.*\|[ \t]*$/;
-/**
- * Regular expression to match the delimiter row of a table, like `| --- | :-: |` or `--- | ---`.
- */
-const TABLE_DELIMITER_ROW_REGEX = /^(?=.*\|)[ \t>|:-]*-[ \t|:-]*$/;
 
 /**
  * @typedef {object} Instance
@@ -67,29 +59,6 @@ export const findSyntaxRanges = (value, syntax) => {
     ranges: tokens.map(({ start, end }) => [start, end]),
     hasError: errorIndex !== undefined,
   };
-};
-
-/**
- * Check if the given index is within a table, where a pipe ends a cell unless it’s escaped.
- * @param {string} value Value.
- * @param {number} index Index.
- * @returns {boolean} Result.
- */
-export const isWithinTable = (value, index) => {
-  const lines = value.split('\n');
-  const lineIndex = value.slice(0, index).split('\n').length - 1;
-
-  if (TABLE_ROW_REGEX.test(lines[lineIndex])) {
-    return true;
-  }
-
-  // The pipes at both ends are optional with a delimiter row, which is right below the header row
-  const start = lines.findLastIndex((line, i) => i < lineIndex && !line.trim()) + 1;
-  const end = lines.findIndex((line, i) => i > lineIndex && !line.trim());
-
-  return lines
-    .slice(start, end === -1 ? undefined : end)
-    .some((line) => TABLE_DELIMITER_ROW_REGEX.test(line));
 };
 
 /**

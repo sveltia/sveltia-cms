@@ -5,7 +5,7 @@
 <script>
   import { _ } from '@sveltia/i18n';
 
-  import MessageBody from '$lib/components/contents/details/sidebar/assistant/message-body.svelte';
+  import MarkdownBody from '$lib/components/common/markdown-body.svelte';
   import { parsePartialAnswer } from '$lib/services/contents/editor/assistant/answer';
   import { renderPartialMarkdown } from '$lib/services/utils/safe-markdown';
 
@@ -22,7 +22,7 @@
 
 <div role="none" class="answer">
   {#if text}
-    <MessageBody html={renderPartialMarkdown(text)} />
+    <MarkdownBody html={renderPartialMarkdown(text)} />
   {/if}
   {#if editing}
     <div role="status" class="note">{_('entry_sidebar.assistant.edits.preparing')}</div>

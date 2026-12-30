@@ -20,6 +20,7 @@ import {
 
 /**
  * @import {
+ * ReviewVerdict,
  * UnpublishedEntry,
  * WorkflowPullRequest,
  * WorkflowStatus,
@@ -137,3 +138,12 @@ export const getReviewPermissions = (subject, { isBranchAuthor = false } = {}) =
     isAuthor,
   };
 };
+
+/**
+ * Check whether the user’s permissions allow a review with the given outcome.
+ * @param {ReviewVerdict} verdict Outcome.
+ * @param {ReviewPermissions} permissions Permissions.
+ * @returns {boolean} Result.
+ */
+export const canGiveVerdict = (verdict, { canApprove, canRequestChanges, canComment }) =>
+  ({ approved: canApprove, changes_requested: canRequestChanges, commented: canComment })[verdict];

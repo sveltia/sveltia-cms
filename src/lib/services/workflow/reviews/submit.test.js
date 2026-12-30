@@ -52,7 +52,8 @@ vi.mock('$lib/services/workflow/change-sets', () => ({ verifyChangeSet: vi.fn() 
 vi.mock('$lib/services/workflow/open-authoring', () => ({ openAuthoring: { current: false } }));
 vi.mock('$lib/services/workflow/pull-request-author', () => ({ isPullRequestAuthor: vi.fn() }));
 vi.mock('$lib/services/workflow/reviews/load', () => ({ loadReviewActivity: vi.fn() }));
-vi.mock('$lib/services/workflow/reviews/permissions', () => ({
+vi.mock('$lib/services/workflow/reviews/permissions', async (importOriginal) => ({
+  ...(await importOriginal()),
   getReviewPermissions: vi.fn(),
   getReviewSubject: vi.fn(),
 }));

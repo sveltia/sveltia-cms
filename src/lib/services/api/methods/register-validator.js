@@ -1,8 +1,7 @@
 import { isObject } from '@sveltia/utils/object';
 
 import { validatorRegistry } from '$lib/services/api/registries';
-import { assertOption, assertValid } from '$lib/services/api/validate';
-import { isNonEmptyString } from '$lib/services/utils/string';
+import { assertOption, assertScope } from '$lib/services/api/validate';
 
 /**
  * @import { CustomValidator } from '../../../types/public';
@@ -27,24 +26,7 @@ const registerValidator = (validator) => {
 
   assertOption(typeof validate === 'function', 'registerValidator', 'validate', 'a function');
 
-  assertOption(
-    collection === undefined || isNonEmptyString(collection),
-    'registerValidator',
-    'collection',
-    'a non-empty string',
-  );
-
-  assertOption(
-    file === undefined || isNonEmptyString(file),
-    'registerValidator',
-    'file',
-    'a non-empty string',
-  );
-
-  assertValid(
-    file === undefined || collection !== undefined,
-    'The `file` option for `CMS.registerValidator()` requires the `collection` option',
-  );
+  assertScope('registerValidator', { collection, file });
 
   validatorRegistry.add(/** @type {CustomValidator} */ (validator));
 };

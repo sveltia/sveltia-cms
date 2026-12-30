@@ -8,12 +8,10 @@ import {
 import { loadFiles } from '$lib/services/backends/fs/shared/load';
 import { createFileReaders } from '$lib/services/backends/fs/shared/readers';
 import { saveChanges } from '$lib/services/backends/fs/shared/save';
-import { listFilePaths } from '$lib/services/backends/fs/shared/scan';
 import {
   TEST_BACKEND_NAME,
   TEST_BACKEND_ROOT_DIR_NAME,
 } from '$lib/services/backends/fs/test-constants';
-import { toRepoPath } from '$lib/services/backends/root-dir';
 import { dataLoaded } from '$lib/services/contents';
 import { env } from '$lib/services/user/env.svelte';
 
@@ -93,21 +91,7 @@ const fetchFiles = async () => {
  * their blob SHAs.
  */
 const commitChanges = async (changes) => saveChanges(rootDirHandle, changes);
-const { fetchBlob, fetchFileText } = createFileReaders(() => rootDirHandle);
-
-/**
- * List the paths of all the files in the repository, not only those the CMS manages.
- * @returns {Promise<string[]>} Paths from the repository root, of the files in the `root_dir` if
- * one is configured.
- * @throws {Error} If the root directory handle is not available.
- */
-const fetchFilePaths = async () => {
-  if (!rootDirHandle) {
-    throw new Error('Root directory handle is not available');
-  }
-
-  return (await listFilePaths(rootDirHandle)).map((path) => toRepoPath(path));
-};
+const { fetchBlob, fetchFileText, fetchFilePaths } = createFileReaders(() => rootDirHandle);
 
 /**
  * @type {BackendService}

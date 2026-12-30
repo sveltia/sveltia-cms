@@ -6,6 +6,7 @@
   import { _ } from '@sveltia/i18n';
   import { Button, Disclosure } from '@sveltia/ui';
 
+  import ErrorMessage from '$lib/components/common/error-message.svelte';
   import ReviewComposer from '$lib/components/workflow/reviews/review-composer.svelte';
   import ReviewMessage from '$lib/components/workflow/reviews/review-message.svelte';
   import { replyToComment, resolveComment } from '$lib/services/workflow/operations';
@@ -110,7 +111,7 @@
       </div>
     {/if}
   {/if}
-  <div role="alert" class="error">{action.error}</div>
+  <ErrorMessage message={action.error} />
 {/snippet}
 
 <div role="group" class={['field-comment', { resolved: comment.resolved }]}>
@@ -180,12 +181,7 @@
     gap: 8px;
   }
 
-  .error {
-    color: var(--sui-color-error-text);
+  .content > :global(.error) {
     font-size: var(--sui-font-size-sm);
-
-    &:empty {
-      display: none;
-    }
   }
 </style>

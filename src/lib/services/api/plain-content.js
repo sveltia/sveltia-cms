@@ -1,4 +1,4 @@
-import { unflattenMap } from '$lib/services/utils/object';
+import { isPlainObject, mapValuesDeep, unflattenMap } from '$lib/services/utils/object';
 
 /**
  * @import { FlattenedEntryContent } from '$lib/types/private';
@@ -10,17 +10,7 @@ import { unflattenMap } from '$lib/services/utils/object';
  * @param {any} value Value.
  * @returns {any} Copy. Any other value, like a `Date`, is returned as is.
  */
-const copyContent = (value) => {
-  if (Array.isArray(value)) {
-    return value.map(copyContent);
-  }
-
-  if (value && Object.getPrototypeOf(value) === Object.prototype) {
-    return Object.fromEntries(Object.entries(value).map(([key, v]) => [key, copyContent(v)]));
-  }
-
-  return value;
-};
+export const copyContent = (value) => mapValuesDeep(value, () => undefined, isPlainObject);
 
 /**
  * Unflatten entry content into a plain nested object that can be handed to custom templates.

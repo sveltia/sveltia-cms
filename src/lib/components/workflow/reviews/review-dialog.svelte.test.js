@@ -349,6 +349,32 @@ describe('ReviewDialog', () => {
     await waitForToastsToHide();
   });
 
+  test('lists a comment on a field that is no longer changed, and still sends it', async () => {
+    const { props } = await renderDialog();
+
+    await titleComment().click();
+    await dialog().getByRole('textbox', { name: 'Comment on \u2068Title\u2069' }).fill('Odd');
+    await button('Add').click();
+
+    const entry = addEntry({ pullRequest: { headSHA: 'def' } });
+
+    entry.locales._default.content = { ...entry.locales._default.content, title: 'Hello' };
+    props.entry = entry;
+    await button('Show Latest Changes').click();
+
+    await expect.element(titleComment()).not.toBeInTheDocument();
+    await expect.element(dialog().getByText('Odd')).toBeVisible();
+    await button('Edit').click();
+    await dialog().getByRole('textbox', { name: 'Comment on \u2068Title\u2069' }).fill('Still odd');
+    await button('Add').click();
+    await button('Request Changes').click();
+    await expect.poll(() => submitEntryReview).toHaveBeenCalledOnce();
+    expect(vi.mocked(submitEntryReview).mock.calls[0][0].comments).toEqual([
+      expect.objectContaining({ field: 'title', body: 'Still odd' }),
+    ]);
+    await waitForToastsToHide();
+  });
+
   test('only offers to comment to the author', async () => {
     await renderDialog({
       entry: addEntry({ pullRequest: { author: { login: 'bob', name: 'Bob' } } }),

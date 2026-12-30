@@ -1,7 +1,7 @@
 <!--
   @component
-  Why a request to Sveltia CMS Additions failed, or what’s wrong with a form, announced as an alert.
-  Nothing is shown without a message.
+  Why something failed, or what’s wrong with a form, announced as an alert. Nothing is shown without
+  a message.
 -->
 <script>
   /**

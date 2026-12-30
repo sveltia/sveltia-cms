@@ -8,6 +8,7 @@
   import { Icon } from '@sveltia/ui';
 
   import Avatar from '$lib/components/common/avatar.svelte';
+  import MarkdownBody from '$lib/components/common/markdown-body.svelte';
   import { formatRecentDateTime } from '$lib/services/utils/date';
   import { renderSafeMarkdown } from '$lib/services/utils/safe-markdown';
   import { getAuthorLabel, VERDICTS } from '$lib/services/workflow/reviews/view';
@@ -82,7 +83,7 @@
   {/if}
   {#if text}
     <div role="none" class="body">
-      {@html renderSafeMarkdown(text)}
+      <MarkdownBody html={renderSafeMarkdown(text)} />
     </div>
   {/if}
   {@render children?.()}
@@ -155,27 +156,5 @@
     padding: 8px 12px;
     background-color: var(--sui-color-background-secondary);
     overflow-wrap: anywhere;
-
-    :global {
-      p,
-      ul,
-      ol,
-      pre,
-      blockquote {
-        margin: 0 0 8px;
-      }
-
-      :last-child {
-        margin-bottom: 0;
-      }
-
-      img {
-        max-width: 100%;
-      }
-
-      pre {
-        overflow: auto;
-      }
-    }
   }
 </style>

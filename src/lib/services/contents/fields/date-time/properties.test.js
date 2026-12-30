@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import {
   DATE_TIME_PROPERTY_NAMES,
+  getDateTimeKeyPaths,
   getDateTimeProperty,
   getTimeZoneKeyPath,
   isDateTimePropertyName,
@@ -34,5 +35,20 @@ describe('DateTime field properties', () => {
       'body:c12:start.tz',
     );
     expect(getTimeZoneKeyPath({}, 'start.datetime')).toBeUndefined();
+  });
+
+  test('getDateTimeKeyPaths()', () => {
+    const dateTimeField = { name: 'date', _dateTimeProperty: 'datetime' };
+    const timeZoneField = { name: 'tz', _dateTimeProperty: 'timezone' };
+
+    expect(
+      getDateTimeKeyPaths(/** @type {any} */ ({ fields: [dateTimeField, timeZoneField] }), 'a'),
+    ).toEqual({ dateTimeField, timeZoneField, dateKeyPath: 'a.date', zoneKeyPath: 'a.tz' });
+    expect(getDateTimeKeyPaths(/** @type {any} */ ({ fields: [dateTimeField] }), 'a')).toEqual({
+      dateTimeField,
+      timeZoneField: undefined,
+      dateKeyPath: 'a.date',
+      zoneKeyPath: undefined,
+    });
   });
 });

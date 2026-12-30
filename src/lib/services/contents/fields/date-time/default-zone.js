@@ -9,6 +9,7 @@ import { isArrayItemKeyPath } from '$lib/services/contents/entry/key-paths';
 import { parseDateTimeConfig } from '$lib/services/contents/fields/date-time/config';
 import { convertDateTimeValues } from '$lib/services/contents/fields/date-time/convert';
 import {
+  getDateTimeKeyPaths,
   getDateTimeSubFields,
   isExpandedDateTimeField,
 } from '$lib/services/contents/fields/date-time/properties';
@@ -160,14 +161,12 @@ export const applyDefaultTimeZone = ({
     return;
   }
 
-  const { dateTimeField, timeZoneField } = getDateTimeSubFields(fieldConfig);
+  const { dateTimeField, dateKeyPath, zoneKeyPath } = getDateTimeKeyPaths(fieldConfig, keyPath);
 
-  if (!timeZoneField) {
+  if (!zoneKeyPath) {
     return;
   }
 
-  const dateKeyPath = `${keyPath}.${dateTimeField.name}`;
-  const zoneKeyPath = `${keyPath}.${timeZoneField.name}`;
   const value = content[dateKeyPath];
 
   const { default: defaultValue } = /** @type {DateTimeField} */ (

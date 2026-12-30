@@ -8,7 +8,7 @@
   import { _ } from '@sveltia/i18n';
   import { Button, CopyButton, TextInput } from '@sveltia/ui';
 
-  import ErrorMessage from '$lib/components/additions/common/error-message.svelte';
+  import ErrorMessage from '$lib/components/common/error-message.svelte';
   import { generateAdminSecret } from '$lib/services/additions/admin-secret';
 
   let secret = $state('');

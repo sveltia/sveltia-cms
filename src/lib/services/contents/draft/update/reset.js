@@ -15,6 +15,7 @@ import {
 import { populateDefaultValue } from '$lib/services/contents/draft/defaults';
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
 import {
+  getParentKeyPath,
   hasKeyPath,
   isArrayItemKeyPath,
   isInRemovedObject,
@@ -115,7 +116,7 @@ const PRESERVED_FIELD_TYPES = ['compute', 'hidden', 'uuid'];
  * @param {FieldKeyPath} keyPath Key path of the removed field.
  */
 const keepContainer = (content, keyPath) => {
-  const parentKeyPath = keyPath.slice(0, Math.max(keyPath.lastIndexOf('.'), 0));
+  const parentKeyPath = getParentKeyPath(keyPath);
 
   if (parentKeyPath) {
     keepEmptyObject(content, parentKeyPath);

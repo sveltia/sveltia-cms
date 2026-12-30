@@ -1,6 +1,11 @@
 import { describe, expect, test } from 'vitest';
 
-import { fitIncludedItem, isFieldsetInclude } from './fieldset-include';
+import {
+  fitIncludedItem,
+  getFieldsetLoop,
+  isFieldsetInclude,
+  isValidFieldsetDepth,
+} from './fieldset-include';
 
 describe('isFieldsetInclude()', () => {
   test('tells an include from a field', () => {
@@ -34,5 +39,34 @@ describe('fitIncludedItem()', () => {
     expect(fitIncludedItem(typed, seo)).toBe(typed);
     expect(fitIncludedItem(include, seo)).toBe(include);
     expect(fitIncludedItem('title', seo)).toBe('title');
+  });
+});
+
+describe('isValidFieldsetDepth()', () => {
+  test('accepts an integer in the range only', () => {
+    expect([2, 10].every((value) => isValidFieldsetDepth(value))).toBe(true);
+    expect([1, 11, 2.5, '3', undefined].some((value) => isValidFieldsetDepth(value))).toBe(false);
+  });
+});
+
+describe('getFieldsetLoop()', () => {
+  test('returns the previous includes and the depths of the loop', () => {
+    const entered = [
+      { name: 'a', maxDepth: 2 },
+      { name: 'a', maxDepth: 3 },
+      { name: 'b', maxDepth: 4 },
+    ];
+
+    expect(getFieldsetLoop(entered, 'a', 5)).toEqual({
+      previous: entered.slice(0, 2),
+      loopDepths: [4, 5],
+    });
+  });
+
+  test('returns nothing without a loop', () => {
+    expect(getFieldsetLoop([{ name: 'a', maxDepth: 2 }], 'b', 5)).toEqual({
+      previous: [],
+      loopDepths: [],
+    });
   });
 });

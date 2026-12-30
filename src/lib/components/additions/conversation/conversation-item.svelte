@@ -6,8 +6,9 @@
   import { _, locale as appLocale } from '@sveltia/i18n';
   import { Button, ConfirmationDialog, Menu, MenuButton, MenuItem, TextArea } from '@sveltia/ui';
 
-  import ErrorMessage from '$lib/components/additions/common/error-message.svelte';
   import Avatar from '$lib/components/common/avatar.svelte';
+  import ErrorMessage from '$lib/components/common/error-message.svelte';
+  import MarkdownBody from '$lib/components/common/markdown-body.svelte';
   import { removeComment, updateComment } from '$lib/services/additions/conversation.svelte';
   import { TaskRunner } from '$lib/services/additions/task.svelte';
   import { formatRecentDateTime } from '$lib/services/utils/date';
@@ -125,7 +126,7 @@
     </div>
   {:else}
     <div role="none" class="body">
-      {@html renderSafeMarkdown(item.body)}
+      <MarkdownBody html={renderSafeMarkdown(item.body)} />
     </div>
   {/if}
   <ErrorMessage message={runner.error} />
@@ -175,28 +176,6 @@
     padding: 8px 12px;
     background-color: var(--sui-color-background-secondary);
     overflow-wrap: anywhere;
-
-    :global {
-      p,
-      ul,
-      ol,
-      pre,
-      blockquote {
-        margin: 0 0 8px;
-      }
-
-      :last-child {
-        margin-bottom: 0;
-      }
-
-      img {
-        max-width: 100%;
-      }
-
-      pre {
-        overflow: auto;
-      }
-    }
   }
 
   .edit {

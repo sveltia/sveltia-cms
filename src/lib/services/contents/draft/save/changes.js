@@ -23,6 +23,7 @@ import {
 } from '$lib/services/contents/draft/save/image-properties';
 import { getCanonicalSlug, getFillSlugOptions } from '$lib/services/contents/draft/slugs';
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
+import { getParentKeyPath } from '$lib/services/contents/entry/key-paths';
 import { recordSitePaths } from '$lib/services/contents/entry/path-records';
 import { refreshPermalinks } from '$lib/services/contents/entry/permalink';
 import { getSlugKey, setUrlSlug } from '$lib/services/contents/entry/slug-key';
@@ -240,7 +241,7 @@ const trimValue = ({ getFieldArgs, content, keyPath, value }) => {
   const field = getField({ ...fieldArgs, keyPath });
   // A Code field that saves the language too stores the code below its own key path, e.g.
   // `code.code`, which no field configuration describes
-  const parentKeyPath = keyPath.split('.').slice(0, -1).join('.');
+  const parentKeyPath = getParentKeyPath(keyPath);
 
   const fieldType = field
     ? (field.widget ?? 'string')

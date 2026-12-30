@@ -9,11 +9,11 @@
   import { Button, ConfirmationDialog, PasswordInput, TextInput } from '@sveltia/ui';
   import { tick } from 'svelte';
 
-  import ErrorMessage from '$lib/components/additions/common/error-message.svelte';
   import GitHostStep from '$lib/components/additions/sign-in/git-host-step.svelte';
   import SecretGenerator from '$lib/components/additions/sign-in/secret-generator.svelte';
   import SitesSection from '$lib/components/additions/sign-in/sites-section.svelte';
   import NewPasswordFields from '$lib/components/additions/users/new-password-fields.svelte';
+  import ErrorMessage from '$lib/components/common/error-message.svelte';
   import { getNewPasswordError } from '$lib/services/additions/auth.svelte';
   import {
     additionsSetup,

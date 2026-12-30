@@ -36,6 +36,9 @@
   /** Whether the button had the focus moved away for a comment, so it gets it back once removed. */
   let wasStarted = false;
 
+  // Tells the draft which comments can be seen here
+  $effect(() => draft.addField(commentKey));
+
   $effect(() => {
     if (started) {
       wasStarted = true;

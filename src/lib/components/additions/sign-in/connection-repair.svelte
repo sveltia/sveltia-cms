@@ -9,7 +9,7 @@
   import { onMount } from 'svelte';
 
   import ConnectionFields from '$lib/components/additions/admin/connection-fields.svelte';
-  import ErrorMessage from '$lib/components/additions/common/error-message.svelte';
+  import ErrorMessage from '$lib/components/common/error-message.svelte';
   import { additionsAuth } from '$lib/services/additions/auth.svelte';
   import { ConnectionFormState } from '$lib/services/additions/connection-form-state.svelte';
   import {

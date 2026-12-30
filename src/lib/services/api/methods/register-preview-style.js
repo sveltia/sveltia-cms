@@ -1,5 +1,5 @@
 import { customPreviewStyleRegistry } from '$lib/services/api/registries';
-import { assertOption, assertValid, parseURLFromPage } from '$lib/services/api/validate';
+import { assertOption, assertScope, parseURLFromPage } from '$lib/services/api/validate';
 import { isNonEmptyString } from '$lib/services/utils/string';
 
 /**
@@ -24,24 +24,7 @@ const registerPreviewStyle = (style, { raw = false, collection, file } = {}) => 
   assertOption(isNonEmptyString(style), 'registerPreviewStyle', 'style', 'a non-empty string');
   assertOption(typeof raw === 'boolean', 'registerPreviewStyle', 'raw', 'a boolean');
 
-  assertOption(
-    collection === undefined || isNonEmptyString(collection),
-    'registerPreviewStyle',
-    'collection',
-    'a non-empty string',
-  );
-
-  assertOption(
-    file === undefined || isNonEmptyString(file),
-    'registerPreviewStyle',
-    'file',
-    'a non-empty string',
-  );
-
-  assertValid(
-    file === undefined || collection !== undefined,
-    'The `file` option for `CMS.registerPreviewStyle()` requires the `collection` option',
-  );
+  assertScope('registerPreviewStyle', { collection, file });
 
   // Convert a relative URL to absolute to ensure it works in the preview iframe, which has a
   // unique blob URL as its origin

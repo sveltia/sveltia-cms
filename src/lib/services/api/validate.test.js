@@ -4,6 +4,7 @@ import {
   assertDefinition,
   assertNotReserved,
   assertOption,
+  assertScope,
   assertValid,
   parseURLFromPage,
 } from '$lib/services/api/validate';
@@ -78,5 +79,34 @@ describe('parseURLFromPage()', () => {
 
   test('returns `null` for an invalid URL', () => {
     expect(parseURLFromPage('http://')).toBeNull();
+  });
+});
+
+describe('assertScope()', () => {
+  test('does nothing for valid options', () => {
+    expect(() => assertScope('registerValidator', {})).not.toThrow();
+    expect(() => assertScope('registerValidator', { collection: 'posts' })).not.toThrow();
+    expect(() =>
+      assertScope('registerValidator', { collection: 'pages', file: 'about' }),
+    ).not.toThrow();
+  });
+
+  test('throws for an option that isn’t a non-empty string', () => {
+    expect(() => assertScope('registerValidator', { collection: '' })).toThrow(
+      new TypeError(
+        'The `collection` option for `CMS.registerValidator()` must be a non-empty string',
+      ),
+    );
+    expect(() => assertScope('registerValidator', { collection: 'pages', file: 1 })).toThrow(
+      new TypeError('The `file` option for `CMS.registerValidator()` must be a non-empty string'),
+    );
+  });
+
+  test('throws for a file without a collection', () => {
+    expect(() => assertScope('registerValidator', { file: 'about' })).toThrow(
+      new TypeError(
+        'The `file` option for `CMS.registerValidator()` requires the `collection` option',
+      ),
+    );
   });
 });

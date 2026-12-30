@@ -6,8 +6,8 @@
   import { onMount } from 'svelte';
 
   import SignInForm from '$lib/components/additions/admin/sign-in-form.svelte';
-  import ErrorMessage from '$lib/components/additions/common/error-message.svelte';
   import MainArea from '$lib/components/admin/main-area.svelte';
+  import ErrorMessage from '$lib/components/common/error-message.svelte';
   import { TaskRunner } from '$lib/services/additions/task.svelte';
   import { additionsUsers, loadUsers } from '$lib/services/additions/users.svelte';
 

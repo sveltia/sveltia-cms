@@ -30,7 +30,11 @@ import {
 } from '$lib/services/workflow/asset-list';
 import { canManageAssetRequest, canPublishAssetRequest } from '$lib/services/workflow/asset-stages';
 import { getBranchName, parseBranchName } from '$lib/services/workflow/branch';
-import { removeByBranch, upsertByBranch } from '$lib/services/workflow/branch-list';
+import {
+  applyMovedRequest,
+  removeByBranch,
+  upsertByBranch,
+} from '$lib/services/workflow/branch-list';
 import { assertListedFiles, assertMergeable } from '$lib/services/workflow/merge-rules';
 import { getWorkflowService } from '$lib/services/workflow/service';
 import { reviewPullRequest, verifyBeforeApproval } from '$lib/services/workflow/status';
@@ -300,16 +304,9 @@ export const moveAssetRequest = async (pullRequest, status, { reviewBody } = {})
     : undefined;
 
   const updated = await workflow.updateStatus(current, status);
-  // Keeps what has been saved in this tab meanwhile
-  const latest = assetRequests.current.find(({ branch }) => branch === current.branch) ?? current;
 
-  upsertAssetRequest({
-    ...latest,
-    ...updated,
-    headSHA: latest.headSHA,
-    files: latest.files,
-    status,
-  });
+  // Keeps what has been saved in this tab meanwhile
+  assetRequests.current = applyMovedRequest(assetRequests.current, current.branch, updated, status);
 
   if (approving) {
     // Pinned to the commit verified, not whatever the backend reports now

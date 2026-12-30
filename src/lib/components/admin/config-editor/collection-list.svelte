@@ -54,7 +54,6 @@
     getCollectionItemDefinition,
     getCollectionItemKind,
     getItemLabel,
-    moveCollectionItem,
     removeCollectionItem,
   } from '$lib/services/config/editor/collections';
   import { canHaveCompanionFiles } from '$lib/services/config/editor/companion-files';
@@ -186,14 +185,9 @@
    * @param {-1 | 1} offset Where to move it: `-1` up, `1` down.
    */
   const moveSelected = (offset) => {
-    if (location?.isGroup) {
-      moveListItemBy(location.list, location.index, offset);
-      return;
-    }
-
     /* v8 ignore next -- the buttons are disabled without a selection */
-    if (itemLocation) {
-      moveCollectionItem(itemLocation.holder, itemLocation.listKey, selectedIndex, offset);
+    if (location) {
+      moveListItemBy(location.list, location.index, offset);
     }
   };
 

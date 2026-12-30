@@ -7,8 +7,8 @@
   import { _, locale as appLocale } from '@sveltia/i18n';
   import { onMount } from 'svelte';
 
-  import ErrorMessage from '$lib/components/additions/common/error-message.svelte';
   import MainArea from '$lib/components/admin/main-area.svelte';
+  import ErrorMessage from '$lib/components/common/error-message.svelte';
   import {
     fetchAuditEvents,
     getAuditActorLabel,

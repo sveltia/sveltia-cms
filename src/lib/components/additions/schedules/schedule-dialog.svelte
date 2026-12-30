@@ -8,7 +8,7 @@
   import { _ } from '@sveltia/i18n';
   import { Button, Checkbox, DateTimeInput, Dialog } from '@sveltia/ui';
 
-  import ErrorMessage from '$lib/components/additions/common/error-message.svelte';
+  import ErrorMessage from '$lib/components/common/error-message.svelte';
   import AttachedFiles from '$lib/components/workflow/attached-files.svelte';
   import ReviewWarning from '$lib/components/workflow/review-warning.svelte';
   import {

@@ -4,7 +4,7 @@ import { getCollection } from '$lib/services/contents/collection';
 import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
 import { stripIndexFileName } from '$lib/services/contents/collection/nested';
 import { getField, isFieldMultiple } from '$lib/services/contents/entry/fields';
-import { getListValueKeys } from '$lib/services/contents/entry/key-paths';
+import { getListValueKeys, ITEM_INDEX_SUFFIX_REGEX } from '$lib/services/contents/entry/key-paths';
 import { getReferencedItem } from '$lib/services/contents/fields/relation/helpers/lookup';
 import { getOptionLabel } from '$lib/services/contents/fields/select/helpers';
 import { getListFormatter } from '$lib/services/contents/i18n';
@@ -152,7 +152,10 @@ const getRelatedDisplayValue = ({
   // A wildcard stands for the list item the value refers to, e.g. `cities.*.country`
   const keyPath = /** @type {FieldKeyPath} */ (
     itemKeyPath
-      ? stripFieldTagPrefix(tag).replace(`${itemKeyPath.replace(/\.\d+$/, '')}.*`, itemKeyPath)
+      ? stripFieldTagPrefix(tag).replace(
+          `${itemKeyPath.replace(ITEM_INDEX_SUFFIX_REGEX, '')}.*`,
+          itemKeyPath,
+        )
       : stripFieldTagPrefix(tag)
   );
 

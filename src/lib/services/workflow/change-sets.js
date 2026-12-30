@@ -27,7 +27,7 @@ import { isEntryTemplatePath } from '$lib/services/contents/templates';
 import { shareInFlight } from '$lib/services/utils/cache';
 import { canMergePullRequest } from '$lib/services/workflow';
 import { getChangeSetBranchName, truncateSlugBytes } from '$lib/services/workflow/branch';
-import { upsertByBranch } from '$lib/services/workflow/branch-list';
+import { applyMovedRequest, upsertByBranch } from '$lib/services/workflow/branch-list';
 import {
   getChangedCollections,
   getChangeSetStage,
@@ -342,8 +342,13 @@ export const moveChangeSet = async (request, status, { reviewBody } = {}) => {
   const updated = await workflow.updateStatus(current, status);
   const next = { ...current, ...updated, status, files: request.files };
 
-  changeSetRequests.current = changeSetRequests.current.map((r) =>
-    r.branch === request.branch ? next : r,
+  // The store keeps what has been saved meanwhile, while `next`, which is what gets approved and
+  // published, stays at the head the user has seen
+  changeSetRequests.current = applyMovedRequest(
+    changeSetRequests.current,
+    request.branch,
+    next,
+    status,
   );
 
   if (status === 'pending_publish') {

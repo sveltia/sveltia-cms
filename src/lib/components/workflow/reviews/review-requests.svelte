@@ -8,6 +8,7 @@
   import { Button, Icon, Menu, MenuButton, MenuItem } from '@sveltia/ui';
 
   import Avatar from '$lib/components/common/avatar.svelte';
+  import ErrorMessage from '$lib/components/common/error-message.svelte';
   import { fetchReviewerCandidates, setReviewerRequest } from '$lib/services/workflow/operations';
   import { ReviewAction } from '$lib/services/workflow/reviews/action.svelte';
   import { getRequestedReviewers } from '$lib/services/workflow/reviews/summary';
@@ -160,7 +161,7 @@
       {/snippet}
     </MenuButton>
   {/if}
-  <div role="alert" class="error">{request.error || loading.error}</div>
+  <ErrorMessage message={request.error || loading.error} />
 </section>
 
 <style>
@@ -205,12 +206,7 @@
     font-size: var(--sui-font-size-sm);
   }
 
-  .error {
-    color: var(--sui-color-error-text);
+  section > :global(.error) {
     font-size: var(--sui-font-size-sm);
-
-    &:empty {
-      display: none;
-    }
   }
 </style>

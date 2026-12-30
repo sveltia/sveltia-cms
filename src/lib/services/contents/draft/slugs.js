@@ -17,8 +17,10 @@ import {
   SLUG_EDITOR_TAG,
 } from '$lib/services/contents/collection/slug';
 import { getVisibleValues } from '$lib/services/contents/draft/conditions';
-import { extractDateTime } from '$lib/services/contents/entry';
-import { isDateTimeField } from '$lib/services/contents/entry/date-time';
+import {
+  fillCanonicalSlug,
+  getContentDateTimeParts,
+} from '$lib/services/contents/entry/canonical-slug';
 import { getSlugKey } from '$lib/services/contents/entry/slug-key';
 import { getOrCreate } from '$lib/services/utils/cache';
 import { getBaseName } from '$lib/services/utils/file';
@@ -121,12 +123,6 @@ export const getSlugDirPath = (draft, locale) => {
 };
 
 /**
- * Names of the DateTime field that holds an entry’s date, as inferred by Decap CMS.
- * @type {string[]}
- */
-export const ENTRY_DATE_FIELD_NAMES = ['date', 'publishDate', 'publish_date'];
-
-/**
  * Get the date/time parts that fill the date/time tags, e.g. `{{year}}`, in a new entry’s slug and
  * path templates. Like Decap CMS, they come from the entry’s date, which is the value of the first
  * DateTime field named `date`, `publishDate` or `publish_date` in the default locale, so that a
@@ -142,24 +138,18 @@ export const getEntryDateTimeParts = (draft) => {
   const { collection, collectionFile } = draft;
 
   const {
-    fields = [],
+    fields,
     _i18n: { defaultLocale },
   } = collectionFile ?? /** @type {InternalEntryCollection} */ (collection);
 
-  const dateFieldName = fields.find(
-    (field) => isDateTimeField(field) && ENTRY_DATE_FIELD_NAMES.includes(field.name),
-  )?.name;
-
-  if (!dateFieldName) {
-    return undefined;
-  }
-
-  return extractDateTime({
-    dateFieldName,
+  return getContentDateTimeParts({
     fields,
-    content: getVisibleValues(draft, defaultLocale) ?? {},
+    /**
+     * Get the values going to be saved. A draft without a date field may not have any.
+     * @returns {FlattenedEntryContent | undefined} Values.
+     */
+    getContent: () => getVisibleValues(draft, defaultLocale),
     locale: defaultLocale,
-    inSlugTimeZone: true,
   });
 };
 
@@ -444,13 +434,10 @@ export const getCanonicalSlug = ({ draft, defaultLocaleSlug, localizedSlugs, fil
     },
   } = collectionFile ?? collection;
 
-  if (canonicalSlugTemplate === '{{slug}}') {
-    return defaultLocaleSlug;
-  }
-
-  return fillTemplate(canonicalSlugTemplate, {
-    ...fillSlugOptions,
-    currentSlug: defaultLocaleSlug,
+  return fillCanonicalSlug({
+    template: canonicalSlugTemplate,
+    slug: defaultLocaleSlug,
+    options: fillSlugOptions,
   });
 };
 

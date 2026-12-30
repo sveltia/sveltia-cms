@@ -13,8 +13,8 @@
   import ConnectionFields from '$lib/components/additions/admin/connection-fields.svelte';
   import DoneStatus from '$lib/components/additions/admin/done-status.svelte';
   import StatusLayout from '$lib/components/additions/admin/status-layout.svelte';
-  import ErrorMessage from '$lib/components/additions/common/error-message.svelte';
   import MainArea from '$lib/components/admin/main-area.svelte';
+  import ErrorMessage from '$lib/components/common/error-message.svelte';
   import { getErrorMessage } from '$lib/services/additions/api';
   import { ConnectionFormState } from '$lib/services/additions/connection-form-state.svelte';
   import { formatTokenExpiry } from '$lib/services/additions/gitlab-connection-form';

@@ -22,7 +22,7 @@
     setTimeZone,
   } from '$lib/services/contents/fields/date-time/draft';
   import { getDate } from '$lib/services/contents/fields/date-time/parse';
-  import { getDateTimeSubFields } from '$lib/services/contents/fields/date-time/properties';
+  import { getDateTimeKeyPaths } from '$lib/services/contents/fields/date-time/properties';
   import { getZonedFieldConfig } from '$lib/services/contents/fields/date-time/zoned';
   import { getTimeZoneOptionLabel } from '$lib/services/contents/fields/date-time/zones';
   import { getFieldLabel, getLocalizedOption } from '$lib/services/contents/i18n/options';
@@ -53,23 +53,19 @@
   /** @type {FieldEditorProps & Props} */
   const { locale, keyPath, typedKeyPath, fieldId, fieldLabel, fieldConfig, readonly } = $props();
 
-  const subFields = $derived(getDateTimeSubFields(fieldConfig));
-  const dateTimeField = $derived(
-    /** @type {DateTimeField} */ (/** @type {unknown} */ (subFields.dateTimeField)),
-  );
-  const timeZoneField = $derived(subFields.timeZoneField);
-  const dateKeyPath = $derived(
-    /** @type {FieldKeyPath} */ (`${keyPath}.${subFields.dateTimeField.name}`),
-  );
+  const paths = $derived(getDateTimeKeyPaths(fieldConfig, keyPath));
+  const dateTimeField = $derived(/** @type {DateTimeField} */ (paths.dateTimeField));
+  const timeZoneField = $derived(paths.timeZoneField);
+  const dateKeyPath = $derived(paths.dateKeyPath);
   const dateTypedKeyPath = $derived(
-    /** @type {TypedFieldKeyPath} */ (`${typedKeyPath}.${subFields.dateTimeField.name}`),
+    /** @type {TypedFieldKeyPath} */ (`${typedKeyPath}.${paths.dateTimeField.name}`),
   );
-  const zoneKeyPath = $derived(/** @type {FieldKeyPath} */ (`${keyPath}.${timeZoneField?.name}`));
+  const zoneKeyPath = $derived(paths.zoneKeyPath);
   const valueMap = $derived(
     getFieldValueMapSnapshot(entryDraft.current, locale, keyPath, valueStoreKey),
   );
   const value = $derived(valueMap[dateKeyPath]);
-  const storedZone = $derived(timeZoneField ? valueMap[zoneKeyPath] : undefined);
+  const storedZone = $derived(zoneKeyPath ? valueMap[zoneKeyPath] : undefined);
   /**
    * Time zone the date had while the user was retyping it: an input is empty until every part of
    * the date is filled in, which clears the zone.

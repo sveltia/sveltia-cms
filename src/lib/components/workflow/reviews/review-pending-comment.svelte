@@ -76,7 +76,8 @@
         label={_('edit')}
         disabled={draft.submitting || draft.submitted}
         onclick={() => {
-          draft.edit(comment);
+          // Not `draft.edit()`, which would take a comment on a companion file for another one
+          comment.text = comment.body;
         }}
       />
       <Button

@@ -9,7 +9,6 @@ import {
   findBlockInstances,
   findInlineInstances,
   findSyntaxRanges,
-  isWithinTable,
   matchBlockInstance,
 } from './instances';
 
@@ -36,21 +35,6 @@ describe('findSyntaxRanges()', () => {
       ranges: [[0, 5]],
       hasError: true,
     });
-  });
-});
-
-describe('isWithinTable()', () => {
-  test('finds the rows of a table', () => {
-    const check = (/** @type {string} */ value) => isWithinTable(value, value.indexOf('X'));
-
-    expect(check('| X | b |')).toBe(true);
-    expect(check('a\n\n> | X | b |')).toBe(true);
-    // Without the pipes at both ends
-    expect(check('a | X\n--- | :-:\n1 | 2\n\nb')).toBe(true);
-    expect(check('b\n\na | b\n--- | ---\n1 | X')).toBe(true);
-    expect(check('a | X | b')).toBe(false);
-    expect(check('a | b\n--- | ---\n\nX\n\nc | d\n--- | ---')).toBe(false);
-    expect(check('X\n---')).toBe(false);
   });
 });
 

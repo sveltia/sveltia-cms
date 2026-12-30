@@ -38,6 +38,9 @@ describe('YouTube search', () => {
     expect(getRelevanceLanguage('ja')).toBe('ja');
     expect(getRelevanceLanguage('zh-CN')).toBe('zh-Hans');
     expect(getRelevanceLanguage('zh-TW')).toBe('zh-Hant');
+    expect(getRelevanceLanguage('zh_HK')).toBe('zh-Hant');
+    expect(getRelevanceLanguage('zh')).toBe('zh-Hans');
+    expect(getRelevanceLanguage('zh-!')).toBe('zh-Hans');
   });
 
   test('requests embeddable videos with the key in a header', async () => {

@@ -45,9 +45,7 @@ export const isExpandedDateTimeField = (fieldConfig) => !!fieldConfig?._dateTime
  * undefined }} Subfields. There’s always a date/time.
  */
 export const getDateTimeSubFields = (fieldConfig) => {
-  const { fields } = /** @type {{ fields: DateTimePropertyField[] }} */ (
-    /** @type {unknown} */ (fieldConfig)
-  );
+  const { fields } = /** @type {{ fields: DateTimePropertyField[] }} */ (fieldConfig);
 
   return {
     dateTimeField: /** @type {DateTimePropertyField} */ (
@@ -68,3 +66,22 @@ export const getDateTimeSubFields = (fieldConfig) => {
  */
 export const getTimeZoneKeyPath = ({ _timeZoneName: name }, keyPath) =>
   name === undefined ? undefined : `${keyPath.slice(0, keyPath.lastIndexOf('.') + 1)}${name}`;
+
+/**
+ * Get the subfields of an expanded DateTime field along with their key paths.
+ * @param {ExpandedDateTimeField} fieldConfig Field configuration.
+ * @param {FieldKeyPath} keyPath Key path of the DateTime field.
+ * @returns {{ dateTimeField: DateTimePropertyField, timeZoneField: DateTimePropertyField |
+ * undefined, dateKeyPath: FieldKeyPath, zoneKeyPath: FieldKeyPath | undefined }} Subfields and key
+ * paths. There’s no time zone key path if the field doesn’t hold a time zone.
+ */
+export const getDateTimeKeyPaths = (fieldConfig, keyPath) => {
+  const { dateTimeField, timeZoneField } = getDateTimeSubFields(fieldConfig);
+
+  return {
+    dateTimeField,
+    timeZoneField,
+    dateKeyPath: `${keyPath}.${dateTimeField.name}`,
+    zoneKeyPath: timeZoneField ? `${keyPath}.${timeZoneField.name}` : undefined,
+  };
+};

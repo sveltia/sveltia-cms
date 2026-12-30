@@ -1,9 +1,9 @@
 import { isObject } from '@sveltia/utils/object';
 
+import { findFieldByKeyPath, selectProperties } from '$lib/services/config/expanded-fields';
 import { forEachFieldHolder } from '$lib/services/config/field-holders';
 import { replaceFields } from '$lib/services/config/field-lists';
 import { getItemPropertyName } from '$lib/services/config/image-fields';
-import { getSubFields } from '$lib/services/config/parser/utils/fields';
 import { SINGLETONS_COLLECTION_NAME } from '$lib/services/contents/collection/constants';
 import {
   getDateTimeSubFields,
@@ -68,41 +68,6 @@ export const getDateTimeItemProperty = (item) => {
  */
 
 /**
- * Get the properties selected with the `fields` option, leaving out any invalid or repeated one,
- * which the parser reports. There’s no field without the date, so it’s added if it’s missing.
- * @param {unknown[]} items Option value.
- * @returns {SelectedDateTimeProperty[]} Properties.
- */
-const selectDateTimeProperties = (items) => {
-  /** @type {Map<DateTimePropertyName, SelectedDateTimeProperty>} */
-  const selected = new Map();
-
-  items.forEach((item) => {
-    const property = getDateTimeItemProperty(item);
-
-    if (property && !selected.has(property)) {
-      const { property: _property, ...options } = /** @type {DateTimePropertyOptions} */ (
-        isObject(item) ? item : { name: item }
-      );
-
-      selected.set(property, { property, options });
-    }
-  });
-
-  return [
-    ...(selected.has('datetime')
-      ? []
-      : [
-          /** @type {SelectedDateTimeProperty} */ ({
-            property: 'datetime',
-            options: { name: 'datetime' },
-          }),
-        ]),
-    ...selected.values(),
-  ];
-};
-
-/**
  * Get the options of the date/time subfield from those of the DateTime field.
  * @param {Record<string, any>} options Options of the field that describe the date.
  * @returns {Record<string, any>} Options.
@@ -137,7 +102,12 @@ export const expandDateTimeField = (field) => {
   } = field;
 
   const { i18n, required = true, _omitEmpty: omitEmpty } = rest;
-  const properties = selectDateTimeProperties(items);
+
+  /** @type {SelectedDateTimeProperty[]} */
+  const properties = selectProperties(items, {
+    getProperty: getDateTimeItemProperty,
+    required: 'datetime',
+  });
 
   /**
    * Get the name of the subfield holding a property.
@@ -232,24 +202,9 @@ export const resolveDateTimeKeyPath = (fields, keyPath) => {
     return keyPath;
   }
 
-  /** @type {any} */
-  let field;
+  const field = findFieldByKeyPath(fields, keyPath);
 
-  const found = keyPath
-    .replace(/^fields\./, '')
-    .split('.')
-    .every((segment) => {
-      // An item of a List field, whose subfields are looked up next
-      if (field?.widget === 'list' && /^(?:\*|\d+)$/.test(segment)) {
-        return true;
-      }
-
-      field = (field ? getSubFields(field) : fields).find(({ name }) => name === segment);
-
-      return !!field;
-    });
-
-  if (!found || !isExpandedDateTimeField(field)) {
+  if (!isExpandedDateTimeField(field)) {
     return keyPath;
   }
 

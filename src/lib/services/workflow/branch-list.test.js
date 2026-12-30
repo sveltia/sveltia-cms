@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { removeByBranch, upsertByBranch } from './branch-list.js';
+import { applyMovedRequest, removeByBranch, upsertByBranch } from './branch-list.js';
 
 /**
  * Get the branch of an item.
@@ -30,5 +30,35 @@ describe('workflow/branch-list', () => {
     const b = { branch: 'b' };
 
     expect(removeByBranch([a, b], 'a', getBranch)).toEqual([b]);
+  });
+});
+
+describe('applyMovedRequest()', () => {
+  const latest = /** @type {any} */ ({
+    branch: 'a',
+    status: 'draft',
+    headSHA: 'new',
+    files: [{ path: 'new.md' }],
+    title: 'Title',
+  });
+
+  const other = /** @type {any} */ ({ branch: 'b' });
+  const updated = /** @type {any} */ ({ branch: 'a', number: 2, headSHA: 'old', files: [] });
+
+  test('takes the update, but keeps the head and files of the list', () => {
+    expect(applyMovedRequest([latest, other], 'a', updated, 'pending_review')).toEqual([
+      { ...latest, number: 2, status: 'pending_review' },
+      other,
+    ]);
+  });
+
+  test('takes the head of the update when the item has none', () => {
+    const item = /** @type {any} */ ({ branch: 'a', files: [] });
+
+    expect(applyMovedRequest([item], 'a', updated, 'pending_review')[0].headSHA).toBe('old');
+  });
+
+  test('doesn’t add back an item that has been removed', () => {
+    expect(applyMovedRequest([other], 'a', updated, 'pending_review')).toEqual([other]);
   });
 });

@@ -11,6 +11,7 @@ import {
   isThenable,
   isValueEmpty,
   mapValuesDeep,
+  removeNullish,
   unescapeKeySegment,
   unflattenKeys,
   unflattenMap,
@@ -515,5 +516,30 @@ describe('incrementCount()', () => {
       ['a', 3],
       ['b', 1],
     ]);
+  });
+});
+
+describe('removeNullish()', () => {
+  test('drops null and undefined list items and object properties, deeply', () => {
+    expect(
+      removeNullish({ a: null, b: undefined, c: [1, null, undefined, { d: null, e: [null] }] }),
+    ).toEqual({ c: [1, { e: [] }] });
+  });
+
+  test('keeps other empty values', () => {
+    expect(removeNullish({ a: '', b: 0, c: false, d: {}, e: [] })).toEqual({
+      a: '',
+      b: 0,
+      c: false,
+      d: {},
+      e: [],
+    });
+  });
+
+  test('leaves class instances as they are', () => {
+    const date = new TomlDate('2024-01-02');
+
+    expect(removeNullish({ date }).date).toBe(date);
+    expect(removeNullish(null)).toBeNull();
   });
 });

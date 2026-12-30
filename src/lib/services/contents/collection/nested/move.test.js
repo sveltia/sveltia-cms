@@ -874,6 +874,37 @@ describe('buildNestedMoveChanges()', () => {
       expect(savingEntries[0].locales.en.content.translationKey).toBe('company/team/_index');
     });
 
+    test('fills the date tags of the canonical slug from the entry’s own date', async () => {
+      const { fillTemplate: actualFillTemplate } = await vi.importActual(
+        '$lib/services/common/template',
+      );
+
+      vi.mocked(fillTemplate).mockImplementationOnce(actualFillTemplate);
+
+      const child = i18nEntry('2', { en: 'about/team/_index', fr: 'a-propos/equipe/_index' });
+
+      child.locales.en.content.date = '2020-05-05T05:05:05Z';
+      vi.mocked(getEntriesByCollection).mockReturnValue([child]);
+
+      const { savingEntries } = await buildNestedMoveChanges({
+        collection: {
+          ...i18nCollection,
+          _type: 'entry',
+          slug: '{{title | localize}}',
+          fields: [{ name: 'date', widget: 'datetime' }],
+          _i18n: {
+            ...i18nCollection._i18n,
+            canonicalSlug: { key: 'translationKey', value: '{{year}}-{{slug}}' },
+          },
+        },
+        originalEntry: i18nEntry('1', { en: 'about/_index', fr: 'a-propos/_index' }),
+        savingEntry: i18nEntry('1', { en: 'company/_index', fr: 'entreprise/_index' }),
+      });
+
+      expect(savingEntries[0].locales.en.content.translationKey).toMatch(/^2020-/);
+      expect(savingEntries[0].locales.fr.content.translationKey).toMatch(/^2020-/);
+    });
+
     test('leaves the content alone when the slugs are not localized', async () => {
       vi.mocked(getEntriesByCollection).mockReturnValue([
         i18nEntry('2', { en: 'about/team/_index', fr: 'a-propos/equipe/_index' }),

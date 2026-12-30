@@ -1,6 +1,5 @@
 import equal from 'fast-deep-equal';
 
-import { fillTemplate } from '$lib/services/common/template';
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
 import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
 import {
@@ -14,6 +13,10 @@ import {
   buildEntryFileChanges,
   resolveCacheDB,
 } from '$lib/services/contents/draft/save/file-changes';
+import {
+  fillCanonicalSlug,
+  getContentDateTimeParts,
+} from '$lib/services/contents/entry/canonical-slug';
 import { createSyntheticDraft } from '$lib/services/contents/entry/changes';
 import { mapEntryContent } from '$lib/services/contents/entry/locales';
 import { recordSitePaths } from '$lib/services/contents/entry/path-records';
@@ -26,6 +29,7 @@ import { getBaseName } from '$lib/services/utils/file';
  * @import {
  * Entry,
  * FileChange,
+ * FlattenedEntryContent,
  * InternalCollection,
  * InternalEntryCollection,
  * InternalLocaleCode,
@@ -143,16 +147,29 @@ const updateCanonicalSlug = ({ collection, entry }) => {
   } = collection;
 
   const { subPath, locales } = entry;
+  const defaultContent = locales[defaultLocale]?.content ?? {};
+  const { fields } = /** @type {InternalEntryCollection} */ (collection);
 
-  const canonicalSlug =
-    template === '{{slug}}'
-      ? subPath
-      : fillTemplate(template, {
-          collection: /** @type {InternalEntryCollection} */ (collection),
-          locale: defaultLocale,
-          content: locales[defaultLocale]?.content ?? {},
-          currentSlug: subPath,
-        });
+  const canonicalSlug = fillCanonicalSlug({
+    template,
+    slug: subPath,
+    options: {
+      collection: /** @type {InternalEntryCollection} */ (collection),
+      locale: defaultLocale,
+      content: defaultContent,
+      // As on save, the date/time tags are filled from the entry’s own date
+      dateTimeParts: getContentDateTimeParts({
+        fields,
+        /**
+         * Get the content of the default locale.
+         * @returns {FlattenedEntryContent} Content.
+         */
+        getContent: () => defaultContent,
+        locale: defaultLocale,
+      }),
+      isIndexFile: isCollectionIndexFile(collection, entry),
+    },
+  });
 
   // Copy the content, which is shared with the entry in the store
   return mapEntryContent(entry, ({ localizedEntry: { content } }) => ({

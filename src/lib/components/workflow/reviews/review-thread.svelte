@@ -7,6 +7,7 @@
   import { _ } from '@sveltia/i18n';
   import { Button, Disclosure } from '@sveltia/ui';
 
+  import ErrorMessage from '$lib/components/common/error-message.svelte';
   import ReviewComposer from '$lib/components/workflow/reviews/review-composer.svelte';
   import ReviewMessage from '$lib/components/workflow/reviews/review-message.svelte';
   import { backend } from '$lib/services/backends';
@@ -97,7 +98,7 @@
         />
       {/if}
     </div>
-    <div role="alert" class="error">{action.error}</div>
+    <ErrorMessage message={action.error} />
   </div>
 {/snippet}
 
@@ -140,12 +141,7 @@
     }
   }
 
-  .error {
-    color: var(--sui-color-error-text);
+  .content > :global(.error) {
     font-size: var(--sui-font-size-sm);
-
-    &:empty {
-      display: none;
-    }
   }
 </style>

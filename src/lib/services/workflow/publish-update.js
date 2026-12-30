@@ -7,6 +7,7 @@
 import equal from 'fast-deep-equal';
 
 import { callEventHooks } from '$lib/services/api/events';
+import { copyContent } from '$lib/services/api/plain-content';
 import { pollUntil } from '$lib/services/backends/git/shared/poll';
 import { createEntryChangedRefusal } from '$lib/services/backends/git/shared/publish-refusal';
 import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
@@ -16,7 +17,7 @@ import {
   createSyntheticDraft,
 } from '$lib/services/contents/entry/changes';
 import { refreshPermalinks } from '$lib/services/contents/entry/permalink';
-import { isPlainObject, mapValuesDeep, unflattenMap } from '$lib/services/utils/object';
+import { unflattenMap } from '$lib/services/utils/object';
 import { reviewPullRequest } from '$lib/services/workflow/status';
 
 /**
@@ -50,13 +51,6 @@ import { reviewPullRequest } from '$lib/services/workflow/status';
  * commit for.
  */
 const HEAD_POLL = { attempts: 5, interval: 1000 };
-/**
- * Copy the given content, including the arrays and plain objects in it, which unflattening the
- * content fills in place.
- * @param {FlattenedEntryContent | undefined} content Content.
- * @returns {any} Copy.
- */
-const copyContent = (content) => mapValuesDeep(content, () => undefined, isPlainObject);
 /**
  * Check whether two flattened contents hold the same data. They’re compared unflattened, as the
  * hooks get and return them, so a difference in how the key paths are laid out isn’t a change.

@@ -8,10 +8,7 @@ import {
 import { findMatches } from '$lib/services/contents/fields/rich-text/components/matches';
 import { isMdxMoreTag } from '$lib/services/contents/fields/rich-text/components/more';
 import { selectOutermostMatches } from '$lib/services/contents/fields/rich-text/components/overlaps';
-import {
-  getPropsFromElement,
-  getPropsFromMatch,
-} from '$lib/services/contents/fields/rich-text/components/props';
+import { getPropsFromMatch } from '$lib/services/contents/fields/rich-text/components/props';
 import { isTagComponent } from '$lib/services/contents/fields/rich-text/components/tag-components';
 import {
   supportsHTML,
@@ -21,6 +18,7 @@ import {
   getImageTitle,
   IMAGE_OR_LINKED_IMAGE_REGEX,
 } from '$lib/services/contents/fields/rich-text/constants';
+import { findElementInstances } from '$lib/services/contents/fields/rich-text/instances/elements';
 import { findMathRanges, maskEquations } from '$lib/services/contents/fields/rich-text/math';
 import { convertSyntaxToMarkdown } from '$lib/services/contents/fields/rich-text/previews/custom-syntax';
 import { hashString } from '$lib/services/contents/fields/rich-text/previews/hash';
@@ -32,6 +30,7 @@ import {
   startsHTMLBlock,
 } from '$lib/services/contents/fields/rich-text/previews/syntax';
 import { getOrCreate, once } from '$lib/services/utils/cache';
+import { parseHTMLFragment } from '$lib/services/utils/html';
 
 /**
  * @import { List, MapOf } from 'immutable';
@@ -492,54 +491,26 @@ const buildHTMLWithPreviews = (html, componentDefs, previousPreviewMap, getAsset
     return { markdown: html, previewMap, assetMap };
   }
 
-  const template = document.createElement('template');
+  const template = parseHTMLFragment(html);
 
-  template.innerHTML = html;
-
-  /**
-   * Replace the component instances among the descendants of the given node with their previews.
-   * @param {ParentNode} parent Parent node.
-   */
-  const replaceInstances = (parent) => {
-    [...parent.children].forEach((element) => {
-      /** @type {Record<string, any> | undefined} */
-      let fieldProps;
-
-      const def = defs.find((d) => {
-        fieldProps = getPropsFromElement(d, element);
-
-        return !!fieldProps;
-      });
-
-      if (!def) {
-        replaceInstances(element);
-
-        return;
-      }
-
-      const { key, preview } = addComponentPreview(context, {
-        def,
-        fieldProps: /** @type {Record<string, any>} */ (fieldProps),
-        source: element.outerHTML,
-      });
-
-      if (typeof preview === 'string') {
-        // Parse the preview into an inert template as well
-        const previewTemplate = document.createElement('template');
-
-        previewTemplate.innerHTML = preview;
-        element.replaceWith(previewTemplate.content);
-      } else {
-        // A placeholder for the `MutationObserver` to render an element or React element preview
-        const placeholder = document.createElement('span');
-
-        placeholder.dataset.componentKey = key;
-        element.replaceWith(placeholder);
-      }
+  findElementInstances(template.content, defs).forEach(({ def, props: fieldProps, element }) => {
+    const { key, preview } = addComponentPreview(context, {
+      def,
+      fieldProps,
+      source: element.outerHTML,
     });
-  };
 
-  replaceInstances(template.content);
+    if (typeof preview === 'string') {
+      // Parse the preview into an inert template as well
+      element.replaceWith(parseHTMLFragment(preview).content);
+    } else {
+      // A placeholder for the `MutationObserver` to render an element or React element preview
+      const placeholder = document.createElement('span');
+
+      placeholder.dataset.componentKey = key;
+      element.replaceWith(placeholder);
+    }
+  });
 
   return { markdown: template.innerHTML, previewMap, assetMap };
 };

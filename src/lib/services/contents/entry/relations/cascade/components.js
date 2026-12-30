@@ -4,6 +4,8 @@
  */
 
 import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
+import { ITEM_INDEX_SUFFIX_REGEX } from '$lib/services/contents/entry/key-paths';
+import { collectCascadeTargets } from '$lib/services/contents/entry/relations/cascade';
 import { createComponentReferenceScanner } from '$lib/services/contents/entry/relations/component-references';
 import { getReferencingRichTextFields } from '$lib/services/contents/entry/relations/components';
 import { updateComponentValue } from '$lib/services/contents/fields/rich-text/instances/update';
@@ -18,6 +20,7 @@ import { isWorkflowEnabled } from '$lib/services/workflow';
  * @import { ReferenceTarget } from '$lib/services/contents/entry/relations/components';
  * @import { ReferenceUpdate } from '$lib/services/contents/fields/rich-text/instances/update';
  * @import {
+ * CascadeTarget,
  * Entry,
  * FlattenedEntryContent,
  * InternalCollection,
@@ -25,12 +28,8 @@ import { isWorkflowEnabled } from '$lib/services/workflow';
  * ResolvedRichTextField,
  * } from '$lib/types/private';
  * @import { RelationField } from '$lib/types/public';
+ * @import { CascadeContentUpdater } from '$lib/services/contents/entry/relations/cascade';
  */
-
-/**
- * Regular expression matching the item index at the end of a key path.
- */
-const INDEX_SUFFIX_REGEX = /\.\d+$/;
 
 /**
  * Get the RichText fields whose editor components can reference the target, grouped by the
@@ -66,7 +65,7 @@ const getSignature = ({ keyPath, steps, relationKeyPath }, value) =>
   JSON.stringify([
     keyPath,
     steps.map(({ def }) => def.id),
-    relationKeyPath.replace(INDEX_SUFFIX_REGEX, ''),
+    relationKeyPath.replace(ITEM_INDEX_SUFFIX_REGEX, ''),
     String(value),
   ]);
 
@@ -240,4 +239,78 @@ export const createChangeLookup = (getChanges) => {
             .map(([key, change]) => [String(key), change]),
         ),
     ).get(String(value));
+};
+
+/**
+ * @callback ComponentResultHandler
+ * @param {ReturnType<ReturnType<typeof createComponentReferenceUpdater>> &
+ * { locale: InternalLocaleCode }} result Result of updating one locale of a source entry.
+ * @returns {void}
+ */
+
+/**
+ * Update the references made by the Relation fields of editor components in every entry that may
+ * hold one, collecting the results into the shared target map. See {@link collectCascadeTargets}.
+ * @param {object} args Arguments.
+ * @param {ResolvedRichTextField[][]} args.groups Fields from {@link getComponentReferenceFields}.
+ * @param {ReferenceTarget} args.target Target.
+ * @param {InternalCollection} args.collection Collection of the renamed or deleted entries.
+ * @param {Parameters<typeof createChangeLookup>[0]} args.getChanges See
+ * {@link createChangeLookup}.
+ * @param {Set<string>} args.excludeIds IDs of the entries never to update.
+ * @param {Map<string, CascadeTarget>} args.targets Cascade targets, keyed by entry ID.
+ * @param {(args: { sourceEntry: Entry, fields: ResolvedRichTextField[] }) =>
+ * ComponentResultHandler} args.getResultHandler Function called once for each source entry, which
+ * returns a function to handle the result of each of its locales.
+ */
+export const collectComponentCascadeTargets = ({
+  groups,
+  target,
+  collection,
+  getChanges,
+  excludeIds,
+  targets,
+  getResultHandler,
+}) => {
+  if (!groups.length) {
+    return;
+  }
+
+  const updateReferences = createComponentReferenceUpdater({
+    target,
+    collection,
+    getChange: createChangeLookup(getChanges),
+  });
+
+  groups.forEach((fields) => {
+    collectCascadeTargets({
+      relation: /** @type {any} */ (fields[0]),
+      excludeIds,
+      targets,
+      /**
+       * The values depend on the Relation field of each component, which is only known once the
+       * body has been read.
+       * @returns {{ size: number }} Anything with a size, so every entry is looked into.
+       */
+      getLocaleValues: () => ({ size: 1 }),
+      /**
+       * Get the function that updates the references in an entry’s body.
+       * @param {Entry} sourceEntry Entry holding the field.
+       * @returns {CascadeContentUpdater<{ size: number }>} Content updater.
+       */
+      getContentUpdater: (sourceEntry) => {
+        const handleResult = getResultHandler({ sourceEntry, fields });
+
+        return ({ locale, content }) => {
+          // Pick up any update another Relation field has already made to the same entry
+          const entry = targets.get(sourceEntry.id)?.entry ?? sourceEntry;
+          const result = updateReferences({ entry, fields, locale, content });
+
+          handleResult({ ...result, locale });
+
+          return result.content;
+        };
+      },
+    });
+  });
 };

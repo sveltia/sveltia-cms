@@ -7,6 +7,8 @@
   import { _ } from '@sveltia/i18n';
   import { Button } from '@sveltia/ui';
 
+  import { canGiveVerdict } from '$lib/services/workflow/reviews/permissions';
+
   /**
    * @import { ReviewVerdict } from '$lib/types/private';
    * @import { ReviewDraft } from '$lib/services/workflow/reviews/draft.svelte';
@@ -24,28 +26,17 @@
   /** @type {Props} */
   let { draft, permissions, disabled = false, onSubmit } = $props();
 
-  const buttons = $derived(
-    /** @type {const} */ ([
-      {
-        verdict: 'commented',
-        labelKey: 'workflow.review.comment',
-        variant: 'secondary',
-        show: permissions.canComment,
-      },
-      {
-        verdict: 'changes_requested',
-        labelKey: 'workflow.review.request_changes',
-        variant: 'secondary',
-        show: permissions.canRequestChanges,
-      },
-      {
-        verdict: 'approved',
-        labelKey: 'workflow.review.approve',
-        variant: 'primary',
-        show: permissions.canApprove,
-      },
-    ]).filter(({ show }) => show),
-  );
+  const BUTTONS = /** @type {const} */ ([
+    { verdict: 'commented', labelKey: 'workflow.review.comment', variant: 'secondary' },
+    {
+      verdict: 'changes_requested',
+      labelKey: 'workflow.review.request_changes',
+      variant: 'secondary',
+    },
+    { verdict: 'approved', labelKey: 'workflow.review.approve', variant: 'primary' },
+  ]);
+
+  const buttons = $derived(BUTTONS.filter(({ verdict }) => canGiveVerdict(verdict, permissions)));
 </script>
 
 {#each buttons as { verdict, labelKey, variant } (verdict)}

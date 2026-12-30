@@ -1,3 +1,5 @@
+import { isNonEmptyString } from '$lib/services/utils/string';
+
 /**
  * Throw a `TypeError` with the given message unless the condition holds. The helpers for the
  * `CMS.*()` methods’ arguments below build their error messages on top of it.
@@ -21,6 +23,32 @@ export const assertValid = (valid, message) => {
  */
 export const assertOption = (valid, method, option, expected) => {
   assertValid(valid, `The \`${option}\` option for \`CMS.${method}()\` must be ${expected}`);
+};
+
+/**
+ * Check the `collection` and `file` options of a `CMS.*()` method, which limit what it registers to
+ * the entries of a collection, or to a file in a file/singleton collection.
+ * @param {string} method Method name, e.g. `registerValidator`.
+ * @param {object} options Options.
+ * @param {unknown} [options.collection] Collection name.
+ * @param {unknown} [options.file] File name.
+ * @throws {TypeError} If `collection` or `file` is given but not a non-empty string, or `file` is
+ * given without `collection`.
+ */
+export const assertScope = (method, { collection, file }) => {
+  assertOption(
+    collection === undefined || isNonEmptyString(collection),
+    method,
+    'collection',
+    'a non-empty string',
+  );
+
+  assertOption(file === undefined || isNonEmptyString(file), method, 'file', 'a non-empty string');
+
+  assertValid(
+    file === undefined || collection !== undefined,
+    `The \`file\` option for \`CMS.${method}()\` requires the \`collection\` option`,
+  );
 };
 
 /**

@@ -8,7 +8,7 @@
   import { _ } from '@sveltia/i18n';
   import { PasswordInput } from '@sveltia/ui';
 
-  import ErrorMessage from '$lib/components/additions/common/error-message.svelte';
+  import ErrorMessage from '$lib/components/common/error-message.svelte';
 
   /**
    * @typedef {object} Props

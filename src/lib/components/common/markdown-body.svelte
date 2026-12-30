@@ -1,12 +1,13 @@
 <!--
   @component
-  Text written by the AI model, rendered from Markdown.
+  Text rendered from Markdown, e.g. a comment or an answer of the AI model. The box around it is the
+  parent’s to style.
 -->
 <script>
   /**
    * @typedef {object} Props
    * @property {string} html HTML from `renderSafeMarkdown()` or `renderPartialMarkdown()`, which
-   * make it safe to show.
+   * make it safe to show. Never pass any other HTML.
    */
 
   /** @type {Props} */

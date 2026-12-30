@@ -2,7 +2,11 @@ import equal from 'fast-deep-equal';
 
 import { collectFieldValues, suspendAutoDuplication } from '$lib/services/contents/draft';
 import { getDraftFieldArgs, getField } from '$lib/services/contents/entry/fields';
-import { hasKeyPath, isKeyPathWithin } from '$lib/services/contents/entry/key-paths';
+import {
+  getParentKeyPath,
+  hasKeyPath,
+  isKeyPathWithin,
+} from '$lib/services/contents/entry/key-paths';
 import { getValueOwnerField } from '$lib/services/contents/entry/owner-field';
 import { syncAllDuplicateKeys } from '$lib/services/contents/fields/key-value/duplicate-keys';
 import { getPairedListKeyPaths } from '$lib/services/contents/fields/list/pairing';
@@ -248,9 +252,7 @@ const getRevertedPairedListKeyPaths = ({ draft, keyPath }) => {
     getDraftFieldArgs(draft, { keyPath, valueMap: currentValues[defaultLocale] }),
   );
 
-  return fieldConfig
-    ? getPairedListKeyPaths([fieldConfig], keyPath.split('.').slice(0, -1).join('.'))
-    : [];
+  return fieldConfig ? getPairedListKeyPaths([fieldConfig], getParentKeyPath(keyPath)) : [];
 };
 
 /**

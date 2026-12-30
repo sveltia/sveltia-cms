@@ -7,6 +7,7 @@
   import { _ } from '@sveltia/i18n';
   import { TextArea } from '@sveltia/ui';
 
+  import ErrorMessage from '$lib/components/common/error-message.svelte';
   import ReviewCommentField from '$lib/components/workflow/reviews/review-comment-field.svelte';
 
   /**
@@ -44,7 +45,7 @@
     autoResize
     readonly={draft.submitting || draft.submitted}
   />
-  <div role="alert" class="error">{draft.error}</div>
+  <ErrorMessage message={draft.error} />
 </div>
 
 <style>
@@ -53,13 +54,5 @@
     flex-direction: column;
     align-items: stretch;
     gap: 12px;
-  }
-
-  .error {
-    color: var(--sui-color-error-text);
-
-    &:empty {
-      display: none;
-    }
   }
 </style>

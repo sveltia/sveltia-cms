@@ -10,8 +10,7 @@ import {
 } from '$lib/services/contents/entry/relations';
 import { collectCascadeTargets } from '$lib/services/contents/entry/relations/cascade';
 import {
-  createChangeLookup,
-  createComponentReferenceUpdater,
+  collectComponentCascadeTargets,
   getComponentReferenceFields,
 } from '$lib/services/contents/entry/relations/cascade/components';
 import { getValueReplacements } from '$lib/services/contents/fields/relation/helpers/ownership';
@@ -27,10 +26,14 @@ import { getValueReplacements } from '$lib/services/contents/fields/relation/hel
  * InternalCollectionFile,
  * InternalLocaleCode,
  * ResolvedRelationField,
+ * ResolvedRichTextField,
  * SavingEntryUpdater,
  * } from '$lib/types/private';
  * @import { RelationField } from '$lib/types/public';
  * @import { CascadeContentUpdater } from '$lib/services/contents/entry/relations/cascade';
+ * @import {
+ * ComponentResultHandler,
+ * } from '$lib/services/contents/entry/relations/cascade/components';
  */
 
 /**
@@ -198,55 +201,42 @@ export const planCascadeRename = ({
     });
   });
 
-  if (componentFields.length) {
-    const updateReferences = createComponentReferenceUpdater({
-      target,
-      collection,
-      getChange: createChangeLookup((fieldConfig, locale) =>
-        [...getReplacements(fieldConfig, locale)].map(([oldValue, newValue]) => [
-          oldValue,
-          { newValue },
-        ]),
-      ),
-    });
-
-    componentFields.forEach((fields) => {
-      const [{ sourceCollection, sourceCollectionFile }] = fields;
-
-      collectCascadeTargets({
-        relation: /** @type {any} */ (fields[0]),
-        excludeIds,
-        targets,
-        /**
-         * The values depend on the Relation field of each component, which is only known once the
-         * body has been read.
-         * @returns {{ size: number }} Anything with a size, so every entry is looked into.
-         */
-        getLocaleValues: () => ({ size: 1 }),
-        /**
-         * Get the function that updates the references in an entry’s body.
-         * @param {Entry} sourceEntry Entry holding the field.
-         * @returns {CascadeContentUpdater<{ size: number }>} Content updater.
-         */
-        getContentUpdater:
-          (sourceEntry) =>
-          ({ locale, content }) => {
-            const entry = targets.get(sourceEntry.id)?.entry ?? sourceEntry;
-            const result = updateReferences({ entry, fields, locale, content });
-
-            if (result.failures.length) {
-              failures.set(sourceEntry.id, {
-                entry: sourceEntry,
-                collection: sourceCollection,
-                collectionFile: sourceCollectionFile,
-              });
-            }
-
-            return result.content;
-          },
-      });
-    });
-  }
+  collectComponentCascadeTargets({
+    groups: componentFields,
+    target,
+    collection,
+    /**
+     * List the values of the renamed entry that change.
+     * @param {RelationField} fieldConfig Relation field configuration of a component.
+     * @param {InternalLocaleCode} locale Locale of the entries holding the field.
+     * @returns {[any, { newValue: any }][]} Old values and changes.
+     */
+    getChanges: (fieldConfig, locale) =>
+      [...getReplacements(fieldConfig, locale)].map(([oldValue, newValue]) => [
+        oldValue,
+        { newValue },
+      ]),
+    excludeIds,
+    targets,
+    /**
+     * Get the function that records the entries holding a reference that can’t be updated.
+     * @param {object} source Source.
+     * @param {Entry} source.sourceEntry Entry holding the component.
+     * @param {ResolvedRichTextField[]} source.fields Fields of its collection.
+     * @returns {ComponentResultHandler} Handler.
+     */
+    getResultHandler:
+      ({ sourceEntry, fields: [{ sourceCollection, sourceCollectionFile }] }) =>
+      (result) => {
+        if (result.failures.length) {
+          failures.set(sourceEntry.id, {
+            entry: sourceEntry,
+            collection: sourceCollection,
+            collectionFile: sourceCollectionFile,
+          });
+        }
+      },
+  });
 
   return { targets: [...targets.values()], failures: [...failures.values()] };
 };

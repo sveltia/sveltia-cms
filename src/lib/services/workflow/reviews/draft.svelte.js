@@ -4,6 +4,10 @@
  * requests can use it too.
  */
 
+import { untrack } from 'svelte';
+import { SvelteSet } from 'svelte/reactivity';
+
+import { canGiveVerdict } from '$lib/services/workflow/reviews/permissions';
 import { createCommentId } from '$lib/services/workflow/reviews/records';
 
 /**
@@ -52,6 +56,11 @@ export class ReviewDraft {
   comments = $state({});
 
   /**
+   * Keys of the targets that have a comment field on screen.
+   */
+  #fieldKeys = new SvelteSet();
+
+  /**
    * Whether the review is being sent.
    */
   submitting = $state(false);
@@ -77,6 +86,28 @@ export class ReviewDraft {
 
       return body ? [{ ...rest, body }] : [];
     });
+  }
+
+  /**
+   * Keys of the pending comments without a comment field on screen, e.g. because the field has no
+   * change anymore. They’re sent like any other, so they have to be listed elsewhere.
+   * @returns {string[]} Keys.
+   */
+  get hiddenCommentKeys() {
+    return Object.keys(this.comments).filter((key) => !this.#fieldKeys.has(key));
+  }
+
+  /**
+   * Record that the comment field of a target is on screen.
+   * @param {string} key Key of its comment.
+   * @returns {() => void} Function to call once it’s gone.
+   */
+  addField(key) {
+    untrack(() => this.#fieldKeys.add(key));
+
+    return () => {
+      untrack(() => this.#fieldKeys.delete(key));
+    };
   }
 
   /**
@@ -147,15 +178,9 @@ export class ReviewDraft {
    * @param {ReviewPermissions} permissions Permissions.
    * @returns {boolean} Result.
    */
-  canSubmit(verdict, { canApprove, canRequestChanges, canComment }) {
-    const allowed = {
-      approved: canApprove,
-      changes_requested: canRequestChanges,
-      commented: canComment,
-    }[verdict];
-
+  canSubmit(verdict, permissions) {
     return (
-      allowed &&
+      canGiveVerdict(verdict, permissions) &&
       !this.submitting &&
       !this.submitted &&
       (verdict === 'approved' || !!this.summary.trim() || this.pendingComments.length > 0)

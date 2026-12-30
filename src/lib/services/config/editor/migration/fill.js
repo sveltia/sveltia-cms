@@ -12,7 +12,12 @@ import { parseDateTimeConfig } from '$lib/services/contents/fields/date-time/con
 import { convertMapLists } from '$lib/services/contents/fields/list/map';
 import { getTypeSubFields } from '$lib/services/contents/fields/list/subfields';
 import { tomlLibrary } from '$lib/services/contents/file/toml';
-import { isPlainObject, isValueEmpty, unflattenKeys } from '$lib/services/utils/object';
+import {
+  isPlainObject,
+  isValueEmpty,
+  removeNullish,
+  unflattenKeys,
+} from '$lib/services/utils/object';
 
 /**
  * @import { InternalLocaleCode } from '$lib/types/private';
@@ -112,27 +117,6 @@ const shapeValue = (value, field, args) => {
 };
 
 /**
- * Remove `null` and `undefined`, which TOML doesn’t have.
- * @param {any} value Value.
- * @returns {any} Value.
- */
-const removeNulls = (value) => {
-  if (Array.isArray(value)) {
-    return value.filter((item) => item !== null && item !== undefined).map(removeNulls);
-  }
-
-  if (isPlainObject(value)) {
-    return Object.fromEntries(
-      Object.entries(value)
-        .filter(([, val]) => val !== null && val !== undefined)
-        .map(([key, val]) => [key, removeNulls(val)]),
-    );
-  }
-
-  return value;
-};
-
-/**
  * Get the value a new field is filled with.
  * @param {object} args Arguments.
  * @param {Field} args.field Field configuration.
@@ -166,5 +150,5 @@ export const getFillValue = ({ field, locale, defaultLocale, isToml }) => {
   // Store the List fields with the `map_key_field` option as maps
   value = convertMapLists({ [field.name]: value }, [field], false)[field.name];
 
-  return { value: isToml ? removeNulls(value) : value };
+  return { value: isToml ? removeNullish(value) : value };
 };

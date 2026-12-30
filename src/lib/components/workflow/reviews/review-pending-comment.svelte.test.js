@@ -32,3 +32,22 @@ describe('ReviewPendingComment', () => {
     expect(remove).toHaveBeenCalledWith(commentKey);
   });
 });
+
+describe('ReviewPendingComment on a companion file', () => {
+  test('edits its own comment', async () => {
+    const draft = new ReviewDraft();
+    const target = { path: 'seo.yaml', label: 'SEO › Title', locale: '_default', field: 'title' };
+    const commentKey = getCommentKey({ ...target, file: 'seo' });
+
+    draft.edit({ ...target, file: 'seo' });
+    draft.comments[commentKey].text = 'Shorter';
+    draft.save(commentKey);
+    await render(ReviewPendingComment, { draft, commentKey, label: 'Comment on Title' });
+    await page.getByRole('button', { name: 'Edit' }).click();
+
+    await expect
+      .element(page.getByRole('textbox', { name: 'Comment on Title' }))
+      .toHaveValue('Shorter');
+    expect(Object.keys(draft.comments)).toEqual([commentKey]);
+  });
+});

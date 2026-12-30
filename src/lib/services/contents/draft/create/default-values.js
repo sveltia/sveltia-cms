@@ -24,9 +24,11 @@ import { getDefaultValues } from '$lib/services/contents/draft/defaults';
 import { getField, hasRootField } from '$lib/services/contents/entry/fields';
 import {
   getAncestorKeyPaths,
+  getTopLevelKey,
   hasKeyPath,
   hasObject,
   isKeyPathWithin,
+  ITEM_INDEX_SUFFIX_REGEX,
 } from '$lib/services/contents/entry/key-paths';
 import {
   deleteNullAncestors,
@@ -76,7 +78,11 @@ const isSettableKeyPath = (getFieldArgs, valueMap, keyPath) => {
   // The type of a variable type object or list item. The key path of an item can lead to the type
   // the item is of, so look up the list instead
   const ancestorKeyPaths = getAncestorKeyPaths(keyPath).reverse();
-  const containerKeyPath = ancestorKeyPaths.find((ancestor) => !/\.\d+$/.test(ancestor));
+
+  const containerKeyPath = ancestorKeyPaths.find(
+    (ancestor) => !ITEM_INDEX_SUFFIX_REGEX.test(ancestor),
+  );
+
   const lastKey = keyPath.slice(keyPath.lastIndexOf('.') + 1);
 
   const { types, typeKey = 'type' } = /** @type {ObjectFieldWithTypes} */ (
@@ -161,7 +167,7 @@ export const processDefaultValues = ({
         content: contentMap[locale],
       });
 
-      const names = [...new Set(replacedKeyPaths.map((keyPath) => keyPath.split('.')[0]))];
+      const names = [...new Set(replacedKeyPaths.map((keyPath) => getTopLevelKey(keyPath)))];
 
       return [locale, { names, values, replacedKeyPaths }];
     }),
@@ -528,7 +534,7 @@ export const applyDefaultValues = ({
 
   const names = new Set(
     // The keys of a KeyValue field can come from the default locale, even if it’s not given here
-    [...keyPaths, ...Object.keys(defaultLocaleValues)].map((keyPath) => keyPath.split('.')[0]),
+    [...keyPaths, ...Object.keys(defaultLocaleValues)].map((keyPath) => getTopLevelKey(keyPath)),
   );
 
   normalizeContent({

@@ -155,6 +155,25 @@ describe('getReviewTimeline() and getUnresolvedCount()', () => {
     expect(getUnresolvedCount(pullRequest)).toBe(3);
   });
 
+  test('takes the commit of a native GitLab approval from the CMS’s note', () => {
+    loadActivity({
+      reviews: [createReviewItem('native', { login: 'jane', verdict: 'approved' })],
+      comments: [
+        createReviewItem('note', {
+          login: 'jane',
+          body: buildReviewBody({ verdict: 'approved', commit: 'old', summary: '', comments: [] }),
+          date: new Date(1),
+        }),
+      ],
+    });
+
+    expect(getReviewTimeline(pullRequest)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: 'native', verdict: 'approved', outdated: true }),
+      ]),
+    );
+  });
+
   test('shows a review by someone who can’t write to the repository as a comment', () => {
     loadActivity({
       reviews: [

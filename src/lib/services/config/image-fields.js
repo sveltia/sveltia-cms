@@ -1,5 +1,6 @@
 import { isObject } from '@sveltia/utils/object';
 
+import { findFieldByKeyPath, selectProperties } from '$lib/services/config/expanded-fields';
 import { forEachFieldHolder } from '$lib/services/config/field-holders';
 import { replaceFields } from '$lib/services/config/field-lists';
 import { getSubFields } from '$lib/services/config/parser/utils/fields';
@@ -154,32 +155,25 @@ const getPropertyI18n = (property, i18n) => {
  * @returns {SelectedImageProperty[]} Properties.
  */
 export const selectImageProperties = (items, fieldType) => {
-  /** @type {Map<MediaPropertyName, SelectedImageProperty>} */
-  const selected = new Map();
-
-  items.forEach((item) => {
-    const property = getItemProperty(item, fieldType);
-
-    if (property && !selected.has(property)) {
-      const { property: _property, ...options } = /** @type {ImagePropertyOptions} */ (
-        isObject(item) ? item : { name: item }
-      );
-
-      // An AI model can only look at an image
-      if (fieldType === 'video') {
-        delete (/** @type {ImagePropertyOptions} */ (options).use_ai);
-      }
-
-      selected.set(property, { property, options });
-    }
+  /** @type {SelectedImageProperty[]} */
+  const properties = selectProperties(items, {
+    /**
+     * Get the property an item refers to.
+     * @param {unknown} item Item.
+     * @returns {MediaPropertyName | undefined} Property name.
+     */
+    getProperty: (item) => getItemProperty(item, fieldType),
+    required: 'src',
   });
 
-  return [
-    ...(selected.has('src')
-      ? []
-      : [/** @type {SelectedImageProperty} */ ({ property: 'src', options: { name: 'src' } })]),
-    ...selected.values(),
-  ];
+  // An AI model can only look at an image
+  if (fieldType === 'video') {
+    properties.forEach(({ options }) => {
+      delete (/** @type {ImagePropertyOptions} */ (options).use_ai);
+    });
+  }
+
+  return properties;
 };
 
 /**
@@ -400,27 +394,14 @@ export const resolveImageKeyPath = (fields, keyPath, itemSegment) => {
     return keyPath;
   }
 
-  const segments = keyPath.replace(/^fields\./, '').split('.');
-  /** @type {any} */
-  let field;
+  const field = findFieldByKeyPath(fields, keyPath);
 
-  const found = segments.every((segment) => {
-    // An item of a List field, whose subfields are looked up next
-    if (field?.widget === 'list' && /^(?:\*|\d+)$/.test(segment)) {
-      return true;
-    }
-
-    field = (field ? getSubFields(field) : fields).find(({ name }) => name === segment);
-
-    return !!field;
-  });
-
-  if (!found || !isExpandedImageField(field)) {
+  if (!isExpandedImageField(field)) {
     return keyPath;
   }
 
   const srcName = field.fields[0]._imageSrcName;
-  const needsItem = field.widget === 'list' && segments.at(-1) === field.name;
+  const needsItem = field.widget === 'list' && keyPath.split('.').at(-1) === field.name;
 
   return [keyPath, ...(needsItem ? [itemSegment] : []), srcName].join('.');
 };

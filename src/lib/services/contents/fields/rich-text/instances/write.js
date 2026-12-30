@@ -4,6 +4,7 @@
  * entries.
  */
 
+import { isWithinTable } from '$lib/services/contents/fields/rich-text/components/lines';
 import { findMatches } from '$lib/services/contents/fields/rich-text/components/matches';
 import {
   getPropsFromMatch,
@@ -11,10 +12,7 @@ import {
 } from '$lib/services/contents/fields/rich-text/components/props';
 import { isInlineComponentDef } from '$lib/services/contents/fields/rich-text/components/utils';
 import { reconcileComponentValues } from '$lib/services/contents/fields/rich-text/components/values';
-import {
-  isWithinTable,
-  matchBlockInstance,
-} from '$lib/services/contents/fields/rich-text/instances/instances';
+import { matchBlockInstance } from '$lib/services/contents/fields/rich-text/instances/instances';
 import { breaksInlineSyntax } from '$lib/services/contents/fields/rich-text/instances/surroundings';
 import { flattenKeys, isPlainObject } from '$lib/services/utils/object';
 

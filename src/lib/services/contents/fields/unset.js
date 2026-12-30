@@ -5,6 +5,7 @@ import {
   getAncestorKeyPaths,
   getKeysByPrefix,
   hasKeyPath,
+  ITEM_INDEX_SUFFIX_REGEX,
 } from '$lib/services/contents/entry/key-paths';
 import { isAutoFilledField } from '$lib/services/contents/fields/auto-filled';
 import { getImageProperty } from '$lib/services/contents/fields/image/properties';
@@ -14,11 +15,6 @@ import { isFieldI18nDisabled, isFieldMirrored } from '$lib/services/contents/i18
  * @import { FlattenedEntryContent, GetFieldArgs, InternalLocaleCode } from '$lib/types/private';
  * @import { Field, FieldKeyPath } from '$lib/types/public';
  */
-
-/**
- * A key path ending with a list index. An item of a List field can’t be left unset, only removed.
- */
-const LIST_ITEM_KEY_PATH_REGEX = /\.\d+$/;
 
 /**
  * Check whether a field is left out of the entry whenever it’s empty, so leaving it unset would
@@ -62,7 +58,7 @@ export const isFieldUnsettable = ({ fieldConfig, keyPath, locale }) =>
   // The source of an image with other properties is left empty rather than unset, as the
   // properties are only required along with an image. The image as a whole can be unset
   getImageProperty(fieldConfig) !== 'src' &&
-  !LIST_ITEM_KEY_PATH_REGEX.test(keyPath) &&
+  !ITEM_INDEX_SUFFIX_REGEX.test(keyPath) &&
   !isAlwaysOmittedWhenEmpty(fieldConfig) &&
   !isFieldRequired({ fieldConfig, locale });
 

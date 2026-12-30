@@ -17,6 +17,7 @@ import {
   usesCurrentTime,
 } from '$lib/services/contents/collection/view/conditions';
 import { isFieldRequired } from '$lib/services/contents/entry/fields';
+import { getParentKeyPath } from '$lib/services/contents/entry/key-paths';
 import {
   getConditionRules,
   getConditionShapeError,
@@ -344,7 +345,7 @@ const isShownAsOff = (context, { field, keyPath }) => {
     return false;
   }
 
-  const parentKeyPath = keyPath.split('.').slice(0, -1).join('.');
+  const parentKeyPath = getParentKeyPath(keyPath);
 
   if (!parentKeyPath) {
     return true;

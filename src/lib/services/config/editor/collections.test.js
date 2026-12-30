@@ -13,7 +13,6 @@ import {
   getItemDisplayName,
   getItemLabel,
   getTakenCollectionNames,
-  moveCollectionItem,
   removeCollectionFile,
   removeCollectionItem,
 } from './collections';
@@ -134,18 +133,6 @@ describe('list operations', () => {
     expect(addCollectionItem(config, 'singletons', { name: 'a' })).toBe(0);
     expect(addCollectionItem(config, 'singletons', { name: 'b' })).toBe(1);
     expect(config.singletons).toEqual([{ name: 'a' }, { name: 'b' }]);
-  });
-
-  test('moveCollectionItem() moves an item within the list', () => {
-    const config = { collections: [{ name: 'a' }, { name: 'b' }, { name: 'c' }] };
-
-    expect(moveCollectionItem(config, 'collections', 0, 1)).toBe(1);
-    expect(config.collections.map(({ name }) => name)).toEqual(['b', 'a', 'c']);
-    expect(moveCollectionItem(config, 'collections', 1, -1)).toBe(0);
-    expect(config.collections.map(({ name }) => name)).toEqual(['a', 'b', 'c']);
-    expect(moveCollectionItem(config, 'collections', 0, -1)).toBe(0);
-    expect(moveCollectionItem(config, 'collections', 2, 1)).toBe(2);
-    expect(moveCollectionItem(config, 'singletons', 0, 1)).toBe(0);
   });
 
   test('removeCollectionItem() removes an item and an empty singleton list', () => {

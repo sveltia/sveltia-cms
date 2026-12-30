@@ -17,8 +17,7 @@ import {
 } from '$lib/services/contents/entry/relations';
 import { collectCascadeTargets } from '$lib/services/contents/entry/relations/cascade';
 import {
-  createChangeLookup,
-  createComponentReferenceUpdater,
+  collectComponentCascadeTargets,
   getComponentReferenceFields,
 } from '$lib/services/contents/entry/relations/cascade/components';
 import { getOwnedValues } from '$lib/services/contents/fields/relation/helpers/ownership';
@@ -40,8 +39,12 @@ import { getPublishedVersion } from '$lib/services/workflow';
  * InternalCollectionFile,
  * InternalLocaleCode,
  * ResolvedRelationField,
+ * ResolvedRichTextField,
  * } from '$lib/types/private';
  * @import { FieldKeyPath, RelationField } from '$lib/types/public';
+ * @import {
+ * ComponentResultHandler,
+ * } from '$lib/services/contents/entry/relations/cascade/components';
  * @import {
  * ComponentReference,
  * ComponentStep,
@@ -349,68 +352,51 @@ const collectComponentDeleteTargets = ({
   targets,
   blockers,
 }) => {
-  const groups = getComponentReferenceFields(target);
-
-  if (!groups.length) {
-    return;
-  }
-
-  const updateReferences = createComponentReferenceUpdater({
+  collectComponentCascadeTargets({
+    groups: getComponentReferenceFields(target),
     target,
     collection,
-    getChange: createChangeLookup((fieldConfig, locale) =>
+    /**
+     * List the values of the deleted entries, which are to be removed.
+     * @param {RelationField} fieldConfig Relation field configuration of a component.
+     * @param {InternalLocaleCode} locale Locale of the entries holding the field.
+     * @returns {[any, object][]} Values and changes.
+     */
+    getChanges: (fieldConfig, locale) =>
       [...getDeletedValues({ ...target, fieldConfig, entries, locale })].map((value) => [
         value,
         {},
       ]),
-    ),
-  });
+    excludeIds: deletedIds,
+    targets,
+    /**
+     * Get the function that notes what stands in the way of removing the references from an entry.
+     * @param {object} source Source.
+     * @param {Entry} source.sourceEntry Entry holding the component.
+     * @param {ResolvedRichTextField[]} source.fields Fields of its collection.
+     * @returns {ComponentResultHandler} Handler.
+     */
+    getResultHandler: ({ sourceEntry, fields }) => {
+      const [{ sourceCollection, sourceCollectionFile }] = fields;
 
-  groups.forEach((fields) => {
-    const [{ sourceCollection, sourceCollectionFile }] = fields;
+      const draft = createSyntheticDraft({
+        collection: sourceCollection,
+        collectionFile: sourceCollectionFile,
+        isIndexFile: isCollectionIndexFile(sourceCollection, sourceEntry),
+      });
 
-    collectCascadeTargets({
-      relation: /** @type {any} */ (fields[0]),
-      excludeIds: deletedIds,
-      targets,
-      /**
-       * The values depend on the Relation field of each component, which is only known once the
-       * body has been read.
-       * @returns {{ size: number }} Anything with a size, so every entry is looked into.
-       */
-      getLocaleValues: () => ({ size: 1 }),
-      /**
-       * Get the function that removes the references to the deleted entries from an entry’s body
-       * and notes what stands in the way.
-       * @param {Entry} sourceEntry Entry holding the field.
-       * @returns {CascadeContentUpdater<{ size: number }>} Content updater.
-       */
-      getContentUpdater: (sourceEntry) => {
-        const draft = createSyntheticDraft({
-          collection: sourceCollection,
-          collectionFile: sourceCollectionFile,
-          isIndexFile: isCollectionIndexFile(sourceCollection, sourceEntry),
-        });
-
-        return ({ locale, content }) => {
-          const entry = targets.get(sourceEntry.id)?.entry ?? sourceEntry;
-          const result = updateReferences({ entry, fields, locale, content });
-
-          blockers.push(
-            ...getComponentBlockers({
-              draft,
-              entry: sourceEntry,
-              collection: sourceCollection,
-              collectionFile: sourceCollectionFile,
-              locale,
-              ...result,
-            }),
-          );
-
-          return result.content;
-        };
-      },
-    });
+      return (result) => {
+        blockers.push(
+          ...getComponentBlockers({
+            draft,
+            entry: sourceEntry,
+            collection: sourceCollection,
+            collectionFile: sourceCollectionFile,
+            ...result,
+          }),
+        );
+      };
+    },
   });
 };
 

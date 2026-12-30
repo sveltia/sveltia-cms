@@ -5,9 +5,8 @@
 import { defaults, lexer, Tokenizer, walkTokens } from 'marked';
 
 import {
-  getLine,
   getLineStart,
-  TABLE_DELIMITER_REGEX,
+  isWithinTable,
 } from '$lib/services/contents/fields/rich-text/components/lines';
 import {
   findMathRanges,
@@ -99,26 +98,6 @@ const findPreviewRanges = (markdown) => {
 };
 
 /**
- * Check if a line of the given Markdown is in a table.
- * @param {string} markdown Markdown.
- * @param {number} index Index on the line.
- * @returns {boolean} Result.
- */
-const isInTable = (markdown, index) => {
-  const before = markdown.slice(0, index).split(/\n[ \t>]*\n/);
-  const lines = /** @type {string} */ (before.at(-1)).split('\n');
-  const lineEnd = markdown.indexOf('\n', index);
-  // The line after the header row is the delimiter row
-  const nextLine = lineEnd < 0 ? '' : getLine(markdown, lineEnd + 1);
-
-  return (
-    /^(?:[ \t]*>)*[ \t]*\|/.test(/** @type {string} */ (lines.at(-1))) ||
-    // Without leading pipes, the delimiter row tells a table from a paragraph
-    [...lines, nextLine].some((line) => TABLE_DELIMITER_REGEX.test(line))
-  );
-};
-
-/**
  * Get the TeX of an equation, without its delimiters, the blockquote markers of its lines, and the
  * backslashes a table has before its pipes.
  * @param {string} markdown Markdown.
@@ -141,7 +120,7 @@ const getTex = (markdown, [start, end]) => {
     // As in the rest of a table cell, where `\|` is a `|`
     // The table check reads all that comes before, so it’s only run when it matters
     tex:
-      unquoted.includes('\\|') && isInTable(markdown, start)
+      unquoted.includes('\\|') && isWithinTable(markdown, start)
         ? unquoted.replaceAll('\\|', '|')
         : unquoted,
     displayMode,

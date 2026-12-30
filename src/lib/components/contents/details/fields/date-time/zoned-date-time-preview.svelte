@@ -8,7 +8,7 @@
   import DateTimePreview from '$lib/components/contents/details/fields/date-time/date-time-preview.svelte';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { getFieldValueMapSnapshot } from '$lib/services/contents/draft/value-map.svelte';
-  import { getDateTimeSubFields } from '$lib/services/contents/fields/date-time/properties';
+  import { getDateTimeKeyPaths } from '$lib/services/contents/fields/date-time/properties';
   import { getZonedFieldConfig } from '$lib/services/contents/fields/date-time/zoned';
 
   /**
@@ -17,7 +17,7 @@
    * FieldPreviewProps,
    * TypedFieldKeyPath,
    * } from '$lib/types/private';
-   * @import { DateTimeField, FieldKeyPath } from '$lib/types/public';
+   * @import { DateTimeField } from '$lib/types/public';
    */
 
   /**
@@ -30,24 +30,21 @@
   /** @type {FieldPreviewProps & Props} */
   let { locale, keyPath, typedKeyPath, fieldConfig } = $props();
 
-  const subFields = $derived(getDateTimeSubFields(fieldConfig));
-  const dateKeyPath = $derived(
-    /** @type {FieldKeyPath} */ (`${keyPath}.${subFields.dateTimeField.name}`),
-  );
+  const paths = $derived(getDateTimeKeyPaths(fieldConfig, keyPath));
   const dateTypedKeyPath = $derived(
-    /** @type {TypedFieldKeyPath} */ (`${typedKeyPath}.${subFields.dateTimeField.name}`),
+    /** @type {TypedFieldKeyPath} */ (`${typedKeyPath}.${paths.dateTimeField.name}`),
   );
   const valueMap = $derived(getFieldValueMapSnapshot(entryDraft.current, locale, keyPath));
   // Built as a whole, as the preview doesn’t read every one of its props
   const previewProps = $derived({
     locale,
-    keyPath: dateKeyPath,
+    keyPath: paths.dateKeyPath,
     typedKeyPath: dateTypedKeyPath,
     fieldConfig: getZonedFieldConfig(
-      /** @type {DateTimeField} */ (/** @type {unknown} */ (subFields.dateTimeField)),
-      subFields.timeZoneField ? valueMap[`${keyPath}.${subFields.timeZoneField.name}`] : undefined,
+      /** @type {DateTimeField} */ (paths.dateTimeField),
+      paths.zoneKeyPath ? valueMap[paths.zoneKeyPath] : undefined,
     ),
-    currentValue: valueMap[dateKeyPath],
+    currentValue: valueMap[paths.dateKeyPath],
   });
 </script>
 

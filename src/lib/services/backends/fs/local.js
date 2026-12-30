@@ -11,10 +11,9 @@ import {
 import { loadFiles } from '$lib/services/backends/fs/shared/load';
 import { createFileReaders } from '$lib/services/backends/fs/shared/readers';
 import { saveChanges } from '$lib/services/backends/fs/shared/save';
-import { listFilePaths } from '$lib/services/backends/fs/shared/scan';
 import { gitBackendServices } from '$lib/services/backends/git/services';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
-import { getRootDir, toRepoPath } from '$lib/services/backends/root-dir';
+import { getRootDir } from '$lib/services/backends/root-dir';
 import { cmsConfig } from '$lib/services/config';
 import { prefs } from '$lib/services/user/prefs.svelte';
 import { getRepositoryDatabase } from '$lib/services/utils/database';
@@ -248,21 +247,7 @@ const commitChanges = async (changes, options) => {
 export const checkLocalGitStatus = async () =>
   repoRootDirHandle ? getLocalGitStatus(repoRootDirHandle) : undefined;
 
-const { fetchBlob, fetchFileText } = createFileReaders(() => rootDirHandle);
-
-/**
- * List the paths of all the files in the repository, not only those the CMS manages.
- * @returns {Promise<string[]>} Paths from the repository root, of the files in the `root_dir` if
- * one is configured.
- * @throws {Error} If the root directory handle is not available.
- */
-const fetchFilePaths = async () => {
-  if (!rootDirHandle) {
-    throw new Error('Root directory handle is not available');
-  }
-
-  return (await listFilePaths(rootDirHandle)).map((path) => toRepoPath(path));
-};
+const { fetchBlob, fetchFileText, fetchFilePaths } = createFileReaders(() => rootDirHandle);
 
 /**
  * @type {BackendService}

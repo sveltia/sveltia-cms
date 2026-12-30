@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { getLine, getLines, getLineStart, getPreviousLine } from './lines';
+import { getLine, getLines, getLineStart, getPreviousLine, isWithinTable } from './lines';
 
 describe('getLines()', () => {
   test('returns the lines with their ranges', () => {
@@ -41,5 +41,45 @@ describe('getPreviousLine()', () => {
     expect(getPreviousLine('ab\ncd\n\ne', 6)).toBe('cd');
     expect(getPreviousLine('ab\ncd\n\ne', 7)).toBe('');
     expect(getPreviousLine('\na', 1)).toBe('');
+  });
+});
+
+describe('isWithinTable()', () => {
+  /**
+   * Check if the `X` in the given text is within a table.
+   * @param {string} value Text.
+   * @returns {boolean} Result.
+   */
+  const check = (value) => isWithinTable(value, value.indexOf('X'));
+
+  test('finds the rows of a table', () => {
+    expect(check('| X | b |')).toBe(true);
+    expect(check('a\n\n> | X | b |')).toBe(true);
+    // Without the pipes at both ends: the header row and a body row
+    expect(check('a | X\n--- | :-:\n1 | 2\n\nb')).toBe(true);
+    expect(check('b\n\na | b\n--- | ---\n1 | X')).toBe(true);
+    // In a blockquote
+    expect(check('> a | X\n> --- | ---')).toBe(true);
+    expect(check('> a | b\n> --- | ---\n> 1 | X')).toBe(true);
+  });
+
+  test('finds the rows of a table with a single column', () => {
+    expect(check('X\n|---')).toBe(true);
+    expect(check('a\n| -\nX')).toBe(true);
+    expect(check('X\n---|')).toBe(true);
+  });
+
+  test('ignores a line outside a table', () => {
+    expect(check('a | X | b')).toBe(false);
+    expect(check('a | b\n--- | ---\n\nX\n\nc | d\n--- | ---')).toBe(false);
+    expect(check('X\n---')).toBe(false);
+  });
+
+  test('ends a block at a blank line with blockquote markers', () => {
+    expect(check('> | a | b |\n> |---|---|\n>\n> text {{X|y}}')).toBe(false);
+  });
+
+  test('ignores a table further down the paragraph', () => {
+    expect(check('para {{X|y}}\nmore\na | b\n--- | ---\n1 | 2')).toBe(false);
   });
 });

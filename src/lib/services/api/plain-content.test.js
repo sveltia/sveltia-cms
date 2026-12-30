@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { toPlainContent } from './plain-content';
+import { copyContent, toPlainContent } from './plain-content';
 
 describe('toPlainContent', () => {
   it('should unflatten the content without sharing arrays with it', () => {
@@ -16,5 +16,20 @@ describe('toPlainContent', () => {
 
   it('should return an empty object for empty content', () => {
     expect(toPlainContent({})).toEqual({});
+  });
+});
+
+describe('copyContent', () => {
+  it('should copy the arrays and plain objects, including ones without a prototype', () => {
+    const date = new Date();
+    const object = Object.assign(Object.create(null), { date });
+    const value = { list: [object] };
+    const result = copyContent(value);
+
+    expect(result).toEqual({ list: [{ date }] });
+    expect(result.list).not.toBe(value.list);
+    expect(result.list[0]).not.toBe(object);
+    expect(result.list[0].date).toBe(date);
+    expect(copyContent(undefined)).toBeUndefined();
   });
 });

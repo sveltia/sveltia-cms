@@ -6,6 +6,7 @@
   import { _ } from '@sveltia/i18n';
   import { Button, TextArea } from '@sveltia/ui';
 
+  import ErrorMessage from '$lib/components/common/error-message.svelte';
   import { ReviewAction } from '$lib/services/workflow/reviews/action.svelte';
   import { getReviewErrorMessage } from '$lib/services/workflow/reviews/view';
 
@@ -73,7 +74,7 @@
       <Button variant="secondary" size="small" label={_('cancel')} onclick={onCancel} />
     {/if}
   </div>
-  <div role="alert" class="error">{action.error}</div>
+  <ErrorMessage message={action.error} />
 </div>
 
 <style>
@@ -89,12 +90,7 @@
     gap: 8px;
   }
 
-  .error {
-    color: var(--sui-color-error-text);
+  .composer > :global(.error) {
     font-size: var(--sui-font-size-sm);
-
-    &:empty {
-      display: none;
-    }
   }
 </style>

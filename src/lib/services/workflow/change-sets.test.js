@@ -449,6 +449,39 @@ describe('moveChangeSet()', () => {
     );
   });
 
+  test('keeps what was saved while the stage was being changed', async () => {
+    const request = createRequest({ status: 'draft' });
+    const saved = { ...request, headSHA: 'bbb', files: [{ path: 'content/b.md' }] };
+
+    changeSetRequests.current = [request];
+    workflow.updateStatus.mockImplementation(async () => {
+      changeSetRequests.current = [saved];
+
+      return { ...request, number: 2 };
+    });
+
+    const moved = await moveChangeSet(request, 'pending_review');
+
+    expect(changeSetRequests.current).toEqual([{ ...saved, number: 2, status: 'pending_review' }]);
+    // What is acted on stays at the head the user has seen
+    expect(moved.headSHA).toBe('aaa');
+    expect(moved.files).toEqual(request.files);
+  });
+
+  test('doesn’t add back a set removed while the stage was being changed', async () => {
+    const request = createRequest({ status: 'draft' });
+
+    changeSetRequests.current = [request];
+    workflow.updateStatus.mockImplementation(async () => {
+      changeSetRequests.current = [];
+
+      return request;
+    });
+    await moveChangeSet(request, 'pending_review');
+
+    expect(changeSetRequests.current).toEqual([]);
+  });
+
   test('withdraws the approval of a set taken back', async () => {
     const request = createRequest();
 

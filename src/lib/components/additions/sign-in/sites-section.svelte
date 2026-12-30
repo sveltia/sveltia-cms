@@ -8,7 +8,7 @@
   import { _ } from '@sveltia/i18n';
   import { Button, ConfirmationDialog, CopyButton, Icon, TextInput } from '@sveltia/ui';
 
-  import ErrorMessage from '$lib/components/additions/common/error-message.svelte';
+  import ErrorMessage from '$lib/components/common/error-message.svelte';
   import { TaskRunner } from '$lib/services/additions/task.svelte';
   import {
     createTenant,

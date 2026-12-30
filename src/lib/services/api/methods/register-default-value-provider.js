@@ -1,8 +1,7 @@
 import { isObject } from '@sveltia/utils/object';
 
 import { defaultValueProviderRegistry } from '$lib/services/api/registries';
-import { assertOption, assertValid } from '$lib/services/api/validate';
-import { isNonEmptyString } from '$lib/services/utils/string';
+import { assertOption, assertScope } from '$lib/services/api/validate';
 
 /**
  * @import { CustomDefaultValueProvider } from '../../../types/public';
@@ -32,24 +31,7 @@ const registerDefaultValueProvider = (provider) => {
     'a function',
   );
 
-  assertOption(
-    collection === undefined || isNonEmptyString(collection),
-    'registerDefaultValueProvider',
-    'collection',
-    'a non-empty string',
-  );
-
-  assertOption(
-    file === undefined || isNonEmptyString(file),
-    'registerDefaultValueProvider',
-    'file',
-    'a non-empty string',
-  );
-
-  assertValid(
-    file === undefined || collection !== undefined,
-    'The `file` option for `CMS.registerDefaultValueProvider()` requires the `collection` option',
-  );
+  assertScope('registerDefaultValueProvider', { collection, file });
 
   defaultValueProviderRegistry.add(/** @type {CustomDefaultValueProvider} */ (provider));
 };

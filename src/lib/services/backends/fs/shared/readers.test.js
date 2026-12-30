@@ -2,9 +2,23 @@ import { describe, expect, test, vi } from 'vitest';
 
 import { createFileReaders } from './readers';
 
-const { mockReadFile, mockReadFileIfExists } = vi.hoisted(() => ({
+const { mockReadFile, mockReadFileIfExists, mockListFilePaths } = vi.hoisted(() => ({
   mockReadFile: vi.fn(),
   mockReadFileIfExists: vi.fn(),
+  mockListFilePaths: vi.fn(),
+}));
+
+vi.mock('$lib/services/backends/fs/shared/scan', () => ({
+  listFilePaths: mockListFilePaths,
+}));
+
+vi.mock('$lib/services/backends/root-dir', () => ({
+  /**
+   * Get the path of a file from the repository root.
+   * @param {string} path Path.
+   * @returns {string} Path.
+   */
+  toRepoPath: (path) => `site/${path}`,
 }));
 
 vi.mock('$lib/services/backends/fs/shared/handles', () => ({
@@ -33,11 +47,22 @@ describe('createFileReaders()', () => {
     await expect(fetchFileText('cms/missing.yml')).resolves.toBeUndefined();
   });
 
+  test('lists the files under the current root directory handle', async () => {
+    mockListFilePaths.mockResolvedValue(['a.md']);
+
+    const { fetchFilePaths } = createFileReaders(() => rootDirHandle);
+
+    await expect(fetchFilePaths()).resolves.toEqual(['site/a.md']);
+    expect(mockListFilePaths).toHaveBeenCalledWith(rootDirHandle);
+  });
+
   test('reads nothing without a root directory handle', async () => {
-    const { fetchBlob, fetchFileText } = createFileReaders(() => undefined);
+    const { fetchBlob, fetchFileText, fetchFilePaths } = createFileReaders(() => undefined);
 
     await expect(fetchBlob(asset)).rejects.toThrow('Root directory handle is not available');
     await expect(fetchFileText('cms/config.yml')).resolves.toBeUndefined();
+    await expect(fetchFilePaths()).rejects.toThrow('Root directory handle is not available');
+    expect(mockListFilePaths).not.toHaveBeenCalled();
     expect(mockReadFile).not.toHaveBeenCalled();
     expect(mockReadFileIfExists).not.toHaveBeenCalled();
   });

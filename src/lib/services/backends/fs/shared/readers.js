@@ -1,16 +1,19 @@
 import { readFile, readFileIfExists } from '$lib/services/backends/fs/shared/handles';
+import { listFilePaths } from '$lib/services/backends/fs/shared/scan';
+import { toRepoPath } from '$lib/services/backends/root-dir';
 
 /**
  * @import { Asset } from '$lib/types/private';
  */
 
 /**
- * Create the functions a file system backend reads single files with.
+ * Create the functions a file system backend reads and lists files with.
  * @param {() => FileSystemDirectoryHandle | undefined} getRootDirHandle Function to get the root
  * directory handle acquired during sign-in, if any.
  * @returns {{
  * fetchBlob: (asset: Asset) => Promise<Blob>,
  * fetchFileText: (path: string) => Promise<string | undefined>,
+ * fetchFilePaths: () => Promise<string[]>,
  * }} Functions.
  */
 export const createFileReaders = (getRootDirHandle) => ({
@@ -41,5 +44,20 @@ export const createFileReaders = (getRootDirHandle) => ({
     const rootDirHandle = getRootDirHandle();
 
     return rootDirHandle ? (await readFileIfExists(rootDirHandle, path))?.text() : undefined;
+  },
+  /**
+   * List the paths of all the files in the repository, not only those the CMS manages.
+   * @returns {Promise<string[]>} Paths from the repository root, of the files in the `root_dir` if
+   * one is configured.
+   * @throws {Error} If the root directory handle is not available.
+   */
+  fetchFilePaths: async () => {
+    const rootDirHandle = getRootDirHandle();
+
+    if (!rootDirHandle) {
+      throw new Error('Root directory handle is not available');
+    }
+
+    return (await listFilePaths(rootDirHandle)).map((path) => toRepoPath(path));
   },
 });

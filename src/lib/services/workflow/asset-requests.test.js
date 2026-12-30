@@ -554,7 +554,7 @@ describe('workflow/asset-requests', () => {
       ]);
     });
 
-    test('uses the request it started with when it has been removed meanwhile', async () => {
+    test('doesn’t add back a request removed meanwhile', async () => {
       const request = createRequest();
 
       assetRequests.current = [request];
@@ -566,9 +566,7 @@ describe('workflow/asset-requests', () => {
 
       await moveAssetRequest(request, 'pending_review');
 
-      expect(assetRequests.current).toEqual([
-        expect.objectContaining({ status: 'pending_review' }),
-      ]);
+      expect(assetRequests.current).toEqual([]);
     });
 
     test('withdraws the approval when taken back from the ready stage', async () => {
