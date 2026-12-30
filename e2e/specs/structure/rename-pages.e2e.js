@@ -268,6 +268,25 @@ test.describe('with Editorial Workflow', () => {
     expect(github.readFile('products/x100.md')).toContain('page: tools/power-drill');
   });
 
+  test('opens the renamed draft at the old URL', async ({ github, page }) => {
+    const [{ head }] = github.pullRequests;
+
+    await page.evaluate(() => {
+      window.location.hash = '#/collections/pages/entries/tools/drill';
+    });
+    await page.reload();
+
+    const title = getEditor(page).getByRole('textbox', { name: 'Title' }).first();
+
+    await expect(title).toHaveValue('Дриль');
+    await title.fill('Дриль X');
+    await saveDraft(page);
+
+    expect(github.readFile('pages/tools/power-drill.uk.md', head)).toContain('title: Дриль X');
+    expect(github.readFile('pages/tools/drill.uk.md', head)).toBeUndefined();
+    expect(github.pullRequests).toHaveLength(1);
+  });
+
   test('gives the published name back to a renamed draft', async ({ cms, github, page }) => {
     const [{ head }] = github.pullRequests;
 
