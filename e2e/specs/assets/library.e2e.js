@@ -570,6 +570,29 @@ test('deletes several assets', async ({ cms, page }) => {
   expect((await cms.readRepo())['static/uploads/guide.txt']).toBeUndefined();
 });
 
+test('acts on every ticked asset, including one ticked by clicking it', async ({ page }) => {
+  await openFolder(page, /Global Assets/);
+  await page.getByRole('checkbox', { name: /Select.*forest\.png/ }).check();
+  await page.getByRole('checkbox', { name: /Select.*ocean\.png/ }).check();
+  await page.getByRole('row', { name: 'sunset.png' }).click();
+
+  const checkbox = page.getByRole('checkbox', { name: /Select.*sunset\.png/ });
+
+  await expect(checkbox).toBeChecked();
+  // The keyboard picks up from the selection made by the click
+  await page.keyboard.press('Space');
+  await expect(checkbox).not.toBeChecked();
+  await page.keyboard.press('Space');
+  await expect(checkbox).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Show Preview' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Delete Selected Assets' }).click();
+  await expect(page.getByRole('alertdialog').getByRole('listitem')).toHaveText([
+    'static/uploads/forest.png',
+    'static/uploads/ocean.png',
+    'static/uploads/sunset.png',
+  ]);
+});
+
 test('deletes an asset used by an entry and removes the reference', async ({ cms, page }) => {
   await openFolder(page, /Global Assets/);
   await page.getByRole('row', { name: 'sunset.png' }).click();

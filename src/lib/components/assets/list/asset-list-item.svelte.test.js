@@ -123,4 +123,76 @@ describe('AssetListItem', () => {
       .element(page.getByRole('row', { name: 'photo.png' }))
       .not.toHaveAttribute('draggable', 'true');
   });
+
+  test('tells the grid whether the asset is selected', async () => {
+    await renderItem({ selected: true });
+
+    await expect
+      .element(page.getByRole('row', { name: 'photo.png' }))
+      .toHaveAttribute('aria-selected', 'true');
+  });
+
+  describe('clicking the row', () => {
+    /**
+     * Click the name, which is on the row but not on the checkbox.
+     * @returns {Promise<void>}
+     */
+    const clickName = () => page.getByText('photo.png').click();
+
+    test('selects the asset once others are selected', async () => {
+      const { onSelectionChange, onPreview } = await renderItem({ hasSelection: true });
+
+      await clickName();
+      expect(onSelectionChange).toHaveBeenCalledExactlyOnceWith(true);
+      expect(onPreview).not.toHaveBeenCalled();
+    });
+
+    test('doesn’t select the asset when nothing is selected', async () => {
+      const { onSelectionChange } = await renderItem();
+
+      await clickName();
+      expect(onSelectionChange).not.toHaveBeenCalled();
+    });
+
+    test('never removes the asset from the selection', async () => {
+      const { onSelectionChange } = await renderItem({ selected: true, hasSelection: true });
+
+      await clickName();
+      expect(onSelectionChange).not.toHaveBeenCalled();
+    });
+
+    test('leaves the checkbox to change the selection by itself', async () => {
+      const { onSelectionChange } = await renderItem({ selected: true, hasSelection: true });
+
+      await page.getByRole('checkbox').click({ force: true });
+      expect(onSelectionChange).toHaveBeenCalledExactlyOnceWith(false);
+    });
+
+    test('doesn’t select the asset on a click beside the checkbox in its cell', async () => {
+      const { onSelectionChange } = await renderItem({ hasSelection: true });
+      const cell = /** @type {HTMLElement} */ (document.querySelector('.checkbox'));
+
+      cell.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+      expect(onSelectionChange).not.toHaveBeenCalled();
+    });
+
+    test('previews without selecting on a tap', async () => {
+      env.hasMouse = false;
+
+      const { onSelectionChange, onPreview } = await renderItem({ hasSelection: true });
+
+      await clickName();
+      expect(onPreview).toHaveBeenCalledOnce();
+      expect(onSelectionChange).not.toHaveBeenCalled();
+    });
+
+    test('previews without selecting on Enter, which clicks without a pointer', async () => {
+      const { onSelectionChange, onPreview } = await renderItem({ hasSelection: true });
+      const row = /** @type {HTMLElement} */ (page.getByRole('row').element());
+
+      row.click();
+      expect(onPreview).toHaveBeenCalledOnce();
+      expect(onSelectionChange).not.toHaveBeenCalled();
+    });
+  });
 });

@@ -17,7 +17,7 @@
   import { canPreviewAsset } from '$lib/services/assets/kinds';
   import { getAssetFolderHistoryState } from '$lib/services/assets/navigation';
   import { getAssetLibraryPath } from '$lib/services/assets/route';
-  import { focusedAsset, selectedOrFocusedAssets } from '$lib/services/assets/state';
+  import { selectedOrFocusedAssets } from '$lib/services/assets/state';
   import { canAddAssets, selectedSubfolderPath } from '$lib/services/assets/subfolders';
   import { getFolderLabelByCollection, listedAssets } from '$lib/services/assets/view';
   import { getAssetFolderReadonlyMessage } from '$lib/services/config/readonly';
@@ -33,9 +33,10 @@
   const subfolderNames = $derived(
     selectedSubfolderPath.current ? selectedSubfolderPath.current.split('/') : [],
   );
-  const asset = $derived(focusedAsset.current);
-
+  /** The files the toolbar acts on: the ticked ones, or else the focused one. */
   const assets = $derived(selectedOrFocusedAssets.current);
+  /** The only file the toolbar acts on, which the actions on a single file apply to. */
+  const asset = $derived(assets.length === 1 ? assets[0] : undefined);
   const readonlyMessage = $derived(getAssetFolderReadonlyMessage(folder));
 
   /**
@@ -73,7 +74,7 @@
       disabled={!asset || !canPreviewAsset(asset)}
       state={getAssetFolderHistoryState()}
     />
-    <CopyAssetsButton assets={asset ? [asset] : []} />
+    <CopyAssetsButton {assets} />
     <DownloadAssetsButton {assets} getName={(a) => a.name} getBlob={getAssetBlob} />
     <DeleteAssetsButton {assets} listedCount={listedAssets.current.length} />
     <EditOptionsButton {asset} {assets} />

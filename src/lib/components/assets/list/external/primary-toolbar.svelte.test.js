@@ -15,6 +15,7 @@ import { cmsConfig } from '$lib/services/config/state';
 import { user } from '$lib/services/user/account.svelte';
 import { env } from '$lib/services/user/env.svelte';
 import { createMockCloudService, createMockExternalAsset } from '$lib/test/config';
+import { waitForToastsToHide } from '$lib/test/toast';
 
 import PrimaryToolbar from './primary-toolbar.svelte';
 
@@ -120,7 +121,7 @@ describe('PrimaryToolbar', () => {
       .toBeEnabled();
     selectedExternalAssets.current = [...assets];
 
-    await expect.element(toolbar.getByRole('button', { name: 'Show Preview' })).toBeEnabled();
+    await expect.element(toolbar.getByRole('button', { name: 'Show Preview' })).toBeDisabled();
     await expect.element(toolbar.getByRole('button', { name: 'Copy' })).toBeEnabled();
 
     // A download is a click on a temporary link, which can’t be observed, so watch the link
@@ -155,15 +156,47 @@ describe('PrimaryToolbar', () => {
 
     await expect
       .element(dialog)
-      .toHaveTextContent(
-        'Delete Assets Are you sure you want to delete all the assets? Delete Cancel',
-      );
+      .toMatchTextContent('Are you sure you want to delete all the assets?');
     await dialog.getByRole('button', { name: 'Delete' }).click();
 
     await vi.waitFor(() => expect(deleteAssets).toHaveBeenCalledWith(assets, expect.anything()));
     // The list is updated without reloading
     await expect.poll(() => externalAssets.current).toEqual([]);
   });
+
+  test('acts on the selected files rather than the focused one', async () => {
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+
+    window.location.hash = '#/assets/-/test_cloud';
+    selectedCloudService.current = createMockCloudService({
+      delete: vi.fn(),
+      rename: vi.fn(),
+      replace: vi.fn(),
+    });
+    focusedExternalAsset.current = createMockExternalAsset({ fileName: 'c.png' });
+
+    await render(PrimaryToolbar);
+
+    const toolbar = page.getByRole('toolbar', { name: 'Folder' });
+    const previewButton = toolbar.getByRole('button', { name: 'Show Preview' });
+
+    selectedExternalAssets.current = [firstAsset];
+    await previewButton.click();
+    await expect.poll(() => window.location.hash).toBe('#/assets/-/test_cloud/images/a.png');
+
+    selectedExternalAssets.current = [...assets];
+    await expect.element(previewButton).toBeDisabled();
+
+    await toolbar.getByRole('button', { name: 'Copy' }).click();
+    await page.getByRole('menuitem', { name: 'File Paths' }).click();
+    expect(writeText).toHaveBeenLastCalledWith('images/a.png\nimages/b.png');
+    await expect.poll(() => document.querySelector('dialog.popup')).toBeNull();
+
+    await toolbar.getByRole('button', { name: 'Show Edit Options' }).click();
+    await expect.element(page.getByRole('menuitem', { name: 'Rename Asset' })).toBeDisabled();
+    await expect.element(page.getByRole('menuitem', { name: 'Replace Asset' })).toBeDisabled();
+    await waitForToastsToHide();
+  }, 15000);
 
   test('asks to delete all the assets once every asset in the folder is selected', async () => {
     const folderAssets = [
@@ -185,9 +218,7 @@ describe('PrimaryToolbar', () => {
 
     await expect
       .element(page.getByRole('alertdialog'))
-      .toHaveTextContent(
-        'Delete Assets Are you sure you want to delete all the assets? Delete Cancel',
-      );
+      .toMatchTextContent('Are you sure you want to delete all the assets?');
     await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click();
   });
 

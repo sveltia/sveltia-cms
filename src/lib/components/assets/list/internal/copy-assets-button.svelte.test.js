@@ -3,15 +3,15 @@ import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
-import { getAssetDetails } from '$lib/services/assets/details';
+import { getAssetBlob } from '$lib/services/assets/info';
 import { createMockAsset, initTestConfig } from '$lib/test/config';
 
 import CopyAssetsButton from './copy-assets-button.svelte';
 
-vi.mock('$lib/services/assets/details', async (importOriginal) => {
+vi.mock('$lib/services/assets/info', async (importOriginal) => {
   const actual = /** @type {any} */ (await importOriginal());
 
-  return { ...actual, getAssetDetails: vi.fn(actual.getAssetDetails) };
+  return { ...actual, getAssetBlob: vi.fn(actual.getAssetBlob) };
 });
 
 const textAsset = createMockAsset({
@@ -79,6 +79,25 @@ describe('CopyAssetsButton', () => {
     await expect
       .element(page.getByRole('status'))
       .toHaveTextContent('check_circle Success 2 URLs copied to clipboard.');
+    // No file is downloaded to copy several of them
+    expect(getAssetBlob).not.toHaveBeenCalled();
+  });
+
+  test('reports the number of URLs copied, as not every asset has one', async () => {
+    // A file stored next to an entry has no public URL
+    const relativeAsset = createMockAsset({
+      name: 'hero.png',
+      asset: { folder: { ...textAsset.folder, entryRelative: true } },
+    });
+
+    await render(CopyAssetsButton, { assets: [textAsset, relativeAsset] });
+    await openMenu();
+    await page.getByRole('menuitem', { name: 'Public URLs' }).click();
+
+    expect(writeText).toHaveBeenLastCalledWith('https://example.com/uploads/notes.txt');
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('check_circle Success URL copied to clipboard.');
   });
 
   test('can’t copy the data of a binary file', async () => {
@@ -133,17 +152,20 @@ describe('CopyAssetsButton', () => {
     await expect.element(page.getByRole('button', { name: 'Copy' })).toBeDisabled();
   });
 
-  test('ignores the details of an asset focused earlier that arrive late', async () => {
-    const { promise, resolve } = Promise.withResolvers();
+  test('ignores the data of an asset focused earlier that arrives late', async () => {
+    const { promise, resolve } = /** @type {PromiseWithResolvers<Blob>} */ (
+      Promise.withResolvers()
+    );
 
-    vi.mocked(getAssetDetails).mockReturnValueOnce(/** @type {any} */ (promise));
+    vi.mocked(getAssetBlob).mockReturnValueOnce(promise);
 
     const { rerender } = await render(CopyAssetsButton, { assets: [textAsset] });
 
     await rerender({ assets: [zipAsset] });
-    resolve({ publicURL: 'https://example.com/uploads/notes.txt' });
+    resolve(new Blob(['Hello'], { type: 'text/plain' }));
     await sleep(50);
     await openMenu();
+    await expect.element(page.getByRole('menuitem', { name: 'File Data' })).toBeDisabled();
     await page.getByRole('menuitem', { name: 'Public URL' }).click();
     expect(writeText).toHaveBeenLastCalledWith('https://example.com/uploads/archive.zip');
   });
@@ -155,53 +177,19 @@ describe('CopyAssetsButton', () => {
     await expect.element(page.getByRole('menuitem', { name: 'File Data' })).toBeEnabled();
     await userEvent.keyboard('{Escape}');
 
-    const { promise, resolve } = Promise.withResolvers();
+    const { promise, resolve } = /** @type {PromiseWithResolvers<Blob>} */ (
+      Promise.withResolvers()
+    );
 
-    vi.mocked(getAssetDetails).mockReturnValueOnce(/** @type {any} */ (promise));
+    vi.mocked(getAssetBlob).mockReturnValueOnce(promise);
     await rerender({ assets: [createMockAsset({ name: 'other.txt', file: textAsset.file })] });
     await openMenu();
     await expect.element(page.getByRole('menuitem', { name: 'File Data' })).toBeDisabled();
+    // The URL doesn’t need the file
+    await expect.element(page.getByRole('menuitem', { name: 'Public URL' })).toBeEnabled();
 
-    resolve({ publicURL: 'https://example.com/uploads/other.txt' });
+    resolve(new Blob(['Hello'], { type: 'text/plain' }));
     await expect.element(page.getByRole('menuitem', { name: 'File Data' })).toBeEnabled();
-  });
-
-  test('can’t copy the URL of an asset focused earlier while another is looked up', async () => {
-    const { rerender } = await render(CopyAssetsButton, { assets: [textAsset] });
-
-    await openMenu();
-    await expect.element(page.getByRole('menuitem', { name: 'Public URL' })).toBeEnabled();
-    await userEvent.keyboard('{Escape}');
-
-    const { promise, resolve } = Promise.withResolvers();
-
-    vi.mocked(getAssetDetails).mockReturnValueOnce(/** @type {any} */ (promise));
-    await rerender({ assets: [zipAsset] });
-    await openMenu();
-    await expect.element(page.getByRole('menuitem', { name: 'Public URL' })).toBeDisabled();
-
-    resolve({ publicURL: 'https://example.com/uploads/archive.zip' });
-    await expect.element(page.getByRole('menuitem', { name: 'Public URL' })).toBeEnabled();
-  });
-
-  test('can’t copy the URL of an asset whose details can’t be retrieved', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-
-    try {
-      const { rerender } = await render(CopyAssetsButton, { assets: [textAsset] });
-
-      await openMenu();
-      await expect.element(page.getByRole('menuitem', { name: 'Public URL' })).toBeEnabled();
-      await userEvent.keyboard('{Escape}');
-
-      vi.mocked(getAssetDetails).mockRejectedValueOnce(new Error('Download failed'));
-      await rerender({ assets: [zipAsset] });
-      await vi.waitFor(() => expect(consoleError).toHaveBeenCalledOnce());
-      await openMenu();
-      await expect.element(page.getByRole('menuitem', { name: 'Public URL' })).toBeDisabled();
-    } finally {
-      consoleError.mockRestore();
-    }
   });
 
   test('can’t copy the data of a file that can’t be downloaded', async () => {

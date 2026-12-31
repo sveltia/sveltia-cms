@@ -74,6 +74,12 @@
           { values: { count } },
         ),
   );
+  // Name the selected files when they’re few, as they may not all be in sight
+  const paths = $derived(
+    listedCount !== undefined && count <= 5
+      ? assets.map((asset) => ('path' in asset ? asset.path : asset.description))
+      : [],
+  );
   const buttonDisabled = $derived(disabled || !count);
   const blocked = $derived(!!plan?.blockers.length);
 
@@ -162,8 +168,33 @@
     </div>
   {:else if !blocked}
     {dialogDescription}
+    {#if paths.length}
+      <ul class="files">
+        <!-- Not keyed by path, as some services can have two files of the same name -->
+        {#each paths as path, index (index)}
+          <li><bdi>{path}</bdi></li>
+        {/each}
+      </ul>
+    {/if}
   {/if}
   {#if plan}
     <CascadeDeleteNote {plan} kind="asset" {count} />
   {/if}
 </ConfirmationDialog>
+
+<style>
+  .files {
+    margin: 8px 0 0;
+    border-radius: var(--sui-control-md-border-radius);
+    padding: 12px;
+    background-color: var(--sui-color-background-tertiary);
+    font-size: var(--sui-font-size-md);
+    list-style: none;
+    overflow-wrap: anywhere;
+
+    li {
+      margin: 0;
+      padding: 0;
+    }
+  }
+</style>

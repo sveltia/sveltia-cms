@@ -26,6 +26,8 @@
    * negative index means the position is unknown, and the attribute is omitted.
    * @property {ViewType} viewType View type.
    * @property {boolean} selected Whether the asset is selected.
+   * @property {boolean} [hasSelection] Whether any asset in the list is selected, in which case a
+   * click on the row selects the asset as well.
    * @property {boolean} canPreview Whether the asset can be opened in the details overlay.
    * @property {(selected: boolean) => void} onSelectionChange Called when the selection changes.
    * @property {() => void} onFocus Called when the row gets focus.
@@ -48,6 +50,7 @@
     rowIndex,
     viewType,
     selected,
+    hasSelection = false,
     canPreview,
     onSelectionChange,
     onFocus,
@@ -64,9 +67,32 @@
       onPreview();
     }
   };
+
+  /**
+   * Open the asset on a tap or the like. Otherwise, once files are being selected, add the clicked
+   * one to the selection, so that the toolbar acts on it too. A click never removes a file from the
+   * selection, which is what the checkbox is for.
+   * @param {MouseEvent} event `click` event.
+   */
+  const onClick = (event) => {
+    if (opensOnClick(event)) {
+      preview();
+    } else if (
+      hasSelection &&
+      !selected &&
+      // The checkbox decides the selection itself. It’s told by the target, as `selected` may
+      // already reflect the change made by it
+      !(/** @type {HTMLElement} */ (event.target).closest('.checkbox'))
+    ) {
+      onSelectionChange(true);
+    }
+  };
 </script>
 
+<!-- The grid keeps the selected state in the DOM, so the row has to be told about a change made by
+the checkbox or a click, or Space would select it again rather than deselect it -->
 <GridRow
+  {selected}
   {@attach dragSource}
   aria-rowindex={rowIndex >= 0 ? rowIndex + 1 : undefined}
   aria-label={name}
@@ -74,11 +100,7 @@
     onSelectionChange(event.detail.selected);
   }}
   onfocus={onFocus}
-  onclick={(/** @type {MouseEvent} */ event) => {
-    if (opensOnClick(event)) {
-      preview();
-    }
-  }}
+  onclick={onClick}
   ondblclick={preview}
 >
   {#if !(env.isSmallScreen || env.isMediumScreen)}

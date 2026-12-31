@@ -99,6 +99,39 @@ describe('PrimaryToolbar', () => {
     }
   });
 
+  test('acts on the selected assets rather than the focused one', async () => {
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+
+    window.location.hash = '#/assets/static/uploads';
+    await render(PrimaryToolbar);
+
+    const toolbar = page.getByRole('toolbar', { name: 'Folder' });
+    const previewButton = toolbar.getByRole('button', { name: 'Show Preview' });
+
+    // The selection is reset whenever the listed assets change, so select the assets afterwards
+    await tick();
+    focusedAsset.current = createMockAsset({ name: 'c.png' });
+    selectedAssets.current = [firstAsset];
+    await previewButton.click();
+    await expect.poll(() => window.location.hash).toBe('#/assets/static/uploads/a.png');
+
+    selectedAssets.current = [...assets];
+    await expect.element(previewButton).toBeDisabled();
+
+    await toolbar.getByRole('button', { name: 'Copy' }).click();
+    await page.getByRole('menuitem', { name: 'File Paths' }).click();
+    expect(writeText).toHaveBeenLastCalledWith('/static/uploads/a.png\n/static/uploads/b.png');
+    await expect.poll(() => document.querySelector('dialog.popup')).toBeNull();
+
+    await toolbar.getByRole('button', { name: 'Show Edit Options' }).click();
+    await expect.element(page.getByRole('menuitem', { name: 'Edit Asset' })).toBeDisabled();
+    await expect.element(page.getByRole('menuitem', { name: 'Rename Asset' })).toBeDisabled();
+    await expect.element(page.getByRole('menuitem', { name: 'Replace Asset' })).toBeDisabled();
+    await expect.element(page.getByRole('menuitem', { name: 'Move Asset' })).toBeEnabled();
+    await expect.element(page.getByRole('menuitem', { name: 'View on Live Site' })).toBeDisabled();
+    await waitForToastsToHide();
+  }, 15000);
+
   test('offers to create an image in an empty folder on a small screen', async () => {
     env.isSmallScreen = true;
     selectedAssetFolder.current = globalAssetFolder.current;
@@ -127,9 +160,13 @@ describe('PrimaryToolbar', () => {
 
     await expect
       .element(dialog)
-      .toHaveTextContent(
-        'Delete Assets Are you sure you want to delete all the assets? Delete Cancel',
-      );
+      .toMatchTextContent('Are you sure you want to delete all the assets?');
+    expect(
+      dialog
+        .getByRole('listitem')
+        .elements()
+        .map((element) => element.textContent),
+    ).toEqual(['static/uploads/a.png', 'static/uploads/b.png']);
     await dialog.getByRole('button', { name: 'Delete' }).click();
 
     await vi.waitFor(() => expect(deleteAssets).toHaveBeenCalledWith(assets));

@@ -13,6 +13,7 @@
    * @property {boolean} [disabled] Whether the item is disabled.
    * @property {() => Promise<void>} copy Function that copies the data to clipboard.
    * @property {string} toastKey Key of the success message, which takes `count`.
+   * @property {number} [count] Number of things the item copies, if not one per selected asset.
    */
 
   /**
@@ -32,11 +33,11 @@
    * Execute a copy action.
    * @param {CopyMenuItem} item Menu item.
    */
-  const doCopyAction = async ({ copy, toastKey }) => {
+  const doCopyAction = async ({ copy, toastKey, count: copiedCount = count }) => {
     try {
       await copy();
       toast.status = 'success';
-      toast.text = _(toastKey, { values: { count } });
+      toast.text = _(toastKey, { values: { count: copiedCount } });
     } catch (ex) {
       toast.status = 'error';
       toast.text = _('clipboard_error');

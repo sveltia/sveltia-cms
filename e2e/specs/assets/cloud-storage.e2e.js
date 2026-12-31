@@ -669,7 +669,7 @@ test.describe('Azure Blob Storage', () => {
     );
   });
 
-  test('uploads, renames and deletes a file in the asset library', async ({ page }) => {
+  test('uploads, replaces, renames and deletes a file in the asset library', async ({ page }) => {
     await page.getByRole('radio', { name: 'Assets' }).click();
     await page.getByRole('option', { name: /^Azure Blob Storage/ }).click();
     await enterCredential(page.getByRole('main'), 'Azure Blob Storage', azure.sasToken);
@@ -682,6 +682,22 @@ test.describe('Azure Blob Storage', () => {
     });
     await expect.poll(() => azure.objects.get('blog/kite.png')?.body).toEqual(KITE);
     await expect(page.getByRole('row', { name: 'kite.png' })).toBeVisible();
+
+    await page.getByRole('row', { name: 'kite.png' }).click();
+    await page.getByRole('button', { name: 'Show Edit Options' }).click();
+    await chooseFiles(page.getByRole('menuitem', { name: 'Replace Asset' }), {
+      name: 'evening.png',
+      mimeType: 'image/png',
+      buffer: SUNSET,
+    });
+
+    const replaceDialog = page.getByRole('alertdialog', { name: 'Replace Asset' });
+
+    await expect(replaceDialog).toContainText('kite.png');
+    await expect(replaceDialog.getByRole('listitem')).toContainText('evening.png');
+    expect(azure.objects.get('blog/kite.png')?.body).toEqual(KITE);
+    await replaceDialog.getByRole('button', { name: 'Replace' }).click();
+    await expect.poll(() => azure.objects.get('blog/kite.png')?.body).toEqual(SUNSET);
 
     await page.getByRole('row', { name: 'sunset.png' }).click();
     await page.getByRole('button', { name: 'Show Edit Options' }).click();

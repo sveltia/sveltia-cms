@@ -102,6 +102,7 @@
   rowIndex={listedExternalAssetIndexMap.current.get(asset.id) ?? -1}
   {viewType}
   {selected}
+  hasSelection={!!selectedExternalAssets.current.length}
   canPreview={canPreviewExternalAsset(asset)}
   onSelectionChange={updateSelection}
   onFocus={() => {

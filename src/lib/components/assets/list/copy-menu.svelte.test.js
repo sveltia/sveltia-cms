@@ -27,6 +27,20 @@ describe('CopyMenu', () => {
     await waitForToastsToHide();
   });
 
+  test('reports the number of things an item copies, when it has its own', async () => {
+    await render(CopyMenu, {
+      items: [{ label: 'Public URL', copy: vi.fn(), toastKey: 'asset_urls_copied', count: 1 }],
+      count: 3,
+    });
+    await page.getByRole('button', { name: 'Copy' }).click();
+    await page.getByRole('menuitem', { name: 'Public URL' }).click();
+
+    await expect
+      .element(page.getByRole('status'))
+      .toHaveTextContent('check_circle Success URL copied to clipboard.');
+    await waitForToastsToHide();
+  });
+
   test('reports a clipboard failure', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
 

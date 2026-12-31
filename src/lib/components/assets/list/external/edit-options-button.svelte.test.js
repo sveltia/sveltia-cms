@@ -1,3 +1,4 @@
+import { tick } from 'svelte';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
@@ -22,8 +23,33 @@ const openMenu = async () => {
   await page.getByRole('button', { name: 'Show Edit Options' }).click();
 };
 
+/**
+ * Pick a file with the file picker opened by the Replace item.
+ * @param {File} file File.
+ */
+const pickReplacement = async (file) => {
+  const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
+
+  try {
+    await openMenu();
+    await page.getByRole('menuitem', { name: 'Replace Asset' }).click();
+    // The file picker is opened to choose the replacement
+    expect(click).toHaveBeenCalledOnce();
+
+    const input = /** @type {HTMLInputElement} */ (click.mock.instances[0]);
+    const dataTransfer = new DataTransfer();
+
+    dataTransfer.items.add(file);
+    input.files = dataTransfer.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  } finally {
+    click.mockRestore();
+  }
+};
+
 describe('EditOptionsButton', () => {
   beforeEach(() => {
+    uploadingExternalAssets.current = { files: [] };
     cmsConfig.current = undefined;
     renamingExternalAsset.current = undefined;
     assetMoveRequest.current = undefined;
@@ -32,38 +58,75 @@ describe('EditOptionsButton', () => {
   test('offers to rename and replace the asset', async () => {
     selectedCloudService.current = createMockCloudService({ rename: vi.fn(), replace: vi.fn() });
 
-    const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
+    await render(EditOptionsButton, { asset });
+    await openMenu();
 
-    try {
-      await render(EditOptionsButton, { asset });
-      await openMenu();
+    expect(
+      page
+        .getByRole('menuitem')
+        .elements()
+        .map((el) => el.textContent?.trim()),
+    ).toEqual(['Rename', 'Replace']);
 
-      expect(
-        page
-          .getByRole('menuitem')
-          .elements()
-          .map((el) => el.textContent?.trim()),
-      ).toEqual(['Rename', 'Replace']);
+    await page.getByRole('menuitem', { name: 'Rename Asset' }).click();
+    expect(renamingExternalAsset.current).toBe(asset);
 
-      await page.getByRole('menuitem', { name: 'Rename Asset' }).click();
-      expect(renamingExternalAsset.current).toBe(asset);
+    const file = new File(['x'], 'new.png', { type: 'image/png' });
 
-      await openMenu();
-      await page.getByRole('menuitem', { name: 'Replace Asset' }).click();
-      // The file picker is opened to choose the replacement
-      expect(click).toHaveBeenCalledOnce();
+    await pickReplacement(file);
 
-      const input = /** @type {HTMLInputElement} */ (click.mock.instances[0]);
-      const file = new File(['x'], 'new.png', { type: 'image/png' });
-      const dataTransfer = new DataTransfer();
+    // The file is only overwritten once the user has seen which one it is
+    const dialog = page.getByRole('alertdialog', { name: 'Replace Asset' });
 
-      dataTransfer.items.add(file);
-      input.files = dataTransfer.files;
-      input.dispatchEvent(new Event('change', { bubbles: true }));
-      expect(uploadingExternalAssets.current).toEqual({ files: [file], originalAsset: asset });
-    } finally {
-      click.mockRestore();
-    }
+    await expect
+      .element(dialog)
+      .toMatchTextContent('“\u2068images/photo.png\u2069” will be replaced with this file:');
+    await expect.element(dialog.getByRole('listitem')).toMatchTextContent('new.png');
+    expect(uploadingExternalAssets.current).toEqual({ files: [] });
+
+    await dialog.getByRole('button', { name: 'Replace' }).click();
+    await expect
+      .poll(() => uploadingExternalAssets.current)
+      .toEqual({ files: [file], originalAsset: asset });
+  });
+
+  test('leaves the asset alone when replacing it is cancelled', async () => {
+    selectedCloudService.current = createMockCloudService({ replace: vi.fn() });
+
+    await render(EditOptionsButton, { asset });
+    await pickReplacement(new File(['x'], 'first.png', { type: 'image/png' }));
+
+    const dialog = page.getByRole('alertdialog', { name: 'Replace Asset' });
+
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(uploadingExternalAssets.current).toEqual({ files: [] });
+
+    // Another file can be picked afterwards
+    await pickReplacement(new File(['x'], 'second.png', { type: 'image/png' }));
+    await expect.element(dialog.getByRole('listitem')).toMatchTextContent('second.png');
+  });
+
+  test('drops the replacement once another service is selected', async () => {
+    const service = createMockCloudService({ replace: vi.fn() });
+
+    selectedCloudService.current = service;
+
+    await render(EditOptionsButton, { asset });
+    await pickReplacement(new File(['x'], 'new.png', { type: 'image/png' }));
+
+    const dialog = page.getByRole('alertdialog', { name: 'Replace Asset' });
+
+    await expect.element(dialog).toBeVisible();
+
+    // The file would otherwise be written to the other service, e.g. after going back to it
+    selectedCloudService.current = createMockCloudService({ replace: vi.fn() });
+    await expect.element(dialog).not.toBeInTheDocument();
+
+    selectedCloudService.current = service;
+    await tick();
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(uploadingExternalAssets.current).toEqual({ files: [] });
   });
 
   test('omits the operations the service doesn’t support', async () => {

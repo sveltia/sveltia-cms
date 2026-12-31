@@ -15,7 +15,6 @@
     browseExternalFolder,
     canPreviewExternalAsset,
     externalAssets,
-    focusedExternalAsset,
     getExternalAssetPath,
     hasAuthInfo,
     selectedCloudService,
@@ -41,7 +40,6 @@
 
   /** The component is only rendered while a service is selected. */
   const service = $derived(/** @type {MediaLibraryService} */ (selectedCloudService.current));
-  const asset = $derived(focusedExternalAsset.current);
   /**
    * Names of the folders leading to the one being browsed, from the service root down. A search
    * looks through the whole service, so the trail is left out while one is under way.
@@ -51,7 +49,10 @@
       ? selectedExternalDirPath.current.split('/')
       : [],
   );
+  /** The files the toolbar acts on: the ticked ones, or else the focused one. */
   const assets = $derived(selectedOrFocusedExternalAssets.current);
+  /** The only file the toolbar acts on, which the actions on a single file apply to. */
+  const asset = $derived(assets.length === 1 ? assets[0] : undefined);
   const readonlyMessage = $derived(getExternalAssetsReadonlyMessage());
   // The menu would be empty if the `asset_library` options turned off all the service supports
   const editOptionsShown = $derived(
@@ -90,7 +91,7 @@
         path={asset ? getExternalAssetPath(service, asset) : undefined}
         disabled={!asset || !canPreviewExternalAsset(asset)}
       />
-      <CopyAssetsButton assets={asset ? [asset] : []} />
+      <CopyAssetsButton {assets} />
       <DownloadAssetsButton {assets} getName={(a) => a.fileName} getBlob={fetchExternalAssetBlob} />
       <!-- The controls for operations the service doesn’t support are hidden, not disabled -->
       {#if service.delete}

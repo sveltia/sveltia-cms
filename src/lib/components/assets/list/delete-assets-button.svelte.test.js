@@ -3,7 +3,13 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-svelte';
 
 import { planAssetDeletion } from '$lib/services/assets/data/cascade';
-import { createMockAsset, createMockEntry, initTestConfig, setEntries } from '$lib/test/config';
+import {
+  createMockAsset,
+  createMockEntry,
+  createMockExternalAsset,
+  initTestConfig,
+  setEntries,
+} from '$lib/test/config';
 
 import DeleteAssetsButton from './delete-assets-button.svelte';
 
@@ -37,9 +43,7 @@ describe('DeleteAssetsButton', () => {
 
     await expect
       .element(dialog)
-      .toHaveTextContent(
-        'Delete Assets Are you sure you want to delete the selected 2 assets? Delete Cancel',
-      );
+      .toMatchTextContent('Are you sure you want to delete the selected 2 assets?');
     await dialog.getByRole('button', { name: 'Delete' }).click();
 
     await vi.waitFor(() => expect(deleteAssets).toHaveBeenCalledWith(assets));
@@ -60,6 +64,76 @@ describe('DeleteAssetsButton', () => {
     await expect
       .element(page.getByRole('alertdialog', { name: 'Delete Asset' }))
       .toMatchTextContent('Are you sure you want to delete this asset?');
+  });
+
+  describe('file names', () => {
+    /**
+     * Get the file names listed in the dialog.
+     * @returns {(string | null)[]} Names.
+     */
+    const getListed = () =>
+      page
+        .getByRole('alertdialog')
+        .getByRole('listitem')
+        .elements()
+        .map((element) => element.textContent);
+
+    /**
+     * Render the button and open the dialog.
+     * @param {Record<string, any>} props Props.
+     */
+    const openDialog = async (props) => {
+      await render(DeleteAssetsButton, { deleteAssets: vi.fn(), ...props });
+      await page.getByRole('button').click();
+      await expect.element(page.getByRole('alertdialog')).toBeVisible();
+    };
+
+    /**
+     * Build a number of assets.
+     * @param {number} length Number.
+     * @returns {import('$lib/types/private').Asset[]} Assets.
+     */
+    const createAssets = (length) =>
+      Array.from({ length }, (_, i) => createMockAsset({ name: `${i + 1}.png` }));
+
+    test('names up to five selected files', async () => {
+      await openDialog({ assets: createAssets(5), listedCount: 8 });
+
+      expect(getListed()).toEqual([1, 2, 3, 4, 5].map((i) => `static/uploads/${i}.png`));
+    });
+
+    test('doesn’t name more than five files', async () => {
+      await openDialog({ assets: createAssets(6), listedCount: 8 });
+
+      expect(getListed()).toEqual([]);
+    });
+
+    test('names files on an external location by their paths', async () => {
+      await openDialog({
+        assets: [createMockExternalAsset({ fileName: 'a.png' })],
+        listedCount: 1,
+      });
+
+      expect(getListed()).toEqual(['images/a.png']);
+    });
+
+    test('doesn’t name the asset shown in the details overlay', async () => {
+      await openDialog({ assets: [assets[0]] });
+
+      expect(getListed()).toEqual([]);
+    });
+
+    test('doesn’t name the files when the deletion is refused', async () => {
+      await openDialog({
+        assets,
+        listedCount: 2,
+        planDeletion: vi.fn().mockResolvedValue({ targets: [], blockers: [createBlocker()] }),
+      });
+      await expect.element(page.getByRole('alert')).toBeInTheDocument();
+
+      // Only the field in question is listed
+      expect(getListed()).toEqual(['Posts › Post 1 Cover: This field is required.']);
+    });
   });
 
   test('skips the callback when the deletion is refused', async () => {

@@ -38,6 +38,7 @@
   rowIndex={listedAssetIndexMap.current.get(asset.path) ?? -1}
   {viewType}
   selected={selectedAssetPathSet.current.has(asset.path)}
+  hasSelection={!!selectedAssets.current.length}
   canPreview={canPreviewAsset(asset)}
   onSelectionChange={updateSelection}
   dragSource={canMoveAssets([asset])

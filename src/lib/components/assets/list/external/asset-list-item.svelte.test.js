@@ -244,4 +244,26 @@ describe('AssetListItem', () => {
     await expect.element(row).toBeInTheDocument();
     await expect.element(row).not.toHaveAttribute('draggable', 'true');
   });
+
+  test('adds a clicked file to the selection, and lets its checkbox remove it', async () => {
+    const other = createMockExternalAsset({ fileName: 'other.png' });
+
+    await render(AssetListItem, { asset, viewType: 'list' });
+
+    const row = page.getByRole('row', { name: 'photo.png' });
+    const name = row.getByText('photo.png');
+
+    // Nothing is selected, so a click only focuses the file
+    await name.click();
+    expect(selectedExternalAssets.current).toEqual([]);
+
+    selectedExternalAssets.current = [other];
+    await name.click();
+    expect(selectedExternalAssets.current).toEqual([other, asset]);
+
+    // Removing it with the checkbox, while another is still selected, doesn’t add it back
+    await row.getByRole('checkbox').click({ force: true });
+    expect(selectedExternalAssets.current).toEqual([other]);
+    await expect.element(row.getByRole('checkbox')).not.toBeChecked();
+  });
 });

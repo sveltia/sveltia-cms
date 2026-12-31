@@ -5,13 +5,12 @@
   import { _ } from '@sveltia/i18n';
 
   import CopyMenu from '$lib/components/assets/list/copy-menu.svelte';
-  import { getAssetDetails } from '$lib/services/assets/details';
-  import { getAssetBlob } from '$lib/services/assets/info';
+  import { getAssetBlob, getAssetPublicURL } from '$lib/services/assets/info';
   import { canCopyFileData, copyFileData } from '$lib/services/utils/clipboard';
   import { watchAsync } from '$lib/services/utils/state.svelte';
 
   /**
-   * @import { Asset, AssetDetails } from '$lib/types/private';
+   * @import { Asset } from '$lib/types/private';
    */
 
   /**
@@ -23,12 +22,12 @@
   /** @type {Props} */
   let { assets = [], useButton = true } = $props();
 
-  /** @type {AssetDetails[]} */
-  let assetsDetailList = $state([]);
   let canCopyData = $state(false);
 
+  // Derived from the paths and the config, so no file has to be downloaded for them. Some files
+  // have no public URL, e.g. one stored next to an entry
   const publicURLs = $derived(
-    assetsDetailList.filter(({ publicURL }) => !!publicURL).map(({ publicURL }) => publicURL),
+    assets.map((asset) => getAssetPublicURL(asset)).filter((url) => !!url),
   );
 
   /** @type {Blob | undefined} */
@@ -37,6 +36,7 @@
     {
       label: _('public_urls', { values: { count: assets.length } }),
       disabled: !publicURLs.length,
+      count: publicURLs.length,
       /**
        * Copy the asset public URL(s) to clipboard.
        */
@@ -69,34 +69,24 @@
   ]);
 
   // The menu stays mounted while the focus moves from one asset to another, so a slow lookup for an
-  // asset focused earlier must not overwrite the details of the one focused now, which `watchAsync`
+  // asset focused earlier must not overwrite the data of the one focused now, which `watchAsync`
   // takes care of
   watchAsync(
     () => {
-      const _assets = assets;
+      // Since OSes usually support only one item, the data can be copied only when one file is
+      // selected, and only that file is downloaded
+      const asset = assets.length === 1 ? assets[0] : undefined;
 
-      // Don’t copy the URLs or data of the assets selected before while the new ones are being
-      // looked up
-      assetsDetailList = [];
+      // Don’t copy the data of the asset selected before while the new one is being looked up
       assetBlob = undefined;
       canCopyData = false;
 
-      return Promise.all([
-        Promise.all(_assets.map(getAssetDetails)),
-        // Since OSes usually support only one item, the data can be copied only when one file is
-        // selected. The data may not be available, e.g. for a file that can’t be downloaded
-        _assets.length === 1 ? getAssetBlob(_assets[0]).catch(() => undefined) : undefined,
-      ]);
+      // The data may not be available, e.g. for a file that can’t be downloaded
+      return asset && getAssetBlob(asset).catch(() => undefined);
     },
-    ([detailList, blob]) => {
-      assetsDetailList = detailList;
+    (blob) => {
       assetBlob = blob;
       canCopyData = !!blob && canCopyFileData(blob.type);
-    },
-    (ex) => {
-      // The details couldn’t be retrieved, so the public URLs are unknown
-      // eslint-disable-next-line no-console
-      console.error(ex);
     },
   );
 </script>
