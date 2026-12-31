@@ -171,6 +171,15 @@ vi.mock('$lib/components/contents/details/fields/rich-text/editor-component.svel
   default: vi.fn(),
 }));
 
+// The sanitizer needs a DOM, which is faked here, and is tested with the image components
+vi.mock(
+  '$lib/services/contents/fields/rich-text/components/image-caption',
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    sanitizeImageCaption: vi.fn((caption) => (typeof caption === 'string' ? 'safe' : '')),
+  }),
+);
+
 vi.mock('$lib/services/contents/fields/rich-text/components/utils', async (importOriginal) => ({
   ...(await importOriginal()),
   isInlineComponentDef: vi.fn(
@@ -304,6 +313,49 @@ describe('createCustomNodeClass', () => {
       // The field properties survive a copy and paste, which goes through the JSON
       expect(node.__props).toEqual({ title: 'Imported Title' });
       expect(CustomNode.importJSON(node.exportJSON()).__props).toEqual({ title: 'Imported Title' });
+    });
+
+    it('should sanitize the caption of an imported image', () => {
+      const ImageNode = createCustomNodeClass({ ...mockComponentDef, id: 'linked-image' });
+      const caption = '<img src="x" onerror="alert(1)">';
+
+      expect(
+        ImageNode.importJSON({ type: 'linked-image', props: { caption } }).__props.caption,
+      ).toBe('safe');
+      expect(ImageNode.importJSON({ props: { caption: [caption] } }).__props.caption).toBe('');
+      expect(ImageNode.importJSON({ props: { src: 'a.png' } }).__props).toEqual({ src: 'a.png' });
+      expect(ImageNode.importJSON({}).__props).toBeUndefined();
+
+      // Another component is left alone
+      const OtherNode = createCustomNodeClass(mockComponentDef);
+
+      expect(OtherNode.importJSON({ props: { caption } }).__props.caption).toBe(caption);
+    });
+
+    it('should show the caption of an image in HTML being loaded as it is', async () => {
+      const { $hasUpdateTag } = await import('lexical');
+
+      const ImageNode = createCustomNodeClass({
+        ...mockComponentDef,
+        id: 'image',
+        htmlSelector: 'figure',
+        fromBlockHTML: () => ({ caption: '&#123;a&#125;' }),
+        toBlockHTML: () => '',
+      });
+
+      /**
+       * Convert an element to a node.
+       * @returns {string} Caption of the node.
+       */
+      const getCaption = () =>
+        ImageNode.importDOM()
+          .figure({ ...makeMockElement('figure'), matches: () => true })
+          .conversion().node.__props.caption;
+
+      expect(getCaption()).toBe('&#123;a&#125;');
+
+      vi.mocked($hasUpdateTag).mockReturnValueOnce(true);
+      expect(getCaption()).toBe('{a}');
     });
 
     it('should keep the source of a node when it’s cloned or copied', () => {

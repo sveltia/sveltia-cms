@@ -1,5 +1,6 @@
 import { parseFocalPoint } from '$lib/services/assets/focal-point';
 import { getEmptyImagePropertyValue } from '$lib/services/contents/fields/image/properties';
+import { toSingleLine } from '$lib/services/contents/fields/rich-text/components/image-markdown';
 import { IMAGE_TAG_END_REGEX } from '$lib/services/contents/fields/rich-text/constants';
 import { escapeAttr } from '$lib/services/utils/string';
 
@@ -40,7 +41,7 @@ const coordinateFormatter = new Intl.NumberFormat('en-US', {
 const parseSize = (value) => (/^[1-9]\d*$/.test(value) ? Number(value) : undefined);
 
 /**
- * Create a text attribute. The image is written on a single line, so a line break becomes a space.
+ * Create a text attribute.
  * @param {string} name Attribute name.
  * @returns {ImageAttribute} Attribute.
  */
@@ -50,7 +51,7 @@ const createTextAttribute = (name) => ({
   // eslint-disable-next-line jsdoc/require-jsdoc
   parse: (value) => value,
   // eslint-disable-next-line jsdoc/require-jsdoc
-  format: (value) => String(value ?? '').replace(/\s*\n\s*/g, ' '),
+  format: (value) => String(value ?? ''),
 });
 
 /**
@@ -138,13 +139,14 @@ const MARKDOWN_PROPERTIES = ['src', 'alt', 'title'];
 
 /**
  * Get the HTML attributes of an image. The `alt` attribute is always there for accessibility, even
- * if empty.
+ * if empty. The image is written on a single line, so a line break in a value becomes a space.
  * @param {Record<string, any>} props Image properties.
  * @returns {[string, string][]} Attribute names and values, not escaped.
  */
 export const getImageAttributes = (props) =>
   Object.entries(IMAGE_ATTRIBUTES).flatMap(([property, { name, format }]) => {
-    const value = format(props[property]);
+    // The values can come from the clipboard as anything, so this is done for every attribute
+    const value = toSingleLine(String(format(props[property])));
 
     return value || property === 'alt' ? [/** @type {[string, string]} */ ([name, value])] : [];
   });
@@ -171,14 +173,15 @@ export const escapeImageAttr = (value, { html }) =>
 
 /**
  * Create the HTML of an image. The element is closed the way it was, or else with a slash, which
- * MDX requires.
+ * MDX requires. The `html` property can come from the clipboard, so anything other than the end of
+ * a tag is ignored.
  * @param {Record<string, any>} props Image properties.
  * @returns {string} HTML.
  */
 export const toImageHTML = (props) =>
   `<img ${getImageAttributes(props)
     .map(([name, value]) => `${name}="${escapeImageAttr(value, props)}"`)
-    .join(' ')}${props.html || ' />'}`;
+    .join(' ')}${/^\s*\/?>$/.test(props.html) ? toSingleLine(props.html) : ' />'}`;
 
 /**
  * Check whether an image has to be written in HTML, because it was, or because it has a property

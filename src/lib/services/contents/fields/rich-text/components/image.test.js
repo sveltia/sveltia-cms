@@ -1,7 +1,8 @@
 // @ts-nocheck
 // @vitest-environment happy-dom
-/* eslint-disable jsdoc/require-jsdoc */
+/* eslint-disable jsdoc/require-jsdoc, no-script-url */
 
+import { marked } from 'marked';
 import { describe, expect, it, vi } from 'vitest';
 
 import { getEditorComponentNames } from '$lib/services/contents/fields/rich-text/options';
@@ -17,6 +18,7 @@ import {
   isImageComponentId,
   LINKED_IMAGE_COMPONENT,
 } from './image';
+import { toImageHTML } from './image-attributes';
 
 // Mock dependencies
 vi.mock('@sveltia/i18n', async () => (await import('$lib/test/i18n')).createI18nMock());
@@ -1055,6 +1057,389 @@ describe('image component with the `image_fields` option', () => {
       (size) => prefix + text.repeat(size),
       (input) => countMatches(input, new RegExp(pattern, 'g')),
       500,
+    );
+  });
+});
+
+describe('safe output of the image components', () => {
+  const custom = getComponentDef(getCustomImageComponentId(['src', 'alt', 'title', 'link']));
+  const defs = [LINKED_IMAGE_COMPONENT, custom];
+
+  /**
+   * Get the URLs of the links and images, and the other elements a CommonMark parser finds.
+   * @param {string} markdown Markdown.
+   * @returns {{ links: string[], images: number, others: string[] }} Result.
+   */
+  const parseMarkdown = (markdown) => {
+    const template = document.createElement('template');
+
+    template.innerHTML = marked.parse(markdown);
+
+    const elements = [...template.content.querySelectorAll('*')];
+
+    return {
+      links: elements.filter((e) => e.localName === 'a').map((e) => e.getAttribute('href')),
+      images: elements.filter((e) => e.localName === 'img').length,
+      others: elements.map((e) => e.localName).filter((n) => !['p', 'a', 'img'].includes(n)),
+    };
+  };
+
+  it.each([
+    'javascript:alert(1)',
+    ' JavaScript:alert(1)',
+    'java\nscript:alert(1)',
+    '<javascript:alert(1)>',
+    'vbscript:x',
+    'data:text/html,x',
+    'javascript&colon;x',
+    'javascript:x "T"',
+    '<javascript:x> (T)',
+    '{{ x](javascript:y) }}',
+  ])('should drop the link %j from every output', (link) => {
+    defs.forEach((def) => {
+      const props = { src: 'a.png', alt: 'A', link };
+
+      expect(def.toBlock(props)).toBe('![A](a.png)');
+      expect(def.toBlockHTML(props).outerHTML).toBe('<img src="a.png" alt="A">');
+      expect(def.toPreview(props)).not.toContain('<a ');
+      // With a caption, the figure and the caption are kept
+      expect(def.toBlock({ ...props, caption: 'C' })).toMatch(
+        /^<figure><img [^>]+><figcaption>C<\/figcaption><\/figure>$/,
+      );
+      expect(def.toBlockHTML({ ...props, caption: 'C' }).innerHTML).not.toContain('<a');
+    });
+  });
+
+  it('should drop a link that isn’t a string but stringifies to a script URL', () => {
+    defs.forEach((def) => {
+      expect(def.toBlock({ src: 'a.png', alt: null, link: ['javascript:x'] })).toBe('![](a.png)');
+    });
+  });
+
+  it.each([
+    'ftp://example.com/',
+    'obsidian://open',
+    '{{< ref "a&b.md" >}}',
+    '{{<ref "a.md">}}',
+    '{{% ref "a.md" %}}',
+    '{% link a.md %}',
+    '/a(1)?x=1&y=2',
+    '/a "Title"',
+    "/a 'Title'",
+    '<my page.md>',
+    '<https://example.com/?a=1>',
+    'a b',
+  ])('should write the ordinary link %j as it is', (link) => {
+    expect(LINKED_IMAGE_COMPONENT.toBlock({ src: 'a.png', alt: 'A', link })).toBe(
+      `[![A](a.png)](${link})`,
+    );
+  });
+
+  it.each([
+    'image (1).jpg',
+    'image\\(1\\).jpg',
+    'a b&c.png',
+    '{{ "a.png" | relative_url }}',
+    '{{< ref "x" >}}',
+    '{{<ref "x">}}',
+    '{% link a.md %}',
+    '</images/a b.png>',
+    '<images/my icons.png?version=2>',
+  ])('should write the ordinary source %j as it is', (src) => {
+    expect(IMAGE_COMPONENT.toBlock({ src, alt: 'A', title: 'T [1]' })).toBe(`![A](${src} "T [1]")`);
+  });
+
+  it('should write ordinary alt text and title as they are', () => {
+    const alt = 'The `foo` command, 1 < 2 {{< x >}}';
+
+    expect(IMAGE_COMPONENT.toBlock({ src: 'a.png', alt, title: 'a `b` > c' })).toBe(
+      `![${alt}](a.png "a \`b\` > c")`,
+    );
+  });
+
+  it.each([
+    [{ src: 'a.png) [click](javascript:X' }, '![](a.png%29%20%5Bclick%5D%28javascript:X)'],
+    [{ src: 'a.png) <b onclick=X>x</b> (' }, undefined],
+    [{ src: 'a.png (x) [y](javascript:X)' }, undefined],
+    [{ src: '<b onclick=x>' }, '![](%3Cb%20onclick=x%3E)'],
+    [{ src: '<!--x>' }, '![](%3C!--x%3E)'],
+    [{ src: '<style>' }, '![](%3Cstyle%3E)'],
+    [{ src: '<iframe/x>' }, '![](%3Ciframe/x%3E)'],
+    [{ src: '<style.css>' }, '![](<style.css>)'],
+    [{ src: '<my image.png?a=1>' }, '![](<my image.png?a=1>)'],
+    [{ src: '<meta http-equiv=refresh>' }, '![](%3Cmeta%20http-equiv=refresh%3E)'],
+    [{ src: 'a.png', link: '<div style="top:0">' }, '[![](a.png)](%3Cdiv%20style=%22top:0%22%3E)'],
+    [
+      { src: 'a.png {{<style >}}x{}{{</style >}}' },
+      '![](a.png%20{{%3Cstyle%20%3E}}x{}{{%3C/style%20%3E}})',
+    ],
+    [{ src: 'a.png', alt: '^a', title: '{{<style>}}' }, '![^a](a.png "{{&lt;style>}}")'],
+    [
+      { src: 'a.png', title: '{{<toc>}} {{<style-guide>}}' },
+      '![](a.png "{{<toc>}} {{<style-guide>}}")',
+    ],
+    [{ src: '<a](javascript:x)>' }, undefined],
+    [{ src: '< a' }, '![](%3C%20a)'],
+    [{ src: 'a\\' }, '![](a%5C)'],
+    [{ src: 'a\\\\' }, '![](a\\\\)'],
+    [{ src: 'a) (b' }, '![](a%29%20%28b)'],
+    [{ src: 'a.png "x"' }, '![](a.png%20%22x%22)'],
+    [{ src: 'a.png (x)' }, '![](a.png%20%28x%29)'],
+    [{ src: 'a\n\nb.png' }, '![](a%20b.png)'],
+    [{ src: 'a![b].png' }, '![](a!%5Bb%5D.png)'],
+    [{ src: '{{<b onclick=x>}}' }, '![]({{%3Cb%20onclick=x%3E}})'],
+    [{ src: '{{ <b> }}' }, '![]({{%20%3Cb%3E%20}})'],
+    [{ src: '{{ x](javascript:y) }}' }, undefined],
+    [{ src: 'a.png', alt: '<b t="', title: '">' }, '![&lt;b t="](a.png "\\">")'],
+    [{ src: 'a.png', alt: '`', title: '`' }, '![\\`](a.png "`")'],
+    [{ src: 'a.png', alt: '`a``<b>`' }, '![\\`a\\`\\`&lt;b>\\`](a.png)'],
+    [{ src: 'a.png', alt: 'a](javascript:x)' }, '![a\\]\\(javascript:x)](a.png)'],
+    [{ src: 'a.png', title: '![x](javascript:1)' }, '![](a.png "!\\[x\\]\\(javascript:1)")'],
+    [{ src: 'a.png', alt: 'a\n\nb', title: 'c\r\nd' }, '![a b](a.png "c d")'],
+    [{ src: 'a.png', link: '/x) <b onclick=X>x</b> (' }, undefined],
+    [{ src: 'a.png', link: '/a "![x](y)"' }, undefined],
+    [{ src: 'a.png', link: '/a "<b onclick=x>"' }, undefined],
+    [{ src: 'a.png', link: '/a\n\nb' }, '[![](a.png)](/a%20b)'],
+    [{ src: 'a.png', link: '/x) <b> "T"' }, '[![](a.png)](/x%29%20%3Cb%3E "T")'],
+  ])('should write %j as one image', (props, expected) => {
+    defs.forEach((def) => {
+      const markdown = def.toBlock(props);
+      const { links, images, others } = parseMarkdown(markdown);
+
+      expect(others).toEqual([]);
+      expect(images).toBe(1);
+      expect(links.length).toBe(props.link ? 1 : 0);
+      expect(links.filter((href) => href.startsWith('javascript:'))).toEqual([]);
+
+      if (expected) {
+        expect(markdown).toBe(expected);
+      }
+
+      // Reading it back and writing it again doesn’t change it
+      const match = markdown.match(def.pattern);
+
+      expect(match?.[0]).toBe(markdown);
+      expect(def.toBlock(def.fromBlock(match))).toBe(markdown);
+    });
+  });
+
+  it.each([
+    [{ src: 'a b.png', title: '`' }, '![](a b.png "\\`")'],
+    [{ src: 'a b`.png' }, '![](a%20b%60.png)'],
+    [{ src: 'a.png', link: '/x `y' }, '[![](a.png)](/x%20%60y)'],
+    [{ src: 'a.png', title: '`' }, '![](a.png "`")'],
+  ])('should keep a backtick in %j from starting a code span', (props, expected) => {
+    expect(IMAGE_COMPONENT.toBlock(props) && LINKED_IMAGE_COMPONENT.toBlock(props)).toBe(expected);
+  });
+
+  // Ordinary existing content, which must come back as it is
+  it.each([
+    '![a](b.png)',
+    '![a](b.png "T")',
+    '![The `foo` command](a.png "Use `x`")',
+    '![a](image (1).jpg)',
+    '![a](image\\(1\\).jpg "T (2)")',
+    '![a](<my image.png>)',
+    '![a](<my image.png> "T &lt;b>")',
+    '![a]({{ "/a.png" | relative_url }})',
+    '![a]({{ "/a.png" | relative_url }} "T")',
+    '![a]({{ "/a.png" | relative_url }} "Use `x`")',
+    '![a]({{ "/a)" | relative_url }})',
+    '![a]({{< ref "x" >}})',
+    '![a]({{<ref "x">}} "{{<ref "y">}}")'.replaceAll('"y"', '\\"y\\"'),
+    '![a]({{< resource `a.png` >}} "T")',
+    '[![a](b.png)](/a)',
+    '[![a](b.png)](/a "T")',
+    "[![a](b.png)](/a 'T')",
+    '[![a](b.png)](/a (T))',
+    '[![a](b.png)](<https://e.com/> "T")',
+    "[![a](b.png)](<https://e.com/?a=1> 'T')",
+    '[![a](b.png)](<my page.md>)',
+    '[![a](b.png)](<my page.md> (T))',
+    '[![a](b.png)](/a "&lt;b> tag")',
+    "[![a](b.png)](/a '&lt;br>')",
+    '[![a](b.png)](/a (&lt;br>))',
+    '[![a](b.png)](/a "`")',
+    '[![a](b.png "T")](/a "javascript: tips")',
+    '[![a](b.png)]({% link a.md %})',
+    '[![a](b.png)]({% link a.md %} "T")',
+    '[![a](b.png)]({{ "/b" | relative_url }} \'javascript: tips\')',
+    '[![a]({{ "/a.png" | relative_url }})]({{ "/b" | relative_url }})',
+    '[![a]({{ "/a.png" | relative_url }})](/x "&lt;b>")',
+    '[![a](b.png)]({{< relref "a&b.md" >}})',
+    '[![a](b.png)]({{% ref `a.md` %}})',
+    '[![a](b.png)](https://en.wikipedia.org/wiki/A_(b))',
+    // The editor reads these up to the first parenthesis closing the nested ones
+    '[![a](b.png)](/a((b)))',
+    '[![a](b.png)](/a_(b) (T))',
+    '[![a](b.png)](/a_(b) "T (c)")',
+    '![a]({{ x[0] }} "a [1]")',
+  ])('should write %j back as it is', (markdown) => {
+    defs.forEach((def) => {
+      const match = markdown.match(def.pattern);
+
+      expect(match?.index).toBe(0);
+      expect(def.toBlock(def.fromBlock(match))).toBe(match[0]);
+    });
+  });
+
+  it.each([
+    [
+      { src: 'my file.png', title: '[x](javascript:1)' },
+      '![](my file.png "\\[x\\]\\(javascript:1)")',
+    ],
+    [{ src: 'my file.png', alt: '<b onclick=x>' }, '![&lt;b onclick=x>](my file.png)'],
+    [{ src: 'my file.png', title: '<b onclick=x> `' }, '![](my file.png "&lt;b onclick=x> \\`")'],
+    [
+      { src: '{{ "/a.png" | relative_url }}', alt: 'The <img> tag' },
+      '![The &lt;img> tag]({{ "/a.png" | relative_url }})',
+    ],
+    [
+      { src: '{{ "/a.png" | relative_url }}', title: 'Use <b>' },
+      '![]({{ "/a.png" | relative_url }} "Use &lt;b>")',
+    ],
+    [{ src: '{{ "a" }}) <b>' }, '![]({{ "a" }}%29%20%3Cb%3E)'],
+    [{ src: '{% a %} (', title: '<b>' }, '![]({% a %}%20%28 "&lt;b>")'],
+    [{ src: '{{ "<b>" }}' }, '![]({{%20%22%3Cb%3E%22%20}})'],
+    [{ src: '{{ ` }}' }, '![]({{%20%60%20}})'],
+    [{ src: '{{(}} x' }, '![]({{%28}}%20x)'],
+    [{ src: '{{x)}}' }, '![]({{x%29}})'],
+    [{ src: 'a b \\`.png' }, '![](a b \\`.png)'],
+    [{ src: 'a b `` ` ``.png' }, '![](a b `` ` ``.png)'],
+    [{ src: 'a b.png', title: '" `' }, '![](a b.png "\\" \\`")'],
+    // An escaped backslash doesn’t escape the backtick after it
+    [{ src: 'a b \\\\`.png' }, '![](a%20b%20\\\\%60.png)'],
+    [
+      { src: 'a.png', link: '/a b "<i> &lt;i> {{<x \'y\'>}} `"' },
+      '[![](a.png)](/a b "&lt;i> &lt;i> {{<x \'y\'>}} \\`")',
+    ],
+    [{ src: 'a.png', link: '{{ "/a" | x }} "<b>"' }, '[![](a.png)]({{ "/a" | x }} "&lt;b>")'],
+    // An unpaired bracket in text would keep the link from being read
+    [{ src: 'a b]', link: '/x "<b>"' }, '[![](a%20b%5D)](/x "&lt;b>")'],
+    [{ src: 'a b.png', title: 'a]', link: '/x' }, '[![](a b.png "a\\]")](/x)'],
+    [{ src: '{{ a] }}', link: '/x' }, '[![]({{%20a%5D%20}})](/x)'],
+    // The link title is escaped if a parser could fail to read the link around an unusual image
+    [{ src: 'a.png', alt: '`', link: '/x "<b>"' }, '[![\\`](a.png)](/x "&lt;b>")'],
+    // A backslash after a bare URL would be read as part of it, so none is written
+    [
+      { src: 'a b.png', alt: 'http://x\\<b>', title: 'www.x.y<i>' },
+      '![http://x\\\\&lt;b>](a b.png "www.x.y&lt;i>")',
+    ],
+    [{ src: 'a b.png', link: '/a b "https://x\\<b>"' }, '[![](a b.png)](/a b "https://x&lt;b>")'],
+  ])('should write %j with nothing live in the text', (props, expected) => {
+    defs.forEach((def) => {
+      const markdown = def.toBlock(props);
+      const { links, others } = parseMarkdown(markdown);
+
+      expect(markdown).toBe(expected);
+      expect(others.filter((name) => name !== 'code')).toEqual([]);
+      expect(links.filter((href) => href.startsWith('javascript:'))).toEqual([]);
+      expect(def.toBlock(def.fromBlock(markdown.match(def.pattern)))).toBe(markdown);
+    });
+  });
+
+  it('should write nothing for a blank source', () => {
+    expect(IMAGE_COMPONENT.toBlock({ src: ' \n ', title: '<b onclick=x>' })).toBe('');
+  });
+
+  it('should keep a blank line out of the HTML', () => {
+    const props = { src: 'a\n\nb', alt: 'c\n\nd', title: 'e\r\rf', link: 'g\n\nh', caption: 'C' };
+
+    expect(LINKED_IMAGE_COMPONENT.toBlock(props)).toBe(
+      '<figure><a href="g h"><img src="a b" alt="c d" title="e f"></a>' +
+        '<figcaption>C</figcaption></figure>',
+    );
+    expect(LINKED_IMAGE_COMPONENT.toPreview({ ...props, caption: '' })).toBe(
+      '<a href="g h"><img src="a b" alt="c d" title="e f"></a>',
+    );
+    expect(custom.toBlock(props)).not.toMatch(/[\r\n]/);
+  });
+
+  it('should ignore an `html` property that isn’t the end of a tag', () => {
+    const props = { src: 'a.png', html: '><img src=x onerror=alert(1)>' };
+
+    expect(custom.toBlock(props)).toBe('<img src="a.png" alt="" />');
+    expect(custom.toBlock({ ...props, html: '\n\n>' })).toBe('<img src="a.png" alt="" >');
+  });
+
+  it('should sanitize the caption of a pasted figure', () => {
+    const template = document.createElement('template');
+
+    template.innerHTML =
+      '<figure><img src="a.png"><figcaption>Cap<img src="x" onerror="X">' +
+      '<a href="javascript:x">y</a></figcaption></figure>';
+
+    defs.forEach((def) => {
+      const { caption } = def.fromBlockHTML(template.content.firstElementChild);
+
+      expect(caption).toBe('Cap<img src="x"><a>y</a>');
+    });
+  });
+
+  it('should leave the caption of an existing figure as it is', () => {
+    const markdown =
+      '<figure><img src="a.png" alt=""><figcaption><b onclick="x">C</b></figcaption></figure>';
+
+    defs.forEach((def) => {
+      expect(def.fromBlock(markdown.match(def.pattern)).caption).toBe('<b onclick="x">C</b>');
+    });
+  });
+});
+
+describe('image attributes from pasted data', () => {
+  it.each(['width', 'height', 'latitude', 'longitude', 'credit'])(
+    'should write %s on a single line',
+    (key) => {
+      const html = toImageHTML({ src: 'a.png', [key]: '1\n\n<script>alert(1)</script>' });
+
+      expect(html).not.toContain('\n');
+    },
+  );
+});
+
+describe('values that are inert however Markdown is read', () => {
+  const script = '<script>alert(1)</script>';
+  const escaped = '&lt;script>alert(1)&lt;/script>';
+
+  // kramdown reads these images differently from CommonMark, so nothing in them can be a tag or an
+  // attribute list
+  it.each([
+    [{ alt: '^a', title: script }, `![^a](b.png "${escaped}")`],
+    [{ alt: '**', title: script }, `![**](b.png "${escaped}")`],
+    [{ alt: '$$', title: `${script}|` }, `![$$](b.png "${escaped}|")`],
+    [
+      { alt: '{::nomarkdown}', title: '<img src=x onerror=alert(1)>{:/}' },
+      '![&#123;::nomarkdown}](b.png "&lt;img src=x onerror=alert(1)>&#123;:/}")',
+    ],
+    [{ src: 'a.png\\){:onerror="alert(1)"}' }, '![](a.png\\)%7B:onerror="alert(1)"})'],
+    [{ link: '/x "<b>{:a}"' }, '[![](b.png)](/x "&lt;b>&#123;:a}")'],
+    [{ link: '/x "\\<b> \\{:a} \\\\<i>"' }, '[![](b.png)](/x "&lt;b> &#123;:a} \\\\&lt;i>")'],
+    [{ title: '{{<ref "a">}} {:b}' }, '![](b.png "{{<ref \\"a\\">}} &#123;:b}")'],
+    [{ alt: 'a &lt; b <c' }, '![a &lt; b &lt;c](b.png)'],
+    [{ alt: '\\<b' }, '![\\\\&lt;b](b.png)'],
+  ])('should write %j', (props, expected) => {
+    const markdown = LINKED_IMAGE_COMPONENT.toBlock({ src: 'b.png', ...props });
+    const match = markdown.match(LINKED_IMAGE_COMPONENT.pattern);
+
+    expect(markdown).toBe(expected);
+    expect(LINKED_IMAGE_COMPONENT.toBlock(LINKED_IMAGE_COMPONENT.fromBlock(match))).toBe(markdown);
+  });
+
+  // The editor reads a link only up to an unpaired parenthesis, so what’s written must be inert
+  // as a whole rather than stable
+  it('should write an attribute list after an escaped parenthesis in a link', () => {
+    expect(
+      LINKED_IMAGE_COMPONENT.toBlock({ src: 'b.png', link: '/x\\){:onmouseover="alert(1)"}' }),
+    ).toBe('[![](b.png)](/x\\)%7B:onmouseover="alert(1)"})');
+  });
+
+  it('should show the text in the fields', () => {
+    const match = '![&lt;b> &#123;:a} &lt; c](b.png "&lt;/i> &#123;x}")'.match(
+      IMAGE_COMPONENT.pattern,
+    );
+
+    expect(IMAGE_COMPONENT.fromBlock(match)).toEqual(
+      expect.objectContaining({ alt: '<b> {:a} &lt; c', title: '</i> &#123;x}' }),
     );
   });
 });

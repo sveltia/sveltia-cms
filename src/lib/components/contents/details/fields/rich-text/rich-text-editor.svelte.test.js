@@ -6,6 +6,7 @@ import { globalAssetFolder } from '$lib/services/assets/folders';
 import { cmsConfig } from '$lib/services/config';
 import { trackPendingFieldUpdate } from '$lib/services/contents/editor/pending';
 import { processResource } from '$lib/services/contents/fields/file/process';
+import { sanitizeImageCaption } from '$lib/services/contents/fields/rich-text/components/image-caption';
 import { updateStatements } from '$lib/services/contents/fields/rich-text/statements';
 import { allCloudStorageServices } from '$lib/services/integrations/media-libraries/cloud';
 import { createMockEntry, createMockImageFile, initTestConfig, setEntries } from '$lib/test/config';
@@ -440,6 +441,105 @@ describe('RichTextEditor', () => {
     } finally {
       customComponentRegistry.delete('file-link');
     }
+  });
+
+  /**
+   * Paste HTML into an empty editor, and wait for the image in it to be saved.
+   * @param {string} html HTML.
+   * @param {Partial<RichTextField>} [config] Field options.
+   * @returns {Promise<string>} Value.
+   */
+  const pasteImage = async (html, config = {}) => {
+    const { props } = await renderEditor('Hello', config);
+    const editor = page.getByRole('textbox');
+
+    await expect.poll(() => editor.element().textContent).toBe('Hello');
+    await userEvent.click(editor);
+    await userEvent.keyboard('{End}');
+
+    const clipboardData = new DataTransfer();
+
+    clipboardData.setData('text/html', html);
+    editor
+      .element()
+      .dispatchEvent(
+        new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }),
+      );
+    await expect.poll(() => props.currentValue).toContain('https://example.com/a.png');
+
+    return props.currentValue;
+  };
+
+  const IMG = '<img src="https://example.com/a.png" alt="alt">';
+  // eslint-disable-next-line no-script-url
+  const SCRIPT_URL = 'javascript:';
+
+  test.each([
+    ['linked image', `<p><a href="javascript:void(0)">${IMG}</a></p>`, {}],
+    [
+      'linked image in a figure',
+      `<figure><a href="javascript:void(0)">${IMG}</a><figcaption>Cap</figcaption></figure>`,
+      {},
+    ],
+    ['linked image as HTML', `<p><a href="javascript:void(0)">${IMG}</a></p>`, { format: 'html' }],
+  ])('drops the script link of a pasted %s', async (_name, html, config) => {
+    const value = await pasteImage(html, /** @type {Partial<RichTextField>} */ (config));
+
+    expect(value).not.toContain(SCRIPT_URL);
+  });
+
+  test('sanitizes the caption of a pasted figure', async () => {
+    const value = await pasteImage(
+      `<figure>${IMG}<figcaption>Cap<img src="x" onerror="void 0">` +
+        '<b data-é="<i>">b</b></figcaption></figure>',
+    );
+
+    expect(value).toContain('<figcaption>Cap');
+    expect(value).not.toContain('onerror');
+    // Markdown doesn’t take a tag with such an attribute name as one
+    expect(value).not.toContain('data-é');
+  });
+
+  test('keeps a pasted image source from breaking out of the image', async () => {
+    const value = await pasteImage(
+      '<p><img src="https://example.com/a.png) [click](javascript:void" alt="alt"></p>',
+    );
+
+    expect(value).toContain('![alt](https://example.com/a.png%29%20%5Bclick%5D%28javascript:void)');
+  });
+
+  test.each([
+    ['caption', `<figure>${IMG}<figcaption>Cap {alert(1)}</figcaption></figure>`],
+    ['title', '<p><img src="https://example.com/a.png b" alt="alt" title="{alert(1)}"></p>'],
+  ])('keeps a brace in a pasted %s from starting an MDX expression', async (_name, html) => {
+    const value = await pasteImage(html, { format: 'mdx' });
+
+    expect(value).toContain('alert(1)');
+    // Every brace is escaped or written as a character reference
+    expect(value).not.toMatch(/(?<![\\#\d])[{}]/);
+  });
+
+  test('keeps the braces of a pasted caption in HTML', async () => {
+    const value = await pasteImage(
+      `<figure>${IMG}<figcaption>{{ x }} [a](b)</figcaption></figure>`,
+      { format: 'html' },
+    );
+
+    expect(value).toContain('<figcaption>{{ x }} [a](b)</figcaption>');
+  });
+
+  test('keeps the caption of an existing figure in HTML as it is', async () => {
+    const figure =
+      '<figure><img src="/a.png" alt=""><figcaption>{{ x }} [a](b)</figcaption></figure>';
+
+    const { props } = await renderEditor(`<p>Hello</p>\n${figure}`, { format: 'html' });
+    const editor = page.getByRole('textbox').first();
+
+    await expect.poll(() => editor.element().textContent).toContain('Hello');
+    await userEvent.click(/** @type {Element} */ (editor.element().querySelector('p')));
+    await userEvent.keyboard('{End}!');
+    await expect.poll(() => props.currentValue).toContain('Hello!');
+    expect(props.currentValue).toContain('<figcaption>{{ x }} [a](b)</figcaption>');
   });
 
   test('follows an external change to the value', async () => {
@@ -2064,4 +2164,29 @@ describe('RichTextEditor', () => {
       expect(page.getByRole('alert').elements()).toHaveLength(0);
     });
   });
+});
+
+describe('image captions read by the browser', () => {
+  test('drops a frame set, which leaves no body', () => {
+    expect(sanitizeImageCaption('<frameset onload="alert(1)">')).toBe('');
+  });
+
+  // The browser drops `<body>` and `<html>` tags within content, and makes an element of `</br>`,
+  // so the number of tags can stay the same
+  test.each([
+    '<body onload="alert(1)">x</br>',
+    '<html onclick="alert(1)">x</br>',
+    '<body onpageshow="alert(1)"><table><tr><td>x</td></tr></table>',
+    '<body onload="alert(1)"/><table><tr><td>x</td></tr></table>',
+    'x</figcaption></figure><div>',
+  ])('sanitizes %s', (caption) => {
+    expect(sanitizeImageCaption(caption)).not.toMatch(/\son|<\/fig/i);
+  });
+
+  test.each(['a<br />b & c', '<a title="a b" href="/?a=1&b=2">c</a><br/>'])(
+    'keeps %s as written',
+    (caption) => {
+      expect(sanitizeImageCaption(caption)).toBe(caption);
+    },
+  );
 });

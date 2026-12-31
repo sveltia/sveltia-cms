@@ -1052,9 +1052,11 @@ test.describe('preview sanitization', () => {
       const editor = getEditor(page);
       const preview = editor.getByRole('document', { name: 'Content Preview' });
 
-      await expect(preview).toContainText(`${html} Click me Done.`);
+      await expect(preview).toContainText(
+        `${html} [Click me](javascript:document.body.dataset.injected=1) Done.`,
+      );
       await expect(preview.locator('img')).toHaveCount(0);
-      await expect(preview.getByText('Click me')).not.toHaveAttribute('href');
+      await expect(preview.getByRole('link')).toHaveCount(0);
       await preview.getByText('Click me').click();
       expect(await page.evaluate(() => document.body.dataset.injected)).toBeUndefined();
     });
@@ -1193,7 +1195,7 @@ test.describe('preview sanitization', () => {
   test.describe('turned off for MDX', () => {
     test.use({ config: noteConfig({ sanitize_preview: false, format: 'mdx' }) });
 
-    test('makes no HTML tag out of a new entry’s body in the URL by removing MDX syntax', async ({
+    test('makes no HTML tag out of MDX syntax in a new entry’s body in the URL', async ({
       cms,
       page,
     }) => {
@@ -1216,7 +1218,8 @@ test.describe('preview sanitization', () => {
 
       const preview = getEditor(page).getByRole('document', { name: 'Content Preview' });
 
-      await expect(preview).toContainText(`<details ${attributes}>Done.`);
+      // The syntax is kept as text rather than removed
+      await expect(preview).toContainText(`<{#a}details ${attributes}>Done.`);
       await expect(preview.locator('details')).toHaveCount(0);
       expect(await page.evaluate(() => document.body.dataset.injected)).toBeUndefined();
     });

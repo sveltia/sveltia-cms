@@ -313,6 +313,11 @@ export const sanitizeRichTextHTML = (html, options = {}, { openLinksInNewTab = t
     return '';
   }
 
+  /* v8 ignore next 3 -- a `<frameset>` takes the place of the body, but only in a real browser */
+  if (!body) {
+    return '';
+  }
+
   // Second pass: validate and secure all iframes
   const iframes = Array.from(body.querySelectorAll('iframe'));
 

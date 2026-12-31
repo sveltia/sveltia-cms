@@ -10,11 +10,13 @@ import {
   parseImageElement,
   toImageHTML,
 } from '$lib/services/contents/fields/rich-text/components/image-attributes';
+import { sanitizeImageCaption } from '$lib/services/contents/fields/rich-text/components/image-caption';
 import {
-  escapeAlt,
-  escapeTitle,
+  splitLinkTitle,
+  toImageMarkdown,
+  toSingleLine,
   unescapeTitle,
-} from '$lib/services/contents/fields/rich-text/components/utils';
+} from '$lib/services/contents/fields/rich-text/components/image-markdown';
 import {
   getFigurePattern,
   getImageHTMLPattern,
@@ -23,6 +25,7 @@ import {
   IMAGE_REGEX,
   LINK_TAG_PATTERN,
 } from '$lib/services/contents/fields/rich-text/constants';
+import { hasUnsafeScheme } from '$lib/services/contents/fields/rich-text/link-safety';
 import { sanitizeRichTextHTML } from '$lib/services/contents/fields/rich-text/sanitize';
 import { getOrCreate } from '$lib/services/utils/cache';
 import { escapeAttr } from '$lib/services/utils/string';
@@ -77,20 +80,63 @@ const createImageElement = ({ src = '', alt = '', title = '' }) => {
 };
 
 /**
- * Create the Markdown image syntax from the image field values.
- * @param {Record<string, any>} props Field values.
- * @returns {string} Markdown, or an empty string if the source is not set.
- */
-const toImageMarkdown = ({ src = '', alt = '', title = '' }) =>
-  src ? `![${escapeAlt(alt)}](${src}${title ? ` "${escapeTitle(title)}"` : ''})` : '';
-
-/**
  * Create the HTML of an image preview from the image field values.
  * @param {Record<string, any>} props Field values.
  * @returns {string} HTML.
  */
-const toImagePreview = ({ src = '', alt = '', title = '' }) =>
-  `<img src="${escapeAttr(src)}" alt="${escapeAttr(alt)}" title="${escapeAttr(title)}">`;
+const toImagePreview = ({ src = '', alt = '', title = '' }) => {
+  const [safeSrc, safeAlt, safeTitle] = [src, alt, title].map((v) => escapeAttr(toSingleLine(v)));
+
+  return `<img src="${safeSrc}" alt="${safeAlt}" title="${safeTitle}">`;
+};
+
+/**
+ * Prepare the field values to be written: the values are made strings, and a link running a script
+ * is removed.
+ * @param {Record<string, any>} props Field values.
+ * @returns {Record<string, any>} Values.
+ */
+const toSafeProps = (props) => {
+  const safeProps = { ...props };
+
+  ['src', 'alt', 'title', 'link', 'caption'].forEach((key) => {
+    if (key in safeProps) {
+      safeProps[key] = String(safeProps[key] ?? '');
+    }
+  });
+
+  if (safeProps.link) {
+    // The title of a link isn’t a URL, and a URL can be in angle brackets in Markdown
+    const { url } = splitLinkTitle(toSingleLine(safeProps.link).trim());
+
+    if (hasUnsafeScheme(url.replace(/^</, ''))) {
+      safeProps.link = '';
+    }
+  }
+
+  return safeProps;
+};
+
+/**
+ * Make every output of the given image component definition use safe values.
+ * @param {EditorComponentDefinition} def Definition.
+ * @returns {EditorComponentDefinition} Definition.
+ */
+const withSafeOutput = (def) => {
+  // All of these are always there on an image component
+  const { toBlock, toPreview, toBlockHTML } = /** @type {Required<EditorComponentDefinition>} */ (
+    def
+  );
+
+  return {
+    ...def,
+    /* eslint-disable jsdoc/require-jsdoc */
+    toBlock: (props) => toBlock(toSafeProps(props)),
+    toPreview: (props, ...args) => toPreview(toSafeProps(props), ...args),
+    toBlockHTML: (props) => toBlockHTML(toSafeProps(props)),
+    /* eslint-enable jsdoc/require-jsdoc */
+  };
+};
 
 /**
  * Get the image field values from a `<figure>` element holding an image, which can be wrapped in a
@@ -198,23 +244,18 @@ const getMatchProps = (match, { linked = false } = {}) => {
 };
 
 /**
- * Replace the line breaks in a caption with a space, as a figure is written on a single line.
- * @param {string} caption Caption HTML.
- * @returns {string} Caption on a single line.
- */
-const toSingleLine = (caption) => String(caption).replace(/\s*\n\s*/g, ' ');
-
-/**
  * Wrap the HTML of an image in a link and a `<figure>` element with a caption, if it has them.
  * @param {string} img HTML of the image.
  * @param {{ link?: string, caption?: string, html?: string }} props Field values.
  * @returns {string} HTML, on a single line.
  */
 const wrapImageHTML = (img, { link, caption, html }) => {
-  const content = link ? `<a href="${escapeImageAttr(link, { html })}">${img}</a>` : img;
+  const content = link
+    ? `<a href="${escapeImageAttr(toSingleLine(link), { html })}">${img}</a>`
+    : img;
 
   return caption
-    ? `<figure>${content}<figcaption>${toSingleLine(caption)}</figcaption></figure>`
+    ? `<figure>${content}<figcaption>${toSingleLine(String(caption))}</figcaption></figure>`
     : content;
 };
 
@@ -225,8 +266,8 @@ const wrapImageHTML = (img, { link, caption, html }) => {
  */
 const toFigureHTML = ({ src = '', alt = '', title = '', link, caption }) =>
   wrapImageHTML(
-    `<img src="${escapeAttr(src)}" alt="${escapeAttr(alt)}"${
-      title ? ` title="${escapeAttr(title)}"` : ''
+    `<img src="${escapeAttr(toSingleLine(src))}" alt="${escapeAttr(toSingleLine(alt))}"${
+      title ? ` title="${escapeAttr(toSingleLine(title))}"` : ''
     }>`,
     { link, caption },
   );
@@ -324,77 +365,79 @@ export const IMAGE_COMPONENT_IDS = IMAGE_COMPONENT_VARIANTS.map(getImageComponen
  * field, given its key in {@link IMAGE_COMPONENT_LABELS}.
  * @returns {EditorComponentDefinition} Definition.
  */
-const createImageComponentDef = ({ linked, captioned = true, getLabel }) => ({
-  /* eslint-disable jsdoc/require-jsdoc */
-  id: getImageComponentId({ linked, captioned }),
-  label: getLabel('image'),
-  fields: [
-    { name: 'src', label: getLabel('src'), widget: 'image' },
-    { name: 'alt', label: getLabel('alt'), required: false },
-    { name: 'title', label: getLabel('title'), required: false },
-    ...(linked ? [{ name: 'link', label: getLabel('link'), required: false }] : []),
-    ...(captioned ? [{ name: 'caption', label: getLabel('caption'), required: false }] : []),
-  ],
-  pattern: new RegExp(
-    [
-      ...(captioned ? [getFigurePattern({ linked })] : []),
-      (linked ? IMAGE_OR_LINKED_IMAGE_REGEX : IMAGE_REGEX).source,
-    ].join('|'),
-  ),
-  fromBlock: (match) => getMatchProps(match, { linked }),
-  toBlock: (props) => {
-    const link = linked ? (props.link ?? '') : '';
-    const img = toImageMarkdown(props);
+const createImageComponentDef = ({ linked, captioned = true, getLabel }) =>
+  withSafeOutput({
+    /* eslint-disable jsdoc/require-jsdoc */
+    id: getImageComponentId({ linked, captioned }),
+    label: getLabel('image'),
+    fields: [
+      { name: 'src', label: getLabel('src'), widget: 'image' },
+      { name: 'alt', label: getLabel('alt'), required: false },
+      { name: 'title', label: getLabel('title'), required: false },
+      ...(linked ? [{ name: 'link', label: getLabel('link'), required: false }] : []),
+      ...(captioned ? [{ name: 'caption', label: getLabel('caption'), required: false }] : []),
+    ],
+    pattern: new RegExp(
+      [
+        ...(captioned ? [getFigurePattern({ linked })] : []),
+        (linked ? IMAGE_OR_LINKED_IMAGE_REGEX : IMAGE_REGEX).source,
+      ].join('|'),
+    ),
+    fromBlock: (match) => getMatchProps(match, { linked }),
+    toBlock: (props) => {
+      const link = linked ? (props.link ?? '') : '';
 
-    if (img && props.caption) {
-      return toFigureHTML({ ...props, link });
-    }
+      if (props.src && props.caption) {
+        return toFigureHTML({ ...props, link });
+      }
 
-    return img && link ? `[${img}](${link})` : img;
-  },
-  toPreview: (props) => {
-    const link = linked ? (props.link ?? '') : '';
+      return toImageMarkdown({ ...props, link });
+    },
+    toPreview: (props) => {
+      const link = linked ? (props.link ?? '') : '';
 
-    if (props.src && props.caption) {
-      return toFigureHTML({ ...props, link });
-    }
+      if (props.src && props.caption) {
+        return toFigureHTML({ ...props, link });
+      }
 
-    return wrapImageHTML(toImagePreview(props), { link });
-  },
-  // An image with a caption, an image within a link that has nothing else, or a bare image
-  htmlSelector: [
-    ...(captioned ? ['figure'] : []),
-    ...(linked ? ['a:has(> img:only-child)'] : []),
-    'img',
-  ].join(', '),
-  fromBlockHTML: (element) => {
-    if (element.localName === 'figure') {
-      return getFigureProps(element, { linked });
-    }
+      return wrapImageHTML(toImagePreview(props), { link });
+    },
+    // An image with a caption, an image within a link that has nothing else, or a bare image
+    htmlSelector: [
+      ...(captioned ? ['figure'] : []),
+      ...(linked ? ['a:has(> img:only-child)'] : []),
+      'img',
+    ].join(', '),
+    fromBlockHTML: (element) => {
+      if (element.localName === 'figure') {
+        const props = getFigureProps(element, { linked });
 
-    if (element.localName === 'img') {
-      return linked ? { ...getImageProps(element), link: '' } : getImageProps(element);
-    }
+        return props && { ...props, caption: sanitizeImageCaption(props.caption) };
+      }
 
-    // A selector cannot tell if a link has any text besides the image
-    if (element.textContent?.trim()) {
-      return undefined;
-    }
+      if (element.localName === 'img') {
+        return linked ? { ...getImageProps(element), link: '' } : getImageProps(element);
+      }
 
-    return {
-      // The selector makes sure the link has an image
-      ...getImageProps(/** @type {Element} */ (element.querySelector('img'))),
-      link: element.getAttribute('href') ?? '',
-    };
-  },
-  toBlockHTML: (props) => {
-    const link = linked ? (props.link ?? '') : '';
-    const img = createImageElement(props);
+      // A selector cannot tell if a link has any text besides the image
+      if (element.textContent?.trim()) {
+        return undefined;
+      }
 
-    return img && wrapImageElement(/** @type {HTMLImageElement} */ (img), { ...props, link });
-  },
-  /* eslint-enable jsdoc/require-jsdoc */
-});
+      return {
+        // The selector makes sure the link has an image
+        ...getImageProps(/** @type {Element} */ (element.querySelector('img'))),
+        link: element.getAttribute('href') ?? '',
+      };
+    },
+    toBlockHTML: (props) => {
+      const link = linked ? (props.link ?? '') : '';
+      const img = createImageElement(props);
+
+      return img && wrapImageElement(/** @type {HTMLImageElement} */ (img), { ...props, link });
+    },
+    /* eslint-enable jsdoc/require-jsdoc */
+  });
 
 /**
  * Get the image field values from an element holding an image, for the image component with the
@@ -451,7 +494,7 @@ const createCustomImageComponentDef = ({ id, label, fields }) => {
   // The labels aren’t used
   const defaultDef = createImageComponentDef({ linked: true, getLabel: getEnglishImageLabel });
 
-  return {
+  return withSafeOutput({
     /* eslint-disable jsdoc/require-jsdoc */
     ...defaultDef,
     id,
@@ -503,7 +546,11 @@ const createCustomImageComponentDef = ({ id, label, fields }) => {
     },
     toPreview: (props) => wrapImageHTML(toImageHTML(props), props),
     // Like any other attribute the editor doesn’t use in HTML, an unsupported one is dropped
-    fromBlockHTML: (element) => getImageElementProps(element, properties)?.props,
+    fromBlockHTML: (element) => {
+      const props = getImageElementProps(element, properties)?.props;
+
+      return props && { ...props, caption: sanitizeImageCaption(props.caption) };
+    },
     toBlockHTML: (props) => {
       if (!props.src) {
         return '';
@@ -518,7 +565,7 @@ const createCustomImageComponentDef = ({ id, label, fields }) => {
       return wrapImageElement(img, props);
     },
     /* eslint-enable jsdoc/require-jsdoc */
-  };
+  });
 };
 
 /**

@@ -15,6 +15,11 @@ import EditorComponent from '$lib/components/contents/details/fields/rich-text/e
 import InlinePatternComponent from '$lib/components/contents/details/fields/rich-text/inline-pattern-component.svelte';
 import MoreTagComponent from '$lib/components/contents/details/fields/rich-text/more-tag-component.svelte';
 import { createPastedElementImporter } from '$lib/services/contents/fields/rich-text/components/dom-import';
+import { isImageComponentId } from '$lib/services/contents/fields/rich-text/components/image';
+import {
+  restoreImageCaption,
+  sanitizeImageCaption,
+} from '$lib/services/contents/fields/rich-text/components/image-caption';
 import { followNodeSelection } from '$lib/services/contents/fields/rich-text/components/node-selection';
 import { getPropsFromElement } from '$lib/services/contents/fields/rich-text/components/props';
 import {
@@ -174,8 +179,15 @@ export const createCustomNodeClass = (componentDef) => {
      * @returns {CustomNode} New node.
      */
     static importJSON(serializedNode) {
-      const node = new CustomNode(serializedNode.props);
       const { source } = serializedNode;
+      let { props } = serializedNode;
+
+      // The caption of an image is HTML, which is written as is
+      if (isImageComponentId(componentName) && props?.caption !== undefined) {
+        props = { ...props, caption: sanitizeImageCaption(props.caption) };
+      }
+
+      const node = new CustomNode(props);
 
       // The data can come from anywhere through the clipboard, and only reading a tag
       // loses nothing, so no other component can have a source
@@ -570,7 +582,13 @@ export const createCustomNodeClass = (componentDef) => {
            * @returns {DOMConversionOutput} Output.
            */
           conversion: () => ({
-            node: new CustomNode(props),
+            // HTML content being loaded is written back as elements, so the caption can be shown as
+            // it is, unlike that of a pasted image
+            node: new CustomNode(
+              isImageComponentId(componentName) && props.caption && $hasUpdateTag(IMPORT_UPDATE_TAG)
+                ? { ...props, caption: restoreImageCaption(props.caption) }
+                : props,
+            ),
             // The content of the element is part of the component
             // eslint-disable-next-line jsdoc/require-jsdoc
             after: () => [],
