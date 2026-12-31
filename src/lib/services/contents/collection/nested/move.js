@@ -30,6 +30,7 @@ import { getBaseName } from '$lib/services/utils/file';
  * @import {
  * Entry,
  * FileChange,
+ * FileState,
  * FlattenedEntryContent,
  * InternalCollection,
  * InternalEntryCollection,
@@ -188,6 +189,7 @@ export const updateCanonicalSlug = ({ collection, entry }) => {
  * @param {any} args.draft Synthetic draft used for serialization.
  * @param {IndexedDB} [args.cacheDB] File cache database, when available.
  * @param {boolean} [args.dryRun] Whether the changes are only looked at.
+ * @param {Map<string, FileState>} [args.fileStates] See {@link buildEntryFileChanges}.
  * @returns {Promise<FileChange[]>} Changes, one per file the entry occupies: a `move` for a file
  * that goes elsewhere, or an `update` for one that stays put but has its canonical slug refreshed.
  * @see https://github.com/sveltia/sveltia-cms/issues/984
@@ -199,6 +201,7 @@ const buildMoveChanges = async ({
   draft,
   cacheDB,
   dryRun,
+  fileStates,
 }) => {
   const { defaultLocale } = collection._i18n;
 
@@ -209,6 +212,7 @@ const buildMoveChanges = async ({
     entry: movedEntry,
     cacheDB,
     dryRun,
+    fileStates,
     /**
      * Plan the change to a file of the entry.
      * @param {InternalLocaleCode} [locale] Locale of the file, or `undefined` for the single file.
@@ -273,9 +277,16 @@ const buildMoveChanges = async ({
  * @param {InternalCollection} args.collection Collection of the moved entry.
  * @param {Entry} [args.originalEntry] Moved entry as it was before the save.
  * @param {Entry} args.savingEntry Moved entry being saved.
+ * @param {(collectionName: string) => Entry[]} [args.getEntries] Function listing the entries to
+ * look into in the collection, the published ones by default.
  * @returns {NestedMovePlan} Plan.
  */
-export const planNestedMoves = ({ collection, originalEntry, savingEntry }) => {
+export const planNestedMoves = ({
+  collection,
+  originalEntry,
+  savingEntry,
+  getEntries = getEntriesByCollection,
+}) => {
   /** @type {NestedMovePlan} */
   const noMoves = {
     descendants: [],
@@ -303,7 +314,7 @@ export const planNestedMoves = ({ collection, originalEntry, savingEntry }) => {
     return noMoves;
   }
 
-  const descendants = getEntriesByCollection(collection.name).filter(
+  const descendants = getEntries(collection.name).filter(
     (entry) => entry.id !== originalEntry.id && isDescendantPath(oldDirPath, entry.subPath),
   );
 
@@ -369,6 +380,8 @@ export const planNestedMoves = ({ collection, originalEntry, savingEntry }) => {
  * wrote.
  * @param {boolean} [args.dryRun] Whether the changes are only looked at, so nothing remembered
  * about the files is changed.
+ * @param {(collectionName: string) => Entry[]} [args.getEntries] See {@link planNestedMoves}.
+ * @param {Map<string, FileState>} [args.fileStates] See {@link buildEntryFileChanges}.
  * @returns {Promise<{ changes: FileChange[], savingEntries: Entry[] }>} Collected changes and the
  * entries to be saved.
  * @see https://decapcms.org/docs/collection-nested/
@@ -382,10 +395,13 @@ export const buildNestedMoveChanges = async ({
   cacheDB,
   recordRedirects = true,
   dryRun,
+  getEntries,
+  fileStates,
 }) => {
   /** @type {{ changes: FileChange[], savingEntries: Entry[] }} */
   const noChanges = { changes: [], savingEntries: [] };
-  const { descendants, relocate } = planNestedMoves({ collection, originalEntry, savingEntry });
+  const moveArgs = { collection, originalEntry, savingEntry, getEntries };
+  const { descendants, relocate } = planNestedMoves(moveArgs);
 
   if (!descendants.length) {
     return noChanges;
@@ -395,12 +411,7 @@ export const buildNestedMoveChanges = async ({
   const updated = new Map(updatedEntries?.map((entry) => [entry.id, entry]));
 
   const referencing = new Map(
-    updatedEntries
-      ? []
-      : collectRenameTargets({ collection, originalEntry, savingEntry }).map(({ entry }) => [
-          entry.id,
-          entry,
-        ]),
+    updatedEntries ? [] : collectRenameTargets(moveArgs).map(({ entry }) => [entry.id, entry]),
   );
 
   const movedEntries = (
@@ -459,6 +470,7 @@ export const buildNestedMoveChanges = async ({
         draft,
         cacheDB: db,
         dryRun,
+        fileStates,
       }),
     ),
   );

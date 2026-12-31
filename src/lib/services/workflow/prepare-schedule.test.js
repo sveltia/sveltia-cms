@@ -2,7 +2,8 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { cmsConfig } from '$lib/services/config';
 import { allUnpublishedEntries } from '$lib/services/workflow';
-import { checkReviewedHead, verifyMergeState } from '$lib/services/workflow/merge-checks';
+import { checkReviewedHead, findRefusedPaths } from '$lib/services/workflow/merge-checks';
+import { findOutdatedRewrites } from '$lib/services/workflow/outdated-rewrites';
 import { prepareScheduledPublish } from '$lib/services/workflow/prepare-schedule';
 import { updateWorkflowStatus } from '$lib/services/workflow/status';
 import { canPublish } from '$lib/services/workflow/validate';
@@ -15,8 +16,10 @@ vi.mock('$lib/services/workflow/status', () => ({ updateWorkflowStatus: vi.fn() 
 vi.mock('$lib/services/workflow/validate', () => ({ canPublish: vi.fn(async () => true) }));
 vi.mock('$lib/services/workflow/merge-checks', () => ({
   checkReviewedHead: vi.fn(),
-  verifyMergeState: vi.fn(),
+  createChangesRefusal: vi.fn(),
+  findRefusedPaths: vi.fn(async () => []),
 }));
+vi.mock('$lib/services/workflow/outdated-rewrites', () => ({ findOutdatedRewrites: vi.fn() }));
 
 afterEach(() => {
   cmsConfig.current = undefined;
@@ -80,12 +83,30 @@ describe('prepareScheduledPublish', () => {
       action: 'publish',
     });
     expect(checkReviewedHead).toHaveBeenCalledWith(entry, 'abc');
-    expect(verifyMergeState).toHaveBeenCalledWith(
+    expect(findRefusedPaths).toHaveBeenCalledWith(
       entry,
       mergeState,
       workflowService.fetchUnchangedPaths,
     );
     expect(updateWorkflowStatus).not.toHaveBeenCalled();
+  });
+
+  test('takes an entry whose pull request has outdated rewrites only if they can be merged', async () => {
+    const entry = createEntry('cms/posts/hello', 'pending_publish');
+    const changes = /** @type {any[]} */ ([{ action: 'update', path: 'home.md', data: '' }]);
+
+    allUnpublishedEntries.current = [entry];
+    vi.mocked(findRefusedPaths).mockResolvedValueOnce(['home.md']);
+    vi.mocked(findOutdatedRewrites).mockResolvedValueOnce({ changes, mergeable: true });
+    await expect(prepareScheduledPublish(entry, entry)).resolves.toMatchObject({
+      action: 'publish',
+    });
+
+    vi.mocked(findRefusedPaths).mockResolvedValueOnce(['home.md']);
+    vi.mocked(findOutdatedRewrites).mockResolvedValueOnce({ changes, mergeable: false });
+    await expect(prepareScheduledPublish(entry, entry)).rejects.toMatchObject({
+      cause: { message: 'workflow.publish_refused_other_changes' },
+    });
   });
 
   test('takes a pending deletion as one to carry out', async () => {

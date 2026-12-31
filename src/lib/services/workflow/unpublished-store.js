@@ -181,10 +181,11 @@ export const getPreviousPaths = (existingEntry, paths) =>
  * with the branch as it stood before.
  * @param {WorkflowFile[]} files Files of the pull request before the commit.
  * @param {FileChange[]} changes Changes committed.
- * @param {CommitResults} commit Commit results.
+ * @param {Pick<CommitResults, 'files'>} [commit] Commit results. Omit it if the changes are yet to
+ * be committed.
  * @returns {WorkflowFile[]} Files.
  */
-export const applyCommitToFiles = (files, changes, commit) => {
+export const applyCommitToFiles = (files, changes, commit = { files: {} }) => {
   /** @type {Map<string, WorkflowFile>} */
   const fileMap = new Map(files.map((file) => [file.path, file]));
 

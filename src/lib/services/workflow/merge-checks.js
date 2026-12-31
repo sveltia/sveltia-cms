@@ -52,6 +52,7 @@ import { classifyPath } from '$lib/services/workflow/verify';
  * } from '$lib/types/private';
  * @import { PublishRefusal } from '$lib/services/backends/git/shared/publish-refusal';
  * @import { PathChange } from '$lib/services/workflow/merge-rules';
+ * @import { EntryVersion } from '$lib/services/workflow/published-versions';
  */
 
 /**
@@ -84,6 +85,8 @@ const getPathChanges = (files) =>
  * @param {Entry | undefined} args.updatedEntry Published version of the entry.
  * @param {boolean} args.deletion Whether the entry is being deleted.
  * @param {boolean} [args.components] Whether to update the references made by editor components.
+ * @param {EntryVersion['getEntries']} [args.getEntries] Function listing the entries to look into
+ * in a collection, the published ones by default.
  * @returns {CascadeTarget[]} Referencing entries, with their references rewritten.
  */
 const getReferencingTargets = ({
@@ -93,15 +96,17 @@ const getReferencingTargets = ({
   updatedEntry,
   deletion,
   components,
+  getEntries,
 }) =>
   deletion
-    ? getDeletionTargets(entry, { collection, collectionFile, components })
+    ? getDeletionTargets(entry, { collection, collectionFile, components, getEntries })
     : collectRenameTargets({
         collection,
         collectionFile,
         originalEntry: updatedEntry,
         savingEntry: entry,
         components,
+        getEntries,
       });
 
 /**
@@ -120,6 +125,8 @@ const getReferencingTargets = ({
  * @param {boolean} [args.recordRedirects] Whether to record the previous paths in the `aliases`.
  * @param {boolean} [args.updateLinks] Whether to update the links to the pages that go to another
  * URL. `false` is for a deletion, and reproduces the files earlier versions of the CMS wrote.
+ * @param {EntryVersion} [args.version] Version of another entry to build the files of, instead of
+ * all the published entries.
  * @returns {Promise<Map<string, string | null>>} Text of each file, keyed by path, or `null` for a
  * file moved away.
  */
@@ -133,10 +140,13 @@ export const buildRewriteFiles = async ({
   updatedEntries,
   recordRedirects,
   updateLinks = true,
+  version,
 }) => {
   /** @type {Map<string, string | null>} */
   const files = new Map();
-  const options = { recordRedirects, dryRun: true };
+  const { getEntries, fileStates } = version ?? {};
+  const options = { recordRedirects, dryRun: true, fileStates };
+  const originalEntries = version ? [version.entry] : undefined;
   const placeArgs = { collection, originalEntry: updatedEntry, savingEntry: entry };
 
   const links = createLinkUpdater(
@@ -147,6 +157,7 @@ export const buildRewriteFiles = async ({
     await Promise.all([
       buildTargetChanges({
         targets: targets.map((target) => ({ ...target, entry: links.update(target.entry) })),
+        originalEntries,
         ...options,
       }),
       moved
@@ -159,6 +170,7 @@ export const buildRewriteFiles = async ({
              */
             updateEntry: async (movedEntry) => links.update(movedEntry),
             updatedEntries,
+            getEntries,
             ...options,
           })
         : { changes: [], savingEntries: [] },
@@ -173,8 +185,10 @@ export const buildRewriteFiles = async ({
           excludeIds: [...targets.map((target) => target.entry), ...movedEntries].map(
             ({ id }) => id,
           ),
+          entries: originalEntries,
         })
       : [],
+    originalEntries,
     ...options,
   });
 
@@ -213,23 +227,27 @@ export const buildRewriteFiles = async ({
  * @param {boolean} args.deletion Whether the entry is being deleted.
  * @param {boolean} args.moved Whether the entry is being moved.
  * @param {Map<string, WorkflowFile>} args.branchFiles Files on the branch, keyed by path.
+ * @param {EntryVersion} [args.version] Version of another entry to get the files of, instead of all
+ * the published entries.
  * @returns {Promise<Map<string, (string | null)[]>>} Accepted texts of each file written, keyed by
- * path, or `[null]` for a file moved away.
+ * path, with the current form first, or `[null]` for a file moved away.
  */
-const getExpectedRewrites = async ({
+export const getExpectedRewrites = async ({
   entry,
   collection,
   updatedEntry,
   deletion,
   moved,
   branchFiles,
+  version,
 }) => {
   if (!collection) {
     return new Map();
   }
 
   const collectionFile = getCollectionFile(collection, entry.workflow.fileName);
-  const targetArgs = { entry, collection, collectionFile, updatedEntry, deletion };
+  const { getEntries } = version ?? {};
+  const targetArgs = { entry, collection, collectionFile, updatedEntry, deletion, getEntries };
   const targets = getReferencingTargets(targetArgs);
 
   /**
@@ -247,6 +265,7 @@ const getExpectedRewrites = async ({
       entry,
       targets: referencingTargets,
       moved,
+      version,
       ...options,
     });
 
@@ -443,7 +462,7 @@ const isExpectedAssetChange = (
  * @param {Map<string, WorkflowFile>} context.branchFiles Files on the branch, keyed by path.
  * @returns {boolean} Result.
  */
-const isExpectedRewrite = ({ path, change }, { rewrites, branchFiles }) => {
+export const isExpectedRewrite = ({ path, change }, { rewrites, branchFiles }) => {
   const texts = rewrites.get(path);
 
   if (!texts) {
@@ -488,6 +507,19 @@ const getCompanionFilePaths = ({ entry, updatedEntry, deletion }) => {
     ]),
   };
 };
+
+/**
+ * Check whether a pull request moves its entry: a rename, or a move to another folder of a nested
+ * collection, which takes the entries below it and the assets beside it along. Its location is
+ * compared rather than its files, as dropping a locale’s file leaves the entry where it is.
+ * @param {UnpublishedEntry} entry Unpublished entry.
+ * @param {Entry | undefined} updatedEntry Published version of the entry.
+ * @returns {boolean} Result.
+ */
+export const isMoved = (entry, updatedEntry) =>
+  entry.workflow.status !== 'pending_deletion' &&
+  !!updatedEntry &&
+  updatedEntry.subPath !== entry.subPath;
 
 /**
  * Find the changes in a pull request that the CMS doesn’t account for. The board shows an entry
@@ -545,10 +577,7 @@ export const findUnexpectedChanges = async (entry, files) => {
     getEditedCompanionPaths(companions);
 
   const editedCompanionPaths = new Set([...editedPaths, ...editedPublishedPaths]);
-  // Whether the pull request moves the entry: a rename, or a move to another folder of a nested
-  // collection, which takes the entries below it and the assets beside it along. Its location is
-  // compared rather than its files, as dropping a locale’s file leaves the entry where it is
-  const moved = !deletion && !!updatedEntry && updatedEntry.subPath !== entry.subPath;
+  const moved = isMoved(entry, updatedEntry);
 
   const rewrites = await getExpectedRewrites({
     entry,
@@ -688,9 +717,10 @@ const getRefusalReason = async (entry, files, paths) => {
 };
 
 /**
- * Check that the given pull request can be merged as the entry the CMS has shown. It has to go to
- * the configured branch from a branch of the configured repository, its branch has to point at the
- * commit the entry was loaded or saved at, and every file it changes has to be accounted for by
+ * Check that the given pull request can be merged as the entry the CMS has shown, apart from the
+ * files returned. It has to go to the configured branch from a branch of the configured repository,
+ * its branch has to point at the commit the entry was loaded or saved at, and every file it changes
+ * has to be accounted for by
  * {@link findUnexpectedChanges}, or be left as it is by the merge: a file the pull request has the
  * same as the configured branch already does publishes nothing. That’s the case of the reference
  * rewrite every pull request of a selection deleted at once carries, once the first of them has
@@ -699,9 +729,11 @@ const getRefusalReason = async (entry, files, paths) => {
  * @param {WorkflowMergeState} state Pull request state read right before the merge.
  * @param {WorkflowBackendService['fetchUnchangedPaths']} fetchUnchangedPaths Function to find the
  * files that are the same at the head commit as on the configured branch.
- * @throws {Error} A `PUBLISH_REFUSED` error when the pull request can’t be merged.
+ * @returns {Promise<string[]>} Paths of the files that aren’t accounted for.
+ * @throws {Error} A `PUBLISH_REFUSED` error when the pull request can’t be merged, whatever its
+ * files are.
  */
-export const verifyMergeState = async (entry, state, fetchUnchangedPaths) => {
+export const findRefusedPaths = async (entry, state, fetchUnchangedPaths) => {
   const { headSHA } = entry.workflow.pullRequest;
 
   assertMergeable(entry.workflow.pullRequest, state);
@@ -709,7 +741,7 @@ export const verifyMergeState = async (entry, state, fetchUnchangedPaths) => {
   const unexpected = await findUnexpectedChanges(entry, state.files);
 
   if (!unexpected.length) {
-    return;
+    return [];
   }
 
   const unchanged = new Set(
@@ -717,10 +749,33 @@ export const verifyMergeState = async (entry, state, fetchUnchangedPaths) => {
     await fetchUnchangedPaths({ headSHA: /** @type {string} */ (headSHA), paths: unexpected }),
   );
 
-  const paths = unexpected.filter((path) => !unchanged.has(path));
+  return unexpected.filter((path) => !unchanged.has(path));
+};
+
+/**
+ * Create the error for a pull request holding files that aren’t accounted for.
+ * @param {UnpublishedEntry} entry Unpublished entry being published.
+ * @param {WorkflowMergeState} state Pull request state read right before the merge.
+ * @param {string[]} paths Paths of the files.
+ * @returns {Promise<Error>} A `PUBLISH_REFUSED` error.
+ */
+export const createChangesRefusal = async (entry, state, paths) =>
+  createRefusal({ reason: await getRefusalReason(entry, state.files, paths), paths });
+
+/**
+ * Check that the given pull request can be merged as the entry the CMS has shown, and holds nothing
+ * else: see {@link findRefusedPaths}.
+ * @param {UnpublishedEntry} entry Unpublished entry being published.
+ * @param {WorkflowMergeState} state Pull request state read right before the merge.
+ * @param {WorkflowBackendService['fetchUnchangedPaths']} fetchUnchangedPaths See
+ * {@link findRefusedPaths}.
+ * @throws {Error} A `PUBLISH_REFUSED` error when the pull request can’t be merged.
+ */
+export const verifyMergeState = async (entry, state, fetchUnchangedPaths) => {
+  const paths = await findRefusedPaths(entry, state, fetchUnchangedPaths);
 
   if (paths.length) {
-    throw createRefusal({ reason: await getRefusalReason(entry, state.files, paths), paths });
+    throw await createChangesRefusal(entry, state, paths);
   }
 };
 

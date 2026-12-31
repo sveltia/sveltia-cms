@@ -466,9 +466,8 @@ export class MockGitHub extends MockGitRepository {
   }
 
   /**
-   * Merge a pull request into its base branch, like the Merge button on GitHub does. The changes
-   * are merged file by file; a file both branches have changed differently since they parted is a
-   * conflict, which GitHub refuses to merge.
+   * Merge a pull request into its base branch, like the Merge button on GitHub does. A conflict,
+   * see `mergeTrees()`, is refused.
    * @param {MockPullRequest} pullRequest Pull request.
    * @param {object} [options] Options.
    * @param {'merge' | 'squash'} [options.method] Merge method.

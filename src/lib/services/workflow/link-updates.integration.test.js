@@ -440,7 +440,8 @@ describe('updating links to a page whose URL changes in a pull request', () => {
     });
   });
 
-  test('is refused after a linking entry is published with another change (known issue)', async () => {
+  // Publishing works the update out again; see `outdated-rewrites.integration.test.js`
+  test('has an outdated file once a linking entry is published with another change', async () => {
     await save({ slug: 'saw' });
     expect(await check()).toEqual([]);
 

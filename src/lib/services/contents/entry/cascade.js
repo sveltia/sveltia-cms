@@ -24,6 +24,7 @@ import { getFieldLabel } from '$lib/services/contents/i18n/options';
  * CascadeTarget,
  * Entry,
  * FileChange,
+ * FileState,
  * FlattenedEntryContent,
  * InternalCollection,
  * InternalCollectionFile,
@@ -200,6 +201,7 @@ export const dedupeBlockers = (blockers) => {
  * place of those in the store, which are the published ones.
  * @param {boolean} [args.dryRun] Whether the changes are only looked at, so nothing remembered
  * about the files is changed.
+ * @param {Map<string, FileState>} [args.fileStates] See `buildEntryFileChanges()`.
  * @returns {Promise<{ changes: FileChange[], savingEntries: Entry[] }>} Collected changes and the
  * entries to be saved.
  */
@@ -209,6 +211,7 @@ export const buildTargetChanges = async ({
   recordRedirects = true,
   originalEntries: givenEntries = [],
   dryRun,
+  fileStates,
 }) => {
   if (!targets.length) {
     return { changes: [], savingEntries: [] };
@@ -252,6 +255,7 @@ export const buildTargetChanges = async ({
         draft: createSyntheticDraft({ collection, collectionFile, isIndexFile }),
         cacheDB: db,
         dryRun,
+        fileStates,
       }),
     ),
   );

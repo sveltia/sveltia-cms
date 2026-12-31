@@ -575,7 +575,7 @@ describe('GitLab Editorial Workflow service', () => {
 
     test('lists the files as of the head commit by comparing it with the configured branch', async () => {
       mockAPI({
-        items: [createMergeRequest()],
+        items: [createMergeRequest({ diff_refs: { base_sha: 'base123' } })],
         comparison: {
           diffs: [
             {
@@ -627,6 +627,7 @@ describe('GitLab Editorial Workflow service', () => {
           { path: 'static/c.png', status: 'removed', previousPath: undefined, mode: undefined },
         ],
         complete: true,
+        mergeBaseSHA: 'base123',
       });
 
       expect(fetchAPI).toHaveBeenNthCalledWith(1, MR_PATH);

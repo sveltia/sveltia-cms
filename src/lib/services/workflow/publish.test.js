@@ -6,6 +6,7 @@ import { allAssets, focusedAsset, selectedAssets } from '$lib/services/assets/st
 import { backend } from '$lib/services/backends';
 import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
 import { createCommitMessage } from '$lib/services/backends/git/shared/commits';
+import { getPullRequestDescription } from '$lib/services/backends/git/shared/pull-request-helpers';
 import { cmsConfig } from '$lib/services/config';
 import { allEntries } from '$lib/services/contents';
 import { getCollection } from '$lib/services/contents/collection';
@@ -13,8 +14,13 @@ import { planCascadeDelete } from '$lib/services/contents/entry/relations/cascad
 import { followMergedCommit } from '$lib/services/deployments/resolve';
 import { allUnpublishedEntries, publishingBranches } from '$lib/services/workflow';
 import { trackDeployingEntry } from '$lib/services/workflow/deploy';
-import { checkReviewedHead, verifyMergeState } from '$lib/services/workflow/merge-checks';
+import {
+  checkReviewedHead,
+  findRefusedPaths,
+  verifyMergeState,
+} from '$lib/services/workflow/merge-checks';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
+import { findOutdatedRewrites } from '$lib/services/workflow/outdated-rewrites';
 import { publishReviewedEntry, publishWorkflowEntry } from '$lib/services/workflow/publish';
 import { buildRenameChanges } from '$lib/services/workflow/rename-changes';
 import { refreshReview } from '$lib/services/workflow/reviews/load';
@@ -94,8 +100,11 @@ vi.mock('$lib/services/deployments/resolve');
 vi.mock('$lib/services/workflow/deploy');
 vi.mock('$lib/services/workflow/merge-checks', () => ({
   checkReviewedHead: vi.fn(),
+  createChangesRefusal: vi.fn(),
+  findRefusedPaths: vi.fn(async () => []),
   verifyMergeState: vi.fn(),
 }));
+vi.mock('$lib/services/workflow/outdated-rewrites', () => ({ findOutdatedRewrites: vi.fn() }));
 vi.mock('$lib/services/workflow/assets', async (importOriginal) => ({
   ...(await importOriginal()),
   getUsedAssetPaths: vi.fn(() => new Set()),
@@ -455,19 +464,19 @@ describe('workflow/publish', () => {
       await publishWorkflowEntry(entry);
 
       expect(workflowService.fetchMergeState).toHaveBeenCalledWith(entry.workflow.pullRequest);
-      expect(verifyMergeState).toHaveBeenCalledWith(
+      expect(findRefusedPaths).toHaveBeenCalledWith(
         entry,
         { headSHA: 'abc', onConfiguredBranches: true, files: [], complete: true },
         workflowService.fetchUnchangedPaths,
       );
-      expect(verifyMergeState).toHaveBeenCalledBefore(vi.mocked(callEventHooks));
+      expect(findRefusedPaths).toHaveBeenCalledBefore(vi.mocked(callEventHooks));
     });
 
     test('neither merges nor fires the hooks once the check has refused the publish', async () => {
       const entry = createEntry('cms/posts/hello', 'pending_publish');
 
       upsertUnpublishedEntry(entry);
-      vi.mocked(verifyMergeState).mockRejectedValueOnce(new Error('publish_refused'));
+      vi.mocked(findRefusedPaths).mockRejectedValueOnce(new Error('publish_refused'));
 
       await expect(publishWorkflowEntry(entry)).rejects.toThrow('publish_refused');
 
@@ -744,7 +753,8 @@ describe('workflow/publish', () => {
       // No commit message is asked for, and a scheduled publish isn’t renewed
       expect(promptCommitMessage).not.toHaveBeenCalled();
       expect(additions.renewEntrySchedule).not.toHaveBeenCalled();
-      expect(verifyMergeState).toHaveBeenCalledTimes(2);
+      expect(findRefusedPaths).toHaveBeenCalledOnce();
+      expect(verifyMergeState).toHaveBeenCalledOnce();
       expect(recordApproval).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ headSHA: 'def' }),
         // The merge follows
@@ -789,6 +799,21 @@ describe('workflow/publish', () => {
         expect.objectContaining({ changes: expect.arrayContaining([change]) }),
       );
       expect(allEntries.current.find(({ id }) => id === linking.entry.id)?.locales).toEqual({});
+    });
+
+    test('leave the other entries changed by the hooks out of the changes of a new URL', async () => {
+      const entry = addEntry('pending_publish');
+      const tips = createCompanion('tips');
+
+      entry.workflow.companions = [tips];
+      changeTitles([entry.id, tips.entry.id]);
+      await publishWorkflowEntry(entry);
+
+      expect(buildRenameChanges).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          pendingEntries: [expect.objectContaining({ id: tips.entry.id })],
+        }),
+      );
     });
 
     test('are reported with the error if the merge then fails', async () => {
@@ -982,6 +1007,75 @@ describe('workflow/publish', () => {
 
       expect(workflowService.savePullRequest).not.toHaveBeenCalled();
       expect(getHookCalls().map(([type]) => type)).toEqual(['preUnpublish', 'postUnpublish']);
+    });
+
+    describe('along with outdated rewrites of other entries', () => {
+      const changes = /** @type {any[]} */ ([
+        { action: 'update', slug: 'home', path: 'home.md', data: 'Refreshed' },
+        { action: 'update', slug: 'about', path: 'about.md', data: 'Refreshed' },
+      ]);
+
+      beforeEach(() => {
+        vi.mocked(findRefusedPaths).mockResolvedValueOnce(['home.md']);
+        vi.mocked(findOutdatedRewrites).mockResolvedValueOnce({ changes, mergeable: true });
+      });
+
+      test('are committed without any change of the hooks, and approved', async () => {
+        const entry = addEntry('pending_publish');
+
+        await publishWorkflowEntry(entry);
+
+        expect(workflowService.savePullRequest).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ changes }),
+        );
+        expect(verifyMergeState).toHaveBeenCalledOnce();
+        expect(workflowService.approve).toHaveBeenCalledBefore(workflowService.publish);
+        expect(workflowService.publish).toHaveBeenCalledWith(
+          expect.objectContaining({ headSHA: 'def' }),
+        );
+      });
+
+      test('are committed for a removal once the hooks have let it go ahead', async () => {
+        const entry = addEntry('pending_deletion');
+
+        entry.workflow.pullRequest.description = getPullRequestDescription('group-1');
+        await publishWorkflowEntry(entry);
+
+        expect(callEventHooks).toHaveBeenCalledBefore(workflowService.savePullRequest);
+        expect(workflowService.savePullRequest).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ changes, deletionGroup: 'group-1' }),
+        );
+        expect(workflowService.publish).toHaveBeenCalledWith(
+          expect.objectContaining({ headSHA: 'def' }),
+        );
+        expect(getHookCalls().map(([type]) => type)).toEqual(['preUnpublish', 'postUnpublish']);
+      });
+
+      test('leave a file to the changes a new URL of the entry takes along', async () => {
+        const entry = addEntry('pending_publish');
+        const change = { action: 'update', slug: 'home', path: 'home.md', data: 'New URL' };
+
+        changeTitles([entry.id]);
+        vi.mocked(buildRenameChanges).mockResolvedValueOnce(
+          /** @type {any} */ ({
+            changes: [change],
+            cascadeEntries: [],
+            movedEntries: [],
+            revertedIds: [],
+          }),
+        );
+
+        await publishWorkflowEntry(entry);
+
+        expect(buildRenameChanges).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ branchChanges: changes }),
+        );
+        expect(workflowService.savePullRequest.mock.calls[0][0].changes).toEqual([
+          expect.objectContaining({ path: entry.locales._default.path }),
+          changes[1],
+          change,
+        ]);
+      });
     });
   });
 });

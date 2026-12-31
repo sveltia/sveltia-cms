@@ -746,6 +746,7 @@ describe('GitHub Editorial Workflow service', () => {
             { filename: 'static/c.png', status: 'removed' },
             { filename: 'bin/run', status: 'changed' },
           ],
+          merge_base_commit: { sha: 'base123' },
         });
 
       await expect(fetchMergeState(pullRequest)).resolves.toEqual({
@@ -760,6 +761,7 @@ describe('GitHub Editorial Workflow service', () => {
           { path: 'bin/run', status: 'modified', previousPath: undefined },
         ],
         complete: true,
+        mergeBaseSHA: 'base123',
       });
 
       expect(fetchAPI).toHaveBeenNthCalledWith(1, '/repos/owner/repo/pulls/1');

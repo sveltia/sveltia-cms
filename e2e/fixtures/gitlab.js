@@ -366,15 +366,7 @@ export class MockGitLab extends MockGitRepository {
    * @returns {boolean} Result.
    */
   canMerge({ sourceBranch, targetBranch }) {
-    const head = this.getHead(sourceBranch);
-    const baseHead = this.getHead(targetBranch);
-    const mergeBase = this.getMergeBase(head.oid, baseHead.oid);
-
-    return MockGitLab.diffTrees(mergeBase.tree, head.tree).every(
-      ({ path }) =>
-        baseHead.tree.get(path) === mergeBase.tree.get(path) ||
-        baseHead.tree.get(path) === head.tree.get(path),
-    );
+    return !!this.mergeTrees(this.getHead(sourceBranch).oid, this.getHead(targetBranch).oid);
   }
 
   /**
@@ -407,6 +399,29 @@ export class MockGitLab extends MockGitRepository {
     const { trailingHead, sourceBranch } = mergeRequest;
 
     return (trailingHead && this.getCommit(trailingHead)) || this.getHead(sourceBranch);
+  }
+
+  /**
+   * Get the commits the diff of an open merge request is made of.
+   * @param {MockMergeRequest} mergeRequest Merge request.
+   * @returns {{ base_sha: string, head_sha: string, start_sha: string } | null} Merge base, head
+   * and target branch head, or `null` if the merge request is no longer open.
+   */
+  getDiffRefs(mergeRequest) {
+    const { state, sourceBranch, targetBranch } = mergeRequest;
+
+    if (state !== 'opened' || !this.refs.has(sourceBranch)) {
+      return null;
+    }
+
+    const { oid: headSHA } = this.getMergeRequestHead(mergeRequest);
+    const { oid: startSHA } = this.getHead(targetBranch);
+
+    return {
+      base_sha: this.getMergeBase(headSHA, startSHA).oid,
+      head_sha: headSHA,
+      start_sha: startSHA,
+    };
   }
 
   /**
@@ -548,7 +563,11 @@ export class MockGitLab extends MockGitRepository {
     }
 
     if (method === 'GET' && segments.length === 1) {
-      const json = this.toMergeRequestItem(mergeRequest);
+      // Only a single merge request tells the commits its diff is made of
+      const json = {
+        ...this.toMergeRequestItem(mergeRequest),
+        diff_refs: this.getDiffRefs(mergeRequest),
+      };
 
       if (mergeRequest.trailingReads !== undefined) {
         mergeRequest.trailingReads -= 1;

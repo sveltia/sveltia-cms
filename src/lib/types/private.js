@@ -779,6 +779,8 @@
  * @property {WorkflowChangedFile[]} files Files the pull request changes as of `headSHA`.
  * @property {boolean} complete Whether `files` lists every changed file. The Git services cap the
  * list, and a pull request over the cap can’t be checked.
+ * @property {string} [mergeBaseSHA] Commit the pull request’s branch and the configured branch have
+ * in common, which the files are compared with. Missing if the service doesn’t tell.
  */
 
 /**

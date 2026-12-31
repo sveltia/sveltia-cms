@@ -211,9 +211,16 @@ const isLeftAlone = ({ entry, context }, collection) => {
  * @param {Entry} args.originalEntry Entry before the save. Neither the entry itself nor its
  * companion files, which are saved along with it, are looked into.
  * @param {Iterable<string>} [args.excludeIds] IDs of further entries to leave alone.
+ * @param {Entry[]} [args.entries] Entries to look into, the published ones by default.
  * @returns {CascadeTarget[]} Entries with their links updated.
  */
-export const collectLinkTargets = ({ links, collection, originalEntry, excludeIds = [] }) => {
+export const collectLinkTargets = ({
+  links,
+  collection,
+  originalEntry,
+  excludeIds = [],
+  entries = allEntries.current,
+}) => {
   if (!links.active) {
     return [];
   }
@@ -224,7 +231,7 @@ export const collectLinkTargets = ({ links, collection, originalEntry, excludeId
     ...excludeIds,
   ]);
 
-  return allEntries.current.flatMap((entry) => {
+  return entries.flatMap((entry) => {
     const update = excluded.has(entry.id) ? undefined : links.find(entry);
 
     if (!update || isLeftAlone(update, collection)) {

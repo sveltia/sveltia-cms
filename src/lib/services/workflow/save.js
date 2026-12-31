@@ -298,6 +298,8 @@ const getPublishedMainEntry = (entry) =>
  * after the commit.
  * @param {CompanionFileVersion[]} [args.companionFiles] Versions of the companion files of the
  * entry in the pull request after the commit. Those it holds already by default.
+ * @param {string} [args.deletionGroup] ID of the selection the entry is deleted with, to be kept in
+ * the pull request. See `deleteWorkflowEntry()`.
  * @returns {Promise<{ commit: CommitResults, unpublishedEntry: UnpublishedEntry,
  * savedAssets: Asset[] }>} Commit results, the entry as stored, and the saved assets.
  */
@@ -314,6 +316,7 @@ export const commitWorkflowChanges = async ({
   originalEntry,
   companions,
   companionFiles = existingEntry?.workflow.companionFiles,
+  deletionGroup,
 }) => {
   const workflow = getWorkflowService();
 
@@ -353,6 +356,7 @@ export const commitWorkflowChanges = async ({
     title: createPullRequestTitle(toRepoChanges(changes), options),
     status: 'draft',
     pullRequest: existingEntry?.workflow.pullRequest,
+    deletionGroup,
   });
 
   const commitAuthor = getCommitAuthor();

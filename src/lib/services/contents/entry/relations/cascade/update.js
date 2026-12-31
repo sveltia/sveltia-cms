@@ -260,6 +260,8 @@ export const planCascadeRename = ({
  * @param {Entry} args.savingEntry Renamed entry being saved.
  * @param {boolean} [args.components] Whether to update the references made by editor components.
  * `false` reproduces the files earlier versions of the CMS wrote.
+ * @param {(collectionName: string) => Entry[]} [args.getEntries] Function listing the entries to
+ * look into in a collection, the published ones by default.
  * @returns {CascadeTarget[]} Referencing entries, with their references updated.
  */
 export const collectRenameTargets = (args) => planCascadeRename(args).targets;

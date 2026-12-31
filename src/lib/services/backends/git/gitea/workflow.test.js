@@ -767,6 +767,7 @@ describe('Gitea Editorial Workflow service', () => {
 
     test('lists the files changed as of the head commit, with their modes', async () => {
       mockMergeState({
+        item: createItem({ merge_base: 'base123' }),
         lists: [
           [
             createFile('content/posts/hello.md', 'changed'),
@@ -812,6 +813,7 @@ describe('Gitea Editorial Workflow service', () => {
           { path: 'link', status: 'modified', mode: '120000' },
         ],
         complete: true,
+        mergeBaseSHA: 'base123',
       });
 
       // The folders are listed at the head commit, the root folder included

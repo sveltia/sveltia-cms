@@ -874,6 +874,12 @@ export class MockGitea extends MockGitRepository {
     const branchKey = fromFork ? this.forkBranch(headBranch) : headBranch;
     const liveHeadSHA = this.refs.has(branchKey) ? this.getHead(branchKey).oid : '';
     const refHeadSHA = this.getPullRequestRef(pullRequest);
+    const headSHA = liveHeadSHA || refHeadSHA;
+
+    // A merged pull request keeps the commit its branches parted at
+    const mergeBaseSHA =
+      pullRequest.mergeBaseSHA ??
+      (headSHA ? this.getMergeBase(this.getHead(this.branch).oid, headSHA).oid : '');
 
     return {
       number,
@@ -883,6 +889,7 @@ export class MockGitea extends MockGitRepository {
       html_url: `https://gitea.com/${this.owner}/${this.repo}/pulls/${number}`,
       state,
       merged,
+      merge_base: mergeBaseSHA,
       // The instance derives the draft state from the title rather than storing it
       draft: /^\s*(?:\[wip\]|wip:)/i.test(title),
       head: {
@@ -1289,13 +1296,15 @@ export class MockGitea extends MockGitRepository {
       return { status: 409, json: { message: 'head out of date' } };
     }
 
-    this.mergePullRequest(pullRequest, {
+    const mergedPullRequest = this.mergePullRequest(pullRequest, {
       method: body.Do === 'squash' ? 'squash' : 'merge',
       message: body.MergeTitleField,
       author: this.user,
     });
 
-    return { status: 200, body: '' };
+    return mergedPullRequest
+      ? { status: 200, body: '' }
+      : { status: 405, json: { message: 'Please try again later' } };
   }
 
   /**
@@ -1306,15 +1315,15 @@ export class MockGitea extends MockGitRepository {
    * @param {'merge' | 'squash'} [options.method] Merge method.
    * @param {string} [options.message] Commit message.
    * @param {MockUser} [options.author] Author of the merge commit.
-   * @returns {MockPullRequest} The same pull request, now merged.
+   * @returns {MockPullRequest | undefined} The same pull request, now merged, or `undefined` if
+   * there is a conflict.
    */
   mergePullRequest(pullRequest, { method = 'merge', message, author } = {}) {
     const { headBranch, headRepoId, title } = pullRequest;
     const headSHA = this.getPullRequestHeadSHA(pullRequest);
+    const mergeBaseSHA = this.getMergeBase(this.getHead(this.branch).oid, headSHA).oid;
 
-    pullRequest.mergeBaseSHA = this.getMergeBase(this.getHead(this.branch).oid, headSHA).oid;
-
-    this.mergeBranch({
+    const commit = this.mergeBranch({
       head: headRepoId === REPO_ID ? headBranch : this.forkBranch(headBranch),
       base: this.branch,
       method,
@@ -1322,6 +1331,11 @@ export class MockGitea extends MockGitRepository {
       author: author ?? this.colleague,
     });
 
+    if (!commit) {
+      return undefined;
+    }
+
+    pullRequest.mergeBaseSHA = mergeBaseSHA;
     pullRequest.merged = true;
     pullRequest.state = 'closed';
     pullRequest.closedHeadSHA = headSHA;

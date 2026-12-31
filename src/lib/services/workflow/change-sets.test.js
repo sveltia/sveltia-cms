@@ -106,7 +106,10 @@ vi.mock('$lib/services/contents', () => ({
   allEntryFolders: { current: [] },
 }));
 vi.mock('$lib/services/contents/collection', () => ({ getCollection: vi.fn() }));
-vi.mock('$lib/services/contents/collection/entries', () => ({ matchesCollectionFilter: vi.fn() }));
+vi.mock('$lib/services/contents/collection/entries', () => ({
+  getEntriesByCollection: vi.fn(() => []),
+  matchesCollectionFilter: vi.fn(),
+}));
 vi.mock('$lib/services/contents/collection/files', () => ({ getCollectionFile: vi.fn() }));
 vi.mock('$lib/services/contents/editor/route', () => ({
   getEntryEditorPath: vi.fn((collectionName, name) => `/${collectionName}/${name}`),

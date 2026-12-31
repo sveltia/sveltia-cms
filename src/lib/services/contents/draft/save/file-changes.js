@@ -11,6 +11,7 @@ import { getRepositoryDatabase } from '$lib/services/utils/database';
  * Entry,
  * FileChange,
  * FileConfig,
+ * FileState,
  * InternalCollection,
  * InternalCollectionFile,
  * InternalI18nOptions,
@@ -85,6 +86,8 @@ export const isSingleFileEntry = ({ i18nEnabled, structureMap = /** @type {any} 
  * given. It returns `undefined` if the file doesn’t change.
  * @param {boolean} [args.dryRun] Whether the changes are only looked at, e.g. for the live preview,
  * so nothing remembered about the files is changed.
+ * @param {Map<string, FileState>} [args.fileStates] What is remembered about the files, keyed by
+ * path, if the entry isn’t the version of them read last.
  * @returns {Promise<FileChange[]>} File changes.
  */
 export const buildEntryFileChanges = async ({
@@ -95,6 +98,7 @@ export const buildEntryFileChanges = async ({
   cacheDB,
   planChange,
   dryRun = false,
+  fileStates,
 }) => {
   const locales = isSingleFileEntry(config._i18n) ? [undefined] : config._i18n.allLocales;
 
@@ -120,10 +124,8 @@ export const buildEntryFileChanges = async ({
       // formatted, see `combineArrayFileChanges()`. A new item has no path of its own to take it
       // over from either, which would make the file forget it before it’s written
       const takeState = dryRun ? peekFileState : takeOverFileState;
-
-      const state = _file.arrayFile
-        ? {}
-        : takeState({ previousPath: currentPath, path: change.path });
+      const args = { previousPath: currentPath, path: change.path, fileStates };
+      const state = _file.arrayFile ? {} : takeState(args);
 
       const [previousSha, data] = await Promise.all([
         getPreviousSha({ cacheDB, previousPath: currentPath }),

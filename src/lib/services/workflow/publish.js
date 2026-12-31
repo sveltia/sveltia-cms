@@ -1,6 +1,7 @@
 import { callEventHooks } from '$lib/services/api/events';
 import { getAdditions } from '$lib/services/app/additions';
 import { applyMergedAssetMetadata } from '$lib/services/assets/metadata-changes';
+import { getDeletionGroup } from '$lib/services/backends/git/shared/pull-requests';
 import { getCollection } from '$lib/services/contents/collection';
 import { getCollectionFile } from '$lib/services/contents/collection/files';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
@@ -30,6 +31,7 @@ import { verifyShownEntry } from '$lib/services/workflow/verify-entry';
 /**
  * @import {
  * Entry,
+ * FileChange,
  * InternalCollection,
  * InternalCollectionFile,
  * UnpublishedEntry,
@@ -37,6 +39,7 @@ import { verifyShownEntry } from '$lib/services/workflow/verify-entry';
  * WorkflowMergeState,
  * WorkflowPullRequest,
  * } from '$lib/types/private';
+ * @import { EntryUpdate } from '$lib/services/workflow/publish-update';
  */
 
 /**
@@ -86,8 +89,8 @@ const pendingPublishes = new Map();
  * it holds what the user has been shown.
  * @param {WorkflowBackendService} workflow Workflow service.
  * @param {UnpublishedEntry} entry Unpublished entry.
- * @returns {ReturnType<WorkflowBackendService['fetchMergeState']>} State of the pull request as
- * read right before the merge.
+ * @returns {ReturnType<typeof verifyShownEntry>} State of the pull request as read right before the
+ * merge.
  * @throws {Error} When the pull request comes from a contributor’s fork or is reviewed externally,
  * or the check fails.
  */
@@ -128,23 +131,52 @@ const callMergeHooks = async (type, hookArgs, companionHookArgs) => {
 
 /**
  * Call the `prePublish` hooks for the entry being merged, then for the new entries that ride along
- * in its pull request, and commit whatever they have changed to the branch, all in one commit. If
- * that changes the URL of the entry’s page, like a date in it, the links in other entries follow.
+ * in its pull request. A removal publishes nothing, so it has the `preUnpublish` hooks called
+ * instead, which don’t change anything.
  * @param {UnpublishedEntry} entry Unpublished entry.
  * @param {ReturnType<typeof getEventHookArgs>} hookArgs Arguments for the entry, if its collection
  * is still configured.
  * @param {ReturnType<typeof getCompanionHookArgs>} companionHookArgs Arguments for each entry
  * riding along.
- * @returns {Promise<UnpublishedEntry>} Entry as committed, or the given entry if the hooks haven’t
- * changed anything.
- * @throws {Error} When a hook throws, the commit fails, or it has landed on top of someone else’s.
+ * @returns {Promise<{ mainUpdate?: EntryUpdate, companionUpdates: EntryUpdate[] }>} What the hooks
+ * have changed.
+ * @throws {Error} When a hook throws.
  */
-const applyPrePublishHooks = async (entry, hookArgs, companionHookArgs) => {
+const callPreMergeHooks = async (entry, hookArgs, companionHookArgs) => {
+  if (entry.workflow.status === 'pending_deletion') {
+    await callMergeHooks('preUnpublish', hookArgs, companionHookArgs);
+
+    return { companionUpdates: [] };
+  }
+
   const mainUpdate = hookArgs ? await runPrePublishHook(hookArgs) : undefined;
   const companionUpdates = await Promise.all(companionHookArgs.map(runPrePublishHook));
-  const updates = [mainUpdate, ...companionUpdates].filter((update) => !!update);
 
-  if (!updates.length) {
+  return { mainUpdate, companionUpdates: companionUpdates.filter((update) => !!update) };
+};
+
+/**
+ * Commit what has to change on the branch before the merge, all in one commit: whatever the
+ * `prePublish` hooks have changed, and the outdated rewrites of other entries. If a hook changes
+ * the URL of the entry’s page, like a date in it, the links in other entries follow.
+ * @param {UnpublishedEntry} entry Unpublished entry.
+ * @param {ReturnType<typeof getEventHookArgs>} hookArgs Arguments for the entry, if its collection
+ * is still configured.
+ * @param {Awaited<ReturnType<typeof callPreMergeHooks>>} hookUpdates What the hooks have changed.
+ * @param {FileChange[]} rewriteChanges Changes bringing the outdated rewrites up to date.
+ * @returns {Promise<UnpublishedEntry>} Entry as committed, or the given entry if there’s nothing to
+ * commit.
+ * @throws {Error} When the commit fails, or it has landed on top of someone else’s.
+ */
+const commitPreMergeChanges = async (
+  entry,
+  hookArgs,
+  { mainUpdate, companionUpdates },
+  rewriteChanges,
+) => {
+  const updates = [...(mainUpdate ? [mainUpdate] : []), ...companionUpdates];
+
+  if (!updates.length && !rewriteChanges.length) {
     return entry;
   }
 
@@ -162,16 +194,24 @@ const applyPrePublishHooks = async (entry, hookArgs, companionHookArgs) => {
         savingEntry: mainUpdate.updatedEntry,
         changes: mainUpdate.changes,
         // The other entries the hooks have changed are written here
-        pendingEntries: companionUpdates.flatMap((update) => update?.updatedEntry ?? []),
+        pendingEntries: companionUpdates.map(({ updatedEntry }) => updatedEntry),
+        // What it updates is what the branch is about to have
+        branchChanges: rewriteChanges,
       })
     : undefined;
 
+  const renameChanges = renamed?.changes ?? [];
+  const renamedPaths = new Set(renameChanges.map(({ path }) => path));
   const savingEntry = mainUpdate?.updatedEntry ?? entry;
 
   // Unlike a save, this asks for no commit message, and leaves a scheduled publish alone, as the
   // merge that follows cancels it
   const { commit, unpublishedEntry } = await commitWorkflowChanges({
-    changes: [...updates.flatMap(({ changes }) => changes), ...(renamed?.changes ?? [])],
+    changes: [
+      ...updates.flatMap(({ changes }) => changes),
+      ...rewriteChanges.filter(({ path }) => !renamedPaths.has(path)),
+      ...renameChanges,
+    ],
     savingEntry,
     options: {
       commitType: 'update',
@@ -195,6 +235,8 @@ const applyPrePublishHooks = async (entry, hookArgs, companionHookArgs) => {
       rewrittenEntries: renamed ? [...renamed.cascadeEntries, ...renamed.movedEntries] : [],
       revertedIds: renamed?.revertedIds ?? [],
     }),
+    // Tells which references a removal takes out, so it has to stay on record
+    deletionGroup: getDeletionGroup(pullRequest),
   });
 
   try {
@@ -330,32 +372,38 @@ const completeMerge = async ({ entry, mergeState, hookArgs, companionHookArgs })
 
 /**
  * Check the pull request of the given unpublished entry, call the hooks, commit what they have
- * changed, and merge it.
+ * changed along with the outdated rewrites of other entries, and merge it.
  * @param {UnpublishedEntry} entry Unpublished entry.
  * @returns {Promise<UnpublishedEntry>} Entry published, which holds any changes made by the
  * `prePublish` hooks.
  * @throws {Error} When the pull request comes from a contributor’s fork or is reviewed externally.
- * If the hooks’ changes have been committed by then, the error has the entry holding them as its
+ * If the changes have been committed by then, the error has the entry holding them as its
  * `committedEntry`, as they stay on the branch.
  */
 const mergeWorkflowEntry = async (entry) => {
   const workflow = getWorkflowService();
   const { status, pullRequest } = entry.workflow;
-  const deletion = status === 'pending_deletion';
   const hookArgs = getEventHookArgs(entry);
-  // A removal has taken any new entry off the branch along with it; see `deleteWorkflowEntry()`
-  const companionHookArgs = deletion ? [] : getCompanionHookArgs(entry);
-  const mergeState = await verifyWorkflowEntry(workflow, entry);
 
-  // Merging a removal is what takes the entry off the configured branch, so that’s when the
-  // unpublish hooks fire. Nothing is being published, so the publish hooks don’t apply
-  if (deletion) {
-    await callMergeHooks('preUnpublish', hookArgs, companionHookArgs);
+  /**
+   * Get the arguments for the entries riding along. A removal has taken any new entry off the
+   * branch along with it; see `deleteWorkflowEntry()`.
+   * @param {UnpublishedEntry} target Entry being merged.
+   * @returns {ReturnType<typeof getCompanionHookArgs>} Arguments for each entry.
+   */
+  const getRidingHookArgs = (target) =>
+    status === 'pending_deletion' ? [] : getCompanionHookArgs(target);
 
-    return completeMerge({ entry, mergeState, hookArgs, companionHookArgs });
-  }
+  const companionHookArgs = getRidingHookArgs(entry);
+  const { mergeState, outdated } = await verifyWorkflowEntry(workflow, entry);
 
-  const committedEntry = await applyPrePublishHooks(entry, hookArgs, companionHookArgs);
+  // The hooks can still stop the publish, so nothing is committed before they have let it go ahead
+  const committedEntry = await commitPreMergeChanges(
+    entry,
+    hookArgs,
+    await callPreMergeHooks(entry, hookArgs, companionHookArgs),
+    outdated?.changes ?? [],
+  );
 
   if (committedEntry === entry) {
     return completeMerge({ entry, mergeState, hookArgs, companionHookArgs });
@@ -364,8 +412,7 @@ const mergeWorkflowEntry = async (entry) => {
   try {
     return await completeMerge({
       entry: committedEntry,
-      // What the hooks have changed is checked like the rest, and the merge is pinned to the new
-      // head
+      // What has been committed is checked like the rest, and the merge is pinned to the new head
       mergeState: await recheckPullRequest({
         workflow,
         pullRequest: committedEntry.workflow.pullRequest,
@@ -379,11 +426,11 @@ const mergeWorkflowEntry = async (entry) => {
         verify: (state) => verifyMergeState(committedEntry, state, workflow.fetchUnchangedPaths),
       }),
       hookArgs: getEventHookArgs(committedEntry),
-      companionHookArgs: getCompanionHookArgs(committedEntry),
+      companionHookArgs: getRidingHookArgs(committedEntry),
     });
   } catch (/** @type {any} */ ex) {
-    // A publish scheduled for the entry is pinned to the commit before the one the hooks have made,
-    // and would be refused, so it follows the entry like after a save. Not awaited
+    // A publish scheduled for the entry is pinned to the commit before the one just made, and would
+    // be refused, so it follows the entry like after a save. Not awaited
     getAdditions()?.renewEntrySchedule(committedEntry);
     ex.committedEntry = committedEntry;
 

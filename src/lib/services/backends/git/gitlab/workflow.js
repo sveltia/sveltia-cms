@@ -432,7 +432,8 @@ export const fetchMergeState = async (pullRequest) => {
   // while the merge request’s diff is still being worked out, or describes another commit while the
   // merge request trails the branch. The comparison is then all there is to go by, and one that
   // reaches GitLab’s default limit on files may have been cut short
-  const changesCount = item.sha === headSHA ? item.changes_count : undefined;
+  const upToDate = item.sha === headSHA;
+  const changesCount = upToDate ? item.changes_count : undefined;
   const count = changesCount === null || changesCount === undefined ? undefined : `${changesCount}`;
 
   const complete =
@@ -450,6 +451,7 @@ export const fetchMergeState = async (pullRequest) => {
       mode: diff.deleted_file ? undefined : diff.b_mode,
     })),
     complete,
+    mergeBaseSHA: upToDate ? item.diff_refs?.base_sha : undefined,
   };
 };
 

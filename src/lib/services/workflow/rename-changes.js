@@ -27,6 +27,7 @@ import { getUnpublishedEntryByBranch, getUpdatedEntry } from '$lib/services/work
 import { findBranchEdits, isRewritten } from '$lib/services/workflow/branch-edits';
 import { buildRewriteFiles } from '$lib/services/workflow/merge-checks';
 import { getFileRevertChange } from '$lib/services/workflow/save';
+import { applyCommitToFiles } from '$lib/services/workflow/unpublished-store';
 
 /**
  * @import { BranchEdit } from '$lib/services/workflow/branch-edits';
@@ -265,6 +266,8 @@ const fitToBranch = (change, branchFiles) => {
  * @param {Entry[]} args.pendingEntries Entries created or edited from a Relation field, which the
  * save writes itself.
  * @param {SavingEntryUpdater} [args.updateEntry] See `buildCascadeChanges()`.
+ * @param {FileChange[]} [args.branchChanges] Changes to the files of other entries the branch is
+ * getting in the same commit.
  * @returns {Promise<{ changes: FileChange[], cascadeEntries: Entry[], movedEntries: Entry[],
  * revertedIds: string[] } | undefined>} Changes, rewritten and moved entries, and the IDs of the
  * entries in the pull request put back to their published version. `undefined` if the save doesn’t
@@ -279,6 +282,7 @@ export const buildRenameChanges = async ({
   changes,
   pendingEntries,
   updateEntry,
+  branchChanges = [],
 }) => {
   const { branch } = /** @type {UnpublishedEntry} */ (originalEntry).workflow.pullRequest;
 
@@ -300,7 +304,7 @@ export const buildRenameChanges = async ({
   }
 
   const { pullRequest, companions = [] } = branchEntry.workflow;
-  const branchFiles = getBranchFiles(pullRequest.files);
+  const branchFiles = getBranchFiles(applyCommitToFiles(pullRequest.files, branchChanges));
   const targetArgs = { collection, collectionFile, originalEntry: publishedEntry };
   // What the earlier rename has put on the branch
   const branchTargets = collectRenameTargets({ ...targetArgs, savingEntry: branchEntry });

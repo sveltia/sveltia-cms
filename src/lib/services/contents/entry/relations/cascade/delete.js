@@ -162,6 +162,8 @@ export const getBlockers = ({ draft, entry, relation, locale, content, fieldKeyP
  * @param {string} [args.fileName] File of the deleted entries.
  * @param {Map<string, CascadeTarget>} args.targets Cascade targets, keyed by entry ID.
  * @param {CascadeDeleteBlocker[]} args.blockers Blockers found so far.
+ * @param {(collectionName: string) => Entry[]} [args.getEntries] Function listing the entries to
+ * look into in a collection, the published ones by default.
  */
 const collectDeleteTargets = ({
   relation,
@@ -171,12 +173,14 @@ const collectDeleteTargets = ({
   fileName,
   targets,
   blockers,
+  getEntries,
 }) => {
   const { fieldConfig, sourceCollection, sourceCollectionFile } = relation;
 
   collectCascadeTargets({
     relation,
     excludeIds: deletedIds,
+    getEntries,
     targets,
     /**
      * Get the values identifying the entries being deleted in the given locale.
@@ -343,6 +347,8 @@ const getComponentBlockers = ({
  * @param {Set<string>} args.deletedIds IDs of the entries being deleted.
  * @param {Map<string, CascadeTarget>} args.targets Cascade targets, keyed by entry ID.
  * @param {CascadeDeleteBlocker[]} args.blockers Blockers found so far.
+ * @param {(collectionName: string) => Entry[]} [args.getEntries] Function listing the entries to
+ * look into in a collection, the published ones by default.
  */
 const collectComponentDeleteTargets = ({
   collection,
@@ -351,6 +357,7 @@ const collectComponentDeleteTargets = ({
   deletedIds,
   targets,
   blockers,
+  getEntries,
 }) => {
   collectComponentCascadeTargets({
     groups: getComponentReferenceFields(target),
@@ -368,6 +375,7 @@ const collectComponentDeleteTargets = ({
         {},
       ]),
     excludeIds: deletedIds,
+    getEntries,
     targets,
     /**
      * Get the function that notes what stands in the way of removing the references from an entry.
@@ -443,9 +451,17 @@ export const EMPTY_CASCADE_DELETE_PLAN = { targets: [], blockers: [] };
  * @param {Entry[]} args.entries Entries being deleted.
  * @param {boolean} [args.components] Whether to remove the references made by editor components.
  * `false` reproduces the files earlier versions of the CMS wrote.
+ * @param {(collectionName: string) => Entry[]} [args.getEntries] Function listing the entries to
+ * look into in a collection, the published ones by default.
  * @returns {CascadeDeletePlan} Plan.
  */
-export const planCascadeDelete = ({ collection, collectionFile, entries, components = true }) => {
+export const planCascadeDelete = ({
+  collection,
+  collectionFile,
+  entries,
+  components = true,
+  getEntries,
+}) => {
   /** @type {Map<string, CascadeTarget>} */
   const targets = new Map();
   /** @type {CascadeDeleteBlocker[]} */
@@ -472,6 +488,7 @@ export const planCascadeDelete = ({ collection, collectionFile, entries, compone
         fileName: collectionFile?.name,
         targets,
         blockers,
+        getEntries,
       });
     });
 
@@ -483,6 +500,7 @@ export const planCascadeDelete = ({ collection, collectionFile, entries, compone
         deletedIds,
         targets,
         blockers,
+        getEntries,
       });
     }
   }

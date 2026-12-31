@@ -478,9 +478,9 @@ export const getMovedHeadMergeState = (pullRequest, headSHA) =>
  * @param {string | undefined} args.headSHA Commit the pull request’s branch points at now.
  * @param {boolean} args.onConfiguredBranches Whether the pull request goes from a branch of the
  * configured repository into its configured branch.
- * @param {(headSHA: string) => Promise<{ files: WorkflowChangedFile[], complete: boolean }>}
- * args.listChangedFiles Function to list the files changed at the head commit, and tell whether the
- * list is complete.
+ * @param {(headSHA: string) => Promise<Pick<WorkflowMergeState, 'files' | 'complete' |
+ * 'mergeBaseSHA'>>} args.listChangedFiles Function to list the files changed at the head commit,
+ * and tell whether the list is complete and which commit they’re compared with.
  * @returns {Promise<WorkflowMergeState>} State.
  */
 export const resolveMergeState = async ({

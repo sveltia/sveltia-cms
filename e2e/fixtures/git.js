@@ -1,4 +1,8 @@
+import { spawnSync } from 'child_process';
 import { createHash } from 'crypto';
+import { mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
 
 /**
  * @import { Page, Request, Route } from '@playwright/test';
@@ -79,6 +83,43 @@ import { createHash } from 'crypto';
  */
 export const getBlobSHA = (content) =>
   createHash('sha1').update(`blob ${content.length}\0`).update(content).digest('hex');
+
+/**
+ * Merge the changes two sides have made to a text file since they parted, with `git merge-file`, so
+ * what conflicts is what would conflict on the hosting services.
+ * @param {{ ours: Buffer, base: Buffer, theirs: Buffer }} versions Versions of the file.
+ * @returns {Buffer | undefined} Merged content, or `undefined` if there is a conflict, which a
+ * binary file changed on both sides always is.
+ * @throws {Error} When Git can’t be run.
+ */
+const mergeText = (versions) => {
+  if (Object.values(versions).some((content) => content.includes(0))) {
+    return undefined;
+  }
+
+  const dir = mkdtempSync(join(tmpdir(), 'sveltia-cms-merge-'));
+
+  try {
+    const paths = /** @type {const} */ (['ours', 'base', 'theirs']).map((name) => {
+      const path = join(dir, name);
+
+      writeFileSync(path, versions[name]);
+
+      return path;
+    });
+
+    const { status, stdout, stderr, error } = spawnSync('git', ['merge-file', '-p', ...paths]);
+
+    // The status is the number of conflicts, or above 127 on an error
+    if (error || status === null || status > 127) {
+      throw error ?? new Error(`git merge-file failed: ${stderr}`);
+    }
+
+    return status ? undefined : stdout;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
 
 /**
  * A Git repository kept in memory, with its commits, branches and file contents, which a mocked
@@ -659,9 +700,67 @@ export class MockGitRepository {
   }
 
   /**
-   * Merge a branch into another one, file by file, and move the other branch to the merge commit.
-   * A file both branches have changed differently since they parted is a conflict, which the
-   * hosting services refuse to merge.
+   * Merge the file trees of two commits, like Git’s three-way merge. A file changed differently on
+   * both sides is merged line by line; it’s a conflict if the changes overlap, if one side has
+   * deleted it, or if both sides have added it.
+   * @param {string} headOid SHA of the commit to merge.
+   * @param {string} baseOid SHA of the commit to merge into.
+   * @returns {{ tree: Map<string, string>, paths: string[] } | undefined} Merged tree and the paths
+   * changed on the base side, or `undefined` if there is a conflict.
+   */
+  mergeTrees(headOid, baseOid) {
+    const headTree = /** @type {MockCommit} */ (this.getCommit(headOid)).tree;
+    const baseTree = /** @type {MockCommit} */ (this.getCommit(baseOid)).tree;
+    const mergeBaseTree = this.getMergeBase(headOid, baseOid).tree;
+    const tree = new Map(baseTree);
+    /** @type {string[]} */
+    const paths = [];
+
+    const conflict = MockGitRepository.diffTrees(mergeBaseTree, headTree).some(({ path }) => {
+      const [base, ours, theirs] = [mergeBaseTree, baseTree, headTree].map((t) => t.get(path));
+      let merged = theirs;
+
+      // Changed on both sides
+      if (ours !== base) {
+        if (ours === theirs) {
+          return false;
+        }
+
+        if (!base || !ours || !theirs) {
+          return true;
+        }
+
+        const content = mergeText({
+          ours: /** @type {Buffer} */ (this.blobs.get(ours)),
+          base: /** @type {Buffer} */ (this.blobs.get(base)),
+          theirs: /** @type {Buffer} */ (this.blobs.get(theirs)),
+        });
+
+        if (!content) {
+          return true;
+        }
+
+        merged = getBlobSHA(content);
+        this.blobs.set(merged, content);
+      }
+
+      if (merged === undefined) {
+        tree.delete(path);
+      } else {
+        tree.set(path, merged);
+      }
+
+      paths.push(path);
+
+      return false;
+    });
+
+    return conflict ? undefined : { tree, paths };
+  }
+
+  /**
+   * Merge a branch into another one, and move the other branch to the merge commit. See
+   * {@link mergeTrees} for what is a conflict, which the hosting services refuse to merge.
    * @param {object} args Arguments.
    * @param {string} args.head Branch to merge.
    * @param {string} args.base Branch to merge into.
@@ -674,33 +773,13 @@ export class MockGitRepository {
   mergeBranch({ head: headBranch, base, method = 'merge', message, author = this.colleague }) {
     const head = this.getHead(headBranch);
     const baseHead = this.getHead(base);
-    const mergeBase = this.getMergeBase(head.oid, baseHead.oid);
-    const tree = new Map(baseHead.tree);
-    /** @type {string[]} */
-    const paths = [];
+    const merge = this.mergeTrees(head.oid, baseHead.oid);
 
-    const conflict = MockGitRepository.diffTrees(mergeBase.tree, head.tree).some(({ path }) => {
-      const theirs = head.tree.get(path);
-
-      if (baseHead.tree.get(path) !== mergeBase.tree.get(path)) {
-        // Changed on both sides: fine only if they made the same change
-        return baseHead.tree.get(path) !== theirs;
-      }
-
-      if (theirs === undefined) {
-        tree.delete(path);
-      } else {
-        tree.set(path, theirs);
-      }
-
-      paths.push(path);
-
-      return false;
-    });
-
-    if (conflict) {
+    if (!merge) {
       return undefined;
     }
+
+    const { tree, paths } = merge;
 
     const commit = this.addCommit({
       tree,

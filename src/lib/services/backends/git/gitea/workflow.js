@@ -454,8 +454,8 @@ export const fetchMergeState = async (pullRequest) => {
     /**
      * List the files the pull request changes at the head commit.
      * @param {string} sha Head commit.
-     * @returns {Promise<{ files: WorkflowChangedFile[], complete: boolean }>} Files, and whether
-     * the list is complete.
+     * @returns {Promise<Pick<WorkflowMergeState, 'files' | 'complete' | 'mergeBaseSHA'>>} Files,
+     * whether the list is complete, and the commit they’re compared with.
      */
     listChangedFiles: async (sha) => {
       const { files, complete } = await fetchChangedFiles(number, sha);
@@ -467,6 +467,7 @@ export const fetchMergeState = async (pullRequest) => {
           fetchFileModes,
         }),
         complete,
+        mergeBaseSHA: item.merge_base,
       };
     },
   });

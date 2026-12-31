@@ -92,7 +92,7 @@ vi.mock('$lib/services/deployments/resolve');
 vi.mock('$lib/services/workflow/deploy');
 vi.mock('$lib/services/workflow/merge-checks', () => ({
   checkReviewedHead: vi.fn(),
-  verifyMergeState: vi.fn(),
+  findRefusedPaths: vi.fn(async () => []),
 }));
 vi.mock('$lib/services/workflow/assets', async (importOriginal) => ({
   ...(await importOriginal()),

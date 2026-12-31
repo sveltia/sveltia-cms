@@ -63,7 +63,9 @@ export const takeOverFileState = ({ previousPath, path }) => {
  * anything, e.g. to format an entry that isn’t being saved.
  * @param {object} args Arguments.
  * @param {string} [args.previousPath] Path of the file, if it exists.
+ * @param {Map<string, FileState>} [args.fileStates] What is remembered about another version of the
+ * files, to be looked up instead.
  * @returns {FileState} What is remembered. Empty if nothing is.
  */
-export const peekFileState = ({ previousPath }) =>
-  (previousPath ? fileStates.get(previousPath) : undefined) ?? {};
+export const peekFileState = ({ previousPath, fileStates: states = fileStates }) =>
+  (previousPath ? states.get(previousPath) : undefined) ?? {};
