@@ -261,13 +261,28 @@ const validateIframe = (iframe) => {
 };
 
 /**
+ * Namespace of MathML elements, any of which is a link in Firefox and WebKit if it has an `href`.
+ */
+const MATHML_NAMESPACE = 'http://www.w3.org/1998/Math/MathML';
+
+/**
  * Make every link open in a new tab without access to the CMS window. The preview is rendered in
  * the app’s own document, so a link written by another user would otherwise replace the CMS, losing
  * unsaved work and possibly showing a look-alike sign-in page. This is done after DOMPurify, which
  * drops any `target` in the content, so an author can’t pick another one.
+ *
+ * MathML elements lose their `href` instead, because Firefox and WebKit ignore `target` on them,
+ * so a click on one would still replace the CMS.
  * @param {HTMLElement} body Sanitized content.
  */
 const openLinksSafely = (body) => {
+  body.querySelectorAll('*').forEach((element) => {
+    if (element.namespaceURI === MATHML_NAMESPACE) {
+      element.removeAttribute('href');
+      element.removeAttribute('xlink:href');
+    }
+  });
+
   // An SVG link can have an `xlink:href` attribute instead of `href`
   body.querySelectorAll('a, area').forEach((link) => {
     if (link.hasAttribute('href') || link.hasAttribute('xlink:href')) {

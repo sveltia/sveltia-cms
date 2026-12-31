@@ -565,6 +565,42 @@ describe('sanitizeRichTextHTML links', () => {
     ).toContain('target="_blank"');
   });
 
+  it('should remove the href of any MathML element, keeping its content', () => {
+    expect(sanitizeRichTextHTML('<math href="https://a.example/"><mi>x</mi></math>')).toBe(
+      '<math><mi>x</mi></math>',
+    );
+    expect(
+      sanitizeRichTextHTML(
+        '<math><mrow href="/a"><mtext href="/b">t</mtext></mrow>' +
+          '<msup href="/c"><mi>x</mi><mn>2</mn></msup></math>',
+      ),
+    ).toBe('<math><mrow><mtext>t</mtext></mrow><msup><mi>x</mi><mn>2</mn></msup></math>');
+  });
+
+  it('should remove the xlink:href of a MathML element', () => {
+    expect(sanitizeRichTextHTML('<math xlink:href="https://a.example/"><mi>x</mi></math>')).toBe(
+      '<math><mi>x</mi></math>',
+    );
+  });
+
+  it('should open an HTML link inside MathML in a new tab', () => {
+    expect(
+      sanitizeRichTextHTML('<math><mtext><a href="https://a.example/">x</a></mtext></math>'),
+    ).toBe(`<math><mtext><a href="https://a.example/" ${attrs}>x</a></mtext></math>`);
+  });
+
+  it('should keep the href of an SVG element that needs it', () => {
+    const html = '<svg><image href="https://a.example/a.png"></image></svg>';
+
+    expect(sanitizeRichTextHTML(html)).toBe(html);
+  });
+
+  it('should keep the href of a MathML element when turned off', () => {
+    const html = '<math href="https://a.example/"><mi>x</mi></math>';
+
+    expect(sanitizeRichTextHTML(html, {}, { openLinksInNewTab: false })).toBe(html);
+  });
+
   it('should leave a link without an href alone', () => {
     expect(sanitizeRichTextHTML('<a name="top" target="_top">x</a>')).toBe('<a name="top">x</a>');
   });
