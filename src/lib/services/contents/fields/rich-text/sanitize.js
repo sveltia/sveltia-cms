@@ -11,6 +11,9 @@ import { sanitize } from 'isomorphic-dompurify';
  * they’re removed, except the disabled check boxes of a task list, which {@link filterInputs}
  * enforces. Inline styles are kept, because the syntax highlighting relies on them, but filtered by
  * {@link filterInlineStyle}.
+ *
+ * A `<template>` element is never displayed, and its content isn’t reached by the passes that
+ * follow DOMPurify in {@link sanitizeRichTextHTML}, so it’s removed as well.
  * @see https://github.com/cure53/DOMPurify/issues/549
  * @see https://github.com/cure53/DOMPurify#control-permitted-attribute-values.
  * @see https://github.com/cure53/DOMPurify/wiki/Default-TAGs-ATTRIBUTEs-allow-list-&-blocklist
@@ -19,7 +22,7 @@ export const SANITIZE_OPTIONS = {
   ALLOWED_URI_REGEXP: /^(?:(?:(?:f|ht)tps?|mailto|tel|blob):|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i,
   ADD_TAGS: ['iframe'],
   ADD_ATTR: ['allow', 'allowfullscreen', 'referrerpolicy', 'sandbox'],
-  FORBID_TAGS: ['style', 'form', 'button', 'textarea', 'select', 'option'],
+  FORBID_TAGS: ['style', 'form', 'button', 'textarea', 'select', 'option', 'template'],
 };
 
 /**
@@ -304,9 +307,14 @@ const openLinksSafely = (body) => {
  */
 export const sanitizeRichTextHTML = (html, options = {}, { openLinksInNewTab = true } = {}) => {
   // First pass: sanitize with DOMPurify, returning a DOM element
-  const body = /** @type {HTMLBodyElement} */ (
+  const body = /** @type {HTMLBodyElement | null} */ (
     sanitize(html, { ...SANITIZE_OPTIONS, ...options, RETURN_DOM: true })
   );
+
+  // There’s no body if a `<frameset>` in the content has taken its place
+  if (!body) {
+    return '';
+  }
 
   // Second pass: validate and secure all iframes
   const iframes = Array.from(body.querySelectorAll('iframe'));

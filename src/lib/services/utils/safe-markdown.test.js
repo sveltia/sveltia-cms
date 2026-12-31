@@ -20,6 +20,10 @@ describe('renderSafeMarkdown', () => {
     );
   });
 
+  test('returns an empty string if a frameset replaces the body', () => {
+    expect(renderSafeMarkdown('<frameset></frameset>')).toBe('');
+  });
+
   test('opens links in a new tab', () => {
     expect(renderSafeMarkdown('[Preview](https://preview.example)')).toBe(
       '<p><a href="https://preview.example" target="_blank" rel="noopener noreferrer">Preview</a></p>\n',

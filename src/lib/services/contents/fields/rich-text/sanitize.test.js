@@ -21,6 +21,29 @@ describe('SANITIZE_OPTIONS style and form removal', () => {
   });
 });
 
+describe('SANITIZE_OPTIONS template removal', () => {
+  it('should remove a template, whose content the other passes don’t reach', () => {
+    expect(
+      sanitizeRichTextHTML(
+        '<p>Before<template><a href="https://a.example/">x</a>' +
+          '<iframe src="https://a.example/" sandbox="allow-top-navigation"></iframe>' +
+          '</template>After</p>',
+      ),
+    ).toBe('<p>BeforeAfter</p>');
+  });
+});
+
+describe('sanitizeRichTextHTML framesets', () => {
+  it('should return an empty string if a frameset replaces the body', () => {
+    expect(sanitizeRichTextHTML('<frameset></frameset>')).toBe('');
+    expect(sanitizeRichTextHTML('<div><frameset></div>')).toBe('');
+  });
+
+  it('should ignore a frameset that comes after text', () => {
+    expect(sanitizeRichTextHTML('<p>Hello</p><frameset></frameset>')).toBe('<p>Hello</p>');
+  });
+});
+
 describe('SANITIZE_OPTIONS iframe security (XSS prevention)', () => {
   it('should remove iframes with javascript: scheme', () => {
     // Testing XSS prevention - javascript: URL in test payload

@@ -76,9 +76,14 @@ const isAbsoluteWebURL = (url) => /^\s*https?:\/\//i.test(url) && URL.canParse(u
 const renderBody = (markdown) => {
   const html = /** @type {string} */ (markdownParser.parse(markdown));
 
-  const body = /** @type {HTMLElement} */ (
+  const body = /** @type {HTMLElement | null} */ (
     /** @type {unknown} */ (sanitize(html, { ALLOWED_TAGS, ALLOWED_ATTR, RETURN_DOM: true }))
   );
+
+  // There’s no body if a `<frameset>` in the text has taken its place
+  if (!body) {
+    return '';
+  }
 
   // A relative URL would open the CMS itself, with parameters of the author’s choice, so only the
   // text of such a link is kept
