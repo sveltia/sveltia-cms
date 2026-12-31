@@ -1,7 +1,6 @@
 import { _ } from '@sveltia/i18n';
-import { sanitize } from 'isomorphic-dompurify';
 
-import { LINK_SANITIZE_OPTIONS } from '$lib/services/utils/string';
+import { sanitizeLinkHTML } from '$lib/services/utils/sanitize';
 
 /**
  * @import { MediaLibraryService } from '$lib/types/private';
@@ -35,11 +34,10 @@ export const getAuthKeyLabel = ({ serviceId, compatibleAPI, authType }) => {
  * @returns {string} Linked and sanitized HTML string.
  */
 export const getServiceDescription = (key, { service, developerURL, apiKeyURL }) =>
-  sanitize(
+  sanitizeLinkHTML(
     _(key, {
       values: { service, homeHref: `href="${developerURL}"`, apiKeyHref: `href="${apiKeyURL}"` },
     })
       // Remove invisible characters used for link detection in the locale string
       .replace(/[\u2068\u2069]/g, ''),
-    LINK_SANITIZE_OPTIONS,
   );

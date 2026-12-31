@@ -1,9 +1,9 @@
 import { isObject } from '@sveltia/utils/object';
-import { sanitize } from 'isomorphic-dompurify';
 
 import { getStoredFocalPoint, normalizeFocalPoint } from '$lib/services/assets/focal-point';
 import { serializeAssetMetadata } from '$lib/services/assets/metadata';
-import { isHttpURL, LINK_SANITIZE_OPTIONS } from '$lib/services/utils/string';
+import { sanitizeLinkHTML } from '$lib/services/utils/sanitize';
+import { isHttpURL } from '$lib/services/utils/string';
 
 /**
  * @import { EditableAssetMetadata } from '$lib/types/private';
@@ -96,7 +96,7 @@ export const createAssetMetadataText = ({
   }
 
   if (credit !== undefined) {
-    const sanitizedCredit = sanitize(credit.trim(), LINK_SANITIZE_OPTIONS).trim();
+    const sanitizedCredit = sanitizeLinkHTML(credit.trim()).trim();
 
     if (sanitizedCredit) {
       data.credit = sanitizedCredit;

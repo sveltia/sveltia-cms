@@ -1,8 +1,8 @@
-import { sanitize } from 'isomorphic-dompurify';
 import { Marked } from 'marked';
 import { parseEntities } from 'parse-entities';
 
 import { getOrCreateBounded } from '$lib/services/utils/cache';
+import { sanitizeHTML } from '$lib/services/utils/sanitize';
 import { decodeNumericCharacterReferences } from '$lib/services/utils/string';
 
 /**
@@ -84,7 +84,7 @@ export const stripMarkdown = (str) =>
         '$& ',
       );
 
-      return parseEntities(sanitize(html, { ALLOWED_TAGS: [] }))
+      return parseEntities(sanitizeHTML(html, { ALLOWED_TAGS: [] }))
         .replaceAll(/\s+/g, ' ')
         .trim();
     },

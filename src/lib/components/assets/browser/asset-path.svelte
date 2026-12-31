@@ -1,7 +1,8 @@
 <script>
   import { TruncatedText } from '@sveltia/ui';
   import { stripSlashes } from '@sveltia/utils/string';
-  import { sanitize } from 'isomorphic-dompurify';
+
+  import { sanitizeHTML } from '$lib/services/utils/sanitize';
 
   /**
    * @import { Snippet } from 'svelte';
@@ -17,7 +18,7 @@
    */
 
   /**
-   * Options for {@link sanitize}. Attributes are dropped, so a file name like
+   * Options for {@link sanitizeHTML}. Attributes are dropped, so a file name like
    * `<wbr style="position: fixed; inset: 0">.png` cannot restyle the app.
    */
   const SANITIZE_OPTIONS = { ALLOWED_TAGS: ['wbr'], ALLOWED_ATTR: [] };
@@ -32,7 +33,7 @@
    * @param {string} str The string to process.
    * @returns {string} The processed string with `<wbr>` tags for line breaking.
    */
-  const getLabel = (str) => sanitize(str.replace(/([-_.])/g, '$1<wbr>'), SANITIZE_OPTIONS);
+  const getLabel = (str) => sanitizeHTML(str.replace(/([-_.])/g, '$1<wbr>'), SANITIZE_OPTIONS);
 </script>
 
 {#if segments.length}

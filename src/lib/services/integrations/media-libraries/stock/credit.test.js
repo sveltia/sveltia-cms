@@ -1,4 +1,3 @@
-import { sanitize } from 'isomorphic-dompurify';
 import { describe, expect, test } from 'vitest';
 
 import {
@@ -6,7 +5,7 @@ import {
   createLinkedCredit,
   removeStockCredits,
 } from '$lib/services/integrations/media-libraries/stock/credit';
-import { LINK_SANITIZE_OPTIONS } from '$lib/services/utils/string';
+import { sanitizeLinkHTML } from '$lib/services/utils/sanitize';
 
 // The name can be anything, including what a credit starts with
 const NAME = 'Photo by <Studio> & Co';
@@ -101,7 +100,7 @@ test('leaves no MDX expression in a name', () => {
 describe('removeStockCredits()', () => {
   test('matches a credit as created, or as sanitized', () => {
     [LINKED_CREDIT, ATTRIBUTED_CREDIT].forEach((credit) => {
-      [credit, sanitize(credit, LINK_SANITIZE_OPTIONS)].forEach((variant) => {
+      [credit, sanitizeLinkHTML(credit)].forEach((variant) => {
         expect(removeStockCredits(`A cow.  ${variant}  Taken 2024. ${variant}`)).toBe(
           'A cow. Taken 2024.',
         );
@@ -111,7 +110,7 @@ describe('removeStockCredits()', () => {
 
   test('matches licensed credits one by one, keeping the text around them', () => {
     [LICENSED_CREDIT, PUBLIC_DOMAIN_CREDIT].forEach((credit) => {
-      [credit, sanitize(credit, LINK_SANITIZE_OPTIONS)].forEach((variant) => {
+      [credit, sanitizeLinkHTML(credit)].forEach((variant) => {
         expect(removeStockCredits(`Photo by me. ${variant} is nice. ${variant}`)).toBe(
           'Photo by me. is nice.',
         );

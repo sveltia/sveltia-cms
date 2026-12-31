@@ -1,6 +1,5 @@
 import { locale as appLocale } from '@sveltia/i18n';
 import { getDateTimeParts } from '@sveltia/utils/datetime';
-import { sanitize } from 'isomorphic-dompurify';
 import { marked, parseInline } from 'marked';
 import { parseEntities } from 'parse-entities';
 
@@ -31,6 +30,7 @@ import { parseReference } from '$lib/services/contents/entry/reference';
 import { getFieldDisplayValue } from '$lib/services/contents/entry/values';
 import { getOrCreate } from '$lib/services/utils/cache';
 import { getCommitAuthorName } from '$lib/services/utils/commit-author';
+import { sanitizeHTML } from '$lib/services/utils/sanitize';
 
 /**
  * @import {
@@ -273,7 +273,7 @@ export const sanitizeEntrySummary = (str, { allowMarkdown = false } = {}) => {
 
   // Attributes are dropped, so an entry value cannot restyle the app with `style`, e.g. a title
   // wrapped in `<strong style="position: fixed; inset: 0">` covering the whole page
-  str = sanitize(str, {
+  str = sanitizeHTML(str, {
     ALLOWED_TAGS: allowMarkdown ? ['strong', 'em', 'code'] : [],
     ALLOWED_ATTR: [],
   });

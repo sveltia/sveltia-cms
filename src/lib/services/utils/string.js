@@ -1,6 +1,7 @@
 import { isHttpURL as isHttpURLString } from '@sveltia/utils/string';
-import { sanitize } from 'isomorphic-dompurify';
 import { parseInline } from 'marked';
+
+import { sanitizeHTML, sanitizeLinkHTML } from '$lib/services/utils/sanitize';
 
 /**
  * Check if a value is a non-empty string.
@@ -43,23 +44,14 @@ const HTML_ESCAPE_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;' };
 export const escapeHTML = (text) => text.replace(/[&<>]/g, (char) => HTML_ESCAPE_MAP[char]);
 
 /**
- * Sanitization options for anchor tag links.
- */
-export const LINK_SANITIZE_OPTIONS = {
-  ALLOWED_TAGS: ['a'],
-  ALLOWED_ATTR: ['href', 'target', 'rel'],
-};
-
-/**
  * Replace `<a>` tag in a localization string, and sanitize the result.
  * @param {string} str Localized string containing `<a>` tag.
  * @param {string} href URL to set as the `href` attribute of the `<a>` tag.
  * @returns {string} Linked and sanitized HTML string.
  */
 export const makeLink = (str, href) =>
-  sanitize(
+  sanitizeLinkHTML(
     str.replace('<a>', `<a href="${escapeAttr(href)}" target="_blank" rel="noopener noreferrer">`),
-    LINK_SANITIZE_OPTIONS,
   );
 
 /**
@@ -75,7 +67,7 @@ export const sanitizeInlineMarkdown = (
   str,
   { allowedTags = ['strong', 'em', 'del', 'code', 'a'], allowedAttr = ['href'] } = {},
 ) =>
-  sanitize(/** @type {string} */ (parseInline(str)), {
+  sanitizeHTML(/** @type {string} */ (parseInline(str)), {
     ALLOWED_TAGS: allowedTags,
     ALLOWED_ATTR: allowedAttr,
   });

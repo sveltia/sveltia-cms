@@ -1,5 +1,4 @@
 import equal from 'fast-deep-equal';
-import { sanitize } from 'isomorphic-dompurify';
 
 import { isAssetInFolder } from '$lib/services/assets';
 import { getEntryAssetFolderPath } from '$lib/services/assets/entry-folder';
@@ -21,7 +20,7 @@ import {
 } from '$lib/services/integrations/media-libraries/default';
 import { createPath, getDirName, getGitHash } from '$lib/services/utils/file';
 import { setSourceFile } from '$lib/services/utils/media/image/source-file';
-import { LINK_SANITIZE_OPTIONS } from '$lib/services/utils/string';
+import { sanitizeLinkHTML } from '$lib/services/utils/sanitize';
 
 /**
  * @import { ProcessFileResult } from '$lib/services/assets/process';
@@ -600,7 +599,7 @@ export const processResource = async ({
 
   return {
     value,
-    credit: resolvedCredit ? sanitize(resolvedCredit, LINK_SANITIZE_OPTIONS) : '',
+    credit: resolvedCredit ? sanitizeLinkHTML(resolvedCredit) : '',
     ...(metadata?.alt ? { alt: metadata.alt } : {}),
     oversizedFileName: undefined,
     invalidFileName: undefined,

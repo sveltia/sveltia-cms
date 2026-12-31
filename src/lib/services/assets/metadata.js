@@ -1,10 +1,10 @@
 import { isObject } from '@sveltia/utils/object';
-import { sanitize } from 'isomorphic-dompurify';
 
 import { parseFocalPoint } from '$lib/services/assets/focal-point';
 import { memoizeOnSource } from '$lib/services/utils/cache';
+import { sanitizeLinkHTML } from '$lib/services/utils/sanitize';
 import { createRawState } from '$lib/services/utils/state.svelte';
-import { isHttpURL, isNonEmptyString, LINK_SANITIZE_OPTIONS } from '$lib/services/utils/string';
+import { isHttpURL, isNonEmptyString } from '$lib/services/utils/string';
 
 /**
  * @import {
@@ -177,7 +177,7 @@ export const parseAssetMetadata = (text) => {
     /** @type {Record<string, unknown>} */ (data);
 
   const creditHTML = getString(credit);
-  const sanitizedCredit = creditHTML ? sanitize(creditHTML, LINK_SANITIZE_OPTIONS) : undefined;
+  const sanitizedCredit = creditHTML ? sanitizeLinkHTML(creditHTML) : undefined;
   const sourceProps = isObject(source) ? /** @type {Record<string, unknown>} */ (source) : {};
   const service = getString(sourceProps.service);
   const licenseProps = isObject(license) ? /** @type {Record<string, unknown>} */ (license) : {};
@@ -357,10 +357,7 @@ export const getAssetMetadataCopy = (asset) => {
  * @returns {string} HTML.
  */
 export const getCreditDisplayHTML = (credit) => {
-  const { body } = new DOMParser().parseFromString(
-    sanitize(credit, LINK_SANITIZE_OPTIONS),
-    'text/html',
-  );
+  const { body } = new DOMParser().parseFromString(sanitizeLinkHTML(credit), 'text/html');
 
   body.querySelectorAll('a').forEach((link) => {
     link.target = '_blank';

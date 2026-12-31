@@ -1,4 +1,4 @@
-import { sanitize } from 'isomorphic-dompurify';
+import { sanitizeToBody } from '$lib/services/utils/sanitize';
 
 /**
  * Sanitization options for DOMPurify to allow `blob` URLs for images, which are commonly used for
@@ -307,11 +307,8 @@ const openLinksSafely = (body) => {
  */
 export const sanitizeRichTextHTML = (html, options = {}, { openLinksInNewTab = true } = {}) => {
   // First pass: sanitize with DOMPurify, returning a DOM element
-  const body = /** @type {HTMLBodyElement | null} */ (
-    sanitize(html, { ...SANITIZE_OPTIONS, ...options, RETURN_DOM: true })
-  );
+  const body = sanitizeToBody(html, { ...SANITIZE_OPTIONS, ...options });
 
-  // There’s no body if a `<frameset>` in the content has taken its place
   if (!body) {
     return '';
   }

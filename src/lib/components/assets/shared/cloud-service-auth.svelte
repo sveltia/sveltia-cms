@@ -9,7 +9,6 @@
 <script>
   import { _ } from '@sveltia/i18n';
   import { Button, EmptyState, SecretInput, TextInput } from '@sveltia/ui';
-  import { sanitize } from 'isomorphic-dompurify';
 
   import {
     getAuthKeyLabel,
@@ -17,7 +16,7 @@
   } from '$lib/services/integrations/service-description';
   import { saveApiKey } from '$lib/services/user/api-keys';
   import { prefs } from '$lib/services/user/prefs.svelte';
-  import { LINK_SANITIZE_OPTIONS } from '$lib/services/utils/string';
+  import { sanitizeLinkHTML } from '$lib/services/utils/sanitize';
 
   /**
    * @import { MediaLibraryService } from '$lib/types/private';
@@ -66,7 +65,7 @@
       })}
     {/if}
     {#if serviceType === 'cloud_storage'}
-      {@html sanitize(
+      {@html sanitizeLinkHTML(
         _(`cloud_storage.${serviceId}.auth.${authState}`, {
           default: _(`cloud_storage.auth.${authType}.${authState}`, {
             values: {
@@ -75,7 +74,6 @@
             },
           }),
         }),
-        LINK_SANITIZE_OPTIONS,
       )}
     {/if}
   </p>
