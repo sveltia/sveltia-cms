@@ -61,10 +61,10 @@
     "test:watch": "NODE_OPTIONS=--no-experimental-webstorage vitest"
   },
   "dependencies": {
-    "@cfworker/json-schema": "^4.5.0",
+    "@cfworker/json-schema": "^4.6.0",
     "@discourse/heic": "^1.0.0",
     "@fastify/deepmerge": "^4.0.0",
-    "@jsquash/webp": "^1.6.0",
+    "@jsquash/webp": "^2.0.0",
     "@lexical/markdown": "^0.54.0",
     "@sindresorhus/transliterate": "^3.1.0",
     "@sveltia/i18n": "^1.7.0",
@@ -117,7 +117,7 @@
     "eslint-config-prettier": "^10.3.0",
     "eslint-plugin-jsdoc": "^65.12.1",
     "eslint-plugin-package-json": "^1.15.3",
-    "eslint-plugin-svelte": "^3.25.0",
+    "eslint-plugin-svelte": "^3.26.0",
     "eslint-plugin-unused-imports": "^4.4.1",
     "globals": "^17.15.1",
     "happy-dom": "^21.0.4",
