@@ -642,7 +642,7 @@ export const fetchFileSHA = async (path, ref, { owner, repo } = getWorkflowRepos
 /**
  * Fill in the blob SHA that each change needs on the branch it lands on. Gitea/Forgejo refuses a
  * commit that updates, moves or deletes a file without the file’s current SHA, and refuses it just
- * as firmly when the SHA is out of date. The CMS’s file cache holds the SHAs on the configured
+ * as firmly when the SHA is out of date. The SHAs the changes come with are those on the configured
  * branch, which a workflow branch has moved on from with every earlier save, so they’re read from
  * the branch the commit is about to land on. A save touches a handful of files, and only the ones
  * it doesn’t create need looking up.

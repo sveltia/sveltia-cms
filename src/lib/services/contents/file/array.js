@@ -2,10 +2,10 @@ import { generateUUID } from '@sveltia/utils/crypto';
 import equal from 'fast-deep-equal';
 
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
+import { getLoadedSha } from '$lib/services/backends/git/shared/loaded-files';
 import { allEntries } from '$lib/services/contents';
 import { getCollection } from '$lib/services/contents/collection';
 import { isArrayFileCollection } from '$lib/services/contents/collection/predicates';
-import { resolveCacheDB } from '$lib/services/contents/draft/save/file-changes';
 import { getEntrySummaryFromContent } from '$lib/services/contents/entry/summary';
 import { formatEntryFile } from '$lib/services/contents/file/format';
 import { arrayFileItems, createArrayItemEntry } from '$lib/services/contents/file/process';
@@ -19,7 +19,6 @@ import { getEntryFoldersByPath } from '$lib/services/contents/folders';
  * Entry,
  * FileChange,
  * InternalEntryCollection,
- * RepositoryFileInfo,
  * RepositoryFileMetadata,
  * ValueSourceMap,
  * } from '$lib/types/private';
@@ -253,8 +252,6 @@ export const combineArrayFileChanges = async (changes) => {
     return { changes, arrayFileUpdates: [] };
   }
 
-  const cacheDB = resolveCacheDB();
-
   /** @type {ArrayFileUpdate[]} */
   const arrayFileUpdates = await Promise.all(
     [...groups].map(async ([path, { collection, changes: fileChanges }]) => {
@@ -276,7 +273,6 @@ export const combineArrayFileChanges = async (changes) => {
         changes: fileChanges,
       });
 
-      const cache = /** @type {RepositoryFileInfo | undefined} */ (await cacheDB?.get(path));
       const state = fileStates.get(path) ?? {};
 
       // The source text of the values read from the file moves along with the items
@@ -292,7 +288,7 @@ export const combineArrayFileChanges = async (changes) => {
         action: items ? 'update' : 'create',
         slug: getArrayFileSlug({ collection, path, items, changes: fileChanges }),
         path,
-        previousSha: cache?.sha,
+        previousSha: getLoadedSha(path),
         data: await formatEntryFile({
           content: /** @type {any} */ (slots.map(({ item }) => item)),
           _file: collection._file,

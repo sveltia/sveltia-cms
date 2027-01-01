@@ -1,6 +1,8 @@
 import { createPNG } from '../fixtures/files.js';
 import { expect, GITHUB_CONFIG, test } from '../fixtures/test.js';
 import {
+  checkWarningAfterOtherTabLoads,
+  checkWarningAfterOtherTabSaves,
   getEditor,
   getEntryRows,
   openFirstPost,
@@ -9,10 +11,17 @@ import {
 } from '../fixtures/ui.js';
 
 /**
- * @import { Locator, Page } from '@playwright/test';
+ * @import { Locator, Page, Request } from '@playwright/test';
  */
 
+const POST_PATH = 'content/posts/first-post.md';
 const FIRST_POST = '---\ntitle: First Post\n---\n\nHello, world!\n';
+/**
+ * Whether a request asks for the head of the branch: the query for its latest commit.
+ * @param {Request} request Request.
+ * @returns {boolean} Result.
+ */
+const isHeadRequest = (request) => !!request.postData()?.includes('history(first: 1)');
 
 test.use({ config: GITHUB_CONFIG });
 
@@ -339,6 +348,18 @@ test('warns before saving over a colleague’s change', async ({ cms, github, pa
   await expect
     .poll(() => github.readFile('content/posts/first-post.md'))
     .toBe('---\ntitle: First Post\n---\n\nHello from Mona!\n');
+});
+
+test('warns before saving over a colleague’s change another tab has loaded', async ({
+  cms,
+  github,
+  page,
+}) => {
+  await checkWarningAfterOtherTabLoads({ cms, page, host: github, path: POST_PATH, isHeadRequest });
+});
+
+test('warns before saving over a change saved in another tab', async ({ cms, github, page }) => {
+  await checkWarningAfterOtherTabSaves({ cms, page, host: github, path: POST_PATH, isHeadRequest });
 });
 
 test('saves again after the branch moved during the commit', async ({ cms, github, page }) => {

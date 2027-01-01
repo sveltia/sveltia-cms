@@ -1,5 +1,6 @@
 import { lockedBranch, mergeLockedBranch } from '$lib/services/backends/branch-access';
 import { dataGeneration, repositoryHead } from '$lib/services/backends/git/shared/head';
+import { clearLoadedFiles } from '$lib/services/backends/git/shared/loaded-files';
 import { unbornSetBranch } from '$lib/services/backends/git/shared/working-repository';
 import { endOfflineSession } from '$lib/services/backends/offline-session';
 import { stopRemoteChangePolling } from '$lib/services/backends/poll';
@@ -40,6 +41,7 @@ export const discardSiteData = () => {
   // The items of the files storing all the entries of a collection belong to this repository
   arrayFileItems.clear();
   repositoryHead.current = '';
+  clearLoadedFiles();
   lockedBranch.current = undefined;
   mergeLockedBranch.current = undefined;
   allUnpublishedEntries.current = [];

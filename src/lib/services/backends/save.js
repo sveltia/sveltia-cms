@@ -9,6 +9,7 @@ import { changeSet } from '$lib/services/backends/branch-selection';
 import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
 import { isDeployingCommit } from '$lib/services/backends/git/shared/commits';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
+import { applyLoadedFileChanges } from '$lib/services/backends/git/shared/loaded-files';
 import { ensureVerifiedSession } from '$lib/services/backends/offline-session';
 import { suspendChecksWhile } from '$lib/services/backends/refresh';
 import { tryCheckForRemoteChanges } from '$lib/services/backends/remote-check';
@@ -66,9 +67,10 @@ export const getCommitAuthor = () => {
 
 /**
  * Update the file cache with the given changes. This will update the file cache with the latest
- * file content and metadata, such as SHA and size, for Git-based backends. The cache stands for the
- * state of the repository as the user knows it, so a later fetch can tell the user’s own changes
- * from someone else’s by the SHA; that’s why an asset, which has no text to cache, is recorded too.
+ * file content and metadata, such as SHA and size, for Git-based backends, so a later load can
+ * restore the files from it instead of fetching them again. An asset, which has no text to cache,
+ * is recorded too, for its size and commit metadata. The cache is shared by all the tabs of the
+ * browser, so it doesn’t tell what this tab’s stores reflect: see `loaded-files.js` for that.
  * @param {object} args Arguments.
  * @param {FileChange[]} args.changes Committed changes.
  * @param {CommitResults} args.commit Commit results.
@@ -184,6 +186,7 @@ export const updateStores = ({
 
   applyAssetMetadataChanges(changes, files);
   applyEntryTemplateChanges(changes, files);
+  applyLoadedFileChanges(changes, files);
 };
 
 /**

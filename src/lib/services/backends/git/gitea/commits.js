@@ -58,8 +58,8 @@ import { encodePathSegments } from '$lib/services/utils/url';
 
 /**
  * Get the blob SHA of a file being updated, moved or deleted, as the user knows it. It normally
- * comes with the change, taken from the file cache or the asset list, but it can be missing, e.g.
- * while the cache is still being written after the site data is shown, or once it’s been cleared.
+ * comes with the change, being that of the version the site data reflects, but it can be missing,
+ * e.g. after a commit whose results didn’t include it.
  * Gitea accepts a change without one whatever the file is now, overwriting someone else’s change,
  * so the SHA is then looked up as of the commit the site data reflects rather than the branch head,
  * which keeps the guard working.
@@ -271,7 +271,7 @@ export const _resetLandedFiles = () => {
  */
 export const buildCommitFiles = async ({ changes, workflowBranch, landed }) => {
   // The API has no branch-level guard like GitHub’s `expectedHeadOid`, but an update, a move or a
-  // deletion carries the blob SHA of the file as the user knows it, taken from the cached file list
+  // deletion carries the blob SHA of the file as the user knows it, taken from the loaded site data
   // rather than looked up now, so the commit is refused if someone else has changed the file since.
   // Gitea doesn’t insist on one, so it’s never left out. A missing one is looked up, a few files at
   // a time

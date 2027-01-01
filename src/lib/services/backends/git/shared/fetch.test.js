@@ -8,7 +8,13 @@ import { fileCacheRevision } from '$lib/services/backends/file-cache-revision';
 import { graphqlVars } from '$lib/services/backends/git/shared/api';
 import { gitConfigFiles } from '$lib/services/backends/git/shared/config';
 import { dataGeneration, repositoryHead } from '$lib/services/backends/git/shared/head';
+import {
+  clearLoadedFiles,
+  getLoadedSha,
+  setLoadedFiles,
+} from '$lib/services/backends/git/shared/loaded-files';
 import { createFileList, describeFileList } from '$lib/services/backends/process';
+import { updateStores as updateSavedStores } from '$lib/services/backends/save';
 import { cmsConfigVersion } from '$lib/services/config';
 import { allEntries, dataLoaded, entryParseErrors } from '$lib/services/contents';
 import { prepareEntries } from '$lib/services/contents/file/process';
@@ -51,6 +57,7 @@ describe('git/shared/fetch', () => {
     allEntries.current = [];
     allAssets.current = [];
     repositoryHead.current = '';
+    clearLoadedFiles();
 
     mockMetaDB = {
       entries: vi.fn(),
@@ -551,7 +558,8 @@ describe('git/shared/fetch', () => {
         entries: [newEntry, newChangedEntry],
         errors: [],
       });
-      // The cache stands for the previous fetch: `b.md` has a different SHA now
+      // The previous fetch, which the stores reflect: `b.md` has a different SHA now
+      setLoadedFiles([entryFile, { ...changedFile, sha: 'sha2-old' }, assetFile]);
       mockCacheDB.entries.mockResolvedValue([
         ['posts/a.md', { sha: 'sha1', size: 10, text: 'a', meta: {} }],
         ['posts/b.md', { sha: 'sha2-old', size: 10, text: 'b', meta: {} }],
@@ -573,6 +581,167 @@ describe('git/shared/fetch', () => {
       expect(allEntries.current[0]).toBe(oldEntry);
       expect(allEntries.current[1]).toEqual({ ...newChangedEntry, id: 'b' });
       expect(allAssets.current[0]).toBe(oldAsset);
+    });
+
+    describe('file cache refreshed by another tab', () => {
+      const folder = { collectionName: 'posts' };
+      const fileA = { path: 'posts/a.md', name: 'a.md', sha: 'a1', type: 'entry', folder };
+      const fileB = { path: 'posts/b.md', name: 'b.md', sha: 'b1', type: 'entry', folder };
+      const asset = { path: 'img/a.png', name: 'a.png', sha: 'i1', type: 'asset' };
+      const newFileB = { ...fileB, sha: 'b2' };
+      const newAsset = { ...asset, sha: 'i2' };
+
+      /**
+       * Make an entry stored in the given file.
+       * @param {string} id Entry ID.
+       * @param {string} path File path.
+       * @param {number} [arrayIndex] Position, if the file stores all the entries.
+       * @returns {any} Entry.
+       */
+      const entry = (id, path, arrayIndex) => ({
+        id,
+        arrayIndex,
+        locales: { _default: { path } },
+      });
+
+      /**
+       * Set up the file list the next fetch gets, and the file cache.
+       * @param {any[]} files Files.
+       * @param {Record<string, string>} [cachedSHAs] SHAs in the cache, if they differ.
+       */
+      const setFiles = (files, cachedSHAs = {}) => {
+        vi.mocked(createFileList).mockImplementation(() => {
+          const list = files.map((file) => ({ ...file }));
+
+          return {
+            count: list.length,
+            entryFiles: list.filter(({ type }) => type === 'entry'),
+            assetFiles: list.filter(({ type }) => type === 'asset'),
+            configFiles: [],
+            assetMetadataFiles: [],
+            entryTemplateFiles: [],
+            allFiles: list,
+          };
+        });
+        mockCacheDB.entries.mockResolvedValue(
+          files.map(({ path, sha, type }) => [
+            path,
+            {
+              sha: cachedSHAs[path] ?? sha,
+              size: 10,
+              meta: {},
+              ...(type !== 'asset' && { text: `${path} ${sha}` }),
+            },
+          ]),
+        );
+      };
+
+      /**
+       * Run a fetch.
+       * @returns {Promise<void>} Result.
+       */
+      const run = () =>
+        fetchAndParseFiles({
+          repository: mockRepository,
+          fetchDefaultBranchName: mockFetchDefaultBranchName,
+          fetchLastCommit: mockFetchLastCommit,
+          fetchFileList: mockFetchFileList,
+          fetchFileContents: mockFetchFileContents,
+        });
+
+      /**
+       * Load the site data for the first time, filling the stores with the given entries.
+       * @param {any[]} files Files.
+       * @param {any[]} entries Entries.
+       */
+      const load = async (files, entries) => {
+        setFiles(files);
+        vi.mocked(prepareEntries).mockResolvedValue({ entries, errors: [] });
+        await run();
+        vi.mocked(prepareEntries).mockClear();
+        // The other tab has fetched the new head as well, and recorded it
+        repositoryHead.current = 'old-head';
+        mockMetaDB.entries.mockResolvedValue([['last_commit_hash', 'abc123']]);
+      };
+
+      beforeEach(() => {
+        mockFetchFileContents.mockResolvedValue({});
+      });
+
+      it('should reparse an entry and replace an asset the stores are behind on', async () => {
+        const oldA = entry('a', 'posts/a.md');
+
+        await load([fileA, fileB, asset], [oldA, entry('b', 'posts/b.md')]);
+
+        const [oldAsset] = allAssets.current;
+        const parsedB = entry('b-new', 'posts/b.md');
+
+        setFiles([fileA, newFileB, newAsset]);
+        vi.mocked(prepareEntries).mockResolvedValue({ entries: [parsedB], errors: [] });
+        await run();
+
+        expect(vi.mocked(prepareEntries).mock.calls[0][0]).toEqual([
+          expect.objectContaining({ path: 'posts/b.md', text: 'posts/b.md b2' }),
+        ]);
+        expect(allEntries.current[0]).toBe(oldA);
+        expect(allEntries.current[1]).toEqual({ ...parsedB, id: 'b' });
+        expect(allAssets.current[0]).not.toBe(oldAsset);
+        expect(allAssets.current[0].sha).toBe('i2');
+        expect(getLoadedSha('posts/b.md')).toBe('b2');
+      });
+
+      it('should keep an unchanged file even if the cache holds another SHA', async () => {
+        const oldA = entry('a', 'posts/a.md');
+
+        await load([fileA], [oldA]);
+
+        const parsedA = entry('a-new', 'posts/a.md');
+
+        setFiles([fileA], { 'posts/a.md': 'a2' });
+        vi.mocked(prepareEntries).mockResolvedValue({ entries: [parsedA], errors: [] });
+        await run();
+
+        expect(allEntries.current[0]).toBe(oldA);
+      });
+
+      it('should replace the entries of a file storing all of them', async () => {
+        const file = { ...fileA, path: 'data/posts.json', name: 'posts.json' };
+        const path = 'data/posts.json';
+
+        await load([file], [entry('0', path, 0), entry('1', path, 1)]);
+
+        const parsed = [
+          { ...entry('new-0', path, 0), slug: 'changed-0' },
+          { ...entry('new-1', path, 1), slug: 'changed-1' },
+        ];
+
+        setFiles([{ ...file, sha: 'a2' }]);
+        vi.mocked(prepareEntries).mockResolvedValue({ entries: parsed, errors: [] });
+        await run();
+
+        expect(allEntries.current).toEqual([
+          { ...parsed[0], id: '0' },
+          { ...parsed[1], id: '1' },
+        ]);
+      });
+
+      it('should not count a file the user has saved as changed', async () => {
+        await load([fileA], [entry('a', 'posts/a.md')]);
+
+        const savedEntry = entry('a', 'posts/a.md');
+
+        updateSavedStores({
+          changes: [{ action: 'update', path: 'posts/a.md', data: 'saved' }],
+          savedEntries: [savedEntry],
+          savedAssets: [],
+          files: { 'posts/a.md': { sha: 'a2' } },
+        });
+        setFiles([{ ...fileA, sha: 'a2' }]);
+        vi.mocked(prepareEntries).mockResolvedValue({ entries: [], errors: [] });
+        await run();
+
+        expect(allEntries.current[0]).toBe(savedEntry);
+      });
     });
 
     it('looks up the default branch a change set goes to', async () => {

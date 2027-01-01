@@ -4,6 +4,7 @@ import { createUpdateToast } from '$lib/services/app/update-toast';
 import { backend } from '$lib/services/backends';
 import { lockedBranch } from '$lib/services/backends/branch-access';
 import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
+import { clearLoadedFiles, setLoadedFiles } from '$lib/services/backends/git/shared/loaded-files';
 import { ensureVerifiedSession } from '$lib/services/backends/offline-session';
 import { checkForRemoteChanges } from '$lib/services/backends/refresh';
 import { saveChanges } from '$lib/services/backends/save';
@@ -116,6 +117,7 @@ const usePosts = (entries) => {
 };
 
 beforeEach(() => {
+  clearLoadedFiles();
   cache = {};
   formatted = {};
   mockOpenAuthoring.current = false;
@@ -351,6 +353,30 @@ describe('planResave()', () => {
 
     expect((await planResave()).fileCount).toBe(0);
     expect(fetchFileText).toHaveBeenCalledWith('a.md', { working: true });
+  });
+
+  test('reads a file from the backend if another tab has cached another version', async () => {
+    const fetchFileText = vi.fn(async () => 'new\n');
+
+    usePosts([createEntry('a.md')]);
+    setLoadedFiles([{ path: 'a.md', sha: 'loaded' }]);
+    cache = { 'a.md': { sha: 'other', text: 'old\n' } };
+    mockBackend.current = /** @type {any} */ ({ isGit: true, fetchFileText });
+
+    expect((await planResave()).fileCount).toBe(0);
+    expect(fetchFileText).toHaveBeenCalledWith('a.md', { working: true });
+  });
+
+  test('uses the cached text of the version this tab has loaded', async () => {
+    const fetchFileText = vi.fn(async () => 'old\n');
+
+    usePosts([createEntry('a.md')]);
+    setLoadedFiles([{ path: 'a.md', sha: 'loaded' }]);
+    cache = { 'a.md': { sha: 'loaded', text: 'new\n' } };
+    mockBackend.current = /** @type {any} */ ({ isGit: true, fetchFileText });
+
+    expect((await planResave()).fileCount).toBe(0);
+    expect(fetchFileText).not.toHaveBeenCalled();
   });
 
   test('reads the files of a local repository rather than the cache', async () => {

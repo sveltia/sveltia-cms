@@ -1,7 +1,9 @@
 import { expect } from '@playwright/test';
 
 /**
- * @import { FileChooser, Locator, Page } from '@playwright/test';
+ * @import { FileChooser, Locator, Page, Request } from '@playwright/test';
+ * @import { MockGitea } from './gitea.js';
+ * @import { MockGitHub } from './github.js';
  * @import { CMS } from './test.js';
  */
 
@@ -492,4 +494,159 @@ export const editSlug = async (cms, page, slug) => {
   await panel.getByRole('textbox', { name: 'Slug' }).fill(slug);
   await panel.getByRole('textbox', { name: 'Slug' }).press('Enter');
   await expect(panel.getByText(slug, { exact: true })).toBeVisible();
+};
+
+/**
+ * Read what the file cache in IndexedDB, which all the tabs of a browser share, holds for a file.
+ * @param {Page} page Page.
+ * @param {string} path File path.
+ * @returns {Promise<{ head?: string, sha?: string }>} Commit the cache is recorded at, and blob SHA
+ * of the cached file.
+ */
+const readFileCache = (page, path) =>
+  page.evaluate(async (filePath) => {
+    /**
+     * Get the result of an IndexedDB request.
+     * @param {IDBRequest} request Request.
+     * @returns {Promise<any>} Result.
+     */
+    const getResult = (request) =>
+      new Promise((resolve, reject) => {
+        request.addEventListener('success', () => resolve(request.result));
+        request.addEventListener('error', () => reject(request.error));
+      });
+
+    /** @type {{ head?: string, sha?: string }} */
+    const cache = {};
+
+    await Promise.all(
+      (await indexedDB.databases()).map(async ({ name }) => {
+        const db = await getResult(indexedDB.open(/** @type {string} */ (name)));
+        const storeNames = ['meta', 'file-cache'];
+
+        if (storeNames.every((storeName) => db.objectStoreNames.contains(storeName))) {
+          const transaction = db.transaction(storeNames);
+
+          const [head, file] = await Promise.all([
+            getResult(transaction.objectStore('meta').get('last_commit_hash')),
+            getResult(transaction.objectStore('file-cache').get(filePath)),
+          ]);
+
+          Object.assign(cache, { head, sha: file?.sha });
+        }
+
+        db.close();
+      }),
+    );
+
+    return cache;
+  }, path);
+
+/**
+ * Open the first post of a mocked Git repository in one tab, ready to be edited, then open the CMS
+ * in a second tab of the same browser. The first tab has finished its own check for changes by the
+ * time this returns, and any check it makes from then on is recorded, so a test can tell that it
+ * hasn’t learned of a change by itself. Other requests, e.g. for the deploy status, don’t matter.
+ * @param {object} args Arguments.
+ * @param {CMS} args.cms CMS fixture.
+ * @param {Page} args.page First tab.
+ * @param {MockGitHub | MockGitea} args.host Mocked Git service.
+ * @param {string} args.path Path of the first post in the repository.
+ * @param {(request: Request) => boolean} args.isHeadRequest Whether a request asks for the head of
+ * the branch, which is how a check for changes starts.
+ * @returns {Promise<{ editor: Locator, otherPage: Page, requests: string[] }>} Content editor in
+ * the first tab, the second tab, and the requests the first tab has checked for changes with.
+ */
+const openFirstPostWithOtherTab = async ({ cms, page, host, path, isHeadRequest }) => {
+  await cms.open();
+  await expect(page.getByRole('row', { name: /First Post/ })).toBeVisible();
+  // The first tab is done writing the cache, so it can’t write over what the second one writes
+  await expect
+    .poll(() => readFileCache(page, path))
+    .toEqual({ head: host.head.oid, sha: host.head.tree.get(path) });
+
+  // Opening an entry checks for changes
+  const checked = page.waitForResponse((response) => isHeadRequest(response.request()));
+  const editor = await openFirstPost(page);
+
+  await (await checked).finished();
+
+  /** @type {string[]} */
+  const requests = [];
+
+  page.on('request', (request) => {
+    if (isHeadRequest(request)) {
+      requests.push(`${request.method()} ${request.url()}`);
+    }
+  });
+
+  const otherPage = await page.context().newPage();
+
+  // The session is in `localStorage`, which the tabs share, so this one signs in on its own
+  await otherPage.goto(cms.adminPath);
+  await expect(otherPage.getByRole('row', { name: /First Post/ })).toBeVisible();
+
+  return { editor, otherPage, requests };
+};
+
+/**
+ * Check that saving the first post in one tab warns about a colleague’s change that another tab has
+ * loaded, and that it can be saved anyway.
+ * @param {Parameters<typeof openFirstPostWithOtherTab>[0]} args Arguments.
+ */
+export const checkWarningAfterOtherTabLoads = async (args) => {
+  const { page, host, path } = args;
+  const { editor, otherPage, requests } = await openFirstPostWithOtherTab(args);
+
+  host.commit({ [path]: '---\ntitle: First Post\n---\n\nHello from Alex!\n' });
+  await otherPage.reload();
+  // The other tab has put the colleague’s version in the shared cache
+  await expect
+    .poll(() => readFileCache(otherPage, path))
+    .toEqual({ head: host.head.oid, sha: host.head.tree.get(path) });
+
+  await editor.getByRole('textbox', { name: 'Body' }).fill('Hello from Mona!');
+  // The first tab hasn’t checked for changes by itself
+  expect(requests).toEqual([]);
+  await editor.getByRole('button', { name: 'Save' }).click();
+
+  const dialog = page.getByRole('alertdialog', { name: 'Entry Changed by Someone Else' });
+
+  await expect(dialog).toBeVisible();
+  expect(host.received).toHaveLength(0);
+  await dialog.getByRole('button', { name: 'Save Anyway' }).click();
+
+  await expect
+    .poll(() => host.readFile(path))
+    .toBe('---\ntitle: First Post\n---\n\nHello from Mona!\n');
+};
+
+/**
+ * Check that saving the first post in one tab warns about a change saved in another tab, and
+ * doesn’t write over it.
+ * @param {Parameters<typeof openFirstPostWithOtherTab>[0]} args Arguments.
+ */
+export const checkWarningAfterOtherTabSaves = async (args) => {
+  const { page, host, path } = args;
+  const { editor, otherPage, requests } = await openFirstPostWithOtherTab(args);
+  const otherEditor = await openFirstPost(otherPage);
+
+  await otherEditor.getByRole('textbox', { name: 'Body' }).fill('Hello from the other tab!');
+  await saveEntry(otherEditor);
+  expect(host.received).toHaveLength(1);
+  // The other tab has put its version in the shared cache
+  await expect
+    .poll(async () => (await readFileCache(otherPage, path)).sha)
+    .toBe(host.head.tree.get(path));
+
+  await editor.getByRole('textbox', { name: 'Body' }).fill('Hello from Mona!');
+  // The first tab hasn’t checked for changes by itself
+  expect(requests).toEqual([]);
+  await editor.getByRole('button', { name: 'Save' }).click();
+
+  await expect(
+    page.getByRole('alertdialog', { name: 'Entry Changed by Someone Else' }),
+  ).toBeVisible();
+  expect(host.received).toHaveLength(1);
+  expect(host.readFile(path)).toBe('---\ntitle: First Post\n---\n\nHello from the other tab!\n');
 };

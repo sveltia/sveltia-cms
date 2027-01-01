@@ -2,6 +2,7 @@
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { setLoadedFiles } from '$lib/services/backends/git/shared/loaded-files';
 import { fillTemplate } from '$lib/services/common/template';
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
 import {
@@ -84,8 +85,16 @@ const entry = (id, subPath) => ({
   },
 });
 
-/** File cache database the previous SHA of each file is looked up in. */
+/** File cache database, which the previous SHA of a file is no longer looked up in. */
 const cacheDB = { get: vi.fn() };
+
+/** Files the stores reflect, which the previous SHA of each file is taken from. */
+const loadedFiles = [
+  'docs/intro/_index.md',
+  'docs/intro/deep/_index.md',
+  'docs/intro/_index.en.md',
+  'fr/a-propos/equipe/_index.md',
+].map((path) => ({ path: `content/pages/${path}`, sha: 'sha' }));
 
 /** @type {any} */
 const collection = {
@@ -107,7 +116,7 @@ beforeEach(() => {
   vi.mocked(isEntryCollection).mockImplementation(
     (_collection) => typeof _collection?.folder === 'string' && !Array.isArray(_collection?.files),
   );
-  cacheDB.get.mockResolvedValue({ sha: 'sha' });
+  setLoadedFiles(loadedFiles);
   vi.mocked(createSyntheticDraft).mockReturnValue({ synthetic: true });
   vi.mocked(resolveCacheDB).mockReturnValue(cacheDB);
   vi.mocked(buildSingleFileContent).mockReturnValue({ title: 'Single' });
@@ -734,7 +743,6 @@ describe('buildNestedMoveChanges()', () => {
           data: 'formatted',
         },
       ]);
-      expect(cacheDB.get).toHaveBeenCalledWith('content/pages/fr/a-propos/equipe/_index.md');
       expect(vi.mocked(serializeContent)).toHaveBeenCalledWith(
         expect.objectContaining({
           locale: 'fr',

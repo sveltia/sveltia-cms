@@ -2,6 +2,7 @@
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { clearLoadedFiles, setLoadedFiles } from '$lib/services/backends/git/shared/loaded-files';
 import { getArrayItemTarget } from '$lib/services/contents/draft/save/changes';
 import {
   buildEntryUpdateChanges,
@@ -29,6 +30,7 @@ const _file = { format: 'yaml-frontmatter' };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  clearLoadedFiles();
 });
 
 describe('createSyntheticDraft()', () => {
@@ -95,9 +97,9 @@ describe('buildEntryUpdateChanges()', () => {
       locales: { _default: { slug: 'a', path: 'content/a.md', content: { title: 'A' } } },
     };
 
-    const cacheDB = { get: vi.fn(async (path) => ({ sha: `sha:${path}` })) };
+    setLoadedFiles(Object.values(entry.locales).map(({ path }) => ({ path, sha: `sha:${path}` })));
 
-    expect(await buildEntryUpdateChanges({ collection, entry, draft: {}, cacheDB })).toEqual([
+    expect(await buildEntryUpdateChanges({ collection, entry, draft: {} })).toEqual([
       {
         action: 'update',
         slug: 'a',
@@ -167,9 +169,9 @@ describe('buildEntryUpdateChanges()', () => {
       locales: { en: { slug: 'a', path: 'en/a.md', content: { title: 'A' } } },
     };
 
-    const cacheDB = { get: vi.fn(async (path) => ({ sha: `sha:${path}` })) };
+    setLoadedFiles(Object.values(entry.locales).map(({ path }) => ({ path, sha: `sha:${path}` })));
 
-    expect(await buildEntryUpdateChanges({ collection, entry, draft: {}, cacheDB })).toEqual([
+    expect(await buildEntryUpdateChanges({ collection, entry, draft: {} })).toEqual([
       {
         action: 'update',
         slug: 'a',

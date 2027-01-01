@@ -3,6 +3,7 @@ import { IndexedDB } from '@sveltia/utils/storage';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { backend } from '$lib/services/backends';
+import { clearLoadedFiles, setLoadedFiles } from '$lib/services/backends/git/shared/loaded-files';
 import { formatEntryData } from '$lib/services/contents/draft/save/entry-file';
 import {
   buildEntryFileChanges,
@@ -25,13 +26,16 @@ const _file = { format: 'yaml-frontmatter' };
 const entry = { slug: 'a', locales: {} };
 
 /**
- * Create a cache database mock holding the SHA of the given files.
+ * Record the SHA of the given files as the ones the stores reflect, and create a cache database
+ * mock holding newer ones, as another tab would have left it.
  * @param {Record<string, string>} shaMap Map of file paths to SHAs.
  * @returns {any} Cache database.
  */
-const createCacheDB = (shaMap) => ({
-  get: vi.fn(async (path) => (path in shaMap ? { sha: shaMap[path] } : undefined)),
-});
+const loadFiles = (shaMap) => {
+  setLoadedFiles(Object.entries(shaMap).map(([path, sha]) => ({ path, sha })));
+
+  return { get: vi.fn(async () => ({ sha: 'newer' })) };
+};
 
 const singleFileConfig = {
   _i18n: { i18nEnabled: false, allLocales: ['_default'], defaultLocale: '_default' },
@@ -45,6 +49,10 @@ const multiFileConfig = {
     structureMap: { i18nSingleFile: false, i18nSingleFileDefaultRoot: false },
   },
 };
+
+beforeEach(() => {
+  clearLoadedFiles();
+});
 
 describe('resolveCacheDB()', () => {
   beforeEach(() => {
@@ -72,43 +80,23 @@ describe('resolveCacheDB()', () => {
 
 describe('getPreviousSha()', () => {
   test('returns undefined when previousPath is undefined', async () => {
-    const result = await getPreviousSha({ previousPath: undefined, cacheDB: undefined });
+    const result = await getPreviousSha({ previousPath: undefined });
 
     expect(result).toBeUndefined();
   });
 
-  test('returns undefined when cache entry not found', async () => {
-    const mockCacheDB = {
-      get: vi.fn().mockResolvedValue(undefined),
-    };
-
-    const result = await getPreviousSha({
-      previousPath: 'posts/old-post.md',
-      cacheDB: mockCacheDB,
-    });
+  test('returns undefined for a file the stores don’t reflect', async () => {
+    const result = await getPreviousSha({ previousPath: 'posts/old-post.md' });
 
     expect(result).toBeUndefined();
-    expect(mockCacheDB.get).toHaveBeenCalledWith('posts/old-post.md');
   });
 
-  test('returns sha from cache when found', async () => {
-    const mockCacheDB = {
-      get: vi.fn().mockResolvedValue({ sha: 'abc123' }),
-    };
-
-    const result = await getPreviousSha({
-      previousPath: 'posts/old-post.md',
-      cacheDB: mockCacheDB,
-    });
+  test('returns the SHA the stores reflect, not a newer one in the cache', async () => {
+    const cacheDB = loadFiles({ 'posts/old-post.md': 'abc123' });
+    const result = await getPreviousSha({ previousPath: 'posts/old-post.md', cacheDB });
 
     expect(result).toBe('abc123');
-    expect(mockCacheDB.get).toHaveBeenCalledWith('posts/old-post.md');
-  });
-
-  test('returns undefined without a cache database', async () => {
-    expect(
-      await getPreviousSha({ previousPath: 'posts/old-post.md', cacheDB: undefined }),
-    ).toBeUndefined();
+    expect(cacheDB.get).not.toHaveBeenCalled();
   });
 });
 
@@ -150,7 +138,7 @@ describe('buildEntryFileChanges()', () => {
   });
 
   test('plans a single file without a locale', async () => {
-    const cacheDB = createCacheDB({ 'posts/old.md': 'sha-old' });
+    const cacheDB = loadFiles({ 'posts/old.md': 'sha-old' });
 
     const planChange = vi.fn(() => ({
       action: 'move',
@@ -181,7 +169,7 @@ describe('buildEntryFileChanges()', () => {
         data: 'data:single',
       },
     ]);
-    expect(cacheDB.get).toHaveBeenCalledWith('posts/old.md');
+    expect(cacheDB.get).not.toHaveBeenCalled();
     expect(formatEntryData).toHaveBeenCalledTimes(1);
     expect(formatEntryData).toHaveBeenCalledWith({
       draft,
@@ -396,7 +384,7 @@ describe('buildEntryFileChanges()', () => {
   );
 
   test('plans one file per locale in the order of the locales', async () => {
-    const cacheDB = createCacheDB({ 'en/a.md': 'sha-en', 'fr/a.md': 'sha-fr' });
+    const cacheDB = loadFiles({ 'en/a.md': 'sha-en', 'fr/a.md': 'sha-fr' });
 
     // Resolve the data of the first locale last, so the order can’t follow the completion order
     vi.mocked(formatEntryData).mockImplementation(
@@ -503,7 +491,7 @@ describe('buildEntryFileChanges()', () => {
   });
 
   test('deletes a file without formatting its data', async () => {
-    const cacheDB = createCacheDB({ 'fr/a.md': 'sha-fr' });
+    const cacheDB = loadFiles({ 'fr/a.md': 'sha-fr' });
 
     const planChange = vi.fn((locale) =>
       locale === 'fr'
@@ -529,7 +517,7 @@ describe('buildEntryFileChanges()', () => {
   });
 
   test('looks up the previous SHA by the current path, not the new or previous path', async () => {
-    const cacheDB = createCacheDB({
+    const cacheDB = loadFiles({
       'posts/current.md': 'sha-current',
       'posts/new.md': 'sha-new',
       'posts/previous.md': 'sha-previous',
@@ -550,14 +538,12 @@ describe('buildEntryFileChanges()', () => {
       })),
     });
 
-    expect(cacheDB.get).toHaveBeenCalledTimes(1);
-    expect(cacheDB.get).toHaveBeenCalledWith('posts/current.md');
     expect(changes[0].previousSha).toBe('sha-current');
     expect(changes[0]).not.toHaveProperty('currentPath');
   });
 
   test('leaves the previous SHA undefined for a new file', async () => {
-    const cacheDB = createCacheDB({ 'posts/a.md': 'sha-a' });
+    const cacheDB = loadFiles({ 'posts/a.md': 'sha-a' });
 
     const [change] = await buildEntryFileChanges({
       draft,

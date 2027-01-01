@@ -1,4 +1,5 @@
 import { backend } from '$lib/services/backends';
+import { getLoadedSha } from '$lib/services/backends/git/shared/loaded-files';
 import { formatEntryData } from '$lib/services/contents/draft/save/entry-file';
 import { getSavedFileConfig } from '$lib/services/contents/file/detected-formats';
 import { peekFileState, takeOverFileState } from '$lib/services/contents/file/state';
@@ -16,7 +17,6 @@ import { getRepositoryDatabase } from '$lib/services/utils/database';
  * InternalCollectionFile,
  * InternalI18nOptions,
  * InternalLocaleCode,
- * RepositoryFileInfo,
  * } from '$lib/types/private';
  */
 
@@ -43,21 +43,14 @@ export const resolveCacheDB = (provided) => {
 };
 
 /**
- * Get the previous SHA of the file from the cache database.
- * @param {object} args Arguments.
- * @param {string | undefined} args.previousPath Previous file path.
- * @param {IndexedDB | undefined} args.cacheDB Cache database for file info.
- * @returns {Promise<string | undefined>} Previous SHA or `undefined` if not found.
+ * Get the previous SHA of the file, that of the version the stores reflect. It’s not taken from the
+ * file cache, which another tab may have updated with a newer version.
+ * @param {{ previousPath: string | undefined, cacheDB?: IndexedDB }} args Arguments: the previous
+ * file path, and a cache database, which isn’t used.
+ * @returns {Promise<string | undefined>} Previous SHA or `undefined` if not known.
  */
-export const getPreviousSha = async ({ previousPath, cacheDB }) => {
-  if (!previousPath) {
-    return undefined;
-  }
-
-  const cache = /** @type {RepositoryFileInfo | undefined} */ (await cacheDB?.get(previousPath));
-
-  return cache?.sha;
-};
+export const getPreviousSha = async ({ previousPath }) =>
+  previousPath ? getLoadedSha(previousPath) : undefined;
 
 /**
  * Check if the entries of a collection are stored in a single file each, rather than in a file per

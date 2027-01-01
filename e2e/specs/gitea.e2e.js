@@ -2,6 +2,8 @@ import { createPNG } from '../fixtures/files.js';
 import { getBlobSHA } from '../fixtures/git.js';
 import { expect, GITEA_CONFIG, test } from '../fixtures/test.js';
 import {
+  checkWarningAfterOtherTabLoads,
+  checkWarningAfterOtherTabSaves,
   enableDeveloperMode,
   getCommitURL,
   getEditor,
@@ -12,11 +14,17 @@ import {
 } from '../fixtures/ui.js';
 
 /**
- * @import { Locator, Page } from '@playwright/test';
+ * @import { Locator, Page, Request } from '@playwright/test';
  */
 
 const POST_PATH = 'content/posts/first-post.md';
 const FIRST_POST = '---\ntitle: First Post\n---\n\nHello, world!\n';
+/**
+ * Whether a request asks for the head of the branch.
+ * @param {Request} request Request.
+ * @returns {boolean} Result.
+ */
+const isHeadRequest = (request) => new URL(request.url()).pathname.endsWith('/branches/main');
 
 test.use({ config: GITEA_CONFIG });
 
@@ -287,6 +295,18 @@ test('warns before saving over a colleague’s change', async ({ cms, gitea, pag
   await expect
     .poll(() => gitea.readFile(POST_PATH))
     .toBe('---\ntitle: First Post\n---\n\nHello from Mona!\n');
+});
+
+test('warns before saving over a colleague’s change another tab has loaded', async ({
+  cms,
+  gitea,
+  page,
+}) => {
+  await checkWarningAfterOtherTabLoads({ cms, page, host: gitea, path: POST_PATH, isHeadRequest });
+});
+
+test('warns before saving over a change saved in another tab', async ({ cms, gitea, page }) => {
+  await checkWarningAfterOtherTabSaves({ cms, page, host: gitea, path: POST_PATH, isHeadRequest });
 });
 
 test.describe('with `prompt_commit_messages` on', () => {

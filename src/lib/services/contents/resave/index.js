@@ -12,6 +12,7 @@
 import { backend } from '$lib/services/backends';
 import { lockedBranch } from '$lib/services/backends/branch-access';
 import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
+import { getLoadedSha } from '$lib/services/backends/git/shared/loaded-files';
 import { ensureVerifiedSession } from '$lib/services/backends/offline-session';
 import { tryCheckForRemoteChanges } from '$lib/services/backends/remote-check';
 import { isConfigReadonly, isReadonly, isViewer } from '$lib/services/config/readonly';
@@ -167,7 +168,9 @@ export const isSameText = (original, data) =>
 
 /**
  * Read the current text of a file. The local backend shares the cache with the remote repository,
- * whose files aren’t necessarily the ones on the disk, so they are read from there.
+ * whose files aren’t necessarily the ones on the disk, so they are read from there. The cache is
+ * also shared with other tabs, so it’s only used for the version this tab has loaded, which is the
+ * one a commit states it changes.
  * @param {string} path File path.
  * @param {IndexedDB} [cacheDB] File cache database, when available.
  * @returns {Promise<string | undefined>} Text, or `undefined` if it can’t be read.
@@ -180,7 +183,9 @@ export const readFileText = async (path, cacheDB) => {
     : undefined;
 
   // The file is compared with the branch it’s saved to, which can be one chosen in the URL
-  return cached?.text ?? (await fetchFileText?.(path, { working: true }));
+  const text = cached?.sha === getLoadedSha(path) ? cached?.text : undefined;
+
+  return text ?? (await fetchFileText?.(path, { working: true }));
 };
 
 /**

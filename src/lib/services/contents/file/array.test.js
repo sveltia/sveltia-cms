@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { backend } from '$lib/services/backends';
+import { clearLoadedFiles, setLoadedFiles } from '$lib/services/backends/git/shared/loaded-files';
 import { allEntries } from '$lib/services/contents';
 import { getCollection } from '$lib/services/contents/collection';
 import {
@@ -101,6 +102,7 @@ beforeEach(() => {
   arrayFileItems.clear();
   fileStates.clear();
   fileStates.clear();
+  clearLoadedFiles();
   allEntries.current = [];
   // @ts-ignore
   backend.current = undefined;
@@ -383,21 +385,21 @@ describe('Test combineArrayFileChanges()', () => {
     ]);
   });
 
-  test('updates an existing file with the SHA from the file cache', async () => {
-    const get = vi.fn(async () => ({ sha: 'abc123' }));
+  test('updates an existing file with the SHA the stores reflect, not the cached one', async () => {
+    const get = vi.fn(async () => ({ sha: 'newer' }));
 
     registerArrayFile();
     arrayFileItems.set(path, [{ title: 'A' }, { title: 'B' }]);
     // @ts-ignore
     backend.current = { repository: { databaseName: 'db' } };
     vi.mocked(getRepositoryDatabase).mockReturnValue(/** @type {any} */ ({ get }));
+    setLoadedFiles([{ path, sha: 'abc123' }]);
 
     const { changes } = await combineArrayFileChanges([
       { action: 'update', path, slug: '1', arrayOrder: [{ index: 1 }, { index: 0 }] },
     ]);
 
-    expect(getRepositoryDatabase).toHaveBeenCalledWith({ databaseName: 'db' }, 'file-cache');
-    expect(get).toHaveBeenCalledWith(path);
+    expect(get).not.toHaveBeenCalled();
     expect(changes).toEqual([
       {
         action: 'update',

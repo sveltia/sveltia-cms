@@ -6,6 +6,11 @@ import { backend } from '$lib/services/backends';
 import { changeSet } from '$lib/services/backends/branch-selection';
 import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
+import {
+  clearLoadedFiles,
+  getLoadedSha,
+  setLoadedFiles,
+} from '$lib/services/backends/git/shared/loaded-files';
 import { checkForRemoteChanges, suspendChecksWhile } from '$lib/services/backends/refresh';
 import { cmsConfig } from '$lib/services/config';
 import { allEntries } from '$lib/services/contents';
@@ -115,6 +120,7 @@ describe('save', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    clearLoadedFiles();
     vi.mocked(suspendChecksWhile).mockImplementation((commit) => commit());
     vi.mocked(promptCommitMessage).mockImplementation(async (_changes, options) => options);
     vi.mocked(combineArrayFileChanges).mockImplementation(async (changes) => ({
@@ -253,6 +259,23 @@ describe('save', () => {
 
       // Replace the IndexedDB mock implementation
       vi.mocked(IndexedDB).mockImplementation(MockIndexedDB);
+    });
+
+    test('should not touch the record of the files the stores reflect', async () => {
+      setLoadedFiles([{ path: 'a.md', sha: 'a1' }]);
+
+      await updateCache({
+        changes: [{ action: /** @type {CommitAction} */ ('update'), path: 'a.md', data: 'a' }],
+        commit: {
+          sha: 'commit-sha',
+          files: { 'a.md': { sha: 'a2' } },
+          author: undefined,
+          date: new Date(),
+        },
+      });
+
+      expect(mockCacheDB.set).toHaveBeenCalled();
+      expect(getLoadedSha('a.md')).toBe('a1');
     });
 
     test('should return early when no database name is available', async () => {
@@ -536,6 +559,46 @@ describe('save', () => {
   describe('updateStores', () => {
     beforeEach(() => {
       vi.clearAllMocks();
+    });
+
+    test('should record the SHAs of the files the user has committed', () => {
+      setLoadedFiles([
+        { path: 'a.md', sha: 'a1' },
+        { path: 'b.md', sha: 'b1' },
+        { path: 'c.md', sha: 'c1' },
+      ]);
+
+      updateStores({
+        changes: [
+          { action: 'create', path: 'd.md', data: 'd' },
+          { action: 'update', path: 'a.md', data: 'a' },
+          { action: 'move', path: 'e.md', previousPath: 'b.md', data: 'b' },
+          { action: 'delete', path: 'c.md' },
+        ],
+        savedEntries: [],
+        savedAssets: [],
+        files: { 'd.md': { sha: 'd1' }, 'a.md': { sha: 'a2' }, 'e.md': { sha: 'e1' } },
+      });
+
+      expect(['a.md', 'b.md', 'c.md', 'd.md', 'e.md'].map(getLoadedSha)).toEqual([
+        'a2',
+        undefined,
+        undefined,
+        'd1',
+        'e1',
+      ]);
+    });
+
+    test('should forget a committed file whose new SHA isn’t known', () => {
+      setLoadedFiles([{ path: 'a.md', sha: 'a1' }]);
+
+      updateStores({
+        changes: [{ action: 'update', path: 'a.md', data: 'a' }],
+        savedEntries: [],
+        savedAssets: [],
+      });
+
+      expect(getLoadedSha('a.md')).toBeUndefined();
     });
 
     test('should update the entry template files', () => {

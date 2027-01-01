@@ -15,6 +15,7 @@ import {
   updateCache,
 } from '$lib/services/backends/git/shared/file-cache';
 import { createStaleCheck, repositoryHead } from '$lib/services/backends/git/shared/head';
+import { getLoadedSha, setLoadedFiles } from '$lib/services/backends/git/shared/loaded-files';
 import { parseFiles, updateStores } from '$lib/services/backends/git/shared/parse-files';
 import { resolveBaseBranch } from '$lib/services/backends/git/shared/repository';
 import { scopeFileFetchers } from '$lib/services/backends/git/shared/scope';
@@ -178,10 +179,11 @@ const loadContents = async ({
 
   restoreCachedFileData({ allFiles, cachedFiles });
 
-  // What differs from the last fetch, which the cache stands for; the user’s own commits keep it up
-  // to date, so their files don’t count. Everything is new on a first load into an empty cache
+  // What differs from what this tab’s stores reflect; the user’s own commits keep that up to date,
+  // so their files don’t count. The cache can’t tell this, as another tab may have refreshed it.
+  // Everything is new on a first load
   const changedPaths = new Set(
-    allFiles.filter(({ path, sha }) => cachedFiles[path]?.sha !== sha).map(({ path }) => path),
+    allFiles.filter(({ path, sha }) => getLoadedSha(path) !== sha).map(({ path }) => path),
   );
 
   // A file is fetched again until its metadata is cached along with its text
@@ -232,6 +234,7 @@ const loadContents = async ({
  * @param {string | undefined} args.lastConfigHash The CMS configuration hash the files were
  * fetched for.
  * @param {string} args.lastCommitHash The commit hash the files were fetched at.
+ * @param {BaseFileListItem[]} args.allFiles All the files the stores are updated with.
  * @param {string | undefined} args.branch Branch the files were fetched from.
  * @param {string} args.cacheOwner User the files were fetched by.
  * @param {() => Promise<void>} args.startCacheUpdate Function to update the file cache, called once
@@ -249,6 +252,7 @@ const finishLoad = async ({
   metaDB,
   lastConfigHash,
   lastCommitHash,
+  allFiles,
   branch,
   cacheOwner,
   startCacheUpdate,
@@ -262,6 +266,7 @@ const finishLoad = async ({
   }
 
   updateStores(data);
+  setLoadedFiles(allFiles);
   lastParseKey = parseKey;
   // Recorded once the stores reflect the commit, so a check made in the meantime still sees the
   // previous head and knows the data isn’t there yet
@@ -397,6 +402,7 @@ export const fetchAndParseFiles = async ({
   if (!fileList.count) {
     await finishLoad({
       ...finishArgs,
+      allFiles: [],
       data: { entries: [], assets: [], configFiles: [] },
       readyMessage: 'The site data is ready: no files to load',
       /**
@@ -442,6 +448,7 @@ export const fetchAndParseFiles = async ({
 
   await finishLoad({
     ...finishArgs,
+    allFiles: fileList.allFiles,
     data: { entries, assets, configFiles, metadataFiles, templateFiles, errors, changedPaths },
     readyMessage: 'The site data is ready',
     /**

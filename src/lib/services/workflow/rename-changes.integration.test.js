@@ -4,6 +4,7 @@
 import { beforeAll, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 
 import { getAssetFolder } from '$lib/services/assets/folders';
+import { setLoadedFiles } from '$lib/services/backends/git/shared/loaded-files';
 import { getCollection } from '$lib/services/contents/collection';
 import { buildReferenceChanges } from '$lib/services/contents/draft/save/reference-changes';
 import { fileStates } from '$lib/services/contents/file/state';
@@ -213,6 +214,9 @@ describe('renaming an entry again in a pull request', () => {
       cache.set(getPath(entry), { text: `published ${entry.slug}`, sha: `sha-${entry.slug}` });
       fileStates.set(getPath(entry), { leadingComment: `# ${entry.slug}` });
     });
+    setLoadedFiles(
+      [hello, bye].map((entry) => ({ path: getPath(entry), sha: `sha-${entry.slug}` })),
+    );
   });
 
   const rename = (slug) => createEntry('products', slug, { title: 'Drill' });
@@ -329,8 +333,13 @@ describe('renaming an entry again in a pull request', () => {
 
     // Entries published since the first rename aren’t changed on the branch
     setEntries([about, team, drill, late]);
-    cache.set(getPath(team), { text: 'published team', sha: 'sha-team' });
-    cache.set(getPath(late), { text: 'published late', sha: 'sha-late' });
+    cache.set(getPath(team), { text: 'published team', sha: 'newer' });
+    cache.set(getPath(late), { text: 'published late', sha: 'newer' });
+    // The SHAs the stores reflect, not newer ones another tab may have cached
+    setLoadedFiles([
+      { path: getPath(team), sha: 'sha-team' },
+      { path: getPath(late), sha: 'sha-late' },
+    ]);
 
     allUnpublishedEntries.current = [entry];
 
