@@ -3476,6 +3476,10 @@ config:
     invalid_transformation_quality: The `quality` option for the `{$key}` transformation is invalid. It must be an integer between 0 and 100.
     # {$prop} is either `width` or `height`; {$key} is the transformation key
     invalid_transformation_size: The `{$prop}` option for the `{$key}` transformation is invalid. It must be a positive integer.
+    # Don’t localize `thumbnail`, `sha` and the backslashes before the braces
+    invalid_asset_thumbnail_template: The `thumbnail` option must contain the `\{\{sha\}\}` template tag, without any other template tags or transformations.
+    # Don’t localize `thumbnail` and `/`
+    invalid_asset_thumbnail_url: The `thumbnail` option must be an absolute path starting with `/` or an HTTPS URL.
     # {$count} is the 1-based asset collection index in the configuration array. Don’t localize `name`
     missing_asset_collection_name: The asset collection {$count} must have the `name` option defined as a non-empty string.
     # {$name} is the invalid or duplicate asset collection name
@@ -3847,6 +3851,8 @@ config:
     empty_library_folders: The `folders` option of the default media library is an empty list, so no repository folder is offered. To turn off the repository storage, set `default` to `false` instead.
     # {$key} is the unknown folder name; Don’t localize `folders`, `field`, `entry`, `file`, `collection`, `global` and `assets:`
     invalid_library_folder: The `folders` option of the default media library contains an unknown `{$key}` folder. It must be `field`, `entry`, `file`, `collection`, `global`, or `assets:` followed by the name of an asset collection.
+    # Don’t localize `thumbnail` and `media_libraries.default.config`
+    ignored_asset_thumbnail: The `thumbnail` option is only supported at the top level, in `media_libraries.default.config`. It will be ignored.
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: The `{$prop}` option is not supported in Sveltia CMS. It will be ignored.
     # {$name} is the name of a stock photo service, such as “Unsplash”. {$option} is an option path from

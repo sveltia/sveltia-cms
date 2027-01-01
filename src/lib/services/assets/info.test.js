@@ -22,6 +22,7 @@ import {
   revokeBlobURLIfNeeded,
 } from '$lib/services/assets/info';
 import { getMediaFieldURL } from '$lib/services/assets/media-field';
+import { fetchSiteThumbnail, prioritizeSiteThumbnail } from '$lib/services/assets/site-thumbnail';
 import * as cloudStorageModule from '$lib/services/integrations/media-libraries/cloud';
 import { createMockAssetFolder } from '$lib/test/factories';
 
@@ -63,6 +64,10 @@ vi.mock('$lib/services/assets/entry-relative', async (importOriginal) => {
 
   return { ...actual, getEntryRelativePublicPath: vi.fn(actual.getEntryRelativePublicPath) };
 });
+vi.mock('$lib/services/assets/site-thumbnail', () => ({
+  fetchSiteThumbnail: vi.fn(),
+  prioritizeSiteThumbnail: vi.fn(),
+}));
 vi.mock('$lib/services/assets/state', () => ({
   focusedAsset: { current: undefined },
   allAssets: mockAllAssets,
@@ -784,6 +789,8 @@ describe('assets/info', () => {
       finishers.shift()?.();
       await vi.waitFor(() => expect(started).toHaveLength(5));
       expect(started.at(-1)).toBe('e');
+      // The request to the site is moved up as well
+      expect(prioritizeSiteThumbnail).toHaveBeenCalledExactlyOnceWith('sha-e');
 
       // The rest finishes in turn
       while (finishers.length || started.length < 6) {
@@ -988,6 +995,73 @@ describe('assets/info', () => {
         await expect(getAssetThumbnailURL({ ...mockAsset })).rejects.toThrow(
           'Failed to retrieve blob',
         );
+      });
+    });
+
+    describe('site thumbnail', () => {
+      const siteBlob = new Blob(['site'], { type: 'image/webp' });
+      /** @type {any} */
+      let transformImageMock;
+
+      beforeEach(async () => {
+        const { transformImage } = await import('$lib/services/utils/media/image/transform');
+
+        _resetThumbnailStore();
+        mockBackend.repository = { databaseName: 'test-db' };
+        mockIndexedDB.get.mockResolvedValue(undefined);
+        transformImageMock = vi.mocked(transformImage);
+        transformImageMock.mockReset();
+        transformImageMock.mockResolvedValue(new Blob(['generated'], { type: 'image/webp' }));
+      });
+
+      afterEach(() => {
+        vi.mocked(fetchSiteThumbnail).mockReset();
+      });
+
+      it('should cache it without downloading the original', async () => {
+        vi.mocked(fetchSiteThumbnail).mockResolvedValue(siteBlob);
+
+        await expect(getAssetThumbnailURL(mockAsset)).resolves.toBe('blob:mock-url');
+        expect(fetchSiteThumbnail).toHaveBeenCalledExactlyOnceWith(mockAsset);
+        expect(mockIndexedDB.set).toHaveBeenCalledExactlyOnceWith('abc123', siteBlob);
+        expect(URL.createObjectURL).toHaveBeenCalledExactlyOnceWith(siteBlob);
+        expect(mockBackend.fetchBlob).not.toHaveBeenCalled();
+        expect(transformImageMock).not.toHaveBeenCalled();
+      });
+
+      it('should generate one when the site has none', async () => {
+        vi.mocked(fetchSiteThumbnail).mockResolvedValue(undefined);
+        mockBackend.fetchBlob.mockResolvedValue(new Blob(['data']));
+
+        await getAssetThumbnailURL({ ...mockAsset });
+
+        expect(mockBackend.fetchBlob).toHaveBeenCalledOnce();
+        expect(transformImageMock).toHaveBeenCalledOnce();
+      });
+
+      it('should not ask the site for a cached one', async () => {
+        mockIndexedDB.get.mockResolvedValue(siteBlob);
+
+        await getAssetThumbnailURL(mockAsset);
+
+        expect(fetchSiteThumbnail).not.toHaveBeenCalled();
+      });
+
+      it('should not ask the site while the original is being downloaded', async () => {
+        const asset = { ...mockAsset };
+        const { promise, resolve } = Promise.withResolvers();
+
+        vi.mocked(fetchSiteThumbnail).mockResolvedValue(siteBlob);
+        mockBackend.fetchBlob.mockReturnValue(promise);
+
+        const blobPromise = getAssetBlob(asset);
+        const urlPromise = getAssetThumbnailURL(asset);
+
+        resolve(new Blob(['data']));
+        await Promise.all([blobPromise, urlPromise]);
+
+        expect(fetchSiteThumbnail).not.toHaveBeenCalled();
+        expect(transformImageMock).toHaveBeenCalledOnce();
       });
     });
 

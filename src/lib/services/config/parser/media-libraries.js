@@ -4,9 +4,11 @@ import {
   ASSET_COLLECTION_FOLDER_KEY_PREFIX,
   STANDARD_FOLDER_KEYS,
 } from '$lib/services/assets/folder-keys';
-import { hasTemplateTags } from '$lib/services/common/template/tags';
+import { getTemplateTags, hasTemplateTags } from '$lib/services/common/template/tags';
 import { addMessage } from '$lib/services/config/parser/utils/validator';
 import { RASTER_IMAGE_FORMATS, VECTOR_IMAGE_FORMATS } from '$lib/services/utils/media/image';
+import { isSecureURL } from '$lib/services/utils/networking';
+import { hasHttpScheme } from '$lib/services/utils/url';
 
 /**
  * @import { ConfigParserCollectors, ConfigParserContext } from '$lib/types/private';
@@ -128,6 +130,55 @@ const parseFolders = ({ folders, context, collectors }) => {
 };
 
 /**
+ * Check if a thumbnail URL template is an absolute path, which is resolved against the live site,
+ * or a URL that’s requested over HTTPS, or HTTP on the local computer. A protocol-relative URL like
+ * `//example.com` isn’t a path.
+ * @param {string} url URL template.
+ * @returns {boolean} Result.
+ */
+const isThumbnailURL = (url) =>
+  /^\/(?![/\\])/.test(url) || (hasHttpScheme(url) && URL.canParse(url) && isSecureURL(url));
+
+/**
+ * Parse and validate the `thumbnail` option of the default media library, which is only supported
+ * at the site level. Its type is checked against the JSON schema.
+ * @param {object} args Arguments.
+ * @param {any} args.thumbnail Thumbnail URL template.
+ * @param {boolean} args.siteLevel Whether the option is set where it has an effect.
+ * @param {ConfigParserContext} args.context Context.
+ * @param {ConfigParserCollectors} args.collectors Collectors.
+ */
+const parseThumbnail = ({ thumbnail, siteLevel, context, collectors }) => {
+  if (thumbnail === undefined) {
+    return;
+  }
+
+  if (!siteLevel) {
+    addMessage({ type: 'warning', strKey: 'ignored_asset_thumbnail', context, collectors });
+
+    return;
+  }
+
+  // A blank value is the same as none
+  const template = typeof thumbnail === 'string' ? thumbnail.trim() : '';
+
+  if (!template) {
+    return;
+  }
+
+  const tags = getTemplateTags(template);
+
+  // Only `{{sha}}` without a transformation can be filled in
+  if (!tags.length || tags.some(({ content }) => content.trim() !== 'sha')) {
+    addMessage({ strKey: 'invalid_asset_thumbnail_template', context, collectors });
+  }
+
+  if (!isThumbnailURL(template)) {
+    addMessage({ strKey: 'invalid_asset_thumbnail_url', context, collectors });
+  }
+};
+
+/**
  * Parse and validate the default media library options defined in the given site or field
  * configuration. Options for the other libraries are passed to their own SDK or API client, so they
  * are not validated here.
@@ -138,6 +189,7 @@ const parseFolders = ({ folders, context, collectors }) => {
  */
 export const parseMediaLibraries = ({ config, context, collectors }) => {
   const { media_library: mediaLibrary, media_libraries: mediaLibraries } = config;
+  const isSiteConfig = config === context.cmsConfig;
   /**
    * Configurations of the default library. `shared` marks the `all` options, which also apply to
    * the files uploaded to cloud storage services.
@@ -166,6 +218,13 @@ export const parseMediaLibraries = ({ config, context, collectors }) => {
 
     parseTransformations({ transformations: libraryConfig.transformations, context, collectors });
 
+    parseThumbnail({
+      thumbnail: libraryConfig.thumbnail,
+      siteLevel: isSiteConfig && !shared,
+      context,
+      collectors,
+    });
+
     // Repository folders mean nothing to a cloud storage service
     if (!shared) {
       parseFolders({ folders: libraryConfig.folders, context, collectors });
@@ -173,7 +232,7 @@ export const parseMediaLibraries = ({ config, context, collectors }) => {
   });
 
   // There’s no entry to fill the tags with at the site level, unlike in a field
-  if (config === context.cmsConfig) {
+  if (isSiteConfig) {
     [mediaLibrary, ...(isObject(mediaLibraries) ? Object.values(mediaLibraries) : [])].forEach(
       (options) => {
         if (typeof options?.prefix === 'string' && hasTemplateTags(options.prefix)) {

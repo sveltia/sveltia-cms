@@ -1,7 +1,9 @@
 import { getPathInfo, isValidFileType } from '@sveltia/utils/file';
 import { isObject } from '@sveltia/utils/object';
 
+import { cmsConfig } from '$lib/services/config/state';
 import { getMediaLibraryOptions } from '$lib/services/integrations/media-libraries';
+import { findLibraryOptions } from '$lib/services/integrations/media-libraries/options';
 import { getOrCreate } from '$lib/services/utils/cache';
 import { isEquivalentFileExtension } from '$lib/services/utils/file';
 import {
@@ -27,6 +29,7 @@ import mime from '$lib/services/utils/mime';
  * AssetMetadataField,
  * AssetMetadataOptions,
  * AssetTagOptions,
+ * AssetThumbnailOptions,
  * DefaultMediaLibraryConfig,
  * FileTransformations,
  * MediaField,
@@ -36,11 +39,11 @@ import mime from '$lib/services/utils/mime';
  */
 
 /**
- * Normalize the `filename_template` media library option.
+ * Normalize a media library option holding a template, such as `filename_template`.
  * @param {unknown} template Option value.
  * @returns {string | undefined} Template, or `undefined` if it’s not a non-blank string.
  */
-export const normalizeFileNameTemplate = (template) =>
+export const normalizeTemplate = (template) =>
   typeof template === 'string' && template.trim() ? template.trim() : undefined;
 
 /**
@@ -116,7 +119,7 @@ export const getDefaultMediaLibraryOptions = ({ fieldConfig } = {}) => {
       max_file_size: normalizeMaxFileSize(maxSize),
       multiple: typeof multiple === 'boolean' ? multiple : false,
       slugify_filename: typeof slugify === 'boolean' ? slugify : false,
-      filename_template: normalizeFileNameTemplate(fileNameTemplate),
+      filename_template: normalizeTemplate(fileNameTemplate),
       transformations: normalizeTransformations(transformations),
       folders: Array.isArray(folders)
         ? folders.filter((key) => typeof key === 'string')
@@ -143,6 +146,20 @@ export const getAssetMetadataOptions = () => {
       : undefined,
     tags: isObject(tags) && typeof tags.collection === 'string' ? tags : undefined,
   };
+};
+
+/**
+ * Get the URL template of the pre-built asset thumbnails provided by the site. It only exists at
+ * the site level, so the shared `all` options, which {@link getMediaLibraryOptions} merges in, are
+ * not read here.
+ * @returns {string | undefined} Template, or `undefined` if it’s not a non-blank string.
+ */
+export const getAssetThumbnailTemplate = () => {
+  const options = findLibraryOptions('default', cmsConfig.current, 'default');
+  /** @type {AssetThumbnailOptions} */
+  const { thumbnail } = getLibraryConfig(/** @type {any} */ (options));
+
+  return normalizeTemplate(thumbnail);
 };
 
 /**

@@ -244,8 +244,21 @@
  */
 
 /**
+ * Asset thumbnail options of the default media storage. They’re only available at the site level,
+ * as a thumbnail is shown wherever its asset is.
+ * @typedef {object} AssetThumbnailOptions
+ * @property {string} [thumbnail] URL template of pre-built asset thumbnails provided by the site,
+ * so the CMS doesn’t have to download each original file to generate one. It’s an absolute path on
+ * the live site, e.g. `/thumbnails/{{sha}}.webp`, or an HTTPS URL, where `{{sha}}` is the Git blob
+ * hash of the file, and no other template tag can be used. The image has to be a raster image, e.g.
+ * WebP, and a URL on another origin has to allow cross-origin requests. When the site doesn’t have
+ * a thumbnail, the CMS generates one as usual.
+ */
+
+/**
  * Site-level configuration for the default media storage.
- * @typedef {DefaultMediaLibraryConfig & AssetMetadataOptions} GlobalDefaultMediaLibraryConfig
+ * @typedef {DefaultMediaLibraryConfig & AssetMetadataOptions & AssetThumbnailOptions}
+ * GlobalDefaultMediaLibraryConfig
  */
 
 /**

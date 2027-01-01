@@ -323,4 +323,107 @@ describe('parseMediaLibraries', () => {
       expect(await parseFolders('global')).toEqual([]);
     });
   });
+
+  describe('thumbnail option', () => {
+    /**
+     * Parse a site-level `thumbnail` option.
+     * @param {any} thumbnail Option value.
+     * @returns {Promise<string[]>} Reported message keys.
+     */
+    const parseThumbnail = async (thumbnail) => {
+      const { parseMediaLibraries } = await import('./media-libraries.js');
+      const config = { media_libraries: { default: { config: { thumbnail } } } };
+      const collectors = createCollectors();
+
+      parseMediaLibraries({
+        config,
+        context: { cmsConfig: /** @type {any} */ (config) },
+        collectors,
+      });
+
+      return mockAddMessage.mock.calls.map(([{ strKey }]) => strKey);
+    };
+
+    it.each([
+      '/thumbnails/{{sha}}.webp',
+      ' /thumbnails/{{ sha }}.webp ',
+      'https://cdn.example.com/{{sha}}',
+      'http://localhost:4321/{{sha}}.webp',
+      '',
+      '  ',
+      true,
+    ])('should accept %j, leaving types to the schema', async (value) => {
+      expect(await parseThumbnail(value)).toEqual([]);
+    });
+
+    it.each([
+      '/thumbnails/a.webp',
+      '/thumbnails/{{slug}}/{{sha}}.webp',
+      '/thumbnails/{{sha | upper}}.webp',
+      '/thumbnails/\\{{sha}}.webp',
+    ])('should reject the %j template', async (value) => {
+      expect(await parseThumbnail(value)).toEqual(['invalid_asset_thumbnail_template']);
+    });
+
+    it.each([
+      'thumbnails/{{sha}}.webp',
+      '//cdn.example.com/{{sha}}',
+      '/\\cdn.example.com/{{sha}}',
+      'http://cdn.example.com/{{sha}}',
+      'https://[/{{sha}}',
+      'data:image/png,{{sha}}',
+    ])('should reject the %j URL', async (value) => {
+      expect(await parseThumbnail(value)).toEqual(['invalid_asset_thumbnail_url']);
+    });
+
+    it('should report both problems', async () => {
+      expect(await parseThumbnail('thumbnails/a.webp')).toEqual([
+        'invalid_asset_thumbnail_template',
+        'invalid_asset_thumbnail_url',
+      ]);
+    });
+
+    it('should validate the legacy option', async () => {
+      const { parseMediaLibraries } = await import('./media-libraries.js');
+      const config = { media_library: { config: { thumbnail: '/a.webp' } } };
+
+      parseMediaLibraries({
+        config,
+        context: { cmsConfig: /** @type {any} */ (config) },
+        collectors: createCollectors(),
+      });
+
+      expect(mockAddMessage.mock.calls.map(([{ strKey }]) => strKey)).toEqual([
+        'invalid_asset_thumbnail_template',
+      ]);
+    });
+
+    it.each([
+      { media_libraries: { default: { config: { thumbnail: '/{{sha}}' } } } },
+      { media_libraries: { all: { thumbnail: '/{{sha}}' } } },
+      { media_library: { config: { thumbnail: '/{{sha}}' } } },
+    ])('should warn about the option in a field', async (config) => {
+      // `parse()` passes a site configuration other than the one parsed
+      const { calls } = await parse(config);
+
+      expect(calls).toEqual([
+        expect.objectContaining({ type: 'warning', strKey: 'ignored_asset_thumbnail' }),
+      ]);
+    });
+
+    it('should warn about the option in the shared options at the site level', async () => {
+      const { parseMediaLibraries } = await import('./media-libraries.js');
+      const config = { media_libraries: { all: { thumbnail: '/{{sha}}' } } };
+
+      parseMediaLibraries({
+        config,
+        context: { cmsConfig: /** @type {any} */ (config) },
+        collectors: createCollectors(),
+      });
+
+      expect(mockAddMessage.mock.calls.map(([{ strKey }]) => strKey)).toEqual([
+        'ignored_asset_thumbnail',
+      ]);
+    });
+  });
 });

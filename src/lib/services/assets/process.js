@@ -43,8 +43,8 @@ import { createRawState, createRootEffect } from '$lib/services/utils/state.svel
 const limitFileProcessing = createConcurrencyLimiter(4);
 
 /**
- * Check whether a thumbnail has been generated for the given file, which proves it can be decoded,
- * e.g. because the file was shown in the asset selection dialog. Decoding a large photo again takes
+ * Check whether there is a thumbnail for the given file, which proves it can be decoded, e.g.
+ * because the file was shown in the asset selection dialog. Decoding a large photo again takes
  * a good fraction of a second, for every file in a batch.
  * @param {File} file File.
  * @returns {Promise<boolean>} Whether a thumbnail exists.

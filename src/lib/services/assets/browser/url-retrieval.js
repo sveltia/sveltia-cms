@@ -5,6 +5,7 @@ import {
   matchFileExtensionToType,
   sanitizeFileName,
 } from '$lib/services/utils/file';
+import { parseMediaType } from '$lib/services/utils/media-type';
 import mime from '$lib/services/utils/mime';
 import { decodeURIComponentSafely, getURLFileName, isHttpProtocol } from '$lib/services/utils/url';
 
@@ -92,7 +93,7 @@ export const getSourceFileName = ({ url, contentDisposition }) =>
  * @returns {string} Media type. Empty if unknown.
  */
 export const getFileType = (contentType, name) => {
-  const type = (contentType ?? '').split(';')[0].trim().toLowerCase();
+  const type = parseMediaType(contentType);
 
   return GENERIC_TYPES.includes(type) ? (mime.getType(name) ?? '') : type;
 };

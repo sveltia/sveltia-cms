@@ -3337,6 +3337,10 @@ config:
     invalid_transformation_quality: '`{$key}` 変換の `quality` オプションが正しくありません。0 から 100 までの整数である必要があります。'
     # {$prop} is either `width` or `height`; {$key} is the transformation key
     invalid_transformation_size: '`{$key}` 変換の `{$prop}` オプションが正しくありません。正の整数である必要があります。'
+    # Don’t localize `thumbnail`, `sha` and the backslashes before the braces
+    invalid_asset_thumbnail_template: '`thumbnail` オプションには `\{\{sha\}\}` テンプレートタグが必要です。他のテンプレートタグや変換は使用できません。'
+    # Don’t localize `thumbnail` and `/`
+    invalid_asset_thumbnail_url: '`thumbnail` オプションは、`/` で始まる絶対パスか HTTPS の URL である必要があります。'
     # {$count} is the 1-based asset collection index in the configuration array. Don’t localize `name`
     missing_asset_collection_name: アセットコレクション {$count} には `name` オプションを空でない文字列として定義する必要があります。
     # {$name} is the invalid or duplicate asset collection name
@@ -3708,6 +3712,8 @@ config:
     empty_library_folders: デフォルトのメディアライブラリの `folders` オプションが空のリストになっているため、リポジトリのフォルダーが表示されません。リポジトリのストレージを無効にするには、代わりに `default` を `false` に設定してください。
     # {$key} is the unknown folder name; Don’t localize `folders`, `field`, `entry`, `file`, `collection`, `global` and `assets:`
     invalid_library_folder: デフォルトのメディアライブラリの `folders` オプションに不明なフォルダー `{$key}` が含まれています。`field`、`entry`、`file`、`collection`、`global`、またはアセットコレクション名の前に `assets:` を付けたものを指定してください。
+    # Don’t localize `thumbnail` and `media_libraries.default.config`
+    ignored_asset_thumbnail: '`thumbnail` オプションはトップレベルの `media_libraries.default.config` でのみサポートされます。この設定は無視されます。'
     # {$prop} is the unsupported option name that will be ignored
     unsupported_ignored_option: '`{$prop}` オプションは Sveltia CMS ではサポートされていません。このオプションは無視されます。'
     # {$name} is the name of a stock photo service, such as “Unsplash”. {$option} is an option path from

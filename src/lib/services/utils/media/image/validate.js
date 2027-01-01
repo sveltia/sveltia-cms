@@ -16,10 +16,10 @@ import { sniffRasterImageFormat } from '$lib/services/utils/media/image/sniff';
  * @param {object} [options] Options.
  * @param {boolean} [options.convertHEIC] Whether HEIC images are converted on upload.
  * @param {(file: File) => Promise<boolean>} [options.wasDecoded] Function telling whether the file
- * has been decoded successfully before, e.g. into a cached thumbnail, which is proof enough without
- * decoding it again. Only called for a file that would be decoded otherwise: not for a HEIC image,
- * whose thumbnail proves the library could decode it, not that it can be uploaded, which depends on
- * the configuration.
+ * has been decoded successfully before, e.g. into a cached thumbnail, made here or by the site,
+ * which is proof enough without decoding it again. Only called for a file that would be decoded
+ * otherwise: not for a HEIC image, whose thumbnail proves the library could decode it, not that it
+ * can be uploaded, which depends on the configuration.
  * @returns {Promise<boolean>} Whether the file is usable. `true` for any file that isn’t checked.
  */
 export const isValidImage = async (file, { convertHEIC = false, wasDecoded } = {}) => {

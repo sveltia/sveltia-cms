@@ -5,6 +5,7 @@ import {
   getAcceptedFileTypes,
   getAcceptedImageTypes,
   getAssetMetadataOptions,
+  getAssetThumbnailTemplate,
   getDefaultMediaLibraryOptions,
   getReplacementTransformations,
   isAcceptedFile,
@@ -12,7 +13,14 @@ import {
   transformFile,
 } from '.';
 
+/** @type {{ current: any }} */
+const mockCmsConfigState = vi.hoisted(() => ({ current: undefined }));
+
 // Mock all dependencies
+vi.mock('$lib/services/config/state', () => ({ cmsConfig: mockCmsConfigState }));
+vi.mock('$lib/services/integrations/media-libraries/options', () => ({
+  findLibraryOptions: vi.fn((_name, config) => config?.media_libraries?.default),
+}));
 vi.mock('@sveltia/utils/object');
 vi.mock('$lib/services/integrations/media-libraries', () => ({
   getMediaLibraryOptions: vi.fn(),
@@ -54,6 +62,33 @@ describe('integrations/media-libraries/default', () => {
 
     vi.mocked(isObject).mockImplementation(
       (value) => value !== null && typeof value === 'object' && !Array.isArray(value),
+    );
+  });
+
+  describe('getAssetThumbnailTemplate', () => {
+    it('should get the trimmed site-level option', async () => {
+      const { findLibraryOptions } =
+        await import('$lib/services/integrations/media-libraries/options');
+
+      mockCmsConfigState.current = {
+        media_libraries: { default: { config: { thumbnail: ' /t/{{sha}}.webp ' } } },
+      };
+
+      expect(getAssetThumbnailTemplate()).toBe('/t/{{sha}}.webp');
+      expect(findLibraryOptions).toHaveBeenCalledWith(
+        'default',
+        mockCmsConfigState.current,
+        'default',
+      );
+    });
+
+    it.each([undefined, false, {}, { config: { thumbnail: ' ' } }, { config: { thumbnail: 1 } }])(
+      'should return nothing for %j',
+      (options) => {
+        mockCmsConfigState.current = { media_libraries: { default: options } };
+
+        expect(getAssetThumbnailTemplate()).toBeUndefined();
+      },
     );
   });
 

@@ -27,8 +27,8 @@ import { getSlugs } from '$lib/services/contents/draft/slugs';
 import {
   getDefaultMediaLibraryOptions,
   getReplacementTransformations,
-  normalizeFileNameTemplate,
   normalizeMaxFileSize,
+  normalizeTemplate,
   normalizeTransformations,
 } from '$lib/services/integrations/media-libraries/default';
 import { createPath, getDirName } from '$lib/services/utils/file';
@@ -295,9 +295,7 @@ export const loadExternalAssets = async (service) => {
  * }>} Files that can be uploaded, and the names of the files that were rejected.
  */
 export const prepareExternalUploads = async (files, options, { originalAsset, draft } = {}) => {
-  const nameTemplate = originalAsset
-    ? undefined
-    : normalizeFileNameTemplate(options.filename_template);
+  const nameTemplate = originalAsset ? undefined : normalizeTemplate(options.filename_template);
 
   const uploadOptions = originalAsset
     ? {

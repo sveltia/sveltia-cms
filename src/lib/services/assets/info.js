@@ -3,6 +3,7 @@ import { escapeRegExp } from '@sveltia/utils/string';
 import { getEntryRelativePublicPath } from '$lib/services/assets/entry-relative';
 import { getAssetFoldersByPath, globalAssetFolder } from '$lib/services/assets/folders';
 import { canCreateThumbnail, isPDF } from '$lib/services/assets/kinds';
+import { fetchSiteThumbnail, prioritizeSiteThumbnail } from '$lib/services/assets/site-thumbnail';
 import { allAssets } from '$lib/services/assets/state';
 import { backend } from '$lib/services/backends';
 import {
@@ -19,6 +20,7 @@ import {
   transformImage,
 } from '$lib/services/utils/media/image/transform';
 import { renderPDF } from '$lib/services/utils/media/pdf';
+import { parseMediaType } from '$lib/services/utils/media-type';
 import mime from '$lib/services/utils/mime';
 import { createConcurrencyLimiter } from '$lib/services/utils/scheduling';
 
@@ -89,7 +91,7 @@ const XML_TYPE_REGEX = /[/+]xml$/;
  * @returns {Promise<Blob>} Blob to be displayed.
  */
 export const getDisplayBlob = async (blob) => {
-  const type = blob.type.split(';')[0].trim().toLowerCase();
+  const type = parseMediaType(blob.type);
 
   if (type === 'image/svg+xml') {
     return createInertSVG(blob);
@@ -347,8 +349,8 @@ const initThumbnailStore = () => {
 const limitThumbnailGeneration = createConcurrencyLimiter(4, { lastInFirstOut: true });
 
 /**
- * Get a thumbnail blob for the given asset, generating it from the original file if it’s not in the
- * cache database yet.
+ * Get a thumbnail blob for the given asset. If it’s not in the cache database yet, it’s taken from
+ * the site if the site provides one, or generated from the original file otherwise.
  * @param {Asset} asset Asset.
  * @returns {Promise<Blob | undefined>} Thumbnail blob.
  */
@@ -360,7 +362,13 @@ const resolveThumbnailBlob = async (asset) => {
   if (!thumbnailBlob) {
     const transform = isPDF(asset.name) ? renderPDF : transformImage;
 
-    thumbnailBlob = await limitThumbnailGeneration(
+    // A thumbnail from the site saves downloading the original, unless it’s being downloaded
+    // anyway. The lookup is outside the generation queue, as it doesn’t decode a full-size image
+    if (!pendingAssetBlobs.has(getDownloadKey(asset))) {
+      thumbnailBlob = await fetchSiteThumbnail(asset);
+    }
+
+    thumbnailBlob ??= await limitThumbnailGeneration(
       async () => transform(await getThumbnailSourceBlob(asset), THUMBNAIL_TRANSFORM_OPTIONS),
       { key: sha },
     );
@@ -372,11 +380,12 @@ const resolveThumbnailBlob = async (asset) => {
 };
 
 /**
- * Check if a thumbnail has been generated for the given file content. A thumbnail is only ever made
- * by decoding the file, so having one proves the file is a usable image, and a caller that would
- * otherwise decode the file just to validate it can skip that.
+ * Check if there is a thumbnail for the given file content. A thumbnail is made by decoding the
+ * file, either here or by the site’s own tool, for a file already in the repository, so having one
+ * proves the file is a usable image, and a caller that would otherwise decode the file just to
+ * validate it can skip that.
  * @param {string} sha Git object ID (SHA-1 hash) of the file.
- * @returns {Promise<boolean>} Whether a thumbnail is cached or being generated. A generation in
+ * @returns {Promise<boolean>} Whether a thumbnail is cached or being resolved. A resolution in
  * flight is awaited, as the outcome is what matters.
  */
 export const hasCachedThumbnail = async (sha) => {
@@ -419,6 +428,7 @@ export const getAssetThumbnailURL = async (asset, { cacheOnly = false } = {}) =>
   // past, is moved up the queue. As the latest request goes first, it would otherwise wait behind
   // every one made since it was first queued
   if (!cacheOnly && pendingThumbnailBlobs.has(sha)) {
+    prioritizeSiteThumbnail(sha);
     limitThumbnailGeneration.prioritize(sha);
   }
 

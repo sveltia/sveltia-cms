@@ -253,6 +253,33 @@ export const getCommitURL = async (page, commit, hostPattern) => {
 };
 
 /**
+ * Get the color of the center pixel of an image, with each channel rounded to 0 or 255, as a
+ * thumbnail can be slightly off the original color. A preview sets its `src` once it has been
+ * looked up, which takes a frame or two, so this returns `null` until the image has loaded instead
+ * of throwing, which would stop `expect.poll()` rather than have it try again. `decode()` isn’t
+ * used for the same reason: Chrome rejects it for an image whose loading is still settling.
+ * @param {Locator} image Image.
+ * @returns {Promise<number[] | null>} Red, green and blue values, or `null` if not loaded yet.
+ */
+export const getColor = (image) =>
+  image.evaluate((/** @type {HTMLImageElement} */ img) => {
+    if (!img.complete || !img.naturalWidth) {
+      return null;
+    }
+
+    const canvas = document.createElement('canvas');
+    const context = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
+
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    context.drawImage(img, 0, 0);
+
+    return Array.from(
+      context.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data.slice(0, 3),
+    ).map((value) => (value < 128 ? 0 : 255));
+  });
+
+/**
  * Get the names of the assets listed in the Asset Library, in order.
  * @param {Page} page Page.
  * @returns {Promise<string[]>} File names.
