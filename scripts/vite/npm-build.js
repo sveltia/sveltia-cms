@@ -28,11 +28,11 @@ const SHIKI_PACKAGES = ['@shikijs/langs', '@shikijs/themes'];
  * Libraries the npm build leaves to the consumer’s bundler, like {@link SHIKI_PACKAGES}: the ones
  * loaded on demand with `loadModule()` that work as they are with any bundler. They take the
  * version ranges the CMS depends on, so a site that uses one of them too can share a single copy.
- * The jSquash and HEIC codecs are bundled instead, as `stripImportMetaAssignment()` has to fix them
- * for webpack, and so is React DOM, which has to share the bundled React with custom components.
- * So are the PDF.js worker and WebAssembly decoders, which are loaded with URLs a consumer’s
- * bundler only rewrites for files of the package itself, see `pdf-options.npm.js`. SVGO is bundled
- * as well, so it gets the patched dependencies, see {@link bundleSvgoSource}.
+ * The HEIC codec is bundled instead, as `stripImportMetaAssignment()` has to fix it for webpack,
+ * and so is React DOM, which has to share the bundled React with custom components. So are the
+ * jSquash codec and the PDF.js worker and WebAssembly decoders, which are loaded with URLs a
+ * consumer’s bundler only rewrites for files of the package itself, see `pdf-options.npm.js`. SVGO
+ * is bundled as well, so it gets the patched dependencies, see {@link bundleSvgoSource}.
  */
 const LIBRARY_PACKAGES = [
   '@sindresorhus/transliterate',
@@ -101,9 +101,10 @@ export const getNpmDependencies = async (appDependencies) => {
 const NPM_DIR = 'package/npm';
 
 /**
- * In the npm build, remove the assignment to `import.meta.url` that the jSquash and HEIC codecs
- * make for Node and Cloudflare Workers, where the CMS never runs. The webpack bundler replaces
- * `import.meta.url` with a string literal, which turns the assignment into a syntax error.
+ * In the npm build, remove the assignment to `import.meta.url` that the HEIC codec makes for Node
+ * and Cloudflare Workers, where the CMS never runs. The webpack bundler replaces `import.meta.url`
+ * with a string literal, which turns the assignment into a syntax error. The jSquash codec no
+ * longer has one as of version 2, but is still checked, in case an update brings it back.
  * @returns {import('vite').Plugin} Vite plugin.
  */
 const stripImportMetaAssignment = () => ({
