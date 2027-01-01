@@ -1,6 +1,9 @@
 import { allEntries } from '$lib/services/contents';
 import { getCompanionFileEntries } from '$lib/services/contents/collection/companions';
 import { getEntryPaths, getOwnPreviousPaths } from '$lib/services/contents/entry/paths';
+import { adoptIntegerSources } from '$lib/services/contents/file/integers';
+import { arrayFileItems } from '$lib/services/contents/file/process';
+import { setFileState } from '$lib/services/contents/file/state';
 import { forgetDeployments } from '$lib/services/deployments';
 import { allUnpublishedEntries } from '$lib/services/workflow';
 import { publishWorkflowAssets, removeMergedAwayAssets } from '$lib/services/workflow/asset-list';
@@ -110,6 +113,39 @@ export const clearUnpublishedEntry = (pullRequest, settleAssets) => {
 };
 
 /**
+ * Take over what was read from the branch of a pull request for the files of the given entry, which
+ * are on the configured branch once it’s merged, so the next save starts from them.
+ * @param {Entry} entry Published entry.
+ * @returns {Entry} Entry without the record of the branch.
+ */
+const adoptBranchFiles = (entry) => {
+  const { branchFileRecord, ...publishedEntry } = entry;
+
+  if (!branchFileRecord) {
+    return entry;
+  }
+
+  const { states, arrayItems, integerSources } = branchFileRecord;
+
+  adoptIntegerSources(integerSources);
+
+  getEntryPaths(publishedEntry).forEach((path) => {
+    const state = states.get(path);
+
+    if (state) {
+      // The integers can have been read from another file of the branch
+      setFileState(path, { ...state, ...(integerSources.size ? { integerSources } : {}) });
+    }
+
+    if (arrayItems.has(path)) {
+      arrayFileItems.set(path, /** @type {any[] | null} */ (arrayItems.get(path)));
+    }
+  });
+
+  return publishedEntry;
+};
+
+/**
  * Move the given entry, whose pull request has been merged, from the unpublished entry list to the
  * regular entry list, along with its assets.
  * @param {UnpublishedEntry} entry Unpublished entry.
@@ -157,7 +193,10 @@ export const settlePublishedEntry = (
 
   allEntries.current = deletion
     ? remaining
-    : [...remaining, publishedEntry, ...companionEntries, ...companionFileEntries];
+    : [
+        ...remaining,
+        ...[publishedEntry, ...companionEntries, ...companionFileEntries].map(adoptBranchFiles),
+      ];
 
   clearUnpublishedEntry(workflow.pullRequest, publishWorkflowAssets);
   removeMergedAwayAssets(removedPaths);

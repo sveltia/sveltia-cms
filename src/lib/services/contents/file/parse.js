@@ -15,6 +15,7 @@ import {
   YAML_FRONT_MATTER_END_REGEX,
 } from '$lib/services/contents/file/constants';
 import {
+  collectIntegerSources,
   mayHaveUnsafeInteger,
   replaceBigInts,
   reviveUnsafeInteger,
@@ -428,12 +429,15 @@ export const hasCustomParser = (file) => {
  * @param {string} [options.statePath] With `detached`, a key under which what would be remembered
  * about the file is kept instead, so a caller can have it without changing what’s remembered about
  * the file. The caller deletes it from `fileStates` afterwards.
+ * @param {Map<number, string | null>} [options.integerSources] Map to add the source text of the
+ * integers a `number` can’t represent exactly to, which is also remembered about the file. One of
+ * its own by default.
  * @returns {Promise<any>} Parsed content.
  * @throws {Error} When the content could not be parsed.
  */
 export const parseEntryFile = async (
   { text = '', path, folder },
-  { detached = false, statePath: detachedStatePath = undefined } = {},
+  { detached = false, statePath: detachedStatePath = undefined, integerSources = new Map() } = {},
 ) => {
   const resolved = resolveEntryFile({ path, folder });
   const { collection, collectionFile, isIndexFile } = resolved;
@@ -473,30 +477,37 @@ export const parseEntryFile = async (
 
     await loadTomlLibraryFor(format);
 
-    if (FRONTMATTER_FORMATS.includes(/** @type {any} */ (format))) {
-      const { content, hasFrontMatter } = parseFrontMatterBlock({
-        collection,
-        collectionFile,
-        isIndexFile,
-        format: /** @type {FrontMatterFormat} */ (format),
-        text,
-        path: statePath,
-      });
+    const isFrontMatter = FRONTMATTER_FORMATS.includes(/** @type {any} */ (format));
+    // Any other format with a syntax is read as a whole
+    const syntax = isFrontMatter ? undefined : getFormatSyntax(format);
 
-      // Remembered, so the file is saved back in the same format. A file without a front matter
-      // block gets the default one, as a new file does
-      if (isDetected && hasFrontMatter && statePath) {
-        updateFileState(statePath, { format: /** @type {FrontMatterFormat} */ (format) });
+    if (isFrontMatter || syntax) {
+      const parsed = collectIntegerSources({ sources: integerSources, detached }, () =>
+        syntax
+          ? { content: PARSERS[syntax](trimmedText, statePath), hasFrontMatter: false }
+          : parseFrontMatterBlock({
+              collection,
+              collectionFile,
+              isIndexFile,
+              format: /** @type {FrontMatterFormat} */ (format),
+              text,
+              path: statePath,
+            }),
+      );
+
+      if (statePath) {
+        // Remembered, so the file is saved back in the same format. A file without a front matter
+        // block gets the default one, as a new file does
+        if (isDetected && parsed.hasFrontMatter) {
+          updateFileState(statePath, { format: /** @type {FrontMatterFormat} */ (format) });
+        }
+
+        if (integerSources.size) {
+          updateFileState(statePath, { integerSources });
+        }
       }
 
-      return content;
-    }
-
-    // Any other format with a syntax is read as a whole
-    const syntax = getFormatSyntax(format);
-
-    if (syntax) {
-      return PARSERS[syntax](trimmedText, statePath);
+      return parsed.content;
     }
   } catch (/** @type {any} */ ex) {
     throw new Error(`${path} could not be parsed due to ${ex.name}: ${ex.message}`);

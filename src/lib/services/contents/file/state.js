@@ -44,15 +44,17 @@ export const updateFileState = (path, props) => {
  * @param {object} args Arguments.
  * @param {string} [args.previousPath] Path of the file before the save, if it exists.
  * @param {string} args.path Path of the file after the save.
+ * @param {Map<string, FileState>} [args.fileStates] What is remembered about the files on another
+ * branch, to be used instead.
  * @returns {FileState} What is remembered. Empty if nothing is.
  */
-export const takeOverFileState = ({ previousPath, path }) => {
-  const state = previousPath ? fileStates.get(previousPath) : undefined;
+export const takeOverFileState = ({ previousPath, path, fileStates: states = fileStates }) => {
+  const state = previousPath ? states.get(previousPath) : undefined;
 
   if (state) {
-    fileStates.set(path, state);
+    states.set(path, state);
   } else {
-    fileStates.delete(path);
+    states.delete(path);
   }
 
   return state ?? {};

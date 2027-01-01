@@ -14,6 +14,7 @@ import {
 import { resolveCollectionAndFile } from '$lib/services/contents/collection/files';
 import { getNestedIndexFileName } from '$lib/services/contents/collection/nested';
 import { hasRootField } from '$lib/services/contents/entry/fields';
+import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { convertExpandedValues } from '$lib/services/contents/fields/expanded';
 import { losesImages } from '$lib/services/contents/fields/image/convert';
 import {
@@ -35,7 +36,9 @@ import { runInChunks } from '$lib/services/utils/scheduling';
 /**
  * @import {
  * BaseEntryListItem,
+ * BranchFileRecord,
  * Entry,
+ * FileState,
  * InternalCollection,
  * InternalEntryCollection,
  * InternalLocaleCode,
@@ -171,9 +174,17 @@ const cacheParsedContent = ({ parsedFileMap, path, key, content }) => {
  * be cached. A file whose content comes from the cache isn’t added.
  * @param {object} [options] Options.
  * @param {boolean} [options.detached] See {@link parseEntryFile}.
+ * @param {Map<string, FileState>} [options.states] With `detached`, a map to add what would be
+ * remembered about the file to.
+ * @param {Map<number, string | null>} [options.integerSources] See {@link parseEntryFile}.
  * @returns {Promise<RawEntryContent | undefined>} Parsed content or undefined if parsing failed.
  */
-export const parseFileContent = async (file, errors, parsedFileMap, { detached = false } = {}) => {
+export const parseFileContent = async (
+  file,
+  errors,
+  parsedFileMap,
+  { detached = false, states = undefined, integerSources = undefined } = {},
+) => {
   const { path, parsed } = file;
   const key = getParsedContentKey();
   const customParser = hasCustomParser(file);
@@ -183,7 +194,9 @@ export const parseFileContent = async (file, errors, parsedFileMap, { detached =
 
     // Remembered, so the file is saved back the way it was written, as when it was parsed: in the
     // same front matter format, with the floats that are whole numbers and the comments at the top
-    setFileState(path, state);
+    if (!detached) {
+      setFileState(path, state);
+    }
 
     return content;
   }
@@ -195,7 +208,16 @@ export const parseFileContent = async (file, errors, parsedFileMap, { detached =
       throw new Error(`${path} could not be read.`);
     }
 
-    const content = await parseEntryFile(file, { detached });
+    // A key of its own, so what’s remembered about the file at the path isn’t changed
+    const statePath = states ? `${crypto.randomUUID()}:${path}` : undefined;
+    const options = { detached, statePath, integerSources };
+
+    const content = await parseEntryFile(file, options).finally(() => {
+      if (statePath) {
+        states?.set(path, fileStates.get(statePath) ?? {});
+        fileStates.delete(statePath);
+      }
+    });
 
     if (hasCircularReference(content)) {
       throw new Error(`${path} could not be parsed, as it contains a circular reference.`);
@@ -655,6 +677,7 @@ export const createArrayItemEntry = ({ collection, item, index, path, meta = {} 
  * @param {Entry[]} args.entries List of prepared entries.
  * @param {Error[]} args.errors List of parse errors.
  * @param {boolean} [args.detached] See {@link prepareEntries}.
+ * @param {BranchFileRecord} [args.record] With `detached`, where to keep the items of the file.
  */
 export const prepareArrayFileEntries = ({
   collection,
@@ -663,12 +686,12 @@ export const prepareArrayFileEntries = ({
   entries,
   errors,
   detached = false,
+  record = undefined,
 }) => {
   const { path, meta = {} } = file;
+  const items = detached ? record?.arrayItems : arrayFileItems;
 
-  if (!detached) {
-    arrayFileItems.set(path, Array.isArray(rawContent) ? rawContent : null);
-  }
+  items?.set(path, Array.isArray(rawContent) ? rawContent : null);
 
   if (!Array.isArray(rawContent)) {
     errors.push(new Error(`${path} could not be parsed, as it doesn’t contain an array.`));
@@ -696,6 +719,10 @@ export const prepareArrayFileEntries = ({
  * @param {ParsedFileMap} [args.parsedFileMap] Map to add the content parsed from the file to. See
  * {@link parseFileContent}.
  * @param {boolean} [args.detached] See {@link prepareEntries}.
+ * @param {BranchFileRecord} [args.record] With `detached`, where to keep what a save to the branch
+ * the file is on takes from it.
+ * @param {Map<number, string | null>} [args.integerSources] With `detached`, see
+ * {@link prepareEntries}.
  */
 export const prepareEntry = async ({
   file,
@@ -704,8 +731,14 @@ export const prepareEntry = async ({
   errors,
   parsedFileMap,
   detached = false,
+  record = undefined,
+  integerSources = undefined,
 }) => {
-  const rawContent = await parseFileContent(file, errors, parsedFileMap, { detached });
+  const rawContent = await parseFileContent(file, errors, parsedFileMap, {
+    detached,
+    states: record?.states,
+    integerSources,
+  });
 
   const {
     path,
@@ -733,7 +766,7 @@ export const prepareEntry = async ({
   }
 
   if (isArrayFile) {
-    prepareArrayFileEntries({ collection, file, rawContent, entries, errors, detached });
+    prepareArrayFileEntries({ collection, file, rawContent, entries, errors, detached, record });
 
     return;
   }
@@ -850,16 +883,26 @@ export const prepareEntry = async ({
  * so it can be cached. See {@link parseFileContent}.
  * @param {boolean} [options.detached] Whether the files aren’t the ones in the repository now, e.g.
  * an earlier revision of them. What a save takes from the files as they were last parsed, such as
- * {@link arrayFileItems} and the file states, is then left alone.
+ * {@link arrayFileItems} and the file states, is then left alone. Files read from a branch other
+ * than the one being worked on, marked with `fromBranch`, are always treated that way, and what a
+ * save to that branch takes from them is kept on their entries instead: see
+ * {@link BranchFileRecord}.
+ * @param {Map<number, string | null>} [options.integerSources] With `detached`, a map to add the
+ * source text of the integers a `number` can’t represent exactly to, for content that may be saved.
  * @returns {Promise<{ entries: Entry[], errors: Error[] }>} Entry list and error list.
  */
-export const prepareEntries = async (entryFiles, { parsedFileMap, detached = false } = {}) => {
+export const prepareEntries = async (
+  entryFiles,
+  { parsedFileMap, detached = false, integerSources = undefined } = {},
+) => {
   /** @type {Entry[]} */
   const entries = [];
   /** @type {Map<string, Entry>} */
   const entryMap = new Map();
   /** @type {Error[]} */
   const errors = [];
+  /** @type {BranchFileRecord} */
+  const branchRecord = { states: new Map(), arrayItems: new Map(), integerSources: new Map() };
 
   // Parsing is synchronous, so a large repository would freeze the tab for the whole batch while
   // the progress indicator stalls. Yield between chunks instead
@@ -867,7 +910,18 @@ export const prepareEntries = async (entryFiles, { parsedFileMap, detached = fal
     // A file that can’t be processed is reported like a parse error, rather than stopping the whole
     // list from loading
     try {
-      await prepareEntry({ file, entries, entryMap, errors, parsedFileMap, detached });
+      const { fromBranch = false } = file;
+
+      await prepareEntry({
+        file,
+        entries,
+        entryMap,
+        errors,
+        parsedFileMap,
+        detached: detached || fromBranch,
+        record: fromBranch ? branchRecord : undefined,
+        integerSources: fromBranch ? branchRecord.integerSources : integerSources,
+      });
     } catch (/** @type {any} */ ex) {
       // eslint-disable-next-line no-console
       console.error(ex);
@@ -883,7 +937,12 @@ export const prepareEntries = async (entryFiles, { parsedFileMap, detached = fal
 
         return !!entry.slug && !!Object.keys(entry.locales).length;
       }),
-    ),
+    ).map((entry) => {
+      // An entry comes from files of one kind, so any of its paths tells
+      const fromBranch = getEntryPaths(entry).some((path) => branchRecord.states.has(path));
+
+      return fromBranch ? { ...entry, branchFileRecord: branchRecord } : entry;
+    }),
     errors,
   };
 };

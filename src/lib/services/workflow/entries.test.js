@@ -95,6 +95,13 @@ vi.mock('$lib/services/contents/collection/files', () => ({
 }));
 
 /**
+ * Get a file as it’s parsed when read from a pull request.
+ * @param {any} file File list item.
+ * @returns {any} Item.
+ */
+const fromBranch = (file) => ({ ...file, fromBranch: true });
+
+/**
  * Create a minimal pull request for testing.
  * @param {object} [args] Arguments.
  * @param {string} [args.branch] Branch name.
@@ -263,7 +270,7 @@ describe('workflow/entries', () => {
 
       const { entries } = await convertPullRequest(pullRequest);
 
-      expect(prepareEntries).toHaveBeenCalledWith([entryFile]);
+      expect(prepareEntries).toHaveBeenCalledWith([fromBranch(entryFile)]);
       expect(entries).toHaveLength(1);
       expect(entries[0].workflow).toEqual({
         pullRequest,
@@ -401,10 +408,12 @@ describe('workflow/entries', () => {
         }),
       );
 
-      expect(prepareEntries).toHaveBeenCalledWith(sectionFiles);
-      expect(prepareEntries).toHaveBeenCalledWith([tileFile, editedFile, pinnedFile]);
+      expect(prepareEntries).toHaveBeenCalledWith(sectionFiles.map(fromBranch));
+      expect(prepareEntries).toHaveBeenCalledWith(
+        [tileFile, editedFile, pinnedFile].map(fromBranch),
+      );
       // The files of a collection the CMS can’t write to aren’t parsed
-      expect(prepareEntries).not.toHaveBeenCalledWith([lockedFile]);
+      expect(prepareEntries).not.toHaveBeenCalledWith([fromBranch(lockedFile)]);
       expect(entries[0].workflow.companions).toEqual([
         { collectionName: 'sections', entry: section },
         { collectionName: 'tiles', entry: tile },
@@ -461,7 +470,7 @@ describe('workflow/entries', () => {
 
       const { entries } = await convertPullRequest(createPullRequest({ files: [] }));
 
-      expect(prepareEntries).toHaveBeenCalledWith([enFile, frFile]);
+      expect(prepareEntries).toHaveBeenCalledWith([enFile, frFile].map(fromBranch));
       expect(entries[0].workflow.companions).toEqual([
         { collectionName: 'fixed', entry: { ...parsed, id: 'a' }, edited: true },
       ]);
@@ -502,7 +511,7 @@ describe('workflow/entries', () => {
         /** @type {any} */ ({ entryFiles: [postFile, frFile], assetFiles: [] }),
       );
       vi.mocked(prepareEntries).mockImplementation(async (files) => ({
-        entries: /** @type {any} */ (files[0] === frFile ? [parsed] : [post]),
+        entries: /** @type {any} */ (files[0].path === frFile.path ? [parsed] : [post]),
         errors: [],
       }));
 

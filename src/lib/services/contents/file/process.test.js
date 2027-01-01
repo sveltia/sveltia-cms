@@ -438,6 +438,22 @@ describe('Test parseFileContent() with cached content', () => {
     expect(fileStates.get('posts/a.md')?.valueSources).toBeUndefined();
   });
 
+  test('remembers nothing cached with the content of a file that is detached', async () => {
+    const file = createFile({
+      parsed: {
+        key: getParsedContentKey(),
+        content: { title: 'Cached' },
+        format: 'toml-frontmatter',
+      },
+    });
+
+    fileStates.delete('posts/a.md');
+
+    await parseFileContent(file, [], undefined, { detached: true });
+
+    expect(fileStates.has('posts/a.md')).toBe(false);
+  });
+
   test('remembers the source text of the TOML dates cached with the content', async () => {
     const sourceMap = { date: { value: '12:30:00.000', source: '12:30:00' } };
 

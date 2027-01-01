@@ -1285,6 +1285,8 @@
  * @property {FrontMatterFormat} [format] Front matter format detected in the text, for a file whose
  * format is `frontmatter`. Such a collection reads YAML, TOML and JSON front matter alike, and an
  * existing file is saved back in the format it was read in.
+ * @property {Map<number, string | null>} [integerSources] Source text of the integers in the file
+ * that a `number` can’t represent exactly, keyed by the number they’re read as.
  * @property {ValueSourceMap} [valueSources] Source text of the values that the parsed content
  * can’t tell apart from others, e.g. a float that is a whole number.
  * @property {string} [leadingComment] Comments at the top of a YAML or TOML file, or of its front
@@ -1369,6 +1371,8 @@
  * @property {RepositoryFileMetadata} [meta] Metadata from the repository. Git backends only.
  * @property {ParsedFileContent} [parsed] Content parsed from the text of an entry file, restored
  * from the file cache. Git backends only.
+ * @property {boolean} [fromBranch] Whether the file has been read from a pull request, so reading
+ * it must not change what a save to the configured branch starts from.
  */
 
 /**
@@ -1641,6 +1645,17 @@
  */
 
 /**
+ * What was read from the files of a pull request, which a save to its branch starts from, kept
+ * apart from what is remembered about the files on the configured branch.
+ * @typedef {object} BranchFileRecord
+ * @property {Map<string, FileState>} states What is remembered about each file, keyed by path.
+ * @property {Map<string, any[] | null>} arrayItems Items of each file storing all the entries of an
+ * entry collection, keyed by path.
+ * @property {Map<number, string | null>} integerSources Source text of the integers in the files
+ * that a `number` can’t represent exactly.
+ */
+
+/**
  * Entry properties.
  * @typedef {object} EntryProps
  * @property {string} id Unique entry ID mainly used on the cross-collection search page, where the
@@ -1652,6 +1667,8 @@
  * @property {number} [arrayIndex] Position of the entry in the array stored in the file, for an
  * entry collection storing all the entries in one file. The `slug` and `subPath` are the same
  * number as a string.
+ * @property {BranchFileRecord} [branchFileRecord] What was read from the branch the entry comes
+ * from. Only an entry read from a pull request has it.
  */
 
 /**

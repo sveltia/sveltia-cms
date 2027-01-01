@@ -62,7 +62,8 @@ export const isSingleFileEntry = ({ i18nEnabled, structureMap = /** @type {any} 
  * @param {boolean} [args.dryRun] Whether the changes are only looked at, e.g. for the live preview,
  * so nothing remembered about the files is changed.
  * @param {Map<string, FileState>} [args.fileStates] What is remembered about the files, keyed by
- * path, if the entry isn’t the version of them read last.
+ * path, if the entry isn’t the version of them read last. Without it, an entry read from a branch,
+ * which has a `branchFileRecord`, is formatted with what’s remembered about the files there.
  * @returns {Promise<FileChange[]>} File changes.
  */
 export const buildEntryFileChanges = async ({
@@ -75,6 +76,11 @@ export const buildEntryFileChanges = async ({
   fileStates,
 }) => {
   const locales = isSingleFileEntry(config._i18n) ? [undefined] : config._i18n.allLocales;
+
+  // An entry read from a branch is saved back there the way its files on the branch are written
+  const record = fileStates
+    ? undefined
+    : (entry.branchFileRecord ?? draft.originalEntry?.branchFileRecord);
 
   const changes = await Promise.all(
     locales.map(async (locale) => {
@@ -98,8 +104,15 @@ export const buildEntryFileChanges = async ({
       // formatted, see `combineArrayFileChanges()`. A new item has no path of its own to take it
       // over from either, which would make the file forget it before it’s written
       const takeState = dryRun ? peekFileState : takeOverFileState;
-      const args = { previousPath: currentPath, path: change.path, fileStates };
-      const state = _file.arrayFile ? {} : takeState(args);
+
+      const states = record?.states.has(/** @type {string} */ (currentPath))
+        ? record.states
+        : fileStates;
+
+      const args = { previousPath: currentPath, path: change.path, fileStates: states };
+      const fileState = _file.arrayFile ? {} : takeState(args);
+      // A value can come from another file of the branch, e.g. that of the default locale
+      const state = record ? { ...fileState, integerSources: record.integerSources } : fileState;
 
       const data = await formatEntryData({
         draft,

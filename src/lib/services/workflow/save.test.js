@@ -836,6 +836,30 @@ describe('workflow/save', () => {
       );
     });
 
+    test('keeps what was read from the branch for the next save', async () => {
+      const branchFileRecord = {
+        states: new Map(),
+        arrayItems: new Map(),
+        integerSources: new Map(),
+      };
+
+      const existing = { ...createEntry('cms/posts/hello'), branchFileRecord };
+
+      upsertUnpublishedEntry(existing);
+
+      workflowService.savePullRequest.mockResolvedValue({
+        commit: { sha: 'def', date: new Date('2026-01-02'), files: {} },
+        pullRequest: existing.workflow.pullRequest,
+      });
+
+      const results = await saveWorkflowChanges({
+        ...args,
+        originalEntry: /** @type {any} */ (existing),
+      });
+
+      expect(results.savedEntries[0]).toHaveProperty('branchFileRecord', branchFileRecord);
+    });
+
     test('records the new entries of other collections committed along with the entry', async () => {
       const guides = createCompanion('guides');
 

@@ -245,6 +245,7 @@ const planFile = async ({ cacheDB }, { path, group }) => {
     comments: getNewComments({ comments, result }),
     state: {
       leadingComment: state.leadingComment,
+      integerSources: state.integerSources,
       valueSources: state.valueSources && moveKeyPaths(state.valueSources, moves),
     },
   });

@@ -4,6 +4,7 @@ import { backend } from '$lib/services/backends';
 import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
 import { cmsConfig } from '$lib/services/config';
 import { allEntries } from '$lib/services/contents';
+import { fileStates } from '$lib/services/contents/file/state';
 import {
   allUnpublishedEntries,
   getUnpublishedEntryByBranch,
@@ -12,12 +13,17 @@ import {
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 import {
   removeUnpublishedEntry,
+  settlePublishedEntry,
   upsertUnpublishedEntry,
 } from '$lib/services/workflow/unpublished-store';
 import { createEntry, workflowService } from '$lib/test/workflow';
 
 const { additions } = vi.hoisted(() => ({
-  additions: { cancelEntrySchedule: vi.fn(), renewEntrySchedule: vi.fn() },
+  additions: {
+    cancelEntrySchedule: vi.fn(),
+    recordScheduleCommit: vi.fn(),
+    renewEntrySchedule: vi.fn(),
+  },
 }));
 
 vi.mock('$lib/services/app/additions', () => ({ getAdditions: vi.fn(() => additions) }));
@@ -62,6 +68,28 @@ describe('workflow/unpublished-store', () => {
 
   afterEach(() => {
     cmsConfig.current = undefined;
+  });
+
+  describe('settlePublishedEntry', () => {
+    test('takes over only what was read from the branch', () => {
+      const existing = createEntry('cms/posts/hello');
+      const [{ path }] = Object.values(existing.locales);
+
+      fileStates.set(path, { leadingComment: '# Kept' });
+
+      settlePublishedEntry({
+        ...existing,
+        branchFileRecord: {
+          states: new Map(),
+          arrayItems: new Map(),
+          integerSources: new Map(),
+        },
+      });
+
+      expect(fileStates.get(path)).toEqual({ leadingComment: '# Kept' });
+      expect(allEntries.current[0]).not.toHaveProperty('branchFileRecord');
+      fileStates.clear();
+    });
   });
 
   describe('store helpers', () => {

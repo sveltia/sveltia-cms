@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, test } from 'vitest';
 
 import {
   _resetUnsafeIntegerSources,
+  adoptIntegerSources,
+  collectIntegerSources,
+  getSavedIntegerSource,
   getUnsafeIntegerSource,
   hasUnsafeIntegerSources,
   mayHaveUnsafeInteger,
@@ -9,6 +12,7 @@ import {
   restoreBigInts,
   reviveUnsafeInteger,
   toNumber,
+  withIntegerSources,
 } from '$lib/services/contents/file/integers';
 
 beforeEach(() => {
@@ -128,5 +132,48 @@ describe('restoreBigInts()', () => {
     expect(result.date).toBe(date);
     expect(value.a).toBe(12345678901234567000);
     expect(restoreBigInts(Object.assign(Object.create(null), { a: 1 }))).toEqual({ a: 1 });
+  });
+});
+
+describe('integers read from content that isn’t on the branch being worked on', () => {
+  const number = 12345678901234567000;
+
+  /**
+   * Read an integer as a parser does, from a file that isn’t on the branch.
+   * @param {bigint} value Integer.
+   * @returns {Map<number, string | null>} Source text collected.
+   */
+  const readDetached = (value) => {
+    const sources = new Map();
+
+    collectIntegerSources({ sources, detached: true }, () => toNumber(value));
+
+    return sources;
+  };
+
+  test('don’t change what a save writes', () => {
+    toNumber(12345678901234567890n);
+    readDetached(12345678901234567891n);
+
+    expect(getSavedIntegerSource(number)).toBe('12345678901234567890');
+    // While the two versions can still be told apart
+    expect(getUnsafeIntegerSource(number)).toBeUndefined();
+  });
+
+  test('are written for their own file', () => {
+    const sources = readDetached(12345678901234567891n);
+
+    expect(getSavedIntegerSource(number)).toBeUndefined();
+    expect(withIntegerSources(sources, () => getSavedIntegerSource(number))).toBe(
+      '12345678901234567891',
+    );
+  });
+
+  test('can be taken over, keeping what is already known', () => {
+    adoptIntegerSources(readDetached(12345678901234567891n));
+    expect(getSavedIntegerSource(number)).toBe('12345678901234567891');
+
+    adoptIntegerSources(readDetached(12345678901234567890n));
+    expect(getSavedIntegerSource(number)).toBe('12345678901234567891');
   });
 });

@@ -424,9 +424,18 @@ export const commitWorkflowChanges = async ({
     workflow: { branch },
   }));
 
+  // What the changes were formatted with, and updated, which the next save needs: a draft opened
+  // before the pull request was last read holds the record its save used, as its entry doesn’t
+  // take the one read since. See `buildEntryFileChanges()`
+  const branchFileRecord =
+    savingEntry.branchFileRecord ??
+    originalEntry?.branchFileRecord ??
+    existingEntry?.branchFileRecord;
+
   const unpublishedEntry = storeUnpublishedEntry(
     {
       ...savingEntry,
+      ...(branchFileRecord ? { branchFileRecord } : {}),
       // Reuse the existing ID so the editor doesn’t lose track of the entry after a save
       id: existingEntry?.id ?? savingEntry.id,
       commitAuthor,

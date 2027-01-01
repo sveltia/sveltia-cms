@@ -79,6 +79,19 @@ describe('takeOverFileState()', () => {
     expect(takeOverFileState({ previousPath: 'old.md', path: 'new.md' })).toEqual({});
     expect(fileStates.has('new.md')).toBe(false);
   });
+
+  test('uses what is remembered on another branch, leaving the rest alone', () => {
+    const branchStates = new Map([['old.md', state]]);
+
+    updateFileState('old.md', { leadingComment: '# Published' });
+
+    expect(
+      takeOverFileState({ previousPath: 'old.md', path: 'new.md', fileStates: branchStates }),
+    ).toEqual(state);
+    expect(branchStates.get('new.md')).toEqual(state);
+    expect(fileStates.get('old.md')).toEqual({ leadingComment: '# Published' });
+    expect(fileStates.has('new.md')).toBe(false);
+  });
 });
 
 describe('peekFileState()', () => {

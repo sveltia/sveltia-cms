@@ -131,7 +131,7 @@ describe('fetchRevision()', () => {
         },
         // These aren’t the files a save starts from
       ],
-      { detached: true },
+      { detached: true, integerSources: expect.any(Map) },
     );
     expect(revision).toEqual({
       entry: { id: 'parsed', files: expect.any(Array) },
@@ -259,7 +259,7 @@ describe('fetchRevision()', () => {
     expect(getEntryFoldersByPath).toHaveBeenCalledWith('content/posts/hello.en.md');
     expect(prepareEntries).toHaveBeenCalledWith(
       [expect.objectContaining({ path: 'old/hi.en.md', name: 'hi.en.md', folder: postsFolder })],
-      { detached: true },
+      { detached: true, integerSources: expect.any(Map) },
     );
   });
 

@@ -135,7 +135,7 @@ export const findBranchEdits = async ({
       const files = presentPaths.map((path) => {
         const { sha, size, text } = /** @type {WorkflowFile} */ (branchFiles.get(path));
 
-        return toFileListItem(path, { sha, size, text });
+        return toFileListItem(path, { sha, size, text, fromBranch: true });
       });
 
       const readable = presentPaths.every((p) => branchFiles.get(p)?.text !== undefined);

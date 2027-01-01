@@ -11,9 +11,10 @@ import {
   YAML_1_1_LINE_BREAK_REGEX,
 } from '$lib/services/contents/file/constants';
 import {
-  getUnsafeIntegerSource,
+  getSavedIntegerSource,
   hasUnsafeIntegerSources,
   restoreBigInts,
+  withIntegerSources,
 } from '$lib/services/contents/file/integers';
 import { prependLeadingComment } from '$lib/services/contents/file/leading-comments';
 import { loadTomlLibraryFor, tomlLibrary } from '$lib/services/contents/file/toml';
@@ -58,9 +59,7 @@ const createReplacer = (rawJSON) =>
     const original = this[key];
 
     const source =
-      original instanceof SourcedValue
-        ? getJSONSourceText(original)
-        : getUnsafeIntegerSource(value);
+      original instanceof SourcedValue ? getJSONSourceText(original) : getSavedIntegerSource(value);
 
     return source === undefined ? value : rawJSON(source);
   };
@@ -280,7 +279,7 @@ export const formatYAML = (obj, options = cmsConfig.current?.output?.yaml ?? {},
       }
 
       // Write an integer that a `number` can’t represent exactly as it was read
-      const source = getUnsafeIntegerSource(node.value);
+      const source = getSavedIntegerSource(node.value);
 
       if (source !== undefined) {
         node.value = BigInt(source);
@@ -434,7 +433,7 @@ export const formatFrontMatter = ({ content, _file, comments, leadingComment }) 
  * @throws {Error} When the content could not be formatted.
  */
 const formatWithBuiltInFormatter = ({ content, _file, comments, state = {} }) => {
-  const { valueSources, leadingComment } = state;
+  const { valueSources, integerSources, leadingComment } = state;
   const { format } = _file;
 
   if (format === 'raw') {
@@ -450,14 +449,17 @@ const formatWithBuiltInFormatter = ({ content, _file, comments, state = {} }) =>
   }
 
   try {
-    if (isFrontMatterFormat(format)) {
-      return formatFrontMatter({ content, _file, comments, leadingComment });
-    }
+    // An integer a `number` can’t represent exactly is written as the file has it
+    return withIntegerSources(integerSources, () => {
+      if (isFrontMatterFormat(format)) {
+        return formatFrontMatter({ content, _file, comments, leadingComment });
+      }
 
-    // A built-in format other than `raw` has a syntax
-    const syntax = /** @type {FormatSyntax} */ (getFormatSyntax(format));
+      // A built-in format other than `raw` has a syntax
+      const syntax = /** @type {FormatSyntax} */ (getFormatSyntax(format));
 
-    return `${formatSyntax({ syntax, content, comments, leadingComment })}\n`;
+      return `${formatSyntax({ syntax, content, comments, leadingComment })}\n`;
+    });
   } catch (/** @type {any} */ ex) {
     throw new Error(`The entry could not be formatted due to ${ex.name}: ${ex.message}`, {
       cause: ex,

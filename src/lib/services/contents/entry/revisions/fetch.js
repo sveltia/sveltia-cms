@@ -5,6 +5,7 @@ import { isArrayFileCollection } from '$lib/services/contents/collection/predica
 import { getEarlierEntryPaths } from '$lib/services/contents/entry/earlier-paths';
 import { getEntryPaths, getPublishedPaths } from '$lib/services/contents/entry/paths';
 import { getEntrySummaryFromContent } from '$lib/services/contents/entry/summary';
+import { adoptIntegerSources } from '$lib/services/contents/file/integers';
 import { prepareEntries } from '$lib/services/contents/file/process';
 import { getEntryFoldersByPath } from '$lib/services/contents/folders';
 
@@ -210,10 +211,15 @@ export const fetchRevision = ({ entry, collection, fields, sha, branch }) => {
       )
       .filter((file) => !!file);
 
-    // Detached, as these aren’t the files a save starts from
+    // Detached, as these aren’t the files a save starts from. The revision can be restored, though,
+    // so a save has to be able to write its integers
+    const integerSources = new Map();
+
     const { entries, errors } = entryFiles.length
-      ? await prepareEntries(entryFiles, { detached: true })
+      ? await prepareEntries(entryFiles, { detached: true, integerSources })
       : { entries: [], errors: [new Error('The entry folder could not be found.')] };
+
+    adoptIntegerSources(integerSources);
 
     const isArrayFile = isArrayFileCollection(collection);
 

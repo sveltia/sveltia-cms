@@ -676,7 +676,12 @@ const parsePullRequestContents = async (pullRequest) => {
   );
 
   const { entryFiles: listedEntryFiles, assetFiles } = createFileList(files);
-  let entryFiles = listedEntryFiles.map((file) => assignToCollection(file, collectionName));
+
+  // Marked, so reading them leaves what a save to the configured branch starts from alone
+  let entryFiles = listedEntryFiles.map((file) =>
+    assignToCollection({ ...file, fromBranch: true }, collectionName),
+  );
+
   const vacatedEntryFiles = getVacatedEntryFiles(pullRequest, collectionName);
   const previousPaths = vacatedEntryFiles.map(({ path }) => path);
   // Published files the pull request doesn’t leave as they are
