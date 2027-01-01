@@ -38,20 +38,13 @@ vi.mock('$lib/services/contents/draft/backup/storage', async (importOriginal) =>
   deleteBackup: vi.fn(),
 }));
 
-vi.mock('$lib/services/contents/draft/save/file-changes', async (importOriginal) => ({
-  .../** @type {object} */ (await importOriginal()),
+vi.mock('$lib/services/contents/file/text', () => ({
   /**
-   * Get the fake file cache.
-   * @returns {any} Cache.
+   * Read a published file from the fake cache.
+   * @param {string} path Path.
+   * @returns {Promise<string | undefined>} Text.
    */
-  resolveCacheDB: () => ({
-    /**
-     * Get a cached file.
-     * @param {string} path Path.
-     * @returns {Promise<any>} File.
-     */
-    get: async (path) => cache.get(path),
-  }),
+  readFileText: async (path) => cache.get(path)?.text,
 }));
 
 // The chunk also has the components of the workflow, which are of no use here

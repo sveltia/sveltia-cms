@@ -31,8 +31,9 @@ import { getSavedFileConfig } from '$lib/services/contents/file/detected-formats
 import { formatEntryFile } from '$lib/services/contents/file/format';
 import { parseEntryFile } from '$lib/services/contents/file/parse';
 import { fileStates } from '$lib/services/contents/file/state';
+import { readFileText } from '$lib/services/contents/file/text';
 import { usesSingleFileStructure } from '$lib/services/contents/i18n/config';
-import { isSameText, readFileText } from '$lib/services/contents/resave';
+import { isSameText } from '$lib/services/contents/resave';
 import {
   ENTRY_TEMPLATES_DIR,
   entryTemplateFiles,

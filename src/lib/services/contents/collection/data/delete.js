@@ -1,6 +1,7 @@
 import { getAdditions } from '$lib/services/app/additions';
 import { createUpdateToast } from '$lib/services/app/update-toast';
 import { allAssets } from '$lib/services/assets/state';
+import { buildFreshChanges } from '$lib/services/backends/fresh-changes';
 import { getLoadedSha } from '$lib/services/backends/git/shared/loaded-files';
 import { saveChanges } from '$lib/services/backends/save';
 import { allEntries } from '$lib/services/contents';
@@ -48,8 +49,47 @@ export const updateStores = ({ ids, assetPaths, companionIds = [] }) => {
 };
 
 /**
- * Delete entries by slugs. The entries referencing them through Relation fields are rewritten in
- * the same commit so that no reference is left dangling.
+ * Build the changes a deletion makes to the entries that remain: the ones referencing the deleted
+ * entries lose the references, and the ones in a collection with manual reordering enabled are
+ * renumbered.
+ * @param {InternalEntryCollection | undefined} collection Collection of the deleted entries.
+ * @param {Entry[]} entries Entries to be deleted.
+ * @returns {Promise<{ changes: FileChange[], savingEntries: Entry[] }>} Collected changes and the
+ * entries to be saved.
+ * @throws {Error} When removing the references would leave another entry invalid.
+ */
+const buildRemainingEntryChanges = async (collection, entries) => {
+  const targets = collection
+    ? planCascadeDeleteOrThrow(
+        { collection, entries },
+        'Cannot delete entries that other entries require',
+      )
+    : [];
+
+  // An entry that both referenced a deleted entry and moves up in the order is written once, by the
+  // renumber, with the reference already removed
+  const { changes: renumberChanges, savingEntries: renumberSavingEntries } =
+    await buildRenumberChanges(collection, {
+      excludeIds: new Set(entries.map(({ id }) => id)),
+      updatedEntries: new Map(targets.map(({ entry }) => [entry.id, entry])),
+    });
+
+  const renumberedIds = new Set(renumberSavingEntries.map(({ id }) => id));
+
+  const { changes: cascadeChanges, savingEntries: cascadeSavingEntries } =
+    await buildCascadeDeleteChanges({
+      targets: targets.filter(({ entry }) => !renumberedIds.has(entry.id)),
+    });
+
+  return {
+    changes: [...renumberChanges, ...cascadeChanges],
+    savingEntries: [...renumberSavingEntries, ...cascadeSavingEntries],
+  };
+};
+
+/**
+ * Delete entries by slugs. The entries referencing them through Relation fields are rewritten, and
+ * the remaining ones renumbered, in the same commit so that the deletion is one atomic operation.
  * @param {Entry[]} entries List of entries to be deleted.
  * @param {Asset[]} [assets] List of associated assets to be deleted.
  * @throws {Error} When removing the references would leave another entry invalid. The dialogs
@@ -60,13 +100,6 @@ export const deleteEntries = async (entries, assets = []) => {
     selectedCollection.current
   );
 
-  const targets = collection
-    ? planCascadeDeleteOrThrow(
-        { collection, entries },
-        'Cannot delete entries that other entries require',
-      )
-    : [];
-
   const action = /** @type {const} */ ('delete');
 
   // The companion files of an entry go with it
@@ -74,10 +107,12 @@ export const deleteEntries = async (entries, assets = []) => {
     ? getExistingCompanionFileEntries(collection.name, entries)
     : [];
 
-  // The changes are in the order of the entries, so the commit message, named after the first one,
-  // takes the field values of the same entry
+  // What’s deleted is what the user has confirmed, so these aren’t looked up again: the commit is
+  // refused if a file is no longer the version stated here, on a backend that checks it. They’re
+  // in the order of the entries, so the commit message, named after the first one, takes the field
+  // values of the same entry
   /** @type {FileChange[]} */
-  const changes = [...entries, ...companionEntries].flatMap((entry) => {
+  const deleteChanges = [...entries, ...companionEntries].flatMap((entry) => {
     const { slug } = entry;
 
     // A single-file i18n entry lists its file once
@@ -94,39 +129,24 @@ export const deleteEntries = async (entries, assets = []) => {
   const ids = entries.map(({ id }) => id);
 
   const assetPaths = assets.map(({ path, sha }) => {
-    changes.push({ action, path, previousSha: sha });
+    deleteChanges.push({ action, path, previousSha: sha });
 
     return path;
   });
 
-  // When the collection has manual reordering enabled, bundle the renumber updates of the remaining
-  // entries into the same commit so that delete + renumber is one atomic operation. An entry that
-  // both referenced a deleted entry and moves up in the order is written once, by the renumber,
-  // with the reference already removed
-  const { changes: renumberChanges, savingEntries: renumberSavingEntries } =
-    await buildRenumberChanges(collection, {
-      excludeIds: new Set(ids),
-      updatedEntries: new Map(targets.map(({ entry }) => [entry.id, entry])),
-    });
+  // The other entries are rewritten from their latest version, which someone else may have changed
+  const { changes, savingEntries, options } = await buildFreshChanges({
+    // eslint-disable-next-line jsdoc/require-jsdoc
+    build: async () => {
+      const rewrites = await buildRemainingEntryChanges(collection, entries);
 
-  const renumberedIds = new Set(renumberSavingEntries.map(({ id }) => id));
-
-  const { changes: cascadeChanges, savingEntries: cascadeSavingEntries } =
-    await buildCascadeDeleteChanges({
-      targets: targets.filter(({ entry }) => !renumberedIds.has(entry.id)),
-    });
-
-  changes.push(...renumberChanges, ...cascadeChanges);
-
-  await saveChanges({
-    changes,
-    savingEntries: [...renumberSavingEntries, ...cascadeSavingEntries],
-    options: {
-      commitType: 'delete',
-      collection: selectedCollection.current,
-      entry: entries[0],
+      return { ...rewrites, changes: [...deleteChanges, ...rewrites.changes] };
     },
+    // eslint-disable-next-line jsdoc/require-jsdoc
+    getOptions: () => ({ commitType: 'delete', collection, entry: entries[0] }),
   });
+
+  await saveChanges({ changes, savingEntries, options });
 
   updateStores({ ids, assetPaths, companionIds: companionEntries.map(({ id }) => id) });
 

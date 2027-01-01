@@ -1,11 +1,11 @@
 import equal from 'fast-deep-equal';
 
-import { tryCheckForRemoteChanges } from '$lib/services/backends/remote-check';
 import { isConfigReadonly } from '$lib/services/config/readonly';
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
 import { findFieldByName } from '$lib/services/contents/collection/entries/bulk-edit/config';
+import { getCurrentEntries } from '$lib/services/contents/collection/entries/current';
 import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
-import { saveEntryUpdates } from '$lib/services/contents/collection/entries/save';
+import { saveFreshEntryUpdates } from '$lib/services/contents/collection/entries/save';
 import { getDraftConditionContext } from '$lib/services/contents/draft/conditions';
 import { normalizeContentMap } from '$lib/services/contents/draft/create/normalize';
 import { validateAnyField } from '$lib/services/contents/draft/validate/fields';
@@ -395,20 +395,13 @@ export const validateBulkEdits = ({ collection, entries, edits }) => {
  * entries to be saved.
  */
 export const buildBulkEditChanges = async ({ collection, entries, edits }) => {
-  // A fetch carries an entry’s ID over to its changed version
-  const currentEntries = new Map(
-    getEntriesByCollection(collection.name).map((entry) => [entry.id, entry]),
-  );
-
-  const savingEntries = entries
-    .filter((entry) => !!edits[entry.id] && currentEntries.has(entry.id))
-    .map((entry) => {
-      const originalEntry = /** @type {Entry} */ (currentEntries.get(entry.id));
-
+  const savingEntries = getCurrentEntries(collection, entries)
+    .filter(({ id }) => !!edits[id])
+    .map((originalEntry) => {
       const editedEntry = applyBulkEdits({
         collection,
         entry: originalEntry,
-        entryEdits: edits[entry.id],
+        entryEdits: edits[originalEntry.id],
       });
 
       // A field referenced by the `preview_path` option may have changed
@@ -439,11 +432,9 @@ export const saveBulkEdits = async ({ collection, entries, edits }) => {
     return 0;
   }
 
-  // Bring the store up to date first, so the edits are applied to the entries as they are now. The
-  // check is a nicety: if it fails, the backend still has the last word on the commit
-  await tryCheckForRemoteChanges();
-
-  const { changes, savingEntries } = await buildBulkEditChanges({ collection, entries, edits });
-
-  return saveEntryUpdates({ collection, changes, savingEntries });
+  return saveFreshEntryUpdates({
+    collection,
+    // eslint-disable-next-line jsdoc/require-jsdoc
+    build: () => buildBulkEditChanges({ collection, entries, edits }),
+  });
 };

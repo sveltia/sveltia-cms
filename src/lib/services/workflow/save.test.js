@@ -10,7 +10,6 @@ import { createFileList } from '$lib/services/backends/process';
 import { getCommitAuthor } from '$lib/services/backends/save';
 import { cmsConfig } from '$lib/services/config';
 import { allEntries } from '$lib/services/contents';
-import { resolveCacheDB } from '$lib/services/contents/draft/save/file-changes';
 import { getAssociatedCollections } from '$lib/services/contents/entry/collections';
 import {
   allUnpublishedEntries,
@@ -254,7 +253,6 @@ describe('workflow/save', () => {
 
       vi.mocked(createFileList).mockImplementation(classifyFiles);
       vi.mocked(getUsedAssetPaths).mockImplementation(findUsedAssetPaths);
-      vi.mocked(resolveCacheDB).mockReturnValue(undefined);
       vi.mocked(getAssetBlob).mockResolvedValue(blob);
 
       pending.locales._default.content = {
@@ -463,7 +461,6 @@ describe('workflow/save', () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       vi.mocked(createFileList).mockImplementation(classifyFiles);
       vi.mocked(getUsedAssetPaths).mockImplementation(findUsedAssetPaths);
-      vi.mocked(resolveCacheDB).mockReturnValue(undefined);
       vi.mocked(getAssetBlob).mockRejectedValue(new Error('offline'));
 
       pending.locales._default.content = { logo: 'static/uploads/logo.png' };

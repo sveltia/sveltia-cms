@@ -23,7 +23,11 @@ import { getEditedCompanionPaths } from '$lib/services/workflow';
 import { removeWorkflowAssets } from '$lib/services/workflow/asset-list';
 import { isForkEntry } from '$lib/services/workflow/forks';
 import { openAuthoring } from '$lib/services/workflow/open-authoring';
-import { getFileRevertChange, resolveWorkflowBranch } from '$lib/services/workflow/save';
+import {
+  getFileRevertChange,
+  readPublishedText,
+  resolveWorkflowBranch,
+} from '$lib/services/workflow/save';
 import { getWorkflowService } from '$lib/services/workflow/service';
 import { createPullRequestTitle } from '$lib/services/workflow/title';
 import {
@@ -41,7 +45,6 @@ import {
  * FileChange,
  * InternalCollection,
  * InternalCollectionFile,
- * RepositoryFileInfo,
  * UnpublishedEntry,
  * WorkflowPullRequest,
  * } from '$lib/types/private';
@@ -123,18 +126,12 @@ const getEditedCompanionRevertChanges = async (unpublishedEntry, slug) => {
           return /** @type {FileChange} */ ({ action: 'delete', slug, path });
         }
 
-        const text = /** @type {RepositoryFileInfo | undefined} */ (await cacheDB?.get(path))?.text;
-
-        if (text === undefined) {
-          throw new Error(`The published version of ${path} could not be found.`);
-        }
-
         // A file the pull request deletes, e.g. that of a locale turned off, is created again
         return /** @type {FileChange} */ ({
           action: paths.includes(path) ? 'update' : 'create',
           slug,
           path,
-          data: text,
+          data: await readPublishedText(path, cacheDB),
         });
       }),
   );

@@ -96,3 +96,47 @@ test('keeps the entries as they are being reordered, then restores the grouping'
   // Exiting the mode restores the grouping
   await expect(getEntryList(page)).toMatchAriaSnapshot(grouped);
 });
+
+test('keeps a colleague’s edit not fetched yet when the new order is saved', async ({
+  cms,
+  github,
+  page,
+}) => {
+  await cms.open();
+  await page.getByRole('button', { name: 'Reorder Entries' }).click();
+  await page
+    .getByRole('row', { name: /Charlie/ })
+    .getByRole('button', { name: 'Move Up' })
+    .click();
+
+  // The CMS only learns of this commit when it saves the order
+  github.commit({ 'content/posts/bravo.md': post('Bravo Revised', 'guides', 2) });
+
+  await page.getByRole('button', { name: 'Done Reordering Entries' }).click();
+  await expect
+    .poll(() => github.readFile('content/posts/charlie.md'))
+    .toBe(post('Charlie', 'news', 2));
+  expect(github.readFile('content/posts/bravo.md')).toBe(post('Bravo Revised', 'guides', 3));
+  await expect(page.getByRole('row', { name: /Bravo Revised/ })).toBeVisible();
+});
+
+test('keeps a colleague’s edit not fetched yet when a deletion renumbers the entries', async ({
+  cms,
+  github,
+  page,
+}) => {
+  await cms.open();
+  await page.getByRole('checkbox', { name: /Select.*Alpha/ }).check();
+  await page.getByRole('button', { name: 'Delete Selected Entry' }).click();
+
+  const dialog = page.getByRole('alertdialog', { name: 'Delete Entry' });
+
+  await expect(dialog).toBeVisible();
+  // The CMS only learns of this commit when it deletes the entry
+  github.commit({ 'content/posts/bravo.md': post('Bravo Revised', 'guides', 2) });
+
+  await dialog.getByRole('button', { name: 'Delete' }).click();
+  await expect.poll(() => github.readFile('content/posts/alpha.md')).toBeUndefined();
+  expect(github.readFile('content/posts/bravo.md')).toBe(post('Bravo Revised', 'guides', 1));
+  expect(github.readFile('content/posts/charlie.md')).toBe(post('Charlie', 'news', 2));
+});

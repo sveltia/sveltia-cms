@@ -9,6 +9,7 @@ import { getAssetMetadataChanges } from '$lib/services/assets/metadata-changes';
 import { allAssets } from '$lib/services/assets/state';
 import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
 import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
+import { getLoadedSha } from '$lib/services/backends/git/shared/loaded-files';
 import { toFileListItem } from '$lib/services/backends/git/shared/tree';
 import { createFileList } from '$lib/services/backends/process';
 import { toRepoChanges } from '$lib/services/backends/root-dir';
@@ -17,6 +18,7 @@ import { findEntryByPaths } from '$lib/services/contents';
 import { resolveCacheDB } from '$lib/services/contents/draft/save/file-changes';
 import { getAssociatedCollections } from '$lib/services/contents/entry/collections';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
+import { readFileText } from '$lib/services/contents/file/text';
 import { getChangedPaths } from '$lib/services/utils/file-changes';
 import { getUnpublishedEntryByBranch, getUnpublishedEntryBySlug } from '$lib/services/workflow';
 import { mergeWorkflowAssets, removeWorkflowAssetsAt } from '$lib/services/workflow/asset-list';
@@ -44,7 +46,6 @@ import {
  * Entry,
  * FileChange,
  * CommitOptions,
- * RepositoryFileInfo,
  * UnpublishedEntry,
  * WorkflowFile,
  * } from '$lib/types/private';
@@ -165,6 +166,23 @@ const getPublishedAsset = (path) => {
 };
 
 /**
+ * Read the text a file has on the configured branch, to put it back on a workflow branch.
+ * @param {string} path File path.
+ * @param {ReturnType<typeof resolveCacheDB>} cacheDB File cache database.
+ * @returns {Promise<string>} Text.
+ * @throws {Error} When the file isn’t on the configured branch, or can’t be read.
+ */
+export const readPublishedText = async (path, cacheDB) => {
+  const text = await readFileText(path, cacheDB);
+
+  if (text === undefined) {
+    throw new Error(`The published version of ${path} could not be found.`);
+  }
+
+  return text;
+};
+
+/**
  * Get the change that puts the given file of a pull request back the way it is on the configured
  * branch: a file it has added is removed, one it has changed or removed gets the content the
  * configured branch has.
@@ -175,37 +193,31 @@ const getPublishedAsset = (path) => {
  * @throws {Error} When the content of the file on the configured branch isn’t known.
  */
 export const getFileRevertChange = async ({ path, deleted }, slug, cacheDB) => {
-  const cache = /** @type {RepositoryFileInfo | undefined} */ (await cacheDB?.get(path));
   const publishedAsset = getPublishedAsset(path);
 
-  // The metadata of an asset is also known without the cache
-  const text =
-    cache?.text ??
-    (isAssetMetadataPath(path)
-      ? getAssetMetadataFile(getAssetPathFromMetadataPath(path))?.text
-      : undefined);
+  const metadataFile = isAssetMetadataPath(path)
+    ? getAssetMetadataFile(getAssetPathFromMetadataPath(path))
+    : undefined;
 
   // A file removed by the pull request is on the configured branch, by definition
-  if (!deleted && !cache && text === undefined && !publishedAsset && !findEntryByPaths([path])) {
+  if (
+    !deleted &&
+    !getLoadedSha(path) &&
+    !publishedAsset &&
+    !metadataFile &&
+    !findEntryByPaths([path])
+  ) {
     return { action: 'delete', slug, path };
   }
 
-  const action = deleted ? 'create' : 'update';
-
-  if (text !== undefined) {
-    return { action, slug, path, data: text };
-  }
-
-  if (publishedAsset) {
-    return /** @type {FileChange} */ ({
-      action,
-      slug,
-      path,
-      data: await getAssetBlob(publishedAsset),
-    });
-  }
-
-  throw new Error(`The published version of ${path} could not be found.`);
+  return /** @type {FileChange} */ ({
+    action: deleted ? 'create' : 'update',
+    slug,
+    path,
+    data: publishedAsset
+      ? await getAssetBlob(publishedAsset)
+      : (metadataFile?.text ?? (await readPublishedText(path, cacheDB))),
+  });
 };
 
 /**

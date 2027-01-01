@@ -13,6 +13,11 @@ vi.mock('$lib/services/assets/state', () => ({
   allAssets: { current: [] },
 }));
 
+vi.mock('$lib/services/backends/commit-prompt', () => ({
+  promptCommitMessage: vi.fn(async (_changes, options) => options),
+}));
+vi.mock('$lib/services/backends/offline-session', () => ({ ensureVerifiedSession: vi.fn() }));
+vi.mock('$lib/services/backends/refresh', () => ({ checkForRemoteChanges: vi.fn() }));
 vi.mock('$lib/services/backends/save', () => ({
   saveChanges: vi.fn(),
 }));
@@ -558,6 +563,46 @@ describe('Test deleteEntries()', () => {
     ]);
     expect(call.savingEntries).toEqual([renumberSavingEntry]);
     expect(call.options.commitType).toBe('delete');
+  });
+
+  test('rewrites the other entries from the content as it is now', async () => {
+    const { getLoadedSha } = await import('$lib/services/backends/git/shared/loaded-files');
+    const { checkForRemoteChanges } = await import('$lib/services/backends/refresh');
+    const { saveChanges } = await import('$lib/services/backends/save');
+    const { selectedCollection } = await import('$lib/services/contents/collection');
+
+    const { buildRenumberChanges } =
+      await import('$lib/services/contents/collection/entries/reorder');
+
+    selectedCollection.current = /** @type {any} */ ({ name: 'posts', _type: 'entry' });
+    vi.mocked(getLoadedSha).mockReturnValue('confirmed');
+
+    /**
+     * Title of the other entry in the store.
+     */
+    let title = 'Old';
+
+    vi.mocked(checkForRemoteChanges).mockImplementationOnce(async () => {
+      title = 'Revised';
+      vi.mocked(getLoadedSha).mockReturnValue('newer');
+
+      return undefined;
+    });
+    vi.mocked(buildRenumberChanges).mockImplementationOnce(async () => ({
+      changes: [{ action: 'update', path: 'b.md', data: title }],
+      savingEntries: [],
+    }));
+
+    await deleteEntries(
+      /** @type {any} */ ([{ id: 'a', slug: 'a', locales: { en: { path: 'a.md' } } }]),
+    );
+
+    expect(vi.mocked(saveChanges).mock.calls[0][0].changes).toEqual([
+      // The version the user has confirmed the deletion of
+      { action: 'delete', slug: 'a', path: 'a.md', previousSha: 'confirmed' },
+      { action: 'update', path: 'b.md', data: 'Revised' },
+    ]);
+    vi.mocked(getLoadedSha).mockReturnValue('mock-sha-123');
   });
 
   test('does not append renumber changes for non-entry collections', async () => {

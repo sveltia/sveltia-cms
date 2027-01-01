@@ -9,11 +9,8 @@
  * @see https://github.com/sveltia/sveltia-cms/issues/1156
  */
 
-import { backend } from '$lib/services/backends';
 import { lockedBranch } from '$lib/services/backends/branch-access';
-import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
-import { getLoadedSha } from '$lib/services/backends/git/shared/loaded-files';
-import { ensureVerifiedSession } from '$lib/services/backends/offline-session';
+import { buildFreshChanges } from '$lib/services/backends/fresh-changes';
 import { tryCheckForRemoteChanges } from '$lib/services/backends/remote-check';
 import { isConfigReadonly, isReadonly, isViewer } from '$lib/services/config/readonly';
 import {
@@ -36,6 +33,7 @@ import {
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { isEntryReadonly } from '$lib/services/contents/entry/readonly';
 import { combineArrayFileChanges, getArrayFileCollection } from '$lib/services/contents/file/array';
+import { readFileText } from '$lib/services/contents/file/text';
 import { rewriteEntryComponents } from '$lib/services/contents/resave/components';
 import { findLostKeys } from '$lib/services/contents/resave/lost-data';
 import { getOrCreate } from '$lib/services/utils/cache';
@@ -50,7 +48,6 @@ import { isContributorRestricted } from '$lib/services/workflow/write-access';
  * InternalCollection,
  * InternalCollectionFile,
  * InternalFileCollection,
- * RepositoryFileInfo,
  * } from '$lib/types/private';
  */
 
@@ -165,28 +162,6 @@ export const getResaveTargets = ({ onReadonly, shared = false } = {}) => {
  */
 export const isSameText = (original, data) =>
   original.replaceAll('\r\n', '\n') === data.replaceAll('\r\n', '\n');
-
-/**
- * Read the current text of a file. The local backend shares the cache with the remote repository,
- * whose files aren’t necessarily the ones on the disk, so they are read from there. The cache is
- * also shared with other tabs, so it’s only used for the version this tab has loaded, which is the
- * one a commit states it changes.
- * @param {string} path File path.
- * @param {IndexedDB} [cacheDB] File cache database, when available.
- * @returns {Promise<string | undefined>} Text, or `undefined` if it can’t be read.
- */
-export const readFileText = async (path, cacheDB) => {
-  const { fetchFileText, isGit } = backend.current ?? {};
-
-  const cached = isGit
-    ? /** @type {RepositoryFileInfo | undefined} */ (await cacheDB?.get(path))
-    : undefined;
-
-  // The file is compared with the branch it’s saved to, which can be one chosen in the URL
-  const text = cached?.sha === getLoadedSha(path) ? cached?.text : undefined;
-
-  return text ?? (await fetchFileText?.(path, { working: true }));
-};
 
 /**
  * Check whether a file is to be written, comparing what it would hold with what it holds now.
@@ -419,29 +394,11 @@ export const resaveContent = async () => {
     return 0;
   }
 
-  // A session started offline is resumed first, which reloads the data, so the files aren’t made
-  // from what was cached
-  await ensureVerifiedSession();
-
-  let plan = await previewResave();
-
-  if (!plan.changes.length) {
-    return 0;
-  }
-
-  // Ask for a commit message now if configured, rather than leaving it to `saveChanges()`, as the
-  // content can change while the user is answering
-  const options = await promptCommitMessage(plan.changes, { commitType: 'resave' });
-
-  if (options.userMessage !== undefined) {
-    plan = await previewResave();
-
-    if (!plan.changes.length) {
-      return 0;
-    }
-  }
-
-  const { changes, savingEntries, fileCount } = plan;
+  const { changes, savingEntries, fileCount, options } = await buildFreshChanges({
+    build: planResave,
+    // eslint-disable-next-line jsdoc/require-jsdoc
+    getOptions: () => ({ commitType: 'resave' }),
+  });
 
   await saveEntryUpdates({ changes, savingEntries, options });
 

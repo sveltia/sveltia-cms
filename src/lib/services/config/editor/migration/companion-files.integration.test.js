@@ -51,8 +51,7 @@ const FILES = vi.hoisted(() => ({
   'content/application/alpha/validity.yaml': 'title: Alpha validity\nnote: companion\n',
 }));
 
-vi.mock('$lib/services/contents/resave', async (importOriginal) => ({
-  ...(await importOriginal()),
+vi.mock('$lib/services/contents/file/text', () => ({
   /**
    * Read a file from the fixtures.
    * @param {keyof typeof FILES} path File path.

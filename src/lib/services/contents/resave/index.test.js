@@ -4,7 +4,6 @@ import { createUpdateToast } from '$lib/services/app/update-toast';
 import { backend } from '$lib/services/backends';
 import { lockedBranch } from '$lib/services/backends/branch-access';
 import { promptCommitMessage } from '$lib/services/backends/commit-prompt';
-import { clearLoadedFiles, setLoadedFiles } from '$lib/services/backends/git/shared/loaded-files';
 import { ensureVerifiedSession } from '$lib/services/backends/offline-session';
 import { checkForRemoteChanges } from '$lib/services/backends/refresh';
 import { saveChanges } from '$lib/services/backends/save';
@@ -39,6 +38,10 @@ vi.mock('$lib/services/contents/resave/components', () => ({
   rewriteEntryComponents: vi.fn(({ entry }) => entry),
 }));
 vi.mock('$lib/services/contents/resave/lost-data', () => ({ findLostKeys: vi.fn() }));
+// Every file is cached in the version this tab has loaded
+vi.mock('$lib/services/backends/git/shared/loaded-files', () => ({
+  getLoadedSha: vi.fn((path) => `sha:${path}`),
+}));
 vi.mock('$lib/services/backends/git/shared/integration', () => ({
   isPublishingCommit: vi.fn(() => true),
 }));
@@ -102,7 +105,7 @@ let formatted = /** @type {Record<string, string>} */ ({});
  * @param {string} path File path.
  * @returns {Promise<any>} File info.
  */
-const getCached = async (path) => cache[path];
+const getCached = async (path) => cache[path] && { sha: `sha:${path}`, ...cache[path] };
 
 /**
  * Set up an entry collection with the given entries.
@@ -117,7 +120,6 @@ const usePosts = (entries) => {
 };
 
 beforeEach(() => {
-  clearLoadedFiles();
   cache = {};
   formatted = {};
   mockOpenAuthoring.current = false;
@@ -343,50 +345,6 @@ describe('planResave()', () => {
       [expect.stringContaining('“aside” component in a.md')],
       [expect.stringMatching(/^Re-saving a\.md would drop .+“video”.+: autoplay, true$/)],
     ]);
-  });
-
-  test('reads a file from the backend if it isn’t cached', async () => {
-    const fetchFileText = vi.fn(async () => 'new\n');
-
-    usePosts([createEntry('a.md')]);
-    mockBackend.current = /** @type {any} */ ({ isGit: true, fetchFileText });
-
-    expect((await planResave()).fileCount).toBe(0);
-    expect(fetchFileText).toHaveBeenCalledWith('a.md', { working: true });
-  });
-
-  test('reads a file from the backend if another tab has cached another version', async () => {
-    const fetchFileText = vi.fn(async () => 'new\n');
-
-    usePosts([createEntry('a.md')]);
-    setLoadedFiles([{ path: 'a.md', sha: 'loaded' }]);
-    cache = { 'a.md': { sha: 'other', text: 'old\n' } };
-    mockBackend.current = /** @type {any} */ ({ isGit: true, fetchFileText });
-
-    expect((await planResave()).fileCount).toBe(0);
-    expect(fetchFileText).toHaveBeenCalledWith('a.md', { working: true });
-  });
-
-  test('uses the cached text of the version this tab has loaded', async () => {
-    const fetchFileText = vi.fn(async () => 'old\n');
-
-    usePosts([createEntry('a.md')]);
-    setLoadedFiles([{ path: 'a.md', sha: 'loaded' }]);
-    cache = { 'a.md': { sha: 'loaded', text: 'new\n' } };
-    mockBackend.current = /** @type {any} */ ({ isGit: true, fetchFileText });
-
-    expect((await planResave()).fileCount).toBe(0);
-    expect(fetchFileText).not.toHaveBeenCalled();
-  });
-
-  test('reads the files of a local repository rather than the cache', async () => {
-    const fetchFileText = vi.fn(async () => 'new\n');
-
-    usePosts([createEntry('a.md')]);
-    cache = { 'a.md': { text: 'old\n' } };
-    mockBackend.current = /** @type {any} */ ({ isGit: false, fetchFileText });
-
-    expect((await planResave()).fileCount).toBe(0);
   });
 
   test('leaves alone a file that would lose data', async () => {

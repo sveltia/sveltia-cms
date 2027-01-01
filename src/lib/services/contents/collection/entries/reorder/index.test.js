@@ -1,6 +1,17 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { checkForRemoteChanges } from '$lib/services/backends/refresh';
+import { saveChanges } from '$lib/services/backends/save';
+import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
+
 import { buildRenumberChanges, reorderEntries } from '.';
+
+vi.mock('$lib/services/backends/commit-prompt', () => ({
+  promptCommitMessage: vi.fn(async (_changes, options) => options),
+}));
+
+vi.mock('$lib/services/backends/offline-session', () => ({ ensureVerifiedSession: vi.fn() }));
+vi.mock('$lib/services/backends/refresh', () => ({ checkForRemoteChanges: vi.fn() }));
 
 vi.mock('$lib/services/backends/save', () => ({
   saveChanges: vi.fn().mockResolvedValue({ commit: {}, savedEntries: [], savedAssets: [] }),
@@ -92,6 +103,18 @@ const makeArrayEntry = (id, arrayIndex) => ({
   },
 });
 
+/**
+ * Reorder the entries the store holds.
+ * @param {any} collection Collection.
+ * @param {any[]} entries Entries in the new order.
+ * @returns {Promise<number>} Number of entries updated.
+ */
+const reorderStoredEntries = async (collection, entries) => {
+  vi.mocked(getEntriesByCollection).mockReturnValue(entries);
+
+  return reorderEntries(collection, entries);
+};
+
 describe('reorderEntries()', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -102,8 +125,6 @@ describe('reorderEntries()', () => {
     const result = await reorderEntries(collection, []);
 
     expect(result).toBe(0);
-
-    const { saveChanges } = await import('$lib/services/backends/save');
 
     expect(saveChanges).not.toHaveBeenCalled();
   });
@@ -116,11 +137,9 @@ describe('reorderEntries()', () => {
       makeEntry('b', { title: 'B', order: 2 }),
     ];
 
-    const result = await reorderEntries(collection, entries);
+    const result = await reorderStoredEntries(collection, entries);
 
     expect(result).toBe(0);
-
-    const { saveChanges } = await import('$lib/services/backends/save');
 
     expect(saveChanges).not.toHaveBeenCalled();
   });
@@ -145,9 +164,7 @@ describe('reorderEntries()', () => {
       },
     ];
 
-    expect(await reorderEntries(collection, entries)).toBe(0);
-
-    const { saveChanges } = await import('$lib/services/backends/save');
+    expect(await reorderStoredEntries(collection, entries)).toBe(0);
 
     expect(saveChanges).not.toHaveBeenCalled();
   });
@@ -160,11 +177,9 @@ describe('reorderEntries()', () => {
       makeEntry('a', { title: 'A', order: 1 }),
     ];
 
-    const result = await reorderEntries(collection, entries);
+    const result = await reorderStoredEntries(collection, entries);
 
     expect(result).toBe(0);
-
-    const { saveChanges } = await import('$lib/services/backends/save');
 
     expect(saveChanges).not.toHaveBeenCalled();
   });
@@ -177,11 +192,9 @@ describe('reorderEntries()', () => {
       makeEntry('a', { title: 'A', order: 1 }),
     ];
 
-    const result = await reorderEntries(collection, entries);
+    const result = await reorderStoredEntries(collection, entries);
 
     expect(result).toBe(2);
-
-    const { saveChanges } = await import('$lib/services/backends/save');
 
     expect(saveChanges).toHaveBeenCalledTimes(1);
 
@@ -204,14 +217,41 @@ describe('reorderEntries()', () => {
     expect(callArgs.options.commitType).toBe('update');
   });
 
+  test('keeps the changes someone else has made in the meantime', async () => {
+    const collection = makeCollection();
+    const a = makeEntry('a', { title: 'A', order: 1 });
+    const b = makeEntry('b', { title: 'B', order: 2 });
+    const c = makeEntry('c', { title: 'C', order: 3 });
+
+    vi.mocked(getEntriesByCollection).mockReturnValue([a, b, c]);
+    // `b` has been edited, `c` deleted and `d` added since the user started reordering
+    vi.mocked(checkForRemoteChanges).mockImplementationOnce(async () => {
+      vi.mocked(getEntriesByCollection).mockReturnValue([
+        a,
+        makeEntry('b', { title: 'Revised', order: 2 }),
+        makeEntry('d', { title: 'D', order: 4 }),
+      ]);
+
+      return undefined;
+    });
+
+    expect(await reorderEntries(collection, [c, b, a])).toBe(2);
+
+    expect(
+      vi.mocked(saveChanges).mock.calls[0][0].savingEntries?.map((e) => e.locales._default.content),
+    ).toEqual([
+      { title: 'Revised', order: 1 },
+      { title: 'A', order: 2 },
+    ]);
+  });
+
   test('uses a custom order key when configured', async () => {
     const collection = makeCollection({ reorder: { key: 'priority' } });
     const entries = [makeEntry('a', { title: 'A' }), makeEntry('b', { title: 'B' })];
-    const result = await reorderEntries(collection, entries);
+    const result = await reorderStoredEntries(collection, entries);
 
     expect(result).toBe(2);
 
-    const { saveChanges } = await import('$lib/services/backends/save');
     const callArgs = vi.mocked(saveChanges).mock.calls[0][0];
 
     expect(callArgs.savingEntries?.[0].locales._default.content).toMatchObject({ priority: 1 });
@@ -238,11 +278,10 @@ describe('reorderEntries()', () => {
       },
     };
 
-    const result = await reorderEntries(collection, [entry]);
+    const result = await reorderStoredEntries(collection, [entry]);
 
     expect(result).toBe(1);
 
-    const { saveChanges } = await import('$lib/services/backends/save');
     const callArgs = vi.mocked(saveChanges).mock.calls[0][0];
 
     expect(callArgs.changes).toHaveLength(2);
@@ -273,11 +312,10 @@ describe('reorderEntries()', () => {
       },
     };
 
-    const result = await reorderEntries(collection, [/** @type {any} */ (entry)]);
+    const result = await reorderStoredEntries(collection, [/** @type {any} */ (entry)]);
 
     expect(result).toBe(1);
 
-    const { saveChanges } = await import('$lib/services/backends/save');
     const callArgs = vi.mocked(saveChanges).mock.calls[0][0];
 
     expect(callArgs.changes).toHaveLength(1);
@@ -304,7 +342,7 @@ describe('reorderEntries()', () => {
       },
     };
 
-    const result = await reorderEntries(collection, [entry]);
+    const result = await reorderStoredEntries(collection, [entry]);
 
     expect(result).toBe(1);
 
@@ -340,7 +378,7 @@ describe('reorderEntries()', () => {
       },
     };
 
-    const result = await reorderEntries(collection, [entry]);
+    const result = await reorderStoredEntries(collection, [entry]);
 
     expect(result).toBe(1);
 
@@ -377,7 +415,7 @@ describe('reorderEntries()', () => {
       },
     };
 
-    const result = await reorderEntries(collection, [/** @type {any} */ (entry)]);
+    const result = await reorderStoredEntries(collection, [/** @type {any} */ (entry)]);
 
     expect(result).toBe(1);
 
@@ -399,8 +437,6 @@ describe('reorderEntries()', () => {
     const result = await reorderEntries(collection, [b, a, c]);
 
     expect(result).toBe(2);
-
-    const { saveChanges } = await import('$lib/services/backends/save');
 
     expect(saveChanges).toHaveBeenCalledWith({
       changes: [
@@ -428,8 +464,6 @@ describe('reorderEntries()', () => {
 
     await reorderEntries(collection, [a, c, b]);
 
-    const { saveChanges } = await import('$lib/services/backends/save');
-
     expect(vi.mocked(saveChanges).mock.lastCall?.[0]).toMatchObject({
       savingEntries: [c, b],
       options: { entry: a },
@@ -445,8 +479,6 @@ describe('reorderEntries()', () => {
     ]);
 
     expect(result).toBe(0);
-
-    const { saveChanges } = await import('$lib/services/backends/save');
 
     expect(saveChanges).not.toHaveBeenCalled();
   });
@@ -475,8 +507,6 @@ describe('buildRenumberChanges()', () => {
   });
 
   test('builds changes from current collection entries (minus excludeIds) without saving', async () => {
-    const { saveChanges } = await import('$lib/services/backends/save');
-    const { getEntriesByCollection } = await import('$lib/services/contents/collection/entries');
     const collection = makeCollection({ _type: 'entry' });
 
     vi.mocked(getEntriesByCollection).mockReturnValueOnce([
@@ -499,8 +529,6 @@ describe('buildRenumberChanges()', () => {
   });
 
   test('leaves out the collection’s own index file only, not another one with the same slug', async () => {
-    const { getEntriesByCollection } = await import('$lib/services/contents/collection/entries');
-
     const { getIndexFile, isCollectionIndexFile } =
       await import('$lib/services/contents/collection/entries/index-file');
 
@@ -528,7 +556,6 @@ describe('buildRenumberChanges()', () => {
   });
 
   test('renumbers the entries already rewritten by the same operation', async () => {
-    const { getEntriesByCollection } = await import('$lib/services/contents/collection/entries');
     const collection = makeCollection({ _type: 'entry' });
 
     vi.mocked(getEntriesByCollection).mockReturnValueOnce([

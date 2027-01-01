@@ -5,7 +5,8 @@ import { getLoadedSha } from '$lib/services/backends/git/shared/loaded-files';
 import { isReadonly } from '$lib/services/config/readonly';
 import { getCollection } from '$lib/services/contents/collection';
 import { fileStates } from '$lib/services/contents/file/state';
-import { getResaveTargets, readFileText } from '$lib/services/contents/resave';
+import { readFileText } from '$lib/services/contents/file/text';
+import { getResaveTargets } from '$lib/services/contents/resave';
 import { entryTemplateFiles, getAllEntryTemplates } from '$lib/services/contents/templates';
 
 import { isSamePlan, planMigration } from './plan';
@@ -28,9 +29,9 @@ vi.mock('$lib/services/contents/draft/save/file-changes', () => ({
 vi.mock('$lib/services/backends/git/shared/loaded-files', () => ({
   getLoadedSha: vi.fn((path) => `sha:${path}`),
 }));
+vi.mock('$lib/services/contents/file/text', () => ({ readFileText: vi.fn() }));
 vi.mock('$lib/services/contents/resave', () => ({
   getResaveTargets: vi.fn(),
-  readFileText: vi.fn(),
   /**
    * Compare two texts, ignoring the line endings.
    * @param {string} a Text.

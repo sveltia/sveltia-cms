@@ -12,11 +12,11 @@ import { createFileList } from '$lib/services/backends/process';
 import { cmsConfig } from '$lib/services/config';
 import { allEntries } from '$lib/services/contents';
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
-import { resolveCacheDB } from '$lib/services/contents/draft/save/file-changes';
 import {
   buildCascadeDeleteChanges,
   planCascadeDelete,
 } from '$lib/services/contents/entry/relations/cascade/delete';
+import { readFileText } from '$lib/services/contents/file/text';
 import { allUnpublishedEntries, publishingBranches } from '$lib/services/workflow';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 import { publishWorkflowEntry } from '$lib/services/workflow/publish';
@@ -88,6 +88,7 @@ vi.mock('$lib/services/backends/commit-prompt', () => ({
 vi.mock('$lib/services/backends/git/shared/commits');
 vi.mock('$lib/services/backends/save');
 vi.mock('$lib/services/contents/draft/save/file-changes', () => ({ resolveCacheDB: vi.fn() }));
+vi.mock('$lib/services/contents/file/text', () => ({ readFileText: vi.fn() }));
 vi.mock('$lib/services/deployments/resolve');
 vi.mock('$lib/services/workflow/deploy');
 vi.mock('$lib/services/workflow/merge-checks', () => ({
@@ -527,9 +528,7 @@ describe('workflow/removal', () => {
         { path: 'content/authors/fr/ada.md' },
       ];
       upsertUnpublishedEntry(pending);
-      vi.mocked(resolveCacheDB).mockReturnValue(
-        /** @type {any} */ ({ get: vi.fn(async (path) => ({ text: publishedTexts[path] })) }),
-      );
+      vi.mocked(readFileText).mockImplementation(async (path) => publishedTexts[path]);
 
       await deleteWorkflowEntry(createPublishedEntry(), collection, undefined);
 
@@ -575,9 +574,7 @@ describe('workflow/removal', () => {
       ];
       pending.workflow.pullRequest.files = [{ path: 'content/authors/ada.md' }];
       upsertUnpublishedEntry(pending);
-      vi.mocked(resolveCacheDB).mockReturnValue(
-        /** @type {any} */ ({ get: vi.fn(async () => ({ text: 'name: Ada' })) }),
-      );
+      vi.mocked(readFileText).mockResolvedValue('name: Ada');
       vi.mocked(buildCascadeDeleteChanges).mockResolvedValue(
         /** @type {any} */ ({ changes: [rewrite], savingEntries: [] }),
       );
@@ -610,7 +607,7 @@ describe('workflow/removal', () => {
       ];
       pending.workflow.pullRequest.files = [{ path: 'content/authors/ada.md' }];
       upsertUnpublishedEntry(pending);
-      vi.mocked(resolveCacheDB).mockReturnValue(undefined);
+      vi.mocked(readFileText).mockResolvedValue(undefined);
 
       await expect(
         deleteWorkflowEntry(createPublishedEntry(), collection, undefined),
@@ -682,9 +679,7 @@ describe('workflow/removal', () => {
           { path: '.github/workflows/build.yml', deleted: false },
         ];
         upsertUnpublishedEntry(pending);
-        vi.mocked(resolveCacheDB).mockReturnValue(
-          /** @type {any} */ ({ get: vi.fn(async (path) => cache[path]) }),
-        );
+        vi.mocked(readFileText).mockImplementation(async (path) => cache[path]?.text);
 
         const entry = await deleteWorkflowEntry(pending, collection, undefined);
 
@@ -753,9 +748,7 @@ describe('workflow/removal', () => {
           },
         ];
         upsertUnpublishedEntry(pending);
-        vi.mocked(resolveCacheDB).mockReturnValue(
-          /** @type {any} */ ({ get: vi.fn(async (path) => cache[path]) }),
-        );
+        vi.mocked(readFileText).mockImplementation(async (path) => cache[path]?.text);
 
         await deleteWorkflowEntry(
           pending,
@@ -799,7 +792,7 @@ describe('workflow/removal', () => {
         ];
         pending.workflow.pullRequest.files = [{ path: 'content/posts/other.md', deleted: false }];
         upsertUnpublishedEntry(pending);
-        vi.mocked(resolveCacheDB).mockReturnValue(undefined);
+        vi.mocked(readFileText).mockResolvedValue(undefined);
 
         await expect(deleteWorkflowEntry(pending, collection, undefined)).rejects.toThrow(
           'The published version of content/posts/other.md could not be found.',

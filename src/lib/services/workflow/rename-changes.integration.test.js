@@ -15,9 +15,8 @@ import { initTestConfig, setAssets, setEntries } from '$lib/test/config';
 
 const cache = vi.hoisted(() => new Map());
 
-vi.mock('$lib/services/contents/draft/save/file-changes', async (importOriginal) => ({
-  ...(await importOriginal()),
-  resolveCacheDB: () => ({ get: async (path) => cache.get(path) }),
+vi.mock('$lib/services/contents/file/text', () => ({
+  readFileText: async (path) => cache.get(path)?.text,
 }));
 
 /** A component referring to a product in the body. */

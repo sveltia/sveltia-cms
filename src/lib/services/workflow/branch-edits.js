@@ -14,6 +14,7 @@ import { resolveCacheDB } from '$lib/services/contents/draft/save/file-changes';
 import { getAssociatedCollections } from '$lib/services/contents/entry/collections';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { prepareEntries } from '$lib/services/contents/file/process';
+import { readFileText } from '$lib/services/contents/file/text';
 import { assignToCollection, completeEntry } from '$lib/services/workflow/entries';
 
 /**
@@ -21,7 +22,6 @@ import { assignToCollection, completeEntry } from '$lib/services/workflow/entrie
  * Entry,
  * InternalCollection,
  * InternalCollectionFile,
- * RepositoryFileInfo,
  * WorkflowFile,
  * } from '$lib/types/private';
  */
@@ -92,9 +92,9 @@ export const findBranchEdits = async ({
     }
 
     // A file put back the way it’s published holds no edit either
-    const cache = /** @type {RepositoryFileInfo | undefined} */ (await cacheDB?.get(path));
-
-    return file.deleted || file.text === undefined || file.text !== cache?.text;
+    return (
+      file.deleted || file.text === undefined || file.text !== (await readFileText(path, cacheDB))
+    );
   };
 
   await Promise.all(

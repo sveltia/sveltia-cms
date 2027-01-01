@@ -1,9 +1,13 @@
 import { isConfigReadonly } from '$lib/services/config/readonly';
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
+import { getCurrentEntries } from '$lib/services/contents/collection/entries/current';
 import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
 import { getOrderFieldKey } from '$lib/services/contents/collection/entries/reorder/config';
 import { sortEntriesByOrderField } from '$lib/services/contents/collection/entries/reorder/sort';
-import { saveEntryUpdates } from '$lib/services/contents/collection/entries/save';
+import {
+  saveEntryUpdates,
+  saveFreshEntryUpdates,
+} from '$lib/services/contents/collection/entries/save';
 import { isArrayFileCollection } from '$lib/services/contents/collection/predicates';
 import {
   buildEntryUpdateChanges,
@@ -127,7 +131,8 @@ const buildArrayFileReorderChanges = (collection, orderedEntries) => {
  * collection’s configured format and i18n structure.
  * @param {InternalEntryCollection} collection Entry collection.
  * @param {Entry[]} orderedEntries Entries in the desired display order. The new order value
- * assigned to each entry is its 1-based index in this list.
+ * assigned to each entry is its 1-based index in this list, leaving out the ones someone else has
+ * deleted in the meantime. It’s written to the latest version of the entry.
  * @returns {Promise<number>} Number of entries actually updated.
  */
 export const reorderEntries = async (collection, orderedEntries) => {
@@ -137,21 +142,21 @@ export const reorderEntries = async (collection, orderedEntries) => {
     return 0;
   }
 
-  const isArrayFile = isArrayFileCollection(collection);
+  // The items of a file storing all the entries are only moved around, and the commit is refused if
+  // any of them isn’t what the user has seen, so nothing is rewritten from an older version
+  if (isArrayFileCollection(collection)) {
+    return saveEntryUpdates({
+      collection,
+      ...buildArrayFileReorderChanges(collection, orderedEntries),
+      // Named after the first item of the new order, which may not be one that has moved
+      options: { commitType: 'update', collection, entry: orderedEntries[0] },
+    });
+  }
 
-  const { changes, savingEntries } = isArrayFile
-    ? buildArrayFileReorderChanges(collection, orderedEntries)
-    : await buildReorderChanges(collection, orderedEntries);
-
-  return saveEntryUpdates({
+  return saveFreshEntryUpdates({
     collection,
-    changes,
-    savingEntries,
-    // A file storing all the entries is named after the first item of the new order, which may not
-    // be one that has moved
-    ...(isArrayFile
-      ? { options: { commitType: 'update', collection, entry: orderedEntries[0] } }
-      : {}),
+    // eslint-disable-next-line jsdoc/require-jsdoc
+    build: () => buildReorderChanges(collection, getCurrentEntries(collection, orderedEntries)),
   });
 };
 
