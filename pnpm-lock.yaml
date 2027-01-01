@@ -18,8 +18,8 @@ importers:
   .:
     dependencies:
       '@cfworker/json-schema':
-        specifier: ^4.2.0
-        version: 4.2.0
+        specifier: ^4.5.0
+        version: 4.5.0
       '@discourse/heic':
         specifier: ^1.0.0
         version: 1.0.0
@@ -37,10 +37,10 @@ importers:
         version: 3.1.0
       '@sveltia/i18n':
         specifier: ^1.7.0
-        version: 1.7.0(svelte@5.63.1(@typescript-eslint/types@8.79.0))
+        version: 1.7.0(svelte@5.64.0(@typescript-eslint/types@8.79.0))
       '@sveltia/ui':
         specifier: ^0.114.0
-        version: 0.114.0(supports-color@7.2.0)(svelte@5.63.1(@typescript-eslint/types@8.79.0))(typescript@6.0.3)
+        version: 0.114.0(supports-color@7.2.0)(svelte@5.64.0(@typescript-eslint/types@8.79.0))(typescript@6.0.3)
       '@sveltia/utils':
         specifier: ^0.14.0
         version: 0.14.0
@@ -75,8 +75,8 @@ importers:
         specifier: ^4.11.0
         version: 4.11.0(@napi-rs/canvas@1.2.1)
       isomorphic-git:
-        specifier: ^1.47.2
-        version: 1.47.2
+        specifier: ^1.47.3
+        version: 1.47.3
       leaflet:
         specifier: ^1.9.4
         version: 1.9.4
@@ -137,7 +137,7 @@ importers:
         version: 6.1.2(eslint@9.39.5(supports-color@7.2.0))(oxlint@1.100.0)
       '@sveltejs/vite-plugin-svelte':
         specifier: ^7.4.0
-        version: 7.4.0(svelte@5.63.1(@typescript-eslint/types@8.79.0))(vite@8.4.6(@types/node@26.6.12)(yaml@2.9.1))
+        version: 7.4.0(svelte@5.64.0(@typescript-eslint/types@8.79.0))(vite@8.4.6(@types/node@26.6.12)(yaml@2.9.1))
       '@types/geojson':
         specifier: ^7946.0.16
         version: 7946.0.16
@@ -175,14 +175,14 @@ importers:
         specifier: ^10.2.0
         version: 10.2.0(eslint@9.39.5(supports-color@7.2.0))
       eslint-plugin-jsdoc:
-        specifier: ^65.11.0
-        version: 65.11.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
+        specifier: ^65.12.0
+        version: 65.12.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
       eslint-plugin-package-json:
         specifier: ^1.15.3
         version: 1.15.3(eslint@9.39.5(supports-color@7.2.0))
       eslint-plugin-svelte:
-        specifier: ^3.24.1
-        version: 3.24.1(eslint@9.39.5(supports-color@7.2.0))(svelte@5.63.1(@typescript-eslint/types@8.79.0))
+        specifier: ^3.25.0
+        version: 3.25.0(eslint@9.39.5(supports-color@7.2.0))(svelte@5.64.0(@typescript-eslint/types@8.79.0))
       eslint-plugin-unused-imports:
         specifier: ^4.4.1
         version: 4.4.1(@typescript-eslint/eslint-plugin@8.79.0(@typescript-eslint/parser@8.79.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@9.39.5(supports-color@7.2.0))
@@ -215,7 +215,7 @@ importers:
         version: 3.10.3
       prettier-plugin-svelte:
         specifier: ^4.2.0
-        version: 4.2.0(prettier@3.10.3)(svelte@5.63.1(@typescript-eslint/types@8.79.0))
+        version: 4.2.0(prettier@3.10.3)(svelte@5.64.0(@typescript-eslint/types@8.79.0))
       sonda:
         specifier: ^0.15.0
         version: 0.15.0
@@ -226,11 +226,11 @@ importers:
         specifier: ^19.1.0
         version: 19.1.0(stylelint@18.3.0)
       svelte:
-        specifier: ^5.63.1
-        version: 5.63.1(@typescript-eslint/types@8.79.0)
+        specifier: ^5.64.0
+        version: 5.64.0(@typescript-eslint/types@8.79.0)
       svelte-check:
         specifier: ^4.8.2
-        version: 4.8.2(picomatch@4.0.7)(svelte@5.63.1(@typescript-eslint/types@8.79.0))(typescript@6.0.3)
+        version: 4.8.2(picomatch@4.0.7)(svelte@5.64.0(@typescript-eslint/types@8.79.0))(typescript@6.0.3)
       ts-json-schema-generator:
         specifier: ^3.0.0
         version: 3.0.0
@@ -245,7 +245,7 @@ importers:
         version: 5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(jsdom@31.3.0(@napi-rs/canvas@1.2.1))(vite@8.4.6(@types/node@26.6.12)(yaml@2.9.1))
       vitest-browser-svelte:
         specifier: ^3.1.0
-        version: 3.1.0(svelte@5.63.1(@typescript-eslint/types@8.79.0))(vitest@5.1.2)
+        version: 3.1.0(svelte@5.64.0(@typescript-eslint/types@8.79.0))(vitest@5.1.2)
     publishDirectory: package
 
 packages:
@@ -330,8 +330,8 @@ packages:
   '@blazediff/core@1.10.0':
     resolution: {integrity: sha512-AOQff0zgR7cGsZL+4E7hVkmujoPUpm0J9xzWGWZj5wCjd3gmxESXAPfKyuzs93VdpQNFhHlBhfOjrcZ+XTERtQ==}
 
-  '@cfworker/json-schema@4.2.0':
-    resolution: {integrity: sha512-k6JlpjyFdPKZt9C1FjL2DXIh8ntcPIaPOjlhjv/XvqF5usnJAFaHw3yXB8WOTO9OIjaw40S6Uzfhx7E0ILHzsw==}
+  '@cfworker/json-schema@4.5.0':
+    resolution: {integrity: sha512-VTqaZ7DGu+01Ii+A9Vrt/n9AiSP/j4OB+/72s9kK579PEcabthcEwvIPtWdiO5ajOopxWde6GjAuonq47Nej+g==}
 
   '@cspell/cspell-bundled-dicts@10.7.0':
     resolution: {integrity: sha512-pPFGNo2Ok03ZZcesNU+hC3aoz8h4bYq0gSMpbMRkrhfxsc+bV3fs1ZEferZ0pJyE3xWroSfn1AyUDT6NBpR08g==}
@@ -2172,8 +2172,8 @@ packages:
     resolution: {integrity: sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A==}
     engines: {node: '>= 0.4'}
 
-  electron-to-chromium@1.5.516:
-    resolution: {integrity: sha512-qcVQGedSRCTGwKH73iaJeqt8zolKv69/exvw/V3bQrXvsMdlHtN39bQyXd9VbiqnItnpdrpB4Bod6+YSJHIRXg==}
+  electron-to-chromium@1.5.517:
+    resolution: {integrity: sha512-xLabu7/GolFWpERFLb/RNIVTAsOEmMfWHcCwFnv0I5yqs9O5FMpMxrmSiceqan+qmqLP9JxM9BLVB0TCzVGAqw==}
 
   emoji-regex@8.0.0:
     resolution: {integrity: sha512-MSjYzcWNOA0ewAHpz0MxpYFvwg6yjy1NG3xteoqz644VCo/RPgnr1/GGt+ic3iJTzQ8Eu3TdM14SawnVUmGE6A==}
@@ -2332,8 +2332,8 @@ packages:
       eslint-import-resolver-node:
         optional: true
 
-  eslint-plugin-jsdoc@65.11.0:
-    resolution: {integrity: sha512-F/2J5Bvu8IIfbc+UmaPCMu32JKrBX+TvthJfQ70UZ9GzvimolPkvEWsBibCV6W5gFOfLnorGjrn56DwIzIArzQ==}
+  eslint-plugin-jsdoc@65.12.0:
+    resolution: {integrity: sha512-QcE14wjpGWnvZ1KpBZBlNj+Nwd8HfwQLqra6lY82De3hYg3K3uIGaI1UW+avz1TIGHQvRsGGgCepixrt/neuGQ==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
     peerDependencies:
       eslint: ^7.0.0 || ^8.0.0 || ^9.0.0 || ^10.0.0
@@ -2383,8 +2383,8 @@ packages:
     peerDependencies:
       eslint: ^3 || ^4 || ^5 || ^6 || ^7 || ^8 || ^9.7
 
-  eslint-plugin-svelte@3.24.1:
-    resolution: {integrity: sha512-XYzp318u8UkDH4ZdRkdSomOYnwMTeJP2Zw9u6DuBj3mViFZD8zS+mhfTYq34plm3SH9eF7ZaiYJfQYq2xMhPHg==}
+  eslint-plugin-svelte@3.25.0:
+    resolution: {integrity: sha512-SEhyy93EdghZz+Xdx1q5W8l2aa7W/ibPw3vYK/BO2yxQTrPg+f/U0hA2u1EFEZBexl76IuXrq0HNRmTjANCx+g==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
     peerDependencies:
       eslint: ^8.57.1 || ^9.0.0 || ^10.0.0
@@ -2878,8 +2878,8 @@ packages:
     resolution: {integrity: sha512-XFncjvRkzCsbnb7I0bPbvjgRTrnmI9BqX/nFkhHHYe1o82YY2ILI4dcbeYhcdvduc9quiDf2GpEckiGR8AwM5w==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
 
-  isomorphic-git@1.47.2:
-    resolution: {integrity: sha512-1eOkoGsIgGcQx80SqXUI4whxSpBe6rwgx7qw2+OtuPKe2rSBWC1IsvCyMafltL+UGJSeDhs6UIq/dFV+TQGoTg==}
+  isomorphic-git@1.47.3:
+    resolution: {integrity: sha512-NQXwCmd8nSnAHsnhBi8hILfxrP0lN7xtmPijYmrSXiSAfv7Pz1smF7BJ79EX4cylsjZxGckRZbJdq24/0KRgAA==}
     engines: {node: '>=14.17'}
     hasBin: true
 
@@ -3899,8 +3899,8 @@ packages:
       svelte:
         optional: true
 
-  svelte@5.63.1:
-    resolution: {integrity: sha512-ys/bO8a/+ce7ajuKtTl+4b/mvfEHv5I6y73wbEIrGIp4G4fTARYLW9J3Yh4tfGT4m0GnWAvQ4lc1TJA39dBPUQ==}
+  svelte@5.64.0:
+    resolution: {integrity: sha512-NBYzKfTyB0hUqW0JF5Ql5pLq/gJ4B8srUea1/rKucon2j9zqBiZ0777uJ+3OHoUgTYmbcjo80vzcrt3TMi0x5g==}
     engines: {node: '>=18'}
 
   svgo@4.1.0:
@@ -4038,8 +4038,8 @@ packages:
     resolution: {integrity: sha512-mZ8eZekRw1Cv94xAigmXNwZJqvLz8VSt4w61TYkf61twqjTMog818vNzOIbnnuUeyWE5VrKQHG3607WVwRHEGQ==}
     engines: {node: '>=22.19.0'}
 
-  unist-util-is@6.0.1:
-    resolution: {integrity: sha512-LsiILbtBETkDz8I9p1dQ0uyRUWuaQzd/cuEeS1hoRSyW5E5XGmTzlwY1OrNzzakGowI9Dr/I8HVaw4hTtnxy8g==}
+  unist-util-is@6.0.2:
+    resolution: {integrity: sha512-HVCAXUlyOkFxf2ep5B0ynE6lrmMpC0KJnlmc2tbmFnDyVRJF27n9LObAN+7IBI9ku+7vgiYwBOnp0666gH5RnA==}
 
   unist-util-position-from-estree@2.0.0:
     resolution: {integrity: sha512-KaFVRjoqLyF6YXCbVLNad/eS4+OfPQQn2yOd7zF/h5T/CSL2v8NpN6a5TPvtbXthAGw5nG+PuTtq+DdIZr+cRQ==}
@@ -4432,7 +4432,7 @@ snapshots:
 
   '@blazediff/core@1.10.0': {}
 
-  '@cfworker/json-schema@4.2.0': {}
+  '@cfworker/json-schema@4.5.0': {}
 
   '@cspell/cspell-bundled-dicts@10.7.0':
     dependencies:
@@ -5196,19 +5196,19 @@ snapshots:
 
   '@sveltejs/load-config@0.2.4': {}
 
-  '@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.63.1(@typescript-eslint/types@8.79.0))(vite@8.4.6(@types/node@26.6.12)(yaml@2.9.1))':
+  '@sveltejs/vite-plugin-svelte@7.4.0(svelte@5.64.0(@typescript-eslint/types@8.79.0))(vite@8.4.6(@types/node@26.6.12)(yaml@2.9.1))':
     dependencies:
       obug: 3.0.0
-      svelte: 5.63.1(@typescript-eslint/types@8.79.0)
+      svelte: 5.64.0(@typescript-eslint/types@8.79.0)
       vite: 8.4.6(@types/node@26.6.12)(yaml@2.9.1)
       vitefu: 1.1.4(vite@8.4.6(@types/node@26.6.12)(yaml@2.9.1))
 
-  '@sveltia/i18n@1.7.0(svelte@5.63.1(@typescript-eslint/types@8.79.0))':
+  '@sveltia/i18n@1.7.0(svelte@5.64.0(@typescript-eslint/types@8.79.0))':
     dependencies:
       messageformat: 4.1.0
-      svelte: 5.63.1(@typescript-eslint/types@8.79.0)
+      svelte: 5.64.0(@typescript-eslint/types@8.79.0)
 
-  '@sveltia/ui@0.114.0(supports-color@7.2.0)(svelte@5.63.1(@typescript-eslint/types@8.79.0))(typescript@6.0.3)':
+  '@sveltia/ui@0.114.0(supports-color@7.2.0)(svelte@5.64.0(@typescript-eslint/types@8.79.0))(typescript@6.0.3)':
     dependencies:
       '@lexical/clipboard': 0.54.0(typescript@6.0.3)
       '@lexical/code-core': 0.54.0(typescript@6.0.3)
@@ -5225,7 +5225,7 @@ snapshots:
       '@lexical/utils': 0.54.0(typescript@6.0.3)
       '@shikijs/langs': 4.8.3
       '@shikijs/themes': 4.8.3
-      '@sveltia/i18n': 1.7.0(svelte@5.63.1(@typescript-eslint/types@8.79.0))
+      '@sveltia/i18n': 1.7.0(svelte@5.64.0(@typescript-eslint/types@8.79.0))
       '@sveltia/utils': 0.14.0
       lexical: 0.54.0(typescript@6.0.3)
       mdast-util-from-markdown: 2.1.0(supports-color@7.2.0)
@@ -5235,16 +5235,16 @@ snapshots:
       micromark-extension-gfm: 3.0.0
       micromark-extension-mdx-expression: 3.0.1
       micromark-extension-mdx-jsx: 3.0.2
-      svelte: 5.63.1(@typescript-eslint/types@8.79.0)
+      svelte: 5.64.0(@typescript-eslint/types@8.79.0)
     transitivePeerDependencies:
       - supports-color
       - typescript
 
   '@sveltia/utils@0.14.0': {}
 
-  '@testing-library/svelte-core@1.1.3(svelte@5.63.1(@typescript-eslint/types@8.79.0))':
+  '@testing-library/svelte-core@1.1.3(svelte@5.64.0(@typescript-eslint/types@8.79.0))':
     dependencies:
-      svelte: 5.63.1(@typescript-eslint/types@8.79.0)
+      svelte: 5.64.0(@typescript-eslint/types@8.79.0)
 
   '@types/chai@5.2.3':
     dependencies:
@@ -5761,7 +5761,7 @@ snapshots:
     dependencies:
       baseline-browser-mapping: 2.11.46
       caniuse-lite: 1.0.30001835
-      electron-to-chromium: 1.5.516
+      electron-to-chromium: 1.5.517
       node-releases: 2.0.71
       update-browserslist-db: 1.4.1(browserslist@4.30.0)
 
@@ -6121,7 +6121,7 @@ snapshots:
       es-errors: 1.3.0
       gopd: 1.2.0
 
-  electron-to-chromium@1.5.516: {}
+  electron-to-chromium@1.5.517: {}
 
   emoji-regex@8.0.0: {}
 
@@ -6355,7 +6355,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  eslint-plugin-jsdoc@65.11.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3):
+  eslint-plugin-jsdoc@65.12.0(eslint@9.39.5(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3):
     dependencies:
       '@es-joy/escodegen': 5.0.2
       '@es-joy/jsdoccomment': 1.2.15
@@ -6463,7 +6463,7 @@ snapshots:
       string.prototype.matchall: 4.1.0
       string.prototype.repeat: 1.0.0
 
-  eslint-plugin-svelte@3.24.1(eslint@9.39.5(supports-color@7.2.0))(svelte@5.63.1(@typescript-eslint/types@8.79.0)):
+  eslint-plugin-svelte@3.25.0(eslint@9.39.5(supports-color@7.2.0))(svelte@5.64.0(@typescript-eslint/types@8.79.0)):
     dependencies:
       '@eslint-community/eslint-utils': 4.10.1(eslint@9.39.5(supports-color@7.2.0))
       '@jridgewell/sourcemap-codec': 1.6.0
@@ -6475,9 +6475,9 @@ snapshots:
       postcss-load-config: 3.1.4(postcss@8.5.35)
       postcss-safe-parser: 7.1.0(postcss@8.5.35)
       semver: 7.8.6
-      svelte-eslint-parser: 1.13.0(svelte@5.63.1(@typescript-eslint/types@8.79.0))
+      svelte-eslint-parser: 1.13.0(svelte@5.64.0(@typescript-eslint/types@8.79.0))
     optionalDependencies:
-      svelte: 5.63.1(@typescript-eslint/types@8.79.0)
+      svelte: 5.64.0(@typescript-eslint/types@8.79.0)
     transitivePeerDependencies:
       - ts-node
 
@@ -6974,7 +6974,7 @@ snapshots:
       - '@napi-rs/canvas'
       - '@noble/hashes'
 
-  isomorphic-git@1.47.2:
+  isomorphic-git@1.47.3:
     dependencies:
       async-lock: 1.6.0
       clean-git-ref: 2.0.1
@@ -7221,7 +7221,7 @@ snapshots:
     dependencies:
       '@types/mdast': 4.0.4
       escape-string-regexp: 5.0.0
-      unist-util-is: 6.0.1
+      unist-util-is: 6.0.2
       unist-util-visit-parents: 6.1.0
 
   mdast-util-from-markdown@2.1.0(supports-color@7.2.0):
@@ -7331,7 +7331,7 @@ snapshots:
   mdast-util-phrasing@4.1.0:
     dependencies:
       '@types/mdast': 4.0.4
-      unist-util-is: 6.0.1
+      unist-util-is: 6.0.2
 
   mdast-util-to-markdown@2.2.6:
     dependencies:
@@ -7872,10 +7872,10 @@ snapshots:
 
   prelude-ls@1.2.1: {}
 
-  prettier-plugin-svelte@4.2.0(prettier@3.10.3)(svelte@5.63.1(@typescript-eslint/types@8.79.0)):
+  prettier-plugin-svelte@4.2.0(prettier@3.10.3)(svelte@5.64.0(@typescript-eslint/types@8.79.0)):
     dependencies:
       prettier: 3.10.3
-      svelte: 5.63.1(@typescript-eslint/types@8.79.0)
+      svelte: 5.64.0(@typescript-eslint/types@8.79.0)
 
   prettier@3.10.3: {}
 
@@ -8244,7 +8244,7 @@ snapshots:
 
   supports-preserve-symlinks-flag@1.0.0: {}
 
-  svelte-check@4.8.2(picomatch@4.0.7)(svelte@5.63.1(@typescript-eslint/types@8.79.0))(typescript@6.0.3):
+  svelte-check@4.8.2(picomatch@4.0.7)(svelte@5.64.0(@typescript-eslint/types@8.79.0))(typescript@6.0.3):
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@sveltejs/load-config': 0.2.4
@@ -8252,12 +8252,12 @@ snapshots:
       fdir: 6.5.0(picomatch@4.0.7)
       picocolors: 1.1.1
       sade: 1.8.1
-      svelte: 5.63.1(@typescript-eslint/types@8.79.0)
+      svelte: 5.64.0(@typescript-eslint/types@8.79.0)
       typescript: 6.0.3
     transitivePeerDependencies:
       - picomatch
 
-  svelte-eslint-parser@1.13.0(svelte@5.63.1(@typescript-eslint/types@8.79.0)):
+  svelte-eslint-parser@1.13.0(svelte@5.64.0(@typescript-eslint/types@8.79.0)):
     dependencies:
       eslint-scope: 8.4.0
       eslint-visitor-keys: 4.2.1
@@ -8267,9 +8267,9 @@ snapshots:
       postcss-selector-parser: 7.2.1
       semver: 7.8.6
     optionalDependencies:
-      svelte: 5.63.1(@typescript-eslint/types@8.79.0)
+      svelte: 5.64.0(@typescript-eslint/types@8.79.0)
 
-  svelte@5.63.1(@typescript-eslint/types@8.79.0):
+  svelte@5.64.0(@typescript-eslint/types@8.79.0):
     dependencies:
       '@jridgewell/remapping': 2.3.5
       '@jridgewell/sourcemap-codec': 1.6.0
@@ -8451,7 +8451,7 @@ snapshots:
 
   undici@8.14.1: {}
 
-  unist-util-is@6.0.1:
+  unist-util-is@6.0.2:
     dependencies:
       '@types/unist': 3.0.3
 
@@ -8466,12 +8466,12 @@ snapshots:
   unist-util-visit-parents@6.1.0:
     dependencies:
       '@types/unist': 3.0.3
-      unist-util-is: 6.0.1
+      unist-util-is: 6.0.2
 
   unist-util-visit@5.2.0:
     dependencies:
       '@types/unist': 3.0.3
-      unist-util-is: 6.0.1
+      unist-util-is: 6.0.2
       unist-util-visit-parents: 6.1.0
 
   unrs-resolver@1.13.0:
@@ -8545,10 +8545,10 @@ snapshots:
     optionalDependencies:
       vite: 8.4.6(@types/node@26.6.12)(yaml@2.9.1)
 
-  vitest-browser-svelte@3.1.0(svelte@5.63.1(@typescript-eslint/types@8.79.0))(vitest@5.1.2):
+  vitest-browser-svelte@3.1.0(svelte@5.64.0(@typescript-eslint/types@8.79.0))(vitest@5.1.2):
     dependencies:
-      '@testing-library/svelte-core': 1.1.3(svelte@5.63.1(@typescript-eslint/types@8.79.0))
-      svelte: 5.63.1(@typescript-eslint/types@8.79.0)
+      '@testing-library/svelte-core': 1.1.3(svelte@5.64.0(@typescript-eslint/types@8.79.0))
+      svelte: 5.64.0(@typescript-eslint/types@8.79.0)
       vitest: 5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(jsdom@31.3.0(@napi-rs/canvas@1.2.1))(vite@8.4.6(@types/node@26.6.12)(yaml@2.9.1))
 
   vitest@5.1.2(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(jsdom@31.3.0(@napi-rs/canvas@1.2.1))(vite@8.4.6(@types/node@26.6.12)(yaml@2.9.1)):
