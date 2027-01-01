@@ -2524,7 +2524,9 @@
  * `{{second}}` tags for the parts of the current date and time, all in the user’s local time zone.
  * The tags are resolved whenever the entry list is updated, and every minute while such a filter or
  * group is applied, so a filter like “Upcoming events” keeps working without a change to the
- * configuration.
+ * configuration. For a date and time field, a date-only value or `{{today}}` stands for that day in
+ * the field’s time zone (`input_timezone`), starting at midnight there; the `{{today}}` date itself
+ * is still the user’s local date.
  * @typedef {string | number | boolean} ViewComparisonValue
  * @see https://sveltiacms.app/docs/collections/entries/views#filtering
  */

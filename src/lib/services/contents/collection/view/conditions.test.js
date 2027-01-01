@@ -527,14 +527,18 @@ describe('Test matchesConditions()', () => {
       expect(matches('2026-09-16', { field: 'date', lte: '{{today}}' }, options)).toBe(true);
     });
 
-    test('compares a date and time value with `{{today}}` as the local day', () => {
+    describe('in a browser behind UTC', () => {
       // The tests run in UTC, where local and UTC midnight are the same, so switch to a time zone
       // behind UTC, where parsing `{{today}}` as UTC midnight would move it to the previous evening
-      const { TZ } = process.env;
+      beforeEach(() => {
+        vi.stubEnv('TZ', 'America/New_York');
+      });
 
-      process.env.TZ = 'America/New_York';
+      afterEach(() => {
+        vi.unstubAllEnvs();
+      });
 
-      try {
+      test('compares a date and time value with `{{today}}` as the local day', () => {
         const now = new Date(2026, 8, 16, 14, 5, 9);
         const lateYesterday = new Date(2026, 8, 15, 22, 0).toISOString();
         const earlyToday = new Date(2026, 8, 16, 0, 30).toISOString();
@@ -582,9 +586,48 @@ describe('Test matchesConditions()', () => {
             { dateFieldConfig: { name: 'date', widget: 'datetime', date_format: false }, now },
           ).comparisons,
         ).toEqual([{ operator: 'gte', target: undefined }]);
-      } finally {
-        process.env.TZ = TZ;
-      }
+      });
+
+      test('reads a literal date as midnight in the field’s custom time zone', () => {
+        // @see https://github.com/sveltia/sveltia-cms/issues/1317
+        /** @type {DateTimeField} */
+        const tokyoField = { name: 'date', widget: 'datetime', input_timezone: 'Asia/Tokyo' };
+
+        [
+          {
+            dateFieldConfig: tokyoField,
+            before: '2026-09-15T23:30',
+            after: '2026-09-16T00:30',
+          },
+          {
+            dateFieldConfig: { ...tokyoField, output_utc: true },
+            before: '2026-09-15T14:30:00Z',
+            after: '2026-09-15T15:30:00Z',
+          },
+        ].forEach(({ dateFieldConfig, before, after }) => {
+          const options = { dateFieldConfig };
+
+          expect(matches(before, { field: 'date', gte: '2026-09-16' }, options)).toBe(false);
+          expect(matches(after, { field: 'date', gte: '2026-09-16' }, options)).toBe(true);
+          expect(matches(before, { field: 'date', lt: '2026-09-16' }, options)).toBe(true);
+          expect(matches(after, { field: 'date', lt: '2026-09-16' }, options)).toBe(false);
+        });
+      });
+
+      test('reads `{{today}}` as the browser’s date in the field’s custom time zone', () => {
+        // The date is September 16 in both New York and UTC, though it’s already the 17th in Tokyo
+        const now = new Date('2026-09-16T18:00:00Z');
+
+        expect(
+          prepareConditions(
+            { field: 'date', gte: '{{today}}' },
+            {
+              dateFieldConfig: { name: 'date', widget: 'datetime', input_timezone: 'Asia/Tokyo' },
+              now,
+            },
+          ).comparisons,
+        ).toEqual([{ operator: 'gte', target: new Date('2026-09-15T15:00:00.000Z') }]);
+      });
     });
 
     test('compares with a literal date', () => {

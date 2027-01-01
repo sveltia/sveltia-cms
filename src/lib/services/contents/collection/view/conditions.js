@@ -7,7 +7,11 @@ import {
 import { hasTemplateTags } from '$lib/services/common/template/tags';
 import { COMPARISON_OPERATORS, matchesFilter } from '$lib/services/common/view';
 import { parseDateTimeConfig } from '$lib/services/contents/fields/date-time/config';
-import { getDate, isValidDate } from '$lib/services/contents/fields/date-time/parse';
+import {
+  getDate,
+  getStoredValueTimeZone,
+  isValidDate,
+} from '$lib/services/contents/fields/date-time/parse';
 import { isValueEmpty } from '$lib/services/utils/object';
 import { getRegex } from '$lib/services/utils/regex';
 
@@ -122,9 +126,9 @@ export const resolveComparisonValue = (value, now = new Date()) => {
  * @returns {boolean} Result.
  */
 const isLocalDateTime = (dateFieldConfig) => {
-  const { format, dateOnly, timeOnly, utc } = parseDateTimeConfig(dateFieldConfig);
+  const { format, dateOnly, timeOnly } = parseDateTimeConfig(dateFieldConfig);
 
-  return !format && !dateOnly && !timeOnly && !utc;
+  return !format && !dateOnly && !timeOnly && !getStoredValueTimeZone(dateFieldConfig);
 };
 
 /**
@@ -146,8 +150,8 @@ const toDate = (value, dateFieldConfig, locale) => {
   // A date-only value, such as the `{{today}}` tag compared with an entry’s `commit_date` or with a
   // date and time field, stands for the local day, whereas `new Date()` would parse it as UTC
   // midnight and shift the day boundary by the user’s UTC offset. A field without a time, whose
-  // values are parsed that way as well, and a field edited in UTC or in a custom format keep the
-  // field’s own parsing
+  // values are parsed that way as well, and a field edited in UTC, in a custom time zone or in a
+  // custom format keep the field’s own parsing, so the day starts at midnight in the field’s zone
   if (
     DATE_ONLY_REGEX.test(String(value)) &&
     (!dateFieldConfig || isLocalDateTime(dateFieldConfig))

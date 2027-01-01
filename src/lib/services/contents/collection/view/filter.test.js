@@ -535,6 +535,65 @@ describe('Test filterEntries() with a comparison', async () => {
   });
 });
 
+describe('Test filterEntries() with a time zone picked per entry', async () => {
+  const { getField } = await import('$lib/services/contents/entry/fields');
+  const { getPropertyValue } = await import('$lib/services/contents/entry/values');
+
+  /**
+   * Create an entry.
+   * @param {string} id Entry ID.
+   * @param {string} datetime Date and time.
+   * @param {string} timezone Time zone.
+   * @returns {any} Entry.
+   */
+  const createEntry = (id, datetime, timezone) => ({
+    id,
+    slug: id,
+    sha: id,
+    path: `content/events/${id}.md`,
+    locales: { en: { content: { 'when.datetime': datetime, 'when.timezone': timezone } } },
+  });
+
+  test('reads a literal date as midnight in each entry’s time zone', () => {
+    // @see https://github.com/sveltia/sveltia-cms/issues/1317
+    const entries = [
+      // 2026-09-15T20:00Z, which is after midnight in Tokyo
+      createEntry('tokyo', '2026-09-16T05:00', 'Asia/Tokyo'),
+      // 2026-09-16T02:00Z, which is before midnight in New York
+      createEntry('new-york', '2026-09-15T22:00', 'America/New_York'),
+    ];
+
+    vi.mocked(getField).mockReturnValue(
+      /** @type {any} */ ({ name: 'datetime', widget: 'datetime', _timeZoneName: 'timezone' }),
+    );
+    vi.mocked(getPropertyValue).mockImplementation(
+      ({ entry, key }) => /** @type {any} */ (entry).locales.en.content[key],
+    );
+
+    /** @type {any} */
+    const collection = {
+      name: 'events',
+      _type: 'entry',
+      _i18n: { defaultLocale: 'en' },
+      view_filters: [
+        { label: 'Since', field: 'when.datetime', gte: '2026-09-16' },
+        { label: 'Before', field: 'when.datetime', lt: '2026-09-16' },
+      ],
+    };
+
+    /**
+     * Filter the entries and get the IDs of the result.
+     * @param {FilteringConditions} conditions Filter.
+     * @returns {string[]} Entry IDs.
+     */
+    const filter = (conditions) =>
+      filterEntries(entries, collection, [conditions]).map(({ id }) => id);
+
+    expect(filter({ field: 'when.datetime', gte: '2026-09-16' })).toEqual(['tokyo']);
+    expect(filter({ field: 'when.datetime', lt: '2026-09-16' })).toEqual(['new-york']);
+  });
+});
+
 describe('Test parseFilterConfig()', () => {
   test('returns empty options for undefined input', () => {
     const result = parseFilterConfig(undefined);
