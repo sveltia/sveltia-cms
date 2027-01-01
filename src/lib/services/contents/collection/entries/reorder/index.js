@@ -5,7 +5,6 @@ import { getOrderFieldKey } from '$lib/services/contents/collection/entries/reor
 import { sortEntriesByOrderField } from '$lib/services/contents/collection/entries/reorder/sort';
 import { saveEntryUpdates } from '$lib/services/contents/collection/entries/save';
 import { isArrayFileCollection } from '$lib/services/contents/collection/predicates';
-import { resolveCacheDB } from '$lib/services/contents/draft/save/file-changes';
 import {
   buildEntryUpdateChanges,
   createSyntheticDraft,
@@ -13,7 +12,6 @@ import {
 import { getEntryLocaleFile } from '$lib/services/contents/entry/paths';
 
 /**
- * @import { IndexedDB } from '@sveltia/utils/storage';
  * @import { Entry, FileChange, InternalEntryCollection } from '$lib/types/private';
  */
 
@@ -44,12 +42,10 @@ const withUpdatedOrder = (entry, orderKey, newOrder) => {
  * produced. The returned `savingEntries` are clones with the new order applied.
  * @param {InternalEntryCollection} collection Entry collection.
  * @param {Entry[]} orderedEntries Entries in the desired display order.
- * @param {object} [options] Options.
- * @param {IndexedDB} [options.cacheDB] Pre-opened file-cache database to reuse.
  * @returns {Promise<{ changes: FileChange[], savingEntries: Entry[] }>} Collected changes and the
  * entries to be saved.
  */
-const buildReorderChanges = async (collection, orderedEntries, { cacheDB } = {}) => {
+const buildReorderChanges = async (collection, orderedEntries) => {
   const orderKey = getOrderFieldKey(collection);
 
   if (!orderKey) {
@@ -60,7 +56,6 @@ const buildReorderChanges = async (collection, orderedEntries, { cacheDB } = {})
     _i18n: { defaultLocale },
   } = collection;
 
-  const db = resolveCacheDB(cacheDB);
   const savingEntries = [];
 
   // Single pass: skip entries whose order already matches the target value (so unchanged entries
@@ -84,9 +79,7 @@ const buildReorderChanges = async (collection, orderedEntries, { cacheDB } = {})
 
   // Build file changes in parallel
   const perEntryChanges = await Promise.all(
-    savingEntries.map((entry) =>
-      buildEntryUpdateChanges({ collection, entry, draft, cacheDB: db }),
-    ),
+    savingEntries.map((entry) => buildEntryUpdateChanges({ collection, entry, draft })),
   );
 
   return { changes: perEntryChanges.flat(), savingEntries };
@@ -198,14 +191,10 @@ const computeRenumberedEntries = (collection, { excludeIds, updatedEntries } = {
  * deleted).
  * @param {Map<string, Entry>} [options.updatedEntries] Entries already rewritten by the same
  * operation, keyed by ID. See {@link computeRenumberedEntries}.
- * @param {IndexedDB} [options.cacheDB] Pre-opened file-cache database to reuse.
  * @returns {Promise<{ changes: FileChange[], savingEntries: Entry[] }>} Collected changes and the
  * entries to be saved. Empty when reordering is not enabled or nothing changed.
  */
-export const buildRenumberChanges = async (
-  collection,
-  { excludeIds, updatedEntries, cacheDB } = {},
-) => {
+export const buildRenumberChanges = async (collection, { excludeIds, updatedEntries } = {}) => {
   if (!collection || collection._type !== 'entry' || !getOrderFieldKey(collection)) {
     return { changes: [], savingEntries: [] };
   }
@@ -213,6 +202,5 @@ export const buildRenumberChanges = async (
   return buildReorderChanges(
     collection,
     computeRenumberedEntries(collection, { excludeIds, updatedEntries }),
-    { cacheDB },
   );
 };

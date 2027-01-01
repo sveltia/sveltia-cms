@@ -8,7 +8,6 @@ import { isCollectionIndexFile } from '$lib/services/contents/collection/entries
 import { saveEntryUpdates } from '$lib/services/contents/collection/entries/save';
 import { getDraftConditionContext } from '$lib/services/contents/draft/conditions';
 import { normalizeContentMap } from '$lib/services/contents/draft/create/normalize';
-import { resolveCacheDB } from '$lib/services/contents/draft/save/file-changes';
 import { validateAnyField } from '$lib/services/contents/draft/validate/fields';
 import { getFieldValidationMessages } from '$lib/services/contents/draft/validate/messages';
 import { isUniqueField, normalizeUniqueValue } from '$lib/services/contents/draft/validate/unique';
@@ -417,10 +416,9 @@ export const buildBulkEditChanges = async ({ collection, entries, edits }) => {
     });
 
   const draft = createSyntheticDraft({ collection });
-  const cacheDB = resolveCacheDB();
 
   const perEntryChanges = await Promise.all(
-    savingEntries.map((entry) => buildEntryUpdateChanges({ collection, entry, draft, cacheDB })),
+    savingEntries.map((entry) => buildEntryUpdateChanges({ collection, entry, draft })),
   );
 
   return { changes: perEntryChanges.flat(), savingEntries };

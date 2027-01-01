@@ -4,7 +4,6 @@ import { isConfigReadonly } from '$lib/services/config/readonly';
 import { allEntries } from '$lib/services/contents';
 import { getCollectionLabel } from '$lib/services/contents/collection';
 import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
-import { resolveCacheDB } from '$lib/services/contents/draft/save/file-changes';
 import { validateAnyField } from '$lib/services/contents/draft/validate/fields';
 import { getFieldValidationMessages } from '$lib/services/contents/draft/validate/messages';
 import {
@@ -18,7 +17,6 @@ import { getEntrySummary } from '$lib/services/contents/entry/summary';
 import { getFieldLabel } from '$lib/services/contents/i18n/options';
 
 /**
- * @import { IndexedDB } from '@sveltia/utils/storage';
  * @import {
  * CascadeDeleteBlocker,
  * CascadeTarget,
@@ -194,7 +192,6 @@ export const dedupeBlockers = (blockers) => {
  * entry occupies.
  * @param {object} args Arguments.
  * @param {CascadeTarget[]} args.targets Cascade targets.
- * @param {IndexedDB} [args.cacheDB] Pre-opened file-cache database to reuse.
  * @param {boolean} [args.recordRedirects] Whether to record the previous paths of the entries on
  * the live site in their `aliases`. `false` reproduces the files earlier versions of the CMS wrote.
  * @param {Entry[]} [args.originalEntries] Versions of the entries before the change that take the
@@ -207,7 +204,6 @@ export const dedupeBlockers = (blockers) => {
  */
 export const buildTargetChanges = async ({
   targets,
-  cacheDB,
   recordRedirects = true,
   originalEntries: givenEntries = [],
   dryRun,
@@ -217,7 +213,6 @@ export const buildTargetChanges = async ({
     return { changes: [], savingEntries: [] };
   }
 
-  const db = resolveCacheDB(cacheDB);
   /** @type {Map<string, Entry>} */
   const originalEntries = new Map();
 
@@ -253,7 +248,6 @@ export const buildTargetChanges = async ({
         collectionFile,
         entry,
         draft: createSyntheticDraft({ collection, collectionFile, isIndexFile }),
-        cacheDB: db,
         dryRun,
         fileStates,
       }),

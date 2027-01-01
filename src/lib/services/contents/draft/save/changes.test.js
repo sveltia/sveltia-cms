@@ -69,7 +69,6 @@ const buildChanges = ({ draft, savingEntry }) =>
     config: draft.collectionFile ?? draft.collection,
     _file: draft.collection._file,
     entry: savingEntry,
-    cacheDB: undefined,
     /**
      * Plan the change to a file of the entry.
      * @param {string} [locale] Locale of the file, or `undefined` for the single file.

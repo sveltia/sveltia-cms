@@ -13,10 +13,7 @@ import { getVisibleValues, getVisibleValueSnapshot } from '$lib/services/content
 import { rewriteEntryAssetReferences } from '$lib/services/contents/draft/save/asset-references';
 import { replaceBlobURL } from '$lib/services/contents/draft/save/assets';
 import { createEntryPath } from '$lib/services/contents/draft/save/entry-path';
-import {
-  buildEntryFileChanges,
-  resolveCacheDB,
-} from '$lib/services/contents/draft/save/file-changes';
+import { buildEntryFileChanges } from '$lib/services/contents/draft/save/file-changes';
 import {
   updateImagesInSavingEntry,
   updateReplacedImages,
@@ -777,8 +774,6 @@ export const createSavingEntryData = async ({
       config: entryCollection,
       _file: resolveFileConfig({ collection, collectionFile, isIndexFile: draft.isIndexFile }),
       entry: savingEntry,
-      // The previous SHAs are only needed to commit the files
-      cacheDB: dryRun ? undefined : resolveCacheDB(),
       dryRun,
       /**
        * Plan the change to a file of the entry.
@@ -861,7 +856,6 @@ export const preparePendingEntryCommit = async (
     config: collection,
     _file: resolveFileConfig({ collection }),
     entry: savingEntry,
-    cacheDB: resolveCacheDB(),
     /**
      * Plan the change to a file of the entry, the same as the one planned when the entry was added.
      * @param {InternalLocaleCode} [locale] Locale of the file, or `undefined` for the single

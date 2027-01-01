@@ -52,11 +52,6 @@ vi.mock('$lib/services/contents/entry/changes', () => ({
   createSyntheticDraft: vi.fn((args) => ({ synthetic: true, ...args })),
 }));
 
-vi.mock('$lib/services/contents/draft/save/file-changes', async (importOriginal) => ({
-  .../** @type {Record<string, any>} */ (await importOriginal()),
-  resolveCacheDB: vi.fn(() => undefined),
-}));
-
 vi.mock('$lib/services/contents/entry/readonly', () => ({
   isEntryReadonly: vi.fn(() => false),
 }));
@@ -823,12 +818,10 @@ describe('buildCascadeDeleteChanges()', () => {
   });
 
   test('builds the update changes for the targets', async () => {
-    const cacheDB = { get: vi.fn() };
     const entry = createPost('a', { tag: '' });
 
     const { changes, savingEntries } = await buildCascadeDeleteChanges({
       targets: [{ entry, collection: postsCollection }],
-      cacheDB,
     });
 
     expect(changes).toEqual([

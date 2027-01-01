@@ -11,7 +11,6 @@ import { copyContent } from '$lib/services/api/plain-content';
 import { pollUntil } from '$lib/services/backends/git/shared/poll';
 import { createEntryChangedRefusal } from '$lib/services/backends/git/shared/publish-refusal';
 import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
-import { resolveCacheDB } from '$lib/services/contents/draft/save/file-changes';
 import {
   buildEntryUpdateChanges,
   createSyntheticDraft,
@@ -127,7 +126,6 @@ export const runPrePublishHook = async ({ entry, collection, collectionFile }) =
     collectionFile,
     entry: updatedEntry,
     draft,
-    cacheDB: resolveCacheDB(),
   });
 
   return {

@@ -5,7 +5,6 @@ import { getEntryLocaleFile } from '$lib/services/contents/entry/paths';
 import { resolveFileConfig } from '$lib/services/contents/file/config';
 
 /**
- * @import { IndexedDB } from '@sveltia/utils/storage';
  * @import {
  * Entry,
  * FileChange,
@@ -54,7 +53,6 @@ export const createSyntheticDraft = ({ collection, collectionFile, isIndexFile =
  * collections.
  * @param {Entry} args.entry Entry with the updated content applied.
  * @param {any} args.draft Synthetic draft from {@link createSyntheticDraft}.
- * @param {IndexedDB} [args.cacheDB] File cache database, when available.
  * @param {boolean} [args.dryRun] Whether the changes are only looked at, so nothing remembered
  * about the files is changed.
  * @param {Map<string, FileState>} [args.fileStates] See {@link buildEntryFileChanges}.
@@ -65,7 +63,6 @@ export const buildEntryUpdateChanges = async ({
   collectionFile,
   entry,
   draft,
-  cacheDB,
   dryRun,
   fileStates,
 }) => {
@@ -76,7 +73,6 @@ export const buildEntryUpdateChanges = async ({
     config,
     _file: resolveFileConfig({ collection, collectionFile, isIndexFile: draft.isIndexFile }),
     entry,
-    cacheDB,
     dryRun,
     fileStates,
     /**

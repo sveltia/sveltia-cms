@@ -41,11 +41,6 @@ vi.mock('$lib/services/contents/entry/changes', () => ({
   createSyntheticDraft: vi.fn((args) => ({ synthetic: true, ...args })),
 }));
 
-vi.mock('$lib/services/contents/draft/save/file-changes', async (importOriginal) => ({
-  .../** @type {Record<string, any>} */ (await importOriginal()),
-  resolveCacheDB: vi.fn(() => undefined),
-}));
-
 vi.mock('$lib/services/contents/entry/readonly', () => ({
   isEntryReadonly: vi.fn(() => false),
   getReadonlyEntryLabel: vi.fn((entry, collection) => `${collection.label} › ${entry.slug}`),
@@ -66,7 +61,6 @@ const { isCollectionIndexFile } =
 const { buildEntryUpdateChanges, createSyntheticDraft } =
   await import('$lib/services/contents/entry/changes');
 
-const { resolveCacheDB } = await import('$lib/services/contents/draft/save/file-changes');
 const { getEntryOptions } = await import('$lib/services/contents/fields/relation/helpers');
 
 const tagsCollection = {
@@ -645,18 +639,5 @@ describe('buildCascadeChanges()', () => {
     expect(createSyntheticDraft).toHaveBeenCalledWith(
       expect.objectContaining({ isIndexFile: true }),
     );
-  });
-
-  test('reuses the caller’s file cache database', async () => {
-    const cacheDB = { get: vi.fn() };
-
-    registerTagRelation();
-    getEntriesByCollection.mockReturnValue([createPost('a', { tag: 'travel' })]);
-    vi.mocked(resolveCacheDB).mockReturnValue(cacheDB);
-
-    await buildCascadeChanges({ ...baseArgs, cacheDB });
-
-    expect(resolveCacheDB).toHaveBeenCalledWith(cacheDB);
-    expect(buildEntryUpdateChanges).toHaveBeenCalledWith(expect.objectContaining({ cacheDB }));
   });
 });

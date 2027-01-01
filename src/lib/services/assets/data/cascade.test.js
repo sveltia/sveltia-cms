@@ -72,11 +72,6 @@ vi.mock('$lib/services/contents/entry/changes', () => ({
   buildEntryUpdateChanges: vi.fn(),
 }));
 
-vi.mock('$lib/services/contents/draft/save/file-changes', async (importOriginal) => ({
-  .../** @type {Record<string, any>} */ (await importOriginal()),
-  resolveCacheDB: vi.fn(),
-}));
-
 vi.mock('$lib/services/contents/entry/readonly', () => ({
   isEntryReadonly: vi.fn(() => false),
 }));

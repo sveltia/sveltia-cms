@@ -16,7 +16,6 @@ import {
   getFieldComments,
   getSingleFileComments,
 } from '$lib/services/contents/draft/save/content';
-import { resolveCacheDB } from '$lib/services/contents/draft/save/file-changes';
 import { serializeContent } from '$lib/services/contents/draft/save/serialize';
 import { createSyntheticDraft } from '$lib/services/contents/entry/changes';
 import { refreshPermalinks } from '$lib/services/contents/entry/permalink';
@@ -61,11 +60,6 @@ vi.mock('$lib/services/contents/entry/changes', () => ({
   createSyntheticDraft: vi.fn(() => ({ synthetic: true })),
 }));
 
-vi.mock('$lib/services/contents/draft/save/file-changes', async (importOriginal) => ({
-  .../** @type {Record<string, any>} */ (await importOriginal()),
-  resolveCacheDB: vi.fn(() => undefined),
-}));
-
 vi.mock('$lib/services/contents/file/format', () => ({
   formatEntryFile: vi.fn(async () => 'formatted'),
 }));
@@ -84,9 +78,6 @@ const entry = (id, subPath) => ({
     en: { slug: subPath, path: `content/pages/${subPath}.md`, content: { title: subPath } },
   },
 });
-
-/** File cache database, which the previous SHA of a file is no longer looked up in. */
-const cacheDB = { get: vi.fn() };
 
 /** Files the stores reflect, which the previous SHA of each file is taken from. */
 const loadedFiles = [
@@ -118,7 +109,6 @@ beforeEach(() => {
   );
   setLoadedFiles(loadedFiles);
   vi.mocked(createSyntheticDraft).mockReturnValue({ synthetic: true });
-  vi.mocked(resolveCacheDB).mockReturnValue(cacheDB);
   vi.mocked(buildSingleFileContent).mockReturnValue({ title: 'Single' });
   vi.mocked(serializeContent).mockReturnValue({ title: 'Serialized' });
   vi.mocked(formatEntryFile).mockResolvedValue('formatted');

@@ -27,7 +27,6 @@ import { flattenKeys } from '$lib/services/utils/object';
 import { getPublishedVersion } from '$lib/services/workflow';
 
 /**
- * @import { IndexedDB } from '@sveltia/utils/storage';
  * @import {
  * CascadeDeleteBlocker,
  * CascadeDeletePlan,
@@ -537,9 +536,7 @@ export const planCascadeDeleteOrThrow = (args, message) => {
  * @param {CascadeTarget[]} args.targets Targets from the plan. A caller that has already rewritten
  * some of the entries as part of the same operation leaves those out, so that no file is written
  * twice.
- * @param {IndexedDB} [args.cacheDB] Pre-opened file-cache database to reuse.
  * @returns {Promise<{ changes: FileChange[], savingEntries: Entry[] }>} Collected changes and the
  * entries to be saved.
  */
-export const buildCascadeDeleteChanges = async ({ targets, cacheDB }) =>
-  buildTargetChanges({ targets, cacheDB });
+export const buildCascadeDeleteChanges = async ({ targets }) => buildTargetChanges({ targets });

@@ -20,7 +20,6 @@ vi.mock('$lib/services/user/account.svelte', () => ({
 vi.mock('$lib/services/contents/collection/entries/index-file', () => ({
   isCollectionIndexFile: vi.fn(() => false),
 }));
-vi.mock('$lib/services/contents/draft/save/file-changes', () => ({ resolveCacheDB: vi.fn() }));
 vi.mock('$lib/services/contents/entry/changes', () => ({
   createSyntheticDraft: vi.fn(() => ({})),
   buildEntryUpdateChanges: vi.fn(async ({ entry }) =>

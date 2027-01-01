@@ -88,7 +88,6 @@ describe('buildReferenceChanges()', () => {
     const collection = { name: 'posts' };
     const originalEntry = createEntry('original');
     const collectionFile = { name: 'file' };
-    const cacheDB = {};
     const updateEntry = vi.fn(async (/** @type {any} */ entry) => ({ ...entry, other: true }));
 
     const args = /** @type {any} */ ({
@@ -96,7 +95,6 @@ describe('buildReferenceChanges()', () => {
       originalEntry,
       excludeIds: new Set(['edited']),
       updateEntry,
-      cacheDB,
     });
 
     vi.mocked(collectLinkTargets).mockReturnValueOnce(
@@ -120,7 +118,6 @@ describe('buildReferenceChanges()', () => {
     expect(updateEntry).toHaveBeenCalledWith(linking, collection, collectionFile);
     expect(buildTargetChanges).toHaveBeenCalledWith({
       targets: [{ entry: { ...linking, other: true }, collection, collectionFile }],
-      cacheDB,
     });
     expect(result.changes).toEqual([
       { path: 'referrer.md' },

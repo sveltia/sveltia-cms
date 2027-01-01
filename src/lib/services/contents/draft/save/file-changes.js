@@ -29,28 +29,11 @@ import { getRepositoryDatabase } from '$lib/services/utils/database';
  */
 
 /**
- * Resolve a usable file-cache `IndexedDB` handle: prefer the caller-provided one (so the same
- * handle is shared across composite operations like delete + renumber), otherwise open one.
- * @param {IndexedDB} [provided] Caller-provided handle.
+ * Get the file-cache `IndexedDB` handle of the current repository.
  * @returns {IndexedDB | undefined} Cache handle, or `undefined` if no backend is configured.
  */
-export const resolveCacheDB = (provided) => {
-  if (provided) {
-    return provided;
-  }
-
-  return getRepositoryDatabase(backend.current?.repository, 'file-cache');
-};
-
-/**
- * Get the previous SHA of the file, that of the version the stores reflect. It’s not taken from the
- * file cache, which another tab may have updated with a newer version.
- * @param {{ previousPath: string | undefined, cacheDB?: IndexedDB }} args Arguments: the previous
- * file path, and a cache database, which isn’t used.
- * @returns {Promise<string | undefined>} Previous SHA or `undefined` if not known.
- */
-export const getPreviousSha = async ({ previousPath }) =>
-  previousPath ? getLoadedSha(previousPath) : undefined;
+export const resolveCacheDB = () =>
+  getRepositoryDatabase(backend.current?.repository, 'file-cache');
 
 /**
  * Check if the entries of a collection are stored in a single file each, rather than in a file per
@@ -73,7 +56,6 @@ export const isSingleFileEntry = ({ i18nEnabled, structureMap = /** @type {any} 
  * the entry belongs to.
  * @param {FileConfig} args._file Entry file configuration.
  * @param {Entry} args.entry Entry to be saved.
- * @param {IndexedDB | undefined} args.cacheDB Cache database for file info.
  * @param {(locale?: InternalLocaleCode) => EntryFilePlan | undefined} args.planChange Function
  * planning the change to the file of the given locale, or to the single file if no locale is
  * given. It returns `undefined` if the file doesn’t change.
@@ -88,7 +70,6 @@ export const buildEntryFileChanges = async ({
   config,
   _file,
   entry,
-  cacheDB,
   planChange,
   dryRun = false,
   fileStates,
@@ -104,12 +85,12 @@ export const buildEntryFileChanges = async ({
       }
 
       const { currentPath, ...change } = plan;
+      // The SHA of the version the stores reflect, not that in the file cache, which another tab
+      // may have updated with a newer version
+      const previousSha = currentPath ? getLoadedSha(currentPath) : undefined;
 
       if (change.action === 'delete') {
-        return {
-          ...change,
-          previousSha: await getPreviousSha({ cacheDB, previousPath: currentPath }),
-        };
+        return { ...change, previousSha };
       }
 
       // What is remembered about a file storing all the entries of an entry collection, e.g. the
@@ -120,17 +101,14 @@ export const buildEntryFileChanges = async ({
       const args = { previousPath: currentPath, path: change.path, fileStates };
       const state = _file.arrayFile ? {} : takeState(args);
 
-      const [previousSha, data] = await Promise.all([
-        getPreviousSha({ cacheDB, previousPath: currentPath }),
-        formatEntryData({
-          draft,
-          config,
-          _file: getSavedFileConfig({ _file, format: state.format }),
-          entry,
-          locale,
-          state,
-        }),
-      ]);
+      const data = await formatEntryData({
+        draft,
+        config,
+        _file: getSavedFileConfig({ _file, format: state.format }),
+        entry,
+        locale,
+        state,
+      });
 
       return { ...change, previousSha, data };
     }),

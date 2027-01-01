@@ -5,6 +5,7 @@
  * fields as they were.
  */
 
+import { getLoadedSha } from '$lib/services/backends/git/shared/loaded-files';
 import { moveKeyPaths } from '$lib/services/config/editor/migration/apply';
 import { applyToDocument } from '$lib/services/config/editor/migration/document';
 import { getBaseText, setBaseText } from '$lib/services/config/editor/migration/sent-files';
@@ -21,7 +22,7 @@ import { getBaseCollectionName } from '$lib/services/contents/collection/compani
 import { getFieldHolder } from '$lib/services/contents/collection/entries/field-holder';
 import { isArrayFileCollection } from '$lib/services/contents/collection/predicates';
 import { getFieldComments, getSingleFileComments } from '$lib/services/contents/draft/save/content';
-import { getPreviousSha, resolveCacheDB } from '$lib/services/contents/draft/save/file-changes';
+import { resolveCacheDB } from '$lib/services/contents/draft/save/file-changes';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { losesValues } from '$lib/services/contents/fields/rich-text/instances/lost-values';
 import { resolveFileConfig } from '$lib/services/contents/file/config';
@@ -276,7 +277,7 @@ const planFile = async ({ cacheDB }, { path, group }) => {
     action: 'update',
     path,
     data,
-    previousSha: await getPreviousSha({ previousPath: path, cacheDB }),
+    previousSha: getLoadedSha(path),
   };
 
   setBaseText(change, original);

@@ -2,10 +2,6 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { buildRenumberChanges, reorderEntries } from '.';
 
-vi.mock('$lib/services/backends', () => ({
-  backend: { current: null },
-}));
-
 vi.mock('$lib/services/backends/save', () => ({
   saveChanges: vi.fn().mockResolvedValue({ commit: {}, savedEntries: [], savedAssets: [] }),
 }));
@@ -33,18 +29,6 @@ vi.mock('$lib/services/contents/draft/save/serialize', () => ({
 
 vi.mock('$lib/services/contents/file/format', () => ({
   formatEntryFile: vi.fn(async ({ content }) => `formatted:${JSON.stringify(content)}\n`),
-}));
-
-vi.mock('@sveltia/utils/storage', () => ({
-  // The file cache database the previous SHA of each file is looked up in
-  IndexedDB: vi.fn(
-    /**
-     *
-     */
-    class {
-      get = vi.fn(async () => ({ sha: 'sha-1' }));
-    },
-  ),
 }));
 
 /**
@@ -466,22 +450,6 @@ describe('reorderEntries()', () => {
 
     expect(saveChanges).not.toHaveBeenCalled();
   });
-
-  test('initializes the file cache database when the backend has a databaseName', async () => {
-    const { backend } = /** @type {any} */ (await import('$lib/services/backends'));
-    const { IndexedDB } = await import('@sveltia/utils/storage');
-
-    backend.current = { repository: { databaseName: 'sveltia-cms-test' } };
-
-    const collection = makeCollection();
-    const entries = [makeEntry('a', { title: 'A' })];
-
-    await reorderEntries(collection, entries);
-
-    expect(IndexedDB).toHaveBeenCalledWith('sveltia-cms-test', 'file-cache');
-
-    backend.current = null;
-  });
 });
 
 describe('buildRenumberChanges()', () => {
@@ -557,22 +525,6 @@ describe('buildRenumberChanges()', () => {
 
     vi.mocked(isCollectionIndexFile).mockReset();
     vi.mocked(isCollectionIndexFile).mockReturnValue(false);
-  });
-
-  test('reuses a caller-provided cacheDB instead of opening a new one', async () => {
-    const { IndexedDB } = await import('@sveltia/utils/storage');
-    const { getEntriesByCollection } = await import('$lib/services/contents/collection/entries');
-    const collection = makeCollection({ _type: 'entry' });
-
-    vi.mocked(getEntriesByCollection).mockReturnValueOnce([
-      makeEntry('a', { title: 'A', order: 5 }),
-    ]);
-
-    const providedCacheDB = /** @type {any} */ ({ get: vi.fn(), set: vi.fn() });
-
-    await buildRenumberChanges(collection, { cacheDB: providedCacheDB });
-
-    expect(IndexedDB).not.toHaveBeenCalled();
   });
 
   test('renumbers the entries already rewritten by the same operation', async () => {

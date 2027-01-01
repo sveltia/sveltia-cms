@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { customFileFormatRegistry } from '$lib/services/api/registries';
+import { getLoadedSha } from '$lib/services/backends/git/shared/loaded-files';
 import { isReadonly } from '$lib/services/config/readonly';
 import { getCollection } from '$lib/services/contents/collection';
-import { getPreviousSha } from '$lib/services/contents/draft/save/file-changes';
 import { fileStates } from '$lib/services/contents/file/state';
 import { getResaveTargets, readFileText } from '$lib/services/contents/resave';
 import { entryTemplateFiles, getAllEntryTemplates } from '$lib/services/contents/templates';
@@ -24,7 +24,9 @@ vi.mock('$lib/services/contents/collection/files', () => ({
 }));
 vi.mock('$lib/services/contents/draft/save/file-changes', () => ({
   resolveCacheDB: vi.fn(),
-  getPreviousSha: vi.fn(async ({ previousPath }) => `sha:${previousPath}`),
+}));
+vi.mock('$lib/services/backends/git/shared/loaded-files', () => ({
+  getLoadedSha: vi.fn((path) => `sha:${path}`),
 }));
 vi.mock('$lib/services/contents/resave', () => ({
   getResaveTargets: vi.fn(),
@@ -701,7 +703,7 @@ describe('planMigration()', () => {
     expect((await planMigration([renameA])).skipped).toEqual([
       { path: 'locked.yml', reason: 'read_only' },
     ]);
-    expect(getPreviousSha).toHaveBeenCalled();
+    expect(getLoadedSha).toHaveBeenCalled();
   });
 });
 

@@ -35,11 +35,6 @@ vi.mock('$lib/services/contents/entry/changes', () => ({
   createSyntheticDraft: vi.fn((args) => ({ synthetic: true, ...args })),
 }));
 
-vi.mock('$lib/services/contents/draft/save/file-changes', async (importOriginal) => ({
-  .../** @type {Record<string, any>} */ (await importOriginal()),
-  resolveCacheDB: vi.fn(() => undefined),
-}));
-
 vi.mock('$lib/services/contents/entry/readonly', () => ({
   isEntryReadonly: vi.fn(() => false),
 }));
@@ -59,7 +54,6 @@ const { getFieldValidationMessages } =
 const { buildEntryUpdateChanges, createSyntheticDraft } =
   await import('$lib/services/contents/entry/changes');
 
-const { resolveCacheDB } = await import('$lib/services/contents/draft/save/file-changes');
 const postsCollection = { name: 'posts', label: 'Blog Posts', _type: 'entry' };
 
 /**
@@ -299,7 +293,6 @@ describe('dedupeBlockers()', () => {
 describe('buildTargetChanges()', () => {
   test('does nothing without targets', async () => {
     expect(await buildTargetChanges({ targets: [] })).toEqual({ changes: [], savingEntries: [] });
-    expect(resolveCacheDB).not.toHaveBeenCalled();
   });
 
   test('builds an update change per target', async () => {
@@ -431,19 +424,5 @@ describe('buildTargetChanges()', () => {
     expect(createSyntheticDraft).toHaveBeenCalledWith(
       expect.objectContaining({ isIndexFile: true }),
     );
-  });
-
-  test('reuses the caller’s file cache database', async () => {
-    const cacheDB = { get: vi.fn() };
-
-    resolveCacheDB.mockReturnValue(cacheDB);
-
-    await buildTargetChanges({
-      targets: [{ entry: createPost('a'), collection: postsCollection }],
-      cacheDB,
-    });
-
-    expect(resolveCacheDB).toHaveBeenCalledWith(cacheDB);
-    expect(buildEntryUpdateChanges).toHaveBeenCalledWith(expect.objectContaining({ cacheDB }));
   });
 });

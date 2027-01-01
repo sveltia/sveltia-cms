@@ -9,10 +9,7 @@ import {
 } from '$lib/services/contents/collection/nested';
 import { hasLocalizedSlugs } from '$lib/services/contents/collection/slug';
 import { rewriteEntryAssetReferences } from '$lib/services/contents/draft/save/asset-references';
-import {
-  buildEntryFileChanges,
-  resolveCacheDB,
-} from '$lib/services/contents/draft/save/file-changes';
+import { buildEntryFileChanges } from '$lib/services/contents/draft/save/file-changes';
 import {
   fillCanonicalSlug,
   getContentDateTimeParts,
@@ -26,7 +23,6 @@ import { resolveFileConfig } from '$lib/services/contents/file/config';
 import { getBaseName } from '$lib/services/utils/file';
 
 /**
- * @import { IndexedDB } from '@sveltia/utils/storage';
  * @import {
  * Entry,
  * FileChange,
@@ -187,7 +183,6 @@ export const updateCanonicalSlug = ({ collection, entry }) => {
  * @param {Entry} args.originalEntry Entry as it is stored now.
  * @param {Entry} args.movedEntry Same entry with its new paths.
  * @param {any} args.draft Synthetic draft used for serialization.
- * @param {IndexedDB} [args.cacheDB] File cache database, when available.
  * @param {boolean} [args.dryRun] Whether the changes are only looked at.
  * @param {Map<string, FileState>} [args.fileStates] See {@link buildEntryFileChanges}.
  * @returns {Promise<FileChange[]>} Changes, one per file the entry occupies: a `move` for a file
@@ -199,7 +194,6 @@ const buildMoveChanges = async ({
   originalEntry,
   movedEntry,
   draft,
-  cacheDB,
   dryRun,
   fileStates,
 }) => {
@@ -210,7 +204,6 @@ const buildMoveChanges = async ({
     config: collection,
     _file: resolveFileConfig({ collection, isIndexFile: draft.isIndexFile }),
     entry: movedEntry,
-    cacheDB,
     dryRun,
     fileStates,
     /**
@@ -374,7 +367,6 @@ export const planNestedMoves = ({
  * below the moved one is moved from that version rather than the stored one, so its move holds the
  * new references; the caller has to leave out the cascade’s own change to it. Without the option,
  * the references are worked out here, e.g. to reproduce the files of a save.
- * @param {IndexedDB} [args.cacheDB] Pre-opened file-cache database to reuse.
  * @param {boolean} [args.recordRedirects] Whether to record the previous paths of the moved entries
  * on the live site in their `aliases`. `false` reproduces the files earlier versions of the CMS
  * wrote.
@@ -392,7 +384,6 @@ export const buildNestedMoveChanges = async ({
   savingEntry,
   updateEntry = async (entry) => entry,
   updatedEntries,
-  cacheDB,
   recordRedirects = true,
   dryRun,
   getEntries,
@@ -458,7 +449,6 @@ export const buildNestedMoveChanges = async ({
     return noChanges;
   }
 
-  const db = resolveCacheDB(cacheDB);
   const draft = createSyntheticDraft({ collection });
 
   const perEntryChanges = await Promise.all(
@@ -468,7 +458,6 @@ export const buildNestedMoveChanges = async ({
         originalEntry: source,
         movedEntry,
         draft,
-        cacheDB: db,
         dryRun,
         fileStates,
       }),

@@ -83,7 +83,6 @@ export const buildReferenceChanges = async (
         entry: await updateEntry(target.entry, target.collection, target.collectionFile),
       })),
     ),
-    cacheDB: args.cacheDB,
   });
 
   return {

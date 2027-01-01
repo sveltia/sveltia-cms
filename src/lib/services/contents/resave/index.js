@@ -332,7 +332,6 @@ export const planResave = async () => {
         collectionFile,
         entry: savingEntry,
         draft,
-        cacheDB,
       });
 
       changes.forEach((change) => {

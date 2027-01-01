@@ -16,7 +16,6 @@ import {
 import { getValueReplacements } from '$lib/services/contents/fields/relation/helpers/ownership';
 
 /**
- * @import { IndexedDB } from '@sveltia/utils/storage';
  * @import {
  * CascadeTarget,
  * Entry,
@@ -287,7 +286,6 @@ export const collectRenameTargets = (args) => planCascadeRename(args).targets;
  * @param {Entry} args.savingEntry Renamed entry being saved.
  * @param {SavingEntryUpdater} [args.updateEntry] Function to make other changes to a referencing
  * entry that belong to the same commit.
- * @param {IndexedDB} [args.cacheDB] Pre-opened file-cache database to reuse.
  * @param {Set<string>} [args.excludeIds] IDs of further entries to leave alone.
  * @param {(collectionName: string) => Entry[]} [args.getEntries] Function listing the entries to
  * look into in a collection, the published ones by default.
@@ -304,7 +302,6 @@ export const buildCascadeChanges = async ({
   originalEntry,
   savingEntry,
   updateEntry = async (entry) => entry,
-  cacheDB,
   excludeIds,
   getEntries,
   originalEntries,
@@ -363,7 +360,6 @@ export const buildCascadeChanges = async ({
         entry: await updateEntry(target.entry, target.collection, target.collectionFile),
       })),
     ),
-    cacheDB,
     originalEntries,
   });
 };

@@ -32,21 +32,12 @@ vi.mock('$lib/services/contents/collection/data', () => ({
   contentUpdatesToast: { current: null },
 }));
 
-vi.mock('$lib/services/backends', () => ({
-  backend: { current: null },
-}));
-
-vi.mock('@sveltia/utils/storage', () => ({
-  IndexedDB: vi.fn(),
-}));
-
 vi.mock('$lib/services/contents/draft/save/changes', async (importOriginal) => ({
   getArrayItemTarget: /** @type {any} */ (await importOriginal()).getArrayItemTarget,
 }));
 
-vi.mock('$lib/services/contents/draft/save/file-changes', async (importOriginal) => ({
-  .../** @type {any} */ (await importOriginal()),
-  getPreviousSha: vi.fn().mockResolvedValue('mock-sha-123'),
+vi.mock('$lib/services/backends/git/shared/loaded-files', () => ({
+  getLoadedSha: vi.fn(() => 'mock-sha-123'),
 }));
 
 vi.mock('$lib/services/contents/collection/entries/reorder', () => ({
@@ -232,16 +223,13 @@ describe('Test deleteEntries()', () => {
     });
   });
 
-  test('lists the changes in the order of the entries, however long each one takes', async () => {
+  test('lists the changes in the order of the entries, each with the SHA of its file', async () => {
     const { saveChanges } = await import('$lib/services/backends/save');
-    const { getPreviousSha } = await import('$lib/services/contents/draft/save/file-changes');
+    const { getLoadedSha } = await import('$lib/services/backends/git/shared/loaded-files');
 
-    vi.mocked(getPreviousSha).mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          setTimeout(() => resolve('slow'), 10);
-        }),
-    );
+    vi.mocked(getLoadedSha)
+      .mockImplementationOnce((path) => `sha:${path}`)
+      .mockImplementationOnce((path) => `sha:${path}`);
 
     const entries = ['first', 'second'].map((slug) => ({
       id: slug,
@@ -254,6 +242,10 @@ describe('Test deleteEntries()', () => {
     const [{ changes, options }] = vi.mocked(saveChanges).mock.calls[0];
 
     expect(changes.map(({ slug }) => slug)).toEqual(['first', 'second']);
+    expect(changes.map(({ previousSha }) => previousSha)).toEqual([
+      'sha:content/posts/first.md',
+      'sha:content/posts/second.md',
+    ]);
     expect(options.entry).toBe(entries[0]);
   });
 
@@ -487,48 +479,6 @@ describe('Test deleteEntries()', () => {
     });
   });
 
-  test('handles deleteEntries when backend repository is undefined', async () => {
-    const { saveChanges } = await import('$lib/services/backends/save');
-
-    // Backend is already mocked as null by default in the vi.mock setup
-
-    const mockEntries = [
-      {
-        id: '1',
-        slug: 'post-1',
-        locales: {
-          en: { path: '/content/posts/post-1.md' },
-        },
-      },
-    ];
-
-    await deleteEntries(/** @type {any} */ (mockEntries));
-
-    // Should still call saveChanges even without cacheDB
-    expect(vi.mocked(saveChanges)).toHaveBeenCalled();
-  });
-
-  test('handles deleteEntries when backend has no databaseName', async () => {
-    const { saveChanges } = await import('$lib/services/backends/save');
-
-    // Backend without databaseName is already mocked in the vi.mock setup
-
-    const mockEntries = [
-      {
-        id: '1',
-        slug: 'post-1',
-        locales: {
-          en: { path: '/content/posts/post-1.md' },
-        },
-      },
-    ];
-
-    await deleteEntries(/** @type {any} */ (mockEntries));
-
-    // Should still call saveChanges without cacheDB
-    expect(vi.mocked(saveChanges)).toHaveBeenCalled();
-  });
-
   test('deleteEntries with duplicate locale paths uses unique', async () => {
     const { saveChanges } = await import('$lib/services/backends/save');
     const { selectedCollection } = await import('$lib/services/contents/collection');
@@ -549,29 +499,6 @@ describe('Test deleteEntries()', () => {
 
     await deleteEntries(/** @type {any} */ (mockEntries));
 
-    expect(vi.mocked(saveChanges)).toHaveBeenCalled();
-  });
-
-  test('deleteEntries with backend databaseName initializes cacheDB', async () => {
-    const { backend } = await import('$lib/services/backends');
-    const { saveChanges } = await import('$lib/services/backends/save');
-    const { IndexedDB } = await import('@sveltia/utils/storage');
-
-    // Mock backend with valid databaseName
-    /** @type {any} */ (backend).current = { repository: { databaseName: 'my-database' } };
-
-    const mockEntries = [
-      {
-        id: '1',
-        slug: 'post-1',
-        locales: { en: { path: '/content/posts/post-1.md' } },
-      },
-    ];
-
-    await deleteEntries(/** @type {any} */ (mockEntries));
-
-    // IndexedDB should have been called with the database name
-    expect(IndexedDB).toBeDefined();
     expect(vi.mocked(saveChanges)).toHaveBeenCalled();
   });
 

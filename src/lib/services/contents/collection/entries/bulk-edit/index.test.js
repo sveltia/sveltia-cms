@@ -7,7 +7,6 @@ import { isConfigReadonly } from '$lib/services/config/readonly';
 import { contentUpdatesToast } from '$lib/services/contents/collection/data';
 import { getEntriesByCollection } from '$lib/services/contents/collection/entries';
 import { isCollectionIndexFile } from '$lib/services/contents/collection/entries/index-file';
-import { resolveCacheDB } from '$lib/services/contents/draft/save/file-changes';
 import { validateAnyField } from '$lib/services/contents/draft/validate/fields';
 import { DEFAULT_VALIDITY, finalizeValidity } from '$lib/services/contents/draft/validate/validity';
 import { buildEntryUpdateChanges } from '$lib/services/contents/entry/changes';
@@ -55,10 +54,6 @@ vi.mock('$lib/services/contents/collection/entries', () => ({
 
 vi.mock('$lib/services/contents/collection/entries/index-file', () => ({
   isCollectionIndexFile: vi.fn(() => false),
-}));
-
-vi.mock('$lib/services/contents/draft/save/file-changes', () => ({
-  resolveCacheDB: vi.fn(() => 'cache-db'),
 }));
 
 vi.mock('$lib/services/contents/draft/validate/fields', () => ({
@@ -925,13 +920,10 @@ describe('buildBulkEditChanges()', () => {
     expect(savingEntries[0].id).toBe('b');
     expect(savingEntries[0].locales._default.content).toEqual({ title: 'C' });
     expect(changes).toEqual([{ action: 'update', slug: 'b', path: 'content/posts/b.md' }]);
-    expect(resolveCacheDB).toHaveBeenCalledOnce();
-
     expect(buildEntryUpdateChanges).toHaveBeenCalledExactlyOnceWith({
       collection,
       entry: savingEntries[0],
       draft: expect.objectContaining({ collectionName: 'posts' }),
-      cacheDB: 'cache-db',
     });
   });
 

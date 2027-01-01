@@ -1,6 +1,7 @@
 import { getAdditions } from '$lib/services/app/additions';
 import { createUpdateToast } from '$lib/services/app/update-toast';
 import { allAssets } from '$lib/services/assets/state';
+import { getLoadedSha } from '$lib/services/backends/git/shared/loaded-files';
 import { saveChanges } from '$lib/services/backends/save';
 import { allEntries } from '$lib/services/contents';
 import { selectedCollection } from '$lib/services/contents/collection';
@@ -8,7 +9,6 @@ import { getExistingCompanionFileEntries } from '$lib/services/contents/collecti
 import { contentUpdatesToast } from '$lib/services/contents/collection/data';
 import { buildRenumberChanges } from '$lib/services/contents/collection/entries/reorder';
 import { getArrayItemTarget } from '$lib/services/contents/draft/save/changes';
-import { getPreviousSha, resolveCacheDB } from '$lib/services/contents/draft/save/file-changes';
 import { getEntryKey } from '$lib/services/contents/entry/entry-key';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import {
@@ -67,7 +67,6 @@ export const deleteEntries = async (entries, assets = []) => {
       )
     : [];
 
-  const cacheDB = resolveCacheDB();
   const action = /** @type {const} */ ('delete');
 
   // The companion files of an entry go with it
@@ -75,26 +74,23 @@ export const deleteEntries = async (entries, assets = []) => {
     ? getExistingCompanionFileEntries(collection.name, entries)
     : [];
 
-  const entryChanges = await Promise.all(
-    [...entries, ...companionEntries].map(async (entry) => {
-      const { slug } = entry;
-
-      return Promise.all(
-        // A single-file i18n entry lists its file once
-        getEntryPaths(entry).map(async (path) => {
-          const previousSha = await getPreviousSha({ cacheDB, previousPath: path });
-
-          // An entry stored in a file with the other entries is removed from the array instead
-          return { action, slug, path, previousSha, ...getArrayItemTarget(entry) };
-        }),
-      );
-    }),
-  );
-
   // The changes are in the order of the entries, so the commit message, named after the first one,
   // takes the field values of the same entry
   /** @type {FileChange[]} */
-  const changes = entryChanges.flat();
+  const changes = [...entries, ...companionEntries].flatMap((entry) => {
+    const { slug } = entry;
+
+    // A single-file i18n entry lists its file once
+    return getEntryPaths(entry).map((path) => ({
+      action,
+      slug,
+      path,
+      previousSha: getLoadedSha(path),
+      // An entry stored in a file with the other entries is removed from the array instead
+      ...getArrayItemTarget(entry),
+    }));
+  });
+
   const ids = entries.map(({ id }) => id);
 
   const assetPaths = assets.map(({ path, sha }) => {
@@ -104,15 +100,13 @@ export const deleteEntries = async (entries, assets = []) => {
   });
 
   // When the collection has manual reordering enabled, bundle the renumber updates of the remaining
-  // entries into the same commit so that delete + renumber is one atomic operation. The same
-  // file-cache handle is reused to avoid opening a second IndexedDB connection. An entry that both
-  // referenced a deleted entry and moves up in the order is written once, by the renumber, with
-  // the reference already removed
+  // entries into the same commit so that delete + renumber is one atomic operation. An entry that
+  // both referenced a deleted entry and moves up in the order is written once, by the renumber,
+  // with the reference already removed
   const { changes: renumberChanges, savingEntries: renumberSavingEntries } =
     await buildRenumberChanges(collection, {
       excludeIds: new Set(ids),
       updatedEntries: new Map(targets.map(({ entry }) => [entry.id, entry])),
-      cacheDB,
     });
 
   const renumberedIds = new Set(renumberSavingEntries.map(({ id }) => id));
@@ -120,7 +114,6 @@ export const deleteEntries = async (entries, assets = []) => {
   const { changes: cascadeChanges, savingEntries: cascadeSavingEntries } =
     await buildCascadeDeleteChanges({
       targets: targets.filter(({ entry }) => !renumberedIds.has(entry.id)),
-      cacheDB,
     });
 
   changes.push(...renumberChanges, ...cascadeChanges);
