@@ -41,6 +41,29 @@ describe('AssetPreview', () => {
     expect(onError).not.toHaveBeenCalled();
   });
 
+  // The first rule only collapsed the image in Firefox, the second one in any browser
+  test.each(['width: 100%; height: auto', 'min-width: 0'])(
+    'doesn’t collapse an image with the site’s `img { %s }`',
+    async (declarations) => {
+      const style = document.head.appendChild(document.createElement('style'));
+
+      style.textContent = `img { ${declarations} }`;
+      onTestFinished(() => style.remove());
+
+      const { container } = await render(AssetPreview, {
+        kind: 'image',
+        src: `data:image/svg+xml,${encodeURIComponent(
+          '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"/>',
+        )}`,
+        loading: 'eager',
+      });
+
+      const img = /** @type {HTMLImageElement} */ (container.querySelector('img'));
+
+      await expect.poll(() => [img.clientWidth, img.clientHeight]).toEqual([40, 20]);
+    },
+  );
+
   test('doesn’t show a lazy image once its URL has been cleared', async () => {
     // Render the preview below the fold, so the image waits until it’s scrolled into view
     const spacer = document.body.appendChild(document.createElement('div'));

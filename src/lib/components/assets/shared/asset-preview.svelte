@@ -467,7 +467,9 @@
     }
 
     & > :is(:global(img, video)) {
-      flex: 0;
+      /* Size the media by its content rather than from zero. The custom preview styles of a site
+        also apply here, and Firefox would collapse an image with a rule like `width: 100%` */
+      flex: 0 1 content;
       max-width: 100%;
       max-height: 100%;
     }
