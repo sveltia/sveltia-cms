@@ -3,6 +3,7 @@ import { isObject } from '@sveltia/utils/object';
 import { getField } from '$lib/services/contents/entry/fields';
 import { createContentConverter } from '$lib/services/contents/fields/list/converter';
 import { isNumeric } from '$lib/services/utils/number';
+import { isPlainObject } from '$lib/services/utils/object';
 
 /**
  * @import { FlattenedEntryContent, GetFieldArgs } from '$lib/types/private';
@@ -132,6 +133,60 @@ const convertToMaps = createContentConverter({
  */
 export const convertMapLists = (content, fields, toItems) =>
   (toItems ? convertToItems : convertToMaps)(content, fields);
+
+/**
+ * Check whether {@link mapToItems} loses a value of the given item: a property named as the key
+ * subfield, which the map key replaces, unless it repeats the key, or a date, which is an object
+ * without any property. The property counts even if it’s `null`, as it’s still in the file.
+ * @param {string} key Map key.
+ * @param {any} item Item stored under the key.
+ * @param {string} keyField Name of the subfield holding the key.
+ * @returns {boolean} Result.
+ */
+const losesItemValue = (key, item, keyField) => {
+  if (item === null) {
+    return false;
+  }
+
+  if (!isPlainObject(item)) {
+    return true;
+  }
+
+  const { [keyField]: value } = item;
+
+  return Object.hasOwn(item, keyField) && (typeof value === 'object' || String(value) !== key);
+};
+
+/**
+ * Check whether {@link convertMapLists} loses a value of the given content while converting maps to
+ * list items. The CMS never writes such a value.
+ * @param {RawEntryContent} content Unflattened entry content, as stored in a file.
+ * @param {Field[]} fields Fields the content is made of.
+ * @returns {boolean} Result.
+ */
+export const losesMapItemValues = (content, fields) => {
+  let lost = false;
+
+  const search = createContentConverter({
+    matches: isMapList,
+    // eslint-disable-next-line jsdoc/require-jsdoc
+    before: (value, field) => {
+      const keyField = /** @type {string} */ (getMapKeyField(field));
+      const items = mapToItems(value, keyField);
+
+      lost ||=
+        items !== value &&
+        (!isPlainObject(value) ||
+          Object.entries(value).some(([key, item]) => losesItemValue(key, item, keyField)));
+
+      return items;
+    },
+  });
+
+  search(content, fields);
+
+  return lost;
+};
 
 /**
  * Get the List field the given key path is the key subfield of, if any, e.g. `references` for

@@ -1291,6 +1291,11 @@
  * matter, which are kept on a save.
  * @property {boolean} [hiddenBody] Whether the text below the front matter isn’t part of the parsed
  * content, because the front matter has a property of its own under the name of the body.
+ * @property {boolean} [ambiguousLines] Whether the YAML document holds a character that only some
+ * parsers take as a line break, so another parser can read other data from it.
+ * @property {boolean} [ambiguousFrontMatter] Whether the front matter isn’t a map, so it’s dropped,
+ * comes after blank lines, or has a line where another parser can end it and take the rest as the
+ * body.
  */
 
 /**

@@ -29,8 +29,7 @@ import { resolveFileConfig } from '$lib/services/contents/file/config';
 import { FRONTMATTER_FORMATS, TOML_FORMATS } from '$lib/services/contents/file/constants';
 import { getSavedFileConfig } from '$lib/services/contents/file/detected-formats';
 import { formatEntryFile } from '$lib/services/contents/file/format';
-import { parseEntryFile } from '$lib/services/contents/file/parse';
-import { fileStates } from '$lib/services/contents/file/state';
+import { parseDetachedFile, parseEntryFile } from '$lib/services/contents/file/parse';
 import { readFileText } from '$lib/services/contents/file/text';
 import { usesSingleFileStructure } from '$lib/services/contents/i18n/config';
 import { isSameText } from '$lib/services/contents/resave';
@@ -121,23 +120,12 @@ const planFile = async ({ cacheDB }, { path, group }) => {
 
   const original = getBaseText(path, currentText);
   const folder = { collectionName: collection.name, fileName: collectionFile?.name };
+
   // What’s remembered about the text is kept aside, so what’s remembered about the file isn’t
   // touched by planning
-  const statePath = `\u0000migration:${path}`;
-  /** @type {any} */
-  let parsed;
-  /** @type {import('$lib/types/private').FileState} */
-  let state;
-
-  try {
-    parsed = await parseEntryFile(/** @type {any} */ ({ path, text: original, folder }), {
-      detached: true,
-      statePath,
-    });
-    state = fileStates.get(statePath) ?? {};
-  } finally {
-    fileStates.delete(statePath);
-  }
+  const { content: parsed, state } = await parseDetachedFile(
+    /** @type {any} */ ({ path, text: original, folder }),
+  );
 
   const _file = getSavedFileConfig({
     _file: resolveFileConfig({ collection, collectionFile, isIndexFile }),

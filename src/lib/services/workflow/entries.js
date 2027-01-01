@@ -9,13 +9,15 @@ import { getCollection } from '$lib/services/contents/collection';
 import { isCompanionCollectionName } from '$lib/services/contents/collection/companion-names';
 import {
   getEntriesByCollection,
+  getEntriesInCollectionFolder,
   matchesCollectionFilter,
 } from '$lib/services/contents/collection/entries';
 import { getCollectionFileEntry } from '$lib/services/contents/collection/files';
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
-import { prepareEntries } from '$lib/services/contents/file/process';
+import { extractPathInfo, prepareEntries } from '$lib/services/contents/file/process';
 import { getEntryFoldersByPath } from '$lib/services/contents/folders';
 import { usesMultiFileStructure } from '$lib/services/contents/i18n/config';
+import { getChangedPaths } from '$lib/services/utils/file-changes';
 import { parseBranchName } from '$lib/services/workflow/branch';
 import {
   getCompanionFileVersions,
@@ -23,6 +25,7 @@ import {
 } from '$lib/services/workflow/companion-files';
 import { isCompanionListable } from '$lib/services/workflow/companion-listing';
 import { getUpstreamBranchName } from '$lib/services/workflow/forks';
+import { getUnchangedLocales } from '$lib/services/workflow/unchanged-locales';
 
 /**
  * @import {
@@ -34,8 +37,10 @@ import { getUpstreamBranchName } from '$lib/services/workflow/forks';
  * Entry,
  * InternalEntryCollection,
  * EntryFolderInfo,
+ * LocalizedEntry,
  * WorkflowStatus,
  * UnpublishedEntry,
+ * WorkflowChangedFile,
  * UnpublishedEntryProps,
  * WorkflowPullRequest,
  * } from '$lib/types/private';
@@ -150,17 +155,121 @@ const findPublishedEntry = ({ entry, previousPaths, collectionName, fileName }) 
 };
 
 /**
+ * Get the name of the collection the file list assigns the given entry file to: the first one with
+ * the file in its folder.
+ * @param {string} path File path.
+ * @returns {string | undefined} Collection name.
+ */
+const getLoadedCollectionName = (path) => getEntryFoldersByPath(path)[0]?.collectionName;
+
+/**
+ * Find the published entries the given entry file joins once merged. With the multi-file i18n
+ * structure, files are linked by their canonical slug or sub path. Only the files of one collection
+ * are linked with each other: the one the file list assigns them to, which isn’t necessarily the
+ * one showing them, as collections can share a folder or have one in the other’s.
+ * @param {LocalizedEntry} file Localized entry of the file.
+ * @returns {Entry[]} Entries. There’s more than one if they share a canonical slug by mistake.
+ */
+const findLinkedEntries = ({ path, content }) => {
+  const collectionName = getLoadedCollectionName(path);
+  const collection = collectionName ? getCollection(collectionName) : undefined;
+
+  // A collection file is identified by its name, and other structures have one file per entry
+  if (
+    !collectionName ||
+    collection?._type !== 'entry' ||
+    !collection._i18n?.i18nEnabled ||
+    !usesMultiFileStructure(collection._i18n.structureMap)
+  ) {
+    return [];
+  }
+
+  const {
+    _file: { fullPathRegEx },
+    _i18n: {
+      defaultLocale,
+      canonicalSlug: { key: canonicalSlugKey },
+    },
+  } = collection;
+
+  const canonicalSlug = content[canonicalSlugKey];
+
+  const linkingKey =
+    typeof canonicalSlug === 'string'
+      ? canonicalSlug
+      : extractPathInfo({
+          file: /** @type {BaseEntryListItem} */ ({ path, folder: {} }),
+          fullPathRegEx,
+          defaultLocale,
+          isMultiFileStructure: true,
+        }).subPath;
+
+  return getEntriesInCollectionFolder(collectionName).filter(
+    (entry) =>
+      getLinkingKey(entry, canonicalSlugKey) === linkingKey &&
+      getLoadedCollectionName(getEntryPaths(entry)[0]) === collectionName,
+  );
+};
+
+/**
+ * Find the added or changed files of the given entries that end up with other files than they’re
+ * shown with. A file claiming the canonical slug or sub path of a published entry joins that entry
+ * once merged: see {@link findLinkedEntries}. That’s refused in two cases: the file is shown along
+ * with unchanged files of another published entry; or the entry it joins keeps a file in the same
+ * locale, while the pull request looks like an edit of that entry, as it shows or changes some of
+ * its files.
+ *
+ * Otherwise an entry with nothing but files of the pull request is let through, as all of it is
+ * reviewed, and the CMS itself can give two entries the same canonical slug if the path doesn’t
+ * have the slug. So is a file with a canonical slug no published entry has.
+ * @param {Entry[]} shownEntries Entries the Review dialog shows.
+ * @param {WorkflowChangedFile[]} files Files the pull request changes.
+ * @returns {Set<string>} File paths.
+ */
+export const findWronglyLinkedPaths = (shownEntries, files) => {
+  const changedPaths = new Set(getChangedPaths(files));
+
+  return new Set(
+    shownEntries.flatMap((entry) => {
+      // Published entry whose unchanged files are shown, if any
+      const shownId = findEntryByPaths(
+        getEntryPaths(entry).filter((path) => !changedPaths.has(path)),
+      )?.id;
+
+      return Object.entries(entry.locales).flatMap(([locale, localizedEntry]) => {
+        const { path } = localizedEntry;
+        const linkedEntries = changedPaths.has(path) ? findLinkedEntries(localizedEntry) : [];
+
+        const editedEntries = linkedEntries.filter((linkedEntry) =>
+          shownId
+            ? linkedEntry.id === shownId
+            : getEntryPaths(linkedEntry).some((linkedPath) => changedPaths.has(linkedPath)),
+        );
+
+        const refused =
+          (shownId && linkedEntries.length && !editedEntries.length) ||
+          editedEntries.some(
+            (linkedEntry) => getUnchangedLocales(linkedEntry, changedPaths)[locale],
+          );
+
+        return refused ? [path] : [];
+      });
+    }),
+  );
+};
+
+/**
  * Fill in the parts of an unpublished entry that the pull request doesn’t carry. With the
  * multi-file i18n structure, an entry is spread over one file per locale and only the changed ones
  * are committed, so the rest have to come from the published version. Without them the editor shows
  * the untouched locales as disabled, and an entry whose default locale file isn’t in the pull
  * request has no slug of its own, because that’s read from that file alone.
+ * A published file the pull request changes is never filled in: see {@link getUnchangedLocales}.
  * @param {object} args Arguments.
  * @param {Entry} args.entry Entry parsed from the pull request.
  * @param {string[]} args.previousPaths File paths the pull request renamed the entry from.
- * @param {Set<string>} args.deletedPaths File paths the pull request deletes. A locale turned off
- * for the entry has its file deleted, so it’s left out rather than brought back from the published
- * version.
+ * @param {Set<string>} args.changedPaths File paths the pull request adds, changes, deletes or
+ * renames, including those a file is renamed from.
  * @param {string} args.collectionName Collection name.
  * @param {string} [args.fileName] Collection file name.
  * @param {Entry} [args.publishedEntry] Published version of the entry, if already known. Looked up
@@ -170,7 +279,7 @@ const findPublishedEntry = ({ entry, previousPaths, collectionName, fileName }) 
 export const completeEntry = ({
   entry,
   previousPaths,
-  deletedPaths,
+  changedPaths,
   collectionName,
   fileName,
   publishedEntry = findPublishedEntry({ entry, previousPaths, collectionName, fileName }),
@@ -180,10 +289,7 @@ export const completeEntry = ({
   }
 
   // The published files the pull request leaves in place
-  const publishedLocales = Object.fromEntries(
-    Object.entries(publishedEntry.locales).filter(([, { path }]) => !deletedPaths.has(path)),
-  );
-
+  const publishedLocales = getUnchangedLocales(publishedEntry, changedPaths);
   // The entry’s slug is the one in the default locale. With localized slugs, a pull request can
   // rename the file of another locale alone, whose slug mustn’t become the entry’s own
   const defaultLocale = getCollection(collectionName)?._i18n.defaultLocale ?? '_default';
@@ -196,7 +302,7 @@ export const completeEntry = ({
     ...publishedEntry,
     ...entry,
     // The pull request wins for the locales it carries; the others stay as published, unless it
-    // deletes their files
+    // changes or deletes their files
     locales: { ...publishedLocales, ...entry.locales },
     slug: renamed ? entry.slug : publishedEntry.slug,
     subPath: renamed ? entry.subPath : publishedEntry.subPath,
@@ -216,11 +322,11 @@ export const completeEntry = ({
  * refuse.
  * @param {BaseEntryListItem[]} entryFiles Entry files in the pull request, with their text.
  * @param {string} collectionName Name of the collection the pull request was opened for.
- * @param {Set<string>} deletedPaths File paths the pull request deletes, such as the file of a
- * locale turned off for an edited entry.
+ * @param {Set<string>} changedPaths File paths the pull request changes: see
+ * {@link completeEntry}.
  * @returns {Promise<CompanionEntry[]>} Entries.
  */
-const parseCompanions = async (entryFiles, collectionName, deletedPaths) => {
+const parseCompanions = async (entryFiles, collectionName, changedPaths) => {
   /**
    * Check whether the CMS can create an entry in the given collection.
    * @param {string} name Collection name.
@@ -264,7 +370,7 @@ const parseCompanions = async (entryFiles, collectionName, deletedPaths) => {
                 ...completeEntry({
                   entry,
                   previousPaths: [],
-                  deletedPaths,
+                  changedPaths,
                   collectionName: companionCollectionName,
                   publishedEntry,
                 }),
@@ -478,13 +584,16 @@ const getHandedOverEntries = ({ parsedEntries, slug, collectionName }) => {
  * Unpublish, and the published content is what the list and the editor display while the removal
  * awaits publication. Otherwise it only deletes the files of locales turned off for the entry: it’s
  * an edit without those locales. The other files of the collection it may carry are those of the
- * entries a removal rewrites.
+ * entries a removal rewrites. A file the pull request changes but that couldn’t be read isn’t shown
+ * as published either: see {@link completeEntry}. If no locale is left, the entry is listed as
+ * being deleted, and publishing it is refused, as the file is still changed.
  * @param {object} args Arguments.
  * @param {WorkflowPullRequest} args.pullRequest Pull request.
  * @param {string} args.collectionName Name of the collection the branch is named after.
  * @param {string} [args.fileName] Collection file name of the vacated files, if any.
  * @param {string[]} args.previousPaths Paths of the entry files the pull request vacates.
- * @param {Set<string>} args.deletedPaths Paths of the files the pull request deletes outright.
+ * @param {Set<string>} args.changedPaths File paths the pull request changes: see
+ * {@link completeEntry}.
  * @returns {UnpublishedEntry[]} Entries.
  */
 const getRemovedEntries = ({
@@ -492,7 +601,7 @@ const getRemovedEntries = ({
   collectionName,
   fileName,
   previousPaths,
-  deletedPaths,
+  changedPaths,
 }) => {
   const removedPaths = new Set(previousPaths);
 
@@ -503,14 +612,12 @@ const getRemovedEntries = ({
     : [];
 
   return removedEntries.map((entry) => {
-    const remainingLocales = Object.entries(entry.locales).filter(
-      ([, { path }]) => !deletedPaths.has(path),
-    );
+    const locales = getUnchangedLocales(entry, changedPaths);
 
-    if (remainingLocales.length) {
+    if (Object.keys(locales).length) {
       return {
         ...entry,
-        locales: Object.fromEntries(remainingLocales),
+        locales,
         workflow: createUnpublishedEntryProps({
           pullRequest,
           collectionName,
@@ -572,12 +679,8 @@ const parsePullRequestContents = async (pullRequest) => {
   let entryFiles = listedEntryFiles.map((file) => assignToCollection(file, collectionName));
   const vacatedEntryFiles = getVacatedEntryFiles(pullRequest, collectionName);
   const previousPaths = vacatedEntryFiles.map(({ path }) => path);
-
-  // Files deleted outright, as opposed to renamed. With the multi-file i18n structure, turning off
-  // a locale deletes that locale’s file only.
-  const deletedPaths = new Set(
-    pullRequest.files.filter(({ deleted }) => deleted).map(({ path }) => path),
-  );
+  // Published files the pull request doesn’t leave as they are
+  const changedPaths = new Set(getChangedPaths(pullRequest.files));
 
   // An image attached to an unpublished entry is committed to the workflow branch only, so it’s
   // missing from the asset list built from the configured branch. Parse it here so the entry
@@ -669,7 +772,7 @@ const parsePullRequestContents = async (pullRequest) => {
         collectionName,
         fileName: vacatedEntryFiles[0]?.folder.fileName,
         previousPaths,
-        deletedPaths,
+        changedPaths,
       }).map(addCompanionFiles),
       assets,
     };
@@ -678,12 +781,12 @@ const parsePullRequestContents = async (pullRequest) => {
   const ownPaths = new Set(ownEntries.flatMap((entry) => getEntryPaths(entry)));
   const ownFile = targetFiles.find(({ path }) => ownPaths.has(path)) ?? targetFiles[0];
   const fileName = ownFile?.folder.fileName;
-  const companions = await parseCompanions(entryFiles, collectionName, deletedPaths);
+  const companions = await parseCompanions(entryFiles, collectionName, changedPaths);
 
   return {
     entries: ownEntries.map((entry) =>
       addCompanionFiles({
-        ...completeEntry({ entry, previousPaths, deletedPaths, collectionName, fileName }),
+        ...completeEntry({ entry, previousPaths, changedPaths, collectionName, fileName }),
         workflow: createUnpublishedEntryProps({
           pullRequest,
           collectionName,

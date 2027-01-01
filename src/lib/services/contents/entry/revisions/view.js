@@ -168,6 +168,8 @@ export const getLocaleDiffs = ({ draft, from, to, showUnchanged = false }) => {
         fields: draft.fields,
         locale,
         fileNames: normalize ? getFileNames(draft) : undefined,
+        // The draft has an empty value for a field the file lacks, which isn’t a change to show
+        exact: !normalize,
       }).filter(({ changed }) => showUnchanged || changed);
 
       return {

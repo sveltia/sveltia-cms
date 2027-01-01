@@ -92,6 +92,112 @@ export const toDiffText = (value) => {
 };
 
 /**
+ * Convert a value to text that also tells its type, unlike {@link toDiffText}: an empty string from
+ * `null`, an empty list or object, or `false` from the string `'false'`.
+ * @param {any} value Value.
+ * @returns {string} Text, in the JSON notation. Empty only if there’s no value at all.
+ */
+const toLiteralText = (value) => {
+  if (value === undefined) {
+    return '';
+  }
+
+  // JSON has no notation for a date or a number like `NaN`. Leave them without quotes, so they’re
+  // told from the same text
+  if (typeof value === 'number' || value instanceof Date) {
+    return toDiffText(value);
+  }
+
+  try {
+    return JSON.stringify(value) ?? String(value);
+  } catch {
+    // A custom parser can give a value JSON doesn’t support, e.g. a `BigInt`
+    return String(value);
+  }
+};
+
+/**
+ * Check if the given string reads as a value of another type without quotes.
+ * @param {string} value String.
+ * @returns {boolean} Result.
+ */
+const isAmbiguousText = (value) => {
+  const text = value.trim();
+
+  return (
+    !!text &&
+    (['null', 'true', 'false', '""', '[]', '{}'].includes(text) || !Number.isNaN(Number(text)))
+  );
+};
+
+/**
+ * Get the text of a value shown next to a different one. A string is quoted if it could be taken as
+ * a value of another type, or the other one as a string. That’s clear next to another string, but
+ * not an empty one, which looks like no value.
+ * @param {any} value Value.
+ * @param {any} other Value on the other side.
+ * @returns {string} Text.
+ */
+const getTextNextTo = (value, other) =>
+  typeof value === 'string' &&
+  (typeof other !== 'string' || !other) &&
+  (isAmbiguousText(value) || (!!value && toDiffText(other) !== ''))
+    ? toLiteralText(value)
+    : toDiffText(value);
+
+/**
+ * Get the text of two values to compare, telling apart the ones {@link toDiffText} gives the same
+ * text for. They’re only shown as they’re written if it takes that to see the difference.
+ * @param {any} from Older value.
+ * @param {any} to Newer value.
+ * @returns {[string, string]} Text of each value. Both are empty if there’s nothing to show.
+ */
+const getExactTexts = (from, to) => {
+  const fromText = toDiffText(from);
+  const toText = toDiffText(to);
+
+  if (from === to) {
+    return [fromText, toText];
+  }
+
+  if (fromText !== toText) {
+    return [getTextNextTo(from, to), getTextNextTo(to, from)];
+  }
+
+  const fromLiteral = toLiteralText(from);
+  const toLiteral = toLiteralText(to);
+
+  return fromLiteral === toLiteral ? [fromText, toText] : [fromLiteral, toLiteral];
+};
+
+/**
+ * Tell the lists from the objects among the values of a flattened content that have any item or
+ * property. An object with a key that looks like a list index has a placeholder: see
+ * `flattenKeys()`.
+ * @param {FlattenedEntryContent} content Content.
+ * @returns {Map<string, '[]' | '{}'>} Empty list or object in the JSON notation, keyed by key path.
+ */
+const getParentTypes = (content) => {
+  /** @type {Map<string, '[]' | '{}'>} */
+  const types = new Map();
+
+  Object.keys(content).forEach((keyPath) => {
+    for (let i = keyPath.indexOf('.'); i !== -1; i = keyPath.indexOf('.', i + 1)) {
+      const parentKeyPath = keyPath.slice(0, i);
+
+      // An internal property of the editor can come before the items of a list
+      if (types.get(parentKeyPath) !== '[]') {
+        const isItem = /^(?:0|[1-9]\d*)(?:\.|$)/.test(keyPath.slice(i + 1));
+
+        types.set(parentKeyPath, isItem && !Object.hasOwn(content, parentKeyPath) ? '[]' : '{}');
+      }
+    }
+  });
+
+  return types;
+};
+
+/**
  * Get a word segmenter for the given locale, which tells the words apart in a language written
  * without spaces, such as Japanese, for a word diff.
  * @param {string} [locale] Content locale.
@@ -302,6 +408,9 @@ export const diffText = (from, to, { multiline = false, locale } = {}) => {
  * @param {InternalLocaleCode} [args.locale] Content locale.
  * @param {Record<string, string>} [args.fileNames] Names of the files not saved yet, keyed by the
  * blob URL the draft refers to each of them with, to show in place of the URL.
+ * @param {boolean} [args.exact] Whether to tell apart the values that give the same text, such as a
+ * missing property from one without a value, or `false` from `'false'`. They’re shown as they’re
+ * written then. A site can take them differently, so they matter when comparing files.
  * @returns {ValueDiff[]} Differences.
  */
 export const diffContent = ({
@@ -313,8 +422,54 @@ export const diffContent = ({
   isIndexFile,
   locale,
   fileNames = {},
+  exact = false,
 }) => {
   const fieldNames = fields.map(({ name }) => name);
+  const fromTypes = getParentTypes(from);
+  const toTypes = getParentTypes(to);
+
+  /**
+   * Get the value of each side. A property can be named as one every object has, e.g.
+   * `constructor`, which isn’t a value.
+   * @param {string} keyPath Key path.
+   * @returns {any[]} Older and newer value, either of which is `undefined` if missing.
+   */
+  const getValues = (keyPath) =>
+    [from, to].map((content) => (Object.hasOwn(content, keyPath) ? content[keyPath] : undefined));
+
+  /**
+   * Get the text of a value on each side.
+   * @param {string} keyPath Key path.
+   * @returns {[string, string]} Text of the older and newer side. Both are empty if there’s nothing
+   * to show.
+   */
+  const getTexts = (keyPath) => {
+    const [fromValue, toValue] = getValues(keyPath);
+    const fromType = fromTypes.get(keyPath);
+    const toType = toTypes.get(keyPath);
+
+    if (!exact) {
+      return [toDiffText(fromValue), toDiffText(toValue)];
+    }
+
+    // The items of a list or object tell its difference, so its placeholder is left out, unless a
+    // list has been turned into an object with the same keys, or the other way around
+    if (fromType && toType && fromType !== toType) {
+      return [fromType, toType];
+    }
+
+    if (fromType && toType) {
+      return [toDiffText(fromValue), toDiffText(toValue)];
+    }
+
+    // The items tell that a list or object has been filled or emptied, but not that it has replaced
+    // another value or been replaced with one
+    if (toLiteralText(toValue) === fromType || toLiteralText(fromValue) === toType) {
+      return ['', ''];
+    }
+
+    return getExactTexts(fromType ? undefined : fromValue, toType ? undefined : toValue);
+  };
 
   /**
    * Get the position of a key path’s top-level field in the field list.
@@ -332,7 +487,7 @@ export const diffContent = ({
   const keyPaths = [...new Set([...Object.keys(to), ...Object.keys(from)])]
     .filter((keyPath) => !INTERNAL_PROP_REGEX.test(keyPath))
     // Leave out a list or object placeholder, whose items are listed, if any
-    .filter((keyPath) => toDiffText(from[keyPath]) !== '' || toDiffText(to[keyPath]) !== '')
+    .filter((keyPath) => getTexts(keyPath).some((text) => text !== ''))
     .sort((a, b) => {
       const indexA = getFieldIndex(a);
       const indexB = getFieldIndex(b);
@@ -343,12 +498,15 @@ export const diffContent = ({
   return keyPaths.map((keyPath) => {
     const known = fieldNames.includes(getTopLevelKey(keyPath));
     const segments = keyPath.split('.');
-    const valueMap = to[keyPath] !== undefined ? to : from;
+    const [fromValue, toValue] = getValues(keyPath);
+    const valueMap = toValue !== undefined ? to : from;
+    const parentTypes = toValue !== undefined ? toTypes : fromTypes;
     /** @type {Field | undefined} */
     let field;
 
     const labels = segments.map((segment, index) => {
-      if (/^\d+$/.test(segment)) {
+      // Count the items of a list from 1, but keep a property named like an index, e.g. `2024`
+      if (/^\d+$/.test(segment) && parentTypes.get(segments.slice(0, index).join('.')) === '[]') {
         return String(Number(segment) + 1);
       }
 
@@ -365,8 +523,7 @@ export const diffContent = ({
       return field ? getFieldLabel({ config: field, locale }) : segment;
     });
 
-    const fromText = toDiffText(from[keyPath]);
-    const toText = toDiffText(to[keyPath]);
+    const [fromText, toText] = getTexts(keyPath);
 
     /**
      * Show the name of a file not saved yet in place of its blob URL.
@@ -398,8 +555,8 @@ export const diffContent = ({
       diff.media = {
         field: /** @type {MediaField} */ (leafField),
         typedKeyPath: getTypedKeyPath(fieldArgs),
-        from: fromText.trim() || undefined,
-        to: toText.trim() || undefined,
+        from: toDiffText(fromValue).trim() || undefined,
+        to: toDiffText(toValue).trim() || undefined,
       };
     }
 

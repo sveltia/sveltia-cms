@@ -28,7 +28,10 @@ export const getLeadingComment = (str) => {
   const comment =
     prefix.length === str.length ? str : (prefix.match(/^[\s\S]*\n[ \t]*\n/)?.[0] ?? '');
 
-  return comment.trim() || undefined;
+  // A YAML 1.1 parser ends the comment at a next line character, and would read the rest as data,
+  // so make it a comment of its own. The regular expression leaves out a comment with a line or
+  // paragraph separator, which `.` doesn’t match
+  return comment.replaceAll('\u0085', '\n# ').trim() || undefined;
 };
 
 /**

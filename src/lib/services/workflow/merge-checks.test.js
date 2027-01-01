@@ -80,6 +80,7 @@ vi.mock('$lib/services/workflow/publishable-assets', () => ({
 }));
 vi.mock('$lib/services/assets/state', () => ({ allAssets: { current: [] } }));
 vi.mock('$lib/services/contents', () => ({
+  allEntryFolders: { current: [] },
   allEntries: { current: [] },
   findEntryByPaths: vi.fn(),
 }));
@@ -1344,9 +1345,10 @@ describe('workflow/merge-checks', () => {
     });
 
     test.each([
-      ['edited in place', 'pending_publish'],
-      ['being deleted', 'pending_deletion'],
-    ])('moves nothing along with a nested entry %s', async (_label, status) => {
+      ['edited in place', 'pending_publish', []],
+      // A removal only removes its own files
+      ['being deleted', 'pending_deletion', ['content/pages/about/index.md']],
+    ])('moves nothing along with a nested entry %s', async (_label, status, refused) => {
       const published = createPublishedEntry(
         'about',
         ['content/pages/about/index.md'],
@@ -1371,7 +1373,11 @@ describe('workflow/merge-checks', () => {
           { path: 'content/pages/about/team/index.md', status: 'modified', mode },
           { path: 'content/pages/about/x/index.md', status: 'added', mode },
         ]),
-      ).toEqual(['content/pages/about/team/index.md', 'content/pages/about/x/index.md']);
+      ).toEqual([
+        ...refused,
+        'content/pages/about/team/index.md',
+        'content/pages/about/x/index.md',
+      ]);
       expect(buildNestedMoveChanges).not.toHaveBeenCalled();
     });
 

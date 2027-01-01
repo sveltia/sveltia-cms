@@ -20,7 +20,11 @@ import { getAssociatedCollections } from '$lib/services/contents/entry/collectio
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { readFileText } from '$lib/services/contents/file/text';
 import { getChangedPaths } from '$lib/services/utils/file-changes';
-import { getUnpublishedEntryByBranch, getUnpublishedEntryBySlug } from '$lib/services/workflow';
+import {
+  getEditedCompanionPaths,
+  getUnpublishedEntryByBranch,
+  getUnpublishedEntryBySlug,
+} from '$lib/services/workflow';
 import { mergeWorkflowAssets, removeWorkflowAssetsAt } from '$lib/services/workflow/asset-list';
 import { getUsedAssetPaths } from '$lib/services/workflow/assets';
 import { getBranchName } from '$lib/services/workflow/branch';
@@ -292,6 +296,28 @@ const getPublishedMainEntry = (entry) =>
   entry ? findEntryByPaths(getEntryPaths(entry, { includePrevious: true })) : undefined;
 
 /**
+ * Turn the creation of an entry file that the branch already has into an update, which GitLab and
+ * Gitea tell apart. A locale whose file couldn’t be read is listed as turned off, so turning it on
+ * again to replace the file would otherwise be refused.
+ * @param {object} args Arguments.
+ * @param {FileChange[]} args.changes Changes to be committed.
+ * @param {string[]} args.paths Paths of the entry’s own files, and those of the edited companions.
+ * @param {WorkflowFile[]} [args.branchFiles] Files of the pull request, if there is one.
+ * @returns {FileChange[]} Changes.
+ */
+const updateExistingFiles = ({ changes, paths, branchFiles = [] }) => {
+  const existingPaths = new Set(
+    branchFiles.flatMap(({ path, deleted }) => (!deleted && paths.includes(path) ? [path] : [])),
+  );
+
+  return changes.map((change) =>
+    change.action === 'create' && existingPaths.has(change.path)
+      ? { ...change, action: 'update' }
+      : change,
+  );
+};
+
+/**
  * Commit the given entry changes to a workflow branch, creating the branch and the pull request if
  * they don’t exist yet, and bring the stores up to date with the commit.
  * @param {object} args Arguments.
@@ -353,7 +379,11 @@ export const commitWorkflowChanges = async ({
   // they are on the branch. One left at the path of a new upload goes as well, but not one at the
   // path of an asset put back as published, which keeps its metadata
   const allChanges = [
-    ...changes,
+    ...updateExistingFiles({
+      changes,
+      paths: [...getEntryPaths(savingEntry), ...getEditedCompanionPaths(companions).paths],
+      branchFiles,
+    }),
     ...replacedAssetChanges,
     ...getAssetMetadataChanges(changes, { branchFiles, clearOrphans: true }),
     ...getAssetMetadataChanges(replacedAssetChanges, { branchFiles }),

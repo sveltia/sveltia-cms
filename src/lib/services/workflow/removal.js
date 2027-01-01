@@ -19,7 +19,7 @@ import {
   planCascadeDeleteOrThrow,
 } from '$lib/services/contents/entry/relations/cascade/delete';
 import { runConcurrently } from '$lib/services/utils/scheduling';
-import { getEditedCompanionPaths } from '$lib/services/workflow';
+import { getEditedCompanionPaths, getUpdatedEntry } from '$lib/services/workflow';
 import { removeWorkflowAssets } from '$lib/services/workflow/asset-list';
 import { isForkEntry } from '$lib/services/workflow/forks';
 import { openAuthoring } from '$lib/services/workflow/open-authoring';
@@ -114,13 +114,13 @@ const getDeletionTitleChanges = (entry) => [
  */
 const getEditedCompanionRevertChanges = async (unpublishedEntry, slug) => {
   const { companions = [], pullRequest } = unpublishedEntry.workflow;
-  const changedPaths = new Set(pullRequest.files.map(({ path }) => path));
+  const branchFiles = new Map(pullRequest.files.map((file) => [file.path, file]));
   const { paths, publishedPaths } = getEditedCompanionPaths(companions);
   const cacheDB = resolveCacheDB();
 
   return Promise.all(
     unique([...paths, ...publishedPaths])
-      .filter((path) => changedPaths.has(path))
+      .filter((path) => branchFiles.has(path))
       .map(async (path) => {
         if (!publishedPaths.has(path)) {
           return /** @type {FileChange} */ ({ action: 'delete', slug, path });
@@ -128,7 +128,7 @@ const getEditedCompanionRevertChanges = async (unpublishedEntry, slug) => {
 
         // A file the pull request deletes, e.g. that of a locale turned off, is created again
         return /** @type {FileChange} */ ({
-          action: paths.includes(path) ? 'update' : 'create',
+          action: branchFiles.get(path)?.deleted ? 'create' : 'update',
           slug,
           path,
           data: await readPublishedText(path, cacheDB),
@@ -180,6 +180,30 @@ const getOtherFileRevertChanges = async ({ unpublishedEntry, slug, handledPaths 
       .filter(({ path }) => knownPaths.has(path))
       .map((file) => getFileRevertChange(file, slug, cacheDB)),
   );
+};
+
+/**
+ * Get the published files of the entry under review that its pull request changes and that are
+ * still on the branch. One changed into something that can’t be read isn’t among the files the
+ * entry was read with, and the entry has to be removed along with it, or it would stay on the site.
+ * @param {UnpublishedEntry | undefined} unpublishedEntry Unpublished entry whose pull request is
+ * reused, if any.
+ * @returns {string[]} Paths.
+ */
+const getChangedPublishedPaths = (unpublishedEntry) => {
+  const publishedEntry = unpublishedEntry ? getUpdatedEntry(unpublishedEntry) : undefined;
+
+  if (!unpublishedEntry || !publishedEntry) {
+    return [];
+  }
+
+  const presentPaths = new Set(
+    unpublishedEntry.workflow.pullRequest.files
+      .filter(({ deleted }) => !deleted)
+      .map(({ path }) => path),
+  );
+
+  return getEntryPaths(publishedEntry).filter((path) => presentPaths.has(path));
 };
 
 /**
@@ -244,7 +268,7 @@ export const deleteWorkflowEntry = async (
   // Remove the files as they stand on the branch. A pull request that renamed the entry has already
   // staged the deletion of the old paths there, so removing the new ones leaves nothing behind once
   // the merge lands
-  const paths = getEntryPaths(entry);
+  const paths = unique([...getEntryPaths(entry), ...getChangedPublishedPaths(existingEntry)]);
   const titleChanges = getDeletionTitleChanges(entry);
 
   const options = await promptCommitMessage(titleChanges, {

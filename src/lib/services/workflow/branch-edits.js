@@ -73,6 +73,8 @@ export const findBranchEdits = async ({
   excludeIds,
 }) => {
   const cacheDB = resolveCacheDB();
+  // Includes the paths files are renamed from, which are listed as deleted
+  const changedPaths = new Set(branchFiles.keys());
   const deletedPaths = new Set([...branchFiles].flatMap(([p, f]) => (f.deleted ? [p] : [])));
   /** @type {BranchEdit[]} */
   const edits = [];
@@ -150,7 +152,10 @@ export const findBranchEdits = async ({
             ).entries
           : [];
 
-      if (entry) {
+      // Every file has to have been read, or the rename would leave it out or overwrite it
+      const readPaths = new Set(entry ? getEntryPaths(entry) : []);
+
+      if (entry && presentPaths.every((path) => readPaths.has(path))) {
         edits.push({
           collection,
           collectionFile: getCollectionFilesByEntry(collection, publishedEntry)[0],
@@ -160,7 +165,7 @@ export const findBranchEdits = async ({
             ...completeEntry({
               entry,
               previousPaths: movedEntry ? publishedPaths : [],
-              deletedPaths,
+              changedPaths,
               collectionName: collection.name,
               publishedEntry,
             }),

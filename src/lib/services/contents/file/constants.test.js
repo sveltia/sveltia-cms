@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'vitest';
 
-import { getFormatSyntax } from '$lib/services/contents/file/constants';
+import {
+  getFormatSyntax,
+  YAML_FRONT_MATTER_END_REGEX,
+} from '$lib/services/contents/file/constants';
 
 describe('getFormatSyntax', () => {
   test('returns the syntax of a whole-file format', () => {
@@ -23,4 +26,20 @@ describe('getFormatSyntax', () => {
     // Not an `Object.prototype` member
     expect(getFormatSyntax('toString')).toBeUndefined();
   });
+});
+
+describe('YAML_FRONT_MATTER_END_REGEX', () => {
+  test.each(['...', 'a: 1\n...', '... # a', '...\t\nb', '---\f', 'a: 1\n---x'])(
+    'matches %j',
+    (text) => {
+      expect(YAML_FRONT_MATTER_END_REGEX.test(text)).toBe(true);
+    },
+  );
+
+  test.each(['a: ...', '  ...', '...a', '....', '# ...', '  ---', '--'])(
+    'doesn’t match %j',
+    (text) => {
+      expect(YAML_FRONT_MATTER_END_REGEX.test(text)).toBe(false);
+    },
+  );
 });

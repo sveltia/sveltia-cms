@@ -8,6 +8,7 @@ import {
   FRONTMATTER_FORMATS,
   getFormatSyntax,
   TOML_FORMATS,
+  YAML_1_1_LINE_BREAK_REGEX,
 } from '$lib/services/contents/file/constants';
 import {
   getUnsafeIntegerSource,
@@ -25,7 +26,7 @@ import {
 } from '$lib/services/contents/file/value-sources';
 
 /**
- * @import { Scalar, ToStringOptions } from 'yaml';
+ * @import { Scalar, ScalarTag, Tags, ToStringOptions } from 'yaml';
  * @import { FormatSyntax } from '$lib/services/contents/file/constants';
  * @import { FileConfig, FileState, InternalLocaleCode } from '$lib/types/private';
  * @import {
@@ -124,9 +125,10 @@ const addYAMLComments = (node, comments, prefix = '') => {
     const comment = Object.hasOwn(comments, keyPath) ? comments[keyPath] : undefined;
 
     if (comment) {
-      // A line break can be given as a real one or, like Netlify/Decap CMS, as an escaped `\n`
+      // A line break can be given as a real one or, like Netlify/Decap CMS, as an escaped `\n`. The
+      // others are line breaks in YAML 1.1, where the rest of the line would be read as data
       key.commentBefore = comment
-        .split(/\\n|\n/)
+        .split(/\\n|[\n\u0085\u2028\u2029]/)
         .map((line) => ` ${line}`)
         .join('\n');
     }
@@ -172,6 +174,47 @@ const YAML_1_1_NUMBER_REGEX = new RegExp(
 );
 
 /**
+ * Escape sequence of each YAML 1.1 line break in a double-quoted string.
+ * @type {Record<string, string>}
+ */
+const YAML_1_1_LINE_BREAK_ESCAPES = { '\u0085': '\\N', '\u2028': '\\L', '\u2029': '\\P' };
+
+/**
+ * YAML tag for a string holding a YAML 1.1 line break, which only a double-quoted string can have
+ * escaped. The string is written on a single line, as JSON, which is valid YAML: the library would
+ * write a long one on multiple lines, and turn a line of a single space into a backslash.
+ * @type {ScalarTag}
+ */
+const lineBreakStringYAMLTag = {
+  tag: 'tag:yaml.org,2002:str',
+  default: true,
+  /**
+   * Check whether the given value is such a string.
+   * @param {unknown} value Value.
+   * @returns {boolean} Result.
+   */
+  identify: (value) => typeof value === 'string' && YAML_1_1_LINE_BREAK_REGEX.test(value),
+  /* v8 ignore start -- required by the type, but the tag is only used for writing */
+  /**
+   * Read the text of a scalar node.
+   * @param {string} str Text.
+   * @returns {string} Text.
+   */
+  resolve: (str) => str,
+  /* v8 ignore stop */
+  /**
+   * Write the string.
+   * @param {Scalar} node Scalar node.
+   * @returns {string} Double-quoted string.
+   */
+  stringify: ({ value }) =>
+    JSON.stringify(value).replace(
+      new RegExp(YAML_1_1_LINE_BREAK_REGEX, 'g'),
+      (char) => YAML_1_1_LINE_BREAK_ESCAPES[char],
+    ),
+};
+
+/**
  * Check whether the given string would be read as something else than a string by a YAML 1.1
  * parser if written as a plain scalar. The `yaml` library follows YAML 1.2, which only quotes a
  * string that a YAML 1.2 parser would misread, like `true` or `1.5`.
@@ -212,7 +255,15 @@ export const formatYAML = (obj, options = cmsConfig.current?.output?.yaml ?? {},
 
   // Write a value that hasn’t changed since it was read, e.g. a float that is a whole number, as it
   // was read
-  const doc = new Document(obj, { customTags: [sourcedValueYAMLTag] });
+  const doc = new Document(obj, {
+    /**
+     * Add the custom tags. The first tag identifying a value is used, so the one for strings has to
+     * come before the default one.
+     * @param {Tags} tags Default tags.
+     * @returns {Tags} Tags.
+     */
+    customTags: (tags) => [lineBreakStringYAMLTag, ...tags, sourcedValueYAMLTag],
+  });
 
   // Quote the strings, including keys, that a YAML 1.1 parser would read as a boolean or a number,
   // which a YAML 1.2 parser doesn’t, so the `yaml` library writes them plain. Don’t use the

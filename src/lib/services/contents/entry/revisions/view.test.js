@@ -140,6 +140,9 @@ describe('getRawDiffRows()', () => {
   });
 });
 
+const DATE = new Date('2024-01-01T10:00:00Z');
+const DATE_TEXT = DATE.toISOString();
+
 describe('getLocaleDiffs()', () => {
   test('returns nothing if either revision can’t be parsed', () => {
     const draft = createDraft();
@@ -186,6 +189,72 @@ describe('getLocaleDiffs()', () => {
       ['title', true],
       ['count', false],
     ]);
+  });
+
+  test.each([
+    ['an added property without a value', undefined, null, '', 'null'],
+    ['an added empty text', undefined, '', '', '""'],
+    ['an added empty list', undefined, [], '', '[]'],
+    ['an added empty object', undefined, {}, '', '{}'],
+    ['a removed property without a value', null, undefined, 'null', ''],
+    ['an emptied value of another type', '', null, '""', 'null'],
+    ['a boolean turned into text', false, 'false', 'false', '"false"'],
+    ['a number turned into text', 1, '1', '1', '"1"'],
+    ['a date turned into text', DATE, DATE.toISOString(), DATE_TEXT, `"${DATE_TEXT}"`],
+    ['text that reads as a boolean', undefined, 'false', '', '"false"'],
+    ['text that reads as a number', undefined, '2024', '', '"2024"'],
+    ['text in place of a boolean', true, 'false', 'true', '"false"'],
+    ['a boolean in place of text', 'false', true, '"false"', 'true'],
+    ['a text changed to another', '2023', '2024', '2023', '2024'],
+    ['blank text', undefined, ' ', '', ' '],
+    ['padded text that reads as a boolean', true, 'true ', 'true', '"true "'],
+    ['text replaced with a boolean', 'x', false, '"x"', 'false'],
+    ['text replaced with the same as text', 'x', 'false', 'x', 'false'],
+    ['removed text', 'x', undefined, 'x', ''],
+    ['empty text replaced with text that reads as a boolean', '', 'false', '', '"false"'],
+    ['empty text replaced with text that reads as nothing', '', 'null', '', '"null"'],
+    ['empty text replaced with a boolean', '', false, '', 'false'],
+    ['emptied text that reads as a boolean', 'true', '', '"true"', ''],
+    ['empty text replaced with other text', '', 'x', '', 'x'],
+    ['a big integer turned into text', 1n, '1', '1', '"1"'],
+    ['a function turned into text', Date, String(Date), String(Date), JSON.stringify(String(Date))],
+  ])('shows %s as it’s written', (_, before, after, left, right) => {
+    /**
+     * Create a revision with the given value of a property.
+     * @param {any} value Value, or `undefined` to leave out the property.
+     * @returns {any} Revision.
+     */
+    const revise = (value) =>
+      createRevision({ en: { title: 'A', ...(value === undefined ? {} : { published: value }) } });
+
+    const diffs = getLocaleDiffs({
+      draft: createDraft(),
+      from: revise(before),
+      to: revise(after),
+    });
+
+    expect(diffs[0].values).toEqual([]);
+    expect(diffs[0].others).toEqual([
+      expect.objectContaining({
+        keyPath: 'published',
+        changed: true,
+        rows: diffText(left, right),
+      }),
+    ]);
+    expect(hasChanges(diffs)).toBe(true);
+  });
+
+  test('doesn’t tell an empty value from a missing one next to the draft', () => {
+    const fields = [{ name: 'title', widget: 'string', i18n: true }];
+
+    const diffs = getLocaleDiffs({
+      draft: createDraft({ fields, defaultLocale: 'en', files: {} }),
+      from: createRevision({ en: { title: 'A' } }),
+      to: { ...createRevision({ en: { title: 'A', extra: '' } }), unsaved: true },
+    });
+
+    expect(diffs.map(({ locale }) => locale)).toEqual(['en']);
+    expect(hasChanges(diffs)).toBe(false);
   });
 
   test('compares the first revision with nothing', () => {

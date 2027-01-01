@@ -111,3 +111,20 @@ const FORMAT_SYNTAX_MAP = {
  */
 export const getFormatSyntax = (format) =>
   Object.hasOwn(FORMAT_SYNTAX_MAP, format) ? FORMAT_SYNTAX_MAP[format] : undefined;
+
+/**
+ * Regular expression matching the characters that are line breaks in YAML 1.1 but not in YAML 1.2:
+ * next line, line separator and paragraph separator. Our parser takes them as part of the line,
+ * while a YAML 1.1 parser, like Psych used by Jekyll, starts a new line there, so one placed in a
+ * comment, an anchor or even a value can make it read keys and values ours doesn’t. The CMS writes
+ * them escaped, as other YAML libraries do.
+ */
+export const YAML_1_1_LINE_BREAK_REGEX = /[\u0085\u2028\u2029]/;
+
+/**
+ * Regular expression matching a line in YAML front matter where some site generators end it, taking
+ * the rest as the body, while the CMS goes on to read it: Jekyll does so at a document end marker,
+ * or a delimiter followed by any whitespace, e.g. a form feed, and gray-matter at any line starting
+ * with the delimiter. The CMS never writes such a line.
+ */
+export const YAML_FRONT_MATTER_END_REGEX = /^(?:---|\.\.\.(?:\s|$))/m;

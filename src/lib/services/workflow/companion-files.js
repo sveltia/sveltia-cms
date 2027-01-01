@@ -19,6 +19,8 @@ import {
 import { getEntryPaths } from '$lib/services/contents/entry/paths';
 import { prepareEntries } from '$lib/services/contents/file/process';
 import { getEntryFoldersByPath } from '$lib/services/contents/folders';
+import { getChangedPaths } from '$lib/services/utils/file-changes';
+import { getUnchangedLocales } from '$lib/services/workflow/unchanged-locales';
 
 /**
  * @import {
@@ -182,7 +184,7 @@ export const getCompanionFileVersions = ({
     return [];
   }
 
-  const changedPaths = new Set(pullRequest.files.map(({ path }) => path));
+  const changedPaths = new Set(getChangedPaths(pullRequest.files));
 
   return getPublishedCompanionFiles({ collectionName, entry, publishedEntry }).flatMap(
     ({ name, collectionName: companionCollectionName, entry: published }) => {
@@ -205,14 +207,10 @@ export const getCompanionFileVersions = ({
         return [];
       }
 
-      // A file the pull request changes but that couldn’t be read is left out as well. Showing the
-      // published one instead would hide the change, which then isn’t accounted for either
+      // A file the pull request changes but that couldn’t be read is left out, so the change isn’t
+      // accounted for either
       const locales = {
-        ...Object.fromEntries(
-          Object.entries(published?.locales ?? {}).filter(
-            ([, { path }]) => !vacatedPaths.has(path) && !changedPaths.has(path),
-          ),
-        ),
+        ...getUnchangedLocales(published, changedPaths),
         ...Object.assign({}, ...found.map((file) => file.locales)),
       };
 

@@ -513,6 +513,33 @@ describe('Test parseFrontMatter()', () => {
     expect([...fileStates]).toEqual(states);
   });
 
+  test('remembers a document end marker only in front matter', async () => {
+    const { getFrontMatterDelimiters } = await import('$lib/services/contents/file/config');
+
+    /** @type {any} */ (getFrontMatterDelimiters).mockReturnValue(['---', '---']);
+
+    const args = {
+      collection: /** @type {any} */ ({
+        name: 'test-collection',
+        _file: { format: 'frontmatter' },
+      }),
+      format: /** @type {const} */ ('yaml-frontmatter'),
+      path: 'marker.md',
+    };
+
+    fileStates.clear();
+    parseFrontMatter({ ...args, text: '---\na: 1\n...\n---' });
+    expect(fileStates.get('marker.md')?.ambiguousFrontMatter).toBe(true);
+
+    // A file found to have no front matter, as a thematic break starts it
+    fileStates.clear();
+
+    const text = '\n---\nHeading\n...\n---\nTwo';
+
+    expect(parseFrontMatter({ ...args, text })).toEqual({ body: text });
+    expect(fileStates.get('marker.md')?.ambiguousFrontMatter).toBeUndefined();
+  });
+
   test.each([
     ['yaml-frontmatter', ['---', '---'], '---\nfoo: bar\n---\nText'],
     ['toml-frontmatter', ['+++', '+++'], '+++\nfoo = 1\n+++\nText'],

@@ -11,6 +11,8 @@ import {
   FRONTMATTER_DELIMITER_MAP,
   FRONTMATTER_FORMATS,
   getFormatSyntax,
+  YAML_1_1_LINE_BREAK_REGEX,
+  YAML_FRONT_MATTER_END_REGEX,
 } from '$lib/services/contents/file/constants';
 import {
   mayHaveUnsafeInteger,
@@ -34,6 +36,7 @@ import { convertImmutable } from '$lib/services/utils/immutable';
 /**
  * @import {
  * BaseEntryListItem,
+ * FileState,
  * InternalCollection,
  * InternalCollectionFile,
  * } from '$lib/types/private';
@@ -205,7 +208,15 @@ const withLeadingComment = (parser) => (str, path) => {
  * @type {Record<FormatSyntax, (str: string, path?: string) => any>}
  */
 const PARSERS = {
-  yaml: withLeadingComment((str, path) => parseYAML(str, undefined, path)),
+  yaml: withLeadingComment((str, path) => {
+    const parsed = parseYAML(str, undefined, path);
+
+    if (path !== undefined && YAML_1_1_LINE_BREAK_REGEX.test(str)) {
+      updateFileState(path, { ambiguousLines: true });
+    }
+
+    return parsed;
+  }),
   toml: withLeadingComment(parseTOML),
   json: parseJSON,
 };
@@ -300,16 +311,38 @@ const parseFrontMatterBlock = ({ collection, collectionFile, isIndexFile, format
     (typeof parsedHead !== 'object' || Array.isArray(parsedHead))
   ) {
     // Forget what parsing the text remembered about the file as its front matter, e.g. a heading
-    // taken as a comment, which would otherwise be written in a new front matter block on a save
+    // taken as a comment, which would otherwise be written in a new front matter block on a save.
+    // Ambiguous lines still matter: with them, another parser can read the text as a map
     if (path !== undefined) {
-      updateFileState(path, { leadingComment: undefined, valueSources: undefined });
+      updateFileState(path, {
+        leadingComment: undefined,
+        valueSources: undefined,
+      });
     }
 
     return { content: { [bodyKey]: text }, hasFrontMatter: false };
   }
 
-  if (!parsedHead || typeof parsedHead !== 'object' || Array.isArray(parsedHead)) {
+  // An empty head, or one with nothing but comments, gives `null`
+  const isDropped = typeof parsedHead !== 'object' || Array.isArray(parsedHead);
+
+  if (!parsedHead || isDropped) {
     parsedHead = {};
+  }
+
+  // A line another parser can end the front matter at only matters here: in a whole YAML file,
+  // nothing but comments can follow it
+  const canEndEarlier =
+    syntax === 'yaml' &&
+    (YAML_FRONT_MATTER_END_REGEX.test(head) || `\n${head}`.includes(`\n${endDelimiter}`));
+
+  // Some parsers, like gray-matter, only find front matter at the very start of the file, and take
+  // all of it as the body otherwise. They ignore a byte order mark, but so does decoding a file, so
+  // one that’s left can be the second. The CMS writes neither
+  const isPreceded = text !== trimmedText;
+
+  if (path !== undefined && (isDropped || canEndEarlier || isPreceded)) {
+    updateFileState(path, { ambiguousFrontMatter: true });
   }
 
   // The text below isn’t read then, so a caller rewriting the file can tell it would be lost
@@ -477,4 +510,24 @@ export const parseEntryFile = async (
   }
 
   throw new Error(`${path} could not be parsed due to an unknown format: ${format}`);
+};
+
+/**
+ * Parse an entry file without changing what’s remembered about the file at its path, and give what
+ * would be remembered along with the content.
+ * @param {BaseEntryListItem} file Entry file list item.
+ * @returns {Promise<{ content: any, state: FileState }>} Parsed content, and what would be
+ * remembered, which is empty if nothing would.
+ * @throws {Error} When the content could not be parsed.
+ */
+export const parseDetachedFile = async (file) => {
+  const statePath = `${crypto.randomUUID()}:${file.path}`;
+
+  try {
+    const content = await parseEntryFile(file, { detached: true, statePath });
+
+    return { content, state: fileStates.get(statePath) ?? {} };
+  } finally {
+    fileStates.delete(statePath);
+  }
 };

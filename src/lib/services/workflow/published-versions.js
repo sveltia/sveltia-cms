@@ -8,9 +8,8 @@ import { toFileListItem } from '$lib/services/backends/git/shared/tree';
 import { createFileList } from '$lib/services/backends/process';
 import { matchesCollectionFilter } from '$lib/services/contents/collection/entries';
 import { getAssociatedCollections } from '$lib/services/contents/entry/collections';
-import { parseEntryFile } from '$lib/services/contents/file/parse';
+import { parseDetachedFile } from '$lib/services/contents/file/parse';
 import { prepareEntries } from '$lib/services/contents/file/process';
-import { fileStates } from '$lib/services/contents/file/state';
 
 /**
  * @import { Entry, FileState } from '$lib/types/private';
@@ -85,11 +84,7 @@ export const parseVersion = async (texts, id) => {
 
   await Promise.all(
     entryFiles.map(async (file) => {
-      const statePath = `${crypto.randomUUID()}:${file.path}`;
-
-      await parseEntryFile(file, { detached: true, statePath });
-      states.set(file.path, /** @type {FileState} */ (fileStates.get(statePath)));
-      fileStates.delete(statePath);
+      states.set(file.path, (await parseDetachedFile(file)).state);
     }),
   );
 

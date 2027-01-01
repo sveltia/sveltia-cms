@@ -44,6 +44,11 @@ describe('Test getLeadingComment()', () => {
   test('returns all the comments of a document holding nothing else', () => {
     expect(getLeadingComment('# Only\n\n# comments\n')).toBe('# Only\n\n# comments');
   });
+
+  test('makes what follows a next line character a comment of its own', () => {
+    expect(getLeadingComment('# a\u0085b: 1\n\ntitle: A')).toBe('# a\n# b: 1');
+    expect(getLeadingComment('# a\u0085\n\ntitle: A')).toBe('# a\n#');
+  });
 });
 
 describe('Test rememberLeadingComment()', () => {

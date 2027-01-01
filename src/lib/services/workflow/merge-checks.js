@@ -29,6 +29,8 @@ import {
   getDisplayedAssetPaths,
   getPublishableAssetPaths,
 } from '$lib/services/workflow/displayed-assets';
+import { findWronglyLinkedPaths } from '$lib/services/workflow/entries';
+import { findHiddenTextPaths } from '$lib/services/workflow/hidden-text';
 import {
   assertMergeable,
   isAssetUpload,
@@ -526,10 +528,12 @@ export const isMoved = (entry, updatedEntry) =>
  * and its assets, but publishing merges the whole pull request, so anything else on the branch —
  * code, workflows, configuration, another entry, a file in a media folder — would otherwise go
  * live without having been seen. What the CMS itself commits along with an entry is allowed: the
- * entry’s own files, and those of its published version, which a rename removes; the assets the
- * entry uses, which the editor shows, as long as their type suits the field using them (see
- * {@link getPublishableAssetPaths}), except for any file in an `admin` or `cms` folder, where the
- * CMS itself is served from; the companion files of the entry (see
+ * entry’s own files, as read from the pull request, and those of its published version, which it
+ * can only remove, as a rename does — a file added or changed has to be one that’s been read, or
+ * the change would go unseen; the assets the entry uses, which the editor shows, as long as their
+ * type suits the field using them (see {@link getPublishableAssetPaths}), except for any file in
+ * an `admin` or `cms` folder, where the CMS itself is served from; the companion files of the
+ * entry (see
  * {@link getCompanionFilePaths}); in a collection storing assets with the entries, those of the
  * published entry, which are removed when it’s deleted, or moved as they are when it’s moved; the
  * files of the other entries the CMS rewrites along with it, exactly as it writes them (see
@@ -541,7 +545,10 @@ export const isMoved = (entry, updatedEntry) =>
  * new one has to be new on the configured branch as well: one that has appeared there since would
  * be overwritten. An edited one can have its published files changed or removed, a locale turned
  * off removing one, and new ones added for a locale turned on, but not have a published file added:
- * that’s an entry that has appeared on the configured branch since.
+ * that’s an entry that has appeared on the configured branch since. Nor is any entry file added or
+ * changed with text the Review dialog doesn’t show: see {@link findHiddenTextPaths}. Nor one
+ * whose canonical slug or sub path links it to other published files than it’s shown with: see
+ * {@link findWronglyLinkedPaths}.
  *
  * The content of the files is that of the pull request as loaded, which is that of the commit the
  * merge is pinned to: see {@link verifyMergeState}.
@@ -556,7 +563,6 @@ export const findUnexpectedChanges = async (entry, files) => {
   const deletion = entry.workflow.status === 'pending_deletion';
   const currentPaths = getEntryPaths(entry);
   const updatedPaths = updatedEntry ? getEntryPaths(updatedEntry) : [];
-  const ownPaths = new Set([...currentPaths, ...updatedPaths]);
   const branchFiles = new Map(pullRequest.files.map((file) => [file.path, file]));
   const { companions = [] } = entry.workflow;
 
@@ -576,7 +582,19 @@ export const findUnexpectedChanges = async (entry, files) => {
   const { paths: editedPaths, publishedPaths: editedPublishedPaths } =
     getEditedCompanionPaths(companions);
 
-  const editedCompanionPaths = new Set([...editedPaths, ...editedPublishedPaths]);
+  const editedCompanionPaths = new Set(editedPaths);
+  // The files of the entry as read from the pull request, which can change them in any way. A
+  // removal is listed with the published entry, so nothing in it has been read from the branch
+  const readPaths = new Set([...(deletion ? [] : currentPaths), ...filePaths]);
+
+  // The files that may only be removed otherwise, being known from the configured branch alone
+  const removablePaths = new Set([
+    ...currentPaths,
+    ...updatedPaths,
+    ...editedPublishedPaths,
+    ...removableFilePaths,
+  ]);
+
   const moved = isMoved(entry, updatedEntry);
 
   const rewrites = await getExpectedRewrites({
@@ -616,6 +634,17 @@ export const findUnexpectedChanges = async (entry, files) => {
     ? new Set()
     : await getPublishableAssetPaths(entry, companions, uploadedPaths);
 
+  const hiddenTextPaths = await findHiddenTextPaths(
+    entry,
+    pathChanges.filter(({ change }) => change !== 'removed').map(({ path }) => path),
+  );
+
+  // A removal is listed with the published entry, so no file of it is shown from the branch
+  const wronglyLinkedPaths = findWronglyLinkedPaths(
+    [...(deletion ? [] : [entry]), ...companions.map((companion) => companion.entry)],
+    files,
+  );
+
   const assetContext = {
     deletedAssetPaths,
     movedAssetPaths,
@@ -635,11 +664,17 @@ export const findUnexpectedChanges = async (entry, files) => {
       return false;
     }
 
-    if (ownPaths.has(path) || filePaths.has(path)) {
-      return true;
+    // The site can render what the CMS doesn’t show, whatever else accounts for the file
+    if (change !== 'removed' && hiddenTextPaths.has(path)) {
+      return false;
     }
 
-    if (change === 'removed' && removableFilePaths.has(path)) {
+    // Nor one shown with the files of another entry than it ends up with
+    if (change !== 'removed' && wronglyLinkedPaths.has(path)) {
+      return false;
+    }
+
+    if (readPaths.has(path) || (change === 'removed' && removablePaths.has(path))) {
       return true;
     }
 

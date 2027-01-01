@@ -15,7 +15,12 @@ import { resolveCollectionAndFile } from '$lib/services/contents/collection/file
 import { getNestedIndexFileName } from '$lib/services/contents/collection/nested';
 import { hasRootField } from '$lib/services/contents/entry/fields';
 import { convertExpandedValues } from '$lib/services/contents/fields/expanded';
-import { convertMapLists, getMapKeyField } from '$lib/services/contents/fields/list/map';
+import { losesImages } from '$lib/services/contents/fields/image/convert';
+import {
+  convertMapLists,
+  getMapKeyField,
+  losesMapItemValues,
+} from '$lib/services/contents/fields/list/map';
 import { mayHaveUnsafeInteger } from '$lib/services/contents/file/integers';
 import { hasCustomParser, parseEntryFile } from '$lib/services/contents/file/parse';
 import { fileStates, setFileState } from '$lib/services/contents/file/state';
@@ -342,6 +347,24 @@ export const transformRawContent = (rawContent, fields, i18nSingleFile) => {
       locale,
       convert(localizedContent),
     ]),
+  );
+};
+
+/**
+ * Check whether {@link transformRawContent} loses a value of the given content, which then shows
+ * nowhere in the CMS.
+ * @param {RawEntryContent} rawContent Raw content from the file.
+ * @param {Field[]} fields Collection fields.
+ * @param {boolean} i18nSingleFile Whether i18n single file structure is used.
+ * @returns {boolean} Result.
+ */
+export const losesRawContent = (rawContent, fields, i18nSingleFile) => {
+  const content = transformRootContent(rawContent, fields, i18nSingleFile) ?? {};
+
+  return (i18nSingleFile ? Object.values(content) : [content]).some(
+    (localizedContent) =>
+      losesMapItemValues(localizedContent, fields) ||
+      losesImages(convertMapLists(localizedContent, fields, true), fields),
   );
 };
 

@@ -412,6 +412,135 @@ describe('diffContent()', () => {
     expect(diffs[2].rows).toEqual(diffText('', 'false'));
   });
 
+  test('leaves out the placeholder of a list or object whose items are listed', () => {
+    const diffs = diffContent({
+      from: { title: 'A', tags: [], years: {}, 'years.2024': 'a' },
+      to: { title: 'A', 'tags.0': 'a', years: {}, 'years.2024': 'a', draft: '' },
+      fields: getFields(),
+      collectionName: 'posts',
+      exact: true,
+    });
+
+    expect(diffs.filter(({ changed }) => changed).map(({ keyPath }) => keyPath)).toEqual([
+      'tags.0',
+      'draft',
+    ]);
+    expect(diffs.map(({ keyPath }) => keyPath)).not.toContain('years');
+  });
+
+  test.each([
+    ['tags', { 'tags.0': 'a' }, { tags: {}, 'tags.0': 'a' }],
+    ['a.0', { 'a.0.0': 'x' }, { 'a.0': {}, 'a.0.0': 'x' }],
+  ])(
+    'shows a list turned into an object at `%s`, and the other way around',
+    (path, list, object) => {
+      const args = { fields: getFields(), collectionName: 'posts', exact: true };
+
+      /**
+       * Get the rows of the changed values.
+       * @param {any} from Older content.
+       * @param {any} to Newer content.
+       * @returns {any[]} Key path and rows of each.
+       */
+      const getChanged = (from, to) =>
+        diffContent({ ...args, from, to })
+          .filter(({ changed }) => changed)
+          .map(({ keyPath, rows }) => [keyPath, rows]);
+
+      expect(getChanged(list, object)).toEqual([[path, diffText('[]', '{}')]]);
+      expect(getChanged(object, list)).toEqual([[path, diffText('{}', '[]')]]);
+    },
+  );
+
+  test.each([
+    ['a boolean', false, 'false'],
+    ['text that reads as a boolean', 'false', '"false"'],
+    ['text that reads as a list', '[]', '"[]"'],
+    ['nothing', null, 'null'],
+    ['an empty object', {}, '{}'],
+  ])('shows a list replaced with %s, and the other way around', (_, value, text) => {
+    const args = { fields: getFields(), collectionName: 'posts', exact: true };
+    const list = { 'tags.0': 'a' };
+
+    /**
+     * Get the rows of the list itself.
+     * @param {any} from Older content.
+     * @param {any} to Newer content.
+     * @returns {any} Rows.
+     */
+    const getRows = (from, to) =>
+      diffContent({ ...args, from, to }).find(({ keyPath }) => keyPath === 'tags')?.rows;
+
+    expect(getRows(list, { tags: value })).toEqual(diffText('', text));
+    expect(getRows({ tags: value }, list)).toEqual(diffText(text, ''));
+  });
+
+  test.each([
+    ['list', { 'tags.0': 'a' }, { tags: [] }],
+    ['object', { 'meta.a': 'a' }, { meta: {} }],
+    ['object with a key like a list index', { years: {}, 'years.2024': 'a' }, { years: {} }],
+  ])('only shows the items of a filled or emptied %s', (_, filled, emptied) => {
+    const args = { fields: getFields(), collectionName: 'posts', exact: true };
+
+    expect(diffContent({ ...args, from: filled, to: emptied })).toHaveLength(1);
+    expect(diffContent({ ...args, from: emptied, to: filled })).toHaveLength(1);
+    expect(diffContent({ ...args, from: filled, to: {} })).toHaveLength(1);
+  });
+
+  test.each([[true], [false]])(
+    'only counts list items from 1 in the labels (exact: %s)',
+    (exact) => {
+      const diffs = diffContent({
+        from: {},
+        to: {
+          years: {},
+          'years.2024': 'a',
+          'old.__sc_x': 'b',
+          'old.0': 'c',
+          'old.1.1': 'd',
+          'old.1.0': 'e',
+        },
+        fields: getFields(),
+        collectionName: 'posts',
+        exact,
+      });
+
+      expect(diffs.map(({ labels }) => labels)).toEqual([
+        ['years', '2024'],
+        ['old', '1'],
+        ['old', '2', '2'],
+        ['old', '2', '1'],
+      ]);
+    },
+  );
+
+  test('takes no value from a property every object has', () => {
+    const native = String(Object);
+
+    const [diff] = diffContent({
+      from: {},
+      to: { constructor: native },
+      fields: getFields(),
+      collectionName: 'posts',
+      exact: true,
+    });
+
+    expect(diff).toMatchObject({ keyPath: 'constructor', changed: true });
+    expect(diff.rows).toEqual(diffText('', native));
+  });
+
+  test('leaves out an empty value both sides have', () => {
+    expect(
+      diffContent({
+        from: { title: '', tags: [] },
+        to: { title: '', tags: [] },
+        fields: getFields(),
+        collectionName: 'posts',
+        exact: true,
+      }),
+    ).toEqual([]);
+  });
+
   test('looks up a value only the older content has in it', () => {
     const [diff] = diffContent({
       from: { 'authors.0.name': 'Alice' },

@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
+import { parse } from 'yaml';
 
 import { cmsConfig } from '$lib/services/config';
 import {
@@ -508,6 +509,36 @@ describe('Test formatYAML() with comments', () => {
     expect(formatYAML({ a: 'a' }, {}, { a: 'line 1\\nline 2\nline 3' })).toBe(
       '# line 1\n# line 2\n# line 3\na: a',
     );
+  });
+
+  test('splits a comment on a YAML 1.1 line break', () => {
+    expect(formatYAML({ a: 'a' }, {}, { a: 'line 1\u0085line 2\u2028line 3\u2029line 4' })).toBe(
+      '# line 1\n# line 2\n# line 3\n# line 4\na: a',
+    );
+  });
+
+  describe.each([
+    ['N', '\u0085'],
+    ['L', '\u2028'],
+    ['P', '\u2029'],
+  ])('with the YAML 1.1 line break written as `\\%s`', (name, char) => {
+    test.each([{}, { quote: 'single' }, { quote: 'double' }])('escapes it with %o', (options) => {
+      const content = {
+        plain: `a${char}b: c`,
+        multiline: `a\n# ${char}b\n`,
+        // The `yaml` library writes the space as a backslash if the string is on multiple lines
+        space: `${'word '.repeat(20)}\n \n${char}`,
+        long: `${'word '.repeat(20)}\n${char} "x" \\N ${'word '.repeat(20)}\n`,
+        list: [`'${char}'`],
+        [`key${char}`]: { nested: char },
+      };
+
+      const str = formatYAML(content, /** @type {any} */ (options), { plain: `a${char}b` });
+
+      expect(str).not.toContain(char);
+      expect(str).toContain(`plain: "a\\${name}b: c"`);
+      expect(parse(str)).toEqual(content);
+    });
   });
 
   test('leaves the items of a sequence alone', () => {
