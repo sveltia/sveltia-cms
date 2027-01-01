@@ -2,19 +2,22 @@
   @component
   The dialog to review an unpublished entry: the changes from the published version in every locale,
   with a comment on any changed field or the whole entry, a summary, and the buttons to comment,
-  ask for changes or approve. A pending comment whose field is no longer shown is listed above the
-  summary.
+  ask for changes or approve. The files and entries published along with the entry are listed first,
+  and the changes to its companion files and those entries are shown after its own. A
+  pending comment whose field is no longer shown is listed above the summary.
 -->
 <script>
   import { _ } from '@sveltia/i18n';
   import { Alert, Button, ConfirmationDialog, Dialog, Spacer, Toast } from '@sveltia/ui';
   import { untrack } from 'svelte';
 
+  import AttachedFiles from '$lib/components/workflow/attached-files.svelte';
   import ReviewActions from '$lib/components/workflow/reviews/review-actions.svelte';
-  import ReviewCommentField from '$lib/components/workflow/reviews/review-comment-field.svelte';
+  import ReviewFileChanges from '$lib/components/workflow/reviews/review-file-changes.svelte';
   import ReviewForm from '$lib/components/workflow/reviews/review-form.svelte';
   import ReviewPendingComment from '$lib/components/workflow/reviews/review-pending-comment.svelte';
   import ReviewVisibilityNote from '$lib/components/workflow/reviews/review-visibility-note.svelte';
+  import UndescribedValues from '$lib/components/workflow/undescribed-values.svelte';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { revisionsChunk } from '$lib/services/contents/entry/revisions-loader';
   import { getPublishedVersion } from '$lib/services/workflow';
@@ -23,13 +26,13 @@
   import { getReviewPermissions } from '$lib/services/workflow/reviews/permissions';
   import {
     getFieldName,
-    getLocalePath,
     getReviewErrorMessage,
+    getWholePath,
     submitFromEditor,
   } from '$lib/services/workflow/reviews/view';
 
   /**
-   * @import { Entry, EntryDraft, ReviewVerdict, UnpublishedEntry } from '$lib/types/private';
+   * @import { EntryDraft, ReviewVerdict, UnpublishedEntry } from '$lib/types/private';
    */
 
   /**
@@ -68,16 +71,8 @@
       : [],
   );
 
-  /**
-   * Get the path a comment on a whole file, or on a removed locale, is kept with.
-   * @param {Entry} file Entry of the file.
-   * @returns {string} Path.
-   */
-  const getWholePath = ({ locales }) =>
-    (locales[draft.defaultLocale] ?? Object.values(locales)[0])?.path;
-
   /* v8 ignore start -- the content is only rendered once the entry to show is set */
-  const wholePath = $derived(shown ? getWholePath(shown) : '');
+  const wholePath = $derived(shown ? getWholePath(shown, draft.defaultLocale) : '');
   /* v8 ignore stop */
 
   /** Pending comments that would be sent without being seen under a field. */
@@ -189,43 +184,16 @@
         />
       </Alert>
     {/if}
+    {#if shown}
+      <!-- Approving can mark the entry ready. The changes don’t tell that a file the entry uses has
+      been replaced, as its path is the same -->
+      <AttachedFiles entry={shown} />
+      <UndescribedValues entry={shown} unseenOnly />
+    {/if}
     <section aria-label={_('workflow.review.changes')}>
       {#if RevisionDiff && files.length}
         {#each files as file (file.name)}
-          {#if files.length > 1}
-            <h2 class="file">{file.label}</h2>
-          {/if}
-          {#if file.deleted}
-            <p class="message">{_('workflow.review.deleted_file')}</p>
-          {/if}
-          <RevisionDiff
-            draft={file.draft}
-            from={file.from}
-            to={file.to}
-            newMessage={file.name ? _('workflow.review.new_file') : _('workflow.review.new_entry')}
-          >
-            {#snippet fieldActions(
-              /** @type {{ locale: string, keyPath: string, label: string }} */ field,
-            )}
-              {const label = $derived(file.name ? `${file.label} › ${field.label}` : field.label)}
-              {const name = $derived(
-                getFieldName(label, field.locale, Object.keys(file.entry.locales)),
-              )}
-              <ReviewCommentField
-                draft={review}
-                target={{
-                  path: getLocalePath(file.entry, field.locale, getWholePath(file.entry)),
-                  locale: field.locale,
-                  field: field.keyPath,
-                  file: file.name,
-                  label,
-                }}
-                buttonLabel={_('workflow.review.comment')}
-                buttonName={_('workflow.review.comment_on_field', { values: { label: name } })}
-                textLabel={_('workflow.review.comment_on_field', { values: { label: name } })}
-              />
-            {/snippet}
-          </RevisionDiff>
+          <ReviewFileChanges {file} {review} {RevisionDiff} showHeading={files.length > 1} />
         {/each}
       {:else if loadFailed}
         <p class="message" role="alert">
@@ -261,10 +229,11 @@
   {#snippet footer()}
     <div role="none" class="footer">
       <Spacer flex />
+      <!-- Nobody can judge changes that aren’t shown, e.g. if they couldn’t be loaded -->
       <ReviewActions
         draft={review}
         {permissions}
-        disabled={moved}
+        disabled={moved || !RevisionDiff}
         onSubmit={(verdict) => {
           submit(verdict);
         }}
@@ -293,15 +262,6 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
-  }
-
-  .file {
-    margin: 32px 0 12px;
-    font-size: var(--sui-font-size-xl);
-
-    &:first-child {
-      margin-top: 0;
-    }
   }
 
   .hidden-comment:not(:first-child) {

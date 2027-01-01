@@ -660,6 +660,7 @@ describe('a single file for all the locales', () => {
     ['an empty text locale', doc("en:\n  title: A!\nfr: ''")],
     ['an empty list locale', doc('en:\n  title: A!\nfr: []')],
     ['an empty locale object', doc('en:\n  title: A!\nfr: {}')],
+    ['an empty stub of another locale', doc('en:\n  title: A!\nde:')],
   ])('lets %s through', async (_, text) => {
     expect((await check({ [path]: { text } })).refused).toEqual([]);
   });

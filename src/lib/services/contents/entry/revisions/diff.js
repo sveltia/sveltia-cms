@@ -1,9 +1,10 @@
 import { getBlobRegex } from '@sveltia/utils/file';
 import { diffArrays } from 'diff';
 
-import { INTERNAL_PROP_REGEX } from '$lib/services/contents/draft';
 import { getField, getTypedKeyPath } from '$lib/services/contents/entry/fields';
 import { getTopLevelKey } from '$lib/services/contents/entry/key-paths';
+import { toDiffText, toLiteralText } from '$lib/services/contents/entry/revisions/diff-text';
+import { getTopLevelField } from '$lib/services/contents/entry/revisions/unknown-properties';
 import { MEDIA_FIELD_TYPES } from '$lib/services/contents/fields';
 import { getFieldLabel } from '$lib/services/contents/i18n/options';
 
@@ -64,57 +65,6 @@ import { getFieldLabel } from '$lib/services/contents/i18n/options';
  * Field types whose value is shown line by line, as it typically has many lines.
  */
 const MULTILINE_FIELD_TYPES = ['markdown', 'richtext', 'text', 'code'];
-
-/**
- * Convert a value to the text shown in a diff.
- * @param {any} value Value.
- * @returns {string} Text. An empty list or object placeholder, as well as `null`, gives an empty
- * string.
- */
-export const toDiffText = (value) => {
-  if (value === undefined || value === null) {
-    return '';
-  }
-
-  if (typeof value === 'string') {
-    return value;
-  }
-
-  if (value instanceof Date) {
-    return Number.isNaN(value.getTime()) ? String(value) : value.toISOString();
-  }
-
-  if (typeof value === 'object') {
-    return Object.keys(value).length ? JSON.stringify(value) : '';
-  }
-
-  return String(value);
-};
-
-/**
- * Convert a value to text that also tells its type, unlike {@link toDiffText}: an empty string from
- * `null`, an empty list or object, or `false` from the string `'false'`.
- * @param {any} value Value.
- * @returns {string} Text, in the JSON notation. Empty only if there’s no value at all.
- */
-const toLiteralText = (value) => {
-  if (value === undefined) {
-    return '';
-  }
-
-  // JSON has no notation for a date or a number like `NaN`. Leave them without quotes, so they’re
-  // told from the same text
-  if (typeof value === 'number' || value instanceof Date) {
-    return toDiffText(value);
-  }
-
-  try {
-    return JSON.stringify(value) ?? String(value);
-  } catch {
-    // A custom parser can give a value JSON doesn’t support, e.g. a `BigInt`
-    return String(value);
-  }
-};
 
 /**
  * Check if the given string reads as a value of another type without quotes.
@@ -185,8 +135,7 @@ const getParentTypes = (content) => {
     for (let i = keyPath.indexOf('.'); i !== -1; i = keyPath.indexOf('.', i + 1)) {
       const parentKeyPath = keyPath.slice(0, i);
 
-      // An internal property of the editor can come before the items of a list
-      if (types.get(parentKeyPath) !== '[]') {
+      if (!types.has(parentKeyPath)) {
         const isItem = /^(?:0|[1-9]\d*)(?:\.|$)/.test(keyPath.slice(i + 1));
 
         types.set(parentKeyPath, isItem && !Object.hasOwn(content, parentKeyPath) ? '[]' : '{}');
@@ -397,7 +346,8 @@ export const diffText = (from, to, { multiline = false, locale } = {}) => {
 
 /**
  * Compare two versions of an entry locale’s content, value by value, in the order of the fields.
- * The values no field describes now, e.g. those of a field removed since, come last.
+ * The values no field describes now, e.g. those of a field removed since, come last. Every value
+ * given is listed, so a caller comparing a draft has to leave its internal properties out first.
  * @param {object} args Arguments.
  * @param {FlattenedEntryContent} args.from Older content.
  * @param {FlattenedEntryContent} args.to Newer content.
@@ -485,7 +435,6 @@ export const diffContent = ({
   // The newer content’s own order, which follows the fields, then what only the older one has. The
   // sort is stable, so the key paths of a field keep that order
   const keyPaths = [...new Set([...Object.keys(to), ...Object.keys(from)])]
-    .filter((keyPath) => !INTERNAL_PROP_REGEX.test(keyPath))
     // Leave out a list or object placeholder, whose items are listed, if any
     .filter((keyPath) => getTexts(keyPath).some((text) => text !== ''))
     .sort((a, b) => {
@@ -496,7 +445,7 @@ export const diffContent = ({
     });
 
   return keyPaths.map((keyPath) => {
-    const known = fieldNames.includes(getTopLevelKey(keyPath));
+    const known = !!getTopLevelField(fields, keyPath);
     const segments = keyPath.split('.');
     const [fromValue, toValue] = getValues(keyPath);
     const valueMap = toValue !== undefined ? to : from;

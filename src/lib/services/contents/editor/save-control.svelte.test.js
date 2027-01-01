@@ -203,7 +203,7 @@ describe('createSaveControl', () => {
     let result;
 
     vi.mocked(saveEntryDraftFlow).mockImplementationOnce(async ({ askForReview }) => {
-      result = await askForReview('pending_review');
+      result = await askForReview('pending_review', /** @type {any} */ ({ id: 'saved' }));
 
       return { type: 'skipped' };
     });
@@ -212,6 +212,7 @@ describe('createSaveControl', () => {
 
     expect(control.showReviewDialog).toBe(true);
     expect(control.reviewStage).toBe('pending_review');
+    expect(control.reviewEntry).toEqual({ id: 'saved' });
 
     control.settleReview(answer);
     // A later answer, as given when the dialog closes, is ignored

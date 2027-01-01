@@ -8,6 +8,7 @@
   import { Alert, Menu, MenuButton, MenuItemRadio, Toast } from '@sveltia/ui';
 
   import EntryErrorMessages from '$lib/components/contents/details/editor/entry-error-messages.svelte';
+  import ReadyDialog from '$lib/components/workflow/ready-dialog.svelte';
   import StatusBadge from '$lib/components/workflow/status-badge.svelte';
   import UnscheduleDialog from '$lib/components/workflow/unschedule-dialog.svelte';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
@@ -16,6 +17,7 @@
   import { WORKFLOW_STATUS_LABELS } from '$lib/services/workflow/constants';
   import { runWorkflowEditorAction } from '$lib/services/workflow/editor';
   import { updateWorkflowStatus } from '$lib/services/workflow/operations';
+  import { needsReadyConfirmation } from '$lib/services/workflow/ready-confirmation';
   import { isUnscheduledByMove } from '$lib/services/workflow/schedule';
   import { getStageOfEntry, getStagesOfEntry } from '$lib/services/workflow/stages';
   import { canMoveToStatus } from '$lib/services/workflow/validate';
@@ -57,6 +59,14 @@
    */
   let unscheduleStatus = $state();
   let showUnscheduleDialog = $state(false);
+  /**
+   * Move to the ready stage the user is being asked about, with the entry as the editor has it,
+   * which is what’s listed and what’s approved.
+   * @type {{ status: WorkflowStatus, entry: UnpublishedEntry,
+   * reviewedHeadSHA: string | undefined, draft: any } | undefined}
+   */
+  let readyMove = $state.raw();
+  let showReadyDialog = $state(false);
 
   // The stages the collection is configured with, and the one the entry is in. A pull request whose
   // label isn’t among the stages is shown in the nearest earlier one
@@ -76,8 +86,10 @@
    * @param {WorkflowStatus} newStatus New status.
    * @param {object} [options] Options.
    * @param {boolean} [options.confirmed] Whether the user has agreed to cancel the schedule.
+   * @param {typeof readyMove} [options.readyConfirmed] Move to the ready stage the user has agreed
+   * to, having seen what’s published along with the entry.
    */
-  const changeStatus = async (newStatus, { confirmed = false } = {}) => {
+  const changeStatus = async (newStatus, { confirmed = false, readyConfirmed } = {}) => {
     if (newStatus === status || updating) {
       return;
     }
@@ -89,17 +101,28 @@
       return;
     }
 
-    // Set before validating, which can take a while, so a second change can’t get in
-    updating = true;
-
     const actedEntry = entry;
     const draft = entryDraft.current;
+    const openedEntry = /** @type {UnpublishedEntry | undefined} */ (draft?.originalEntry);
 
     // Moving to the ready stage approves the pull request, so say which commit the user has
     // reviewed, as `publishReviewedEntry()` does: the store’s entry may have a commit pushed
     // since the editor was opened. Without one, the approval is refused
-    const reviewedHeadSHA = /** @type {UnpublishedEntry | undefined} */ (draft?.originalEntry)
-      ?.workflow?.pullRequest.headSHA;
+    const reviewedHeadSHA = readyConfirmed
+      ? readyConfirmed.reviewedHeadSHA
+      : openedEntry?.workflow?.pullRequest.headSHA;
+
+    const shownEntry = openedEntry?.workflow ? openedEntry : entry;
+
+    if (!readyConfirmed && needsReadyConfirmation(shownEntry, newStatus)) {
+      readyMove = { status: newStatus, entry: shownEntry, reviewedHeadSHA, draft };
+      showReadyDialog = true;
+
+      return;
+    }
+
+    // Set before validating, which can take a while, so a second change can’t get in
+    updating = true;
 
     const {
       blocked,
@@ -183,6 +206,22 @@
   }}
   onCancel={() => {
     // The menu item picked has checked itself, which is undone unless the move goes ahead
+    itemsVersion += 1;
+  }}
+/>
+
+<ReadyDialog
+  bind:open={showReadyDialog}
+  entry={readyMove?.entry}
+  onOk={() => {
+    const move = /** @type {NonNullable<typeof readyMove>} */ (readyMove);
+
+    // The editor may have moved on to another entry meanwhile
+    if (entryDraft.current === move.draft) {
+      changeStatus(move.status, { readyConfirmed: move });
+    }
+  }}
+  onCancel={() => {
     itemsVersion += 1;
   }}
 />

@@ -65,9 +65,9 @@ import { getEntryStage, getNextStage } from '$lib/services/workflow/stages';
  * review: see the `direct_publish` publish mode option. An entry without a pull request is
  * committed straight to the configured branch, while one with a pull request is saved to it, which
  * is then merged.
- * @param {(stage: WorkflowStatus) => Promise<boolean>} args.askForReview Function that asks whether
- * the entry just saved should be moved to the given stage, e.g. handed over for review, resolving
- * to `true` if the user wants to move it.
+ * @param {(stage: WorkflowStatus, entry: UnpublishedEntry) => Promise<boolean>} args.askForReview
+ * Function that asks whether the entry just saved should be moved to the given stage, e.g. handed
+ * over for review, resolving to `true` if the user wants to move it.
  * @param {() => boolean} args.closeOnSave Function that tells whether the editor is to be closed
  * once the entry is saved.
  * @returns {Promise<SaveOutcome>} Outcome.
@@ -182,7 +182,7 @@ export const saveEntryDraftFlow = async ({
       nextStage &&
       getEntryStage(savedDraft, collection) === 'draft' &&
       (await isReadyForReview()) &&
-      (await askForReview(nextStage))
+      (await askForReview(nextStage, savedDraft))
     ) {
       try {
         await updateWorkflowStatus(savedDraft, nextStage);

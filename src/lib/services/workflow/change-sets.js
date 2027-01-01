@@ -11,7 +11,10 @@ import { backend } from '$lib/services/backends';
 import { mergeLockedBranch } from '$lib/services/backends/branch-access';
 import { changeSet, getBaseBranch, switchChangeSet } from '$lib/services/backends/branch-selection';
 import { createDraftPullRequest } from '$lib/services/backends/git/shared/fork-requests';
-import { createEntryChangedRefusal } from '$lib/services/backends/git/shared/publish-refusal';
+import {
+  createEntryChangedRefusal,
+  createRefusal,
+} from '$lib/services/backends/git/shared/publish-refusal';
 import { saveChanges } from '$lib/services/backends/save';
 import { cmsConfig } from '$lib/services/config';
 import { getPublicRawConfig } from '$lib/services/config/init';
@@ -29,6 +32,7 @@ import { canMergePullRequest } from '$lib/services/workflow';
 import { findChangedArrayEntries } from '$lib/services/workflow/array-file-changes';
 import { getChangeSetBranchName, truncateSlugBytes } from '$lib/services/workflow/branch';
 import { applyMovedRequest, upsertByBranch } from '$lib/services/workflow/branch-list';
+import { findUnshownFilePaths } from '$lib/services/workflow/change-set-content';
 import {
   getChangedCollections,
   getChangeSetStage,
@@ -273,12 +277,14 @@ const assertSeen = (request) => {
  * Check that the pull request of a change set can be merged as the CMS has shown it: it goes to
  * the base branch from a branch of the configured repository, its branch points at the commit the
  * CMS has seen, and every file it changes is one the CMS has listed, a regular entry, asset or
- * entry template file outside the folder the CMS is served from.
+ * entry template file outside the folder the CMS is served from. An entry file also has to be one
+ * the CMS shows in full; see {@link findUnshownFilePaths}.
  * @param {WorkflowPullRequest} request Pull request.
  * @param {WorkflowMergeState} state Pull request state read right before the merge.
+ * @returns {Promise<void>}
  * @throws {Error} A `PUBLISH_REFUSED` error when the pull request can’t be merged.
  */
-export const verifyChangeSet = (request, state) => {
+export const verifyChangeSet = async (request, state) => {
   assertMergeable(request, state);
 
   // The private config file decides what counts as content once it’s on the base branch, so a set
@@ -304,6 +310,12 @@ export const verifyChangeSet = (request, state) => {
     ({ path, previousPath }) =>
       isOffLimits(path) || (previousPath !== undefined && isOffLimits(previousPath)),
   );
+
+  const paths = await findUnshownFilePaths(request, state);
+
+  if (paths.length) {
+    throw createRefusal({ reason: 'other_changes', paths });
+  }
 };
 
 /**
@@ -341,7 +353,7 @@ export const moveChangeSet = async (request, status, { reviewBody, skipReviewRel
           const state = await workflow.fetchMergeState(request);
 
           assertSeen(request);
-          verifyChangeSet(request, state);
+          await verifyChangeSet(request, state);
         })
       : undefined;
 
@@ -477,9 +489,9 @@ const commitChangeSetUpdates = async (request, updates) => {
      * Check the change set at the new head.
      * @param {WorkflowMergeState} mergeState State of the pull request.
      */
-    verify: (mergeState) => {
+    verify: async (mergeState) => {
       assertSeen(next);
-      verifyChangeSet(next, mergeState);
+      await verifyChangeSet(next, mergeState);
     },
   });
 
@@ -501,7 +513,7 @@ const mergeChangeSet = async (request) => {
   const mergeState = await workflow.fetchMergeState(request);
 
   assertSeen(request);
-  verifyChangeSet(request, mergeState);
+  await verifyChangeSet(request, mergeState);
 
   let hookArgs = await getHookArgs(request);
   let current = request;

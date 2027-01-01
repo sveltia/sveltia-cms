@@ -9,6 +9,7 @@ import { deployments, deployPollTimedOut, productionSHA } from '$lib/services/de
 import { recheckDeployments } from '$lib/services/deployments/poll';
 import { getChangeSetStages } from '$lib/services/workflow/change-set-stages';
 import { changeSetRequests, reviewedHead } from '$lib/services/workflow/change-set-state';
+import { getChangeSetValues } from '$lib/services/workflow/change-set-values';
 import {
   canDiscardChangeSet,
   canPublishChangeSet,
@@ -66,6 +67,9 @@ vi.mock('$lib/services/workflow/change-set-stages', async (importOriginal) => ({
   ...(await importOriginal()),
   getChangeSetStage: vi.fn(() => 'draft'),
   getChangeSetStages: vi.fn(() => ['draft', 'pending_review', 'pending_publish']),
+}));
+vi.mock('$lib/services/workflow/change-set-values', () => ({
+  getChangeSetValues: vi.fn(async () => ({ changes: [], failed: false })),
 }));
 vi.mock('$lib/services/workflow/change-sets', async (importOriginal) => ({
   getChangeSetContents: /** @type {typeof import('$lib/services/workflow/change-sets')} */ (
@@ -234,6 +238,147 @@ describe('ChangeSetReview', () => {
     await page.getByRole('button', { name: 'Publish' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Publish' }).click();
     await vi.waitFor(() => expect(publishChangeSet).toHaveBeenCalled());
+  });
+
+  describe('with values the editor doesn’t show', () => {
+    const files = [{ path: 'content/posts/hello.md' }];
+
+    const values = {
+      changes: [
+        {
+          source: 'Post: Hello',
+          locale: '',
+          key: 'layout',
+          value: '"evil"',
+          partial: false,
+          unseen: false,
+        },
+      ],
+      failed: false,
+    };
+
+    /**
+     * Pick a stage in the menu.
+     * @param {string} name Name of the stage.
+     */
+    const pickStage = async (name) => {
+      await page.getByRole('button', { name: /^Status:/ }).click();
+      await page.getByRole('menuitemradio', { name }).click();
+    };
+
+    test('lists them on the page, and before publishing', async () => {
+      vi.mocked(getChangeSetValues).mockResolvedValueOnce(values);
+      await renderReview(files);
+
+      const item = /Post: Hello ›\s*layout\s*:\s*"evil"/;
+
+      await expect
+        .element(page.getByRole('list', { name: /the editor doesn’t show/ }))
+        .toMatchTextContent(item);
+      await page.getByRole('button', { name: 'Publish' }).click();
+      await expect
+        .element(page.getByRole('alertdialog').getByRole('listitem'))
+        .toMatchTextContent(item);
+    });
+
+    test('asks before marking the set ready', async () => {
+      vi.mocked(getChangeSetValues).mockResolvedValueOnce(values);
+      await renderReview(files);
+
+      const dialog = page.getByRole('alertdialog');
+
+      // Nothing is approved by another stage
+      await pickStage('In Review');
+      await vi.waitFor(() =>
+        expect(moveChangeSet).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'pending_review'),
+      );
+
+      await pickStage('Ready');
+      await expect.element(dialog.getByRole('listitem')).toMatchTextContent('layout');
+      await dialog.getByRole('button', { name: 'Cancel' }).click();
+      await expect.element(dialog).not.toBeInTheDocument();
+      expect(moveChangeSet).toHaveBeenCalledOnce();
+
+      // The stage can be picked again
+      await pickStage('Ready');
+      await dialog.getByRole('button', { name: 'Mark as Ready' }).click();
+      await vi.waitFor(() =>
+        expect(moveChangeSet).toHaveBeenLastCalledWith(expect.anything(), 'pending_publish'),
+      );
+    });
+
+    test('says so if they couldn’t be checked', async () => {
+      vi.mocked(getChangeSetValues).mockResolvedValueOnce({ changes: [], failed: true });
+      await renderReview(files);
+
+      await expect.element(page.getByText('couldn’t be checked', { exact: false })).toBeVisible();
+      await pickStage('Ready');
+      await expect
+        .element(page.getByRole('alertdialog').getByText('couldn’t be checked', { exact: false }))
+        .toBeVisible();
+      expect(moveChangeSet).not.toHaveBeenCalled();
+    });
+
+    test('doesn’t mark the set ready from a menu left open until the values are known', async () => {
+      await renderReview(files);
+      await page.getByRole('button', { name: /^Status:/ }).click();
+
+      const { promise, resolve } = Promise.withResolvers();
+
+      vi.mocked(getChangeSetValues).mockReturnValueOnce(/** @type {any} */ (promise));
+      changeSetRequests.current = [{ ...changeSetRequests.current[0], headSHA: 'new' }];
+      await page.getByRole('menuitemradio', { name: 'Ready' }).click();
+
+      const dialog = page.getByRole('alertdialog');
+
+      await expect.element(dialog).not.toBeInTheDocument();
+      expect(moveChangeSet).not.toHaveBeenCalled();
+      resolve(values);
+      await pickStage('Ready');
+      await expect.element(dialog.getByRole('listitem')).toMatchTextContent('layout');
+    });
+
+    test('checks them again once other entries are loaded', async () => {
+      await renderReview(files);
+      await expect.element(page.getByRole('button', { name: 'Publish' })).toBeEnabled();
+      await page.getByRole('button', { name: 'Publish' }).click();
+
+      const button = page.getByRole('alertdialog').getByRole('button', { name: 'Publish' });
+      const { promise, resolve } = Promise.withResolvers();
+
+      await expect.element(button).toBeEnabled();
+      vi.mocked(getChangeSetValues).mockReturnValueOnce(/** @type {any} */ (promise));
+      setEntries([createMockEntry({ slug: 'hello', content: { _default: { title: 'New' } } })]);
+      await expect.element(button).toBeDisabled();
+      resolve(values);
+      await expect.element(button).toBeEnabled();
+      await expect
+        .element(page.getByRole('alertdialog').getByRole('listitem'))
+        .toMatchTextContent('layout');
+    });
+
+    test('waits for them, leaving out those of an earlier version', async () => {
+      const first = Promise.withResolvers();
+      const second = Promise.withResolvers();
+
+      vi.mocked(getChangeSetValues)
+        .mockReturnValueOnce(/** @type {any} */ (first.promise))
+        .mockReturnValueOnce(/** @type {any} */ (second.promise));
+      await renderReview(files);
+      await expect.element(page.getByRole('button', { name: 'Publish' })).toBeDisabled();
+      await expect.element(page.getByRole('button', { name: /^Status:/ })).toBeDisabled();
+
+      changeSetRequests.current = [{ ...changeSetRequests.current[0], headSHA: 'new' }];
+      await vi.waitFor(() => expect(getChangeSetValues).toHaveBeenCalledTimes(2));
+      first.resolve(values);
+      await first.promise;
+      await expect.element(page.getByRole('button', { name: 'Publish' })).toBeDisabled();
+      await expect.element(page.getByText('layout')).not.toBeInTheDocument();
+
+      second.resolve({ changes: [], failed: false });
+      await expect.element(page.getByRole('button', { name: 'Publish' })).toBeEnabled();
+      await expect.element(page.getByText('layout')).not.toBeInTheDocument();
+    });
   });
 
   test('shows the only stage without a menu', async () => {

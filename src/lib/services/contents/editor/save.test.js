@@ -254,7 +254,10 @@ describe('saveEntryDraftFlow()', () => {
 
     try {
       await saveEntryDraftFlow(args);
-      expect(args.askForReview).toHaveBeenCalledWith('pending_publish');
+      expect(args.askForReview).toHaveBeenCalledWith(
+        'pending_publish',
+        expect.objectContaining({ workflow: expect.anything() }),
+      );
       expect(updateWorkflowStatus).toHaveBeenCalledWith(savedEntry, 'pending_publish');
 
       // Preview Workflow has no stage to move on to

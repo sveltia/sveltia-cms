@@ -7,7 +7,7 @@ import { prefs } from '$lib/services/user/prefs.svelte';
 /**
  * @import { EntryConflict } from '$lib/services/contents/draft/save/conflict';
  * @import { EntryDraftState } from '$lib/services/contents/draft/state.svelte';
- * @import { WorkflowStatus } from '$lib/types/private';
+ * @import { UnpublishedEntry, WorkflowStatus } from '$lib/types/private';
  */
 
 /**
@@ -35,6 +35,7 @@ import { prefs } from '$lib/services/user/prefs.svelte';
  * @property {boolean} showReviewDialog Whether the review prompt is open. It can be bound to.
  * @property {WorkflowStatus | undefined} reviewStage Stage the review prompt offers to move the
  * entry just saved to.
+ * @property {UnpublishedEntry | undefined} reviewEntry Entry the review prompt is about.
  * @property {boolean} showConflictDialog Whether the conflict dialog is open. It can be bound to.
  * @property {EntryConflict | undefined} conflict Someone else’s change to the entry that the last
  * save attempt would have overwritten.
@@ -75,6 +76,8 @@ export const createSaveControl = ({ entryDraft, useWorkflow }) => {
   let showReviewDialog = $state(false);
   /** @type {WorkflowStatus | undefined} */
   let reviewStage = $state();
+  /** @type {UnpublishedEntry | undefined} */
+  let reviewEntry = $state.raw();
   /**
    * Resolver for the review prompt, so the save can wait for the answer.
    * @type {((sendForReview: boolean) => void) | undefined}
@@ -94,11 +97,13 @@ export const createSaveControl = ({ entryDraft, useWorkflow }) => {
    * Ask whether the entry just saved should be moved to the given stage, e.g. handed over for
    * review, and wait for the answer.
    * @param {WorkflowStatus} stage Next stage.
+   * @param {UnpublishedEntry} entry Entry just saved.
    * @returns {Promise<boolean>} `true` if the user wants to move it.
    */
-  const askForReview = (stage) =>
+  const askForReview = (stage, entry) =>
     new Promise((resolve) => {
       reviewStage = stage;
+      reviewEntry = entry;
       resolveReviewPrompt = resolve;
       showReviewDialog = true;
     });
@@ -208,6 +213,9 @@ export const createSaveControl = ({ entryDraft, useWorkflow }) => {
     },
     get reviewStage() {
       return reviewStage;
+    },
+    get reviewEntry() {
+      return reviewEntry;
     },
     get showConflictDialog() {
       return showConflictDialog;

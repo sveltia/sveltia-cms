@@ -98,7 +98,7 @@ export {
 } from '$lib/services/additions/conversation.svelte';
 export { sharedCredentials } from '$lib/services/additions/credentials.svelte';
 export { getDraftLockKey, getOthersLock, watchEntry } from '$lib/services/additions/locks.svelte';
-export { renewEntrySchedule } from '$lib/services/additions/schedule-renewal';
+export { recordScheduleCommit, renewEntrySchedule } from '$lib/services/additions/schedule-renewal';
 export {
   additionsSchedules,
   cancelEntrySchedule,

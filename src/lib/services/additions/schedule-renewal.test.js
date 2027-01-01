@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { renewEntrySchedule } from '$lib/services/additions/schedule-renewal';
+import { recordScheduleCommit, renewEntrySchedule } from '$lib/services/additions/schedule-renewal';
 import { additionsSchedules, getScheduleState } from '$lib/services/additions/schedules.svelte';
 import { fetchWithSession } from '$lib/services/additions/session-api';
 import { backend } from '$lib/services/backends';
@@ -18,7 +18,21 @@ vi.mock('$lib/services/workflow/operations', () => ({
   updateWorkflowStatus: vi.fn(),
 }));
 
+const BRANCH = 'cms/posts/hello';
+const [B, C, D] = ['b', 'c', 'd'].map((char) => char.repeat(40));
+
+/**
+ * Remember commits as saves make them, each on top of the one before it.
+ * @param {string[]} shas Commit the first one is made on, followed by the commits.
+ */
+const save = (...shas) => {
+  shas.slice(1).forEach((sha, index) => {
+    recordScheduleCommit(BRANCH, { sha, parentSha: shas[index] });
+  });
+};
+
 beforeEach(() => {
+  save(SHA, B, C);
   // Before the time of the schedule, as a time in the past is moved to now
   vi.setSystemTime(new Date('2026-12-18T00:00:00.000Z'));
   /** @type {any} */ (backend).current = { repository: { branch: 'main' } };
@@ -287,18 +301,157 @@ describe('renewEntrySchedule', () => {
     expect(getScheduleState(entry, additionsSchedules.items[KEY])).toBe('outdated');
   });
 
-  test('handles a pull request without a head', async () => {
-    const entry = createEntry({ headSHA: undefined });
-
+  test('leaves a schedule when the pull request has no head', async () => {
     additionsSchedules.items[KEY] = createSchedule();
-    vi.mocked(prepareScheduledPublish).mockResolvedValueOnce({
-      pullRequest: entry.workflow.pullRequest,
-      mergeMethod: 'merge',
-    });
-    vi.mocked(fetchWithSession).mockResolvedValueOnce({ schedule: createSchedule() });
 
+    await renewEntrySchedule(createEntry({ headSHA: undefined }));
+
+    expect(prepareScheduledPublish).not.toHaveBeenCalled();
+  });
+});
+
+describe('renewEntrySchedule after commits made by others', () => {
+  // Commits someone else has made, and one to save on top of them
+  const [X, Y] = ['e', 'f'].map((char) => char.repeat(40));
+
+  /**
+   * Have the checks and the service go along with any renewal.
+   */
+  const allowRenewals = () => {
+    vi.mocked(prepareScheduledPublish).mockImplementation(async ({ workflow }) => ({
+      pullRequest: workflow.pullRequest,
+      mergeMethod: 'merge',
+      action: 'publish',
+    }));
+    vi.mocked(fetchWithSession).mockImplementation(async (_path, options) => ({
+      schedule: createSchedule({ head_sha: options?.body?.head_sha.toLowerCase() }),
+    }));
+  };
+
+  beforeEach(() => {
+    // Start over, as after a page load
+    save(Y, X);
+    additionsSchedules.items[KEY] = createSchedule();
+    allowRenewals();
+  });
+
+  afterEach(() => {
+    vi.mocked(prepareScheduledPublish).mockReset();
+    vi.mocked(fetchWithSession).mockReset();
+  });
+
+  /**
+   * Check that the schedule has been left on the commit it was on, and shows it.
+   * @param {any} entry Entry as saved.
+   */
+  const expectOutdated = (entry) => {
+    expect(fetchWithSession).not.toHaveBeenCalled();
+    expect(getScheduleState(entry, additionsSchedules.items[KEY])).toBe('outdated');
+  };
+
+  test('leaves a schedule when someone else pushed before the save', async () => {
+    // Also what overwriting their conflicting change looks like
+    const entry = createEntry({ headSHA: C });
+
+    save(B, C);
     await renewEntrySchedule(entry);
 
-    expect(prepareScheduledPublish).toHaveBeenCalledOnce();
+    expectOutdated(entry);
+  });
+
+  test('leaves a schedule when someone else pushed between saves', async () => {
+    const entry = createEntry({ headSHA: D });
+
+    save(SHA, B);
+    save(C, D);
+    await renewEntrySchedule(entry);
+
+    expectOutdated(entry);
+  });
+
+  test('leaves a schedule set before the page was loaded', async () => {
+    // Only the save since the load is known, on top of one made before it
+    const entry = createEntry({ headSHA: C });
+
+    save(B, C);
+    await renewEntrySchedule(entry);
+
+    expectOutdated(entry);
+  });
+
+  test('doesn’t go past a commit whose parent the backend doesn’t tell', async () => {
+    const entry = createEntry({ headSHA: C });
+
+    save(SHA, B);
+    recordScheduleCommit(BRANCH, { sha: C });
+    await renewEntrySchedule(entry);
+
+    expectOutdated(entry);
+  });
+
+  test('moves a schedule past one commit of the user’s own, whatever the letter case', async () => {
+    save(SHA.toUpperCase(), B);
+    save(B.toUpperCase(), C.toUpperCase());
+
+    await renewEntrySchedule(createEntry({ headSHA: C.toUpperCase() }));
+
+    expect(additionsSchedules.items[KEY].head_sha).toBe(C);
+  });
+
+  test('moves a schedule past several saves after the first renewal failed', async () => {
+    const [first, second] = [B, C].map((headSHA) => createEntry({ headSHA }));
+
+    vi.useFakeTimers();
+    vi.mocked(fetchWithSession).mockRejectedValue(new Error('Refused'));
+    save(SHA, B);
+
+    try {
+      const renewing = renewEntrySchedule(first);
+
+      await vi.runAllTimersAsync();
+      await renewing;
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect(additionsSchedules.items[KEY].head_sha).toBe(SHA);
+
+    allowRenewals();
+    save(B, C);
+    await renewEntrySchedule(second);
+
+    expect(additionsSchedules.items[KEY].head_sha).toBe(C);
+
+    // The commits before the one now scheduled are forgotten, and the ones after still follow
+    save(C, D);
+    await renewEntrySchedule(createEntry({ headSHA: D }));
+
+    expect(additionsSchedules.items[KEY].head_sha).toBe(D);
+  });
+
+  test('moves a schedule once for a save superseded before its turn', async () => {
+    const [first, second] = [B, C].map((headSHA) => createEntry({ headSHA }));
+
+    save(SHA, B);
+
+    const renewal = renewEntrySchedule(first);
+
+    save(B, C);
+    await Promise.all([renewal, renewEntrySchedule(second)]);
+
+    expect(fetchWithSession).toHaveBeenCalledOnce();
+    expect(additionsSchedules.items[KEY].head_sha).toBe(C);
+  });
+
+  test('forgets the commits once the entry isn’t scheduled', async () => {
+    delete additionsSchedules.items[KEY];
+    save(SHA, B);
+    await renewEntrySchedule(createEntry({ headSHA: B }));
+
+    // A schedule from before them, e.g. one loaded late, isn’t moved
+    additionsSchedules.items[KEY] = createSchedule();
+    await renewEntrySchedule(createEntry({ headSHA: B }));
+
+    expect(fetchWithSession).not.toHaveBeenCalled();
   });
 });

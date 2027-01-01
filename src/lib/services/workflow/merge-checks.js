@@ -37,6 +37,7 @@ import {
   REGULAR_FILE_MODES,
 } from '$lib/services/workflow/merge-rules';
 import { isSVG } from '$lib/services/workflow/publishable-assets';
+import { findUnshownContentPaths } from '$lib/services/workflow/unshown-content';
 import { classifyPath } from '$lib/services/workflow/verify';
 
 /**
@@ -701,8 +702,17 @@ export const findUnexpectedChanges = async (entry, files) => {
     return isExpectedRewrite({ path, change }, { rewrites, branchFiles });
   };
 
+  // Content the CMS can’t show is refused, whatever else accounts for the file
+  const unshownPaths = await findUnshownContentPaths(
+    entry,
+    pathChanges.filter(({ change }) => change !== 'removed').map(({ path }) => path),
+  );
+
   return [
-    ...new Set(pathChanges.filter((pathChange) => !isExpected(pathChange)).map(({ path }) => path)),
+    ...new Set([
+      ...pathChanges.filter((pathChange) => !isExpected(pathChange)).map(({ path }) => path),
+      ...unshownPaths,
+    ]),
   ];
 };
 

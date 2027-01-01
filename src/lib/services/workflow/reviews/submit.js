@@ -329,7 +329,7 @@ export const submitRequestReview = async ({ pullRequest: { branch }, move, ...ar
                 verify: async () => {
                   const state = await getWorkflowService().fetchMergeState(current);
 
-                  (isAsset ? verifyAssetRequest : verifyChangeSet)(current, state);
+                  await (isAsset ? verifyAssetRequest : verifyChangeSet)(current, state);
                 },
                 body: reviewBody,
                 skipReviewReload: true,

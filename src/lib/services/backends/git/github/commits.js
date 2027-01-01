@@ -607,6 +607,7 @@ export const commitChanges = async (changes, options) => {
   return {
     sha: commit.oid,
     date: new Date(commit.committedDate),
+    parentSha: tracker.parentSha,
     files: Object.fromEntries(
       additions.map(({ index, path, data }) => [
         path,

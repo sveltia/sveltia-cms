@@ -59,7 +59,7 @@
   {#snippet actions()}
     {@render fieldActions?.({ locale, keyPath, label })}
   {/snippet}
-  <ValueDiff {label} {rows} {media} {locale} {actions} />
+  <ValueDiff {label} {rows} {media} {locale} {actions} {draft} />
 {/snippet}
 
 {#if !from}

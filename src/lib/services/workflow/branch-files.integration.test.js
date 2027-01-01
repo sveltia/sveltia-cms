@@ -173,7 +173,6 @@ const rewrite = async (collectionName, entry) => {
     collection,
     entry,
     draft: createSyntheticDraft({ collection }),
-    cacheDB: undefined,
   });
 
   return /** @type {string} */ (data);

@@ -4125,6 +4125,10 @@ change_set:
   empty: まだ変更はありません。エントリーやアセットを編集して保存すると、この変更セットに追加されます。
   other_files: その他のファイル
   deleted: (削除)
+  # Dialog to mark a change set as ready: shown above the list of the values the editor doesn’t show
+  confirm_marking_as_ready: 以下の値を確認してから、この変更セットを公開可にしてください。
+  # Shown instead of the list if the values can’t be checked
+  values_check_failed: エディターに表示されない値を確認できませんでした。先に進む前に、開発者に変更内容のレビューを依頼してください。
   # Error notifications when publishing is refused: the set has been committed to since it was
   # opened, or holds changes the CMS can’t show
   publish_refused_changed: 変更セットは開いた後に変更されています。公開する前に、ページを再読み込みして最新版を確認してください。
@@ -4343,6 +4347,17 @@ workflow:
   # the next step is to mark the entry as ready to be published
   mark_as_ready: 公開可にする
   confirm_marking_as_ready: 変更を下書きとして保存しました。公開できるよう、このエントリーを公開可にしますか？
+  confirm_marking_as_ready_with_attachments: エントリーと一緒に公開される内容を確認してから、公開可にしてください。
+  confirm_marking_as_ready_with_values: 以下の値を確認してから、公開可にしてください。
+  # Dialog to mark an entry as ready: heading of the list of the values no field of the editor
+  # shows that will be added, changed or removed when the entry is published. Keep the wording
+  # free of Git jargon
+  values_not_shown: 'エディターに表示されない以下の{$count}件の変更も公開されます:'
+  values_partly_shown: 'エディターですべてが表示されないことのある以下の{$count}件の変更も公開されます:'
+  # Shown in the list in place of the new value
+  value_removed: 削除
+  # Shown instead of the list if the values can’t be checked
+  values_check_failed: エディターに表示されない値を確認できませんでした。公開可にする前に、エントリーの変更内容をレビューしてください。
   # Editor toolbar: button shown when the entry is ready to be published
   publish_entry: エントリーを公開
   # Editor toolbar button label and confirmation dialog title, used instead of “Delete” when the
@@ -4385,6 +4400,14 @@ workflow:
   files_published_along: '以下のファイルもエントリーと一緒に公開されます:'
   file_new: 新規
   file_replaced: 公開中のファイルを置き換え
+  file_details_added: ファイル情報を追加
+  file_details_changed: ファイル情報を変更
+  file_details_removed: ファイル情報を削除
+  # Publish and schedule dialogs: heading of the list of the entries in other collections that are
+  # published along with the entry, followed by the note on each one, next to its name
+  entries_published_along: '以下のエントリーもこのエントリーと一緒に公開されます:'
+  entry_new: 新規
+  entry_changed: 変更
   # Notice shown in the entry editor when the entry has unpublished changes that someone else saved
   # as a draft, which the user’s own changes are added to. {$name} is the name of that person and
   # {$time} when the draft was last saved

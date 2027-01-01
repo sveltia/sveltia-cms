@@ -11,6 +11,7 @@
   import AttachedFiles from '$lib/components/workflow/attached-files.svelte';
   import ExistingDraftNote from '$lib/components/workflow/existing-draft-note.svelte';
   import ReviewWarning from '$lib/components/workflow/review-warning.svelte';
+  import UndescribedValues from '$lib/components/workflow/undescribed-values.svelte';
   import { getPublishDialogStrings } from '$lib/services/workflow/dialogs';
 
   /**
@@ -58,5 +59,6 @@
     <ReviewWarning pullRequest={entry.workflow.pullRequest} />
     <ExistingDraftNote {entry} />
     <AttachedFiles {entry} />
+    <UndescribedValues {entry} />
   {/if}
 </ConfirmationDialog>

@@ -11,7 +11,7 @@
   import { watchMediaFieldPreview } from '$lib/services/contents/fields/file/preview-state.svelte';
 
   /**
-   * @import { InternalLocaleCode } from '$lib/types/private';
+   * @import { EntryDraft, InternalLocaleCode } from '$lib/types/private';
    * @import { MediaField } from '$lib/types/public';
    */
 
@@ -22,18 +22,21 @@
    * @property {string} typedKeyPath Field key path for field-level media folders.
    * @property {InternalLocaleCode} [locale] Locale of the value, which an entry-relative path is
    * relative to.
+   * @property {EntryDraft} [draft] Draft of the entry holding the value, if it isn’t the one open
+   * in the editor.
    */
 
   const entryDraft = getEntryDraftContext();
 
   /** @type {Props} */
-  let { value, field, typedKeyPath, locale = undefined } = $props();
+  let { value, field, typedKeyPath, locale = undefined, draft = undefined } = $props();
 
   const preview = watchMediaFieldPreview(
     () => value,
     () => {
+      const source = draft ?? entryDraft.current;
       /* v8 ignore next -- the dialog is only rendered while the draft is there */
-      const { originalEntry, collectionName = '', fileName } = entryDraft.current ?? {};
+      const { originalEntry, collectionName = '', fileName } = source ?? {};
 
       return {
         // The value of an Image or Video field is known to be one, even without an extension

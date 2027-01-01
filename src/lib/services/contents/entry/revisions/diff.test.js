@@ -4,7 +4,8 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { getCollection } from '$lib/services/contents/collection';
 import { initTestConfig } from '$lib/test/config';
 
-import { diffContent, diffInline, diffText, toDiffText } from './diff';
+import { diffContent, diffInline, diffText } from './diff';
+import { toDiffText } from './diff-text';
 
 /**
  * @import { Field } from '$lib/types/public';
@@ -399,10 +400,10 @@ describe('diffContent()', () => {
     ]);
   });
 
-  test('leaves out the internal properties and the empty placeholders', () => {
+  test('leaves out the empty placeholders', () => {
     const diffs = diffContent({
-      from: { title: 'A', tags: [], authors: [], 'authors.__sc_item_id': 'x' },
-      to: { title: 'A', 'tags.0': 'a', 'tags.__sc_item_id': 'y', draft: false },
+      from: { title: 'A', tags: [], authors: [] },
+      to: { title: 'A', 'tags.0': 'a', draft: false },
       fields: getFields(),
       collectionName: 'posts',
     });
@@ -495,7 +496,6 @@ describe('diffContent()', () => {
         to: {
           years: {},
           'years.2024': 'a',
-          'old.__sc_x': 'b',
           'old.0': 'c',
           'old.1.1': 'd',
           'old.1.0': 'e',
@@ -539,6 +539,19 @@ describe('diffContent()', () => {
         exact: true,
       }),
     ).toEqual([]);
+  });
+
+  test('lists a property named like an internal one', () => {
+    const diffs = diffContent({
+      from: {},
+      to: { 'meta.__sc_x': 'text' },
+      fields: getFields(),
+      collectionName: 'posts',
+    });
+
+    expect(diffs.map(({ keyPath, changed }) => [keyPath, changed])).toEqual([
+      ['meta.__sc_x', true],
+    ]);
   });
 
   test('looks up a value only the older content has in it', () => {

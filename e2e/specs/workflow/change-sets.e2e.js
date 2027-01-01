@@ -187,6 +187,82 @@ test.describe('GitHub', () => {
     expect(github.readFile(SECTION_PATH)).toBe(SECTION);
   });
 
+  test('refuses to publish content the CMS doesn’t show', async ({ cms, github, page }) => {
+    await cms.open();
+
+    const branch = await createChangeSet(page);
+
+    await addSectionAndPost(page);
+    await expect.poll(() => github.readFile(POST_PATH, branch)).toBe(POST);
+    await expect.poll(() => github.pullRequests.length).toBe(1);
+
+    // The text below the front matter isn’t read if there is a `body` property
+    github.commit(
+      { [POST_PATH]: '---\ntitle: Hello\nsection: guides\nbody: Shown\n---\nHidden\n' },
+      { branch },
+    );
+    await page.reload();
+    await page.getByRole('button', { name: 'Review' }).click();
+    await expect(page.getByRole('button', { name: 'Hello', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /^Status:/ }).click();
+    await page.getByRole('menuitemradio', { name: 'Ready' }).click();
+    // The `body` property has no field
+    await page
+      .getByRole('alertdialog', { name: 'Mark as Ready' })
+      .getByRole('button', { name: 'Mark as Ready' })
+      .click();
+    await expect(page.getByRole('button', { name: /^Status:.*Ready/ })).toBeEnabled();
+    await page.getByRole('button', { name: 'Publish', exact: true }).click();
+    await page
+      .getByRole('alertdialog', { name: 'Publish Change Set' })
+      .getByRole('button', { name: 'Publish' })
+      .click();
+    await expect(
+      page.getByText('it comes with changes the CMS can’t show you', { exact: false }).first(),
+    ).toBeVisible();
+    expect(github.readFile(POST_PATH)).toBeUndefined();
+    expect(github.pullRequests[0].state).toBe('open');
+  });
+
+  test('lists the values the editor doesn’t show before they are published', async ({
+    cms,
+    github,
+    page,
+  }) => {
+    await cms.open();
+
+    const branch = await createChangeSet(page);
+
+    await addSectionAndPost(page);
+    await expect.poll(() => github.readFile(POST_PATH, branch)).toBe(POST);
+    await expect.poll(() => github.pullRequests.length).toBe(1);
+
+    const text = '---\ntitle: Hello\nsection: guides\nlayout: other\n---\n';
+
+    github.commit({ [POST_PATH]: text }, { branch });
+    await page.reload();
+    await page.getByRole('button', { name: 'Review' }).click();
+    await expect(page.getByRole('listitem').filter({ hasText: 'layout' })).toHaveText(
+      /Post: Hello ›\s*layout\s*:\s*"other"/,
+    );
+    await page.getByRole('button', { name: /^Status:/ }).click();
+    await page.getByRole('menuitemradio', { name: 'Ready' }).click();
+
+    const readyDialog = page.getByRole('alertdialog', { name: 'Mark as Ready' });
+
+    await expect(readyDialog.getByRole('listitem')).toContainText('layout');
+    await readyDialog.getByRole('button', { name: 'Mark as Ready' }).click();
+    await expect(page.getByRole('button', { name: /^Status:.*Ready/ })).toBeEnabled();
+    await page.getByRole('button', { name: 'Publish', exact: true }).click();
+
+    const publishDialog = page.getByRole('alertdialog', { name: 'Publish Change Set' });
+
+    await expect(publishDialog.getByRole('listitem')).toContainText('layout');
+    await publishDialog.getByRole('button', { name: 'Publish' }).click();
+    await expect(page).not.toHaveURL(/changes=/);
+    expect(github.readFile(POST_PATH)).toBe(text);
+  });
+
   test('commits the changes of `prePublish` listeners to the set in one commit', async ({
     cms,
     github,

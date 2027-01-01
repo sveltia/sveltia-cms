@@ -29,7 +29,11 @@ import { upsertUnpublishedEntry } from '$lib/services/workflow/unpublished-store
 import { createCompanion, createEntry, workflowService } from '$lib/test/workflow';
 
 const { additions } = vi.hoisted(() => ({
-  additions: { cancelEntrySchedule: vi.fn(), renewEntrySchedule: vi.fn() },
+  additions: {
+    cancelEntrySchedule: vi.fn(),
+    recordScheduleCommit: vi.fn(),
+    renewEntrySchedule: vi.fn(),
+  },
 }));
 
 vi.mock('$lib/services/app/additions', () => ({ getAdditions: vi.fn(() => additions) }));

@@ -16,7 +16,7 @@
     MenuItemRadio,
     Toast,
   } from '@sveltia/ui';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
 
   import ActiveFilesWarning from '$lib/components/assets/shared/active-files-warning.svelte';
   import SpinnerIcon from '$lib/components/common/spinner-icon.svelte';
@@ -25,6 +25,7 @@
   import RequestReview from '$lib/components/workflow/reviews/request-review.svelte';
   import ReviewCommentField from '$lib/components/workflow/reviews/review-comment-field.svelte';
   import StatusBadge from '$lib/components/workflow/status-badge.svelte';
+  import UndescribedValues from '$lib/components/workflow/undescribed-values.svelte';
   import { goto } from '$lib/services/app/navigation';
   import { changeSet, switchChangeSet } from '$lib/services/backends/branch-selection';
   import { isReadonly } from '$lib/services/config/readonly';
@@ -39,6 +40,7 @@
     getChangeSetName,
     hasUnseenChanges,
   } from '$lib/services/workflow/change-set-state';
+  import { getChangeSetValues } from '$lib/services/workflow/change-set-values';
   import {
     canDiscardChangeSet,
     canPublishChangeSet,
@@ -55,12 +57,13 @@
   import { openAuthoring } from '$lib/services/workflow/open-authoring';
 
   /**
-   * @import { WorkflowPullRequest, WorkflowStatus } from '$lib/types/private';
+   * @import { Entry, WorkflowPullRequest, WorkflowStatus } from '$lib/types/private';
    * @import { ReviewDraft } from '$lib/services/workflow/reviews/draft.svelte';
    * @import { FieldComment } from '$lib/services/workflow/reviews/records';
    */
 
   let showPublishDialog = $state(false);
+  let showReadyDialog = $state(false);
   let showDiscardDialog = $state(false);
   let busy = $state(false);
   let errorMessage = $state('');
@@ -100,7 +103,56 @@
   // Drafts of the set kept only in this browser, which publishing the set leaves behind
   const unsavedDrafts = $derived(getAllLocalDrafts());
 
+  /**
+   * Changes of the values the editor doesn’t show, along with the head commit and entries they’re
+   * those of.
+   * @type {{
+   * headSHA: string | undefined,
+   * entries: Entry[],
+   * values: Awaited<ReturnType<typeof getChangeSetValues>>,
+   * } | undefined}
+   */
+  let checked = $state.raw();
+
+  const headSHA = $derived(request?.headSHA);
+  // A contributor can neither approve nor publish their set
+  const hasValues = $derived(!!request?.files.length && !openAuthoring.current);
+  const values = $derived(
+    hasValues && checked && checked.headSHA === headSHA && checked.entries === allEntries.current
+      ? checked.values
+      : undefined,
+  );
+  // Nothing is approved or published before the values have been listed
+  const checking = $derived(hasValues && !values);
+
   $effect(watchStoredBackups);
+
+  // Check the values again once the set or the loaded entries have changed
+  $effect(() => {
+    const entries = allEntries.current;
+
+    // The entries loaded aren’t those of a commit not seen yet
+    if (!hasValues || unseen) {
+      return undefined;
+    }
+
+    const head = headSHA;
+    let stale = false;
+
+    (async () => {
+      const result = await getChangeSetValues(
+        /** @type {WorkflowPullRequest} */ (untrack(() => request)),
+      );
+
+      if (!stale) {
+        checked = { headSHA: head, entries, values: result };
+      }
+    })();
+
+    return () => {
+      stale = true;
+    };
+  });
 
   // What the pull request changes
   // Only read while there’s a pull request with files
@@ -212,11 +264,7 @@
    * Move the change set to another stage.
    * @param {WorkflowStatus} status New stage.
    */
-  const changeStage = async (status) => {
-    if (status === stage) {
-      return;
-    }
-
+  const moveToStage = async (status) => {
     await run(
       () => moveChangeSet(/** @type {WorkflowPullRequest} */ (request), status),
       'change_set.status_failed',
@@ -224,7 +272,34 @@
     // The item picked has checked itself, whether or not the move has gone through
     itemsVersion += 1;
   };
+
+  /**
+   * Move the change set to the stage picked in the menu. Marking it ready approves it, so the
+   * values the editor doesn’t show are listed first.
+   * @param {WorkflowStatus} status New stage.
+   */
+  const changeStage = async (status) => {
+    if (status === stage) {
+      return;
+    }
+
+    if (status === 'pending_publish' && checking) {
+      // The menu is disabled until the values are known, but it was open already. The item picked
+      // has checked itself
+      itemsVersion += 1;
+    } else if (status === 'pending_publish' && (values?.failed || values?.changes.length)) {
+      showReadyDialog = true;
+    } else {
+      await moveToStage(status);
+    }
+  };
 </script>
+
+{#snippet valueList()}
+  {#if values}
+    <UndescribedValues {values} failedMessage="change_set.values_check_failed" />
+  {/if}
+{/snippet}
 
 {#snippet commentField(
   /** @type {ReviewDraft} */ draft,
@@ -290,6 +365,7 @@
       </ul>
     </div>
   {/if}
+  {@render valueList()}
 {/snippet}
 
 <div role="none" class="review">
@@ -300,7 +376,7 @@
         variant="tertiary"
         label={statusName}
         aria-label={statusName}
-        disabled={busy || reviewing || unseen}
+        disabled={busy || reviewing || unseen || checking}
         popupPosition="bottom-left"
       >
         {#snippet popup()}
@@ -346,6 +422,7 @@
         disabled={busy ||
           reviewing ||
           unseen ||
+          checking ||
           readonly ||
           !request?.files.length ||
           !canPublishChangeSet(request)}
@@ -396,7 +473,7 @@
         move={(status, options) => moveChangeSet(request, status, options)}
         paths={commentPaths}
         getFieldHandler={getItemHandler}
-        disabled={busy || unseen}
+        disabled={busy || unseen || checking}
         bind:submitting={reviewing}
         onSubmitted={() => {
           showSubmittedToast = true;
@@ -416,6 +493,7 @@
   bind:open={showPublishDialog}
   title={_('change_set.publish_title')}
   okLabel={_('change_set.publish')}
+  okDisabled={checking || unseen || !request}
   onOk={async () => {
     // The button opening the dialog is disabled without a pull request
     await run(
@@ -427,9 +505,27 @@
   {_('change_set.publish_message')}
   <ReviewWarning pullRequest={request} />
   <ActiveFilesWarning files={request?.files} />
+  {@render valueList()}
   {#if unsavedDrafts.length}
     <Alert status="warning">{_('change_set.unsaved_drafts')}</Alert>
   {/if}
+</ConfirmationDialog>
+
+<ConfirmationDialog
+  bind:open={showReadyDialog}
+  title={_('workflow.mark_as_ready')}
+  okLabel={_('workflow.mark_as_ready')}
+  okDisabled={checking || unseen || !request}
+  onOk={async () => {
+    await moveToStage('pending_publish');
+  }}
+  onClose={() => {
+    // The menu item picked has checked itself, whether or not the user has agreed
+    itemsVersion += 1;
+  }}
+>
+  {_('change_set.confirm_marking_as_ready')}
+  {@render valueList()}
 </ConfirmationDialog>
 
 <ConfirmationDialog

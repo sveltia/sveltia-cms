@@ -1,6 +1,6 @@
 import { WORKFLOW_CONFIG } from '../../fixtures/configs/workflow.js';
 import { expect, test } from '../../fixtures/test.js';
-import { getEditor, getEntryRows, saveEntry } from '../../fixtures/ui.js';
+import { confirmMarkingAsReady, getEditor, getEntryRows, saveEntry } from '../../fixtures/ui.js';
 
 /**
  * @import { Locator, Page } from '@playwright/test';
@@ -254,6 +254,7 @@ test.describe('with Editorial Workflow', () => {
       page.getByRole('button', { name: /Status: .*Draft/ }),
       page.getByRole('menuitemradio', { name: 'Ready' }),
     );
+    await confirmMarkingAsReady(page, 'products/x100.md');
     await page.getByRole('button', { name: 'Publish Entry' }).click();
     await page
       .getByRole('alertdialog', { name: 'Publish Entry' })

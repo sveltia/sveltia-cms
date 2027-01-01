@@ -128,6 +128,15 @@ export const getFieldName = (label, locale, locales) =>
   locales.length > 1 ? `${label} (${getLocaleName(locale)})` : label;
 
 /**
+ * Get the path a comment on a whole entry or file, or on a removed locale, is kept with.
+ * @param {Entry} entry Entry.
+ * @param {string} defaultLocale Default locale of its collection.
+ * @returns {string} Path.
+ */
+export const getWholePath = ({ locales }, defaultLocale) =>
+  (locales[defaultLocale] ?? Object.values(locales)[0])?.path;
+
+/**
  * Get the path of the entry’s file a comment on a field is kept with. A removed locale has none
  * of its own.
  * @param {Entry} entry Entry.

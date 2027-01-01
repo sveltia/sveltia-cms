@@ -1,6 +1,13 @@
 import { post, WORKFLOW_CONFIG } from '../../fixtures/configs/workflow.js';
 import { expect, GITEA_CONFIG, GITLAB_CONFIG, test } from '../../fixtures/test.js';
-import { editSlug, expectFile, getEditor, openEntry, saveEntry } from '../../fixtures/ui.js';
+import {
+  confirmMarkingAsReady,
+  editSlug,
+  expectFile,
+  getEditor,
+  openEntry,
+  saveEntry,
+} from '../../fixtures/ui.js';
 
 /**
  * @import { Page } from '@playwright/test';
@@ -122,10 +129,16 @@ const renameProduct = async (cms, page, host, slug) => {
  * Move the renamed product to the Ready stage, then ask to publish it.
  * @param {CMS} cms CMS.
  * @param {Page} page Page.
+ * @param {string} [listed] Path of the file listed as published along with the entry, if any.
  */
-const publishProduct = async (cms, page) => {
+const publishProduct = async (cms, page, listed) => {
   await openProduct(page);
   await cms.changeStatus(/Status: .*Draft/, 'Ready');
+
+  if (listed) {
+    await confirmMarkingAsReady(page, listed);
+  }
+
   await expect(page.getByRole('button', { name: /Status: .*Ready/ })).toBeVisible();
   await page.getByRole('button', { name: 'Publish Entry' }).click();
   await page
@@ -162,7 +175,7 @@ test.describe('with Editorial Workflow', () => {
     await expect.poll(() => github.readFile(POST, BRANCH)).toBe(linkingPost('hammer-drill'));
     expect(github.readFile(`${PRODUCT}/power-drill.md`, BRANCH)).toBeUndefined();
 
-    await publishProduct(cms, page);
+    await publishProduct(cms, page, POST);
     await expect.poll(() => github.pullRequests[0]?.state).toBe('merged');
 
     expect(github.readFile(POST)).toBe(linkingPost('hammer-drill'));

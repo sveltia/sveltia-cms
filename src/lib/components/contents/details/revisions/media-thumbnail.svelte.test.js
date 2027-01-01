@@ -53,6 +53,22 @@ describe('MediaThumbnail', () => {
     );
   });
 
+  test('finds the file against the given draft rather than the one in the editor', async () => {
+    await renderWithDraft(MediaThumbnail, {
+      draft: createMockDraft({ fields: [imageField] }),
+      props: {
+        value: 'other.png',
+        field: imageField,
+        typedKeyPath: 'cover',
+        draft: createMockDraft({ collectionName: 'pages', fields: [imageField] }),
+      },
+    });
+
+    await expect
+      .poll(() => getMediaFieldPreview.mock.calls.at(-1)?.[0])
+      .toMatchObject({ value: 'other.png', collectionName: 'pages' });
+  });
+
   test('leaves the kind of a File field’s value to be found out', async () => {
     /** @type {MediaField} */
     const fileField = { name: 'doc', widget: 'file' };

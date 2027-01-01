@@ -41,6 +41,7 @@ import {
 } from '$lib/test/config';
 import { createReview, setReviews } from '$lib/test/reviews';
 import { waitForToastsToHide } from '$lib/test/toast';
+import { createCompanion } from '$lib/test/workflow';
 
 import WorkflowPage from './workflow-page.svelte';
 
@@ -515,6 +516,125 @@ describe('WorkflowPage', () => {
 
     await vi.waitFor(() => expect(updateWorkflowStatus).toHaveBeenCalledOnce());
     expect(canMoveToStatus).toHaveBeenCalledOnce();
+  });
+
+  test('asks before marking ready an entry that others are published along with', async () => {
+    /**
+     * Update the draft entry being moved.
+     * @param {object} props Workflow properties.
+     * @param {string} headSHA Head commit.
+     */
+    const setDraft = (props, headSHA) => {
+      allUnpublishedEntries.current = allUnpublishedEntries.current.map((entry) => {
+        const { workflow } = entry;
+
+        return entry.slug === 'draft-1'
+          ? {
+              ...entry,
+              workflow: {
+                ...workflow,
+                ...props,
+                pullRequest: { ...workflow.pullRequest, headSHA },
+              },
+            }
+          : entry;
+      });
+    };
+
+    setDraft({ companions: [createCompanion('about', 'About Us')] }, 'reviewed');
+
+    const { container } = await render(WorkflowPage);
+    const dialog = page.getByRole('alertdialog', { name: 'Mark as Ready' });
+
+    await expect.poll(() => container.querySelectorAll('.card').length).toBe(5);
+
+    /**
+     * Drag the first draft to the ready column.
+     */
+    const drag = () => {
+      dragTo(
+        /** @type {HTMLElement} */ (container.querySelector('.card')),
+        /** @type {HTMLElement} */ (page.getByRole('list', { name: 'Ready' }).element()),
+      );
+    };
+
+    drag();
+    await expect
+      .element(dialog.getByRole('listitem').first())
+      .toMatchTextContent('content/sections/about.md');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(updateWorkflowStatus).not.toHaveBeenCalled();
+    // The card stays where it was
+    await expect.element(page.getByRole('list', { name: 'Drafts' })).toMatchTextContent('draft-1');
+
+    drag();
+    await expect.element(dialog).toBeVisible();
+    // Pushed while the dialog is open
+    setDraft({}, 'pushed');
+    await dialog.getByRole('button', { name: 'Mark as Ready' }).click();
+
+    await vi.waitFor(() =>
+      expect(updateWorkflowStatus).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ slug: 'draft-1' }),
+        'pending_publish',
+        { reviewedHeadSHA: 'reviewed' },
+      ),
+    );
+  });
+
+  test('lists values the editor doesn’t show before publishing', async () => {
+    allUnpublishedEntries.current = [
+      createMockWorkflowEntry({
+        slug: 'ready-1',
+        status: 'pending_publish',
+        content: { _default: { layout: 'evil' } },
+        pullRequest: { updatedDate: new Date() },
+      }),
+    ];
+
+    await render(WorkflowPage);
+    await page.getByRole('button', { name: /^Publish/ }).click();
+
+    await expect
+      .element(page.getByRole('alertdialog').getByRole('listitem'))
+      .toMatchTextContent('layout: "evil"');
+  });
+
+  test('asks before marking ready an entry with values the editor doesn’t show', async () => {
+    allUnpublishedEntries.current = allUnpublishedEntries.current.map((entry) =>
+      entry.slug === 'draft-1'
+        ? createMockWorkflowEntry({
+            slug: 'draft-1',
+            status: 'draft',
+            content: { _default: { title: 'draft-1', layout: '<img src=x>' } },
+            pullRequest: { updatedDate: new Date(), headSHA: 'reviewed' },
+          })
+        : entry,
+    );
+
+    const { container } = await render(WorkflowPage);
+    const dialog = page.getByRole('alertdialog', { name: 'Mark as Ready' });
+
+    await expect.poll(() => container.querySelectorAll('.card').length).toBe(5);
+    dragTo(
+      /** @type {HTMLElement} */ (container.querySelector('.card')),
+      /** @type {HTMLElement} */ (page.getByRole('list', { name: 'Ready' }).element()),
+    );
+
+    // The value is shown as text
+    await expect.element(dialog.getByRole('listitem')).toMatchTextContent('layout: "<img src=x>"');
+    expect(dialog.element().querySelector('img')).toBeNull();
+    expect(updateWorkflowStatus).not.toHaveBeenCalled();
+    await dialog.getByRole('button', { name: 'Mark as Ready' }).click();
+
+    await vi.waitFor(() =>
+      expect(updateWorkflowStatus).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ slug: 'draft-1' }),
+        'pending_publish',
+        { reviewedHeadSHA: 'reviewed' },
+      ),
+    );
   });
 
   test('approves the version that was moved, not one pushed while validating', async () => {

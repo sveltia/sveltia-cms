@@ -360,6 +360,8 @@ export const deleteWorkflowEntry = async (
     deletionGroup,
   });
 
+  getAdditions()?.recordScheduleCommit(pullRequest.branch, commit);
+
   // A reused pull request carries the files and the head commit from before this one, which
   // publishing compares with the branch
   const files = applyCommitToFiles(pullRequest.files, changes, commit);

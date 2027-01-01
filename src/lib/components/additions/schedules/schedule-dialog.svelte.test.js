@@ -8,6 +8,7 @@ import {
   scheduleEntry,
 } from '$lib/services/additions/schedules.svelte';
 import { resetReviews } from '$lib/services/workflow/reviews/state';
+import { createMockWorkflowEntry } from '$lib/test/config';
 import { createMockDraft, renderWithDraft } from '$lib/test/draft';
 import { createReview, setReviews } from '$lib/test/reviews';
 import { createEntry, storeSchedule } from '$lib/test/schedules';
@@ -66,6 +67,20 @@ afterEach(async () => {
 });
 
 describe('ScheduleDialog', () => {
+  test('lists values the editor doesn’t show before scheduling', async () => {
+    await renderDialog({
+      entry: createMockWorkflowEntry({
+        status: 'pending_publish',
+        slug: 'hello',
+        content: { _default: { layout: 'evil' } },
+      }),
+    });
+
+    await expect
+      .element(page.getByRole('dialog').getByRole('listitem'))
+      .toMatchTextContent('layout: "evil"');
+  });
+
   test('warns about a reviewer asking for changes', async () => {
     setReviews(7, [createReview('Jane', 'changes_requested')]);
     await renderDialog();

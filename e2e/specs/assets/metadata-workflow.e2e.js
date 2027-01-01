@@ -1,7 +1,7 @@
 import { post, WORKFLOW_CONFIG } from '../../fixtures/configs/workflow.js';
 import { createPNG } from '../../fixtures/files.js';
 import { expect, test } from '../../fixtures/test.js';
-import { getEditor, openEntry } from '../../fixtures/ui.js';
+import { confirmMarkingAsReady, getEditor, openEntry } from '../../fixtures/ui.js';
 
 /**
  * Blog with Editorial Workflow whose posts have a cover image, with asset metadata enabled.
@@ -98,6 +98,10 @@ test('edits the metadata of an image on the branch of an unpublished entry', asy
     page.getByRole('button', { name: /Status: .*Draft/ }),
     page.getByRole('menuitemradio', { name: 'Ready' }),
   );
+  await confirmMarkingAsReady(page, [
+    'static/images/sunrise.png New',
+    'static/images/sunrise.png File details added',
+  ]);
   await expect.poll(() => pullRequest.labels).toEqual(['sveltia-cms/pending_publish']);
   await editor.getByRole('button', { name: 'Publish Entry' }).click();
   await page

@@ -1,7 +1,14 @@
 import { NESTED_CONFIG } from '../../fixtures/configs/nested.js';
 import { WORKFLOW_CONFIG } from '../../fixtures/configs/workflow.js';
 import { expect, test } from '../../fixtures/test.js';
-import { editSlug, getCard, getEditor, openBoard, openEntry } from '../../fixtures/ui.js';
+import {
+  confirmMarkingAsReady,
+  editSlug,
+  getCard,
+  getEditor,
+  openBoard,
+  openEntry,
+} from '../../fixtures/ui.js';
 
 /**
  * @import { Page } from '@playwright/test';
@@ -170,12 +177,18 @@ const expectProductAt = async (github, branch, slug) => {
  * @param {CMS} cms CMS.
  * @param {Page} page Page.
  * @param {MockGitHub} github GitHub mock.
+ * @param {string} [listed] Path of the file listed as published along with the entry, if any.
  */
-const publish = async (cms, page, github) => {
+const publish = async (cms, page, github, listed) => {
   await cms.chooseMenuItem(
     page.getByRole('button', { name: /Status: .*Draft/ }),
     page.getByRole('menuitemradio', { name: 'Ready' }),
   );
+
+  if (listed) {
+    await confirmMarkingAsReady(page, listed);
+  }
+
   await expect(page.getByRole('button', { name: /Status: .*Ready/ })).toBeVisible();
   await page.getByRole('button', { name: 'Publish Entry' }).click();
   await page
@@ -213,7 +226,7 @@ const publish = async (cms, page, github) => {
         expect(github.readFile(POST, branch)).toBe(post('mega-drill'));
 
         await openProduct(page);
-        await publish(cms, page, github);
+        await publish(cms, page, github, POST);
         expect(github.readFile(POST)).toBe(post('mega-drill'));
         expect(github.readFile(`${PRODUCT}/drill.md`)).toBeUndefined();
         // Only the published path is listed, not the ones the entry only had in the pull request
@@ -273,7 +286,7 @@ const publish = async (cms, page, github) => {
         expect(github.readFile(POST, branch)).toBe(post('drill', 'Hi'));
 
         await openProduct(page);
-        await publish(cms, page, github);
+        await publish(cms, page, github, POST);
         expect(github.readFile(POST)).toBe(post('drill', 'Hi'));
       });
     });

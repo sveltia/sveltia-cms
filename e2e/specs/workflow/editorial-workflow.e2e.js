@@ -1,7 +1,14 @@
 import { openEntryPullRequest, post, WORKFLOW_CONFIG } from '../../fixtures/configs/workflow.js';
 import { createPNG } from '../../fixtures/files.js';
 import { expect, test } from '../../fixtures/test.js';
-import { getCard, getEditor, getEntryRows, openBoard, openEntry } from '../../fixtures/ui.js';
+import {
+  confirmMarkingAsReady,
+  getCard,
+  getEditor,
+  getEntryRows,
+  openBoard,
+  openEntry,
+} from '../../fixtures/ui.js';
 
 /**
  * @import { Locator, Page } from '@playwright/test';
@@ -995,6 +1002,7 @@ test.describe('with an image field', () => {
       page.getByRole('button', { name: /Status: .*Draft/ }),
       page.getByRole('menuitemradio', { name: 'Ready' }),
     );
+    await confirmMarkingAsReady(page, 'static/images/sunrise.png');
     await expect.poll(() => pullRequest.labels).toEqual(['sveltia-cms/pending_publish']);
     await editor.getByRole('button', { name: 'Publish Entry' }).click();
     await page
@@ -1080,6 +1088,7 @@ test.describe('with an image field', () => {
       page.getByRole('button', { name: /Status: .*Draft/ }),
       page.getByRole('menuitemradio', { name: 'Ready' }),
     );
+    await confirmMarkingAsReady(page, 'static/images/sunset.png');
     await expect.poll(() => pullRequest.labels).toEqual(['sveltia-cms/pending_publish']);
     await editor.getByRole('button', { name: 'Publish Entry' }).click();
     await page

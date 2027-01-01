@@ -60,6 +60,21 @@ describe('SaveAndPublishButton', () => {
       .toBeInTheDocument();
   });
 
+  test('lists values the editor doesn’t show before publishing', async () => {
+    const entry = createMockWorkflowEntry({
+      slug: 'hello',
+      status: 'draft',
+      content: { _default: { layout: 'evil' } },
+    });
+
+    await render(SaveAndPublishButton, { entry, save: vi.fn(async () => true) });
+    await page.getByRole('button', { name: 'Publish Entry' }).click();
+
+    await expect
+      .element(page.getByRole('alertdialog').getByRole('listitem'))
+      .toMatchTextContent('layout: "evil"');
+  });
+
   test('warns of requested changes in the confirmation', async () => {
     const entry = createMockWorkflowEntry({
       slug: 'hello',

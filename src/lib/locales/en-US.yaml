@@ -4282,6 +4282,10 @@ change_set:
   empty: No changes yet. Edit an entry or an asset and save it to add it to this change set.
   other_files: Other Files
   deleted: (deleted)
+  # Dialog to mark a change set as ready: shown above the list of the values the editor doesn’t show
+  confirm_marking_as_ready: Check the values below, then mark the change set as ready.
+  # Shown instead of the list if the values can’t be checked
+  values_check_failed: The values the editor doesn’t show couldn’t be checked. Ask a developer to review the changes before going on.
   # Error notifications when publishing is refused: the set has been committed to since it was
   # opened, or holds changes the CMS can’t show
   publish_refused_changed: This change set has been changed since you opened it. Reload the page to review the latest version before publishing it.
@@ -4500,6 +4504,27 @@ workflow:
   # the next step is to mark the entry as ready to be published
   mark_as_ready: Mark as Ready
   confirm_marking_as_ready: Your changes have been saved as a draft. Mark the entry as ready so it can be published?
+  confirm_marking_as_ready_with_attachments: Check what will be published along with the entry, then mark it as ready.
+  confirm_marking_as_ready_with_values: Check the values below, then mark the entry as ready.
+  # Dialog to mark an entry as ready: heading of the list of the values no field of the editor
+  # shows that will be added, changed or removed when the entry is published. Keep the wording
+  # free of Git jargon
+  values_not_shown: |
+    .input {$count :integer}
+    .match $count
+      one {{ This change, which the editor doesn’t show, will be published too: }}
+      * {{ These {$count} changes, which the editor doesn’t show, will be published too: }}
+  # Dialog to mark an entry as ready: heading of the list of the values of custom fields that will
+  # be changed when the entry is published, which the editor may show only in part
+  values_partly_shown: |
+    .input {$count :integer}
+    .match $count
+      one {{ This change may not be fully shown in the editor, and will be published too: }}
+      * {{ These {$count} changes may not be fully shown in the editor, and will be published too: }}
+  # Shown in the list in place of the new value
+  value_removed: Removed
+  # Shown instead of the list if the values can’t be checked
+  values_check_failed: The values the editor doesn’t show couldn’t be checked. Review the entry’s changes before marking it as ready.
   # Editor toolbar: button shown when the entry is ready to be published
   publish_entry: Publish Entry
   # Editor toolbar button label and confirmation dialog title, used instead of “Delete” when the
@@ -4546,6 +4571,16 @@ workflow:
   files_published_along: 'These files will be published along with the entry:'
   file_new: New
   file_replaced: Replaces the published file
+  # Note on a file in the list, when the information stored about it, such as its credit and
+  # alternative text, is added, changed or removed
+  file_details_added: File details added
+  file_details_changed: File details changed
+  file_details_removed: File details removed
+  # Publish and schedule dialogs: heading of the list of the entries in other collections that are
+  # published along with the entry, followed by the note on each one, next to its name
+  entries_published_along: 'These entries will be published along with the entry:'
+  entry_new: New
+  entry_changed: Changed
   # Notice shown in the entry editor when the entry has unpublished changes that someone else saved
   # as a draft, which the user’s own changes are added to. {$name} is the name of that person and
   # {$time} when the draft was last saved

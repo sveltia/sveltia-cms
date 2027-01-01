@@ -22,8 +22,10 @@
   import ChangeSetCard from '$lib/components/workflow/change-set-card.svelte';
   import ChangeSetReview from '$lib/components/workflow/change-set-review.svelte';
   import LocalDraftCard from '$lib/components/workflow/local-draft-card.svelte';
+  import ReadyDialog from '$lib/components/workflow/ready-dialog.svelte';
   import ReviewWarning from '$lib/components/workflow/review-warning.svelte';
   import AssetReviewDialog from '$lib/components/workflow/reviews/asset-review-dialog.svelte';
+  import UndescribedValues from '$lib/components/workflow/undescribed-values.svelte';
   import UnscheduleDialog from '$lib/components/workflow/unschedule-dialog.svelte';
   import WorkflowEntryCard from '$lib/components/workflow/workflow-entry-card.svelte';
   import WorkflowTray from '$lib/components/workflow/workflow-tray.svelte';
@@ -75,6 +77,8 @@
   } from '$lib/services/workflow/errors';
   import { reloadUnpublishedEntries } from '$lib/services/workflow/load';
   import { publishReviewedEntry } from '$lib/services/workflow/publish';
+  import { needsReadyConfirmation } from '$lib/services/workflow/ready-confirmation';
+  import { getUnmovedEntry } from '$lib/services/workflow/recheck';
   import { discardWorkflowEntry } from '$lib/services/workflow/removal';
   import { isUnscheduledByMove } from '$lib/services/workflow/schedule';
   import {
@@ -119,6 +123,14 @@
    * @type {UnpublishedEntry | undefined}
    */
   let unscheduledEntry = $state.raw();
+  /**
+   * Entry dropped on the ready column while the user is asked whether to mark it ready, as it was
+   * when dropped, which is what’s listed and what’s approved. Raw for the same reason as
+   * {@link draggedEntry}.
+   * @type {UnpublishedEntry | undefined}
+   */
+  let readyEntry = $state.raw();
+  let showReadyDialog = $state(false);
 
   /**
    * Pull request of the files uploaded from the Asset Library being dragged to another column.
@@ -259,6 +271,21 @@
   };
 
   /**
+   * Move an entry that has passed the checks to the given stage.
+   * @param {UnpublishedEntry} entry Entry as it is in the store.
+   * @param {WorkflowStatus} status New status.
+   * @param {string | undefined} reviewedHeadSHA Head commit of the version the user has seen.
+   * @returns {Promise<void>}
+   */
+  const runMove = (entry, status, reviewedHeadSHA) =>
+    actions.runAction(
+      entry.workflow.pullRequest.branch,
+      updateWorkflowStatus(entry, status, { reviewedHeadSHA }),
+      STATUS_UPDATE_MESSAGES,
+      getWorkflowErrorMessage,
+    );
+
+  /**
    * Move the dragged entry to the given column, which changes the label on the pull request.
    * @param {WorkflowStatus} status New status.
    */
@@ -304,16 +331,20 @@
       return;
     }
 
-    await actions.runAction(
-      currentEntry.workflow.pullRequest.branch,
-      // Moving to the ready stage approves the pull request. A commit may have been pushed while
-      // the entry was being validated, so pin the approval to the version that was moved
-      updateWorkflowStatus(currentEntry, status, {
-        reviewedHeadSHA: entry.workflow.pullRequest.headSHA,
-      }),
-      STATUS_UPDATE_MESSAGES,
-      getWorkflowErrorMessage,
-    );
+    // Marking an entry ready approves the pull request, so what rides along is shown first
+    if (needsReadyConfirmation(entry, status)) {
+      // Another entry being asked about keeps the dialog
+      if (!showReadyDialog) {
+        readyEntry = entry;
+        showReadyDialog = true;
+      }
+
+      return;
+    }
+
+    // A commit may have been pushed while the entry was being validated, so pin the approval to the
+    // version that was moved
+    await runMove(currentEntry, status, entry.workflow.pullRequest.headSHA);
   };
 
   /**
@@ -652,6 +683,7 @@
   {publishDialogStrings.message}
   <ReviewWarning pullRequest={publishedEntry.workflow.pullRequest} />
   <AttachedFiles entry={publishedEntry} />
+  <UndescribedValues entry={publishedEntry} />
 </ConfirmationDialog>
 
 <PromptDialog
@@ -714,6 +746,19 @@
         STATUS_UPDATE_MESSAGES,
         getWorkflowErrorMessage,
       );
+    }
+  }}
+/>
+
+<ReadyDialog
+  bind:open={showReadyDialog}
+  entry={readyEntry}
+  onOk={async () => {
+    const shown = /** @type {UnpublishedEntry} */ (readyEntry);
+    const entry = getUnmovedEntry(shown);
+
+    if (entry && !isBusy(entry)) {
+      await runMove(entry, 'pending_publish', shown.workflow.pullRequest.headSHA);
     }
   }}
 />

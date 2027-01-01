@@ -1,8 +1,7 @@
 import { _ } from '@sveltia/i18n';
 
-import { getCollection, getCollectionLabel } from '$lib/services/contents/collection';
-import { getEntrySummary } from '$lib/services/contents/entry/summary';
 import { getListFormatter } from '$lib/services/contents/i18n';
+import { getCompanionEntryLabel } from '$lib/services/workflow/companion-entries';
 import { WORKFLOW_STAGES, WORKFLOW_STATUS_LABELS } from '$lib/services/workflow/constants';
 
 /**
@@ -196,21 +195,7 @@ export const getCompanionNotes = (entry, locale) => {
       return [];
     }
 
-    const items = entries.map(({ collectionName, entry: companion }) => {
-      const collection = getCollection(collectionName);
-
-      // The collection may have been removed from the configuration since the entry was saved
-      if (collection?._type !== 'entry') {
-        return companion.slug;
-      }
-
-      return _('workflow.companion_entry', {
-        values: {
-          collection: getCollectionLabel(collection, { useSingular: true }),
-          title: getEntrySummary(collection, companion),
-        },
-      });
-    });
+    const items = entries.map(getCompanionEntryLabel);
 
     return [_(key, { values: { entries: getListFormatter(locale).format(items) } })];
   };

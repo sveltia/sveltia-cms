@@ -12,7 +12,8 @@
  * - what some YAML tags give is taken as an empty object, and a `__proto__` property is dropped;
  * - an item of a List field with the `map_key_field` option can have a property named as the key,
  *   which the key replaces, and only the first of several images is read if the field takes one;
- * - a nested property named like an internal one of the editor is left out of the diff.
+ * - a nested property named like an internal one of the editor is left out of the editor, and a
+ *   save drops it.
  */
 
 import { isObject } from '@sveltia/utils/object';
@@ -98,9 +99,10 @@ const hasContentOutsideLocales = (file, content) => {
     return false;
   }
 
-  // The parser adds an empty body to front matter with no text below it
+  // The parser adds an empty body to front matter with no text below it. A stub without a value,
+  // e.g. that of a locale turned off since, has nothing to show either
   return Object.entries(content).some(
-    ([key, value]) => !allLocales.includes(key) && value !== undefined && value !== '',
+    ([key, value]) => !allLocales.includes(key) && (value ?? '') !== '',
   );
 };
 
@@ -190,7 +192,7 @@ const hasOpaqueData = (content) => {
 };
 
 /**
- * Check whether the given content has anything that’s left out of the diff, or could be, although
+ * Check whether the given content has anything that’s left out of the diff or the editor, although
  * it’s where the CMS reads it from: a locale without fields, a value lost while it’s converted for
  * the editor, data no key path leads to, or a nested property named like an internal one of the
  * editor. The top-level properties of each locale are shown, so they’re told from nested ones,
@@ -201,7 +203,7 @@ const hasOpaqueData = (content) => {
  * @param {any} content Parsed content.
  * @returns {boolean} Result.
  */
-const leavesOutContent = (file, content) => {
+export const leavesOutContent = (file, content) => {
   if (hasCustomParser(file)) {
     return false;
   }
@@ -229,7 +231,7 @@ const leavesOutContent = (file, content) => {
  * @param {BaseEntryListItem} file Entry file, with its text.
  * @returns {Promise<boolean>} Result.
  */
-const hasHiddenText = async (file) => {
+export const hasHiddenText = async (file) => {
   try {
     const { content, state } = await parseDetachedFile(file);
 

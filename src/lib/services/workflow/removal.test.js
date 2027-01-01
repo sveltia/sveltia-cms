@@ -35,6 +35,7 @@ const { additions } = vi.hoisted(() => ({
     cancelEntrySchedule: vi.fn(),
     deleteEntryComments: vi.fn(),
     moveEntryConversation: vi.fn(),
+    recordScheduleCommit: vi.fn(),
     renewEntrySchedule: vi.fn(),
   },
 }));
@@ -449,6 +450,10 @@ describe('workflow/removal', () => {
 
       expect(additions.cancelEntrySchedule).not.toHaveBeenCalled();
       // The removal was committed again, so the schedule follows it to the new commit
+      expect(additions.recordScheduleCommit).toHaveBeenCalledExactlyOnceWith(
+        'cms/posts/hello',
+        expect.objectContaining({ sha: entry.workflow.pullRequest.headSHA }),
+      );
       expect(additions.renewEntrySchedule).toHaveBeenCalledExactlyOnceWith(entry);
     });
 

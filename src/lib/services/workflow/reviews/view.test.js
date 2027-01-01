@@ -14,6 +14,7 @@ import {
   getLocalePath,
   getReviewErrorMessage,
   getReviewVisibility,
+  getWholePath,
   submitFromEditor,
   VERDICTS,
 } from '$lib/services/workflow/reviews/view';
@@ -105,6 +106,16 @@ describe('workflow/reviews/view', () => {
 
     expect(getLocalePath(entry, 'en', 'b.md')).toBe('a.md');
     expect(getLocalePath(entry, 'fr', 'b.md')).toBe('b.md');
+  });
+
+  test('gets the path of a comment on a whole file', () => {
+    const entry = /** @type {any} */ ({
+      locales: { en: { path: 'en.md' }, fr: { path: 'fr.md' } },
+    });
+
+    expect(getWholePath(entry, 'fr')).toBe('fr.md');
+    // Without the default locale
+    expect(getWholePath(entry, 'de')).toBe('en.md');
   });
 
   test('wraps an entry in a revision', () => {

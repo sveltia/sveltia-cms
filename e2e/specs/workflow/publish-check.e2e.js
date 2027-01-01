@@ -1,5 +1,5 @@
 import { expect, GITHUB_CONFIG, test } from '../../fixtures/test.js';
-import { openEntry } from '../../fixtures/ui.js';
+import { confirmMarkingAsReady, openEntry } from '../../fixtures/ui.js';
 
 /**
  * @import { Locator, Page } from '@playwright/test';
@@ -77,12 +77,14 @@ const openCollection = async (page, name) => {
  * Move the entry open in the editor to the Ready stage, then publish it.
  * @param {CMS} cms CMS.
  * @param {Page} page Page.
+ * @param {string} listed Path of the file listed as published along with the entry.
  */
-const markReadyAndPublish = async (cms, page) => {
+const markReadyAndPublish = async (cms, page, listed) => {
   await cms.chooseMenuItem(
     page.getByRole('button', { name: /Status: .*Draft/ }),
     page.getByRole('menuitemradio', { name: 'Ready' }),
   );
+  await confirmMarkingAsReady(page, listed);
   await expect(page.getByRole('button', { name: /Status: .*Ready/ })).toBeVisible();
   await page.getByRole('button', { name: 'Publish Entry' }).click();
   await page
@@ -125,7 +127,7 @@ test('publishes the rename of an author, along with the posts referring to it', 
     .toBe('---\ntitle: Hello\nauthor: ada-lovelace\n---\n');
 
   await openEntry(page, 'Ada', { checkTitle: false });
-  await markReadyAndPublish(cms, page);
+  await markReadyAndPublish(cms, page, 'content/posts/hello.md');
 
   // The vacated file and the rewritten post are what the CMS commits for a rename
   await expect.poll(() => github.pullRequests[0]?.state).toBe('merged');

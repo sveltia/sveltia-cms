@@ -25,6 +25,7 @@
   import ExternalReviewButton from '$lib/components/workflow/external-review-button.svelte';
   import ReviewWarning from '$lib/components/workflow/review-warning.svelte';
   import SaveAndPublishMenuItem from '$lib/components/workflow/save-and-publish-menu-item.svelte';
+  import UndescribedValues from '$lib/components/workflow/undescribed-values.svelte';
   import { getAdditions } from '$lib/services/app/additions';
   import { SAVE_SHORTCUT } from '$lib/services/app/shortcuts';
   import { getCollection } from '$lib/services/contents/collection';
@@ -274,6 +275,7 @@
     <CompareWithPublishedButton variant="tertiary" />
   {/if}
   <AttachedFiles {entry} />
+  <UndescribedValues {entry} />
 </ConfirmationDialog>
 
 <Toast bind:show={showErrorToast}>

@@ -380,6 +380,35 @@ describe('getLocaleDiffs() with the unsaved changes', () => {
   });
 });
 
+describe('getLocaleDiffs() with properties named like internal ones', () => {
+  /**
+   * Create a draft without unsaved files.
+   * @returns {any} Draft.
+   */
+  const draft = () => createDraft({ defaultLocale: 'en', files: {} });
+
+  test('shows one a file holds, whether or not the content is normalized', () => {
+    const published = createRevision({ en: { title: 'A' } });
+    const branch = createRevision({ en: { title: 'A', 'meta.__sc_x': 'text' } });
+    const [diff] = getLocaleDiffs({ draft: draft(), from: published, to: branch });
+
+    expect(diff.others.map(({ keyPath }) => keyPath)).toContain('meta.__sc_x');
+  });
+
+  test('leaves out those the editor added to the draft', () => {
+    const saved = createRevision({ en: { title: 'A' } });
+    const unsaved = createRevision({ en: { title: 'B', 'tags.0.__sc_item_id': 'x' } });
+
+    const [diff] = getLocaleDiffs({
+      draft: draft(),
+      from: saved,
+      to: { ...unsaved, unsaved: true },
+    });
+
+    expect([...diff.values, ...diff.others].map(({ keyPath }) => keyPath)).toEqual(['title']);
+  });
+});
+
 describe('getLocaleDiffs() with an unsaved file', () => {
   test('shows the name of a file not saved yet in place of its blob URL', () => {
     const blobURL = `blob:${window.location.origin}/${crypto.randomUUID()}`;

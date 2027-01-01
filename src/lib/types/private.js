@@ -356,8 +356,8 @@
  * @property {Date} [date] Commit date for a Git backend.
  * @property {string} [parentSha] Git object ID of the commit’s parent, for a Git backend that may
  * make the commit on top of someone else’s commit to another file rather than on the head the site
- * data reflects: GitLab and Gitea/Forgejo only check the files being changed. `undefined` for a
- * backend that refuses a commit unless the branch is still at that head, like GitHub.
+ * data reflects: GitLab and Gitea/Forgejo only check the files being changed. GitHub, which
+ * refuses a commit unless the branch is still at that head, gives that head.
  * @property {Record<string, { sha: string, file?: Blob }>} files Map of committed files. The key is
  * a file path, and the value is an object containing the Git object ID of the updated file. The
  * blob object is also included for the local backend.
@@ -688,9 +688,10 @@
  * @property {string[]} [previousPaths] File paths the entry occupied before the pull request
  * renamed it, which happens when the slug is edited. They’re used to match the draft with its
  * published counterpart, which would otherwise be listed as a separate entry.
- * @property {CompanionEntry[]} [companions] Entries in other collections that were created or
- * edited from a Relation field of the entry and committed to its pull request, so they’re reviewed
- * and published along with it.
+ * @property {CompanionEntry[]} [companions] Entries in other collections that the pull request
+ * creates or changes, so they’re reviewed and published along with the entry. The CMS commits one
+ * created or edited from a Relation field of the entry, but nothing requires the entry to refer to
+ * it.
  * @property {CompanionFileVersion[]} [companionFiles] Pull request’s version of each companion
  * file of the entry that the pull request touches. See the `companion_files` collection option.
  */
@@ -707,9 +708,10 @@
  */
 
 /**
- * An entry that rides along in the pull request of another entry, which it was created or edited
- * for from a Relation field with the quick-add dialog. It isn’t on the board on its own: the pull
- * request stands for the entry it was opened for, whose card lists it.
+ * An entry that rides along in the pull request of another entry, typically because it was created
+ * or edited from a Relation field of that entry with the quick-add dialog, though nothing requires
+ * the entry to refer to it. It isn’t on the board on its own: the pull request stands for the
+ * entry it was opened for, whose card lists it.
  * @typedef {object} CompanionEntry
  * @property {string} collectionName Name of the collection the entry belongs to.
  * @property {Entry} entry Entry as it stands on the pull request’s branch. An existing entry keeps

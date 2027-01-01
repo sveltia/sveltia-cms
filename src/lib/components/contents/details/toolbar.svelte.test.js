@@ -50,6 +50,7 @@ import {
 import { createMockDraft, renderWithDraft } from '$lib/test/draft';
 import { storeSchedule } from '$lib/test/schedules';
 import { getShownToastText, waitForToastsToHide } from '$lib/test/toast';
+import { createCompanion } from '$lib/test/workflow';
 
 import Toolbar from './toolbar.svelte';
 
@@ -1569,6 +1570,66 @@ describe('Toolbar', () => {
       await vi.waitFor(() =>
         expect(updateWorkflowStatus).toHaveBeenCalledWith(unpublishedEntry, 'pending_publish'),
       );
+    });
+
+    test('lists what’s published along with a saved draft being marked ready', async () => {
+      const entry = {
+        ...unpublishedEntry,
+        workflow: {
+          ...unpublishedEntry.workflow,
+          companions: [createCompanion('about', 'About Us')],
+        },
+      };
+
+      await initTestConfig({
+        backend: { name: 'github', repo: 'me/site' },
+        publish_mode: { type: 'editorial_workflow', stages: ['draft', 'pending_publish'] },
+        collections: [postsCollection],
+      });
+      vi.mocked(saveEntry).mockResolvedValue(/** @type {any} */ (entry));
+      allUnpublishedEntries.current = [/** @type {any} */ (entry)];
+
+      await renderToolbar();
+      await page.getByRole('button', { name: 'Save' }).click();
+
+      const dialog = page.getByRole('alertdialog', { name: 'Mark as Ready' });
+
+      await expect
+        .element(dialog.getByRole('listitem').first())
+        .toMatchTextContent('content/sections/about.md');
+      await dialog.getByRole('button', { name: 'Later' }).click();
+      await expect.element(dialog).not.toBeInTheDocument();
+      expect(updateWorkflowStatus).not.toHaveBeenCalled();
+    });
+
+    test('lists the values the editor doesn’t show of a saved draft being marked ready', async () => {
+      const entry = {
+        ...unpublishedEntry,
+        locales: {
+          _default: {
+            ...unpublishedEntry.locales._default,
+            content: { title: 'Hello', redirect_to: '/x' },
+          },
+        },
+      };
+
+      await initTestConfig({
+        backend: { name: 'github', repo: 'me/site' },
+        publish_mode: { type: 'editorial_workflow', stages: ['draft', 'pending_publish'] },
+        collections: [postsCollection],
+      });
+      vi.mocked(saveEntry).mockResolvedValue(/** @type {any} */ (entry));
+      allUnpublishedEntries.current = [/** @type {any} */ (entry)];
+
+      await renderToolbar();
+      await page.getByRole('button', { name: 'Save' }).click();
+
+      const dialog = page.getByRole('alertdialog', { name: 'Mark as Ready' });
+
+      await expect.element(dialog.getByRole('listitem')).toMatchTextContent('redirect_to: "/x"');
+      await dialog.getByRole('button', { name: 'Later' }).click();
+      await expect.element(dialog).not.toBeInTheDocument();
+      expect(updateWorkflowStatus).not.toHaveBeenCalled();
     });
 
     test('saves and publishes in one go when direct publishing is enabled', async () => {

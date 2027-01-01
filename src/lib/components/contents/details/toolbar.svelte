@@ -27,10 +27,12 @@
   import ReviewButton from '$lib/components/contents/details/review-button.svelte';
   import SaveConflictDialog from '$lib/components/contents/details/save-conflict-dialog.svelte';
   import SaveTemplateDialog from '$lib/components/contents/details/save-template-dialog.svelte';
+  import AttachedFiles from '$lib/components/workflow/attached-files.svelte';
   import EntryStatusMenu from '$lib/components/workflow/entry-status-menu.svelte';
   import PublishEntryButton from '$lib/components/workflow/publish-entry-button.svelte';
   import SaveAndPublishButton from '$lib/components/workflow/save-and-publish-button.svelte';
   import SaveAndPublishMenuItem from '$lib/components/workflow/save-and-publish-menu-item.svelte';
+  import UndescribedValues from '$lib/components/workflow/undescribed-values.svelte';
   import { getAdditions } from '$lib/services/app/additions';
   import { goto, overlayTitle } from '$lib/services/app/navigation';
   import { SAVE_SHORTCUT } from '$lib/services/app/shortcuts';
@@ -642,6 +644,11 @@
       ? 'workflow.confirm_marking_as_ready'
       : 'workflow.confirm_sending_for_review',
   )}
+  <!-- Marking the entry ready approves its pull request, so what rides along is shown -->
+  {#if saveControl.reviewStage === 'pending_publish' && saveControl.reviewEntry}
+    <AttachedFiles entry={saveControl.reviewEntry} />
+    <UndescribedValues entry={saveControl.reviewEntry} />
+  {/if}
 </ConfirmationDialog>
 
 <EntryRemoval

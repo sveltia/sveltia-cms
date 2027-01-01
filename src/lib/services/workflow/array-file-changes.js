@@ -67,9 +67,36 @@ const fetchBaseEntries = async (path, folder) => {
 };
 
 /**
+ * Leave out the entries of a file that are the same in an earlier version of it. Entries can be
+ * reordered or inserted, so they’re matched by content rather than position, and each earlier one
+ * accounts for only one entry.
+ * @param {Entry[]} entries Entries of the file.
+ * @param {Entry[]} baseEntries Entries of the earlier version.
+ * @returns {{ changed: Entry[], unmatched: Entry[] }} Added or changed entries, and the earlier
+ * ones that have been changed or removed.
+ */
+export const matchArrayEntries = (entries, baseEntries) => {
+  const unmatched = baseEntries.map((entry) => ({ entry, contents: getContents(entry) }));
+
+  const changed = entries.filter((entry) => {
+    const contents = getContents(entry);
+    const index = unmatched.findIndex((base) => equal(base.contents, contents));
+
+    if (index === -1) {
+      return true;
+    }
+
+    unmatched.splice(index, 1);
+
+    return false;
+  });
+
+  return { changed, unmatched: unmatched.map(({ entry }) => entry) };
+};
+
+/**
  * Find the entries a change set adds or changes in the files holding all the entries of their
- * collection. Entries can be reordered or inserted, so they’re matched with those on the base
- * branch by content rather than position, each one of which accounts for only one entry.
+ * collection. See {@link matchArrayEntries}.
  * @param {ArrayFileEntry[]} arrayEntries Entries of the files the set changes.
  * @returns {Promise<Set<Entry>>} Added or changed entries.
  * @throws {Error} When the base version of a file can’t be read. The entries can’t be told apart
@@ -78,20 +105,12 @@ const fetchBaseEntries = async (path, folder) => {
 export const findChangedArrayEntries = async (arrayEntries) => {
   const changed = await Promise.all(
     [...Map.groupBy(arrayEntries, ({ path }) => path)].map(async ([path, items]) => {
-      const unmatched = (await fetchBaseEntries(path, items[0].folder)).map(getContents);
+      const baseEntries = await fetchBaseEntries(path, items[0].folder);
 
-      return items.flatMap(({ entry }) => {
-        const contents = getContents(entry);
-        const index = unmatched.findIndex((base) => equal(base, contents));
-
-        if (index === -1) {
-          return [entry];
-        }
-
-        unmatched.splice(index, 1);
-
-        return [];
-      });
+      return matchArrayEntries(
+        items.map(({ entry }) => entry),
+        baseEntries,
+      ).changed;
     }),
   );
 

@@ -13,6 +13,7 @@ import { canMoveToStatus } from '$lib/services/workflow/validate';
 import { initTestConfig } from '$lib/test/config';
 import { createMockDraft, renderWithDraft } from '$lib/test/draft';
 import { waitForToastsToHide } from '$lib/test/toast';
+import { createCompanion } from '$lib/test/workflow';
 
 import EntryStatusMenu from './entry-status-menu.svelte';
 
@@ -31,7 +32,7 @@ const entry = /** @type {any} */ ({
   workflow: {
     status: 'draft',
     collectionName: 'posts',
-    pullRequest: { number: 1, branch: 'cms/posts/hello' },
+    pullRequest: { number: 1, branch: 'cms/posts/hello', files: [] },
   },
 });
 
@@ -101,6 +102,129 @@ describe('EntryStatusMenu', () => {
         reviewedHeadSHA: 'old',
       }),
     );
+  });
+
+  test('asks before marking ready an entry that others are published along with', async () => {
+    /**
+     * Get the entry with a companion entry and the given head commit.
+     * @param {string} headSHA Head commit.
+     * @returns {any} Entry.
+     */
+    const withCompanion = (headSHA) => ({
+      ...entry,
+      workflow: {
+        ...entry.workflow,
+        pullRequest: { ...entry.workflow.pullRequest, headSHA },
+        companions: [createCompanion('about', 'About Us')],
+      },
+    });
+
+    // A commit has been pushed since the editor was opened
+    const storeEntry = withCompanion('new');
+
+    vi.mocked(updateWorkflowStatus).mockResolvedValue(storeEntry);
+    allUnpublishedEntries.current = [storeEntry];
+
+    await renderWithDraft(EntryStatusMenu, {
+      draft: createMockDraft({ draft: { isNew: false, originalEntry: withCompanion('old') } }),
+      props: { entry: storeEntry },
+    });
+
+    const button = page.getByRole('button', { name: 'Status: \u2068Draft\u2069' });
+    const dialog = page.getByRole('alertdialog', { name: 'Mark as Ready' });
+
+    await button.click();
+    await page.getByRole('menuitemradio', { name: 'Ready' }).click();
+    await expect
+      .element(dialog.getByRole('listitem').first())
+      .toMatchTextContent('content/sections/about.md');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(updateWorkflowStatus).not.toHaveBeenCalled();
+
+    // The stage can be picked again
+    await button.click();
+    await expect
+      .element(page.getByRole('menuitemradio', { name: 'Draft' }))
+      .toHaveAttribute('aria-checked', 'true');
+    await page.getByRole('menuitemradio', { name: 'Ready' }).click();
+    await dialog.getByRole('button', { name: 'Mark as Ready' }).click();
+
+    await vi.waitFor(() =>
+      expect(updateWorkflowStatus).toHaveBeenCalledExactlyOnceWith(storeEntry, 'pending_publish', {
+        reviewedHeadSHA: 'old',
+      }),
+    );
+  });
+
+  test('doesn’t ask when moving such an entry to another stage', async () => {
+    const withFile = {
+      ...entry,
+      workflow: {
+        ...entry.workflow,
+        pullRequest: {
+          ...entry.workflow.pullRequest,
+          files: [{ path: 'static/uploads/photo.png' }],
+        },
+      },
+    };
+
+    vi.mocked(updateWorkflowStatus).mockResolvedValue(withFile);
+    allUnpublishedEntries.current = [withFile];
+
+    await renderWithDraft(EntryStatusMenu, {
+      draft: createMockDraft(),
+      props: { entry: withFile },
+    });
+
+    await page.getByRole('button').click();
+    await page.getByRole('menuitemradio', { name: 'In Review' }).click();
+
+    await vi.waitFor(() => expect(updateWorkflowStatus).toHaveBeenCalled());
+    await expect.element(page.getByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
+  test('asks before marking ready an entry with values the editor doesn’t show', async () => {
+    await initTestConfig({
+      publish_mode: 'editorial_workflow',
+      collections: [{ name: 'posts', folder: 'content/posts', fields: [{ name: 'title' }] }],
+    });
+
+    const hidden = {
+      ...entry,
+      locales: {
+        _default: {
+          slug: 'hello',
+          path: 'content/posts/hello.md',
+          content: { title: 'Hello', redirect_to: 'https://example.com/' },
+        },
+      },
+    };
+
+    vi.mocked(updateWorkflowStatus).mockResolvedValue(hidden);
+    allUnpublishedEntries.current = [hidden];
+
+    await renderWithDraft(EntryStatusMenu, {
+      draft: createMockDraft(),
+      props: { entry: hidden },
+    });
+
+    const dialog = page.getByRole('alertdialog', { name: 'Mark as Ready' });
+
+    await page.getByRole('button').click();
+    await page.getByRole('menuitemradio', { name: 'Ready' }).click();
+    await expect
+      .element(dialog.getByRole('listitem'))
+      .toMatchTextContent(/redirect_to: "https:\/\/example\.com\/"/);
+    await expect
+      .element(dialog)
+      .toMatchTextContent(/Check the values below, then mark the entry as ready\./);
+    await expect
+      .element(dialog)
+      .toMatchTextContent(/which the editor doesn’t show, will be published too/);
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(updateWorkflowStatus).not.toHaveBeenCalled();
   });
 
   test('asks before taking back an entry scheduled to be published', async () => {

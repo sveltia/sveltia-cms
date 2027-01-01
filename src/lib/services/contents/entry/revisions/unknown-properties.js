@@ -67,6 +67,16 @@ const isDescribed = ({ field, keyPath, content }) => {
 };
 
 /**
+ * Get the top-level field the value at a key path is in. A value without one is listed apart from
+ * the others, as one no field holds, in the Review dialog.
+ * @param {Field[]} fields Field list of the entry.
+ * @param {FieldKeyPath} keyPath Key path.
+ * @returns {Field | undefined} Field.
+ */
+export const getTopLevelField = (fields, keyPath) =>
+  fields.find(({ name }) => name === getTopLevelKey(keyPath));
+
+/**
  * Get a key path without the list indexes, to tell which property of an item it’s for.
  * @param {FieldKeyPath} keyPath Key path, e.g. `authors.0.twitter`.
  * @returns {string} Property, e.g. `authors.twitter`.

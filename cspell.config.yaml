@@ -158,6 +158,7 @@ words:
   - objectformat
   - oids
   - Ollama
+  - omap
   - onclickcapture
   - ondragovercapture
   - ondropcapture
@@ -237,6 +238,7 @@ words:
   - unadded
   - unapprove
   - uncaptioned
+  - undescribed
   - unflatten
   - unflattened
   - unflattening
@@ -253,6 +255,7 @@ words:
   - unsavable
   - unsets
   - unsettable
+  - unshown
   - unsubscribers
   - Uploadcare
   - videographer

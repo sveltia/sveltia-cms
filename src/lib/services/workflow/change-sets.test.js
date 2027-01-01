@@ -17,6 +17,7 @@ import { getCollection } from '$lib/services/contents/collection';
 import { matchesCollectionFilter } from '$lib/services/contents/collection/entries';
 import { getCollectionFile } from '$lib/services/contents/collection/files';
 import { getEntryFoldersByPath } from '$lib/services/contents/folders';
+import { findUnshownFilePaths } from '$lib/services/workflow/change-set-content';
 import {
   changeSetRequests,
   getChangeSetName,
@@ -123,6 +124,9 @@ vi.mock('$lib/services/contents/entry/paths', () => ({
 vi.mock('$lib/services/contents/folders', () => ({ getEntryFoldersByPath: vi.fn(() => []) }));
 vi.mock('$lib/services/workflow', () => ({
   canMergePullRequest: vi.fn((request) => request.canMerge !== false),
+}));
+vi.mock('$lib/services/workflow/change-set-content', () => ({
+  findUnshownFilePaths: vi.fn(async () => []),
 }));
 vi.mock('$lib/services/workflow/branch', async (importOriginal) => ({
   truncateSlugBytes: /** @type {any} */ (await importOriginal()).truncateSlugBytes,
@@ -590,11 +594,11 @@ describe('moveChangeSet() approval', () => {
 });
 
 describe('verifyChangeSet()', () => {
-  test('accepts the files the CMS has listed', () => {
-    expect(() => verifyChangeSet(createRequest(), createState())).not.toThrow();
+  test('accepts the files the CMS has listed', async () => {
+    await expect(verifyChangeSet(createRequest(), createState())).resolves.toBeUndefined();
   });
 
-  test('accepts a removal and a rename of listed files', () => {
+  test('accepts a removal and a rename of listed files', async () => {
     const request = createRequest({ files: [{ path: 'content/a.md' }, { path: 'content/b.md' }] });
 
     const state = createState({
@@ -604,7 +608,7 @@ describe('verifyChangeSet()', () => {
       ],
     });
 
-    expect(() => verifyChangeSet(request, state)).not.toThrow();
+    await expect(verifyChangeSet(request, state)).resolves.toBeUndefined();
   });
 
   test.each([
@@ -626,8 +630,8 @@ describe('verifyChangeSet()', () => {
       },
       'other_changes',
     ],
-  ])('refuses %o', (props, reason) => {
-    expect(() => verifyChangeSet(createRequest(), createState(props))).toThrow(
+  ])('refuses %o', async (props, reason) => {
+    await expect(verifyChangeSet(createRequest(), createState(props))).rejects.toThrow(
       expect.objectContaining({
         message: PUBLISH_REFUSED,
         cause: expect.objectContaining({ reason }),
@@ -635,21 +639,23 @@ describe('verifyChangeSet()', () => {
     );
   });
 
-  test('refuses files that are not content, or in the CMS folder', () => {
-    ['ci.yml', 'admin/a.js'].forEach((path) => {
-      const request = createRequest({ files: [{ path }] });
-      const state = createState({ files: [{ path, status: 'added', mode: '100644' }] });
+  test('refuses files that are not content, or in the CMS folder', async () => {
+    await Promise.all(
+      ['ci.yml', 'admin/a.js'].map(async (path) => {
+        const request = createRequest({ files: [{ path }] });
+        const state = createState({ files: [{ path, status: 'added', mode: '100644' }] });
 
-      expect(() => verifyChangeSet(request, state)).toThrow(PUBLISH_REFUSED);
-    });
+        await expect(verifyChangeSet(request, state)).rejects.toThrow(PUBLISH_REFUSED);
+      }),
+    );
   });
 
-  test('accepts entry template files, and nothing else in their folder', () => {
+  test('accepts entry template files, and nothing else in their folder', async () => {
     /**
      * Verify a set changing the file at the given path.
      * @param {string} path File path.
      * @param {string} [mode] File mode.
-     * @returns {void}
+     * @returns {Promise<void>}
      */
     const verify = (path, mode = '100644') =>
       verifyChangeSet(
@@ -657,29 +663,33 @@ describe('verifyChangeSet()', () => {
         createState({ files: [{ path, status: 'added', mode }] }),
       );
 
-    expect(() => verify('.sveltia/templates/posts/rfc.json')).not.toThrow();
+    await expect(verify('.sveltia/templates/posts/rfc.json')).resolves.toBeUndefined();
 
-    [
-      '.sveltia/templates/posts/rfc.js',
-      '.sveltia/templates/posts/a/rfc.json',
-      '.sveltia/templates/rfc.json',
-      '.sveltia/templates/posts/.gitattributes',
-    ].forEach((path) => {
-      expect(() => verify(path)).toThrow(PUBLISH_REFUSED);
-    });
+    await Promise.all(
+      [
+        '.sveltia/templates/posts/rfc.js',
+        '.sveltia/templates/posts/a/rfc.json',
+        '.sveltia/templates/rfc.json',
+        '.sveltia/templates/posts/.gitattributes',
+      ].map(async (path) => {
+        await expect(verify(path)).rejects.toThrow(PUBLISH_REFUSED);
+      }),
+    );
 
     // The CMS folder is still off limits
     vi.mocked(isInCmsFolder).mockReturnValueOnce(true);
-    expect(() => verify('.sveltia/templates/admin/config.json')).toThrow(PUBLISH_REFUSED);
+    await expect(verify('.sveltia/templates/admin/config.json')).rejects.toThrow(PUBLISH_REFUSED);
 
     // Nor a symbolic link
-    expect(() => verify('.sveltia/templates/posts/rfc.json', '120000')).toThrow(PUBLISH_REFUSED);
+    await expect(verify('.sveltia/templates/posts/rfc.json', '120000')).rejects.toThrow(
+      PUBLISH_REFUSED,
+    );
   });
 
-  test('refuses a change to the private config file', () => {
+  test('refuses a change to the private config file', async () => {
     vi.mocked(getPrivateConfigFile).mockReturnValue({ path: 'content/a.md', type: 'text/yaml' });
 
-    expect(() => verifyChangeSet(createRequest(), createState())).toThrow(PUBLISH_REFUSED);
+    await expect(verifyChangeSet(createRequest(), createState())).rejects.toThrow(PUBLISH_REFUSED);
 
     // Nor move it
     const moved = createState({
@@ -687,11 +697,11 @@ describe('verifyChangeSet()', () => {
     });
 
     vi.mocked(getPrivateConfigFile).mockReturnValue({ path: 'content/b.md', type: 'text/yaml' });
-    expect(() => verifyChangeSet(createRequest(), moved)).toThrow(PUBLISH_REFUSED);
+    await expect(verifyChangeSet(createRequest(), moved)).rejects.toThrow(PUBLISH_REFUSED);
     vi.mocked(getPrivateConfigFile).mockReset();
   });
 
-  test('refuses a file moved out of the CMS folder', () => {
+  test('refuses a file moved out of the CMS folder', async () => {
     const request = createRequest({ files: [{ path: 'content/a.md' }] });
 
     const state = createState({
@@ -706,14 +716,29 @@ describe('verifyChangeSet()', () => {
     });
 
     vi.mocked(isInCmsFolder).mockImplementation((path) => path === 'content/admin.md');
-    expect(() => verifyChangeSet(request, state)).toThrow(PUBLISH_REFUSED);
+    await expect(verifyChangeSet(request, state)).rejects.toThrow(PUBLISH_REFUSED);
     vi.mocked(isInCmsFolder).mockReset();
   });
 
-  test('refuses a request without a head on record', () => {
-    expect(() => verifyChangeSet(createRequest({ headSHA: undefined }), createState())).toThrow(
-      PUBLISH_REFUSED,
+  test('refuses entry files the CMS can’t show in full', async () => {
+    const request = createRequest();
+    const state = createState();
+
+    vi.mocked(findUnshownFilePaths).mockResolvedValueOnce(['content/a.md']);
+
+    await expect(verifyChangeSet(request, state)).rejects.toThrow(
+      expect.objectContaining({
+        message: PUBLISH_REFUSED,
+        cause: { reason: 'other_changes', paths: ['content/a.md'] },
+      }),
     );
+    expect(findUnshownFilePaths).toHaveBeenCalledExactlyOnceWith(request, state);
+  });
+
+  test('refuses a request without a head on record', async () => {
+    await expect(
+      verifyChangeSet(createRequest({ headSHA: undefined }), createState()),
+    ).rejects.toThrow(PUBLISH_REFUSED);
   });
 });
 
@@ -854,6 +879,13 @@ describe('publishChangeSet()', () => {
 
   test('does nothing when refused', async () => {
     workflow.fetchMergeState.mockResolvedValue(createState({ headSHA: 'zzz' }));
+    await expect(publishChangeSet(createRequest())).rejects.toThrow(PUBLISH_REFUSED);
+    expect(callEventHooks).not.toHaveBeenCalled();
+    expect(workflow.publish).not.toHaveBeenCalled();
+  });
+
+  test('does nothing when the set holds content the CMS can’t show', async () => {
+    vi.mocked(findUnshownFilePaths).mockResolvedValueOnce(['content/a.md']);
     await expect(publishChangeSet(createRequest())).rejects.toThrow(PUBLISH_REFUSED);
     expect(callEventHooks).not.toHaveBeenCalled();
     expect(workflow.publish).not.toHaveBeenCalled();
@@ -1137,10 +1169,12 @@ describe('collections of a change set', () => {
     vi.mocked(getEntryFoldersByPath).mockReset();
   });
 
-  test('judges a folder placeholder like a file next to it', () => {
+  test('judges a folder placeholder like a file next to it', async () => {
     const files = [{ path: 'content/sub/.gitkeep', status: 'added', mode: '100644' }];
 
-    expect(() => verifyChangeSet(createRequest({ files }), createState({ files }))).not.toThrow();
+    await expect(
+      verifyChangeSet(createRequest({ files }), createState({ files })),
+    ).resolves.toBeUndefined();
   });
 });
 

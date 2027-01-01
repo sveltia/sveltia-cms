@@ -10,7 +10,7 @@
   /**
    * @import { Snippet } from 'svelte';
    * @import { DiffLine, DiffRow, MediaDiff } from '$lib/services/contents/entry/revisions/diff';
-   * @import { InternalLocaleCode } from '$lib/types/private';
+   * @import { EntryDraft, InternalLocaleCode } from '$lib/types/private';
    */
 
   /**
@@ -20,10 +20,18 @@
    * @property {InternalLocaleCode} [locale] Locale of the content. Missing for a raw file diff.
    * @property {MediaDiff} [media] Files a File or Image field refers to, shown as thumbnails.
    * @property {Snippet} [actions] Content below the diff, e.g. a button to comment on the field.
+   * @property {EntryDraft} [draft] Draft of the entry, which the thumbnails are found with.
    */
 
   /** @type {Props} */
-  let { label, rows, locale = undefined, media = undefined, actions = undefined } = $props();
+  let {
+    label,
+    rows,
+    locale = undefined,
+    media = undefined,
+    actions = undefined,
+    draft = undefined,
+  } = $props();
 
   /** Language of the content, unless the locale isn’t a valid language tag. */
   const lang = $derived(locale ? getCanonicalLocale(locale) : undefined);
@@ -51,6 +59,7 @@
               field={media.field}
               typedKeyPath={media.typedKeyPath}
               {locale}
+              {draft}
             />
           {/if}
         </div>

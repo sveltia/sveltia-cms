@@ -1,6 +1,7 @@
 import { toRaw } from '@sveltia/utils/object';
 import equal from 'fast-deep-equal';
 
+import { filterRealValues } from '$lib/services/contents/draft';
 import { getVisibleValues } from '$lib/services/contents/draft/conditions';
 import { normalizeContentMap } from '$lib/services/contents/draft/create/normalize';
 import { getDraftFieldArgs } from '$lib/services/contents/entry/fields';
@@ -107,6 +108,22 @@ const getNormalizedContentMap = (revision, draft) =>
   });
 
 /**
+ * Get the content of a revision in a locale, as it’s to be compared. The internal properties the
+ * editor adds to a draft aren’t part of the content, but whatever a file holds is, even a property
+ * named like one, which has to be seen before it’s published.
+ * @param {Revision | undefined} revision Revision.
+ * @param {Record<InternalLocaleCode, Record<string, any>> | undefined} normalizedContentMap
+ * Normalized content of the revision, if it’s to be compared normalized.
+ * @param {InternalLocaleCode} locale Locale.
+ * @returns {Record<string, any>} Content.
+ */
+const getComparedContent = (revision, normalizedContentMap, locale) => {
+  const content = (normalizedContentMap ?? getEntryContentMap(revision?.entry))[locale] ?? {};
+
+  return revision?.unsaved ? filterRealValues(content) : content;
+};
+
+/**
  * Get the text of a revision’s files, one after another, each under its path, which is compared
  * when the files can’t be parsed.
  * @param {Revision | undefined} revision Revision.
@@ -163,8 +180,8 @@ export const getLocaleDiffs = ({ draft, from, to, showUnchanged = false }) => {
     .map((locale) => {
       const diffs = diffContent({
         ...getDraftFieldArgs(draft),
-        from: (fromContent ?? getEntryContentMap(from?.entry))[locale] ?? {},
-        to: (toContent ?? getEntryContentMap(to?.entry))[locale] ?? {},
+        from: getComparedContent(from, fromContent, locale),
+        to: getComparedContent(to, toContent, locale),
         fields: draft.fields,
         locale,
         fileNames: normalize ? getFileNames(draft) : undefined,

@@ -401,6 +401,9 @@ export const commitWorkflowChanges = async ({
     deletionGroup,
   });
 
+  // Tells whether a scheduled publish can follow the commit, here or once it’s all stored
+  getAdditions()?.recordScheduleCommit(branch, commit);
+
   const commitAuthor = getCommitAuthor();
   const { date: commitDate } = commit;
 

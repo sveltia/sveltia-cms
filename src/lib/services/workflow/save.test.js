@@ -25,7 +25,11 @@ import { createMockForkPullRequest } from '$lib/test/factories';
 import { classifyFiles, createCompanion, createEntry, workflowService } from '$lib/test/workflow';
 
 const { additions } = vi.hoisted(() => ({
-  additions: { cancelEntrySchedule: vi.fn(), renewEntrySchedule: vi.fn() },
+  additions: {
+    cancelEntrySchedule: vi.fn(),
+    recordScheduleCommit: vi.fn(),
+    renewEntrySchedule: vi.fn(),
+  },
 }));
 
 vi.mock('$lib/services/app/additions', () => ({ getAdditions: vi.fn(() => additions) }));
@@ -827,6 +831,10 @@ describe('workflow/save', () => {
 
       expect(results.savedEntries[0].id).toBe(existing.id);
       // A publish scheduled with Sveltia CMS Additions follows the entry to the new commit
+      expect(additions.recordScheduleCommit).toHaveBeenCalledExactlyOnceWith(
+        'cms/posts/hello',
+        expect.objectContaining({ sha: 'def' }),
+      );
       expect(additions.renewEntrySchedule).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
           workflow: expect.objectContaining({

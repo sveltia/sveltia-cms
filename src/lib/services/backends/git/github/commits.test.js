@@ -251,6 +251,7 @@ describe('GitHub commits service', () => {
       expect(result).toEqual({
         sha: 'new-commit-sha',
         date: new Date('2023-01-01T00:00:00Z'),
+        parentSha: 'base-commit-sha',
         files: {
           'content/test-entry.md': { sha: 'file-sha-1' },
           'content/updated-entry.md': { sha: 'file-sha-2' },
@@ -1235,6 +1236,7 @@ describe('GitHub commits service', () => {
       expect(result).toEqual({
         sha: 'sha-2',
         date: new Date('2023-01-02T00:00:00Z'),
+        parentSha: 'loaded-head-sha',
         files: {
           'content/entry.json': { sha: 'e' },
           'images/image1.webp': { sha: 'i1' },

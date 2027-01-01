@@ -650,3 +650,16 @@ export const checkWarningAfterOtherTabSaves = async (args) => {
   expect(host.received).toHaveLength(1);
   expect(host.readFile(path)).toBe('---\ntitle: First Post\n---\n\nHello from the other tab!\n');
 };
+
+/**
+ * Confirm that an entry is to be marked ready, in the dialog listing what’s published along with
+ * it. Without anything to list, there’s no such dialog.
+ * @param {Page} page Page.
+ * @param {string | string[]} path Path of the only file listed, or the texts of all the items.
+ */
+export const confirmMarkingAsReady = async (page, path) => {
+  const dialog = page.getByRole('alertdialog', { name: 'Mark as Ready' });
+
+  await expect(dialog.getByRole('listitem')).toContainText(path);
+  await dialog.getByRole('button', { name: 'Mark as Ready' }).click();
+};

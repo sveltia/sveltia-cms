@@ -138,6 +138,25 @@ describe('PublishEntryButton', () => {
     await expect.poll(() => window.location.hash).toBe('#/collections/posts');
   });
 
+  test('lists values the editor doesn’t show before publishing', async () => {
+    const entry = createMockWorkflowEntry({
+      status: 'pending_publish',
+      slug: 'hello',
+      content: { _default: { layout: 'evil' } },
+    });
+
+    allUnpublishedEntries.current = [entry];
+    await renderWithDraft(PublishEntryButton, {
+      draft: createEntryDraft(entry),
+      props: { entry },
+    });
+    await page.getByRole('button', { name: 'Publish Entry' }).click();
+
+    await expect
+      .element(page.getByRole('alertdialog').getByRole('listitem'))
+      .toMatchTextContent('layout: "evil"');
+  });
+
   test('warns of requested changes in the confirmation', async () => {
     const entry = createEntry('pending_publish', 'hello', { number: 9 });
 
