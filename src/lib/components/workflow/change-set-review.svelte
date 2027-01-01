@@ -13,7 +13,6 @@
     EmptyState,
     Menu,
     MenuButton,
-    MenuItemRadio,
     Toast,
   } from '@sveltia/ui';
   import { onMount, untrack } from 'svelte';
@@ -24,6 +23,7 @@
   import ReviewWarning from '$lib/components/workflow/review-warning.svelte';
   import RequestReview from '$lib/components/workflow/reviews/request-review.svelte';
   import ReviewCommentField from '$lib/components/workflow/reviews/review-comment-field.svelte';
+  import StageMenuItems from '$lib/components/workflow/stage-menu-items.svelte';
   import StatusBadge from '$lib/components/workflow/status-badge.svelte';
   import UndescribedValues from '$lib/components/workflow/undescribed-values.svelte';
   import { goto } from '$lib/services/app/navigation';
@@ -68,12 +68,6 @@
   let busy = $state(false);
   let errorMessage = $state('');
   let showError = $state(false);
-  /**
-   * Incremented after a status change, to render the menu items again: a menu item checks itself
-   * once clicked, and would stay checked when the change has failed, so the stage couldn’t be
-   * picked again.
-   */
-  let itemsVersion = $state(0);
   /** Whether a manual re-check of the deployment is in flight. */
   let rechecking = $state(false);
   /** Whether a review is being sent, which other actions wait for. */
@@ -269,8 +263,6 @@
       () => moveChangeSet(/** @type {WorkflowPullRequest} */ (request), status),
       'change_set.status_failed',
     );
-    // The item picked has checked itself, whether or not the move has gone through
-    itemsVersion += 1;
   };
 
   /**
@@ -279,15 +271,12 @@
    * @param {WorkflowStatus} status New stage.
    */
   const changeStage = async (status) => {
-    if (status === stage) {
+    // The menu is disabled until the values are known, but it was open already
+    if (status === 'pending_publish' && checking) {
       return;
     }
 
-    if (status === 'pending_publish' && checking) {
-      // The menu is disabled until the values are known, but it was open already. The item picked
-      // has checked itself
-      itemsVersion += 1;
-    } else if (status === 'pending_publish' && (values?.failed || values?.changes.length)) {
+    if (status === 'pending_publish' && (values?.failed || values?.changes.length)) {
       showReadyDialog = true;
     } else {
       await moveToStage(status);
@@ -381,17 +370,7 @@
       >
         {#snippet popup()}
           <Menu ariaLabel={_('change_set.change_status')}>
-            {#key itemsVersion}
-              {#each stages as status (status)}
-                <MenuItemRadio
-                  label={_(WORKFLOW_STATUS_LABELS[status])}
-                  checked={status === stage}
-                  onChange={() => {
-                    changeStage(status);
-                  }}
-                />
-              {/each}
-            {/key}
+            <StageMenuItems {stages} current={stage} onSelect={changeStage} />
           </Menu>
         {/snippet}
       </MenuButton>
@@ -518,10 +497,6 @@
   okDisabled={checking || unseen || !request}
   onOk={async () => {
     await moveToStage('pending_publish');
-  }}
-  onClose={() => {
-    // The menu item picked has checked itself, whether or not the user has agreed
-    itemsVersion += 1;
   }}
 >
   {_('change_set.confirm_marking_as_ready')}

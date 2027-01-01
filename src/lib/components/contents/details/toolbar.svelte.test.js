@@ -1,3 +1,4 @@
+import { isMac } from '@sveltia/utils/events';
 import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { cleanup } from 'vitest-browser-svelte';
@@ -1632,6 +1633,129 @@ describe('Toolbar', () => {
       expect(updateWorkflowStatus).not.toHaveBeenCalled();
     });
 
+    describe('the next step of a saved draft', () => {
+      const send = page.getByRole('button', { name: 'Send for Review' });
+      const save = page.getByRole('button', { name: 'Save', exact: true });
+      /**
+       * Render the toolbar for the saved draft.
+       * @returns {Promise<{ draft: any, entryDraft: any }>} Draft and its state.
+       */
+      const renderSavedDraft = () => renderExisting({ originalEntry: unpublishedEntry });
+
+      /**
+       * Press the shortcut to save.
+       * @returns {boolean} Whether the browser’s own action has been prevented.
+       */
+      const pressSaveShortcut = () =>
+        !window.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            code: 'KeyS',
+            key: 's',
+            ctrlKey: !isMac(),
+            metaKey: isMac(),
+            cancelable: true,
+          }),
+        );
+
+      test('takes the place of the Save button until the draft is modified', async () => {
+        const { draft } = await renderSavedDraft();
+
+        await expect.element(send).toBeEnabled();
+        await expect.element(save).not.toBeInTheDocument();
+        expect(pressSaveShortcut()).toBe(true);
+
+        draft.currentValues._default.title = 'Hi';
+        await expect.element(save).toBeEnabled();
+        await expect.element(send).not.toBeInTheDocument();
+      });
+
+      test('moves the entry on, then gives the focus to the status menu', async () => {
+        const { promise, resolve } = Promise.withResolvers();
+
+        vi.mocked(updateWorkflowStatus).mockImplementation(async () => {
+          await promise;
+
+          const moved = {
+            ...unpublishedEntry,
+            workflow: { ...unpublishedEntry.workflow, status: 'pending_review' },
+          };
+
+          allUnpublishedEntries.current = [moved];
+
+          return moved;
+        });
+
+        await renderSavedDraft();
+        await send.click();
+        await expect.element(send).toBeDisabled();
+        resolve(undefined);
+
+        await expect.element(send).not.toBeInTheDocument();
+        await expect.element(save).toBeDisabled();
+        await expect
+          .element(page.getByRole('button', { name: 'Status: \u2068In Review\u2069' }))
+          .toHaveFocus();
+        expect(updateWorkflowStatus).toHaveBeenCalledExactlyOnceWith(
+          unpublishedEntry,
+          'pending_review',
+          { reviewedHeadSHA: undefined },
+        );
+      });
+
+      test('marks the entry ready without a review stage, once confirmed', async () => {
+        const entry = {
+          ...unpublishedEntry,
+          workflow: {
+            ...unpublishedEntry.workflow,
+            companions: [createCompanion('about', 'About Us')],
+          },
+        };
+
+        await initTestConfig({
+          backend: { name: 'github', repo: 'me/site' },
+          publish_mode: { type: 'editorial_workflow', stages: ['draft', 'pending_publish'] },
+          collections: [postsCollection],
+        });
+        allUnpublishedEntries.current = [/** @type {any} */ (entry)];
+        await renderExisting({ originalEntry: entry });
+
+        const ready = page.getByRole('button', { name: 'Mark as Ready' });
+        const dialog = page.getByRole('alertdialog', { name: 'Mark as Ready' });
+
+        await ready.click();
+        await dialog.getByRole('button', { name: 'Cancel' }).click();
+        await expect.element(dialog).not.toBeInTheDocument();
+        await expect.element(ready).toHaveFocus();
+        expect(updateWorkflowStatus).not.toHaveBeenCalled();
+
+        await ready.click();
+        await dialog.getByRole('button', { name: 'Mark as Ready' }).click();
+        await vi.waitFor(() => expect(updateWorkflowStatus).toHaveBeenCalledOnce());
+        await expect
+          .element(page.getByRole('button', { name: 'Status: \u2068Draft\u2069' }))
+          .toHaveFocus();
+      });
+
+      test('isn’t offered on a small screen', async () => {
+        env.isSmallScreen = true;
+        await renderSavedDraft();
+
+        await expect.element(save).toBeDisabled();
+        await expect.element(send).not.toBeInTheDocument();
+      });
+
+      test('isn’t offered while the pull request is being merged', async () => {
+        publishingBranches.current = [unpublishedEntry.workflow.pullRequest.branch];
+        onTestFinished(() => {
+          publishingBranches.current = [];
+        });
+        await renderSavedDraft();
+
+        await expect.element(save).toBeDisabled();
+        await expect.element(send).not.toBeInTheDocument();
+      });
+    });
+
     test('saves and publishes in one go when direct publishing is enabled', async () => {
       await initTestConfig({
         backend: { name: 'github', repo: 'me/site' },
@@ -2318,8 +2442,14 @@ describe('Toolbar', () => {
 
       const toolbar = page.getByRole('toolbar', { name: 'Primary' });
 
-      expect(toolbar.element().querySelector('h2')).toBeNull();
+      // The collection name is on a row of its own, above the title
+      expect(
+        [...toolbar.element().querySelectorAll('h2 .truncated-text')].map((el) => el.textContent),
+      ).toEqual(['Posts', 'Hello']);
       expect(toolbar.getByRole('button', { name: 'View on Live Site' }).elements()).toHaveLength(0);
+      expect(toolbar.getByRole('button', { name: 'Review', exact: true }).elements()).toHaveLength(
+        0,
+      );
 
       const menu = await openMenu();
 
@@ -2336,6 +2466,7 @@ describe('Toolbar', () => {
         'Slug',
         'Backlinks',
         'AI Assistant',
+        'Review Changes…',
         'Duplicate',
         'Discard',
         'Delete',
@@ -2346,6 +2477,80 @@ describe('Toolbar', () => {
       ]);
       // The pane options are for large screens
       expect(menu.getByRole('menuitemcheckbox').elements()).toHaveLength(0);
+    });
+
+    test('reviews from the menu on a small screen, then focuses the menu button', async () => {
+      env.isSmallScreen = true;
+      env.isLargeScreen = false;
+
+      await renderExisting();
+
+      const optionsButton = page.getByRole('button', { name: 'Show Editor Options' });
+      const item = (await openMenu()).getByRole('menuitem', { name: 'Review Changes…' });
+
+      await item.click();
+
+      const dialog = page.getByRole('dialog', { name: 'Review', exact: true });
+
+      await expect.element(dialog).toBeVisible();
+      await dialog.getByRole('button', { name: 'Close' }).click();
+      await expect.element(dialog).not.toBeInTheDocument();
+      await expect.element(optionsButton).toHaveFocus();
+    });
+
+    test('can’t review unsaved changes from the menu on a small screen', async () => {
+      env.isSmallScreen = true;
+      env.isLargeScreen = false;
+
+      const { draft } = await renderExisting();
+
+      draft.currentValues._default.title = 'Hi';
+      await expect.element(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
+
+      const item = (await openMenu()).getByRole('menuitem', { name: 'Review Changes…' });
+
+      await expect.element(item).toBeDisabled();
+      await expect.element(item).toHaveAttribute('title', 'Save your changes before reviewing.');
+    });
+
+    test.each([
+      [true, 'save'],
+      [false, 'publish'],
+    ])('shows the skip-CI button as an icon only to save: %s', async (skipCI, action) => {
+      env.isSmallScreen = true;
+      env.isLargeScreen = false;
+      await initTestConfig({
+        backend: { name: 'github', repo: 'me/site', skip_ci: skipCI },
+        collections: [postsCollection],
+      });
+
+      const { draft } = await renderExisting();
+
+      draft.currentValues._default.title = 'Hi';
+
+      const button = page.getByRole('button', {
+        name: action === 'save' ? 'Save' : 'Publish',
+        exact: true,
+      });
+
+      await expect.element(button).toBeEnabled();
+      expect(button.element().classList.contains('iconic')).toBe(action === 'save');
+    });
+
+    test.each([
+      ['a small screen', true],
+      ['a large screen', false],
+    ])('shows the Save button as an icon only on %s', async (_name, isSmallScreen) => {
+      env.isSmallScreen = isSmallScreen;
+
+      const { draft } = await renderExisting();
+
+      draft.currentValues._default.title = 'Hi';
+
+      const save = page.getByRole('button', { name: 'Save', exact: true });
+
+      await expect.element(save).toBeEnabled();
+      expect(save.element().classList.contains('iconic')).toBe(isSmallScreen);
     });
 
     test('leaves a collection that opted out of the workflow alone', async () => {
@@ -2386,7 +2591,9 @@ describe('Toolbar', () => {
       setEntries([helloEntry]);
       vi.mocked(discardWorkflowEntry).mockResolvedValue(undefined);
 
-      await renderExisting();
+      const { draft } = await renderExisting();
+
+      draft.currentValues._default.title = 'Hi';
 
       const toolbar = page.getByRole('toolbar', { name: 'Primary' });
 

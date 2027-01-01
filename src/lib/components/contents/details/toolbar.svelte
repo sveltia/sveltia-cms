@@ -9,8 +9,6 @@
     Menu,
     MenuButton,
     MenuItem,
-    Spacer,
-    SplitButton,
     Toast,
     Toolbar,
     TruncatedText,
@@ -18,6 +16,7 @@
   import { onMount } from 'svelte';
 
   import BackButton from '$lib/components/common/page-toolbar/back-button.svelte';
+  import SaveButton from '$lib/components/common/save-button.svelte';
   import ResetDialog from '$lib/components/contents/details/editor/reset-dialog.svelte';
   import ResetMenuItems from '$lib/components/contents/details/editor/reset-menu-items.svelte';
   import ValidationErrorsToast from '$lib/components/contents/details/editor/validation-errors-toast.svelte';
@@ -35,7 +34,7 @@
   import UndescribedValues from '$lib/components/workflow/undescribed-values.svelte';
   import { getAdditions } from '$lib/services/app/additions';
   import { goto, overlayTitle } from '$lib/services/app/navigation';
-  import { SAVE_SHORTCUT } from '$lib/services/app/shortcuts';
+  import { preventBrowserSave, SAVE_SHORTCUT } from '$lib/services/app/shortcuts';
   import { backend } from '$lib/services/backends';
   import { saveProgress } from '$lib/services/backends/commit-progress';
   import { skipCIEnabled, skipCIOffered } from '$lib/services/backends/git/shared/integration';
@@ -86,7 +85,12 @@
   import { getDiscardDialogStrings } from '$lib/services/workflow/dialogs';
   import { getPullRequestMenuURL } from '$lib/services/workflow/external-review';
   import { getForkHead } from '$lib/services/workflow/forks';
-  import { getCollectionPublishModeOptions } from '$lib/services/workflow/stages';
+  import {
+    getCollectionPublishModeOptions,
+    getEntryStage,
+    getNextStage,
+    getStageActionLabelKey,
+  } from '$lib/services/workflow/stages';
   import { isContributorRestricted } from '$lib/services/workflow/write-access';
 
   /**
@@ -113,6 +117,11 @@
   let menuButton = $state();
   /** @type {EntryRemoval | undefined} */
   let entryRemoval = $state();
+  /** @type {ReviewButton | undefined} */
+  let reviewButton = $state();
+  /** @type {EntryStatusMenu | undefined} */
+  let entryStatusMenu = $state();
+  let changingStatus = $state(false);
   const resetMenu = createResetMenuState(() => {
     const draft = entryDraft.current;
     const drafts = draft ? getFileDrafts(draft).map((file) => file.draft) : [];
@@ -260,8 +269,10 @@
     !!unpublishedEntry &&
       publishingBranches.current.includes(unpublishedEntry.workflow.pullRequest.branch),
   );
-  const { separatePublishButton, saveBeforePublish, saveLabelKey } = $derived(
+  const { separatePublishButton, saveBeforePublish, saveLabelKey, nextStepStage } = $derived(
     getSaveControlState({
+      stage: unpublishedEntry && getEntryStage(unpublishedEntry, collection),
+      nextStage: unpublishedEntry && getNextStage(unpublishedEntry, collection),
       publishMode: getCollectionPublishModeOptions(collection).type,
       useWorkflow,
       directPublish,
@@ -276,6 +287,16 @@
     }),
   );
   const saveLabel = $derived(_(saveLabelKey));
+  // With automatic deployments turned off by default, the button publishes rather than saves
+  const skipCILabelKey = $derived(
+    skipCIEnabled.current
+      ? saveControl.saving
+        ? 'saving'
+        : 'save'
+      : saveControl.saving
+        ? 'publishing'
+        : 'publish',
+  );
   // Props shared by the buttons that save the entry
   const saveButtonProps = $derived({
     disabled: controlsDisabled || !modified,
@@ -311,6 +332,9 @@
   });
 </script>
 
+<!-- The button for the next step has taken the place of the Save button and its shortcut -->
+<svelte:window onkeydown={nextStepStage ? preventBrowserSave : undefined} />
+
 {#snippet overflowButtons()}
   {#if !disabled && collection && originalEntry}
     <PreviewLinkButton
@@ -333,11 +357,15 @@
       goBackFromEntryEditor(collectionName);
     }}
   />
-  {#if env.isSmallScreen}
-    <Spacer flex />
-  {:else}
-    <h2 role="none" class="selectable-text">
-      {#if !notFound}
+  <h2 role="none" class={['selectable-text', { compact: env.isSmallScreen }]}>
+    {#if !notFound}
+      {#if env.isSmallScreen && !isNew}
+        <!-- A small screen has no room for both on one row -->
+        <span role="none" class="collection">
+          <TruncatedText><bdi>{collectionLabel}</bdi></TruncatedText>
+        </span>
+        <TruncatedText><bdi>{entrySummary}</bdi></TruncatedText>
+      {:else}
         <TruncatedText>
           {#if isNew}
             {title}
@@ -346,8 +374,8 @@
           {/if}
         </TruncatedText>
       {/if}
-    </h2>
-  {/if}
+    {/if}
+  </h2>
   {#if additions}
     <additions.EntryViewers />
   {/if}
@@ -358,10 +386,26 @@
     <additions.ScheduleBadge entry={unpublishedEntry} />
   {/if}
   {#if unpublishedEntry && !locked}
-    <EntryStatusMenu entry={unpublishedEntry} disabled={controlsDisabled} />
+    <EntryStatusMenu
+      bind:this={entryStatusMenu}
+      bind:updating={changingStatus}
+      entry={unpublishedEntry}
+      disabled={controlsDisabled}
+    />
   {/if}
   {#if unpublishedEntry}
-    <ReviewButton entry={unpublishedEntry} disabled={controlsDisabled} {modified} />
+    <ReviewButton
+      bind:this={reviewButton}
+      entry={unpublishedEntry}
+      disabled={controlsDisabled}
+      {modified}
+      onClose={() => {
+        // On a large screen, the focus goes back to the button that opened the dialog
+        if (env.isSmallScreen) {
+          menuButton?.focus();
+        }
+      }}
+    />
   {/if}
   <!-- Announced politely as the count changes, for a save that takes a while -->
   <span class="save-progress" aria-live="polite">
@@ -388,19 +432,21 @@
   {:else if locked || publishable}
     <!-- Nothing to save: the entry is read-only, or shown for reference until the deletion is
     carried out. Otherwise, the button to publish the entry comes with the one to save it -->
-  {:else if skipCIOffered.current && !useWorkflow}
-    <SplitButton
-      {...saveButtonProps}
+  {:else if nextStepStage}
+    <Button
       variant="primary"
-      label={_(
-        skipCIEnabled.current
-          ? saveControl.saving
-            ? 'saving'
-            : 'save'
-          : saveControl.saving
-            ? 'publishing'
-            : 'publish',
-      )}
+      label={_(getStageActionLabelKey('draft', nextStepStage))}
+      disabled={controlsDisabled || changingStatus}
+      onclick={(/** @type {MouseEvent} */ event) => {
+        entryStatusMenu?.moveTo(nextStepStage, /** @type {HTMLElement} */ (event.currentTarget));
+      }}
+    />
+  {:else if skipCIOffered.current && !useWorkflow}
+    <SaveButton
+      {...saveButtonProps}
+      saving={saveControl.saving}
+      keepLabel={!skipCIEnabled.current}
+      label={_(skipCILabelKey)}
     >
       {#snippet popup()}
         <!-- Show the opposite option: if automatic deployments are enabled, allow to disable it -->
@@ -413,18 +459,18 @@
           />
         </Menu>
       {/snippet}
-    </SplitButton>
+    </SaveButton>
   {:else if directPublish}
     <!-- Saving keeps the entry as a draft for review, while the popup item publishes it now -->
-    <SplitButton {...saveButtonProps} variant="primary" label={saveLabel}>
+    <SaveButton {...saveButtonProps} saving={saveControl.saving} label={saveLabel}>
       {#snippet popup()}
         <Menu>
           <SaveAndPublishMenuItem blocked={directPublishBlocked} {save} />
         </Menu>
       {/snippet}
-    </SplitButton>
+    </SaveButton>
   {:else}
-    <Button {...saveButtonProps} variant="primary" label={saveLabel} />
+    <SaveButton {...saveButtonProps} saving={saveControl.saving} label={saveLabel} />
   {/if}
   {#if unpublishedEntry && showPublishControl}
     <!-- Kept while its button is hidden, so a dialog it has opened survives the draft changing, as
@@ -435,6 +481,7 @@
       {modified}
       {save}
       {saveLabel}
+      saving={saveControl.saving}
       {directPublish}
       {directPublishBlocked}
       separateSave={separatePublishButton}
@@ -469,6 +516,17 @@
               />
             {/each}
             <Divider />
+          {/if}
+          <!-- Named apart from the Review panel above, which lists what has been said -->
+          {#if unpublishedEntry && reviewButton?.isOffered()}
+            <MenuItem
+              label={_('workflow.review.review_changes')}
+              title={modified ? _('workflow.review.unsaved') : undefined}
+              disabled={controlsDisabled || modified}
+              onclick={() => {
+                reviewButton?.open();
+              }}
+            />
           {/if}
         {/if}
         {#if !disabled && !isNew}
@@ -698,6 +756,19 @@
 </AlertDialog>
 
 <style>
+  h2.compact[role='none'] {
+    /* Make the most of the little room there is for the title, which can shrink to nothing: cut it
+      at any character, as cutting it at a word can leave most of the room empty. The role makes
+      this more specific than the styles of the toolbar itself */
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding-inline: 4px;
+    font-size: var(--sui-font-size-md);
+    line-height: var(--sui-line-height-tight);
+    word-break: break-all;
+  }
+
   .save-progress {
     color: var(--sui-color-text-secondary);
     font-size: var(--sui-font-size-sm);

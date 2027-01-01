@@ -231,7 +231,7 @@ describe('ChangeSetReview', () => {
   test('moves and publishes the set', async () => {
     await renderReview([{ path: 'static/a.png' }]);
     await page.getByRole('button', { name: /^Status:/ }).click();
-    await page.getByRole('menuitemradio', { name: 'In Review' }).click();
+    await page.getByRole('menuitem', { name: 'Send for Review' }).click();
     await vi.waitFor(() =>
       expect(moveChangeSet).toHaveBeenCalledWith(expect.anything(), 'pending_review'),
     );
@@ -263,7 +263,7 @@ describe('ChangeSetReview', () => {
      */
     const pickStage = async (name) => {
       await page.getByRole('button', { name: /^Status:/ }).click();
-      await page.getByRole('menuitemradio', { name }).click();
+      await page.getByRole('menuitem', { name }).click();
     };
 
     test('lists them on the page, and before publishing', async () => {
@@ -288,19 +288,19 @@ describe('ChangeSetReview', () => {
       const dialog = page.getByRole('alertdialog');
 
       // Nothing is approved by another stage
-      await pickStage('In Review');
+      await pickStage('Send for Review');
       await vi.waitFor(() =>
         expect(moveChangeSet).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'pending_review'),
       );
 
-      await pickStage('Ready');
+      await pickStage('Mark as Ready');
       await expect.element(dialog.getByRole('listitem')).toMatchTextContent('layout');
       await dialog.getByRole('button', { name: 'Cancel' }).click();
       await expect.element(dialog).not.toBeInTheDocument();
       expect(moveChangeSet).toHaveBeenCalledOnce();
 
       // The stage can be picked again
-      await pickStage('Ready');
+      await pickStage('Mark as Ready');
       await dialog.getByRole('button', { name: 'Mark as Ready' }).click();
       await vi.waitFor(() =>
         expect(moveChangeSet).toHaveBeenLastCalledWith(expect.anything(), 'pending_publish'),
@@ -312,7 +312,7 @@ describe('ChangeSetReview', () => {
       await renderReview(files);
 
       await expect.element(page.getByText('couldn’t be checked', { exact: false })).toBeVisible();
-      await pickStage('Ready');
+      await pickStage('Mark as Ready');
       await expect
         .element(page.getByRole('alertdialog').getByText('couldn’t be checked', { exact: false }))
         .toBeVisible();
@@ -327,14 +327,14 @@ describe('ChangeSetReview', () => {
 
       vi.mocked(getChangeSetValues).mockReturnValueOnce(/** @type {any} */ (promise));
       changeSetRequests.current = [{ ...changeSetRequests.current[0], headSHA: 'new' }];
-      await page.getByRole('menuitemradio', { name: 'Ready' }).click();
+      await page.getByRole('menuitem', { name: 'Mark as Ready' }).click();
 
       const dialog = page.getByRole('alertdialog');
 
       await expect.element(dialog).not.toBeInTheDocument();
       expect(moveChangeSet).not.toHaveBeenCalled();
       resolve(values);
-      await pickStage('Ready');
+      await pickStage('Mark as Ready');
       await expect.element(dialog.getByRole('listitem')).toMatchTextContent('layout');
     });
 
@@ -394,17 +394,15 @@ describe('ChangeSetReview', () => {
     vi.mocked(moveChangeSet).mockRejectedValueOnce(new Error('Failed'));
     await renderReview([{ path: 'static/a.png' }]);
     await page.getByRole('button', { name: /^Status:/ }).click();
-    await page.getByRole('menuitemradio', { name: 'Ready' }).click();
+    await page.getByRole('menuitem', { name: 'Mark as Ready' }).click();
 
     await expect
       .element(page.getByText('Couldn’t change the status', { exact: false }))
       .toBeVisible();
 
-    // The stage the set is in is left alone, and the failed one can be picked again
+    // The failed move can be picked again
     await page.getByRole('button', { name: /^Status:/ }).click();
-    await page.getByRole('menuitemradio', { name: 'Draft' }).click();
-    await page.getByRole('button', { name: /^Status:/ }).click();
-    await page.getByRole('menuitemradio', { name: 'Ready' }).click();
+    await page.getByRole('menuitem', { name: 'Mark as Ready' }).click();
     await vi.waitFor(() => expect(moveChangeSet).toHaveBeenCalledTimes(2));
   });
 

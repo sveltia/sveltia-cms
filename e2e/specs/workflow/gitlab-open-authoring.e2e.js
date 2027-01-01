@@ -368,8 +368,8 @@ test.describe('as a contributor', () => {
 
       await statusButton.click();
       // A contributor can’t mark an entry ready to be published
-      await expect(page.getByRole('menuitemradio')).toHaveText([/Draft/, /In Review/]);
-      await page.getByRole('menuitemradio', { name: 'In Review' }).click();
+      await expect(page.getByRole('menuitem')).toHaveText(['Send for Review']);
+      await page.getByRole('menuitem', { name: 'Send for Review' }).click();
 
       await expect
         .poll(() => gitlab.mergeRequests)

@@ -182,7 +182,7 @@ const expectProductAt = async (github, branch, slug) => {
 const publish = async (cms, page, github, listed) => {
   await cms.chooseMenuItem(
     page.getByRole('button', { name: /Status: .*Draft/ }),
-    page.getByRole('menuitemradio', { name: 'Ready' }),
+    page.getByRole('menuitem', { name: 'Mark as Ready' }),
   );
 
   if (listed) {

@@ -214,12 +214,19 @@ export class CMS {
    * Change the Editorial Workflow status of the entry open in the editor with its status menu.
    * @param {RegExp} current Name of the status menu button, showing the current status, e.g.
    * `/Status: .*Draft/`.
-   * @param {string} status New status, e.g. `In Review`.
+   * @param {'Draft' | 'In Review' | 'Ready'} status New status.
    */
   async changeStatus(current, status) {
+    // The menu items are named by the action, which depends on the status to move from
+    const action = {
+      Draft: 'Return to Draft',
+      'In Review': current.source.includes('Draft') ? 'Send for Review' : 'Return to Review',
+      Ready: 'Mark as Ready',
+    }[status];
+
     await this.chooseMenuItem(
       this.page.getByRole('button', { name: current }),
-      this.page.getByRole('menuitemradio', { name: status }),
+      this.page.getByRole('menuitem', { name: action }),
     );
   }
 

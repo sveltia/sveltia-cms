@@ -27,10 +27,10 @@ export const getCollectionPublishModeOptions = (collection) =>
 
 /**
  * Get the review stages an unpublished entry in the given collection moves through, which are the
- * options in the editor’s status menu. They’re configured with the `stages` option of the
- * `publish_mode` option, and Preview Workflow has the drafting stage only. An Open Authoring
- * contributor always gets the stages available to them, whatever the collection says: their last
- * step is to hand the entry over for review.
+ * stages the editor’s status menu moves an entry between. They’re configured with the `stages`
+ * option of the `publish_mode` option, and Preview Workflow has the drafting stage only. An Open
+ * Authoring contributor always gets the stages available to them, whatever the collection says:
+ * their last step is to hand the entry over for review.
  * @param {Collection | undefined} collection Collection. `undefined` falls back to the site-level
  * publish mode.
  * @returns {WorkflowStatus[]} Stages, ordered from the earliest to the latest.
@@ -107,6 +107,25 @@ export const getNextStage = (entry, collection) => {
   const stage = resolveStage(entry.workflow.status, stages);
 
   return stage === 'pending_deletion' ? undefined : stages[stages.indexOf(stage) + 1];
+};
+
+/**
+ * Get the i18n key of the label naming the action that moves an entry from one stage to another, as
+ * offered in the editor’s status menu and next-step button.
+ * @param {WorkflowStatus} status Stage the entry is in.
+ * @param {WorkflowStatus} newStatus Stage to move it to.
+ * @returns {string} I18n key.
+ */
+export const getStageActionLabelKey = (status, newStatus) => {
+  if (newStatus === 'draft') {
+    return 'workflow.return_to_draft';
+  }
+
+  if (newStatus === 'pending_review') {
+    return status === 'draft' ? 'workflow.send_for_review' : 'workflow.return_to_review';
+  }
+
+  return 'workflow.mark_as_ready';
 };
 
 /**

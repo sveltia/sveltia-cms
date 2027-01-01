@@ -116,7 +116,7 @@ test.describe('CMS.registerValidator() with Editorial Workflow', () => {
 
     await cms.chooseMenuItem(
       page.getByRole('button', { name: /Status: .*Draft/ }),
-      page.getByRole('menuitemradio', { name: 'In Review' }),
+      page.getByRole('menuitem', { name: 'Send for Review' }),
     );
     await expect(editor.getByText('The body repeats the title').first()).toBeVisible();
     await expect(

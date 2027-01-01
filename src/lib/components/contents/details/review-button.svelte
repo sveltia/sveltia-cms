@@ -2,11 +2,12 @@
   @component
   Editor toolbar button that opens the Review dialog, for someone who can review the entry and isn’t
   its author. It’s also what reads the reviews once the editor is open, so the count on the sidebar
-  and the notice about requested changes are right. The dialog is in the `workflow` chunk.
+  and the notice about requested changes are right. The dialog is in the `workflow` chunk. A small
+  screen has no room for the button, so the editor options menu offers to open the dialog instead.
 -->
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Button, Icon } from '@sveltia/ui';
+  import { Button } from '@sveltia/ui';
   import { untrack } from 'svelte';
 
   import { env } from '$lib/services/user/env.svelte';
@@ -28,10 +29,11 @@
    * @property {boolean} [disabled] Whether to disable the button.
    * @property {boolean} [modified] Whether the draft has unsaved changes, which the dialog doesn’t
    * show.
+   * @property {() => void} [onClose] Function called once the dialog is closed.
    */
 
   /** @type {Props} */
-  let { entry, disabled = false, modified = false } = $props();
+  let { entry, disabled = false, modified = false, onClose = undefined } = $props();
 
   let requested = $state(false);
   let showDialog = $state(false);
@@ -40,6 +42,7 @@
   const number = $derived(pullRequest.number);
   const isBranchAuthor = $derived(isAssumedBranchAuthor(entry));
   const permissions = $derived(getReviewPermissions(entry, { isBranchAuthor }));
+  const offered = $derived(permissions.canComment && !permissions.isAuthor);
   const ReviewDialog = $derived(
     requested && workflowServices.loaded.current ? workflowServices.get().ReviewDialog : undefined,
   );
@@ -60,9 +63,15 @@
   });
 
   /**
+   * Check whether the user is offered to review the entry.
+   * @returns {boolean} Result.
+   */
+  export const isOffered = () => offered;
+
+  /**
    * Open the dialog, loading it first.
    */
-  const open = async () => {
+  export const open = async () => {
     requested = true;
 
     try {
@@ -75,24 +84,19 @@
   };
 </script>
 
-{#if permissions.canComment && !permissions.isAuthor}
+{#if offered && !env.isSmallScreen}
   <Button
     variant="ghost"
-    iconic={env.isSmallScreen}
-    label={env.isSmallScreen ? undefined : _('workflow.review.review')}
+    label={_('workflow.review.review')}
     aria-label={_('workflow.review.review')}
     title={modified ? _('workflow.review.unsaved') : undefined}
     disabled={disabled || modified}
     onclick={() => {
       open();
     }}
-  >
-    {#if env.isSmallScreen}
-      <Icon name="rate_review" />
-    {/if}
-  </Button>
+  />
 {/if}
 
 {#if ReviewDialog}
-  <ReviewDialog bind:open={showDialog} {entry} {isBranchAuthor} />
+  <ReviewDialog bind:open={showDialog} {entry} {isBranchAuthor} {onClose} />
 {/if}

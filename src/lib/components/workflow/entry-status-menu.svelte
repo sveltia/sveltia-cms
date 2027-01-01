@@ -1,14 +1,17 @@
 <!--
   @component
-  Editor toolbar menu button to change the Editorial Workflow status of the entry being edited. With
-  Preview Workflow, there’s only the drafting stage to be in, so the status is shown as a badge.
+  Editor toolbar menu button that shows the Editorial Workflow status of the entry being edited, and
+  offers the actions that move it to another stage. With Preview Workflow, there’s only the drafting
+  stage to be in, so the status is shown as a badge.
 -->
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Alert, Menu, MenuButton, MenuItemRadio, Toast } from '@sveltia/ui';
+  import { Alert, Menu, MenuButton, Toast } from '@sveltia/ui';
+  import { tick } from 'svelte';
 
   import EntryErrorMessages from '$lib/components/contents/details/editor/entry-error-messages.svelte';
   import ReadyDialog from '$lib/components/workflow/ready-dialog.svelte';
+  import StageMenuItems from '$lib/components/workflow/stage-menu-items.svelte';
   import StatusBadge from '$lib/components/workflow/status-badge.svelte';
   import UnscheduleDialog from '$lib/components/workflow/unschedule-dialog.svelte';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
@@ -30,14 +33,22 @@
    * @typedef {object} Props
    * @property {UnpublishedEntry} entry Unpublished entry being edited.
    * @property {boolean} [disabled] Whether to disable the control.
+   * @property {boolean} [updating] Whether the status is being changed (bindable).
    */
 
   const entryDraft = getEntryDraftContext();
 
   /** @type {Props} */
-  let { entry, disabled = false } = $props();
+  let { entry, disabled = false, updating = $bindable(false) } = $props();
 
-  let updating = $state(false);
+  /** @type {MenuButton | undefined} */
+  let menuButton = $state();
+  /**
+   * Control outside the menu that has asked for the status change in progress, if any, which the
+   * focus is to be given back to, or moved on from once it has gone.
+   * @type {HTMLElement | undefined}
+   */
+  let opener;
   let showErrorToast = $state(false);
   let errorMessage = $state('');
   let showValidationToast = $state(false);
@@ -46,12 +57,6 @@
    * @type {string[]}
    */
   let entryErrorMessages = $state.raw([]);
-  /**
-   * Incremented when a status change fails or is blocked, to render the menu items again: a menu
-   * item checks itself once clicked, and would otherwise stay checked, so the stage couldn’t be
-   * picked again to retry.
-   */
-  let itemsVersion = $state(0);
   /**
    * Stage the user has picked for an entry scheduled to be published, which moving it to cancels,
    * while they’re asked whether to go ahead.
@@ -124,11 +129,7 @@
     // Set before validating, which can take a while, so a second change can’t get in
     updating = true;
 
-    const {
-      blocked,
-      skipped,
-      errorMessage: message,
-    } = await runWorkflowEditorAction({
+    const { blocked, errorMessage: message } = await runWorkflowEditorAction({
       entry: actedEntry,
       entryDraft,
       /**
@@ -148,17 +149,37 @@
 
     updating = false;
 
+    if (opener) {
+      // Disabling or removing the control has dropped the focus, unless the user has moved on
+      const { activeElement } = document;
+
+      if (!activeElement || activeElement === document.body || activeElement === opener) {
+        const target = blocked || message ? opener : menuButton;
+
+        // Wait for the control to be enabled again
+        await tick();
+        target?.focus();
+      }
+    }
+
     if (blocked) {
       entryErrorMessages = getEntryErrorMessages(draft?.validities);
       showValidationToast = true;
     } else if (message) {
       errorMessage = message;
       showErrorToast = true;
-    } else if (!skipped) {
-      return;
     }
+  };
 
-    itemsVersion += 1;
+  /**
+   * Move the entry to the given stage on behalf of a control outside the menu, going through the
+   * same confirmations and checks.
+   * @param {WorkflowStatus} newStatus New status.
+   * @param {HTMLElement} control Control that has been activated.
+   */
+  export const moveTo = (newStatus, control) => {
+    opener = control;
+    changeStatus(newStatus);
   };
 </script>
 
@@ -170,6 +191,7 @@
   </span>
 {:else}
   <MenuButton
+    bind:this={menuButton}
     variant="ghost"
     label={updating
       ? _('workflow.changing_status')
@@ -182,17 +204,14 @@
   >
     {#snippet popup()}
       <Menu ariaLabel={_('workflow.change_entry_status')}>
-        {#key itemsVersion}
-          {#each stages as _status (_status)}
-            <MenuItemRadio
-              label={_(WORKFLOW_STATUS_LABELS[_status])}
-              checked={_status === status}
-              onChange={() => {
-                changeStatus(_status);
-              }}
-            />
-          {/each}
-        {/key}
+        <StageMenuItems
+          {stages}
+          current={status}
+          onSelect={(newStatus) => {
+            opener = undefined;
+            changeStatus(newStatus);
+          }}
+        />
       </Menu>
     {/snippet}
   </MenuButton>
@@ -203,10 +222,6 @@
   status={unscheduleStatus}
   onOk={() => {
     changeStatus(/** @type {WorkflowStatus} */ (unscheduleStatus), { confirmed: true });
-  }}
-  onCancel={() => {
-    // The menu item picked has checked itself, which is undone unless the move goes ahead
-    itemsVersion += 1;
   }}
 />
 
@@ -220,9 +235,6 @@
     if (entryDraft.current === move.draft) {
       changeStatus(move.status, { readyConfirmed: move });
     }
-  }}
-  onCancel={() => {
-    itemsVersion += 1;
   }}
 />
 

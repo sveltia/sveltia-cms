@@ -82,7 +82,7 @@ const openCollection = async (page, name) => {
 const markReadyAndPublish = async (cms, page, listed) => {
   await cms.chooseMenuItem(
     page.getByRole('button', { name: /Status: .*Draft/ }),
-    page.getByRole('menuitemradio', { name: 'Ready' }),
+    page.getByRole('menuitem', { name: 'Mark as Ready' }),
   );
   await confirmMarkingAsReady(page, listed);
   await expect(page.getByRole('button', { name: /Status: .*Ready/ })).toBeVisible();

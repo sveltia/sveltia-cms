@@ -22,12 +22,10 @@
    * @property {UnpublishedEntry | undefined} entry Entry being marked ready, set by the time the
    * dialog is shown.
    * @property {() => void} onOk Function called when the user agrees.
-   * @property {() => void} [onCancel] Function called when the user doesn’t, however the dialog was
-   * dismissed: Cancel, the close button or Escape.
    */
 
   /** @type {Props} */
-  let { open = $bindable(false), entry, onOk, onCancel = undefined } = $props();
+  let { open = $bindable(false), entry, onOk } = $props();
 </script>
 
 <ConfirmationDialog
@@ -35,11 +33,6 @@
   title={_('workflow.mark_as_ready')}
   okLabel={_('workflow.mark_as_ready')}
   {onOk}
-  onClose={({ detail: { returnValue } }) => {
-    if (returnValue !== 'ok') {
-      onCancel?.();
-    }
-  }}
 >
   {_(
     entry && !hasAttachments(entry)

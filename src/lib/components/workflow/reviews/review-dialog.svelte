@@ -40,10 +40,11 @@
    * @property {boolean} [open] Whether the dialog is open.
    * @property {UnpublishedEntry} entry Entry under review.
    * @property {boolean} [isBranchAuthor] See `getReviewPermissions()`.
+   * @property {() => void} [onClose] Function called once the dialog is closed.
    */
 
   /** @type {Props} */
-  let { open = $bindable(false), entry, isBranchAuthor = false } = $props();
+  let { open = $bindable(false), entry, isBranchAuthor = false, onClose = undefined } = $props();
 
   const entryDraft = getEntryDraftContext();
 
@@ -169,6 +170,7 @@
   showOk={false}
   showCancel={false}
   showClose
+  {onClose}
 >
   <div role="none" class="review-dialog">
     {#if moved}

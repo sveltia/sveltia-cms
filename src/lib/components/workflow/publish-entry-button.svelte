@@ -7,17 +7,9 @@
 -->
 <script>
   import { _ } from '@sveltia/i18n';
-  import {
-    Alert,
-    Button,
-    ConfirmationDialog,
-    Menu,
-    MenuItem,
-    SplitButton,
-    Toast,
-  } from '@sveltia/ui';
-  import { matchesShortcuts } from '@sveltia/utils/events';
+  import { Alert, ConfirmationDialog, Menu, MenuItem, Toast } from '@sveltia/ui';
 
+  import SaveButton from '$lib/components/common/save-button.svelte';
   import EntryErrorMessages from '$lib/components/contents/details/editor/entry-error-messages.svelte';
   import AttachedFiles from '$lib/components/workflow/attached-files.svelte';
   import CompareWithPublishedButton from '$lib/components/workflow/compare-with-published-button.svelte';
@@ -27,7 +19,7 @@
   import SaveAndPublishMenuItem from '$lib/components/workflow/save-and-publish-menu-item.svelte';
   import UndescribedValues from '$lib/components/workflow/undescribed-values.svelte';
   import { getAdditions } from '$lib/services/app/additions';
-  import { SAVE_SHORTCUT } from '$lib/services/app/shortcuts';
+  import { preventBrowserSave, SAVE_SHORTCUT } from '$lib/services/app/shortcuts';
   import { getCollection } from '$lib/services/contents/collection';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
   import { getEntryErrorMessages } from '$lib/services/contents/draft/validate/reveal';
@@ -56,6 +48,8 @@
    * Function that saves the draft, and publishes it as well if asked, resolving to whether it was
    * saved.
    * @property {string} [saveLabel] Label of the Save button, which says when a save is in progress.
+   * @property {boolean} [saving] Whether a save is in progress, which the icon on the Save button
+   * of a small screen shows.
    * @property {boolean} [directPublish] Whether the changes can be saved and published in one go.
    * @property {boolean} [directPublishBlocked] Whether that’s disabled, because an entry that would
    * be published along with this one has to be reviewed.
@@ -74,6 +68,7 @@
     modified = false,
     save,
     saveLabel = _('save'),
+    saving = false,
     directPublish = false,
     directPublishBlocked = false,
     separateSave = false,
@@ -120,7 +115,8 @@
   // A removal has nothing to save, and a merge in flight can’t take any more changes
   const saveFirst = $derived(modified && !deletion && !merging);
   const buttonProps = $derived({
-    variant: /** @type {'primary'} */ ('primary'),
+    saving,
+    keepLabel: !saveFirst,
     disabled: disabled || (publishing && !saveFirst),
     ...(saveFirst
       ? {
@@ -151,13 +147,8 @@
    * @param {KeyboardEvent} event `keydown` event.
    */
   const onkeydown = (event) => {
-    if (
-      publishAction === 'publish' &&
-      !deletion &&
-      !saveFirst &&
-      matchesShortcuts(event, SAVE_SHORTCUT)
-    ) {
-      event.preventDefault();
+    if (publishAction === 'publish' && !deletion && !saveFirst) {
+      preventBrowserSave(event);
     }
   };
 
@@ -222,7 +213,7 @@
   <!-- Published by another button for now -->
 {:else if publishAction === 'publish'}
   {#if (!deletion && !separateSave) || schedulingOffered}
-    <SplitButton {...buttonProps}>
+    <SaveButton {...buttonProps}>
       {#snippet popup()}
         <Menu>
           {#if saveFirst && directPublish}
@@ -247,9 +238,9 @@
           {/if}
         </Menu>
       {/snippet}
-    </SplitButton>
+    </SaveButton>
   {:else}
-    <Button {...buttonProps} />
+    <SaveButton {...buttonProps} />
   {/if}
 {:else if publishAction === 'review'}
   <ExternalReviewButton pullRequest={entry.workflow.pullRequest} {disabled} />

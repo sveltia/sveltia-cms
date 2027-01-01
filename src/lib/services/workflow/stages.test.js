@@ -6,6 +6,7 @@ import {
   boardStages,
   getEntryStage,
   getNextStage,
+  getStageActionLabelKey,
   getStageOfEntry,
   getStagesOfEntry,
   getWorkflowStages,
@@ -98,6 +99,21 @@ describe('workflow/stages', () => {
 
     test('gives the drafting stage for an unknown status', () => {
       expect(resolveStage(/** @type {any} */ ('unknown'), [])).toBe('draft');
+    });
+  });
+
+  describe('getStageActionLabelKey', () => {
+    test.each(
+      /** @type {const} */ ([
+        ['draft', 'pending_review', 'workflow.send_for_review'],
+        ['draft', 'pending_publish', 'workflow.mark_as_ready'],
+        ['pending_review', 'pending_publish', 'workflow.mark_as_ready'],
+        ['pending_review', 'draft', 'workflow.return_to_draft'],
+        ['pending_publish', 'draft', 'workflow.return_to_draft'],
+        ['pending_publish', 'pending_review', 'workflow.return_to_review'],
+      ]),
+    )('names the move from %s to %s', (status, newStatus, key) => {
+      expect(getStageActionLabelKey(status, newStatus)).toBe(key);
     });
   });
 

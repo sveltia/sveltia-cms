@@ -142,10 +142,11 @@ export const saveEntryDraftFlow = async ({
       return { type: 'saved', savedEntry, statusError };
     }
 
-    // Saving with a workflow leaves the entry as a draft, which nothing on screen says: it hasn’t
-    // been handed to anyone yet, and the status menu that would do it is easy to miss. Offer it as
-    // the next step instead, once, while the entry is still in the drafting stage. With Preview
-    // Workflow, there’s no next stage: the entry can be published from the drafting stage
+    // Saving with a workflow leaves the entry as a draft, which is easy to miss: it hasn’t been
+    // handed to anyone yet, and the editor may be closed before the controls to do it are seen.
+    // Offer it as the next step right away, once, while the entry is still in the drafting stage.
+    // With Preview Workflow, there’s no next stage: the entry can be published from the drafting
+    // stage
     const nextStage =
       !publish && useWorkflow() && savedDraft.workflow
         ? getNextStage(savedDraft, collection)

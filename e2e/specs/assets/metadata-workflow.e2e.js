@@ -96,7 +96,7 @@ test('edits the metadata of an image on the branch of an unpublished entry', asy
 
   await cms.chooseMenuItem(
     page.getByRole('button', { name: /Status: .*Draft/ }),
-    page.getByRole('menuitemradio', { name: 'Ready' }),
+    page.getByRole('menuitem', { name: 'Mark as Ready' }),
   );
   await confirmMarkingAsReady(page, [
     'static/images/sunrise.png New',

@@ -139,6 +139,38 @@ test('saves a change to a published entry to a pull request', async ({ cms, gith
   expect(github.pullRequests).toHaveLength(1);
 });
 
+test('sends a saved draft for review with the button that replaces Save', async ({
+  cms,
+  github,
+  page,
+}) => {
+  const pullRequest = openEntryPullRequest(github, {
+    slug: 'second-post',
+    files: { 'content/posts/second-post.md': post('Second Post', 'Coming soon.') },
+  });
+
+  await cms.open();
+
+  const editor = await openEntry(page, 'Second Post');
+  const save = editor.getByRole('button', { name: 'Save', exact: true });
+  const send = editor.getByRole('button', { name: 'Send for Review' });
+  const title = editor.getByRole('textbox', { name: 'Title' });
+
+  await expect(send).toBeVisible();
+  await expect(save).toHaveCount(0);
+
+  // It’s the Save button again while there’s something to save
+  await title.fill('Third Post');
+  await expect(save).toBeEnabled();
+  await expect(send).toHaveCount(0);
+  await title.fill('Second Post');
+
+  await send.click();
+  await expect.poll(() => pullRequest.labels).toEqual(['sveltia-cms/pending_review']);
+  await expect(send).toHaveCount(0);
+  await expect(editor.getByRole('button', { name: /Status: .*In Review/ })).toBeFocused();
+});
+
 test('moves an entry through the review stages', async ({ cms, github, page }) => {
   const pullRequest = openEntryPullRequest(github, {
     slug: 'second-post',
@@ -210,8 +242,13 @@ test.describe('with a singleton', () => {
 
       await expect.poll(() => github.pullRequests).toMatchObject([{ labels: [label] }]);
       // Closing the editor would land on the posts, which have nothing to do with the singleton.
-      // The button reads Saving… until the save is done, then has nothing more to save
-      await expect(editor.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+      // The button reads Saving… until the save is done, then gives way to the next step for a
+      // draft, or has nothing more to save
+      await expect(
+        button === 'Later'
+          ? editor.getByRole('button', { name: 'Send for Review' })
+          : editor.getByRole('button', { name: 'Save', exact: true, disabled: true }),
+      ).toBeVisible();
       await expect(
         editor.getByRole('button', { name: button === 'Later' ? /Draft/ : /In Review/ }),
       ).toBeVisible();
@@ -309,7 +346,7 @@ test('keeps the other labels of a pull request', async ({ cms, github, page }) =
   await openEntry(page, 'Second Post');
   await cms.chooseMenuItem(
     page.getByRole('button', { name: /Status: .*Draft/ }),
-    page.getByRole('menuitemradio', { name: 'Ready' }),
+    page.getByRole('menuitem', { name: 'Mark as Ready' }),
   );
 
   await expect
@@ -741,7 +778,7 @@ test('saves a draft with a required field left empty, but keeps it from review',
   await openEntry(page, 'Second Post');
   await cms.chooseMenuItem(
     page.getByRole('button', { name: /Status: .*Draft/ }),
-    page.getByRole('menuitemradio', { name: 'In Review' }),
+    page.getByRole('menuitem', { name: 'Send for Review' }),
   );
 
   await expect(page.getByRole('alert').filter({ hasText: 'The entry has errors.' })).toBeVisible();
@@ -1000,7 +1037,7 @@ test.describe('with an image field', () => {
     await openEntry(page, 'Second Post');
     await cms.chooseMenuItem(
       page.getByRole('button', { name: /Status: .*Draft/ }),
-      page.getByRole('menuitemradio', { name: 'Ready' }),
+      page.getByRole('menuitem', { name: 'Mark as Ready' }),
     );
     await confirmMarkingAsReady(page, 'static/images/sunrise.png');
     await expect.poll(() => pullRequest.labels).toEqual(['sveltia-cms/pending_publish']);
@@ -1086,7 +1123,7 @@ test.describe('with an image field', () => {
     await openEntry(page, 'Second Post');
     await cms.chooseMenuItem(
       page.getByRole('button', { name: /Status: .*Draft/ }),
-      page.getByRole('menuitemradio', { name: 'Ready' }),
+      page.getByRole('menuitem', { name: 'Mark as Ready' }),
     );
     await confirmMarkingAsReady(page, 'static/images/sunset.png');
     await expect.poll(() => pullRequest.labels).toEqual(['sveltia-cms/pending_publish']);

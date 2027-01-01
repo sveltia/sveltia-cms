@@ -568,7 +568,7 @@ test.describe('as a contributor', () => {
       await openEntry(page, 'Second Post');
       await cms.chooseMenuItem(
         page.getByRole('button', { name: /Status: .*Draft/ }),
-        page.getByRole('menuitemradio', { name: 'In Review' }),
+        page.getByRole('menuitem', { name: 'Send for Review' }),
       );
 
       await expect.poll(() => pullRequest.state).toBe('open');
@@ -605,7 +605,7 @@ test.describe('as a contributor', () => {
 
       await cms.chooseMenuItem(
         page.getByRole('button', { name: /Status: .*Draft/ }),
-        page.getByRole('menuitemradio', { name: 'In Review' }),
+        page.getByRole('menuitem', { name: 'Send for Review' }),
       );
 
       await expect.poll(() => github.pullRequests).toHaveLength(2);
@@ -648,7 +648,7 @@ test.describe('as a contributor', () => {
       await openEntry(page, 'Second Post');
       await cms.chooseMenuItem(
         page.getByRole('button', { name: /Status: .*Draft/ }),
-        page.getByRole('menuitemradio', { name: 'In Review' }),
+        page.getByRole('menuitem', { name: 'Send for Review' }),
       );
 
       // A new pull request, rather than an attempt to reopen the merged one
@@ -686,7 +686,7 @@ test.describe('as a contributor', () => {
 
       await cms.chooseMenuItem(
         page.getByRole('button', { name: /Status: .*Draft/ }),
-        page.getByRole('menuitemradio', { name: 'In Review' }),
+        page.getByRole('menuitem', { name: 'Send for Review' }),
       );
 
       await expect(page.getByRole('alert')).toContainText(
@@ -732,7 +732,7 @@ test.describe('as a contributor', () => {
       await editor.getByRole('textbox', { name: 'Body' }).fill('Now with more.');
       await cms.chooseMenuItem(
         page.getByRole('button', { name: /Status: .*Draft/ }),
-        page.getByRole('menuitemradio', { name: 'In Review' }),
+        page.getByRole('menuitem', { name: 'Send for Review' }),
       );
 
       await expect(page.getByRole('alert')).toContainText(
@@ -805,8 +805,8 @@ test.describe('as a contributor', () => {
 
       await statusButton.click();
       // A contributor can’t mark an entry ready to be published
-      await expect(page.getByRole('menuitemradio')).toHaveText([/Draft/, /In Review/]);
-      await page.getByRole('menuitemradio', { name: 'In Review' }).click();
+      await expect(page.getByRole('menuitem')).toHaveText(['Send for Review']);
+      await page.getByRole('menuitem', { name: 'Send for Review' }).click();
 
       await expect
         .poll(() => github.pullRequests)
@@ -826,7 +826,7 @@ test.describe('as a contributor', () => {
 
       await cms.chooseMenuItem(
         page.getByRole('button', { name: /Status: .*In Review/ }),
-        page.getByRole('menuitemradio', { name: 'Draft' }),
+        page.getByRole('menuitem', { name: 'Return to Draft' }),
       );
 
       // The pull request is kept, as a draft
@@ -867,7 +867,7 @@ test.describe('as a contributor', () => {
       await openEntry(page, 'Second Post');
       await cms.chooseMenuItem(
         page.getByRole('button', { name: /Status: .*Draft/ }),
-        page.getByRole('menuitemradio', { name: 'In Review' }),
+        page.getByRole('menuitem', { name: 'Send for Review' }),
       );
 
       // Sending the entry for review opens a pull request of its own to the configured branch,

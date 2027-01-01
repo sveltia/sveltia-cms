@@ -77,7 +77,7 @@ test.describe('with `cms_label_prefix`', () => {
     await openEntry(page, 'Second Post');
     await cms.chooseMenuItem(
       page.getByRole('button', { name: /Status: .*In Review/ }),
-      page.getByRole('menuitemradio', { name: 'Ready' }),
+      page.getByRole('menuitem', { name: 'Mark as Ready' }),
     );
 
     // The old label is replaced rather than kept alongside the new one
@@ -107,7 +107,7 @@ test.describe('with a pull request from Decap CMS', () => {
     await openEntry(page, 'Second Post');
     await cms.chooseMenuItem(
       page.getByRole('button', { name: /Status: .*In Review/ }),
-      page.getByRole('menuitemradio', { name: 'Ready' }),
+      page.getByRole('menuitem', { name: 'Mark as Ready' }),
     );
 
     await expect.poll(() => pullRequest.labels).toEqual(['sveltia-cms/pending_publish']);
@@ -171,7 +171,7 @@ test.describe('with `publish: false` on the collection', () => {
 
     await cms.chooseMenuItem(
       page.getByRole('button', { name: /Status: .*In Review/ }),
-      page.getByRole('menuitemradio', { name: 'Ready' }),
+      page.getByRole('menuitem', { name: 'Mark as Ready' }),
     );
 
     await expect.poll(() => pullRequest.labels).toEqual(['sveltia-cms/pending_publish']);

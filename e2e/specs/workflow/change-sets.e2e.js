@@ -90,11 +90,11 @@ const handOverAndTakeBack = async (page) => {
   await expect(page.getByRole('button', { name: 'Hello', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Publish', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: /^Status:/ }).click();
-  await expect(page.getByRole('menuitemradio', { name: 'Ready' })).toHaveCount(0);
-  await page.getByRole('menuitemradio', { name: 'In Review' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Mark as Ready' })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: 'Send for Review' }).click();
   await expect(page.getByRole('button', { name: /^Status:.*In Review/ })).toBeEnabled();
   await page.getByRole('button', { name: /^Status:/ }).click();
-  await page.getByRole('menuitemradio', { name: 'Draft' }).click();
+  await page.getByRole('menuitem', { name: 'Return to Draft' }).click();
   await expect(page.getByRole('button', { name: /^Status:.*Draft/ })).toBeEnabled();
 };
 
@@ -152,7 +152,7 @@ const publishChangeSet = async (page) => {
   await expect(page.getByRole('button', { name: 'Hello', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Guides', exact: true })).toBeVisible();
   await page.getByRole('button', { name: /^Status:/ }).click();
-  await page.getByRole('menuitemradio', { name: 'Ready' }).click();
+  await page.getByRole('menuitem', { name: 'Mark as Ready' }).click();
   await expect(page.getByRole('button', { name: /^Status:.*Ready/ })).toBeEnabled();
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
   await page
@@ -205,7 +205,7 @@ test.describe('GitHub', () => {
     await page.getByRole('button', { name: 'Review' }).click();
     await expect(page.getByRole('button', { name: 'Hello', exact: true })).toBeVisible();
     await page.getByRole('button', { name: /^Status:/ }).click();
-    await page.getByRole('menuitemradio', { name: 'Ready' }).click();
+    await page.getByRole('menuitem', { name: 'Mark as Ready' }).click();
     // The `body` property has no field
     await page
       .getByRole('alertdialog', { name: 'Mark as Ready' })
@@ -246,7 +246,7 @@ test.describe('GitHub', () => {
       /Post: Hello ›\s*layout\s*:\s*"other"/,
     );
     await page.getByRole('button', { name: /^Status:/ }).click();
-    await page.getByRole('menuitemradio', { name: 'Ready' }).click();
+    await page.getByRole('menuitem', { name: 'Mark as Ready' }).click();
 
     const readyDialog = page.getByRole('alertdialog', { name: 'Mark as Ready' });
 

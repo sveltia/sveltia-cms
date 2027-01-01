@@ -18,7 +18,7 @@ export const LEGACY_CMS_LABEL_PREFIXES = ['netlify-cms/', 'decap-cms/'];
 
 /**
  * The review stages an unpublished entry moves through, ordered from the earliest to the latest.
- * These are the board columns and the options in the editor’s status menu.
+ * These are the board columns and the stages the editor’s status menu moves entries between.
  * @type {WorkflowStatus[]}
  */
 export const WORKFLOW_STAGES = ['draft', 'pending_review', 'pending_publish'];

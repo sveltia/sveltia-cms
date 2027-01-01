@@ -9,6 +9,7 @@ import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
 import { cmsConfig } from '$lib/services/config';
 import { fetchEntryHistory } from '$lib/services/contents/entry/history';
 import { user } from '$lib/services/user/account.svelte';
+import { env } from '$lib/services/user/env.svelte';
 import { openNewTab } from '$lib/services/utils/window';
 import { allUnpublishedEntries, publishingBranches } from '$lib/services/workflow';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
@@ -80,6 +81,7 @@ describe('PublishEntryButton', () => {
   });
 
   beforeEach(() => {
+    env.isSmallScreen = false;
     forkedRepository.current = undefined;
     mergeLockedBranch.current = undefined;
     publishingBranches.current = [];
@@ -479,6 +481,17 @@ describe('PublishEntryButton', () => {
       await expect.element(saveButton).toBeVisible();
       expect(pressSaveShortcut()).toBe(true);
       expect(save).toHaveBeenCalledOnce();
+    });
+
+    test.each([
+      [false, 'send'],
+      [true, 'progress_activity'],
+    ])('is an icon on a small screen, turning while saving: %s', async (saving, icon) => {
+      env.isSmallScreen = true;
+      await renderButton({ modified: true, saving });
+
+      await expect.element(saveButton).toHaveClass('iconic');
+      expect(saveButton.element().querySelector('.save-icon')?.textContent?.trim()).toBe(icon);
     });
 
     test('says when a save is in progress', async () => {

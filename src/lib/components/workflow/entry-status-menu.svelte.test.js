@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
 import { UPDATE_TOAST_DEFAULT_STATE } from '$lib/services/app/update-toast';
@@ -54,17 +54,15 @@ describe('EntryStatusMenu', () => {
     await expect.element(button).toHaveTextContent('Status: \u2068Draft\u2069 arrow_drop_down');
     await button.click();
 
-    const items = page.getByRole('menuitemradio');
+    const items = page.getByRole('menuitem');
 
-    // The checked item shows a check icon
-    expect(items.elements().map((el) => el.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
-      'Draft check',
-      'In Review',
-      'Ready',
+    // Only the other stages are offered, named by the action
+    expect(items.elements().map((el) => el.textContent?.trim())).toEqual([
+      'Send for Review',
+      'Mark as Ready',
     ]);
-    await expect.element(items.nth(0)).toHaveAttribute('aria-checked', 'true');
 
-    await page.getByRole('menuitemradio', { name: 'In Review' }).click();
+    await page.getByRole('menuitem', { name: 'Send for Review' }).click();
     await vi.waitFor(() =>
       expect(updateWorkflowStatus).toHaveBeenCalledWith(entry, 'pending_review', {
         reviewedHeadSHA: undefined,
@@ -95,7 +93,7 @@ describe('EntryStatusMenu', () => {
     });
 
     await page.getByRole('button').click();
-    await page.getByRole('menuitemradio', { name: 'Ready' }).click();
+    await page.getByRole('menuitem', { name: 'Mark as Ready' }).click();
 
     await vi.waitFor(() =>
       expect(updateWorkflowStatus).toHaveBeenCalledWith(storeEntry, 'pending_publish', {
@@ -134,7 +132,7 @@ describe('EntryStatusMenu', () => {
     const dialog = page.getByRole('alertdialog', { name: 'Mark as Ready' });
 
     await button.click();
-    await page.getByRole('menuitemradio', { name: 'Ready' }).click();
+    await page.getByRole('menuitem', { name: 'Mark as Ready' }).click();
     await expect
       .element(dialog.getByRole('listitem').first())
       .toMatchTextContent('content/sections/about.md');
@@ -144,10 +142,7 @@ describe('EntryStatusMenu', () => {
 
     // The stage can be picked again
     await button.click();
-    await expect
-      .element(page.getByRole('menuitemradio', { name: 'Draft' }))
-      .toHaveAttribute('aria-checked', 'true');
-    await page.getByRole('menuitemradio', { name: 'Ready' }).click();
+    await page.getByRole('menuitem', { name: 'Mark as Ready' }).click();
     await dialog.getByRole('button', { name: 'Mark as Ready' }).click();
 
     await vi.waitFor(() =>
@@ -178,7 +173,7 @@ describe('EntryStatusMenu', () => {
     });
 
     await page.getByRole('button').click();
-    await page.getByRole('menuitemradio', { name: 'In Review' }).click();
+    await page.getByRole('menuitem', { name: 'Send for Review' }).click();
 
     await vi.waitFor(() => expect(updateWorkflowStatus).toHaveBeenCalled());
     await expect.element(page.getByRole('alertdialog')).not.toBeInTheDocument();
@@ -212,7 +207,7 @@ describe('EntryStatusMenu', () => {
     const dialog = page.getByRole('alertdialog', { name: 'Mark as Ready' });
 
     await page.getByRole('button').click();
-    await page.getByRole('menuitemradio', { name: 'Ready' }).click();
+    await page.getByRole('menuitem', { name: 'Mark as Ready' }).click();
     await expect
       .element(dialog.getByRole('listitem'))
       .toMatchTextContent(/redirect_to: "https:\/\/example\.com\/"/);
@@ -244,7 +239,7 @@ describe('EntryStatusMenu', () => {
 
       // Called off: nothing changes, and the stage can be picked again
       await button.click();
-      await page.getByRole('menuitemradio', { name: 'Draft' }).click();
+      await page.getByRole('menuitem', { name: 'Return to Draft' }).click();
 
       let dialog = page.getByRole('alertdialog', { name: 'Unschedule and Move' });
 
@@ -257,27 +252,21 @@ describe('EntryStatusMenu', () => {
       expect(updateWorkflowStatus).not.toHaveBeenCalled();
 
       await button.click();
-      await expect
-        .element(page.getByRole('menuitemradio', { name: 'Ready' }))
-        .toHaveAttribute('aria-checked', 'true');
 
       // Dismissed with Escape: the same stage can be picked again
-      await page.getByRole('menuitemradio', { name: 'Draft' }).click();
+      await page.getByRole('menuitem', { name: 'Return to Draft' }).click();
       await expect.element(dialog).toBeVisible();
       await userEvent.keyboard('{Escape}');
       await expect.element(dialog).not.toBeInTheDocument();
       await button.click();
-      await expect
-        .element(page.getByRole('menuitemradio', { name: 'Ready' }))
-        .toHaveAttribute('aria-checked', 'true');
-      await page.getByRole('menuitemradio', { name: 'Draft' }).click();
+      await page.getByRole('menuitem', { name: 'Return to Draft' }).click();
       await expect.element(dialog).toBeVisible();
       await userEvent.keyboard('{Escape}');
       await expect.element(dialog).not.toBeInTheDocument();
       expect(updateWorkflowStatus).not.toHaveBeenCalled();
 
       await button.click();
-      await page.getByRole('menuitemradio', { name: 'In Review' }).click();
+      await page.getByRole('menuitem', { name: 'Return to Review' }).click();
 
       dialog = page.getByRole('alertdialog', { name: 'Unschedule and Move' });
       await dialog.getByRole('button', { name: 'Move and Unschedule' }).click();
@@ -307,7 +296,12 @@ describe('EntryStatusMenu', () => {
     await renderWithDraft(EntryStatusMenu, { draft: createMockDraft(), props: { entry } });
     await page.getByRole('button').click();
 
-    expect(page.getByRole('menuitemradio').elements()).toHaveLength(2);
+    expect(
+      page
+        .getByRole('menuitem')
+        .elements()
+        .map((el) => el.textContent?.trim()),
+    ).toEqual(['Send for Review']);
   });
 
   test('blocks moving an invalid entry forward', async () => {
@@ -322,7 +316,7 @@ describe('EntryStatusMenu', () => {
       props: { entry },
     });
     await page.getByRole('button').click();
-    await page.getByRole('menuitemradio', { name: 'Ready' }).click();
+    await page.getByRole('menuitem', { name: 'Mark as Ready' }).click();
 
     expect(updateWorkflowStatus).not.toHaveBeenCalled();
     await expect
@@ -331,14 +325,9 @@ describe('EntryStatusMenu', () => {
         'error Error The entry has errors. Please correct them before changing the status. No photo',
       );
 
-    // The entry is still in the drafting stage, which the menu says when it’s opened again
+    // The entry is still in the drafting stage, so the same actions are offered
     await page.getByRole('button', { name: 'Status: \u2068Draft\u2069' }).click();
-    await expect
-      .element(page.getByRole('menuitemradio', { name: 'Draft' }))
-      .toHaveAttribute('aria-checked', 'true');
-    await expect
-      .element(page.getByRole('menuitemradio', { name: 'Ready' }))
-      .toHaveAttribute('aria-checked', 'false');
+    await expect.element(page.getByRole('menuitem', { name: 'Mark as Ready' })).toBeInTheDocument();
     await waitForToastsToHide();
   });
 
@@ -350,7 +339,7 @@ describe('EntryStatusMenu', () => {
 
     await renderWithDraft(EntryStatusMenu, { draft: createMockDraft(), props: { entry } });
     await page.getByRole('button').click();
-    await page.getByRole('menuitemradio', { name: 'Ready' }).click();
+    await page.getByRole('menuitem', { name: 'Mark as Ready' }).click();
 
     // The control is busy until the validation has settled
     await expect.element(page.getByRole('button', { name: 'Changing Status…' })).toBeDisabled();
@@ -370,7 +359,7 @@ describe('EntryStatusMenu', () => {
 
     await renderWithDraft(EntryStatusMenu, { draft: createMockDraft(), props: { entry } });
     await page.getByRole('button').click();
-    await page.getByRole('menuitemradio', { name: 'Ready' }).click();
+    await page.getByRole('menuitem', { name: 'Mark as Ready' }).click();
     allUnpublishedEntries.current = entries;
     resolve(true);
 
@@ -386,7 +375,7 @@ describe('EntryStatusMenu', () => {
 
     await renderWithDraft(EntryStatusMenu, { draft: createMockDraft(), props: { entry } });
     await page.getByRole('button').click();
-    await page.getByRole('menuitemradio', { name: 'In Review' }).click();
+    await page.getByRole('menuitem', { name: 'Send for Review' }).click();
 
     await expect
       .element(page.getByRole('alert'))
@@ -394,10 +383,7 @@ describe('EntryStatusMenu', () => {
 
     // The stage can be picked again to try again
     await page.getByRole('button', { name: 'Status: \u2068Draft\u2069' }).click();
-    await expect
-      .element(page.getByRole('menuitemradio', { name: 'In Review' }))
-      .toHaveAttribute('aria-checked', 'false');
-    await page.getByRole('menuitemradio', { name: 'In Review' }).click();
+    await page.getByRole('menuitem', { name: 'Send for Review' }).click();
     await vi.waitFor(() => expect(updateWorkflowStatus).toHaveBeenCalledTimes(2));
     await waitForToastsToHide();
   });
@@ -412,7 +398,7 @@ describe('EntryStatusMenu', () => {
 
     await renderWithDraft(EntryStatusMenu, { draft: createMockDraft(), props: { entry } });
     await page.getByRole('button').click();
-    await page.getByRole('menuitemradio', { name: 'In Review' }).click();
+    await page.getByRole('menuitem', { name: 'Send for Review' }).click();
 
     await expect
       .element(page.getByRole('alert'))
@@ -433,13 +419,106 @@ describe('EntryStatusMenu', () => {
     });
 
     await page.getByRole('button').click();
-    await page.getByRole('menuitemradio', { name: 'In Review' }).click();
+    await page.getByRole('menuitem', { name: 'Send for Review' }).click();
 
     await expect.poll(() => entryDraft.current).toBe(null);
     await expect.poll(() => window.location.hash).toBe('#/collections/posts');
     // The global toast says why, as this menu goes away with the entry
     expect(contentUpdatesToast.current.alreadyPublished).toBe(true);
     contentUpdatesToast.current = { ...UPDATE_TOAST_DEFAULT_STATE };
+  });
+
+  describe('moving the entry on behalf of another control', () => {
+    /**
+     * Render the menu along with a button that stands in for the control.
+     * @returns {Promise<{ move: () => void, control: HTMLButtonElement, status: Element }>}
+     * Function that asks for the move, the button, and the status menu button.
+     */
+    const renderWithControl = async () => {
+      const { component } = await renderWithDraft(EntryStatusMenu, {
+        draft: createMockDraft(),
+        props: { entry },
+      });
+
+      const control = document.body.appendChild(document.createElement('button'));
+
+      onTestFinished(() => {
+        control.remove();
+      });
+      control.focus();
+
+      return {
+        /**
+         * Ask for the move.
+         */
+        move: () => {
+          component.moveTo('pending_review', control);
+        },
+        control,
+        status: page.getByRole('button', { name: 'Status: \u2068Draft\u2069' }).element(),
+      };
+    };
+
+    test('takes the focus over from the control once moved', async () => {
+      vi.mocked(updateWorkflowStatus).mockResolvedValue(entry);
+
+      const { move, status } = await renderWithControl();
+
+      move();
+      await expect.poll(() => document.activeElement).toBe(status);
+    });
+
+    test('ignores another request while the entry is being moved', async () => {
+      const { promise, resolve } = Promise.withResolvers();
+
+      vi.mocked(updateWorkflowStatus).mockReturnValue(/** @type {any} */ (promise));
+
+      const { move, status } = await renderWithControl();
+
+      move();
+      move();
+      resolve(entry);
+
+      await expect.poll(() => document.activeElement).toBe(status);
+      expect(updateWorkflowStatus).toHaveBeenCalledOnce();
+    });
+
+    test('leaves the focus alone if the user has moved elsewhere', async () => {
+      const { promise, resolve } = Promise.withResolvers();
+
+      vi.mocked(updateWorkflowStatus).mockReturnValue(/** @type {any} */ (promise));
+
+      const { move, status } = await renderWithControl();
+      const other = document.body.appendChild(document.createElement('input'));
+
+      onTestFinished(() => {
+        other.remove();
+      });
+      move();
+      await vi.waitFor(() => expect(updateWorkflowStatus).toHaveBeenCalled());
+      other.focus();
+      resolve(entry);
+
+      await expect
+        .element(page.getByRole('button', { name: 'Status: \u2068Draft\u2069' }))
+        .toBeEnabled();
+      expect(document.activeElement).toBe(other);
+      expect(document.activeElement).not.toBe(status);
+    });
+
+    test('gives the focus back to the control after a failure', async () => {
+      vi.mocked(updateWorkflowStatus).mockRejectedValue(new Error('Boom'));
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+
+      const { move, control } = await renderWithControl();
+
+      control.blur();
+      move();
+
+      await expect.element(page.getByRole('alert')).toBeInTheDocument();
+      await expect.poll(() => document.activeElement).toBe(control);
+      await waitForToastsToHide();
+    });
   });
 
   describe('with configured stages', () => {
@@ -464,10 +543,10 @@ describe('EntryStatusMenu', () => {
 
       expect(
         page
-          .getByRole('menuitemradio')
+          .getByRole('menuitem')
           .elements()
-          .map((el) => el.textContent?.replace(/\s+/g, ' ').trim()),
-      ).toEqual(['Draft check', 'Ready']);
+          .map((el) => el.textContent?.trim()),
+      ).toEqual(['Mark as Ready']);
     });
 
     test('shows a badge rather than a menu with Preview Workflow', async () => {

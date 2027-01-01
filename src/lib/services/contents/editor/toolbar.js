@@ -4,7 +4,12 @@ import { getConnectionErrorKey } from '$lib/services/app/connectivity';
 import { isLockedFork } from '$lib/services/workflow/forks';
 
 /**
- * @import { ForkHead, InternalCollection, InternalCollectionFile } from '$lib/types/private';
+ * @import {
+ * ForkHead,
+ * InternalCollection,
+ * InternalCollectionFile,
+ * WorkflowStatus,
+ * } from '$lib/types/private';
  * @import { EntryConflict } from '$lib/services/contents/draft/save/conflict';
  * @import { PublishMode } from '$lib/services/workflow/config';
  */
@@ -197,9 +202,13 @@ export const getEntryToolbarState = ({
  * @param {boolean} args.merging Whether the entry’s pull request is being merged.
  * @param {boolean} args.saving Whether the draft is being saved.
  * @param {boolean} args.publishing Whether the entry being saved is also being published.
- * @returns {{ separatePublishButton: boolean, saveBeforePublish: boolean, saveLabelKey: string }}
- * Whether publishing has a button of its own next to the one to save, whether that button saves the
- * draft before publishing it, and the i18n key of the Save button’s label.
+ * @param {WorkflowStatus} [args.stage] Review stage the entry is in, if it has a pull request.
+ * @param {WorkflowStatus} [args.nextStage] Stage after that, if there is one.
+ * @returns {{ separatePublishButton: boolean, saveBeforePublish: boolean, saveLabelKey: string,
+ * nextStepStage: WorkflowStatus | undefined }} Whether publishing has a button of its own next to
+ * the one to save, whether that button saves the draft before publishing it, the i18n key of the
+ * Save button’s label, and the stage a button moves the entry to in place of the Save button, if
+ * there’s nothing to save.
  */
 export const getSaveControlState = ({
   publishMode,
@@ -213,6 +222,8 @@ export const getSaveControlState = ({
   merging,
   saving,
   publishing,
+  stage = undefined,
+  nextStage = undefined,
 }) => {
   // With Preview Workflow, every save makes a draft, so the button says so
   const previewMode = useWorkflow && publishMode === 'preview';
@@ -233,5 +244,12 @@ export const getSaveControlState = ({
     saveLabelKey = publishing ? 'publishing' : 'saving';
   }
 
-  return { separatePublishButton, saveBeforePublish, saveLabelKey };
+  // A saved draft has nothing to save, so the next step takes the place of the disabled button. A
+  // small screen has no room for its longer label, and offers it in the status menu only
+  const nextStepStage =
+    stage === 'draft' && !locked && !modified && !saving && !merging && !isSmallScreen
+      ? nextStage
+      : undefined;
+
+  return { separatePublishButton, saveBeforePublish, saveLabelKey, nextStepStage };
 };

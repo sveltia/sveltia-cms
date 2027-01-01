@@ -311,7 +311,35 @@ describe('getSaveControlState', () => {
       separatePublishButton: true,
       saveBeforePublish: false,
       saveLabelKey: 'save_draft',
+      nextStepStage: undefined,
     });
+  });
+
+  const savedDraft = {
+    ...args,
+    publishMode: 'editorial_workflow',
+    stage: 'draft',
+    nextStage: 'pending_review',
+  };
+
+  test.each(['pending_review', 'pending_publish'])(
+    'offers to move a saved draft on to %s in place of the Save button',
+    (nextStage) => {
+      expect(getSaveControlState({ ...savedDraft, nextStage }).nextStepStage).toBe(nextStage);
+    },
+  );
+
+  test.each([
+    { stage: undefined },
+    { stage: 'pending_review' },
+    { nextStage: undefined },
+    { locked: true },
+    { modified: true },
+    { saving: true },
+    { merging: true },
+    { isSmallScreen: true },
+  ])('keeps the Save button with %o', (override) => {
+    expect(getSaveControlState({ ...savedDraft, ...override }).nextStepStage).toBeUndefined();
   });
 
   test.each([

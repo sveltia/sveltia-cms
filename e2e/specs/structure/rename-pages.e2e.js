@@ -252,7 +252,7 @@ test.describe('with Editorial Workflow', () => {
     await openDrill(page);
     await cms.chooseMenuItem(
       page.getByRole('button', { name: /Status: .*Draft/ }),
-      page.getByRole('menuitemradio', { name: 'Ready' }),
+      page.getByRole('menuitem', { name: 'Mark as Ready' }),
     );
     await confirmMarkingAsReady(page, 'products/x100.md');
     await page.getByRole('button', { name: 'Publish Entry' }).click();

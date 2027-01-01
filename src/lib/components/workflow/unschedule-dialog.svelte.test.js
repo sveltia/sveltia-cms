@@ -6,16 +6,14 @@ import UnscheduleDialog from './unschedule-dialog.svelte';
 
 describe('UnscheduleDialog', () => {
   const onOk = vi.fn();
-  const onCancel = vi.fn();
   const dialog = page.getByRole('alertdialog', { name: 'Unschedule and Move' });
 
   beforeEach(() => {
     onOk.mockClear();
-    onCancel.mockClear();
   });
 
   test('names the stage, and goes ahead once the user agrees', async () => {
-    await render(UnscheduleDialog, { open: true, status: 'pending_review', onOk, onCancel });
+    await render(UnscheduleDialog, { open: true, status: 'pending_review', onOk });
 
     await expect
       .element(dialog)
@@ -23,23 +21,19 @@ describe('UnscheduleDialog', () => {
     await dialog.getByRole('button', { name: 'Move and Unschedule' }).click();
     await expect.element(dialog).not.toBeInTheDocument();
     expect(onOk).toHaveBeenCalledOnce();
-    expect(onCancel).not.toHaveBeenCalled();
   });
 
-  test('tells when the user calls it off, however it’s dismissed', async () => {
-    await render(UnscheduleDialog, { open: true, status: 'draft', onOk, onCancel });
-
-    await expect.element(dialog).toBeVisible();
-    await userEvent.keyboard('{Escape}');
-    await expect.element(dialog).not.toBeInTheDocument();
-    expect(onCancel).toHaveBeenCalledOnce();
-    expect(onOk).not.toHaveBeenCalled();
-  });
-
-  test('copes without a function to call when it’s called off', async () => {
+  test.each(['Escape', 'Cancel'])('does nothing when called off with %s', async (action) => {
     await render(UnscheduleDialog, { open: true, status: 'draft', onOk });
 
-    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect.element(dialog).toBeVisible();
+
+    if (action === 'Escape') {
+      await userEvent.keyboard('{Escape}');
+    } else {
+      await dialog.getByRole('button', { name: action }).click();
+    }
+
     await expect.element(dialog).not.toBeInTheDocument();
     expect(onOk).not.toHaveBeenCalled();
   });

@@ -66,13 +66,29 @@ describe('ReviewButton', () => {
     await expect.element(dialog).not.toBeInTheDocument();
   });
 
-  test('is an icon on a small screen, and disabled with unsaved changes', async () => {
+  test('has no button on a small screen, but opens the dialog on request', async () => {
     env.isSmallScreen = true;
+
+    const onClose = vi.fn();
+    const { component } = await renderButton({ onClose });
+
+    expect(button().query()).toBeNull();
+    expect(component.isOffered()).toBe(true);
+    component.open();
+
+    const dialog = page.getByRole('dialog', { name: 'Review' });
+
+    await expect.element(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  });
+
+  test('is disabled with unsaved changes', async () => {
     await renderButton({ modified: true });
 
     await expect.element(button()).toBeDisabled();
     await expect.element(button()).toHaveAttribute('title', 'Save your changes before reviewing.');
-    expect(button().element().querySelector('.icon')).not.toBeNull();
   });
 
   test('isn’t offered to the author', async () => {

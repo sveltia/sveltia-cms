@@ -4330,6 +4330,9 @@ workflow:
     # Button that opens the Review dialog, in the editor toolbar and the Review panel, and the title of
     # that dialog
     review: Review
+    # Item of the editor options menu on a small screen that opens the Review dialog, in place of
+    # the toolbar button. Named apart from the Review sidebar panel listed in the same menu
+    review_changes: Review Changes…
     # Button in the notice saying changes have been requested, which opens the Review panel
     show: View Review
     # Buttons in the Review dialog that submit the review, and the button on a changed field that
@@ -4480,6 +4483,10 @@ workflow:
   # aria-label. `status` is one of the `status` strings above.
   entry_status_value: 'Status: {$status}'
   change_entry_status: Change Entry Status
+  # Editor toolbar: items in the status menu that move the entry back to an earlier stage. Moving
+  # it forward uses the `send_for_review` and `mark_as_ready` strings below
+  return_to_draft: Return to Draft
+  return_to_review: Return to Review
   # Editor toolbar: progress label while the status is being changed
   changing_status: Changing Status…
   # Workflow page: toast notification shown while the status is being updated after a card is
