@@ -9,6 +9,7 @@ import { mapConcurrently } from '$lib/services/utils/scheduling';
 import { encodePathSegments } from '$lib/services/utils/url';
 
 /**
+ * @import { PathChange } from '$lib/services/backends/git/shared/path-changes';
  * @import { RepositoryPath } from '$lib/types/private';
  */
 
@@ -112,6 +113,25 @@ export const isCutShort = (pages) =>
   !!pages.at(-1)?.truncated;
 
 /**
+ * List each of the given trees, without the subtrees.
+ * @param {RepositoryPath} repoPath Repository holding the trees.
+ * @param {string[]} treeSHAs Git object IDs of the trees, or of commits.
+ * @returns {Promise<Map<string, PartialGitEntry[]>>} Entries of each tree, keyed by the given ID.
+ * @throws {Error} When the instance leaves entries out of a listing.
+ */
+const fetchTrees = async (repoPath, treeSHAs) => {
+  const pageLists = await fetchTreePages(repoPath, treeSHAs, false);
+
+  if (pageLists.some(isCutShort)) {
+    throw new Error('The tree has too many entries to list.');
+  }
+
+  return new Map(
+    pageLists.map((pages, index) => [treeSHAs[index], pages.flatMap(({ tree }) => tree ?? [])]),
+  );
+};
+
+/**
  * Fetch the tree entries found on the way to the given files, at each of the given commits. The
  * trees endpoint is given object IDs only, starting at the commit and walking down by the SHA of
  * each folder, as the contents endpoint takes a tag or branch named like a commit SHA over the
@@ -145,17 +165,9 @@ export const fetchTreeEntries = async ({ repoPath, commitSHAs, paths }) => {
   // One level at a time, as a folder’s SHA comes from the listing of the one above it
   while (pending.length) {
     const unread = unique(pending.map(({ sha }) => sha)).filter((sha) => !trees.has(sha));
-    const pageLists = await fetchTreePages(repoPath, unread, false);
 
-    pageLists.forEach((pages, index) => {
-      if (isCutShort(pages)) {
-        throw new Error('The tree has too many entries to list.');
-      }
-
-      trees.set(
-        unread[index],
-        pages.flatMap(({ tree }) => tree ?? []),
-      );
+    (await fetchTrees(repoPath, unread)).forEach((entries, sha) => {
+      trees.set(sha, entries);
     });
 
     pending = pending.flatMap(({ sha, index, prefix }) =>
@@ -176,6 +188,79 @@ export const fetchTreeEntries = async ({ repoPath, commitSHAs, paths }) => {
   }
 
   return results;
+};
+
+/**
+ * Put the Git object IDs and modes of the given entries together, to tell whether they’re the same
+ * as others.
+ * @param {PartialGitEntry[]} entries Entries.
+ * @returns {string} State. It’s empty if there are no entries.
+ */
+const getState = (entries) => entries.map(({ mode, sha }) => `${mode} ${sha}`).join();
+
+/**
+ * Find the files that differ between two commits, by comparing their trees. Like
+ * {@link fetchTreeEntries}, this only gives the instance object IDs, so no tag or branch can get in
+ * the way. Only the folders that differ are listed. A symbolic link or submodule counts as a file,
+ * and a renamed file as one removed and another added.
+ *
+ * Two entries of a folder can have the same name here, as the API puts a replacement character in
+ * place of what isn’t valid UTF-8, so the entries of the same name are compared together. Folders
+ * of the same name are reported as a single change rather than listed.
+ * @param {object} args Arguments.
+ * @param {RepositoryPath} args.repoPath Repository holding the commits.
+ * @param {string} args.baseSHA Git object ID of the commit to compare with.
+ * @param {string} args.headSHA Git object ID of the commit with the changes.
+ * @returns {Promise<Map<string, PathChange['change']>>} Change to each file, keyed by path.
+ * @throws {Error} When the instance leaves entries out of a listing.
+ */
+export const fetchTreeChanges = async ({ repoPath, baseSHA, headSHA }) => {
+  /** @type {Map<string, PathChange['change']>} */
+  const changes = new Map();
+  // The trees of each folder that differs, at the base commit and the head commit
+  let pending = [{ prefix: '', sides: [[baseSHA], [headSHA]] }];
+
+  while (pending.length) {
+    const trees = await fetchTrees(repoPath, unique(pending.flatMap(({ sides }) => sides.flat())));
+
+    pending = pending.flatMap(({ prefix, sides }) => {
+      const [base, head] = sides.map((treeSHAs) =>
+        Map.groupBy(
+          treeSHAs.flatMap((sha) => /** @type {PartialGitEntry[]} */ (trees.get(sha))),
+          ({ path }) => path,
+        ),
+      );
+
+      return unique([...base.keys(), ...head.keys()]).flatMap((name) => {
+        const path = `${prefix}${name}`;
+        const entries = [base.get(name) ?? [], head.get(name) ?? []];
+        const folders = entries.map((items) => items.filter(({ type }) => type === 'tree'));
+
+        const [before, after] = entries.map((items) =>
+          getState(items.filter(({ type }) => type !== 'tree')),
+        );
+
+        if (before !== after) {
+          changes.set(path, !before ? 'added' : !after ? 'removed' : 'modified');
+        }
+
+        if (getState(folders[0]) === getState(folders[1])) {
+          return [];
+        }
+
+        // A file can have moved from one of the folders to another, which its path wouldn’t show
+        if (folders.some(({ length }) => length > 1)) {
+          changes.set(path, 'modified');
+
+          return [];
+        }
+
+        return [{ prefix: `${path}/`, sides: folders.map((items) => items.map(({ sha }) => sha)) }];
+      });
+    });
+  }
+
+  return changes;
 };
 
 /**

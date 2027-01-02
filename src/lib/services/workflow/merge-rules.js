@@ -12,6 +12,7 @@ import {
  * WorkflowFile,
  * WorkflowMergeState,
  * } from '$lib/types/private';
+ * @import { PathChange } from '$lib/services/backends/git/shared/path-changes';
  */
 
 /**
@@ -32,12 +33,6 @@ export const isAssetUpload = ({ path, change, mode }) =>
   change !== 'removed' &&
   REGULAR_FILE_MODES.includes(/** @type {string} */ (mode)) &&
   !isInCmsFolder(path);
-
-/**
- * How a pull request touches a single path: a rename touches two, removing one and adding the
- * other.
- * @typedef {{ path: string, change: 'added' | 'modified' | 'removed', mode?: string }} PathChange
- */
 
 /**
  * Make sure the given pull request can be merged as the CMS has shown it, as far as the pull

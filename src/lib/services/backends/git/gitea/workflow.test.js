@@ -806,18 +806,66 @@ describe('Gitea Editorial Workflow service', () => {
     });
 
     /**
+     * Get the files there were before the given changes.
+     * @param {Record<string, [string, string]>} files Files at the head commit.
+     * @param {any[]} list Changed files as returned by the REST API.
+     * @returns {Record<string, [string, string]>} Files.
+     */
+    const getFilesBefore = (files, list) => {
+      /** @type {Map<string, [string, string]>} */
+      const before = new Map(Object.entries(files));
+
+      list.forEach(({ filename, status, previous_filename: previous }) => {
+        before.delete(filename);
+
+        if (!['added', 'copied', 'renamed'].includes(status)) {
+          before.set(filename, ['100644', 'before']);
+        }
+
+        if (previous) {
+          before.set(previous, ['100644', 'before']);
+        }
+      });
+
+      return Object.fromEntries(before);
+    };
+
+    /**
      * Mock the REST API for a merge state read.
      * @param {object} args Arguments.
      * @param {any} [args.item] Pull request.
      * @param {any[][]} [args.lists] Changed file lists returned one read after another, the last
      * one repeated.
      * @param {Record<string, [string, string]>} [args.files] Files at the head commit.
+     * @param {Record<string, [string, string]>} [args.baseFiles] Files at the merge base. By
+     * default, they’re worked out from the last changed file list, for it to be accurate.
+     * @param {Record<string, string[]>} [args.history] Parents of each commit, the latest first.
      * @param {(path: string) => any} [args.answer] Answer to a request other than the defaults,
      * which returns `undefined` for the rest.
      */
-    const mockMergeState = ({ item = createItem(), lists = [], files = {}, answer }) => {
+    const mockMergeState = ({
+      item = createItem(),
+      lists = [],
+      files: headFiles,
+      baseFiles,
+      history = { abc123: ['merge111'], base000: ['merge111'], merge111: [] },
+      answer,
+    }) => {
       let read = 0;
-      const readTree = createTreeReader({ abc123: files });
+      const lastList = lists.at(-1) ?? [];
+
+      const files =
+        headFiles ??
+        Object.fromEntries(
+          lastList
+            .filter(({ status }) => status !== 'deleted')
+            .map(({ filename }) => [filename, ['100644', 'a']]),
+        );
+
+      const readTree = createTreeReader({
+        abc123: files,
+        merge111: baseFiles ?? getFilesBefore(files, lastList),
+      });
 
       vi.mocked(fetchAPI).mockImplementation(async (path) => {
         const answered = answer?.(path);
@@ -850,8 +898,13 @@ describe('Gitea Editorial Workflow service', () => {
           return fail();
         }
 
-        if (path.includes('/compare/')) {
-          return { total_commits: 0 };
+        if (path.includes('/commits?')) {
+          const commits = Object.entries(history).map(([sha, parents]) => ({
+            sha,
+            parents: parents.map((parent) => ({ sha: parent })),
+          }));
+
+          return commits.slice(commits.findIndex(({ sha }) => path.includes(`sha=${sha}&`)));
         }
 
         return item;
@@ -860,7 +913,6 @@ describe('Gitea Editorial Workflow service', () => {
 
     test('lists the files changed as of the head commit, with their modes', async () => {
       mockMergeState({
-        item: createItem({ merge_base: 'merge111' }),
         lists: [
           [
             createFile('content/posts/hello.md', 'changed'),
@@ -906,8 +958,9 @@ describe('Gitea Editorial Workflow service', () => {
       // The tree of the head commit is listed, then each folder by its own SHA
       expect(fetchAPI).toHaveBeenCalledWith(`${REPO_PATH}/git/trees/abc123?page=1`);
       expect(fetchAPI).toHaveBeenCalledWith(`${REPO_PATH}/tags/main`);
-      expect(fetchAPI).toHaveBeenCalledWith(`${REPO_PATH}/compare/base000...merge111`);
       expect(fetchAPI).not.toHaveBeenCalledWith(expect.stringContaining('/contents'));
+      // This takes names, and can compare a tag or branch named like a commit SHA instead
+      expect(fetchAPI).not.toHaveBeenCalledWith(expect.stringContaining('/compare/'));
     });
 
     describe('with files shown', () => {
@@ -921,7 +974,10 @@ describe('Gitea Editorial Workflow service', () => {
         ['it has just been committed and has no SHA', [{ ...shown, sha: '' }], files],
         ['it’s gone from the head commit', [{ ...shown, sha: '', deleted: true }], {}],
       ])('accepts a file when %s', async (_label, shownFiles, headFiles) => {
-        mockMergeState({ lists: [[createFile(path, 'changed')]], files: headFiles });
+        mockMergeState({
+          lists: [[createFile(path, path in headFiles ? 'changed' : 'deleted')]],
+          files: headFiles,
+        });
 
         await expect(fetchMergeState({ ...pullRequest, files: shownFiles })).resolves.toMatchObject(
           { complete: true },
@@ -942,53 +998,123 @@ describe('Gitea Editorial Workflow service', () => {
       });
     });
 
-    test('reads no tree for a pull request that only removes files', async () => {
+    test('accepts a pull request that only removes files', async () => {
       mockMergeState({ lists: [[createFile('content/posts/gone.md', 'deleted')]] });
 
       await expect(fetchMergeState(pullRequest)).resolves.toMatchObject({ complete: true });
-      expect(fetchAPI).not.toHaveBeenCalledWith(expect.stringContaining('/git/trees/'));
+    });
+
+    describe('with the list checked against the commits', () => {
+      const path = 'content/posts/hello.md';
+      /** @type {Record<string, [string, string]>} */
+      const files = { [path]: ['100644', 'a'], 'content/x.md': ['100644', 'x'] };
+      /** @type {Record<string, [string, string]>} */
+      const baseFiles = { [path]: ['100644', 'b'], 'content/x.md': ['100644', 'x'] };
+
+      test.each([
+        [
+          'leaves out an added file',
+          [createFile(path, 'changed')],
+          { files: { ...files, '.gitea/workflows/x.yml': ['100644', 'y'] } },
+        ],
+        [
+          'leaves out a file put back to an earlier version',
+          [createFile(path, 'changed')],
+          { files: { ...files, 'content/x.md': ['100644', 'old'] } },
+        ],
+        [
+          'leaves out a removed file',
+          [createFile(path, 'changed')],
+          { files: { [path]: files[path] } },
+        ],
+        [
+          // Gitea does this, up to at least 29
+          'leaves out a file replaced with a submodule',
+          [createFile(path, 'changed')],
+          { files: { ...files, 'content/x.md': ['160000', 'x'] } },
+        ],
+        ['is empty', [], {}],
+        [
+          'names a file that hasn’t changed',
+          [createFile(path, 'changed'), createFile('content/x.md', 'changed')],
+          {},
+        ],
+        ['names another file', [createFile('content/x.md', 'changed')], {}],
+        ['gives a changed file as added', [createFile(path, 'added')], {}],
+      ])('can’t vouch for a list that %s', async (_label, list, overrides) => {
+        mockMergeState({
+          lists: [list],
+          files,
+          baseFiles,
+          .../** @type {any} */ (overrides),
+          /**
+           * Confirm the commit of an empty list.
+           * @param {string} requestPath Request path.
+           * @returns {any} References.
+           */
+          answer: (requestPath) =>
+            requestPath.endsWith('/git/refs/pull/1/head')
+              ? [{ ref: 'refs/pull/1/head', object: { sha: 'abc123' } }]
+              : undefined,
+        });
+
+        await expect(fetchMergeState(pullRequest)).resolves.toMatchObject({ complete: false });
+      });
+
+      test('accepts a file turned into a symbolic link, which is listed twice', async () => {
+        mockMergeState({
+          lists: [[createFile(path, 'deleted'), createFile(path, 'added')]],
+          files: { [path]: ['120000', 'a'] },
+          baseFiles: { [path]: ['100644', 'b'] },
+        });
+
+        await expect(fetchMergeState(pullRequest)).resolves.toMatchObject({ complete: true });
+      });
+
+      test('accepts the list of a pull request already merged on the instance', async () => {
+        mockMergeState({
+          lists: [[createFile(path, 'changed')]],
+          history: { base000: ['merge111', 'abc123'], abc123: ['merge111'], merge111: [] },
+        });
+
+        await expect(fetchMergeState(pullRequest)).resolves.toMatchObject({
+          complete: true,
+          mergeBaseSHA: 'abc123',
+        });
+      });
+
+      test('can’t vouch for a list without a merge base to compare with', async () => {
+        mockMergeState({
+          lists: [[createFile(path, 'changed')]],
+          history: { abc123: [], base000: [] },
+        });
+
+        const state = await fetchMergeState(pullRequest);
+
+        expect(state.complete).toBe(false);
+        expect(state.mergeBaseSHA).toBeUndefined();
+      });
     });
 
     test.each([
-      ['a tag', 'before', 1, '/tags/main', { name: 'main' }, 'refs/tags/main'],
-      ['a tag', 'after', 2, '/tags/main', { name: 'main' }, 'refs/tags/main'],
+      ['a tag', '/tags/main', { name: 'main' }, 'refs/tags/main'],
       [
         'another reference',
-        'before',
-        1,
-        '/git/refs/main',
-        [{ ref: 'refs/main', object: { sha: 'abc123' } }],
-        'refs/main',
-      ],
-      [
-        'another reference',
-        'after',
-        2,
         '/git/refs/main',
         [{ ref: 'refs/main', object: { sha: 'abc123' } }],
         'refs/main',
       ],
     ])(
-      'can’t vouch for the list with %s named like the base branch %s reading it',
-      async (_type, _label, foundAt, suffix, response, conflictingRef) => {
-        let lookups = 0;
-
+      'can’t vouch for the list with %s named like the base branch',
+      async (_type, suffix, response, conflictingRef) => {
         mockMergeState({
           lists: [[createFile('content/posts/hello.md', 'changed')]],
           /**
-           * Find the reference from the given lookup on.
+           * Find the reference.
            * @param {string} path Request path.
            * @returns {any} Response.
            */
-          answer: (path) => {
-            if (path !== `${REPO_PATH}${suffix}`) {
-              return undefined;
-            }
-
-            lookups += 1;
-
-            return lookups >= foundAt ? response : undefined;
-          },
+          answer: (path) => (path === `${REPO_PATH}${suffix}` ? response : undefined),
         });
 
         await expect(fetchMergeState(pullRequest)).resolves.toEqual({
@@ -999,7 +1125,7 @@ describe('Gitea Editorial Workflow service', () => {
           conflictingRef,
         });
 
-        expect(lookups).toBe(foundAt);
+        expect(fetchAPI).not.toHaveBeenCalledWith(expect.stringContaining('/files?'));
       },
     );
 
@@ -1036,37 +1162,18 @@ describe('Gitea Editorial Workflow service', () => {
       await expect(fetchMergeState(pullRequest)).rejects.toThrow('Server Error');
     });
 
-    test.each([
-      ['has commits the base branch doesn’t', '/compare/base000...merge111', { total_commits: 1 }],
-      ['can’t be told apart from a tag', '/tags/merge111', { name: 'merge111' }],
-      ['can’t be told apart from a branch', '/branches/merge111', { commit: { id: 'abc123' } }],
-      ['is compared with a commit a tag hides', '/tags/base000', { name: 'base000' }],
-      ['is compared with a commit a branch hides', '/branches/base000', { commit: { id: 'x' } }],
-    ])('leaves out a merge base that %s', async (_label, suffix, response) => {
+    test('goes by its own merge base rather than the one the instance reports', async () => {
+      // Gitea 1.24 stores a commit of the pull request when the branch is pushed to while a tag has
+      // the base branch’s name, and keeps it after the tag is deleted
       mockMergeState({
-        item: createItem({ merge_base: 'merge111' }),
+        item: createItem({ merge_base: 'abc123' }),
         lists: [[createFile('content/posts/hello.md', 'changed')]],
-        /**
-         * Answer the request the case is about.
-         * @param {string} path Request path.
-         * @returns {any} Response.
-         */
-        answer: (path) => (path === `${REPO_PATH}${suffix}` ? response : undefined),
       });
 
-      const state = await fetchMergeState(pullRequest);
-
-      expect(state.complete).toBe(true);
-      expect(state.mergeBaseSHA).toBeUndefined();
-    });
-
-    test('reports no merge base when the instance gives none', async () => {
-      mockMergeState({ lists: [[createFile('content/posts/hello.md', 'changed')]] });
-
-      const state = await fetchMergeState(pullRequest);
-
-      expect(state.mergeBaseSHA).toBeUndefined();
-      expect(fetchAPI).not.toHaveBeenCalledWith(expect.stringContaining('/compare/'));
+      await expect(fetchMergeState(pullRequest)).resolves.toMatchObject({
+        complete: true,
+        mergeBaseSHA: 'merge111',
+      });
     });
 
     test('waits for the list to catch up with the head commit', async () => {
@@ -1142,24 +1249,17 @@ describe('Gitea Editorial Workflow service', () => {
     });
 
     test('takes an empty list once the reference confirms the head commit', async () => {
-      vi.mocked(fetchAPI).mockImplementation(async (path) => {
-        if (path === '/settings/api') {
-          return { max_response_items: 50 };
-        }
-
-        if (path.includes('/files?')) {
-          return [];
-        }
-
-        if (path.endsWith('/git/refs/pull/1/head')) {
-          return [{ ref: 'refs/pull/1/head', object: { sha: 'abc123' } }];
-        }
-
-        if (path.includes('/tags/') || path.includes('/refs/')) {
-          return fail();
-        }
-
-        return createItem();
+      mockMergeState({
+        lists: [[]],
+        /**
+         * Answer the pull request’s reference.
+         * @param {string} path Request path.
+         * @returns {any} References.
+         */
+        answer: (path) =>
+          path.endsWith('/git/refs/pull/1/head')
+            ? [{ ref: 'refs/pull/1/head', object: { sha: 'abc123' } }]
+            : undefined,
       });
 
       await expect(fetchMergeState(pullRequest)).resolves.toEqual({
@@ -1167,6 +1267,7 @@ describe('Gitea Editorial Workflow service', () => {
         onConfiguredBranches: true,
         files: [],
         complete: true,
+        mergeBaseSHA: 'merge111',
       });
     });
 

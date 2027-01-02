@@ -674,6 +674,34 @@ test('refuses to publish an entry whose pull request changes other files', async
   expect(gitea.readFile('.gitea/workflows/deploy.yml')).toBeUndefined();
 });
 
+test('refuses to publish an entry whose pull request changes a file the instance hasn’t listed', async ({
+  cms,
+  gitea,
+  page,
+}) => {
+  const pullRequest = openEntryPullRequest(gitea, {
+    slug: 'second-post',
+    files: {
+      'content/posts/second-post.md': post('Second Post', 'Coming soon.'),
+      '.gitea/workflows/deploy.yml': 'on: push\n',
+    },
+    status: 'pending_publish',
+  });
+
+  // A tag named like the base branch can have been there only while the files were listed, so it’s
+  // not found when the CMS looks for one
+  gitea.unlistedPaths.add('.gitea/workflows/deploy.yml');
+
+  await cms.open();
+  await publish(page, await openEntry(page, 'Second Post'));
+
+  await expect(page.getByRole('alert')).toContainText(
+    'This entry can’t be published here, because it comes with other changes the CMS can’t show you.',
+  );
+  expect(pullRequest.merged).toBe(false);
+  expect(gitea.readFile('.gitea/workflows/deploy.yml')).toBeUndefined();
+});
+
 test('names the tag that keeps an entry from being published', async ({ cms, gitea, page }) => {
   const pullRequest = openEntryPullRequest(gitea, {
     slug: 'second-post',

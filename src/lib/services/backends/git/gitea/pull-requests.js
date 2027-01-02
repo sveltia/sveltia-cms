@@ -274,7 +274,8 @@ export const fetchChangedFiles = (number, headSHA, attempts = FILE_LIST_POLL.att
  * the branch has moved on from it, until the board is reloaded. A list that names no single commit
  * leaves no head on record, which publishing refuses just the same.
  * A complete list is reused while the head commit and the base branch stay the same, which is all
- * it depends on: the instance works out the merge base of the two on each request.
+ * it normally depends on: the instance works out the merge base of the two on each request. A tag
+ * named like the base branch can leave files out, which the check before publishing finds.
  * @param {WorkflowPullRequest} pullRequest Pull request to complete.
  * @param {string} [base] Name and current commit of the base branch. The list is read again without
  * it.

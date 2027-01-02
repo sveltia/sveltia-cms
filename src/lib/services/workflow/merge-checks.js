@@ -7,6 +7,7 @@ import {
 } from '$lib/services/assets/metadata';
 import { isInCmsFolder } from '$lib/services/assets/reserved';
 import { allAssets } from '$lib/services/assets/state';
+import { getPathChanges } from '$lib/services/backends/git/shared/path-changes';
 import {
   createEntryChangedRefusal,
   createRefusal,
@@ -54,26 +55,9 @@ import { classifyPath } from '$lib/services/workflow/verify';
  * WorkflowMergeState,
  * } from '$lib/types/private';
  * @import { PublishRefusal } from '$lib/services/backends/git/shared/publish-refusal';
- * @import { PathChange } from '$lib/services/workflow/merge-rules';
+ * @import { PathChange } from '$lib/services/backends/git/shared/path-changes';
  * @import { EntryVersion } from '$lib/services/workflow/published-versions';
  */
-
-/**
- * Split the given changed files into the paths they touch.
- * @param {WorkflowChangedFile[]} files Changed files.
- * @returns {PathChange[]} Path changes.
- */
-const getPathChanges = (files) =>
-  files.flatMap(({ path, status, previousPath, mode }) => {
-    if (status === 'renamed') {
-      return /** @type {PathChange[]} */ ([
-        ...(previousPath ? [{ path: previousPath, change: 'removed' }] : []),
-        { path, change: 'added', mode },
-      ]);
-    }
-
-    return [{ path, change: status, mode }];
-  });
 
 /**
  * Get the entries whose references to the given entry the CMS rewrites along with it: those

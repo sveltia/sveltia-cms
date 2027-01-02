@@ -8,6 +8,7 @@ import {
   getWorkflowRepository,
   isOpenAuthoringConfigured,
 } from '$lib/services/backends/git/gitea/fork';
+import { findMergeBase } from '$lib/services/backends/git/gitea/merge-base';
 import { fetchPullRequestCommits } from '$lib/services/backends/git/gitea/pull-request-commits';
 import {
   createPullRequest,
@@ -39,7 +40,7 @@ import {
   setReviewerRequest,
   submitReview,
 } from '$lib/services/backends/git/gitea/reviews';
-import { fetchTreeEntries } from '$lib/services/backends/git/gitea/trees';
+import { fetchTreeChanges, fetchTreeEntries } from '$lib/services/backends/git/gitea/trees';
 import {
   fetchForkPullRequests,
   updateForkStatus,
@@ -47,6 +48,7 @@ import {
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
 import { fetchAPIOrUndefined } from '$lib/services/backends/git/shared/api-optional';
 import { checkPublishAllowed } from '$lib/services/backends/git/shared/fork-requests';
+import { getPathChanges } from '$lib/services/backends/git/shared/path-changes';
 import {
   createEntryChangedRefusal,
   TAG_REF_PREFIX,
@@ -426,50 +428,6 @@ const hasTag = async (name) =>
   ));
 
 /**
- * Check whether the configured repository has a tag or branch named like the given commit SHA,
- * which an endpoint taking names would read instead of the commit.
- * @param {string} sha Commit SHA.
- * @returns {Promise<boolean>} Result.
- */
-const isShadowed = async (sha) => {
-  const [tagged, branchCommit] = await Promise.all([
-    hasTag(sha),
-    fetchBranchCommit(sha, repository),
-  ]);
-
-  return tagged || !!branchCommit;
-};
-
-/**
- * Return the given merge base only if it’s known to be on the base branch, as the caller takes
- * anything in it as published. Gitea 1.24 stores a commit of the pull request as the merge base
- * when the branch is pushed to while a tag has the base branch’s name, and keeps it after the tag
- * is deleted. The comparison takes names, and a tag or branch named like either SHA would be
- * compared instead of the commit, so there mustn’t be one.
- * @param {string | undefined} mergeBase Merge base the instance reports.
- * @returns {Promise<string | undefined>} Merge base SHA, or `undefined` if it can’t be trusted.
- * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoCompareDiff
- */
-const verifyMergeBase = async (mergeBase) => {
-  if (!mergeBase) {
-    return undefined;
-  }
-
-  const baseSHA = await fetchBaseSHA();
-
-  if ((await Promise.all([baseSHA, mergeBase].map(isShadowed))).some(Boolean)) {
-    return undefined;
-  }
-
-  // The number of commits the merge base has that the base branch doesn’t
-  const { total_commits: ahead } = /** @type {{ total_commits?: number }} */ (
-    await fetchAPI(`${getRepositoryPath(repository)}/compare/${baseSHA}...${mergeBase}`)
-  );
-
-  return ahead === 0 ? mergeBase : undefined;
-};
-
-/**
  * Make sure the files shown for the given pull request are those of its head commit. They’re read
  * by path, and Gitea takes a tag or branch named like the commit SHA over the commit then, so what
  * the user has reviewed can come from another commit.
@@ -493,7 +451,9 @@ const assertShownFiles = ({ files }, entries) => {
 /**
  * Find a Git reference that would be read instead of the given branch when only its name is given,
  * as Git looks for `refs/{name}` first, then for a tag, and only then for a branch. The first takes
- * a name with a slash in it, e.g. `release/v1`, as Git refuses to create `refs/main`.
+ * a name with a slash in it, e.g. `release/v1`, as Git refuses to create `refs/main`. This is only
+ * to tell the user what’s in the way: it’s {@link matchesTrees} that keeps a file the instance
+ * leaves out from being merged, whatever the reason.
  * @param {string} branch Branch name.
  * @returns {Promise<string | undefined>} Full name of the reference, if there is one.
  * @see https://git-scm.com/docs/gitrevisions
@@ -510,29 +470,33 @@ const findConflictingRef = async (branch) => {
 };
 
 /**
- * List the files the given pull request changes, unless another Git reference is read instead of
- * the base branch, as the instance doesn’t list them properly then. The reference is looked up both
- * before and after the list is read.
- * @param {number} number Pull request number.
+ * Check whether the given files are exactly the ones that differ between the given commits. The
+ * instance works out the list from the names of the branches, so a Git reference can keep files
+ * out of it, even one that’s only there for a moment. The trees are compared by object ID instead,
+ * which always tells what the pull request changes: see {@link fetchTreeChanges}. If the head
+ * commit is on the base branch already, as it is once the pull request has been merged on the
+ * instance, there’s nothing left to merge, while the instance still lists the files it changed.
+ * @param {WorkflowChangedFile[]} files Changed files the instance lists.
+ * @param {string} baseSHA Merge base.
  * @param {string} headSHA Head commit.
- * @returns {Promise<{ files: Record<string, any>[], complete: boolean, conflictingRef?: string }>}
- * Files, whether the list is complete, and the full name of the reference, if there is one.
+ * @returns {Promise<boolean>} Result.
  */
-const fetchUnambiguousFiles = async (number, headSHA) => {
-  const baseBranch = /** @type {string} */ (getBaseBranch(repository));
-  let conflictingRef = await findConflictingRef(baseBranch);
-
-  if (!conflictingRef) {
-    const list = await fetchChangedFiles(number, headSHA);
-
-    conflictingRef = await findConflictingRef(baseBranch);
-
-    if (!conflictingRef) {
-      return list;
-    }
+const matchesTrees = async (files, baseSHA, headSHA) => {
+  if (baseSHA === headSHA) {
+    return true;
   }
 
-  return { files: [], complete: false, conflictingRef };
+  const listed = Map.groupBy(getPathChanges(files), ({ path }) => path);
+  const actual = await fetchTreeChanges({ repoPath: repository, baseSHA, headSHA });
+
+  return (
+    listed.size === actual.size &&
+    [...listed].every(
+      ([path, changes]) =>
+        // A file turned into a symbolic link is listed twice, as one removed and another added
+        actual.get(path) === (changes.length > 1 ? 'modified' : changes[0].change),
+    )
+  );
 };
 
 /**
@@ -541,8 +505,8 @@ const fetchUnambiguousFiles = async (number, headSHA) => {
  * files describe exactly what the merge would bring in, even if the branch moves on meanwhile.
  *
  * A Git reference that keeps the files from being listed is reported, which refuses the merge: see
- * {@link fetchUnambiguousFiles}. The merge base is only passed on once checked: see
- * {@link verifyMergeBase}.
+ * {@link findConflictingRef}. The list is then checked against the commits themselves, and counts
+ * as incomplete if it leaves anything out: see {@link matchesTrees}.
  * @param {WorkflowPullRequest} pullRequest Pull request.
  * @returns {Promise<WorkflowMergeState>} State.
  * @throws {Error} See {@link assertShownFiles}.
@@ -576,36 +540,46 @@ export const fetchMergeState = async (pullRequest) => {
      * way, if there is one.
      */
     listChangedFiles: async (sha) => {
-      const { files, complete, conflictingRef } = await fetchUnambiguousFiles(number, sha);
+      const conflictingRef = await findConflictingRef(
+        /** @type {string} */ (getBaseBranch(repository)),
+      );
 
       if (conflictingRef) {
-        return { files: [], complete, conflictingRef };
+        return { files: [], complete: false, conflictingRef };
       }
 
+      const [{ files: listedFiles, complete }, mergeBaseSHA] = await Promise.all([
+        fetchChangedFiles(number, sha),
+        fetchBaseSHA().then((baseSHA) => findMergeBase(repository, baseSHA, sha)),
+      ]);
+
+      const files = await toChangedFilesWithModes(listedFiles, {
+        statusMap: REST_FILE_STATUSES,
+        headSHA: sha,
+        /**
+         * Get the modes of the files, which the changed file list leaves out, from the trees
+         * holding them, and check the files shown on the way.
+         * @param {{ paths: string[] }} args Arguments.
+         * @returns {Promise<Map<string, string>>} Map of file path to its mode.
+         */
+        fetchFileModes: async ({ paths }) => {
+          const [entries] = await fetchTreeEntries({
+            repoPath: repository,
+            commitSHAs: [sha],
+            paths: unique([...paths, ...pullRequest.files.map(({ path }) => path)]),
+          });
+
+          assertShownFiles(pullRequest, entries);
+
+          return new Map([...entries].map(([path, { mode }]) => [path, mode]));
+        },
+      });
+
       return {
-        files: await toChangedFilesWithModes(files, {
-          statusMap: REST_FILE_STATUSES,
-          headSHA: sha,
-          /**
-           * Get the modes of the files, which the changed file list leaves out, from the trees
-           * holding them, and check the files shown on the way.
-           * @param {{ paths: string[] }} args Arguments.
-           * @returns {Promise<Map<string, string>>} Map of file path to its mode.
-           */
-          fetchFileModes: async ({ paths }) => {
-            const [entries] = await fetchTreeEntries({
-              repoPath: repository,
-              commitSHAs: [sha],
-              paths: unique([...paths, ...pullRequest.files.map(({ path }) => path)]),
-            });
-
-            assertShownFiles(pullRequest, entries);
-
-            return new Map([...entries].map(([path, { mode }]) => [path, mode]));
-          },
-        }),
-        complete,
-        mergeBaseSHA: await verifyMergeBase(item.merge_base),
+        files,
+        // A pull request with several merge bases, or none, can’t be compared
+        complete: complete && !!mergeBaseSHA && (await matchesTrees(files, mergeBaseSHA, sha)),
+        mergeBaseSHA,
       };
     },
   });

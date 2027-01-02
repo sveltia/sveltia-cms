@@ -118,6 +118,13 @@ export class MockGitea extends MockGitRepository {
   customRefs = new Map();
 
   /**
+   * Paths of the files left out of the changed files of a pull request, as they are while a tag or
+   * another reference is read instead of the base branch.
+   * @type {Set<string>}
+   */
+  unlistedPaths = new Set();
+
+  /**
    * Maximum number of items the instance returns in a page of a list, which it applies whatever
    * the request asks for. The CMS reads it from the settings endpoint and pages through.
    */
@@ -641,6 +648,15 @@ export class MockGitea extends MockGitRepository {
     if (method === 'GET' && path === 'commits') {
       const filePath_ = searchParams.get('path') ?? '';
       const branch = (searchParams.get('sha') ?? this.branch).replace(/^refs\/heads\//, '');
+
+      // The history of a commit, which the publish check works out the merge base from
+      if (!filePath_ && this.getCommit(branch)) {
+        return {
+          json: this.getAncestors(branch)
+            .slice(0, Number(searchParams.get('limit') ?? 30))
+            .map((commit) => this.toCommitItem(commit)),
+        };
+      }
 
       return {
         json: this.getFileCommits(filePath_, branch)
@@ -1263,7 +1279,12 @@ export class MockGitea extends MockGitRepository {
       // The files are worked out from the pull request’s reference rather than its branch, and each
       // one links to its content at that commit
       const headSHA = this.getPullRequestRef(pullRequest);
-      const files = headSHA ? this.getChangedFiles(headSHA, pullRequest.mergeBaseSHA) : [];
+
+      const files = headSHA
+        ? this.getChangedFiles(headSHA, pullRequest.mergeBaseSHA).filter(
+            ({ filename }) => !this.unlistedPaths.has(filename),
+          )
+        : [];
 
       return {
         json: this.paginate(files, searchParams).map((file) => ({
@@ -1721,9 +1742,10 @@ export class MockGitea extends MockGitRepository {
    * @param {MockCommit} commit Commit.
    * @returns {Record<string, any>} Item.
    */
-  toCommitItem({ oid, message, date, author }) {
+  toCommitItem({ oid, message, date, author, parents }) {
     return {
       sha: oid,
+      parents: parents.map((sha) => ({ sha })),
       created: date.toISOString(),
       commit: {
         message,
