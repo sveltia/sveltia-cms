@@ -21,6 +21,7 @@ import {
   isWorkflowConfigured,
   isWorkflowMode,
 } from '$lib/services/workflow/config';
+import { getEntryPullRequest } from '$lib/services/workflow/entry-pull-request';
 import { isReviewedExternally } from '$lib/services/workflow/external-review';
 import { isForkEntry } from '$lib/services/workflow/forks';
 import { openAuthoring } from '$lib/services/workflow/open-authoring';
@@ -431,7 +432,7 @@ export const getUnpublishedEntryByDraft = (draft) => {
     return undefined;
   }
 
-  const branch = /** @type {UnpublishedEntry} */ (originalEntry).workflow?.pullRequest?.branch;
+  const branch = getEntryPullRequest(originalEntry)?.branch;
 
   return (
     (branch ? getUnpublishedEntryByBranch(branch) : undefined) ??
@@ -471,6 +472,17 @@ export const isOrphanedForkDraft = (draft) =>
  */
 export const isWorkflowDraft = (draft) =>
   isWorkflowEnabled(draft.collection) || !!getUnpublishedEntryByDraft(draft);
+
+/**
+ * Check whether the given draft of an existing entry was made from the version on the configured
+ * branch, and no pull request has been opened for the entry since. That’s the version a save is
+ * then compared with, whether it goes to the branch or starts a new pull request. Otherwise, it’s
+ * compared with the pull request.
+ * @param {EntryDraft} draft Draft.
+ * @returns {boolean} Result.
+ */
+export const isPublishedEntryDraft = (draft) =>
+  !getEntryPullRequest(draft.originalEntry) && !getUnpublishedEntryByDraft(draft);
 
 /**
  * Check whether the given entry is awaiting removal from the site. Such an entry can’t be edited:

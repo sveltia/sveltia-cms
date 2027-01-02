@@ -64,6 +64,7 @@ import {
   isWorkflowDraft,
 } from '$lib/services/workflow';
 import { detectWorkflowConflict } from '$lib/services/workflow/conflict';
+import { getEntryPullRequest } from '$lib/services/workflow/entry-pull-request';
 import { getExternallyReviewedChanges } from '$lib/services/workflow/external-review';
 import { buildRenameChanges, saveWorkflowChanges } from '$lib/services/workflow/operations';
 
@@ -226,7 +227,7 @@ const buildChanges = async ({
       updateEntry,
     };
 
-    const hasPullRequest = !!(/** @type {any} */ (originalEntry)?.workflow);
+    const hasPullRequest = !!getEntryPullRequest(originalEntry);
 
     // A rename made again in a pull request is worked out from the published version instead
     const renamed =
@@ -422,9 +423,9 @@ const checkSavable = async ({ draft, useWorkflow, overwrite, publish }) => {
   await ensureVerifiedSession();
 
   // Bring the site data up to date before the changes are worked out from it, and refuse to save
-  // over someone else’s change to this entry unless the user has said so. A workflow draft is
-  // compared with its own branch instead of the configured one: the branch is named after the
-  // entry, not the editor, so a colleague working on the same entry writes to it too
+  // over someone else’s change to this entry unless the user has said so. A workflow draft with a
+  // pull request is compared with its own branch instead of the configured one: the branch is named
+  // after the entry, not the editor, so a colleague working on the same entry writes to it too
   const conflict = useWorkflow
     ? await detectWorkflowConflict(draft)
     : await detectEntryConflict(draft);
@@ -433,9 +434,13 @@ const checkSavable = async ({ draft, useWorkflow, overwrite, publish }) => {
     throw new Error('save_conflict', { cause: conflict });
   }
 
-  // `detectEntryConflict()` checks the repository for an existing entry saved on the branch
+  // The repository has been checked for an existing entry, except when it has only been compared
+  // with its pull request’s branch
+  const { originalEntry } = draft;
+
   await checkPendingEntryConflicts(draft, {
-    remoteChecked: !useWorkflow && !draft.isNew && !!draft.originalEntry,
+    remoteChecked:
+      !draft.isNew && !!originalEntry && !(useWorkflow && getEntryPullRequest(originalEntry)),
   });
 
   return conflict;
@@ -963,7 +968,8 @@ const planSave = async ({ draft, useWorkflow, recreate, directPublish }) => {
  * @param {boolean} [args.skipCI] Whether to disable automatic deployments for the change.
  * @param {boolean} [args.overwrite] Whether to save even if someone else has changed the entry
  * since the draft was opened. Without it, such a save is refused with a `save_conflict` error whose
- * `cause` is the conflict found by {@link detectEntryConflict}, so the user can be asked first.
+ * `cause` is the conflict found by {@link detectEntryConflict} or, with Editorial Workflow,
+ * {@link detectWorkflowConflict}, so the user can be asked first.
  * An entry stored in a file with the other entries of the collection is still refused if its item
  * has changed, as it’s told by its position, and the item at the position may now be another entry
  * that has moved there.

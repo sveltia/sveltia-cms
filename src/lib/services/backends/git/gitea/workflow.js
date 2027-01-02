@@ -24,7 +24,11 @@ import {
   updateDraftState,
   updateLabels,
 } from '$lib/services/backends/git/gitea/pull-requests';
-import { fetchBranchCommit, repository } from '$lib/services/backends/git/gitea/repository';
+import {
+  fetchBranchCommit,
+  fetchRefSHA,
+  repository,
+} from '$lib/services/backends/git/gitea/repository';
 import {
   addReviewComment,
   fetchReviewActivity,
@@ -43,7 +47,10 @@ import {
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
 import { fetchAPIOrUndefined } from '$lib/services/backends/git/shared/api-optional';
 import { checkPublishAllowed } from '$lib/services/backends/git/shared/fork-requests';
-import { createEntryChangedRefusal } from '$lib/services/backends/git/shared/publish-refusal';
+import {
+  createEntryChangedRefusal,
+  TAG_REF_PREFIX,
+} from '$lib/services/backends/git/shared/publish-refusal';
 import {
   getBranchRef,
   getPullRequestPath,
@@ -484,25 +491,48 @@ const assertShownFiles = ({ files }, entries) => {
 };
 
 /**
- * List the files the given pull request changes, unless a tag has the base branch’s name, as the
- * instance doesn’t list them properly then. The tag is looked up both before and after the list is
- * read.
+ * Find a Git reference that would be read instead of the given branch when only its name is given,
+ * as Git looks for `refs/{name}` first, then for a tag, and only then for a branch. The first takes
+ * a name with a slash in it, e.g. `release/v1`, as Git refuses to create `refs/main`.
+ * @param {string} branch Branch name.
+ * @returns {Promise<string | undefined>} Full name of the reference, if there is one.
+ * @see https://git-scm.com/docs/gitrevisions
+ */
+const findConflictingRef = async (branch) => {
+  const ref = `refs/${branch}`;
+  const [sha, tagged] = await Promise.all([fetchRefSHA(ref, repository), hasTag(branch)]);
+
+  if (sha) {
+    return ref;
+  }
+
+  return tagged ? `${TAG_REF_PREFIX}${branch}` : undefined;
+};
+
+/**
+ * List the files the given pull request changes, unless another Git reference is read instead of
+ * the base branch, as the instance doesn’t list them properly then. The reference is looked up both
+ * before and after the list is read.
  * @param {number} number Pull request number.
  * @param {string} headSHA Head commit.
- * @returns {Promise<{ files: Record<string, any>[], complete: boolean, conflictingTag?: string }>}
- * Files, whether the list is complete, and the name of the tag, if there is one.
+ * @returns {Promise<{ files: Record<string, any>[], complete: boolean, conflictingRef?: string }>}
+ * Files, whether the list is complete, and the full name of the reference, if there is one.
  */
 const fetchUnambiguousFiles = async (number, headSHA) => {
   const baseBranch = /** @type {string} */ (getBaseBranch(repository));
-  const conflict = { files: [], complete: false, conflictingTag: baseBranch };
+  let conflictingRef = await findConflictingRef(baseBranch);
 
-  if (await hasTag(baseBranch)) {
-    return conflict;
+  if (!conflictingRef) {
+    const list = await fetchChangedFiles(number, headSHA);
+
+    conflictingRef = await findConflictingRef(baseBranch);
+
+    if (!conflictingRef) {
+      return list;
+    }
   }
 
-  const list = await fetchChangedFiles(number, headSHA);
-
-  return (await hasTag(baseBranch)) ? conflict : list;
+  return { files: [], complete: false, conflictingRef };
 };
 
 /**
@@ -510,7 +540,7 @@ const fetchUnambiguousFiles = async (number, headSHA) => {
  * points at, and the files it changes as of that commit. The merge is pinned to the commit, so the
  * files describe exactly what the merge would bring in, even if the branch moves on meanwhile.
  *
- * A tag that keeps the files from being listed is reported, which refuses the merge: see
+ * A Git reference that keeps the files from being listed is reported, which refuses the merge: see
  * {@link fetchUnambiguousFiles}. The merge base is only passed on once checked: see
  * {@link verifyMergeBase}.
  * @param {WorkflowPullRequest} pullRequest Pull request.
@@ -542,14 +572,14 @@ export const fetchMergeState = async (pullRequest) => {
      * List the files the pull request changes at the head commit.
      * @param {string} sha Head commit.
      * @returns {Promise<Omit<WorkflowMergeState, 'headSHA' | 'onConfiguredBranches'>>} Files,
-     * whether the list is complete, the commit they’re compared with, and the tag in the way, if
-     * there is one.
+     * whether the list is complete, the commit they’re compared with, and the Git reference in the
+     * way, if there is one.
      */
     listChangedFiles: async (sha) => {
-      const { files, complete, conflictingTag } = await fetchUnambiguousFiles(number, sha);
+      const { files, complete, conflictingRef } = await fetchUnambiguousFiles(number, sha);
 
-      if (conflictingTag) {
-        return { files: [], complete, conflictingTag };
+      if (conflictingRef) {
+        return { files: [], complete, conflictingRef };
       }
 
       return {

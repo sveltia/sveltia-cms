@@ -19,7 +19,7 @@
     describeConflict,
   } from '$lib/services/contents/draft/save/conflict';
   import { getEntryDraftContext } from '$lib/services/contents/draft/state.svelte';
-  import { isWorkflowDraft } from '$lib/services/workflow';
+  import { isPublishedEntryDraft } from '$lib/services/workflow';
 
   /**
    * @import { Entry, EntryDraft } from '$lib/types/private';
@@ -29,11 +29,12 @@
   const draft = $derived(entryDraft.current);
   /**
    * The entry the draft was made from, if it’s one that the background checks watch: an existing
-   * entry on the configured branch. A workflow draft lives on a branch of its own, which those
+   * entry on the configured branch, including one whose first draft is still to be saved with
+   * Editorial Workflow. An entry with a pull request lives on a branch of its own, which those
    * checks don’t look at; it’s compared with its branch when the draft is saved instead.
    */
   const originalEntry = $derived(
-    draft && !draft.isNew && !isWorkflowDraft(draft) ? draft.originalEntry : undefined,
+    draft && !draft.isNew && isPublishedEntryDraft(draft) ? draft.originalEntry : undefined,
   );
   const conflict = $derived(
     originalEntry ? compareDraftWithStore(/** @type {EntryDraft} */ (draft)) : undefined,

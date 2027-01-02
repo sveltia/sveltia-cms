@@ -693,6 +693,39 @@ test('names the tag that keeps an entry from being published', async ({ cms, git
   expect(pullRequest.merged).toBe(false);
 });
 
+test.describe('with a base branch with a slash in its name', () => {
+  const branch = 'release/v1';
+  const backend = { ...GITEA_WORKFLOW_CONFIG.backend, branch };
+
+  test.use({ config: { ...GITEA_WORKFLOW_CONFIG, backend } });
+
+  test('names the Git reference that keeps an entry from being published', async ({
+    cms,
+    gitea,
+    page,
+  }) => {
+    gitea.createBranch(branch, gitea.head.oid);
+    gitea.branch = branch;
+
+    const pullRequest = openEntryPullRequest(gitea, {
+      slug: 'second-post',
+      files: { 'content/posts/second-post.md': post('Second Post', 'Coming soon.') },
+      status: 'pending_publish',
+    });
+
+    // Git reads this rather than the branch when it’s only given the name `release/v1`
+    gitea.customRefs.set(`refs/${branch}`, gitea.getHead(branch).oid);
+
+    await cms.open();
+    await publish(page, await openEntry(page, 'Second Post'));
+
+    await expect(page.getByRole('alert')).toContainText(
+      'a Git reference that can be mistaken for its branch, “\u2068refs/release/v1\u2069”.',
+    );
+    expect(pullRequest.merged).toBe(false);
+  });
+});
+
 test('refuses to publish an entry whose branch has moved on since it was opened', async ({
   cms,
   gitea,

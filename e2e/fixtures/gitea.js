@@ -112,6 +112,12 @@ export class MockGitea extends MockGitRepository {
   tags = new Map();
 
   /**
+   * Commit SHAs of the references that are neither a branch nor a tag, keyed by full name.
+   * @type {Map<string, string>}
+   */
+  customRefs = new Map();
+
+  /**
    * Maximum number of items the instance returns in a page of a list, which it applies whatever
    * the request asks for. The CMS reads it from the settings endpoint and pages through.
    */
@@ -468,6 +474,17 @@ export class MockGitea extends MockGitRepository {
       return this.tags.has(filePath)
         ? { json: { name: filePath } }
         : { status: 404, json: { message: 'Not Found' } };
+    }
+
+    // It also looks for a reference that isn’t a tag or a branch. The path is a prefix filter
+    if (method === 'GET' && path.startsWith('git/refs/') && !path.startsWith('git/refs/pull/')) {
+      const prefix = path.slice('git/'.length);
+
+      const refs = [...this.customRefs]
+        .filter(([ref]) => ref.startsWith(prefix))
+        .map(([ref, sha]) => ({ ref, object: { sha, type: 'commit' } }));
+
+      return refs.length ? { json: refs } : { status: 404, json: { message: 'Not Found' } };
     }
 
     // A single commit, which a save that has failed looks up to tell whether its commit has landed

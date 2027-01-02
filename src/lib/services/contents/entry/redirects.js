@@ -15,6 +15,7 @@ import {
   getEditedCompanionEntries,
   getPublishedVersion,
 } from '$lib/services/workflow';
+import { getEntryPullRequest } from '$lib/services/workflow/entry-pull-request';
 
 /**
  * @import {
@@ -23,7 +24,6 @@ import {
  * InternalCollection,
  * InternalEntryCollection,
  * InternalLocaleCode,
- * UnpublishedEntry,
  * } from '$lib/types/private';
  */
 
@@ -48,7 +48,7 @@ export const hasRandomTemplateTag = (template) =>
  * published.
  */
 const getLiveEntry = (originalEntry, collectionName) => {
-  if (/** @type {UnpublishedEntry} */ (originalEntry).workflow) {
+  if (getEntryPullRequest(originalEntry)) {
     return getPublishedVersion(originalEntry);
   }
 

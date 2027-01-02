@@ -5,7 +5,11 @@ import { getBaseBranch } from '$lib/services/backends/branch-selection';
 import { fetchAllPages, fetchPages } from '$lib/services/backends/git/gitea/api';
 import { requestRawBlob } from '$lib/services/backends/git/gitea/blobs';
 import { getBranchRepository, getWorkflowRepository } from '$lib/services/backends/git/gitea/fork';
-import { fetchBranchCommit, repository } from '$lib/services/backends/git/gitea/repository';
+import {
+  fetchBranchCommit,
+  fetchRefSHA,
+  repository,
+} from '$lib/services/backends/git/gitea/repository';
 import { fetchBlobSHAs } from '$lib/services/backends/git/gitea/trees';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
 import { fetchAPIOrUndefined } from '$lib/services/backends/git/shared/api-optional';
@@ -195,23 +199,8 @@ export const parseForkPullRequest = (item) => {
  * missing.
  * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetGitRef
  */
-export const fetchPullRequestHeadRef = async (number) => {
-  const ref = `refs/pull/${number}/head`;
-
-  const result = /** @type {Record<string, any> | Record<string, any>[] | undefined} */ (
-    await fetchAPIOrUndefined(`${getRepositoryPath(repository)}/git/${ref}`)
-  );
-
-  if (!result) {
-    return undefined;
-  }
-
-  // The path is a prefix filter, which the instance answers with a list even when a single
-  // reference matches it exactly, so the one asked for is picked out
-  const match = (Array.isArray(result) ? result : [result]).find((item) => item.ref === ref);
-
-  return match?.object?.sha;
-};
+export const fetchPullRequestHeadRef = (number) =>
+  fetchRefSHA(`refs/pull/${number}/head`, repository);
 
 /**
  * How many times, and how often, the changed files are read while the instance catches up with the

@@ -307,7 +307,7 @@ describe('Test addRedirectAliases()', () => {
       vi.mocked(getPublishedVersion).mockReturnValue(createEntry('live'));
 
       const content = { 'aliases.0': '/posts/live' };
-      const originalEntry = createEntry('live', content, { workflow: {} });
+      const originalEntry = createEntry('live', content, { workflow: { pullRequest: {} } });
 
       expect(rename({ originalEntry, content, slug: 'live' })).toBe(content);
     });
@@ -315,7 +315,7 @@ describe('Test addRedirectAliases()', () => {
     test('should drop a self alias in a locale the pull request had turned off', () => {
       vi.mocked(getPublishedVersion).mockReturnValue(createEntry('live'));
 
-      const originalEntry = createEntry('live', {}, { workflow: {} });
+      const originalEntry = createEntry('live', {}, { workflow: { pullRequest: {} } });
 
       originalEntry.locales = {};
 

@@ -11,6 +11,7 @@ describe('workflow/merge-rules', () => {
       headSHA: 'abc',
       onConfiguredBranches: true,
       complete: true,
+      files: [],
     });
 
     test('lets the version shown through', () => {
@@ -27,13 +28,36 @@ describe('workflow/merge-rules', () => {
       );
     });
 
-    test('names the tag that keeps the files from being listed', () => {
+    test('names the Git reference that keeps the files from being listed', () => {
       expect(() =>
-        assertMergeable(pullRequest, { ...state, complete: false, conflictingTag: 'main' }),
+        assertMergeable(pullRequest, {
+          ...state,
+          complete: false,
+          conflictingRef: 'refs/tags/main',
+        }),
       ).toThrow(
         expect.objectContaining({
           message: PUBLISH_REFUSED,
-          cause: { reason: 'tag_conflict', paths: [], tag: 'main' },
+          cause: { reason: 'ref_conflict', paths: [], ref: 'refs/tags/main' },
+        }),
+      );
+    });
+
+    test('refuses files whose names can’t be read, even if one is the entry’s', () => {
+      // One is named with the replacement character itself, and the other with an invalid byte the
+      // API replaces with it, so they go by the same path
+      const path = 'images/photo-\uFFFD.png';
+
+      const files = /** @type {any[]} */ ([
+        { path, status: 'added', mode: '100644' },
+        { path, status: 'added', mode: '100644' },
+        { path: 'images/new.png', previousPath: 'images/\uFFFD.png', status: 'renamed' },
+      ]);
+
+      expect(() => assertMergeable(pullRequest, { ...state, files })).toThrow(
+        expect.objectContaining({
+          message: PUBLISH_REFUSED,
+          cause: { reason: 'other_changes', paths: [path, 'images/\uFFFD.png'] },
         }),
       );
     });

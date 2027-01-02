@@ -770,7 +770,7 @@ const getRefusalReason = async (entry, files, paths) => {
  * same as the configured branch already does publishes nothing. That’s the case of the reference
  * rewrite every pull request of a selection deleted at once carries, once the first of them has
  * been published. A file found on neither is only left alone if the pull request removes it:
- * otherwise, the lookup has failed, e.g. for a name that isn’t valid UTF-8.
+ * otherwise, the lookup has failed.
  * @param {UnpublishedEntry} entry Unpublished entry being published.
  * @param {WorkflowMergeState} state Pull request state read right before the merge.
  * @param {WorkflowBackendService['fetchUnchangedPaths']} fetchUnchangedPaths Function to find the
@@ -805,9 +805,7 @@ export const findRefusedPaths = async (entry, state, fetchUnchangedPaths) => {
 
   const unchanged = new Set([...identical, ...missing.filter((path) => !keptPaths.has(path))]);
 
-  // The API has put a replacement character in place of what isn’t valid UTF-8 in a name, so the
-  // lookup by that name can have found another file
-  return unexpected.filter((path) => path.includes('\uFFFD') || !unchanged.has(path));
+  return unexpected.filter((path) => !unchanged.has(path));
 };
 
 /**

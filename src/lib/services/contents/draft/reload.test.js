@@ -6,7 +6,7 @@ import { cancelBackup } from '$lib/services/contents/draft/backup';
 import { deleteBackup, getBackup } from '$lib/services/contents/draft/backup/storage';
 import { recreateDraft } from '$lib/services/contents/draft/create';
 import { compareDraftWithStore } from '$lib/services/contents/draft/save/conflict';
-import { isWorkflowDraft } from '$lib/services/workflow';
+import { isPublishedEntryDraft } from '$lib/services/workflow';
 
 import { refreshOpenedDraft, reloadDraft } from './reload';
 
@@ -25,7 +25,7 @@ vi.mock('$lib/services/contents/draft/backup/storage', () => ({
 }));
 vi.mock('$lib/services/contents/draft/create', () => ({ recreateDraft: vi.fn() }));
 vi.mock('$lib/services/contents/draft/save/conflict', () => ({ compareDraftWithStore: vi.fn() }));
-vi.mock('$lib/services/workflow', () => ({ isWorkflowDraft: vi.fn(() => false) }));
+vi.mock('$lib/services/workflow', () => ({ isPublishedEntryDraft: vi.fn(() => true) }));
 
 const collection = { name: 'posts' };
 const collectionFile = undefined;
@@ -74,7 +74,7 @@ describe('refreshOpenedDraft', () => {
   beforeEach(() => {
     vi.mocked(checkForRemoteChanges).mockResolvedValue(undefined);
     vi.mocked(isDraftModified).mockReturnValue(false);
-    vi.mocked(isWorkflowDraft).mockReturnValue(false);
+    vi.mocked(isPublishedEntryDraft).mockReturnValue(true);
     vi.mocked(compareDraftWithStore).mockReturnValue({
       type: 'modified',
       canOverwrite: true,
@@ -123,11 +123,11 @@ describe('refreshOpenedDraft', () => {
     expect(recreateDraft).not.toHaveBeenCalled();
   });
 
-  test('has nothing to check for a new entry or a workflow draft', async () => {
+  test('has nothing to check for a new entry or one with a pull request', async () => {
     await refreshOpenedDraft(makeEntryDraft({ isNew: true, originalEntry: undefined }));
     await refreshOpenedDraft(/** @type {any} */ ({ current: null }));
 
-    vi.mocked(isWorkflowDraft).mockReturnValue(true);
+    vi.mocked(isPublishedEntryDraft).mockReturnValue(false);
     await refreshOpenedDraft(makeEntryDraft());
 
     expect(checkForRemoteChanges).not.toHaveBeenCalled();

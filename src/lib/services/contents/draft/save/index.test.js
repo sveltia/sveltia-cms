@@ -205,6 +205,7 @@ describe('draft/save/index', () => {
     /** @type {any} */ (skipCIConfigured).current = true;
     vi.mocked(isWorkflowDraft).mockReturnValue(false);
     vi.mocked(getUnpublishedEntryByDraft).mockReturnValue(undefined);
+    vi.mocked(detectEntryConflict).mockResolvedValue(undefined);
     unpublishedEntries.current = [];
 
     vi.mocked(validateEntry).mockResolvedValue(true);
@@ -911,6 +912,41 @@ describe('draft/save/index', () => {
       await saveEntry();
 
       expect(detectEntryConflict).not.toHaveBeenCalled();
+    });
+
+    it('should refuse the first draft of an entry someone else has changed', async () => {
+      const conflict = /** @type {any} */ ({ type: 'modified', canOverwrite: true });
+
+      mockDraft.isNew = false;
+      mockDraft.originalEntry = { id: 'test-id', slug: 'test-post', locales: {} };
+      vi.mocked(isWorkflowDraft).mockReturnValue(true);
+      vi.mocked(detectEntryConflict).mockResolvedValue(conflict);
+
+      await expect(saveEntry()).rejects.toMatchObject({
+        message: 'save_conflict',
+        cause: conflict,
+      });
+
+      expect(saveWorkflowChanges).not.toHaveBeenCalled();
+    });
+
+    it('should write a deleted entry anew in its first draft when told to', async () => {
+      mockDraft.isNew = false;
+      mockDraft.originalEntry = { id: 'test-id', slug: 'test-post', locales: {} };
+      vi.mocked(isWorkflowDraft).mockReturnValue(true);
+      vi.mocked(detectEntryConflict).mockResolvedValue({ type: 'deleted', canOverwrite: true });
+      vi.mocked(saveWorkflowChanges).mockResolvedValue({
+        commit: { sha: 'abc', files: {} },
+        savedEntries: [{ id: 'test-id', slug: 'test-post', locales: {} }],
+        savedAssets: [],
+      });
+
+      await saveEntry({ overwrite: true });
+
+      expect(createSavingEntryData).toHaveBeenCalledWith(
+        expect.objectContaining({ recreate: true }),
+      );
+      expect(vi.mocked(saveWorkflowChanges).mock.calls[0][0].options.commitType).toBe('create');
     });
 
     it('should leave the locales turned off out of the saved entry', async () => {
@@ -1831,6 +1867,30 @@ describe('draft/save/index', () => {
         expect(checkForRemoteChanges).not.toHaveBeenCalled();
         expect(compareEntries).toHaveBeenCalledWith(svelte.baseEntry, undefined);
       });
+
+      it.each([
+        { workflow: undefined, calls: 0 },
+        { workflow: { pullRequest: { branch: 'cms/posts/test-post' } }, calls: 1 },
+      ])(
+        'should check the repository $calls more times for a workflow draft',
+        async ({ workflow, calls }) => {
+          mockDraft.isNew = false;
+          mockDraft.originalEntry = { id: 'test-id', slug: 'test-post', locales: {}, workflow };
+          mockDraft.currentValues = { en: { title: 'Test Post', 'tags.0': 'svelte' } };
+          mockDraft.pendingEntries = [createPendingEdit('svelte')];
+          vi.mocked(isWorkflowDraft).mockReturnValue(true);
+          vi.mocked(detectEntryConflict).mockResolvedValue(undefined);
+          vi.mocked(saveWorkflowChanges).mockResolvedValue({
+            commit: { sha: 'abc', files: {} },
+            savedEntries: [{ id: 'test-id', slug: 'test-post', locales: {} }],
+            savedAssets: [],
+          });
+
+          await saveEntry();
+
+          expect(checkForRemoteChanges).toHaveBeenCalledTimes(calls);
+        },
+      );
 
       it('should record an edited entry as changed in the pull request', async () => {
         const svelte = createPendingEdit('svelte');

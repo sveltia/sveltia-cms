@@ -2,6 +2,7 @@ import { createUpdateToast } from '$lib/services/app/update-toast';
 import { contentUpdatesToast } from '$lib/services/contents/collection/data';
 import { recreateDraft } from '$lib/services/contents/draft/create';
 import { goBackFromEntryEditor } from '$lib/services/contents/editor/back';
+import { getEntryPullRequest } from '$lib/services/workflow/entry-pull-request';
 import { getWorkflowErrorMessage } from '$lib/services/workflow/errors';
 import { isEntryAlreadyPublished } from '$lib/services/workflow/open-authoring';
 import { getUnmovedEntry } from '$lib/services/workflow/recheck';
@@ -23,11 +24,7 @@ import { getUnmovedEntry } from '$lib/services/workflow/recheck';
  * @param {string} args.collectionName Collection of the entry.
  */
 export const closeWorkflowEntryEditor = ({ entryDraft, branch, collectionName }) => {
-  const originalEntry = /** @type {UnpublishedEntry | undefined} */ (
-    entryDraft.current?.originalEntry
-  );
-
-  if (originalEntry?.workflow?.pullRequest.branch === branch) {
+  if (getEntryPullRequest(entryDraft.current?.originalEntry)?.branch === branch) {
     entryDraft.current = null;
     goBackFromEntryEditor(collectionName);
   }

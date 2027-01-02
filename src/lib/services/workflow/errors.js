@@ -1,7 +1,7 @@
 import { _ } from '@sveltia/i18n';
 
 import { getErrorMessage } from '$lib/services/backends/git/shared/errors';
-import { PUBLISH_REFUSED } from '$lib/services/backends/git/shared/publish-refusal';
+import { PUBLISH_REFUSED, TAG_REF_PREFIX } from '$lib/services/backends/git/shared/publish-refusal';
 
 /**
  * @import { PublishRefusal } from '$lib/services/backends/git/shared/publish-refusal';
@@ -33,9 +33,17 @@ const ASSET_REQUEST_REFUSAL_KEYS = {
 };
 
 /**
- * Message for a refused publish of anything when a tag has the configured branch’s name.
+ * Get the message for a refused publish of anything when a Git reference is read instead of the
+ * configured branch.
+ * @param {string} ref Full name of the reference.
+ * @returns {string} Localized message.
  */
-const TAG_CONFLICT_KEY = 'workflow.publish_refused_tag_conflict';
+const getRefConflictMessage = (ref) =>
+  ref.startsWith(TAG_REF_PREFIX)
+    ? _('workflow.publish_refused_tag_conflict', {
+        values: { tag: ref.slice(TAG_REF_PREFIX.length) },
+      })
+    : _('workflow.publish_refused_ref_conflict', { values: { ref } });
 
 /**
  * Create a function that gets the message to show when a workflow action has failed. A refused
@@ -51,10 +59,10 @@ const createErrorMessageGetter = (refusalKeys) => (ex, fallback) => {
     return getErrorMessage(ex, fallback);
   }
 
-  const { reason, tag } = /** @type {PublishRefusal} */ (ex.cause);
+  const { reason, ref } = /** @type {PublishRefusal} */ (ex.cause);
 
-  if (reason === 'tag_conflict') {
-    return _(TAG_CONFLICT_KEY, { values: { tag } });
+  if (reason === 'ref_conflict') {
+    return getRefConflictMessage(/** @type {string} */ (ref));
   }
 
   return _(refusalKeys[reason] ?? refusalKeys.other_changes);

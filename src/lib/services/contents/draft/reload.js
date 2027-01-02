@@ -6,7 +6,7 @@ import { deleteBackup, getBackup } from '$lib/services/contents/draft/backup/sto
 import { recreateDraft } from '$lib/services/contents/draft/create';
 import { isEntryModified } from '$lib/services/contents/draft/entry-modified';
 import { compareDraftWithStore } from '$lib/services/contents/draft/save/conflict';
-import { isWorkflowDraft } from '$lib/services/workflow';
+import { isPublishedEntryDraft } from '$lib/services/workflow';
 
 /**
  * @import { EntryDraftState } from '$lib/services/contents/draft/state.svelte';
@@ -55,10 +55,10 @@ const isDraftUntouched = (entryDraft, draft) =>
 export const refreshOpenedDraft = async (entryDraft) => {
   const draft = entryDraft.current;
 
-  // A new entry has nothing to compare. A workflow draft isn’t refreshed here either: this check
-  // watches the configured branch, while the draft lives on a branch of its own. That branch is
-  // compared with the draft when it’s saved, by {@link detectWorkflowConflict}
-  if (!draft || draft.isNew || !draft.originalEntry || isWorkflowDraft(draft)) {
+  // A new entry has nothing to compare. An entry with a pull request isn’t refreshed here either:
+  // it lives on a branch of its own, which is compared with the draft when it’s saved, by
+  // {@link detectWorkflowConflict}
+  if (!draft || draft.isNew || !draft.originalEntry || !isPublishedEntryDraft(draft)) {
     return;
   }
 

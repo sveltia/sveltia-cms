@@ -37,6 +37,7 @@ import {
   isOrphanedForkDraft,
   isPendingDeletion,
   isPublishAllowed,
+  isPublishedEntryDraft,
   isWorkflowDraft,
   isWorkflowEnabled,
   mergeUnpublishedEntries,
@@ -225,6 +226,40 @@ describe('workflow/index', () => {
       cmsConfig.current = /** @type {any} */ ({ publish_mode: 'editorial_workflow' });
       forkedRepository.current = { owner: 'me', repo: 'site' };
       expect(isWorkflowEnabled(optedOut)).toBe(true);
+    });
+  });
+
+  describe('isPublishedEntryDraft', () => {
+    const published = /** @type {any} */ ({
+      slug: 'a',
+      locales: { _default: { path: 'content/posts/a.md' } },
+    });
+
+    test('is true for an entry on the configured branch without a pull request', () => {
+      expect(
+        isPublishedEntryDraft(
+          /** @type {any} */ ({ collectionName: 'posts', originalEntry: published }),
+        ),
+      ).toBe(true);
+    });
+
+    test('is false once the entry has a pull request', () => {
+      const entry = createEntry({ collectionName: 'posts', subPath: 'a' });
+
+      // The pull request the draft was made from has left the board, e.g. merged
+      expect(
+        isPublishedEntryDraft(
+          /** @type {any} */ ({ collectionName: 'posts', originalEntry: entry }),
+        ),
+      ).toBe(false);
+
+      // Someone else has started a draft of the entry since it was opened
+      allUnpublishedEntries.current = [entry];
+      expect(
+        isPublishedEntryDraft(
+          /** @type {any} */ ({ collectionName: 'posts', originalEntry: published }),
+        ),
+      ).toBe(false);
     });
   });
 

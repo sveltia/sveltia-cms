@@ -87,6 +87,153 @@ test('takes a pull request merged on GitHub as published', async ({ cms, github,
   expect(github.readFile('content/posts/second-post.md')).toBe(post('Second Post', 'Coming soon.'));
 });
 
+test('warns before the first draft of an entry undoes a colleague’s change', async ({
+  cms,
+  github,
+  page,
+}) => {
+  // Keep the editor open, so the second save below is made from the same session
+  await page.addInitScript(() => {
+    localStorage.setItem('sveltia-cms.prefs', JSON.stringify({ closeOnSave: false }));
+  });
+  await cms.open();
+
+  const editor = await openEntry(page, 'First Post');
+  const body = editor.getByRole('textbox', { name: 'Body' });
+
+  // The new branch starts from the latest commit, while the draft is made from the older content
+  github.commit(
+    { 'content/posts/first-post.md': post('First Post', 'Hello from Alex!') },
+    { author: github.colleague },
+  );
+
+  await body.fill('Hello from Mona!');
+  await editor.getByRole('button', { name: 'Save' }).click();
+
+  const dialog = page.getByRole('alertdialog', { name: 'Entry Changed by Someone Else' });
+
+  await expect(dialog).toContainText('If you save now, their changes will be lost.');
+  // Nothing is written while the question is open
+  expect(github.refs.has('cms/posts/first-post')).toBe(false);
+  expect(github.getOpenPullRequests('cms/posts/first-post')).toHaveLength(0);
+
+  await dialog.getByRole('button', { name: 'Save Anyway' }).click();
+
+  const review = page.getByRole('alertdialog', { name: 'Send for Review' });
+
+  await review.getByRole('button', { name: 'Later' }).click();
+  await expect
+    .poll(() => github.readFile('content/posts/first-post.md', 'cms/posts/first-post'))
+    .toBe(post('First Post', 'Hello from Mona!'));
+
+  // Wait for the draft to be reset to the saved entry, or the typing below would be replaced
+  await expect(review).toBeHidden();
+  await expect(editor.getByRole('button', { name: 'Save' })).toHaveCount(0);
+
+  // The next save goes onto the pull request the first one has opened, with nothing to report
+  await body.fill('Hello again from Mona!');
+  await editor.getByRole('button', { name: 'Save' }).click();
+  await review.getByRole('button', { name: 'Later' }).click();
+  await expect
+    .poll(() => github.readFile('content/posts/first-post.md', 'cms/posts/first-post'))
+    .toBe(post('First Post', 'Hello again from Mona!'));
+});
+
+test('tells about a colleague’s change to an open entry with no draft yet', async ({
+  cms,
+  github,
+  page,
+}) => {
+  await page.clock.install();
+  await cms.open();
+
+  const editor = await openEntry(page, 'First Post');
+
+  github.commit(
+    { 'content/posts/first-post.md': post('First Post', 'Hello from Alex!') },
+    { author: github.colleague },
+  );
+  // Coming back to the window checks for changes, once some time has passed since the last check
+  await page.clock.fastForward('00:11');
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+
+  const notice = editor.getByRole('alert').filter({ hasText: 'changed this entry' });
+  const body = editor.getByRole('textbox', { name: 'Body' });
+
+  await expect(notice).toContainText(/Alex.*changed this entry/);
+  await notice.getByRole('button', { name: 'Reload Entry' }).click();
+  await expect(body).toHaveValue('Hello from Alex!');
+  await expect(notice).toBeHidden();
+
+  // The first draft is then made from the latest version, with nothing to ask about
+  await body.fill('Hello from Alex and Mona!');
+  await editor.getByRole('button', { name: 'Save' }).click();
+  await page
+    .getByRole('alertdialog', { name: 'Send for Review' })
+    .getByRole('button', { name: 'Later' })
+    .click();
+  await expect
+    .poll(() => github.readFile('content/posts/first-post.md', 'cms/posts/first-post'))
+    .toBe(post('First Post', 'Hello from Alex and Mona!'));
+});
+
+test('saves the first draft of an entry when a colleague has changed another one', async ({
+  cms,
+  github,
+  page,
+}) => {
+  await cms.open();
+
+  const editor = await openEntry(page, 'First Post');
+
+  github.commit(
+    { 'content/posts/third-post.md': post('Third Post', 'From Alex.') },
+    { author: github.colleague },
+  );
+
+  await editor.getByRole('textbox', { name: 'Body' }).fill('Hello from Mona!');
+  await editor.getByRole('button', { name: 'Save' }).click();
+  await page
+    .getByRole('alertdialog', { name: 'Send for Review' })
+    .getByRole('button', { name: 'Later' })
+    .click();
+
+  await expect
+    .poll(() => github.readFile('content/posts/first-post.md', 'cms/posts/first-post'))
+    .toBe(post('First Post', 'Hello from Mona!'));
+});
+
+test('recreates an entry a colleague has deleted before its first draft is saved', async ({
+  cms,
+  github,
+  page,
+}) => {
+  await cms.open();
+
+  const editor = await openEntry(page, 'First Post');
+
+  github.commit({ 'content/posts/first-post.md': null }, { author: github.colleague });
+
+  await editor.getByRole('textbox', { name: 'Body' }).fill('Hello from Mona!');
+  await editor.getByRole('button', { name: 'Save' }).click();
+
+  const dialog = page.getByRole('alertdialog', { name: 'Entry Changed by Someone Else' });
+
+  await expect(dialog).toContainText('deleted');
+  expect(github.refs.has('cms/posts/first-post')).toBe(false);
+
+  await dialog.getByRole('button', { name: 'Save Anyway' }).click();
+  await page
+    .getByRole('alertdialog', { name: 'Send for Review' })
+    .getByRole('button', { name: 'Later' })
+    .click();
+
+  await expect
+    .poll(() => github.readFile('content/posts/first-post.md', 'cms/posts/first-post'))
+    .toBe(post('First Post', 'Hello from Mona!'));
+  expect(github.getOpenPullRequests('cms/posts/first-post')).toHaveLength(1);
+});
+
 test('warns before saving over a colleague’s commit to the workflow branch', async ({
   cms,
   github,

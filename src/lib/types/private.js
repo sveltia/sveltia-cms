@@ -783,8 +783,8 @@
  * list, and a pull request over the cap can’t be checked.
  * @property {string} [mergeBaseSHA] Commit the pull request’s branch and the configured branch have
  * in common, which the files are compared with. Missing if the service doesn’t tell.
- * @property {string} [conflictingTag] Tag with the same name as the configured branch, if that
- * keeps the service from listing the files.
+ * @property {string} [conflictingRef] Full name of a Git reference read instead of the configured
+ * branch, e.g. a tag with the same name, if that keeps the service from listing the files.
  */
 
 /**

@@ -1692,11 +1692,8 @@ describe('workflow/merge-checks', () => {
         const path = 'content/\uFFFD.txt';
         const files = [...state.files, { path, status, mode: '100644' }];
 
-        fetchUnchangedPaths.mockResolvedValueOnce({ identical: [path], missing: [] });
         expect((await getError(createEntry(), { ...state, files })).cause.paths).toEqual([path]);
-
-        fetchUnchangedPaths.mockResolvedValueOnce({ identical: [], missing: [path] });
-        expect((await getError(createEntry(), { ...state, files })).cause.paths).toEqual([path]);
+        expect(fetchUnchangedPaths).not.toHaveBeenCalled();
       },
     );
 

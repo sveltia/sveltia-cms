@@ -3,6 +3,7 @@ import { _ } from '@sveltia/i18n';
 import { isDraftModified } from '$lib/services/contents/draft';
 import { fetchRevision } from '$lib/services/contents/entry/revisions/fetch';
 import { createDraftRevision, isSameContent } from '$lib/services/contents/entry/revisions/view';
+import { getEntryPullRequest } from '$lib/services/workflow/entry-pull-request';
 import { isUnpublishedEntry } from '$lib/services/workflow/predicates';
 
 /**
@@ -256,7 +257,7 @@ export class RevisionList {
     // change other files of the entry without showing up in its history
     const headSHA =
       commit.unpublished && index === this.commits.length - 1
-        ? /** @type {UnpublishedEntry} */ (originalEntry).workflow?.pullRequest.headSHA
+        ? getEntryPullRequest(originalEntry)?.headSHA
         : undefined;
 
     try {

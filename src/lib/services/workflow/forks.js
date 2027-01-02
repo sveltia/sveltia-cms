@@ -1,9 +1,10 @@
 import { _ } from '@sveltia/i18n';
 
 import { toUpstreamBranchName } from '$lib/services/workflow/branch';
+import { getEntryPullRequest } from '$lib/services/workflow/entry-pull-request';
 
 /**
- * @import { Entry, ForkHead, UnpublishedEntry } from '$lib/types/private';
+ * @import { Entry, ForkHead } from '$lib/types/private';
  */
 
 /**
@@ -78,8 +79,7 @@ export const getUpstreamBranchName = (name) => {
  * @param {Entry | null | undefined} entry Entry, published or not.
  * @returns {ForkHead | undefined} Fork, or `undefined` if the entry isn’t from a fork.
  */
-export const getForkHead = (entry) =>
-  /** @type {UnpublishedEntry | undefined} */ (entry)?.workflow?.pullRequest?.fork;
+export const getForkHead = (entry) => getEntryPullRequest(entry)?.fork;
 
 /**
  * Check whether the given entry comes from a pull request a contributor opened from their fork.

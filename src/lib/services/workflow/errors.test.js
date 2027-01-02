@@ -122,17 +122,28 @@ describe('getAssetRequestErrorMessage', () => {
   });
 });
 
-describe('tag conflict', () => {
+describe('Git reference conflict', () => {
   test.each([
     ['an entry', getWorkflowErrorMessage],
     ['a change set', getChangeSetErrorMessage],
     ['assets', getAssetRequestErrorMessage],
-  ])('names the tag when it keeps %s from being published', (_label, getMessage) => {
-    expect(
+  ])('names what keeps %s from being published', (_label, getMessage) => {
+    /**
+     * Get the message for the given reference.
+     * @param {string} ref Full name of the reference.
+     * @returns {string} Message.
+     */
+    const getRefMessage = (ref) =>
       getMessage(
-        new Error(PUBLISH_REFUSED, { cause: { reason: 'tag_conflict', paths: [], tag: 'main' } }),
+        new Error(PUBLISH_REFUSED, { cause: { reason: 'ref_conflict', paths: [], ref } }),
         'fallback',
-      ),
-    ).toBe('workflow.publish_refused_tag_conflict:{"tag":"main"}');
+      );
+
+    expect(getRefMessage('refs/tags/main')).toBe(
+      'workflow.publish_refused_tag_conflict:{"tag":"main"}',
+    );
+    expect(getRefMessage('refs/release/v1')).toBe(
+      'workflow.publish_refused_ref_conflict:{"ref":"refs/release/v1"}',
+    );
   });
 });

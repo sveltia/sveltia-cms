@@ -1,9 +1,10 @@
 import { branchSelection, changeSet } from '$lib/services/backends/branch-selection';
 import { getIndexFileName } from '$lib/services/contents/collection/entries/index-file';
+import { getEntryPullRequest } from '$lib/services/workflow/entry-pull-request';
 import { isForkEntry } from '$lib/services/workflow/forks';
 
 /**
- * @import { Entry, EntryDraft, UnpublishedEntry } from '$lib/types/private';
+ * @import { Entry, EntryDraft } from '$lib/types/private';
  */
 
 /**
@@ -93,7 +94,7 @@ export const getBackupSlug = ({ id, collection, fileName, isIndexFile, originalE
     (isIndexFile ? /** @type {string} */ (getIndexFileName(collection)) : getNewDraftKey(id));
 
   const number = isForkEntry(originalEntry)
-    ? /** @type {UnpublishedEntry} */ (originalEntry).workflow.pullRequest.number
+    ? getEntryPullRequest(originalEntry)?.number
     : undefined;
 
   return `${number === undefined ? slug : `${slug}?_pr=${number}`}${getBranchKeySuffix()}`;

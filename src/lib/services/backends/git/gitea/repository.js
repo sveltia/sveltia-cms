@@ -18,6 +18,7 @@ import { resolveWorkingRepository } from '$lib/services/backends/git/shared/work
 import { user } from '$lib/services/user/account.svelte';
 import { getOrCreateAsync } from '$lib/services/utils/cache';
 import { isNetworkError } from '$lib/services/utils/networking';
+import { encodePathSegments } from '$lib/services/utils/url';
 
 /**
  * @import { RepositoryBaseURLs, RepositoryInfo, RepositoryPath } from '$lib/types/private';
@@ -258,4 +259,29 @@ export const fetchDefaultBranchName = async () => {
     branch: info?.default_branch,
     getBaseURLs,
   });
+};
+
+/**
+ * Look up a Git reference by its full name.
+ * @param {string} ref Full reference name, e.g. `refs/pull/1/head`.
+ * @param {RepositoryPath} repoPath Repository to read from.
+ * @returns {Promise<string | undefined>} SHA of the object the reference points at, or `undefined`
+ * if there is no such reference.
+ * @throws {Error} When the request fails for any reason other than the reference not being found.
+ * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoListGitRefs
+ */
+export const fetchRefSHA = async (ref, repoPath) => {
+  const result = /** @type {Record<string, any> | Record<string, any>[] | undefined} */ (
+    await fetchAPIOrUndefined(`${getRepositoryPath(repoPath)}/git/${encodePathSegments(ref)}`)
+  );
+
+  if (!result) {
+    return undefined;
+  }
+
+  // The path is a prefix filter, which the instance answers with a list even when a single
+  // reference matches it exactly, so the one asked for is picked out
+  const match = (Array.isArray(result) ? result : [result]).find((item) => item.ref === ref);
+
+  return match?.object?.sha;
 };

@@ -198,20 +198,46 @@ describe('RemoteChangeInfobar', () => {
     expect(page.getByRole('alert').query()).toBeNull();
   });
 
-  test('shows nothing for an Editorial Workflow draft', async () => {
-    await initTestConfig({
-      backend: { name: 'github', repo: 'me/site' },
-      publish_mode: 'editorial_workflow',
-      collections: [postsCollection],
+  describe('with Editorial Workflow', () => {
+    const unpublishedEntry = /** @type {any} */ ({
+      ...helloEntry,
+      workflow: {
+        collectionName: 'posts',
+        status: 'draft',
+        pullRequest: { number: 1, branch: 'cms/posts/hello', files: [] },
+      },
     });
-    backendName.current = 'github';
 
-    await renderInfobar();
-
-    setEntries([changedEntry]);
-    await new Promise((resolve) => {
-      setTimeout(resolve, 100);
+    beforeEach(async () => {
+      await initTestConfig({
+        backend: { name: 'github', repo: 'me/site' },
+        publish_mode: 'editorial_workflow',
+        collections: [postsCollection],
+      });
+      backendName.current = 'github';
+      setEntries([helloEntry]);
     });
-    expect(page.getByRole('alert').query()).toBeNull();
+
+    test('says who changed a published entry with no draft yet', async () => {
+      await renderInfobar();
+      setEntries([changedEntry]);
+
+      await expect.element(page.getByRole('alert')).toMatchTextContent(/Alex.*changed this entry/);
+      await expect.element(page.getByRole('button', { name: 'Reload Entry' })).toBeVisible();
+    });
+
+    test.each([
+      { label: 'an entry with a pull request', originalEntry: unpublishedEntry },
+      { label: 'an entry someone has started a draft of since', originalEntry: helloEntry },
+    ])('shows nothing for $label', async ({ originalEntry }) => {
+      allUnpublishedEntries.current = [unpublishedEntry];
+      await renderInfobar({ originalEntry });
+
+      setEntries([changedEntry]);
+      await new Promise((resolve) => {
+        setTimeout(resolve, 100);
+      });
+      expect(page.getByRole('alert').query()).toBeNull();
+    });
   });
 });

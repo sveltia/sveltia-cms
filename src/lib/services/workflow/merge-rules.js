@@ -1,3 +1,5 @@
+import { unique } from '@sveltia/utils/array';
+
 import { isInCmsFolder } from '$lib/services/assets/reserved';
 import {
   createEntryChangedRefusal,
@@ -40,14 +42,15 @@ export const isAssetUpload = ({ path, change, mode }) =>
 /**
  * Make sure the given pull request can be merged as the CMS has shown it, as far as the pull
  * request itself goes: it goes to the configured branch from a branch of the configured repository,
- * with all its files listed, and its branch points at the commit the CMS has seen.
+ * with all its files listed under names that can be read, and its branch points at the commit the
+ * CMS has seen.
  * @param {{ headSHA?: string }} pullRequest Pull request.
  * @param {WorkflowMergeState} state Pull request state read right before the merge.
  * @throws {Error} A `PUBLISH_REFUSED` error when the pull request can’t be merged.
  */
 export const assertMergeable = ({ headSHA }, state) => {
-  if (state.conflictingTag) {
-    throw createRefusal({ reason: 'tag_conflict', paths: [], tag: state.conflictingTag });
+  if (state.conflictingRef) {
+    throw createRefusal({ reason: 'ref_conflict', paths: [], ref: state.conflictingRef });
   }
 
   if (!state.onConfiguredBranches || !state.complete) {
@@ -56,6 +59,19 @@ export const assertMergeable = ({ headSHA }, state) => {
 
   if (!headSHA || state.headSHA !== headSHA) {
     throw createEntryChangedRefusal();
+  }
+
+  const unreadablePaths = unique(
+    state.files
+      .flatMap(({ path, previousPath }) => [path, previousPath ?? ''])
+      .filter((path) => path.includes('\uFFFD')),
+  );
+
+  // The API has put a replacement character in place of what isn’t valid UTF-8 in a name. Two files
+  // can then go by the same path, with only one of them shown, and a lookup by that path can find
+  // another file, so there is no telling what the pull request changes
+  if (unreadablePaths.length) {
+    throw createRefusal({ reason: 'other_changes', paths: unreadablePaths });
   }
 };
 

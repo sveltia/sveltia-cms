@@ -846,7 +846,7 @@ describe('Gitea Editorial Workflow service', () => {
           return { commit: { id: 'base000' } };
         }
 
-        if (path.includes('/tags/') || path.includes('/branches/')) {
+        if (path.includes('/tags/') || path.includes('/branches/') || path.includes('/refs/')) {
           return fail();
         }
 
@@ -950,28 +950,44 @@ describe('Gitea Editorial Workflow service', () => {
     });
 
     test.each([
-      ['before', 1],
-      ['after', 2],
+      ['a tag', 'before', 1, '/tags/main', { name: 'main' }, 'refs/tags/main'],
+      ['a tag', 'after', 2, '/tags/main', { name: 'main' }, 'refs/tags/main'],
+      [
+        'another reference',
+        'before',
+        1,
+        '/git/refs/main',
+        [{ ref: 'refs/main', object: { sha: 'abc123' } }],
+        'refs/main',
+      ],
+      [
+        'another reference',
+        'after',
+        2,
+        '/git/refs/main',
+        [{ ref: 'refs/main', object: { sha: 'abc123' } }],
+        'refs/main',
+      ],
     ])(
-      'can’t vouch for the list with a tag named like the base branch %s reading it',
-      async (_label, foundAt) => {
+      'can’t vouch for the list with %s named like the base branch %s reading it',
+      async (_type, _label, foundAt, suffix, response, conflictingRef) => {
         let lookups = 0;
 
         mockMergeState({
           lists: [[createFile('content/posts/hello.md', 'changed')]],
           /**
-           * Find the tag from the given lookup on.
+           * Find the reference from the given lookup on.
            * @param {string} path Request path.
-           * @returns {any} Tag.
+           * @returns {any} Response.
            */
           answer: (path) => {
-            if (path !== `${REPO_PATH}/tags/main`) {
+            if (path !== `${REPO_PATH}${suffix}`) {
               return undefined;
             }
 
             lookups += 1;
 
-            return lookups >= foundAt ? { name: 'main' } : undefined;
+            return lookups >= foundAt ? response : undefined;
           },
         });
 
@@ -980,12 +996,32 @@ describe('Gitea Editorial Workflow service', () => {
           onConfiguredBranches: true,
           files: [],
           complete: false,
-          conflictingTag: 'main',
+          conflictingRef,
         });
 
         expect(lookups).toBe(foundAt);
       },
     );
+
+    test('doesn’t mistake a reference that only starts with the same name for the branch', async () => {
+      mockMergeState({
+        lists: [[createFile('content/posts/hello.md', 'changed')]],
+        /**
+         * Answer the reference lookup, which goes by the prefix.
+         * @param {string} path Request path.
+         * @returns {any} References.
+         */
+        answer: (path) =>
+          path === `${REPO_PATH}/git/refs/main`
+            ? [{ ref: 'refs/main/old', object: { sha: 'abc123' } }]
+            : undefined,
+      });
+
+      const state = await fetchMergeState(pullRequest);
+
+      expect(state.conflictingRef).toBeUndefined();
+      expect(state.complete).toBe(true);
+    });
 
     test('throws when the tag can’t be looked up', async () => {
       mockMergeState({
@@ -1119,7 +1155,7 @@ describe('Gitea Editorial Workflow service', () => {
           return [{ ref: 'refs/pull/1/head', object: { sha: 'abc123' } }];
         }
 
-        if (path.includes('/tags/')) {
+        if (path.includes('/tags/') || path.includes('/refs/')) {
           return fail();
         }
 

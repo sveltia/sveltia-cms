@@ -4624,6 +4624,10 @@ workflow:
   # Error notification when an entry, a change set or assets can’t be published, because a Git tag
   # has the same name as the site’s branch, which keeps the CMS from checking the changes
   publish_refused_tag_conflict: This can’t be published here, because the repository has a tag with the same name as its branch, “{$tag}”. Ask a developer to delete or rename the tag, then try again.
+  # Error notification when an entry, a change set or assets can’t be published, because the
+  # repository has a Git reference, which isn’t a tag or a branch, that Git takes for the site’s
+  # branch. {$ref} is its full name, e.g. refs/release/v1
+  publish_refused_ref_conflict: This can’t be published here, because the repository has a Git reference that can be mistaken for its branch, “{$ref}”. Ask a developer to delete the reference, then try again.
   review_on_x: Review on {$service}
   from_fork: From a fork
   fork_entry_editable: This entry comes from a contributor’s pull request opened from “{$fork}”. Your changes are saved to their branch. Review and merge the pull request on the Git service.

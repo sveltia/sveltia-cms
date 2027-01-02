@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { detectEntryConflict } from '$lib/services/contents/draft/save/conflict';
 import { detectWorkflowConflict } from '$lib/services/workflow/conflict';
 import { reloadUnpublishedEntries } from '$lib/services/workflow/operations';
 
@@ -11,6 +12,10 @@ const { backend, getUnpublishedEntryByDraft } = vi.hoisted(() => ({
 }));
 
 vi.mock('$lib/services/backends', () => ({ backend }));
+vi.mock('$lib/services/contents/draft/save/conflict', async (importOriginal) => ({
+  ...(await importOriginal()),
+  detectEntryConflict: vi.fn(),
+}));
 vi.mock('$lib/services/workflow', () => ({ getUnpublishedEntryByDraft }));
 vi.mock('$lib/services/workflow/operations', () => ({ reloadUnpublishedEntries: vi.fn() }));
 
@@ -147,13 +152,10 @@ describe('detectWorkflowConflict', () => {
   });
 
   test('reports nothing for a draft with nothing to overwrite', async () => {
-    // A new entry has no branch yet, and neither has one whose first save hasn’t landed
+    // A new entry has no branch yet, and neither has a pull request with no head on record
     await expect(detectWorkflowConflict(createDraft({ isNew: true }))).resolves.toBeUndefined();
     await expect(
       detectWorkflowConflict(createDraft({ originalEntry: undefined })),
-    ).resolves.toBeUndefined();
-    await expect(
-      detectWorkflowConflict(createDraft({ originalEntry: { id: 'posts/hello', locales: {} } })),
     ).resolves.toBeUndefined();
     await expect(
       detectWorkflowConflict(
@@ -168,6 +170,54 @@ describe('detectWorkflowConflict', () => {
     ).resolves.toBeUndefined();
 
     expect(fetchBranchHead).not.toHaveBeenCalled();
+    expect(detectEntryConflict).not.toHaveBeenCalled();
+  });
+
+  describe('first draft of a published entry', () => {
+    const originalEntry = {
+      id: 'posts/hello',
+      slug: 'hello',
+      locales: { _default: { content: { title: 'Hello' } } },
+    };
+
+    test('compares with the configured branch', async () => {
+      const draft = createDraft({ originalEntry });
+      const conflict = /** @type {any} */ ({ type: 'modified', canOverwrite: true });
+
+      vi.mocked(detectEntryConflict).mockResolvedValue(conflict);
+
+      await expect(detectWorkflowConflict(draft)).resolves.toBe(conflict);
+
+      expect(detectEntryConflict).toHaveBeenCalledWith(draft);
+      expect(fetchBranchHead).not.toHaveBeenCalled();
+    });
+
+    test('compares with a draft someone has started since, which the save goes onto', async () => {
+      const current = {
+        id: 'posts/hello',
+        locales: { _default: { content: { title: 'Hello again' } } },
+      };
+
+      vi.mocked(detectEntryConflict).mockImplementation(async () => {
+        // The repository check can be what lists the pull request
+        getUnpublishedEntryByDraft.mockReturnValue(current);
+
+        return undefined;
+      });
+
+      await expect(detectWorkflowConflict(createDraft({ originalEntry }))).resolves.toEqual({
+        type: 'modified',
+        entry: current,
+        canOverwrite: true,
+      });
+    });
+
+    test('reports nothing when that draft has the same content', async () => {
+      vi.mocked(detectEntryConflict).mockResolvedValue({ type: 'modified', canOverwrite: true });
+      getUnpublishedEntryByDraft.mockReturnValue({ ...originalEntry });
+
+      await expect(detectWorkflowConflict(createDraft({ originalEntry }))).resolves.toBeUndefined();
+    });
   });
 
   test('reports nothing without a backend that supports the workflow', async () => {

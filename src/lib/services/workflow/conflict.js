@@ -1,6 +1,11 @@
 import { backend } from '$lib/services/backends';
-import { compareCompanionFiles, compareEntries } from '$lib/services/contents/draft/save/conflict';
+import {
+  compareCompanionFiles,
+  compareEntries,
+  detectEntryConflict,
+} from '$lib/services/contents/draft/save/conflict';
 import { getUnpublishedEntryByDraft } from '$lib/services/workflow';
+import { getEntryPullRequest } from '$lib/services/workflow/entry-pull-request';
 import { reloadUnpublishedEntries } from '$lib/services/workflow/operations';
 
 /**
@@ -9,29 +14,68 @@ import { reloadUnpublishedEntries } from '$lib/services/workflow/operations';
  */
 
 /**
+ * Compare the draft’s original entry with the entry as the pull request it’s saved to has it.
+ * @param {EntryDraft} draft Draft of an existing entry.
+ * @param {UnpublishedEntry | undefined} current Entry in the pull request, if still there.
+ * @returns {EntryConflict | undefined} The conflict, if any.
+ */
+const compareWithPullRequest = (draft, current) =>
+  compareEntries(/** @type {Entry} */ (draft.originalEntry), current) ??
+  // The companion files the pull request holds can have been changed as well. A missing entry has
+  // been reported by then
+  compareCompanionFiles(draft, /** @type {Entry} */ (current));
+
+/**
+ * Find out whether the first save of a draft made from a published entry would overwrite someone
+ * else’s change. The new branch starts from the latest commit, while the entry is written from the
+ * draft, so a change made to the configured branch since the draft was opened would be undone by
+ * publishing the pull request. That’s checked like a save without the workflow. If someone has
+ * started a draft of the same entry meanwhile, the save goes onto its pull request instead, so the
+ * draft is compared with the version there.
+ * @param {EntryDraft} draft Draft of an existing entry that had no pull request when opened.
+ * @returns {Promise<EntryConflict | undefined>} The conflict, if any.
+ */
+const detectFirstSaveConflict = async (draft) => {
+  // This also checks the repository, which can be what lists the other pull request
+  const conflict = await detectEntryConflict(draft);
+  const current = getUnpublishedEntryByDraft(draft);
+
+  return current ? compareWithPullRequest(draft, current) : conflict;
+};
+
+/**
  * Find out whether saving the given workflow draft would overwrite someone else’s change. An
  * entry’s branch is named after the entry, not the editor, so two people working on the same entry
  * share it, and a save goes on top of whatever the branch holds — including a commit made from
  * another tab, from the Git service, or by a colleague who opened the same entry.
  *
  * The branch head is a small request, and only a branch that has moved since this draft’s own last
- * commit costs the reload that reads the entry back. A draft with no pull request yet has nothing
- * to overwrite, as the branch doesn’t exist. If the branch can’t be read, the comparison is
- * skipped and the commit that follows is left to fail on its own if the backend is really down.
+ * commit costs the reload that reads the entry back. A new entry has nothing to overwrite. A
+ * published entry without a pull request yet is checked against the configured branch, which also
+ * brings the site data up to date. If the branch can’t be read, the comparison is skipped and the
+ * commit that follows is left to fail on its own if the backend is really down.
  * @param {EntryDraft} draft Draft about to be saved.
  * @returns {Promise<EntryConflict | undefined>} The conflict, if any.
  */
 export const detectWorkflowConflict = async (draft) => {
   const { isNew, originalEntry, collectionName, fileName } = draft;
 
-  const { branch, headSHA } =
-    /** @type {UnpublishedEntry | undefined} */ (originalEntry)?.workflow?.pullRequest ?? {};
+  if (isNew || !originalEntry) {
+    return undefined;
+  }
 
+  const pullRequest = getEntryPullRequest(originalEntry);
+
+  if (!pullRequest) {
+    return detectFirstSaveConflict(draft);
+  }
+
+  const { branch, headSHA } = pullRequest;
   const workflow = backend.current?.workflow;
 
   // Without a head on record there’s nothing to compare, so the save goes ahead rather than
   // reporting a conflict it can’t describe
-  if (isNew || !originalEntry || !branch || !headSHA || !workflow) {
+  if (!branch || !headSHA || !workflow) {
     return undefined;
   }
 
@@ -70,10 +114,5 @@ export const detectWorkflowConflict = async (draft) => {
 
   const current = getUnpublishedEntryByDraft({ collectionName, fileName, originalEntry });
 
-  return (
-    compareEntries(originalEntry, current) ??
-    // The companion files the pull request holds can have been changed as well. A missing entry
-    // has been reported by then
-    compareCompanionFiles(draft, /** @type {Entry} */ (current))
-  );
+  return compareWithPullRequest(draft, current);
 };
