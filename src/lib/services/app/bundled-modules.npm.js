@@ -3,13 +3,13 @@ import markerIconURL from 'leaflet/dist/images/marker-icon-2x.png?url';
 /**
  * Loaders of the third-party libraries used by the npm build, keyed with the package name. Most
  * are left to the consumer’s bundler, which emits each as a chunk loaded on demand, see
- * `NPM_EXTERNAL_PACKAGES` in `scripts/vite/npm-build.js`; the HEIC codec is bundled, as it needs a
- * fix for webpack, and so is SVGO, as it needs patched dependencies.
+ * `NPM_EXTERNAL_PACKAGES` in `scripts/vite/npm-build.js`; the HEIC codec is bundled, as it loads
+ * its WebAssembly file with a URL, and so is SVGO, as it needs patched dependencies.
  * @type {Record<string, () => Promise<any>>}
  */
 export const BUNDLED_MODULE_LOADERS = {
   // eslint-disable-next-line jsdoc/require-jsdoc
-  '@discourse/heic': () => import('@discourse/heic'),
+  '@jsquash/heic': () => import('@jsquash/heic'),
   // eslint-disable-next-line jsdoc/require-jsdoc
   '@sindresorhus/transliterate': () => import('@sindresorhus/transliterate'),
   // eslint-disable-next-line jsdoc/require-jsdoc

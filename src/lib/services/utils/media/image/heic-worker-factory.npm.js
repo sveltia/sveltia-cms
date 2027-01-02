@@ -1,4 +1,4 @@
-import wasmURL from '@discourse/heic/codec/dec/heic_dec.wasm?url';
+import wasmURL from '@jsquash/heic/codec/dec/heic_dec.wasm?url';
 
 /**
  * Compiled HEIC decoder, shared by every worker: `heic.js` ends an idle worker and starts another

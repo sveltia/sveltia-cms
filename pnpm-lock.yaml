@@ -20,12 +20,12 @@ importers:
       '@cfworker/json-schema':
         specifier: ^4.6.0
         version: 4.6.0
-      '@discourse/heic':
-        specifier: ^1.0.0
-        version: 1.0.0
       '@fastify/deepmerge':
         specifier: ^4.0.0
         version: 4.0.0
+      '@jsquash/heic':
+        specifier: ^1.0.0
+        version: 1.0.0
       '@jsquash/webp':
         specifier: ^2.0.0
         version: 2.0.0
@@ -607,9 +607,6 @@ packages:
     peerDependencies:
       postcss-selector-parser: ^7.1.1
 
-  '@discourse/heic@1.0.0':
-    resolution: {integrity: sha512-YMW5o0bHvhL4rjzGt7kpr8geqMEhP7yS20Hh5eMJtDOmHuCqn+icpNLr1ImFygU/yN39MUHVenETXcpDG6PPww==}
-
   '@es-joy/escodegen@5.0.2':
     resolution: {integrity: sha512-rrlLMiuSDijxlfyi4mwPcGemhHtxcRSNu0BR/L/yp6amphh4VntRCC8E4o1wcSsEjNyrkyQVCY+kxLX0um4Msw==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
@@ -725,6 +722,10 @@ packages:
 
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
+
+  '@jsquash/heic@1.0.0':
+    resolution: {integrity: sha512-SkTq1AjFmODwNcfPueL1PTuYsM6/fQdbVlcDSKZ3PgPTOjpP9zIMVZ8J5hYuF422vb2kMkuchVEwjGzDlMZZig==}
+    engines: {node: '>=20'}
 
   '@jsquash/webp@2.0.0':
     resolution: {integrity: sha512-4zq+VRKY3p9rP+5JgnB034/juJofsDbwzjbSoYrBR2iuWQz0hDsZDIgCCgQ6haZ+g/uEpb6KSm9/+5nOmd9aqw==}
@@ -4682,8 +4683,6 @@ snapshots:
     dependencies:
       postcss-selector-parser: 7.2.1
 
-  '@discourse/heic@1.0.0': {}
-
   '@es-joy/escodegen@5.0.2':
     dependencies:
       '@es-joy/estraverse': 7.1.1
@@ -4802,6 +4801,8 @@ snapshots:
     dependencies:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
+
+  '@jsquash/heic@1.0.0': {}
 
   '@jsquash/webp@2.0.0': {}
 

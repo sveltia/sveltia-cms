@@ -63,17 +63,15 @@ test.beforeEach(async ({ cms, context }) => {
       ),
     }),
   );
-  await context.route('https://unpkg.com/@discourse/heic@*/**', async (route) => {
+  await context.route('https://unpkg.com/@jsquash/heic@*/**', async (route) => {
     heicDecoderRequests += 1;
 
-    const path = new URL(route.request().url()).pathname.replace(/^\/@discourse\/heic@[^/]+\//, '');
+    const path = new URL(route.request().url()).pathname.replace(/^\/@jsquash\/heic@[^/]+\//, '');
 
     await route.fulfill({
       contentType: path.endsWith('.wasm') ? 'application/wasm' : 'text/javascript',
       headers: { 'Access-Control-Allow-Origin': '*' },
-      body: await readFile(
-        new URL(`../../../node_modules/@discourse/heic/${path}`, import.meta.url),
-      ),
+      body: await readFile(new URL(`../../../node_modules/@jsquash/heic/${path}`, import.meta.url)),
     });
   });
 

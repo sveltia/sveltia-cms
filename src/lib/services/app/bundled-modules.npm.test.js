@@ -6,7 +6,7 @@ import { BUNDLED_MARKER_ICON_URL, BUNDLED_MODULE_LOADERS } from './bundled-modul
 
 describe('bundled modules in the npm build', () => {
   it.each([
-    ['@discourse/heic', 'decode'],
+    ['@jsquash/heic', 'decode'],
     ['@sindresorhus/transliterate', 'default'],
     ['exifr', 'parse'],
     ['immutable', 'Map'],

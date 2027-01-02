@@ -6,8 +6,8 @@
  * self-contained file: a consumer’s bundler would inline a tiny one as a `data:` URL, from which a
  * relative `import()` can’t be resolved.
  */
-import { decode } from '@discourse/heic';
-import { init } from '@discourse/heic/decode.js';
+import { decode } from '@jsquash/heic';
+import { init } from '@jsquash/heic/decode.js';
 
 /**
  * Global scope of the worker, typed for what is used here, as the project doesn’t load the
@@ -45,7 +45,7 @@ export const onInitMessage = ({ data: { module, error } }) => {
     return;
   }
 
-  init(module);
+  init({ module });
   scope.onmessage = onDecodeMessage;
   scope.postMessage({ ready: true });
 };

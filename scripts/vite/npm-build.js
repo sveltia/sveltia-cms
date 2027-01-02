@@ -7,7 +7,7 @@
  */
 
 import { existsSync } from 'fs';
-import { copyFile, readdir, readFile } from 'fs/promises';
+import { copyFile, mkdir, readdir, readFile } from 'fs/promises';
 import { findPackageJSON } from 'module';
 import path from 'path';
 
@@ -28,9 +28,8 @@ const SHIKI_PACKAGES = ['@shikijs/langs', '@shikijs/themes'];
  * Libraries the npm build leaves to the consumer’s bundler, like {@link SHIKI_PACKAGES}: the ones
  * loaded on demand with `loadModule()` that work as they are with any bundler. They take the
  * version ranges the CMS depends on, so a site that uses one of them too can share a single copy.
- * The HEIC codec is bundled instead, as `stripImportMetaAssignment()` has to fix it for webpack,
- * and so is React DOM, which has to share the bundled React with custom components. So are the
- * jSquash codec and the PDF.js worker and WebAssembly decoders, which are loaded with URLs a
+ * React DOM is bundled instead, as it has to share the bundled React with custom components. So are
+ * the jSquash codecs and the PDF.js worker and WebAssembly decoders, which are loaded with URLs a
  * consumer’s bundler only rewrites for files of the package itself, see `pdf-options.npm.js`. SVGO
  * is bundled as well, so it gets the patched dependencies, see {@link bundleSvgoSource}.
  */
@@ -101,35 +100,42 @@ export const getNpmDependencies = async (appDependencies) => {
 const NPM_DIR = 'package/npm';
 
 /**
- * In the npm build, remove the assignment to `import.meta.url` that the HEIC codec makes for Node
- * and Cloudflare Workers, where the CMS never runs. The webpack bundler replaces `import.meta.url`
- * with a string literal, which turns the assignment into a syntax error. The jSquash codec no
- * longer has one as of version 2, but is still checked, in case an update brings it back.
+ * In the npm build, make sure no codec assigns to `import.meta.url`, as some did for Node and
+ * Cloudflare Workers. The webpack bundler replaces `import.meta.url` with a string literal, which
+ * turns the assignment into a syntax error. The jSquash codecs no longer do that, but an update
+ * could bring it back.
  * @returns {import('vite').Plugin} Vite plugin.
  */
-const stripImportMetaAssignment = () => ({
-  name: 'strip-import-meta-assignment',
+const checkImportMetaAssignment = () => ({
+  name: 'check-import-meta-assignment',
   // eslint-disable-next-line jsdoc/require-jsdoc
   transform: (code, id) => {
-    if (!/\/codec\/(?:enc|dec)\/[\w-]+\.js$/.test(id)) {
-      return null;
+    // Fail the build rather than ship a package that webpack can’t minify
+    if (/\/codec\/(?:enc|dec)\/[\w-]+\.js$/.test(id) && /import\.meta\.url\s*=(?!=)/.test(code)) {
+      throw new Error(`Unexpected assignment to \`import.meta.url\` in ${id}.`);
     }
 
-    const result = code.replace(
-      'if(import.meta.url===undefined){import.meta.url="https://localhost"}',
-      '',
-    );
-
-    // Fail the build rather than ship a package that webpack can’t minify, e.g. once a codec
-    // update has changed the minified shim so the replacement above no longer matches
-    if (/import\.meta\.url\s*=(?!=)/.test(result)) {
-      throw new Error(`Unexpected assignment to \`import.meta.url\` left in ${id}.`);
-    }
-
-    // Removing one statement doesn’t move the rest of the code enough to need a new sourcemap
-    return { code: result, map: null };
+    return null;
   },
 });
+
+/**
+ * Copy the license files of the HEIC decoder next to its WebAssembly file, which contains libheif
+ * and libde265. Both are under the LGPL, which requires the notices and the license to accompany
+ * every redistributed copy. They go in a folder of their own with their names kept, as the notices
+ * link to the license texts.
+ */
+const copyHeicLicenses = async () => {
+  const packageDir = resolveModuleDir('@jsquash/heic');
+  const licensesDir = path.join(NPM_DIR, 'assets/heic_dec.licenses');
+
+  await mkdir(licensesDir, { recursive: true });
+  await Promise.all(
+    ['LICENSE', 'codec/LICENSE.codec.md', 'codec/LGPL-3.0.txt', 'codec/GPL-3.0.txt'].map((file) =>
+      copyFile(path.join(packageDir, file), path.join(licensesDir, path.basename(file))),
+    ),
+  );
+};
 
 /**
  * In the npm build, bundle SVGO from its source modules rather than from the prebuilt file its
@@ -326,7 +332,7 @@ export const buildNpm = ({ resolve, define, plugins, locales }) => ({
       plugins: [
         useNpmVariants(),
         importRichTextCheck(),
-        stripImportMetaAssignment(),
+        checkImportMetaAssignment(),
         bundleSvgoSource(),
         stripCdnFontFaces(),
         publishedLocales(locales),
@@ -335,7 +341,7 @@ export const buildNpm = ({ resolve, define, plugins, locales }) => ({
       worker: {
         format: 'es',
         // eslint-disable-next-line jsdoc/require-jsdoc
-        plugins: () => [stripImportMetaAssignment()],
+        plugins: () => [checkImportMetaAssignment()],
       },
       build: {
         outDir: NPM_DIR,
@@ -383,5 +389,7 @@ export const buildNpm = ({ resolve, define, plugins, locales }) => ({
         .filter((name) => name.endsWith('.LICENSE.txt'))
         .map((name) => copyFile(path.join(fontsDir, name), path.join(NPM_DIR, 'assets', name))),
     );
+
+    await copyHeicLicenses();
   },
 });

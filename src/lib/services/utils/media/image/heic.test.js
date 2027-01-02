@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 vi.mock('$lib/services/app/dependencies', () => ({
-  getUnpkgURL: vi.fn(() => 'https://unpkg.com/@discourse/heic@1.0.0'),
+  getUnpkgURL: vi.fn(() => 'https://unpkg.com/@jsquash/heic@1.0.0'),
   loadModule: vi.fn(),
 }));
 
@@ -152,7 +152,7 @@ describe('decodeHEIC', () => {
     // The script imports the decoder from UNPKG
     const script = await createObjectURL.mock.calls[0][0].text();
 
-    expect(script).toContain('import("https://unpkg.com/@discourse/heic@1.0.0/index.js")');
+    expect(script).toContain('import("https://unpkg.com/@jsquash/heic@1.0.0/index.js")');
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:worker');
 
     // The file content is transferred rather than copied
@@ -375,7 +375,7 @@ describe('decodeHEIC', () => {
 
       const { loadModule } = await import('$lib/services/app/dependencies');
 
-      expect(loadModule).toHaveBeenCalledWith('@discourse/heic', 'index.js');
+      expect(loadModule).toHaveBeenCalledWith('@jsquash/heic', 'index.js');
       expect(decode).toHaveBeenCalledWith(expect.any(ArrayBuffer));
       expect(revokeObjectURL).toHaveBeenCalledWith('blob:worker');
 

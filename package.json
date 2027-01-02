@@ -62,8 +62,8 @@
   },
   "dependencies": {
     "@cfworker/json-schema": "^4.6.0",
-    "@discourse/heic": "^1.0.0",
     "@fastify/deepmerge": "^4.0.0",
+    "@jsquash/heic": "^1.0.0",
     "@jsquash/webp": "^2.0.0",
     "@lexical/markdown": "^0.54.0",
     "@sindresorhus/transliterate": "^3.1.0",

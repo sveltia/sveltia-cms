@@ -28,7 +28,7 @@ const enqueue = createConcurrencyLimiter(1);
  * @returns {string} Script.
  */
 const getWorkerScript = () => {
-  const moduleURL = `${getUnpkgURL('@discourse/heic')}/index.js`;
+  const moduleURL = `${getUnpkgURL('@jsquash/heic')}/index.js`;
 
   return `
     import(${JSON.stringify(moduleURL)}).then(
@@ -218,7 +218,7 @@ const decodeInWorker = (worker, buffer) =>
  */
 const decodeOnMainThread = async (buffer) => {
   /** @type {{ decode: (buffer: ArrayBuffer) => Promise<ImageData> }} */
-  const { decode } = await loadModule('@discourse/heic', 'index.js');
+  const { decode } = await loadModule('@jsquash/heic', 'index.js');
 
   return decode(buffer);
 };
@@ -258,13 +258,12 @@ const decodeBuffer = async (buffer) => {
 
 /**
  * Decode a HEIC (HEIF) image, which browsers other than Safari can’t decode natively, using the
- * `@discourse/heic` WebAssembly build of libheif. The decoder runs in a worker, one image at a
+ * `@jsquash/heic` WebAssembly build of libheif. The decoder runs in a worker, one image at a
  * time, so a batch of photos doesn’t freeze the UI or hold every photo’s pixels in memory at once.
  * @param {Blob} blob File or blob.
  * @returns {Promise<ImageData>} Decoded pixels, which `createImageBitmap()` accepts as a source.
  * @throws {Error} If the image can’t be decoded.
- * @see https://github.com/discourse/jSquash
- * @see https://github.com/jamsinclair/jSquash/pull/101
+ * @see https://github.com/jamsinclair/jSquash/tree/main/packages/heic
  */
 export const decodeHEIC = (blob) =>
   // Read the file within the queue, so only one photo is held in memory at a time

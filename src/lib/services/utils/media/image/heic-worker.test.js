@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { decode, init } = vi.hoisted(() => ({ decode: vi.fn(), init: vi.fn() }));
 
-vi.mock('@discourse/heic', () => ({ decode }));
-vi.mock('@discourse/heic/decode.js', () => ({ init }));
+vi.mock('@jsquash/heic', () => ({ decode }));
+vi.mock('@jsquash/heic/decode.js', () => ({ init }));
 
 describe('HEIC worker', () => {
   /** @type {import('vitest').Mock} */
@@ -38,7 +38,7 @@ describe('HEIC worker', () => {
 
     onInitMessage(/** @type {any} */ ({ data: { module } }));
 
-    expect(init).toHaveBeenCalledWith(module);
+    expect(init).toHaveBeenCalledWith({ module });
     expect(postMessage).toHaveBeenCalledWith({ ready: true });
     expect(globalThis.onmessage).toBe(onDecodeMessage);
 
