@@ -61,10 +61,10 @@
     "test:watch": "NODE_OPTIONS=--no-experimental-webstorage vitest"
   },
   "dependencies": {
-    "@cfworker/json-schema": "^4.6.0",
+    "@cfworker/json-schema": "^4.6.1",
     "@fastify/deepmerge": "^4.0.0",
     "@jsquash/heic": "^1.0.0",
-    "@jsquash/webp": "^2.0.0",
+    "@jsquash/webp": "^2.1.0",
     "@lexical/markdown": "^0.54.0",
     "@sindresorhus/transliterate": "^3.1.0",
     "@sveltia/i18n": "^1.7.0",
@@ -115,7 +115,7 @@
     "eslint": "^9.39.5",
     "eslint-config-airbnb-extended": "^3.3.0",
     "eslint-config-prettier": "^10.3.0",
-    "eslint-plugin-jsdoc": "^65.12.1",
+    "eslint-plugin-jsdoc": "^65.12.2",
     "eslint-plugin-package-json": "^1.15.3",
     "eslint-plugin-svelte": "^3.26.0",
     "eslint-plugin-unused-imports": "^4.4.1",
