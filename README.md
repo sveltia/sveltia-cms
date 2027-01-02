@@ -2,7 +2,7 @@
 
 [Sveltia CMS](https://sveltiacms.app/) is the leading Git-based headless CMS for static sites. It’s an open-source, complete modern rewrite of Netlify CMS, now known as Decap CMS, which has been [largely neglected](https://sveltiacms.app/docs/successor-to-netlify-cms#what-about-decap-cms) for years.
 
-Designed for content editors and developers alike, Sveltia CMS offers an excellent UX and DX with [many powerful features](https://sveltiacms.app/features) such as first-class [internationalization](https://sveltiacms.app/features/i18n) (i18n) and [digital asset management](https://sveltiacms.app/features/dam) (DAM). Despite its robust capabilities, it’s a lightweight, maintenance-free, single-page web application served from a CDN and available for free.
+Designed for content editors and developers alike, Sveltia CMS offers an excellent UX and DX with [many powerful features](https://sveltiacms.app/features) such as first-class [internationalization](https://sveltiacms.app/features/i18n) (i18n) and [digital asset management](https://sveltiacms.app/features/dam) (DAM). Despite its robust capabilities, it’s a lightweight, zero-maintenance, CDN-served single-page web application available for free.
 
 Sveltia CMS is a versatile tool suitable for a wide range of projects, including blogs, portfolios, marketing sites, knowledge bases and small e-commerce sites. It’s also [framework-agnostic](https://sveltiacms.app/docs/frameworks) and compatible with any static site generator (SSG), such as Astro, as well as vanilla JavaScript and custom tooling.
 
@@ -52,7 +52,7 @@ Stay connected and get support through our community channels:
 
 Highlights from our latest [announcements](https://github.com/sveltia/sveltia-cms/discussions/categories/announcements):
 
+- [What’s new in Sveltia CMS: December 2026](https://github.com/sveltia/sveltia-cms/discussions/1319)
 - [1,000 Netlify/Decap CMS issues solved, plus official Astro and Eleventy plugins!](https://github.com/sveltia/sveltia-cms/discussions/1286)
-- [What’s new in Sveltia CMS: November 2026](https://github.com/sveltia/sveltia-cms/discussions/1217)
 - [Sveltia CMS is now out of beta!](https://github.com/sveltia/sveltia-cms/discussions/1194)
 - [Introducing Sveltia CMS Additions](https://github.com/sveltia/sveltia-cms/discussions/1180)
