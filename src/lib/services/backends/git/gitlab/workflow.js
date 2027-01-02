@@ -14,7 +14,11 @@ import {
   updateDescription,
 } from '$lib/services/backends/git/gitlab/merge-requests';
 import { fetchPullRequestCommits } from '$lib/services/backends/git/gitlab/pull-request-commits';
-import { getProjectId, repository } from '$lib/services/backends/git/gitlab/repository';
+import {
+  fetchProjectBranchHead,
+  getProjectId,
+  repository,
+} from '$lib/services/backends/git/gitlab/repository';
 import {
   addReviewComment,
   fetchApprovalState,
@@ -36,11 +40,14 @@ import { isDeadlineExceeded } from '$lib/services/backends/git/shared/commit-err
 import { assertBranchNotMoved } from '$lib/services/backends/git/shared/commits';
 import { checkPublishAllowed } from '$lib/services/backends/git/shared/fork-requests';
 import { pollUntil, SETTLE_POLL } from '$lib/services/backends/git/shared/poll';
+import { getBranchRef } from '$lib/services/backends/git/shared/repository';
 import {
   assertBranchAtHead,
   commitToNewWorkflowBranch,
+  comparePathStates,
   createRequestOpener,
   discardPullRequest,
+  fetchBaseBranchHead,
   getMovedHeadMergeState,
   isSquashMergeEnabled,
   saveWorkflowBranch,
@@ -398,6 +405,22 @@ const fetchRefreshedMergeRequest = (pullRequest) =>
   );
 
 /**
+ * Fetch the commit the base branch of the configured project points at. See
+ * {@link fetchBaseBranchHead} for why the publish checks don’t go by the branch name.
+ * @returns {Promise<string>} Commit SHA.
+ */
+const fetchBaseSHA = () =>
+  fetchBaseBranchHead({
+    repository,
+    /**
+     * Read the head of a branch of the configured project, not of a contributor’s fork.
+     * @param {string} branch Branch name.
+     * @returns {Promise<string | undefined>} Commit SHA.
+     */
+    fetchBranchHead: (branch) => fetchProjectBranchHead(branch, repository),
+  });
+
+/**
  * Read the merge request afresh right before it’s merged. The files are listed by comparing the
  * configured branch with the very commit the branch points at, rather than read off the merge
  * request, so they describe exactly what a merge pinned to that commit would bring in, even if the
@@ -420,10 +443,12 @@ export const fetchMergeState = async (pullRequest) => {
     return movedHeadState;
   }
 
+  const baseSHA = await fetchBaseSHA();
+
   const { diffs = [] } = /** @type {{ diffs?: Record<string, any>[] }} */ (
     await fetchAPI(
       `/projects/${getProjectId()}/repository/compare` +
-        `?from=${encodeURIComponent(/** @type {string} */ (getBaseBranch(repository)))}` +
+        `?from=${encodeURIComponent(baseSHA)}` +
         `&to=${encodeURIComponent(headSHA)}&straight=false`,
     )
   );
@@ -457,23 +482,29 @@ export const fetchMergeState = async (pullRequest) => {
 
 /**
  * Find which of the given files are the same at the given commit as on the configured branch, by
- * comparing the Git object IDs of their blobs. A file missing from both counts as the same.
+ * comparing both the mode and the Git object ID of their blobs, so that a file turned into a
+ * symbolic link with the same blob isn’t missed. A submodule is compared the same way. Also find
+ * those missing from both.
  * @param {object} args Arguments.
  * @param {string} args.headSHA Git object ID of the commit.
  * @param {string[]} args.paths File paths.
- * @returns {Promise<string[]>} Paths of the files that are the same.
+ * @returns {Promise<{ identical: string[], missing: string[] }>} See {@link comparePathStates}.
  * @see https://docs.gitlab.com/api/graphql/reference/#repositoryblob
  */
 export const fetchUnchangedPaths = async ({ headSHA, paths }) => {
+  const baseSHA = await fetchBaseSHA();
+
   const [base, head] = await Promise.all(
-    [/** @type {string} */ (getBaseBranch(repository)), headSHA].map(async (branch) => {
+    [baseSHA, headSHA].map(async (branch) => {
       const nodes = await fetchBlobNodes(paths, FETCH_BLOB_IDS_QUERY, { branch });
 
-      return new Map(nodes.map((/** @type {any} */ { path, oid }) => [path, oid]));
+      return new Map(
+        nodes.map((/** @type {any} */ { path, oid, mode }) => [path, `${mode} ${oid}`]),
+      );
     }),
   );
 
-  return paths.filter((path) => base.get(path) === head.get(path));
+  return comparePathStates(paths, base, head);
 };
 
 /**
@@ -615,7 +646,7 @@ export const createBranch = async (branch) => {
 
   await fetchAPI(`/projects/${getProjectId()}/repository/branches`, {
     method: 'POST',
-    body: { branch, ref: getBaseBranch(repository) },
+    body: { branch, ref: getBranchRef(getBaseBranch(repository)) },
   });
 };
 

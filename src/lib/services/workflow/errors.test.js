@@ -121,3 +121,18 @@ describe('getAssetRequestErrorMessage', () => {
     expect(getAssetRequestErrorMessage(new Error('Merge failed'), 'fallback')).toBe('fallback');
   });
 });
+
+describe('tag conflict', () => {
+  test.each([
+    ['an entry', getWorkflowErrorMessage],
+    ['a change set', getChangeSetErrorMessage],
+    ['assets', getAssetRequestErrorMessage],
+  ])('names the tag when it keeps %s from being published', (_label, getMessage) => {
+    expect(
+      getMessage(
+        new Error(PUBLISH_REFUSED, { cause: { reason: 'tag_conflict', paths: [], tag: 'main' } }),
+        'fallback',
+      ),
+    ).toBe('workflow.publish_refused_tag_conflict:{"tag":"main"}');
+  });
+});

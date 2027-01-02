@@ -33,6 +33,11 @@ const ASSET_REQUEST_REFUSAL_KEYS = {
 };
 
 /**
+ * Message for a refused publish of anything when a tag has the configured branch’s name.
+ */
+const TAG_CONFLICT_KEY = 'workflow.publish_refused_tag_conflict';
+
+/**
  * Create a function that gets the message to show when a workflow action has failed. A refused
  * publish says what the pull request holds, and a localized error from the backend what stands in
  * the way, e.g. another request open from the workflow branch, neither of which trying again would
@@ -46,7 +51,11 @@ const createErrorMessageGetter = (refusalKeys) => (ex, fallback) => {
     return getErrorMessage(ex, fallback);
   }
 
-  const { reason } = /** @type {PublishRefusal} */ (ex.cause);
+  const { reason, tag } = /** @type {PublishRefusal} */ (ex.cause);
+
+  if (reason === 'tag_conflict') {
+    return _(TAG_CONFLICT_KEY, { values: { tag } });
+  }
 
   return _(refusalKeys[reason] ?? refusalKeys.other_changes);
 };

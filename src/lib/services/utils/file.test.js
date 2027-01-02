@@ -13,6 +13,7 @@ import {
   getDirName,
   getDirPrefix,
   getGitHash,
+  getGitHashLike,
   getRelativePath,
   getTimestampFileName,
   isEquivalentFileExtension,
@@ -957,5 +958,26 @@ describe('normalizeEnteredPath()', () => {
     expect(normalizeEnteredPath('../config.yml')).toBeUndefined();
     expect(normalizeEnteredPath('a//config.yml')).toBeUndefined();
     expect(normalizeEnteredPath('a/./config.yml')).toBeUndefined();
+  });
+});
+
+describe('Test getGitHashLike()', () => {
+  // As given by `git hash-object` in a repository of each object format
+  const SHA1 = '3b18e512dba79e4c8300dd08aeb37f8e728b8dad';
+  const SHA256 = '0bd69098bd9b9cc5934a610ab65da429b525361147faa7b5b922919e9a23143d';
+  const content = 'hello world\n';
+
+  test.each([
+    { format: 'SHA-1', hash: SHA1 },
+    { format: 'SHA-256', hash: SHA256 },
+  ])('uses $format for an ID of that format', async ({ hash }) => {
+    const otherId = 'f'.repeat(hash.length);
+
+    await expect(getGitHashLike(content, otherId)).resolves.toBe(hash);
+    await expect(getGitHashLike(new Blob([content]), otherId)).resolves.toBe(hash);
+  });
+
+  test('uses SHA-1 without an ID to go by', async () => {
+    await expect(getGitHashLike(content, '')).resolves.toBe(SHA1);
   });
 });

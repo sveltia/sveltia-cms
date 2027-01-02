@@ -27,6 +27,17 @@ describe('workflow/merge-rules', () => {
       );
     });
 
+    test('names the tag that keeps the files from being listed', () => {
+      expect(() =>
+        assertMergeable(pullRequest, { ...state, complete: false, conflictingTag: 'main' }),
+      ).toThrow(
+        expect.objectContaining({
+          message: PUBLISH_REFUSED,
+          cause: { reason: 'tag_conflict', paths: [], tag: 'main' },
+        }),
+      );
+    });
+
     test('refuses a pull request without a head on record', () => {
       expect(() => assertMergeable({}, { ...state, headSHA: undefined })).toThrow(
         expect.objectContaining({ cause: { reason: 'entry_changed', paths: [] } }),

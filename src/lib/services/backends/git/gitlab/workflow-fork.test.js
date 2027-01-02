@@ -322,7 +322,8 @@ describe('GitLab Open Authoring workflow', () => {
       await fetchForkBranchFileList(pullRequest);
 
       expect(fetchAPI).toHaveBeenCalledWith(
-        `/projects/${FORK_ID}/repository/compare?from=main&to=${FORK_BRANCH_ID}&from_project_id=42`,
+        `/projects/${FORK_ID}/repository/compare?from=refs%2Fheads%2Fmain` +
+          `&to=refs%2Fheads%2F${FORK_BRANCH_ID}&from_project_id=42`,
       );
 
       expect(pullRequest.files).toEqual([
@@ -366,7 +367,7 @@ describe('GitLab Open Authoring workflow', () => {
         }
 
         if (path.includes('/repository/compare')) {
-          const [, branch] = path.match(/[?&]to=([^&]+)/) ?? [];
+          const [, branch] = path.match(/[?&]to=refs%2Fheads%2F([^&]+)/) ?? [];
 
           return { diffs: diffs[decodeURIComponent(branch ?? '')] ?? [] };
         }

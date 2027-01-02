@@ -1,8 +1,5 @@
-import { getWorkflowRepository } from '$lib/services/backends/git/gitea/fork';
-import { repository } from '$lib/services/backends/git/gitea/repository';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
 import { getRepositoryPath } from '$lib/services/backends/git/shared/repository';
-import { resolveWorkingRepository } from '$lib/services/backends/git/shared/working-repository';
 import { encodePathSegments } from '$lib/services/utils/url';
 
 /**
@@ -24,39 +21,40 @@ export const getRawFilePath = ({ owner, repo, path, ref }) =>
   `?ref=${encodeURIComponent(ref)}`;
 
 /**
- * Request the text content of a single file with the raw endpoint.
+ * Request the content of a single file with the raw endpoint as a blob, whose bytes are kept as
+ * they are, e.g. to tell its SHA. The endpoint returns the file in full, while the others leave the
+ * content of an oversized one empty, and keeping that would wipe the file the next time the entry
+ * is saved.
  * @param {object} args Arguments.
  * @param {string} args.owner Repository owner.
  * @param {string} args.repo Repository name.
  * @param {string} args.path File path.
  * @param {string} args.ref Branch name or commit SHA to read the file at.
- * @returns {Promise<string>} File content.
+ * @returns {Promise<Blob>} File content.
+ * @see https://github.com/go-gitea/gitea/issues/14432
  */
-export const requestRawFile = async ({ owner, repo, path, ref }) =>
-  /** @type {Promise<string>} */ (
-    fetchAPI(getRawFilePath({ owner, repo, path, ref }), { responseType: 'text' })
+export const requestRawBlob = async ({ owner, repo, path, ref }) =>
+  /** @type {Promise<Blob>} */ (
+    fetchAPI(getRawFilePath({ owner, repo, path, ref }), { responseType: 'blob' })
   );
 
 /**
- * Fetch the text content of a single file with the raw endpoint, which returns it in full. The bulk
- * endpoints leave the content of an oversized blob empty, and keeping that would wipe the file the
- * next time the entry is saved.
- * @param {string} path File path.
- * @param {string} [ref] Workflow branch to read the file from. Default: the branch configured in
- * the site configuration. A workflow branch lives in the contributor’s fork with Open Authoring,
- * so that’s where a file on one is read from.
- * @param {RepositoryPath} [repoPath] Repository to read a file on a workflow branch from, if it
- * isn’t the one the workflow branches live in, such as the fork of a contributor whose pull request
- * a maintainer reviews.
+ * Fetch the text content of a blob by its SHA, which can’t be mistaken for the name of a tag or
+ * branch.
+ * @param {string} sha Blob SHA.
+ * @param {RepositoryPath} repoPath Repository holding the blob.
  * @returns {Promise<string>} File content.
- * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetRawFile
- * @see https://github.com/go-gitea/gitea/issues/14432
+ * @throws {Error} When the instance leaves out the content, as the blob is too large.
+ * @see https://docs.gitea.com/api/next/#tag/repository/operation/GetBlob
  */
-export const fetchRawFile = async (path, ref, repoPath = getWorkflowRepository()) => {
-  // A workflow branch lives in the contributor’s fork with Open Authoring, so that’s where a file
-  // on one is read from
-  const { owner, repo } = ref ? repoPath : resolveWorkingRepository(repository);
-  const { branch = '' } = repository;
+export const fetchBlobText = async (sha, repoPath) => {
+  const { content, size } = /** @type {{ content?: string | null, size: number }} */ (
+    await fetchAPI(`${getRepositoryPath(repoPath)}/git/blobs/${sha}`)
+  );
 
-  return requestRawFile({ owner, repo, path, ref: ref ?? branch });
+  if (!content && size) {
+    throw new Error('The file is too large to read.');
+  }
+
+  return new TextDecoder().decode(Uint8Array.fromBase64(content ?? ''));
 };

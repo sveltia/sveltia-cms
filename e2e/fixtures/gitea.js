@@ -106,6 +106,12 @@ export class MockGitea extends MockGitRepository {
   subtrees = new Map();
 
   /**
+   * Commit SHAs of the tags in the repository, keyed by name.
+   * @type {Map<string, string>}
+   */
+  tags = new Map();
+
+  /**
    * Maximum number of items the instance returns in a page of a list, which it applies whatever
    * the request asks for. The CMS reads it from the settings endpoint and pages through.
    */
@@ -445,7 +451,8 @@ export class MockGitea extends MockGitRepository {
     }
 
     if (method === 'POST' && resource === 'branches') {
-      const { new_branch_name: branch, old_ref_name: ref } = body ?? {};
+      const { new_branch_name: branch, old_ref_name: refName = '' } = body ?? {};
+      const ref = refName.replace(/^refs\/heads\//, '');
 
       return this.createBranch(branch, this.getHead(ref).oid)
         ? { status: 201, json: { name: branch } }
@@ -456,15 +463,24 @@ export class MockGitea extends MockGitRepository {
       return this.handleTreeRequest(filePath.replace(/^trees\//, ''), searchParams);
     }
 
+    // The publish check looks for tags that would be read instead of a branch or commit
+    if (method === 'GET' && resource === 'tags') {
+      return this.tags.has(filePath)
+        ? { json: { name: filePath } }
+        : { status: 404, json: { message: 'Not Found' } };
+    }
+
     // A single commit, which a save that has failed looks up to tell whether its commit has landed
     if (method === 'GET' && path.startsWith('git/commits/')) {
       return this.handleCommitRequest(path.slice('git/commits/'.length));
     }
 
     // Gitea reads several files at once with this endpoint, which Forgejo doesn’t have. Like the
-    // other endpoints, it takes a commit SHA as well as a branch name as the ref
+    // other endpoints, it takes a commit SHA as well as a branch name as the ref, but a tag named
+    // like the SHA is read instead of the commit
     if (method === 'POST' && resource === 'file-contents' && !this.isForgejo) {
-      const ref = searchParams.get('ref') ?? this.branch;
+      const refName = searchParams.get('ref') ?? this.branch;
+      const ref = this.refs.has(refName) ? refName : (this.tags.get(refName) ?? refName);
 
       return {
         json: /** @type {string[]} */ (body?.files ?? []).map((filePath_) => {
@@ -473,6 +489,11 @@ export class MockGitea extends MockGitRepository {
           return sha ? this.toContentsItem(sha, { path: filePath_ }) : null;
         }),
       };
+    }
+
+    // A single blob, which the files at a commit are read from
+    if (method === 'GET' && path.startsWith('git/blobs/')) {
+      return this.handleBlobRequest(path.slice('git/blobs/'.length));
     }
 
     // Forgejo reads the files by their blob SHAs instead
@@ -602,7 +623,7 @@ export class MockGitea extends MockGitRepository {
 
     if (method === 'GET' && path === 'commits') {
       const filePath_ = searchParams.get('path') ?? '';
-      const branch = searchParams.get('sha') ?? this.branch;
+      const branch = (searchParams.get('sha') ?? this.branch).replace(/^refs\/heads\//, '');
 
       return {
         json: this.getFileCommits(filePath_, branch)
@@ -630,6 +651,10 @@ export class MockGitea extends MockGitRepository {
 
     // The tree of a branch in the fork, which an Open Authoring contributor’s change set is read
     // from
+    if (method === 'GET' && path.startsWith('git/blobs/')) {
+      return this.handleBlobRequest(path.slice('git/blobs/'.length));
+    }
+
     if (method === 'GET' && path.startsWith('git/trees/')) {
       const ref = decodeURIComponent(path.slice('git/trees/'.length));
       const key = this.forkBranch(ref);
@@ -661,7 +686,8 @@ export class MockGitea extends MockGitRepository {
 
     // A new branch starts from the fork’s own copy of another
     if (method === 'POST' && path === 'branches') {
-      const { new_branch_name: branch, old_ref_name: ref } = body ?? {};
+      const { new_branch_name: branch, old_ref_name: refName = '' } = body ?? {};
+      const ref = refName.replace(/^refs\/heads\//, '');
       const source = this.forkBranch(ref);
 
       if (!this.refs.has(source)) {
@@ -1586,8 +1612,20 @@ export class MockGitea extends MockGitRepository {
   }
 
   /**
-   * Answer a request for the recursive file tree of a commit, a page at a time.
-   * @param {string} ref Commit SHA or branch name.
+   * Answer a request for a blob.
+   * @param {string} sha Blob SHA.
+   * @returns {MockResponse} Response.
+   */
+  handleBlobRequest(sha) {
+    return this.blobs.has(sha)
+      ? { json: this.toContentsItem(sha) }
+      : { status: 404, json: { message: 'Not Found' } };
+  }
+
+  /**
+   * Answer a request for the file tree of a commit or folder, a page at a time. A recursive
+   * listing has all the files below it, and otherwise only the direct children are listed.
+   * @param {string} ref Commit SHA, folder SHA or branch name.
    * @param {URLSearchParams} searchParams URL query, with the page number.
    * @returns {MockResponse} Response.
    */
@@ -1603,23 +1641,38 @@ export class MockGitea extends MockGitRepository {
     const { tree, prefix } = commit ? { tree: commit.tree, prefix: '' } : subtree;
     const page = Number(searchParams.get('page') ?? 1);
 
-    const entries = [...tree]
-      .filter(([path]) => path.startsWith(prefix))
-      .map(([path, sha]) => [path.slice(prefix.length), sha])
-      .sort(([a], [b]) => a.localeCompare(b));
+    /**
+     * Make a tree entry of a file. Every file in the mock is a regular one.
+     * @param {string} path Path relative to the listed folder.
+     * @param {string} sha Blob SHA.
+     * @returns {Record<string, any>} Entry.
+     */
+    const toBlobEntry = (path, sha) => ({
+      path,
+      mode: '100644',
+      type: 'blob',
+      sha,
+      size: this.blobs.get(sha)?.length ?? 0,
+    });
+
+    const entries = searchParams.has('recursive')
+      ? [...tree]
+          .filter(([path]) => path.startsWith(prefix))
+          .map(([path, sha]) => toBlobEntry(path.slice(prefix.length), sha))
+      : this.listFolder(tree, prefix.slice(0, -1)).map(({ name, type, sha }) =>
+          type === 'dir'
+            ? { path: name, mode: '040000', type: 'tree', sha, size: 0 }
+            : toBlobEntry(name, sha),
+        );
+
+    entries.sort((a, b) => a.path.localeCompare(b.path));
 
     const start = (page - 1) * this.treePageSize;
 
     return {
       json: {
         sha: commit?.oid ?? ref,
-        tree: entries.slice(start, start + this.treePageSize).map(([path, sha]) => ({
-          path,
-          mode: '100644',
-          type: 'blob',
-          sha,
-          size: this.blobs.get(sha)?.length ?? 0,
-        })),
+        tree: entries.slice(start, start + this.treePageSize),
         truncated: start + this.treePageSize < entries.length,
         page,
         total_count: entries.length,

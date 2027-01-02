@@ -39,6 +39,32 @@ test.beforeEach(async ({ gitea }) => {
  */
 const decode = ({ content }) => Buffer.from(content, 'base64').toString();
 
+test('reads the files of the branch when a tag is named like its last commit', async ({
+  cms,
+  gitea,
+  page,
+}) => {
+  const { oid } = gitea.getHead('main');
+
+  gitea.createBranch('other', oid);
+
+  const other = gitea.commit(
+    { [POST_PATH]: FIRST_POST.replace('First Post', 'Forged Post') },
+    { branch: 'other' },
+  );
+
+  // Gitea then reads the tag when asked for the files at the commit
+  gitea.tags.set(oid, other.oid);
+
+  await cms.open();
+  await expect(page.getByRole('row', { name: 'First Post' })).toBeVisible();
+  await expect(page.getByRole('row', { name: 'Forged Post' })).toBeHidden();
+
+  const editor = await openFirstPost(page);
+
+  await expect(editor.getByRole('textbox', { name: 'Title' })).toHaveValue('First Post');
+});
+
 // Forgejo reports its version with the Gitea version it’s based on, and the CMS reads the files by
 // their blob SHAs from another endpoint
 [

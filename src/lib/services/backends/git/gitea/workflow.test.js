@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } fro
 
 import { _resetApiSettings } from '$lib/services/backends/git/gitea/api';
 import { commitChanges } from '$lib/services/backends/git/gitea/commits';
+import { instance } from '$lib/services/backends/git/gitea/instance';
 import { repository } from '$lib/services/backends/git/gitea/repository';
 import giteaWorkflow, {
   approve,
@@ -24,6 +25,8 @@ import { readReviewsOnce } from '$lib/services/backends/git/shared/workflow-read
 import { cmsConfig } from '$lib/services/config';
 import { user } from '$lib/services/user/account.svelte';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
+import { answerTreeRequest } from '$lib/test/gitea-trees';
+import { PATH_STATES, UNCHANGED_PATHS } from '$lib/test/path-states';
 
 vi.mock('@sveltia/i18n', async () =>
   (await import('$lib/test/i18n')).createI18nMock({ values: true }),
@@ -40,6 +43,80 @@ vi.mock('$lib/services/backends/git/shared/api');
 vi.mock('$lib/services/config', () => ({ cmsConfig: { current: undefined } }));
 
 const REPO_PATH = '/repos/owner/repo';
+
+/**
+ * Throw the error of a request for something that isn’t there.
+ * @param {number} [status] Response status.
+ * @throws {Error} Always.
+ */
+const fail = (status = 404) => {
+  throw new Error('Server Error', { cause: { status } });
+};
+
+/**
+ * Answer the tree requests for the given commits the way Gitea does, with each folder listed on its
+ * own under a SHA that stands for its content.
+ * @param {Record<string, Record<string, [string, string]>>} commits Files of each commit SHA, as
+ * `[mode, sha]` by path.
+ * @param {object} [options] Options.
+ * @param {number} [options.pageSize] Number of entries on a page.
+ * @param {boolean} [options.total] Whether the instance reports the total number of entries.
+ * @returns {(path: string) => any} Answer to a tree request.
+ */
+const createTreeReader = (commits, { pageSize = 1000, total = true } = {}) => {
+  /** @type {Map<string, any[]>} */
+  const trees = new Map();
+  /** @type {Map<string, string>} */
+  const folderSHAs = new Map();
+
+  /**
+   * Register the listing of a folder, and of the folders in it.
+   * @param {string} treeSHA SHA to list the folder by.
+   * @param {Record<string, [string, string]>} files Files in the folder.
+   */
+  const addTree = (treeSHA, files) => {
+    /** @type {any[]} */
+    const entries = [];
+    /** @type {Map<string, Record<string, [string, string]>>} */
+    const folders = new Map();
+
+    Object.entries(files).forEach(([path, [mode, sha]]) => {
+      const [name, ...rest] = path.split('/');
+
+      if (rest.length) {
+        folders.set(name, { ...folders.get(name), [rest.join('/')]: [mode, sha] });
+      } else {
+        entries.push({ path: name, mode, type: mode === '160000' ? 'commit' : 'blob', sha });
+      }
+    });
+
+    folders.forEach((children, name) => {
+      const key = JSON.stringify(children);
+      const sha = folderSHAs.get(key) ?? `tree${folderSHAs.size + 1}`;
+
+      folderSHAs.set(key, sha);
+      entries.push({ path: name, mode: '040000', type: 'tree', sha });
+      addTree(sha, children);
+    });
+
+    trees.set(treeSHA, entries);
+  };
+
+  Object.entries(commits).forEach(([sha, files]) => addTree(sha, files));
+
+  return (path) => {
+    const [, treeSHA, page] = path.match(/\/git\/trees\/([^?]+)\?page=(\d+)$/) ?? [];
+    const entries = trees.get(treeSHA) ?? fail();
+    const end = Number(page) * pageSize;
+
+    return {
+      tree: entries.slice(end - pageSize, end),
+      truncated: end < entries.length,
+      ...(total ? { total_count: entries.length } : {}),
+    };
+  };
+};
+
 /**
  * Encode the given text as Base64, the way an instance returns file contents.
  * @param {string} text Plain text.
@@ -338,8 +415,10 @@ describe('Gitea Editorial Workflow service', () => {
       vi.mocked(commitChanges).mockResolvedValue({ sha: 'def', files: {} });
 
       vi.mocked(fetchAPI).mockImplementation(async (path) => {
-        if (path.includes('/contents/')) {
-          return { sha: 'main-sha' };
+        const response = answerTreeRequest(path, { 'content/posts/hello.md': 'main-sha' });
+
+        if (response) {
+          return response;
         }
 
         if (path.endsWith('/labels')) {
@@ -359,9 +438,7 @@ describe('Gitea Editorial Workflow service', () => {
         changes: [{ action: 'delete', path: 'content/posts/hello.md' }],
       });
 
-      expect(fetchAPI).toHaveBeenCalledWith(
-        `${REPO_PATH}/contents/content/posts/hello.md?ref=main`,
-      );
+      expect(fetchAPI).toHaveBeenCalledWith(`${REPO_PATH}/branches/main`);
 
       expect(commitChanges).toHaveBeenCalledWith(
         [{ action: 'delete', path: 'content/posts/hello.md', previousSha: 'main-sha' }],
@@ -390,7 +467,7 @@ describe('Gitea Editorial Workflow service', () => {
             return { commit: { id: head } };
           }
 
-          return { sha: 'head-sha' };
+          return answerTreeRequest(path, { 'content/posts/hello.md': 'head-sha' }) ?? {};
         });
       };
 
@@ -407,9 +484,7 @@ describe('Gitea Editorial Workflow service', () => {
         expect(fetchAPI).toHaveBeenCalledWith(`${REPO_PATH}/branches/cms/posts/hello`);
         // A push that lands in the last moment and touches the file makes the instance refuse the
         // save, rather than having it go on top unseen
-        expect(fetchAPI).toHaveBeenCalledWith(
-          `${REPO_PATH}/contents/content/posts/hello.md?ref=head1`,
-        );
+        expect(fetchAPI).toHaveBeenCalledWith(`${REPO_PATH}/git/trees/head1?page=1`);
         expect(commitChanges).toHaveBeenCalledWith(
           [{ action: 'update', path: 'content/posts/hello.md', previousSha: 'head-sha' }],
           // The head goes along to tell a commit that lands after a failed request from another
@@ -439,9 +514,7 @@ describe('Gitea Editorial Workflow service', () => {
         expect(fetchAPI).toHaveBeenCalledWith(
           '/repos/alice/website/branches/cms/alice/website/posts/hello',
         );
-        expect(fetchAPI).toHaveBeenCalledWith(
-          '/repos/alice/website/contents/content/posts/hello.md?ref=head1',
-        );
+        expect(fetchAPI).toHaveBeenCalledWith('/repos/alice/website/git/trees/head1?page=1');
         expect(commitChanges).toHaveBeenCalledWith(
           [{ action: 'update', path: 'content/posts/hello.md', previousSha: 'head-sha' }],
           { commitType: 'create', branch, headOid: 'head1' },
@@ -713,6 +786,7 @@ describe('Gitea Editorial Workflow service', () => {
       number: 1,
       branch: 'cms/posts/hello',
       headSHA: 'abc123',
+      files: [],
     });
 
     /**
@@ -737,12 +811,21 @@ describe('Gitea Editorial Workflow service', () => {
      * @param {any} [args.item] Pull request.
      * @param {any[][]} [args.lists] Changed file lists returned one read after another, the last
      * one repeated.
-     * @param {Record<string, any[]>} [args.dirs] Folder listings keyed by folder path.
+     * @param {Record<string, [string, string]>} [args.files] Files at the head commit.
+     * @param {(path: string) => any} [args.answer] Answer to a request other than the defaults,
+     * which returns `undefined` for the rest.
      */
-    const mockMergeState = ({ item = createItem(), lists = [], dirs = {} }) => {
+    const mockMergeState = ({ item = createItem(), lists = [], files = {}, answer }) => {
       let read = 0;
+      const readTree = createTreeReader({ abc123: files });
 
       vi.mocked(fetchAPI).mockImplementation(async (path) => {
+        const answered = answer?.(path);
+
+        if (answered !== undefined) {
+          return answered;
+        }
+
         if (path === '/settings/api') {
           return { max_response_items: 50 };
         }
@@ -755,10 +838,20 @@ describe('Gitea Editorial Workflow service', () => {
           return list;
         }
 
-        const [, dir = ''] = path.match(/\/contents(?:\/([^?]*))?\?ref=abc123$/) ?? [];
+        if (path.includes('/git/trees/')) {
+          return readTree(path);
+        }
 
-        if (path.includes('/contents')) {
-          return dirs[dir] ?? [];
+        if (path === `${REPO_PATH}/branches/main`) {
+          return { commit: { id: 'base000' } };
+        }
+
+        if (path.includes('/tags/') || path.includes('/branches/')) {
+          return fail();
+        }
+
+        if (path.includes('/compare/')) {
+          return { total_commits: 0 };
         }
 
         return item;
@@ -767,7 +860,7 @@ describe('Gitea Editorial Workflow service', () => {
 
     test('lists the files changed as of the head commit, with their modes', async () => {
       mockMergeState({
-        item: createItem({ merge_base: 'base123' }),
+        item: createItem({ merge_base: 'merge111' }),
         lists: [
           [
             createFile('content/posts/hello.md', 'changed'),
@@ -779,19 +872,13 @@ describe('Gitea Editorial Workflow service', () => {
             createFile('link', 'changed'),
           ],
         ],
-        dirs: {
-          'content/posts': [
-            { path: 'content/posts/hello.md', type: 'file' },
-            { path: 'content/posts/new.md', type: 'file' },
-            { path: 'content/posts/moved.md', type: 'file' },
-            { path: 'content/posts/copy.md', type: 'file' },
-            { path: 'content/posts/sub', type: 'dir' },
-          ],
-          static: [{ path: 'static/image.png', type: 'submodule' }],
-          '': [
-            { path: 'link', type: 'symlink' },
-            { path: 'other', type: 'unknown' },
-          ],
+        files: {
+          'content/posts/hello.md': ['100644', 'a'],
+          'content/posts/new.md': ['100755', 'b'],
+          'content/posts/moved.md': ['100644', 'c'],
+          'content/posts/copy.md': ['100644', 'd'],
+          'static/image.png': ['160000', 'e'],
+          link: ['120000', 'f'],
         },
       });
 
@@ -800,7 +887,7 @@ describe('Gitea Editorial Workflow service', () => {
         onConfiguredBranches: true,
         files: [
           { path: 'content/posts/hello.md', status: 'modified', mode: '100644' },
-          { path: 'content/posts/new.md', status: 'added', mode: '100644' },
+          { path: 'content/posts/new.md', status: 'added', mode: '100755' },
           { path: 'content/posts/gone.md', status: 'removed', mode: undefined },
           {
             path: 'content/posts/moved.md',
@@ -813,12 +900,137 @@ describe('Gitea Editorial Workflow service', () => {
           { path: 'link', status: 'modified', mode: '120000' },
         ],
         complete: true,
-        mergeBaseSHA: 'base123',
+        mergeBaseSHA: 'merge111',
       });
 
-      // The folders are listed at the head commit, the root folder included
-      expect(fetchAPI).toHaveBeenCalledWith(`${REPO_PATH}/contents/content/posts?ref=abc123`);
-      expect(fetchAPI).toHaveBeenCalledWith(`${REPO_PATH}/contents?ref=abc123`);
+      // The tree of the head commit is listed, then each folder by its own SHA
+      expect(fetchAPI).toHaveBeenCalledWith(`${REPO_PATH}/git/trees/abc123?page=1`);
+      expect(fetchAPI).toHaveBeenCalledWith(`${REPO_PATH}/tags/main`);
+      expect(fetchAPI).toHaveBeenCalledWith(`${REPO_PATH}/compare/base000...merge111`);
+      expect(fetchAPI).not.toHaveBeenCalledWith(expect.stringContaining('/contents'));
+    });
+
+    describe('with files shown', () => {
+      const path = 'content/posts/hello.md';
+      const shown = { path, sha: 'a', size: 1, deleted: false };
+      /** @type {Record<string, [string, string]>} */
+      const files = { [path]: ['100644', 'a'] };
+
+      test.each([
+        ['it’s the one at the head commit', [shown], files],
+        ['it has just been committed and has no SHA', [{ ...shown, sha: '' }], files],
+        ['it’s gone from the head commit', [{ ...shown, sha: '', deleted: true }], {}],
+      ])('accepts a file when %s', async (_label, shownFiles, headFiles) => {
+        mockMergeState({ lists: [[createFile(path, 'changed')]], files: headFiles });
+
+        await expect(fetchMergeState({ ...pullRequest, files: shownFiles })).resolves.toMatchObject(
+          { complete: true },
+        );
+      });
+
+      test.each([
+        ['another version was shown', [{ ...shown, sha: 'b' }], files],
+        ['it was shown as deleted', [{ ...shown, sha: '', deleted: true }], files],
+        ['it isn’t at the head commit', [shown], {}],
+      ])('refuses a file when %s', async (_label, shownFiles, headFiles) => {
+        mockMergeState({ lists: [[createFile(path, 'changed')]], files: headFiles });
+
+        await expect(fetchMergeState({ ...pullRequest, files: shownFiles })).rejects.toMatchObject({
+          message: 'publish_refused',
+          cause: { reason: 'entry_changed', paths: [] },
+        });
+      });
+    });
+
+    test('reads no tree for a pull request that only removes files', async () => {
+      mockMergeState({ lists: [[createFile('content/posts/gone.md', 'deleted')]] });
+
+      await expect(fetchMergeState(pullRequest)).resolves.toMatchObject({ complete: true });
+      expect(fetchAPI).not.toHaveBeenCalledWith(expect.stringContaining('/git/trees/'));
+    });
+
+    test.each([
+      ['before', 1],
+      ['after', 2],
+    ])(
+      'can’t vouch for the list with a tag named like the base branch %s reading it',
+      async (_label, foundAt) => {
+        let lookups = 0;
+
+        mockMergeState({
+          lists: [[createFile('content/posts/hello.md', 'changed')]],
+          /**
+           * Find the tag from the given lookup on.
+           * @param {string} path Request path.
+           * @returns {any} Tag.
+           */
+          answer: (path) => {
+            if (path !== `${REPO_PATH}/tags/main`) {
+              return undefined;
+            }
+
+            lookups += 1;
+
+            return lookups >= foundAt ? { name: 'main' } : undefined;
+          },
+        });
+
+        await expect(fetchMergeState(pullRequest)).resolves.toEqual({
+          headSHA: 'abc123',
+          onConfiguredBranches: true,
+          files: [],
+          complete: false,
+          conflictingTag: 'main',
+        });
+
+        expect(lookups).toBe(foundAt);
+      },
+    );
+
+    test('throws when the tag can’t be looked up', async () => {
+      mockMergeState({
+        /**
+         * Fail the tag lookup.
+         * @param {string} path Request path.
+         * @returns {any} Nothing.
+         */
+        answer: (path) => (path.includes('/tags/') ? fail(500) : undefined),
+      });
+
+      await expect(fetchMergeState(pullRequest)).rejects.toThrow('Server Error');
+    });
+
+    test.each([
+      ['has commits the base branch doesn’t', '/compare/base000...merge111', { total_commits: 1 }],
+      ['can’t be told apart from a tag', '/tags/merge111', { name: 'merge111' }],
+      ['can’t be told apart from a branch', '/branches/merge111', { commit: { id: 'abc123' } }],
+      ['is compared with a commit a tag hides', '/tags/base000', { name: 'base000' }],
+      ['is compared with a commit a branch hides', '/branches/base000', { commit: { id: 'x' } }],
+    ])('leaves out a merge base that %s', async (_label, suffix, response) => {
+      mockMergeState({
+        item: createItem({ merge_base: 'merge111' }),
+        lists: [[createFile('content/posts/hello.md', 'changed')]],
+        /**
+         * Answer the request the case is about.
+         * @param {string} path Request path.
+         * @returns {any} Response.
+         */
+        answer: (path) => (path === `${REPO_PATH}${suffix}` ? response : undefined),
+      });
+
+      const state = await fetchMergeState(pullRequest);
+
+      expect(state.complete).toBe(true);
+      expect(state.mergeBaseSHA).toBeUndefined();
+    });
+
+    test('reports no merge base when the instance gives none', async () => {
+      mockMergeState({ lists: [[createFile('content/posts/hello.md', 'changed')]] });
+
+      const state = await fetchMergeState(pullRequest);
+
+      expect(state.mergeBaseSHA).toBeUndefined();
+      expect(fetchAPI).not.toHaveBeenCalledWith(expect.stringContaining('/compare/'));
     });
 
     test('waits for the list to catch up with the head commit', async () => {
@@ -907,6 +1119,10 @@ describe('Gitea Editorial Workflow service', () => {
           return [{ ref: 'refs/pull/1/head', object: { sha: 'abc123' } }];
         }
 
+        if (path.includes('/tags/')) {
+          return fail();
+        }
+
         return createItem();
       });
 
@@ -989,43 +1205,182 @@ describe('Gitea Editorial Workflow service', () => {
   });
 
   describe('fetchUnchangedPaths', () => {
-    test('compares the blobs on the configured branch and at the head commit', async () => {
-      vi.mocked(fetchAPI).mockImplementation(async (path) => {
-        const [, file, ref] = path.match(/\/contents\/(.+)\?ref=(.+)$/) ?? [];
+    /**
+     * Get the files of one side of {@link PATH_STATES}.
+     * @param {number} side `0` for the base branch, `1` for the head commit.
+     * @param {string} [prefix] Folder to put the files in.
+     * @returns {Record<string, [string, string]>} Files.
+     */
+    const getFiles = (side, prefix = '') =>
+      Object.fromEntries(
+        Object.entries(PATH_STATES).flatMap(([path, sides]) => {
+          const file = sides[side];
 
-        const shas = /** @type {Record<string, string>} */ ({
-          'same.md@main': 'a',
-          'same.md@abc123': 'a',
-          'changed.md@main': 'b',
-          'changed.md@abc123': 'c',
-          'added.md@abc123': 'd',
-        });
+          return file ? [[`${prefix}${path}`, file]] : [];
+        }),
+      );
 
-        const sha = shas[`${file}@${ref}`];
+    /**
+     * Mock the REST API, with the base branch at `base000`.
+     * @param {(path: string) => any} readTree Answer to a tree request.
+     * @param {string} [branch] Name of the base branch.
+     */
+    const mockTrees = (readTree, branch = 'main') => {
+      vi.mocked(fetchAPI).mockImplementation(async (path) =>
+        path === `${REPO_PATH}/branches/${branch}` ? { commit: { id: 'base000' } } : readTree(path),
+      );
+    };
 
-        if (!sha) {
-          throw new Error('Not Found', { cause: { status: 404 } });
-        }
+    /**
+     * Get the tree requests made.
+     * @returns {string[]} Request paths.
+     */
+    const getTreeRequests = () =>
+      vi
+        .mocked(fetchAPI)
+        .mock.calls.map(([path]) => path)
+        .filter((path) => path.includes('/git/trees/'));
 
-        return { sha };
-      });
+    test.each([
+      ['at the root', '', 2],
+      ['in a nested folder', 'content/posts/', 6],
+    ])('compares the mode and SHA of each tree entry %s', async (_label, prefix, requestCount) => {
+      mockTrees(createTreeReader({ base000: getFiles(0, prefix), abc123: getFiles(1, prefix) }));
 
       await expect(
         fetchUnchangedPaths({
           headSHA: 'abc123',
-          paths: ['same.md', 'changed.md', 'added.md', 'missing.md'],
+          paths: Object.keys(PATH_STATES).map((path) => `${prefix}${path}`),
         }),
-      ).resolves.toEqual(['same.md', 'missing.md']);
+      ).resolves.toEqual({
+        identical: UNCHANGED_PATHS.identical.map((path) => `${prefix}${path}`),
+        missing: UNCHANGED_PATHS.missing.map((path) => `${prefix}${path}`),
+      });
+
+      expect(getTreeRequests()).toHaveLength(requestCount);
+    });
+
+    test('fetches a folder that is the same in both commits once', async () => {
+      /** @type {Record<string, [string, string]>} */
+      const files = { 'content/a.md': ['100644', 'a'] };
+
+      mockTrees(createTreeReader({ base000: files, abc123: files }));
+
+      await expect(
+        fetchUnchangedPaths({ headSHA: 'abc123', paths: ['content/a.md'] }),
+      ).resolves.toEqual({ identical: ['content/a.md'], missing: [] });
+
+      expect(getTreeRequests()).toEqual([
+        `${REPO_PATH}/git/trees/base000?page=1`,
+        `${REPO_PATH}/git/trees/abc123?page=1`,
+        `${REPO_PATH}/git/trees/tree1?page=1`,
+      ]);
+    });
+
+    test('tells an executable file from a regular one', async () => {
+      mockTrees(
+        createTreeReader({
+          base000: { 'a.sh': ['100644', 'a'] },
+          abc123: { 'a.sh': ['100755', 'a'] },
+        }),
+      );
+
+      await expect(fetchUnchangedPaths({ headSHA: 'abc123', paths: ['a.sh'] })).resolves.toEqual({
+        identical: [],
+        missing: [],
+      });
+    });
+
+    test('takes a file in a missing folder, or under a non-folder, as missing', async () => {
+      /** @type {Record<string, [string, string]>} */
+      const files = {
+        file: ['100644', 'a'],
+        link: ['120000', 'b'],
+        module: ['160000', 'c'],
+      };
+
+      const paths = ['gone/old.md', 'file/a.md', 'link/a.md', 'module/a.md'];
+
+      mockTrees(createTreeReader({ base000: files, abc123: files }));
+
+      await expect(fetchUnchangedPaths({ headSHA: 'abc123', paths })).resolves.toEqual({
+        identical: [],
+        missing: paths,
+      });
+
+      expect(getTreeRequests()).toHaveLength(2);
+    });
+
+    test.each([
+      ['reports the total', true],
+      ['doesn’t report the total', false],
+    ])('reads every page of a tree when the instance %s', async (_label, total) => {
+      /** @type {Record<string, [string, string]>} */
+      const files = { 'a.md': ['100644', 'a'], 'b.md': ['100644', 'b'], 'c.md': ['100644', 'c'] };
+
+      mockTrees(createTreeReader({ base000: files, abc123: files }, { pageSize: 1, total }));
+
+      await expect(fetchUnchangedPaths({ headSHA: 'abc123', paths: ['c.md'] })).resolves.toEqual({
+        identical: ['c.md'],
+        missing: [],
+      });
+
+      expect(getTreeRequests()).toHaveLength(6);
+    });
+
+    test('throws when the instance leaves entries out of a tree', async () => {
+      instance.version = '29.0.0';
+      onTestFinished(() => {
+        instance.version = '';
+      });
+      mockTrees(() => ({ tree: [], truncated: true, total_count: 100000 }));
+
+      await expect(fetchUnchangedPaths({ headSHA: 'abc123', paths: ['a.md'] })).rejects.toThrow(
+        'too many entries',
+      );
+    });
+
+    test('takes an empty tree as holding nothing', async () => {
+      mockTrees(() => ({ tree: null, truncated: false }));
+
+      await expect(fetchUnchangedPaths({ headSHA: 'abc123', paths: ['a.md'] })).resolves.toEqual({
+        identical: [],
+        missing: ['a.md'],
+      });
+    });
+
+    test.each([404, 500])('throws when a tree request fails with %i', async (status) => {
+      mockTrees(() => fail(status));
+
+      await expect(fetchUnchangedPaths({ headSHA: 'abc123', paths: ['same.md'] })).rejects.toThrow(
+        'Server Error',
+      );
+    });
+
+    test.each([
+      ['is gone', 404, 'Failed to retrieve the last commit hash.'],
+      ['can’t be read', 500, 'Server Error'],
+    ])('throws when the base branch %s', async (_label, status, message) => {
+      vi.mocked(fetchAPI).mockImplementation(async () => fail(status));
+
+      await expect(fetchUnchangedPaths({ headSHA: 'abc123', paths: ['same.md'] })).rejects.toThrow(
+        message,
+      );
+      // No file is read by the branch name instead
+      expect(fetchAPI).toHaveBeenCalledExactlyOnceWith(`${REPO_PATH}/branches/main`);
     });
 
     test('reads the configured repository even with a fork on record', async () => {
       forkedRepository.current = { owner: 'me', repo: 'fork' };
-      vi.mocked(fetchAPI).mockResolvedValue({ sha: 'a' });
+      mockTrees(createTreeReader({ base000: {}, abc123: {} }));
 
       await fetchUnchangedPaths({ headSHA: 'abc123', paths: ['same.md'] });
 
-      expect(fetchAPI).toHaveBeenCalledWith(`${REPO_PATH}/contents/same.md?ref=main`);
-      expect(fetchAPI).toHaveBeenCalledWith(`${REPO_PATH}/contents/same.md?ref=abc123`);
+      expect(fetchAPI).toHaveBeenCalledWith(`${REPO_PATH}/branches/main`);
+      expect(getTreeRequests()).toEqual([
+        `${REPO_PATH}/git/trees/base000?page=1`,
+        `${REPO_PATH}/git/trees/abc123?page=1`,
+      ]);
     });
 
     test('compares with the base branch, which differs while a change set is open', async () => {
@@ -1033,12 +1388,12 @@ describe('Gitea Editorial Workflow service', () => {
       onTestFinished(() => {
         delete (/** @type {any} */ (repository).baseBranch);
       });
-      vi.mocked(fetchAPI).mockResolvedValue({ sha: 'a' });
+      mockTrees(createTreeReader({ base000: {}, abc123: {} }), 'production');
 
       await fetchUnchangedPaths({ headSHA: 'abc123', paths: ['same.md'] });
 
-      expect(fetchAPI).toHaveBeenCalledWith(`${REPO_PATH}/contents/same.md?ref=production`);
-      expect(fetchAPI).not.toHaveBeenCalledWith(`${REPO_PATH}/contents/same.md?ref=main`);
+      expect(fetchAPI).toHaveBeenCalledWith(`${REPO_PATH}/branches/production`);
+      expect(fetchAPI).not.toHaveBeenCalledWith(`${REPO_PATH}/branches/main`);
     });
   });
 
@@ -1482,7 +1837,7 @@ describe('Gitea change set branch of a contributor', () => {
 
     expect(fetchAPI).toHaveBeenCalledWith('/repos/contributor/repo/branches', {
       method: 'POST',
-      body: { new_branch_name: 'cms/=changes/a', old_ref_name: 'main' },
+      body: { new_branch_name: 'cms/=changes/a', old_ref_name: 'refs/heads/main' },
     });
     forkedRepository.current = undefined;
   });

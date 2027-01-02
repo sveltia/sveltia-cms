@@ -48,6 +48,7 @@ import {
 } from '$lib/services/backends/git/shared/repository';
 import {
   approvePullRequest,
+  comparePathStates,
   createBranchGoneError,
   createRequestOpener,
   discardPullRequest,
@@ -741,32 +742,43 @@ const REST_FILE_STATUSES = {
 };
 
 /**
- * Fetch the Git file modes of the given files at the given commit, which tell a regular file from
- * a symbolic link or a submodule. The comparison API leaves the mode out, so the trees holding the
- * files are read instead.
+ * Get the full ref of the configured branch, for the checks made before a pull request is merged. A
+ * bare name could stand for a tag as well, which Git takes over a branch of the same name. Anyone
+ * who can push a tag could then have the pull request compared with a commit of their choice.
+ * @returns {string} Ref, e.g. `refs/heads/main`.
+ */
+const getBaseRef = () => `refs/heads/${getBaseBranch(repository)}`;
+
+/**
+ * Fetch the tree entries of the folders holding the given files at the given branch or commit.
+ * Unlike looking each file up as an object, this also finds submodules, and tells each entry’s
+ * mode.
  * @param {object} args Arguments.
- * @param {string} args.headSHA Git object ID of the commit.
+ * @param {string} args.ref Full ref of the branch, or Git object ID of the commit.
  * @param {string[]} args.paths File paths.
- * @returns {Promise<Map<string, string>>} Map of file path to its mode as an octal string.
+ * @returns {Promise<Map<string, { mode: string, oid: string }>>} Map of path to its tree entry,
+ * with the mode as an octal string, for every entry of those folders. A file that isn’t there has
+ * none.
  * @see https://docs.github.com/en/graphql/reference/objects#treeentry
  */
-const fetchFileModes = async ({ headSHA, paths }) => {
+const fetchTreeEntries = async ({ ref, paths }) => {
   const dirs = getParentDirs(paths);
 
   const trees = await fetchAliasedBatch({
     items: dirs,
     alias: 'tree',
     /**
-     * Build the field selection for a folder at the commit.
+     * Build the field selection for a folder at the branch or commit.
      * @param {string} dir Folder path, or an empty string for the root.
      * @returns {string} Field selection.
      */
     getFragment: (dir) => `
-      object(expression: ${JSON.stringify(`${headSHA}:${dir}`)}) {
+      object(expression: ${JSON.stringify(`${ref}:${dir}`)}) {
         ... on Tree {
           entries {
             name
             mode
+            oid
           }
         }
       }
@@ -774,16 +786,29 @@ const fetchFileModes = async ({ headSHA, paths }) => {
     chunkSize: 50,
   });
 
-  /** @type {Map<string, string>} */
-  const modes = new Map();
+  return new Map(
+    dirs.flatMap((dir, index) =>
+      (trees[index]?.entries ?? []).map((/** @type {any} */ { name, mode, oid }) => [
+        dir ? `${dir}/${name}` : name,
+        { mode: Number(mode).toString(8), oid },
+      ]),
+    ),
+  );
+};
 
-  dirs.forEach((dir, index) => {
-    (trees[index]?.entries ?? []).forEach((/** @type {any} */ { name, mode }) => {
-      modes.set(dir ? `${dir}/${name}` : name, Number(mode).toString(8));
-    });
-  });
+/**
+ * Fetch the Git file modes of the given files at the given commit, which tell a regular file from
+ * a symbolic link or a submodule. The comparison API leaves the mode out, so the trees holding the
+ * files are read instead.
+ * @param {object} args Arguments.
+ * @param {string} args.headSHA Git object ID of the commit.
+ * @param {string[]} args.paths File paths.
+ * @returns {Promise<Map<string, string>>} Map of file path to its mode as an octal string.
+ */
+const fetchFileModes = async ({ headSHA, paths }) => {
+  const entries = await fetchTreeEntries({ ref: headSHA, paths });
 
-  return modes;
+  return new Map([...entries].map(([path, { mode }]) => [path, mode]));
 };
 
 /**
@@ -821,11 +846,11 @@ export const fetchMergeState = async (pullRequest) => {
      * whether the comparison listed them all, and the commit they’re compared with.
      */
     listChangedFiles: async (sha) => {
-      const encodedBranch = encodePathSegments(/** @type {string} */ (branch));
+      const baseRef = encodePathSegments(getBaseRef());
 
       const { files = [], merge_base_commit: mergeBase } =
         /** @type {{ files?: Record<string, any>[], merge_base_commit?: { sha: string } }} */ (
-          await fetchAPI(`${getRepositoryPath(repository)}/compare/${encodedBranch}...${sha}`)
+          await fetchAPI(`${getRepositoryPath(repository)}/compare/${baseRef}...${sha}`)
         );
 
       return {
@@ -843,31 +868,25 @@ export const fetchMergeState = async (pullRequest) => {
 
 /**
  * Find which of the given files are the same at the given commit as on the configured branch, by
- * comparing the Git object IDs of their blobs. A file missing from both counts as the same.
+ * comparing both the mode and the Git object ID of their tree entries, so that a submodule, or a
+ * file turned into a symbolic link with the same blob, isn’t missed. Also find those missing from
+ * both.
  * @param {object} args Arguments.
  * @param {string} args.headSHA Git object ID of the commit.
  * @param {string[]} args.paths File paths.
- * @returns {Promise<string[]>} Paths of the files that are the same.
- * @see https://docs.github.com/en/graphql/reference/objects#repository
+ * @returns {Promise<{ identical: string[], missing: string[] }>} See {@link comparePathStates}.
+ * @see https://docs.github.com/en/graphql/reference/objects#treeentry
  */
 export const fetchUnchangedPaths = async ({ headSHA, paths }) => {
-  const refs = [/** @type {string} */ (getBaseBranch(repository)), headSHA];
+  const [base, head] = await Promise.all(
+    [getBaseRef(), headSHA].map(async (ref) => {
+      const entries = await fetchTreeEntries({ ref, paths });
 
-  const blobs = await fetchAliasedBatch({
-    items: paths.flatMap((path) => refs.map((ref) => `${ref}:${path}`)),
-    alias: 'file',
-    /**
-     * Build the field selection for a file at a branch or commit.
-     * @param {string} expression `ref:path` expression.
-     * @returns {string} Field selection.
-     */
-    getFragment: (expression) => `object(expression: ${JSON.stringify(expression)}) { oid }`,
-    chunkSize: 100,
-  });
-
-  return paths.filter(
-    (_path, index) => (blobs[index * 2]?.oid ?? null) === (blobs[index * 2 + 1]?.oid ?? null),
+      return new Map([...entries].map(([path, { mode, oid }]) => [path, `${mode} ${oid}`]));
+    }),
   );
+
+  return comparePathStates(paths, base, head);
 };
 
 /**

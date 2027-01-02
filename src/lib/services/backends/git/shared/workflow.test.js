@@ -13,6 +13,7 @@ import {
   assertBranchAtHead,
   AUTO_MERGE_POLL,
   commitToNewWorkflowBranch,
+  comparePathStates,
   deleteRemoteBranch,
   discardPullRequest,
   fetchAllListPages,
@@ -651,6 +652,34 @@ describe('updateLabelledStatus()', () => {
     expect(service.updateForkStatus).toHaveBeenCalledWith(pullRequest, 'pending_review');
     expect(service.updateLabels).not.toHaveBeenCalled();
     expect(service.updateDraftState).not.toHaveBeenCalled();
+  });
+});
+
+describe('comparePathStates()', () => {
+  test('sorts out the files that are identical and those found on neither side', () => {
+    const base = new Map([
+      ['same.md', '100644 a'],
+      ['changed.md', '100644 b'],
+      ['removed.md', '100644 c'],
+    ]);
+
+    const head = new Map([
+      ['same.md', '100644 a'],
+      ['changed.md', '120000 b'],
+      ['added.md', '100644 d'],
+    ]);
+
+    expect(
+      comparePathStates(
+        ['same.md', 'changed.md', 'removed.md', 'added.md', 'missing.md'],
+        base,
+        head,
+      ),
+    ).toEqual({ identical: ['same.md'], missing: ['missing.md'] });
+  });
+
+  test('returns nothing for no paths', () => {
+    expect(comparePathStates([], new Map(), new Map())).toEqual({ identical: [], missing: [] });
   });
 });
 

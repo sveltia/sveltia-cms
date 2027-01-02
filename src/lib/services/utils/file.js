@@ -407,16 +407,17 @@ export const getByteSize = (input) =>
   typeof input === 'string' ? new TextEncoder().encode(input).length : input.size;
 
 /**
- * Compute the Git object ID (SHA-1 hash) of the given blob.
+ * Compute the Git object ID of the given blob.
  * @param {Blob} blob File or Blob object.
- * @returns {Promise<string>} Git object ID (SHA-1 hash) of the blob.
+ * @param {'SHA-1' | 'SHA-256'} [algorithm] Hash algorithm the repository uses.
+ * @returns {Promise<string>} Git object ID of the blob.
  * @see https://stackoverflow.com/a/68806436
  * @see https://github.com/Richienb/git-hash-object/blob/master/index.js
  */
-const computeGitHash = async (blob) => {
+const computeGitHash = async (blob, algorithm = 'SHA-1') => {
   const buffer = await blob.arrayBuffer();
 
-  return getHash(new Blob([`blob ${buffer.byteLength}\0`, buffer]));
+  return getHash(new Blob([`blob ${buffer.byteLength}\0`, buffer]), { algorithm });
 };
 
 /**
@@ -443,6 +444,21 @@ export const getGitHash = (input) => {
   // A failure isn’t remembered, leaving room for a retry, e.g. once the file is readable again
   return getOrCreateAsync(gitHashCache, input, () => computeGitHash(input));
 };
+
+/**
+ * Get the Git object ID of the given file or blob in the object format of another ID, to compare
+ * the two or to replace it. A repository uses either SHA-1 or SHA-256, and GitLab, Gitea and
+ * Forgejo support both.
+ * @param {File | Blob | string} input File or Blob object, or a string representing the file
+ * content.
+ * @param {string} sha Git object ID from the repository, which is longer with SHA-256.
+ * @returns {Promise<string>} Git object ID of the file.
+ * @see https://git-scm.com/docs/hash-function-transition
+ */
+export const getGitHashLike = async (input, sha) =>
+  sha.length === 64
+    ? computeGitHash(typeof input === 'string' ? getBlob(input) : input, 'SHA-256')
+    : getGitHash(input);
 
 /**
  * Start a task for each of the given files, once per content. The task for a file typically checks

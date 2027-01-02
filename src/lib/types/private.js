@@ -783,6 +783,8 @@
  * list, and a pull request over the cap can’t be checked.
  * @property {string} [mergeBaseSHA] Commit the pull request’s branch and the configured branch have
  * in common, which the files are compared with. Missing if the service doesn’t tell.
+ * @property {string} [conflictingTag] Tag with the same name as the configured branch, if that
+ * keeps the service from listing the files.
  */
 
 /**
@@ -909,10 +911,13 @@
  * Function to read the pull request afresh right before it’s merged: where it goes, the commit its
  * branch points at, and every file it changes as of that commit. Publishing checks this against
  * what the CMS has shown for the entry, so a change it hasn’t shown can’t be merged along with it.
- * @property {(args: { headSHA: string, paths: string[] }) => Promise<string[]>} fetchUnchangedPaths
- * Function to find which of the given files are the same at the given commit as on the configured
- * branch, missing from both counting as the same. A merge leaves such a file as it is, so it can’t
- * publish anything; an answer the service can’t vouch for leaves the file out.
+ * @property {(args: { headSHA: string, paths: string[] }) =>
+ * Promise<{ identical: string[], missing: string[] }>} fetchUnchangedPaths Function to find which
+ * of the given files are the same at the given commit as on the configured branch: `identical`
+ * lists those on both with the same mode (or type) and object ID, and `missing` those found on
+ * neither. A merge leaves an identical file as it is, so it can’t publish anything, while a missing
+ * one can only be trusted for a file the pull request removes. An answer the service can’t vouch
+ * for leaves the file out of both.
  * @property {(pullRequest: WorkflowPullRequest) => Promise<void>} publish Function to merge the
  * pull request and delete the workflow branch. The merge is pinned to the pull request’s
  * `headSHA`, so it fails if the branch has moved on since. The service may leave the merge to the

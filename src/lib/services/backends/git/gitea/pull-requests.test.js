@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { _resetApiSettings } from '$lib/services/backends/git/gitea/api';
-import { fetchRawFile } from '$lib/services/backends/git/gitea/blobs';
+import { requestRawBlob } from '$lib/services/backends/git/gitea/blobs';
 import {
   applyLabels,
   createPullRequest,
@@ -9,7 +9,6 @@ import {
   decodeFileText,
   deleteBranch,
   fetchBranchHead,
-  fetchFileSHA,
   fetchPullRequestFileContent,
   fetchPullRequestFileContents,
   fetchPullRequestFileList,
@@ -26,7 +25,9 @@ import { fetchAPI } from '$lib/services/backends/git/shared/api';
 import { dataGeneration } from '$lib/services/backends/git/shared/head';
 import { cmsConfig } from '$lib/services/config';
 import { getEntryFoldersByPath } from '$lib/services/contents/folders';
+import { getGitHash, getGitHashLike } from '$lib/services/utils/file';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
+import { answerTreeRequest } from '$lib/test/gitea-trees';
 
 vi.mock('$lib/services/backends/git/gitea/blobs');
 vi.mock('$lib/services/backends/git/gitea/repository', async (importOriginal) => ({
@@ -471,22 +472,41 @@ describe('Gitea pull request service', () => {
 
       expect(file.sha).toBe('sha2');
       expect(file.text).toBeUndefined();
-      expect(fetchRawFile).not.toHaveBeenCalled();
+      expect(requestRawBlob).not.toHaveBeenCalled();
     });
 
     test('reads an oversized text file from the raw endpoint', async () => {
       vi.mocked(fetchAPI).mockResolvedValue({ sha: 'sha3', size: 20000000, content: null });
-      vi.mocked(fetchRawFile).mockResolvedValue('# Big');
+      vi.mocked(requestRawBlob).mockResolvedValue(new Blob(['# Big']));
 
       const file = /** @type {any} */ ({ path: 'content/posts/big.md', sha: '', size: 0 });
 
       await fetchPullRequestFileContent(pullRequest, file);
 
-      expect(fetchRawFile).toHaveBeenCalledWith('content/posts/big.md', 'cms/posts/hello', {
+      expect(requestRawBlob).toHaveBeenCalledWith({
         owner: 'owner',
         repo: 'repo',
+        path: 'content/posts/big.md',
+        ref: 'cms/posts/hello',
       });
       expect(file.text).toBe('# Big');
+      // That of the content shown rather than the one of the first request
+      await expect(getGitHash('# Big')).resolves.toBe(file.sha);
+    });
+
+    test('hashes an oversized text file the way a SHA-256 repository does', async () => {
+      const sha = await getGitHashLike('# Big', 'f'.repeat(64));
+
+      vi.mocked(fetchAPI).mockResolvedValue({ sha, size: 20000000, content: null });
+      vi.mocked(requestRawBlob).mockResolvedValue(new Blob(['# Big']));
+
+      const file = /** @type {any} */ ({ path: 'content/posts/big.md', sha: '', size: 0 });
+
+      await fetchPullRequestFileContent(pullRequest, file);
+
+      // The publish check compares it with the SHA in the tree of the commit
+      expect(file.sha).toHaveLength(64);
+      expect(file.sha).toBe(sha);
     });
 
     test.each([
@@ -497,15 +517,17 @@ describe('Gitea pull request service', () => {
     ])('reads %s from the raw endpoint when it’s oversized', async (_label, path, isEntry) => {
       vi.mocked(getEntryFoldersByPath).mockReturnValue(isEntry ? [/** @type {any} */ ({})] : []);
       vi.mocked(fetchAPI).mockResolvedValue({ sha: 'sha3', size: 20000000, content: null });
-      vi.mocked(fetchRawFile).mockResolvedValue('title = "Big"');
+      vi.mocked(requestRawBlob).mockResolvedValue(new Blob(['title = "Big"']));
 
       const file = /** @type {any} */ ({ path, sha: '', size: 0 });
 
       await fetchPullRequestFileContent(pullRequest, file);
 
-      expect(fetchRawFile).toHaveBeenCalledWith(path, 'cms/posts/hello', {
+      expect(requestRawBlob).toHaveBeenCalledWith({
         owner: 'owner',
         repo: 'repo',
+        path,
+        ref: 'cms/posts/hello',
       });
       expect(file.text).toBe('title = "Big"');
     });
@@ -514,7 +536,7 @@ describe('Gitea pull request service', () => {
       // The configured repository only has the head commit once the instance has caught its
       // `refs/pull` reference up with a push
       vi.mocked(fetchAPI).mockResolvedValueOnce({ sha: 'sha3', size: 20000000, content: null });
-      vi.mocked(fetchRawFile).mockResolvedValue('# Big');
+      vi.mocked(requestRawBlob).mockResolvedValue(new Blob(['# Big']));
 
       const fork = { owner: 'alice', repo: 'website', editable: true };
 
@@ -526,7 +548,12 @@ describe('Gitea pull request service', () => {
       expect(fetchAPI).toHaveBeenCalledWith(
         '/repos/alice/website/contents/content/posts/big.md?ref=head1',
       );
-      expect(fetchRawFile).toHaveBeenCalledWith('content/posts/big.md', 'head1', fork);
+      expect(requestRawBlob).toHaveBeenCalledWith({
+        owner: 'alice',
+        repo: 'website',
+        path: 'content/posts/big.md',
+        ref: 'head1',
+      });
     });
 
     test('reads the files at the head commit, which a publish is pinned to', async () => {
@@ -542,7 +569,7 @@ describe('Gitea pull request service', () => {
           encoding: 'base64',
         })
         .mockResolvedValueOnce({ sha: 'sha3', size: 20000000, content: null });
-      vi.mocked(fetchRawFile).mockResolvedValue('# Big');
+      vi.mocked(requestRawBlob).mockResolvedValue(new Blob(['# Big']));
 
       await fetchPullRequestFileContent(
         pinned,
@@ -557,9 +584,11 @@ describe('Gitea pull request service', () => {
         `${REPO_PATH}/contents/content/posts/hello.md?ref=head1`,
       );
       expect(fetchAPI).toHaveBeenCalledWith(`${REPO_PATH}/contents/content/posts/big.md?ref=head1`);
-      expect(fetchRawFile).toHaveBeenCalledWith('content/posts/big.md', 'head1', {
+      expect(requestRawBlob).toHaveBeenCalledWith({
         owner: 'owner',
         repo: 'repo',
+        path: 'content/posts/big.md',
+        ref: 'head1',
       });
     });
 
@@ -574,12 +603,22 @@ describe('Gitea pull request service', () => {
 
         await fetchPullRequestFileContent(pullRequest, file);
 
-        expect(fetchRawFile).not.toHaveBeenCalled();
+        expect(requestRawBlob).not.toHaveBeenCalled();
         expect(file.text).toBeUndefined();
         // The instance didn’t report a SHA either, so the file keeps an empty one
         expect(file.sha).toBe('');
       },
     );
+
+    test('marks the file as deleted when a folder has its path', async () => {
+      vi.mocked(fetchAPI).mockResolvedValue([{ path: 'content/posts/hello.md/a', sha: 'a' }]);
+
+      const file = /** @type {any} */ ({ path: 'content/posts/hello.md', deleted: false });
+
+      await fetchPullRequestFileContent(pullRequest, file);
+
+      expect(file.deleted).toBe(true);
+    });
 
     test('marks the file as deleted when it’s gone from the branch', async () => {
       vi.mocked(fetchAPI).mockRejectedValue(
@@ -953,55 +992,23 @@ describe('Gitea pull request service', () => {
     });
   });
 
-  describe('fetchFileSHA', () => {
-    test('reads another repository when asked', async () => {
-      forkedRepository.current = { owner: 'me', repo: 'fork' };
-      vi.mocked(fetchAPI).mockResolvedValue({ sha: 'sha1' });
-
-      await fetchFileSHA('a.md', 'abc', { owner: 'owner', repo: 'repo' });
-      expect(fetchAPI).toHaveBeenCalledWith(`${REPO_PATH}/contents/a.md?ref=abc`);
-    });
-
-    test('returns the blob SHA on the given branch', async () => {
-      vi.mocked(fetchAPI).mockResolvedValue({ sha: 'sha1' });
-
-      await expect(fetchFileSHA('content/posts/hello.md', 'cms/posts/hello')).resolves.toBe('sha1');
-
-      expect(fetchAPI).toHaveBeenCalledWith(
-        `${REPO_PATH}/contents/content/posts/hello.md?ref=cms%2Fposts%2Fhello`,
-      );
-    });
-
-    test('returns undefined when the file isn’t on the branch', async () => {
-      vi.mocked(fetchAPI).mockRejectedValue(
-        new Error('Server responded with an error', { cause: { status: 404 } }),
-      );
-
-      await expect(fetchFileSHA('content/posts/hello.md', 'main')).resolves.toBeUndefined();
-    });
-
-    test('rethrows any other error', async () => {
-      vi.mocked(fetchAPI).mockRejectedValue(
-        new Error('Server responded with an error', { cause: { status: 500 } }),
-      );
-
-      await expect(fetchFileSHA('content/posts/hello.md', 'main')).rejects.toThrow(
-        'Server responded with an error',
-      );
-    });
-  });
-
   describe('resolveChangeSHAs', () => {
     test('leaves the changes alone when everything is created', async () => {
       const changes = /** @type {any} */ ([{ action: 'create', path: 'a.md' }]);
 
-      await expect(resolveChangeSHAs(changes, 'cms/posts/hello')).resolves.toBe(changes);
+      await expect(resolveChangeSHAs(changes, { branch: 'cms/posts/hello' })).resolves.toBe(
+        changes,
+      );
       expect(fetchAPI).not.toHaveBeenCalled();
     });
 
     test('reads the current SHA of each existing file from the branch', async () => {
-      vi.mocked(fetchAPI).mockImplementation(async (path) =>
-        path.includes('hello.md') ? { sha: 'branch-sha' } : { sha: 'asset-sha' },
+      vi.mocked(fetchAPI).mockImplementation(
+        async (path) =>
+          answerTreeRequest(path, {
+            'content/posts/hello.md': 'branch-sha',
+            'static/img.png': 'asset-sha',
+          }) ?? {},
       );
 
       const changes = /** @type {any} */ ([
@@ -1010,28 +1017,39 @@ describe('Gitea pull request service', () => {
         { action: 'delete', path: 'static/img.png' },
       ]);
 
-      await expect(resolveChangeSHAs(changes, 'cms/posts/hello')).resolves.toEqual([
+      await expect(resolveChangeSHAs(changes, { branch: 'cms/posts/hello' })).resolves.toEqual([
         { action: 'create', path: 'content/posts/new.md' },
         { action: 'update', path: 'content/posts/hello.md', previousSha: 'branch-sha' },
         { action: 'delete', path: 'static/img.png', previousSha: 'asset-sha' },
       ]);
+      // At the commit the branch points at: Forgejo takes a tag with the same name over the branch
+      expect(vi.mocked(fetchAPI).mock.calls.slice(0, 2)).toEqual([
+        [`${REPO_PATH}/branches/cms/posts/hello`],
+        [`${REPO_PATH}/git/trees/branch-head?page=1`],
+      ]);
     });
 
     test('reads the SHAs from the given repository', async () => {
-      vi.mocked(fetchAPI).mockResolvedValue({ sha: 'fork-sha' });
+      vi.mocked(fetchAPI).mockImplementation(
+        async (path) => answerTreeRequest(path, { 'hello.md': 'fork-sha' }) ?? {},
+      );
 
-      await resolveChangeSHAs(
-        /** @type {any} */ ([{ action: 'update', path: 'content/posts/hello.md' }]),
-        'abc123',
-        { owner: 'alice', repo: 'website' },
+      const [{ previousSha }] = await resolveChangeSHAs(
+        /** @type {any} */ ([{ action: 'update', path: 'hello.md' }]),
+        { commitSHA: 'abc123', repoPath: { owner: 'alice', repo: 'website' } },
       );
-      expect(fetchAPI).toHaveBeenCalledWith(
-        '/repos/alice/website/contents/content/posts/hello.md?ref=abc123',
-      );
+
+      expect(previousSha).toBe('fork-sha');
+      // The commit is known, so the branch isn’t looked up
+      expect(vi.mocked(fetchAPI).mock.calls).toEqual([
+        ['/repos/alice/website/git/trees/abc123?page=1'],
+      ]);
     });
 
     test('reads the SHA a rename moves the file from', async () => {
-      vi.mocked(fetchAPI).mockResolvedValue({ sha: 'branch-sha' });
+      vi.mocked(fetchAPI).mockImplementation(
+        async (path) => answerTreeRequest(path, { 'content/posts/hello.md': 'branch-sha' }) ?? {},
+      );
 
       const changes = /** @type {any} */ ([
         {
@@ -1041,11 +1059,7 @@ describe('Gitea pull request service', () => {
         },
       ]);
 
-      const result = await resolveChangeSHAs(changes, 'cms/posts/hello');
-
-      expect(fetchAPI).toHaveBeenCalledWith(
-        `${REPO_PATH}/contents/content/posts/hello.md?ref=cms%2Fposts%2Fhello`,
-      );
+      const result = await resolveChangeSHAs(changes, { branch: 'cms/posts/hello' });
 
       expect(result[0].previousSha).toBe('branch-sha');
     });
@@ -1053,8 +1067,8 @@ describe('Gitea pull request service', () => {
     test('reshapes the changes to what a branch without the file can take', async () => {
       // A fork that has fallen behind the configured repository doesn’t have an entry added there
       // since; the update the contributor is saving is a creation as far as the fork is concerned
-      vi.mocked(fetchAPI).mockRejectedValue(
-        new Error('Server responded with an error', { cause: { status: 404 } }),
+      vi.mocked(fetchAPI).mockImplementation(
+        async (path) => answerTreeRequest(path, { 'content/posts/other.md': 'other-sha' }) ?? {},
       );
 
       const changes = /** @type {any} */ ([
@@ -1069,10 +1083,44 @@ describe('Gitea pull request service', () => {
         { action: 'delete', path: 'static/img.png', previousSha: 'cached' },
       ]);
 
-      await expect(resolveChangeSHAs(changes, 'cms/me/repo/posts/hello')).resolves.toEqual([
+      await expect(
+        resolveChangeSHAs(changes, { branch: 'cms/me/repo/posts/hello' }),
+      ).resolves.toEqual([
         { action: 'create', path: 'content/posts/hello.md', data: 'a' },
         { action: 'create', path: 'content/posts/renamed.md', data: 'b' },
       ]);
+    });
+
+    test('takes the files for missing when the branch is', async () => {
+      vi.mocked(fetchAPI).mockRejectedValue(
+        new Error('Server responded with an error', { cause: { status: 404 } }),
+      );
+
+      await expect(
+        resolveChangeSHAs(/** @type {any} */ ([{ action: 'update', path: 'a.md', data: 'a' }]), {
+          branch: 'cms/posts/hello',
+        }),
+      ).resolves.toEqual([{ action: 'create', path: 'a.md', data: 'a' }]);
+      expect(fetchAPI).toHaveBeenCalledOnce();
+    });
+
+    test('refuses to guess without a branch or commit', async () => {
+      await expect(
+        resolveChangeSHAs(/** @type {any} */ ([{ action: 'delete', path: 'a.md' }]), {}),
+      ).rejects.toThrow('A branch or commit is required');
+      expect(fetchAPI).not.toHaveBeenCalled();
+    });
+
+    test('passes a failed lookup on', async () => {
+      const error = new Error('Server responded with an error', { cause: { status: 500 } });
+
+      vi.mocked(fetchAPI).mockRejectedValue(error);
+
+      await expect(
+        resolveChangeSHAs(/** @type {any} */ ([{ action: 'update', path: 'a.md' }]), {
+          commitSHA: 'abc123',
+        }),
+      ).rejects.toBe(error);
     });
   });
 
@@ -1102,13 +1150,20 @@ describe('Gitea pull request service', () => {
       expect(file.text).toBe('a');
     });
 
-    test('resolves the SHA of a file on the fork', async () => {
-      vi.mocked(fetchAPI).mockResolvedValue({ sha: 'fork-sha' });
-
-      await expect(fetchFileSHA('content/posts/hello.md', 'cms/me/repo/posts/hello')).resolves.toBe(
-        'fork-sha',
+    test('resolves the SHAs of the changed files on the fork', async () => {
+      vi.mocked(fetchAPI).mockImplementation(
+        async (path) => answerTreeRequest(path, { 'hello.md': 'fork-sha' }) ?? {},
       );
-      expect(fetchAPI).toHaveBeenCalledWith(expect.stringMatching(/^\/repos\/me\/repo\//));
+
+      await expect(
+        resolveChangeSHAs(/** @type {any} */ ([{ action: 'update', path: 'hello.md' }]), {
+          branch: 'cms/me/repo/posts/hello',
+        }),
+      ).resolves.toEqual([{ action: 'update', path: 'hello.md', previousSha: 'fork-sha' }]);
+      expect(vi.mocked(fetchAPI).mock.calls).toEqual([
+        ['/repos/me/repo/branches/cms/me/repo/posts/hello'],
+        ['/repos/me/repo/git/trees/branch-head?page=1'],
+      ]);
     });
 
     test('deletes the branch from the fork', async () => {

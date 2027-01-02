@@ -223,6 +223,15 @@ export class MockGitHub extends MockGitRepository {
   }
 
   /**
+   * Get the name of a branch given by its name or its full ref.
+   * @param {string} ref Branch name, full ref or Git object ID.
+   * @returns {string} Branch name, or the object ID as it is.
+   */
+  static getRefName(ref) {
+    return ref.replace(/^refs\/heads\//, '');
+  }
+
+  /**
    * Get the files a pull request changes: the difference between its merge base and its head, the
    * same as GitHub’s “Files changed”.
    * @param {MockPullRequest} pullRequest Pull request.
@@ -1013,12 +1022,14 @@ export class MockGitHub extends MockGitRepository {
    * commit, with the merge base and the files the head changes since then, like GitHub’s “Files
    * changed”.
    * @param {string} range Encoded range, e.g. `main...mona:cms/mona/e2e-site/posts/hello` or
-   * `main...<oid>`.
+   * `refs/heads/main...<oid>`.
    * @returns {MockResponse} Response.
    * @see https://docs.github.com/en/rest/commits/commits#compare-two-commits
    */
   handleCompareRequest(range) {
-    const [baseRef, headRef] = range.split('...').map((ref) => decodeURIComponent(ref));
+    const [baseRef, headRef] = range
+      .split('...')
+      .map((ref) => MockGitHub.getRefName(decodeURIComponent(ref)));
 
     const [base, head] = [baseRef, headRef].map((ref) => {
       const { owner, name } = splitBranchKey(ref);
@@ -1781,8 +1792,9 @@ export class MockGitHub extends MockGitRepository {
           : null;
       });
 
-    // The entries of folders at a commit, as `oid:path` expressions, which give the file modes.
-    // Every file in the mock is a regular one. Like GitHub, answer `null` for a missing folder
+    // The entries of folders on a branch or at a commit, as `refs/heads/branch:path` or `oid:path`
+    // expressions, which give the file modes and object IDs. Every file in the mock is a regular
+    // one. Like GitHub, answer `null` for a missing folder
     query
       .matchAll(
         new RegExp(
@@ -1791,17 +1803,34 @@ export class MockGitHub extends MockGitRepository {
         ),
       )
       .forEach(([, alias, expression]) => {
-        const [oid, ...rest] = JSON.parse(expression).split(':');
+        const [name, ...rest] = JSON.parse(expression).split(':');
+        const ref = this.toBranchKey(variables.owner, MockGitHub.getRefName(name));
         const dir = rest.join(':');
         const prefix = dir ? `${dir}/` : '';
-        const tree = this.getCommit(oid)?.tree;
+        const tree = this.refs.has(ref) ? this.getHead(ref).tree : this.getCommit(name)?.tree;
 
         const names = [...(tree?.keys() ?? [])]
           .filter((path) => path.startsWith(prefix))
           .map((path) => path.slice(prefix.length).split('/')[0]);
 
         repository[alias] = names.length
-          ? { entries: [...new Set(names)].map((name) => ({ name, mode: 33188 })) }
+          ? {
+              entries: [...new Set(names)].map((entryName) => {
+                const path = `${prefix}${entryName}`;
+                const sha = tree?.get(path);
+
+                return sha
+                  ? { name: entryName, mode: 33188, oid: sha }
+                  : {
+                      name: entryName,
+                      mode: 16384,
+                      oid: MockGitRepository.getDirSHA(
+                        /** @type {MockCommit['tree']} */ (tree),
+                        path,
+                      ),
+                    };
+              }),
+            }
           : null;
       });
 

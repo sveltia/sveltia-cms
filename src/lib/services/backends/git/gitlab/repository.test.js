@@ -135,11 +135,14 @@ describe('GitLab repository service', () => {
       };
 
       vi.mocked(fetchGraphQL).mockResolvedValue(mockResponse);
+      Object.assign(repository, { branch: 'main' });
 
       const result = await fetchLastCommit();
 
       expect(fetchGraphQL).toHaveBeenCalledWith(
         expect.stringContaining('query($fullPath: ID!, $branch: String!)'),
+        // GitLab takes a bare name as the tag of the same name
+        { branch: 'refs/heads/main' },
       );
       expect(result).toEqual({
         hash: 'abc123',
@@ -489,6 +492,7 @@ describe('GitLab last commit of a contributor’s change set', () => {
     expect(fetchGraphQL).toHaveBeenCalledOnce();
     expect(fetchGraphQL).toHaveBeenCalledWith(expect.any(String), {
       fullPath: 'contributor/project',
+      branch: 'refs/heads/cms/=changes/a',
     });
     expect(unbornSetBranch.current).toBe(false);
   });
@@ -499,7 +503,9 @@ describe('GitLab last commit of a contributor’s change set', () => {
       .mockResolvedValueOnce({ project });
 
     await expect(fetchLastCommit()).resolves.toEqual({ hash: 'abc', message: 'Update' });
-    expect(fetchGraphQL).toHaveBeenLastCalledWith(expect.any(String), { branch: 'main' });
+    expect(fetchGraphQL).toHaveBeenLastCalledWith(expect.any(String), {
+      branch: 'refs/heads/main',
+    });
     expect(unbornSetBranch.current).toBe(true);
   });
 

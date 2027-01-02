@@ -4453,6 +4453,9 @@ workflow:
   # in a field that doesn’t allow SVG images, as they can contain a script that would run on the
   # site. Keep the wording free of Git jargon
   publish_refused_svg_images: このエントリーはスクリプトを含む可能性がある SVG 画像を使用しているため、ここでは公開できません。別の画像形式を使用するか、開発者に画像の確認とフィールドでの SVG 画像の許可を依頼してください。
+  # Error notification when an entry, a change set or assets can’t be published, because a Git tag
+  # has the same name as the site’s branch, which keeps the CMS from checking the changes
+  publish_refused_tag_conflict: リポジトリにブランチと同じ名前のタグ「{$tag}」があるため、ここでは公開できません。開発者にタグの削除または名前の変更を依頼してから、もう一度お試しください。
   review_on_x: '{$service} でレビュー'
   from_fork: フォークから
   fork_entry_editable: このエントリーは「{$fork}」から作成された貢献者のプルリクエストに含まれています。変更は貢献者のブランチに保存されます。プルリクエストのレビューとマージは Git サービス上で行ってください。

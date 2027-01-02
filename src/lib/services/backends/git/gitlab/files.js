@@ -33,6 +33,7 @@ import {
 import { resolveSourceRepository } from '$lib/services/backends/git/shared/fork';
 import { getManagedPaths } from '$lib/services/backends/git/shared/managed-paths';
 import { startSimulatedProgress } from '$lib/services/backends/git/shared/progress';
+import { getBranchRef } from '$lib/services/backends/git/shared/repository';
 import { toFileListItems } from '$lib/services/backends/git/shared/tree';
 import { listTrees } from '$lib/services/backends/git/shared/tree-cache';
 import { resolveWorkingRepository } from '$lib/services/backends/git/shared/working-repository';
@@ -449,7 +450,7 @@ export const fetchBlob = async (asset) => {
   // version. That branch lives in the contributor’s fork with Open Authoring, or when a maintainer
   // reviews a contributor’s merge request, so it’s read there
   const source = resolveSourceRepository(repository, workflow?.branch);
-  const { branch: ref = '' } = source;
+  const ref = getBranchRef(source.branch);
   const projectId = getProjectId(source);
 
   return /** @type {Promise<Blob>} */ (
@@ -460,7 +461,7 @@ export const fetchBlob = async (asset) => {
 /**
  * Read the text of a file at the given ref.
  * @param {string} path File path, relative to the repository root.
- * @param {string} ref Branch name or commit SHA.
+ * @param {string} ref Full name of a Git ref, or commit SHA.
  * @param {string} [projectId] Project to read from, if not the configured one.
  * @returns {Promise<string | undefined>} File content, or `undefined` if the file doesn’t exist
  * there.
@@ -490,10 +491,10 @@ export const fetchFileText = async (path, { working = false } = {}) =>
     working,
     /**
      * Read the file on the given branch.
-     * @param {string} ref Branch name.
+     * @param {string} branch Branch name.
      * @returns {Promise<string | undefined>} File content, or `undefined` if it doesn’t exist.
      */
-    fetchText: (ref) => fetchRawText(path, ref),
+    fetchText: (branch) => fetchRawText(path, getBranchRef(branch)),
   });
 
 /**

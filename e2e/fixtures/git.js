@@ -583,7 +583,8 @@ export class MockGitRepository {
 
   /**
    * Get a tree SHA for a directory of a file tree. Like Git’s, it’s made from the files in the
-   * directory, so it stays the same across commits that leave the directory alone.
+   * directory, so it stays the same across commits that leave the directory alone. The path is
+   * included, or a directory holding nothing but another one would share its SHA.
    * @param {Map<string, string>} tree File tree.
    * @param {string} dir Directory path, without a trailing slash.
    * @returns {string | undefined} SHA, or `undefined` if the tree has no file in the directory.
@@ -594,7 +595,7 @@ export class MockGitRepository {
 
     return files.length
       ? createHash('sha1')
-          .update(`tree ${JSON.stringify(files)}`)
+          .update(`tree ${JSON.stringify([dir, files])}`)
           .digest('hex')
       : undefined;
   }

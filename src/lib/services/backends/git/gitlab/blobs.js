@@ -10,6 +10,7 @@ import { mapConcurrently } from '$lib/services/utils/scheduling';
  * @typedef {object} BlobItem
  * @property {string} [path] Path of the file.
  * @property {string} [oid] Blob’s object ID, which is a SHA-1 hash.
+ * @property {string} [mode] Git file mode as an octal string.
  * @property {string} [size] Size of the blob in bytes.
  * @property {string} [rawTextBlob] Raw text content of the blob.
  */
@@ -129,7 +130,8 @@ export const fetchBlobNodes = async (paths, query, variables = {}) => {
 };
 
 /**
- * Query to fetch the Git object IDs of the blobs at the given paths on a branch or commit.
+ * Query to fetch the Git object IDs and modes of the blobs at the given paths on a branch or
+ * commit. A submodule is included, with the ID of its commit and the `160000` mode.
  */
 export const FETCH_BLOB_IDS_QUERY = `
   query($fullPath: ID!, $branch: String!, $paths: [String!]!) {
@@ -139,6 +141,7 @@ export const FETCH_BLOB_IDS_QUERY = `
           nodes {
             path
             oid
+            mode
           }
         }
       }

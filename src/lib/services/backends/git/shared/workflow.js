@@ -1,7 +1,11 @@
 import { sleep } from '@sveltia/utils/misc';
 
+import { getBaseBranch } from '$lib/services/backends/branch-selection';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
-import { createLocalizedError } from '$lib/services/backends/git/shared/errors';
+import {
+  createLastCommitError,
+  createLocalizedError,
+} from '$lib/services/backends/git/shared/errors';
 import { createDraftPullRequest } from '$lib/services/backends/git/shared/fork-requests';
 import {
   getPullRequestDescription,
@@ -19,6 +23,7 @@ import { openAuthoring } from '$lib/services/workflow/open-authoring';
  * CommitOptions,
  * CommitResults,
  * FileChange,
+ * RepositoryInfo,
  * RepositoryPath,
  * WorkflowChangedFile,
  * WorkflowMergeState,
@@ -427,6 +432,43 @@ export const getParentDirs = (paths) => [
 ];
 
 /**
+ * Fetch the commit the base branch of the configured repository points at, for the checks made
+ * before a pull request is merged. A bare branch name could stand for a tag as well, which Git
+ * takes over a branch of the same name, so anyone who can push a tag could have the pull request
+ * compared with a commit of their choice. The checks therefore ask for the commit of this SHA.
+ * @param {object} args Arguments.
+ * @param {RepositoryInfo} args.repository Configured repository.
+ * @param {(branch: string) => Promise<string | undefined>} args.fetchBranchHead Function to read
+ * the head of a branch of that repository, with an endpoint that only looks up branches.
+ * @returns {Promise<string>} Commit SHA.
+ * @throws {Error} When the branch doesn’t exist, or can’t be read.
+ */
+export const fetchBaseBranchHead = async ({ repository, fetchBranchHead }) => {
+  const branch = /** @type {string} */ (getBaseBranch(repository));
+  const sha = await fetchBranchHead(branch);
+
+  if (!sha) {
+    throw createLastCommitError('branch_not_found', { repo: repository.repo, branch });
+  }
+
+  return sha;
+};
+
+/**
+ * Sort the given files by how they are on two sides, such as a branch and a commit.
+ * @param {string[]} paths File paths.
+ * @param {Map<string, string>} base Map of file path to a value that tells what is there on one
+ * side, e.g. its mode and object ID. A file that isn’t found has none.
+ * @param {Map<string, string>} head Same for the other side.
+ * @returns {{ identical: string[], missing: string[] }} Paths of the files found on both sides with
+ * the same value, and of those found on neither. Any other path is left out.
+ */
+export const comparePathStates = (paths, base, head) => ({
+  identical: paths.filter((path) => base.has(path) && base.get(path) === head.get(path)),
+  missing: paths.filter((path) => !base.has(path) && !head.has(path)),
+});
+
+/**
  * Convert the changed files a pull request’s REST API reports to {@link WorkflowChangedFile} ones,
  * along with their Git file modes, which the list leaves out. A removed file has no mode to read.
  * @param {Record<string, any>[]} files Files returned by the REST API.
@@ -479,8 +521,9 @@ export const getMovedHeadMergeState = (pullRequest, headSHA) =>
  * @param {boolean} args.onConfiguredBranches Whether the pull request goes from a branch of the
  * configured repository into its configured branch.
  * @param {(headSHA: string) => Promise<Pick<WorkflowMergeState, 'files' | 'complete' |
- * 'mergeBaseSHA'>>} args.listChangedFiles Function to list the files changed at the head commit,
- * and tell whether the list is complete and which commit they’re compared with.
+ * 'mergeBaseSHA' | 'conflictingTag'>>} args.listChangedFiles Function to list the files
+ * changed at the head commit, and tell whether the list is complete, which commit they’re compared
+ * with, and which tag keeps them from being listed, if any.
  * @returns {Promise<WorkflowMergeState>} State.
  */
 export const resolveMergeState = async ({

@@ -4,6 +4,7 @@ import {
   fetchLastCommit,
   repository,
 } from '$lib/services/backends/git/gitea/repository';
+import { fetchBlobSHAs } from '$lib/services/backends/git/gitea/trees';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
 import {
   isRefusedBeforeCommit,
@@ -28,16 +29,15 @@ import {
   resolveSourceRepository,
 } from '$lib/services/backends/git/shared/fork';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
-import { getRepositoryPath } from '$lib/services/backends/git/shared/repository';
+import { getBranchRef, getRepositoryPath } from '$lib/services/backends/git/shared/repository';
 import { user } from '$lib/services/user/account.svelte';
-import { getGitHash } from '$lib/services/utils/file';
+import { getGitHashLike } from '$lib/services/utils/file';
 import { getChangedPaths } from '$lib/services/utils/file-changes';
 import {
   FILE_READ_CONCURRENCY,
   mapConcurrently,
   runConcurrently,
 } from '$lib/services/utils/scheduling';
-import { encodePathSegments } from '$lib/services/utils/url';
 
 /**
  * @import { WorkflowRef } from '$lib/types/private';
@@ -67,8 +67,8 @@ import { encodePathSegments } from '$lib/services/utils/url';
  * @param {string} [workflowBranch] Workflow branch the commit lands on, if it isn’t the configured
  * branch.
  * @returns {Promise<string | undefined>} Blob SHA, or `undefined` for a new file.
- * @throws {Error} When the site data hasn’t been loaded, or the lookup failed.
- * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetContents
+ * @throws {Error} When the site data hasn’t been loaded, the file isn’t there, or the lookup
+ * failed.
  */
 const getKnownSha = async ({ action, path, previousPath, previousSha }, workflowBranch) => {
   if (action === 'create' || previousSha) {
@@ -79,54 +79,22 @@ const getKnownSha = async ({ action, path, previousPath, previousSha }, workflow
   // the commit lands on, in the repository it lives in. The Editorial Workflow service resolves
   // these ahead of the commit, so this is a fallback rather than the usual path
   const source = resolveSourceRepository(repository, workflowBranch);
-  const repoPath = getRepositoryPath(source);
-  const ref = workflowBranch ? source.branch : repositoryHead.current;
+
+  const commitSHA = workflowBranch
+    ? (await fetchBranchCommit(/** @type {string} */ (source.branch), source))?.id
+    : repositoryHead.current;
+
   const knownPath = (action === 'move' && previousPath) || path;
 
-  if (!ref) {
+  const sha = (await fetchBlobSHAs({ repoPath: source, commitSHA, paths: [knownPath] })).get(
+    knownPath,
+  );
+
+  if (!sha) {
     throw new Error(`The last known version of ${knownPath} could not be determined.`);
   }
 
-  const filePath = encodePathSegments(knownPath);
-
-  const { sha } = /** @type {{ sha: string }} */ (
-    await fetchAPI(`${repoPath}/contents/${filePath}?ref=${encodeURIComponent(ref)}`)
-  );
-
   return sha;
-};
-
-/**
- * Fetch the blob SHAs of the given files, other than deleted ones, as of the given commit, by
- * listing the folder of each, which takes a request per folder rather than per file. A file tracked
- * with Git LFS has the SHA of its pointer, which is what the API returns for a saved file, so it
- * can’t be computed from the content.
- * @param {object} args Arguments.
- * @param {RepositoryPath} args.repoPath Repository.
- * @param {string} args.ref Commit SHA.
- * @param {FileChange[]} args.changes File changes.
- * @returns {Promise<Map<string, string> | undefined>} Blob SHAs keyed by path, or `undefined` if a
- * file is missing.
- * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetContentsList
- */
-const fetchBlobShas = async ({ repoPath, ref, changes }) => {
-  const paths = changes.filter(({ action }) => action !== 'delete').map(({ path }) => path);
-  const dirs = [...new Set(paths.map((path) => path.split('/').slice(0, -1).join('/')))];
-  /** @type {Map<string, string>} */
-  const shas = new Map();
-
-  await runConcurrently(dirs, async (dir) => {
-    const entries = /** @type {{ path: string, sha: string }[]} */ (
-      await fetchAPI(
-        `${getRepositoryPath(repoPath)}/contents${dir ? `/${encodePathSegments(dir)}` : ''}` +
-          `?ref=${ref}`,
-      )
-    );
-
-    entries.forEach(({ path, sha }) => shas.set(path, sha));
-  });
-
-  return paths.every((path) => shas.has(path)) ? shas : undefined;
 };
 
 /**
@@ -137,8 +105,8 @@ const fetchBlobShas = async ({ repoPath, ref, changes }) => {
  * the moved branch for a colleague’s change, the commit the branch now points at is looked up: it’s
  * taken as the commit when it sits right on top of the commit the save started from, has the same
  * message, and has changed nothing but the files being saved, including every file being created,
- * and every saved file is there. The blob SHAs, which the response would have carried, are read
- * from the folders of the saved files, which takes a request per folder.
+ * and every saved file is there. The blob SHAs, which the response would have carried, are looked
+ * up at the commit.
  * @param {object} args Arguments.
  * @param {any} args.ex Error the commit request has failed with.
  * @param {RepositoryPath} args.repoPath Repository holding the branch.
@@ -184,16 +152,17 @@ export const findLandedCommit = async ({ ex, repoPath, branch, baseHead, message
     return { head };
   }
 
-  const blobShas = await fetchBlobShas({ repoPath, ref: head, changes });
+  const savedPaths = changes.filter(({ action }) => action !== 'delete').map(({ path }) => path);
+  const blobSHAs = await fetchBlobSHAs({ repoPath, commitSHA: head, paths: savedPaths });
 
   // Every saved file is there. Its blob SHA can’t be compared with the content, as a file tracked
   // with Git LFS is stored as a pointer, but the commit is the one the request was to make anyway
-  if (!blobShas) {
+  if (!savedPaths.every((path) => blobSHAs.has(path))) {
     return { head };
   }
 
   const files = changes.map(({ action, path }) =>
-    action === 'delete' ? null : { path, sha: /** @type {string} */ (blobShas.get(path)) },
+    action === 'delete' ? null : { path, sha: /** @type {string} */ (blobSHAs.get(path)) },
   );
 
   return {
@@ -304,7 +273,7 @@ export const buildCommitFiles = async ({ changes, workflowBranch, landed }) => {
 
       // The file is already on the branch with the content to be saved, so it’s left out: saving
       // it again would only make a commit with no changes
-      if (landedSha === (await getGitHash(/** @type {string | File} */ (data)))) {
+      if (landedSha === (await getGitHashLike(/** @type {string | File} */ (data), landedSha))) {
         savedShas.set(path, landedSha);
       } else {
         files[index] = { ...files[index], operation: 'update', sha: landedSha };
@@ -543,7 +512,7 @@ const MAX_FILE_COMMIT_PAGES = 10;
  * @see https://docs.gitea.com/administration/config-cheat-sheet#git-git
  */
 const fetchFileHistory = async (path, workflowRef) => {
-  const branch = workflowRef?.sha ?? repository.branch;
+  const ref = workflowRef?.sha ?? getBranchRef(repository.branch);
   const source = resolveSourceRepository(repository, workflowRef?.branch);
   /** @type {any[]} */
   const commits = [];
@@ -554,7 +523,7 @@ const fetchFileHistory = async (path, workflowRef) => {
       // eslint-disable-next-line no-await-in-loop
       await fetchAPI(
         `${getRepositoryPath(source)}/commits` +
-          `?sha=${encodeURIComponent(branch ?? '')}` +
+          `?sha=${encodeURIComponent(ref)}` +
           `&path=${encodeURIComponent(path)}&limit=${MAX_FILE_COMMITS}&page=${page}`,
         { responseType: 'raw' },
       )

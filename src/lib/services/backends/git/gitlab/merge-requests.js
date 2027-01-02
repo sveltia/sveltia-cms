@@ -18,6 +18,7 @@ import {
   createDraftTitleCodec,
   toCommitAuthor,
 } from '$lib/services/backends/git/shared/pull-request-helpers';
+import { getBranchRef } from '$lib/services/backends/git/shared/repository';
 import { deleteRemoteBranch, fetchAllListPages } from '$lib/services/backends/git/shared/workflow';
 import {
   MAX_REVIEW_AGE,
@@ -236,7 +237,7 @@ export const fetchMergeRequestFileList = async (mergeRequest) => {
   const { diffs: comparedDiffs = [] } = /** @type {{ diffs?: Record<string, any>[] }} */ (
     await fetchAPI(
       `${projectPath}/repository/compare` +
-        `?from=${encodeURIComponent(/** @type {string} */ (getBaseBranch(repository)))}` +
+        `?from=${encodeURIComponent(getBranchRef(getBaseBranch(repository)))}` +
         `&to=${encodeURIComponent(branchHead)}&straight=false`,
     )
   );

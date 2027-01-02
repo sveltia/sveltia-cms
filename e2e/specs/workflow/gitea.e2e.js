@@ -674,6 +674,25 @@ test('refuses to publish an entry whose pull request changes other files', async
   expect(gitea.readFile('.gitea/workflows/deploy.yml')).toBeUndefined();
 });
 
+test('names the tag that keeps an entry from being published', async ({ cms, gitea, page }) => {
+  const pullRequest = openEntryPullRequest(gitea, {
+    slug: 'second-post',
+    files: { 'content/posts/second-post.md': post('Second Post', 'Coming soon.') },
+    status: 'pending_publish',
+  });
+
+  // The instance can’t list the files of a pull request while a tag has its base branch’s name
+  gitea.tags.set('main', gitea.getHead('main').oid);
+
+  await cms.open();
+  await publish(page, await openEntry(page, 'Second Post'));
+
+  await expect(page.getByRole('alert')).toContainText(
+    'the repository has a tag with the same name as its branch, “\u2068main\u2069”.',
+  );
+  expect(pullRequest.merged).toBe(false);
+});
+
 test('refuses to publish an entry whose branch has moved on since it was opened', async ({
   cms,
   gitea,

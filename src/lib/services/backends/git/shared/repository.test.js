@@ -7,6 +7,7 @@ import { graphqlVars } from '$lib/services/backends/git/shared/api';
 import {
   applyDefaultBranch,
   createBaseURLsGetter,
+  getBranchRef,
   getInstanceURL,
   getPullRequestPath,
   getRepositoryPath,
@@ -119,6 +120,17 @@ describe('git/shared/repository', () => {
 
     it('should encode the owner and repository names', () => {
       expect(getRepositoryPath({ owner: 'a b', repo: 'c/d' })).toBe('/repos/a%20b/c%2Fd');
+    });
+  });
+
+  describe('getBranchRef', () => {
+    it('should return the full name of the ref', () => {
+      expect(getBranchRef('feature/a')).toBe('refs/heads/feature/a');
+    });
+
+    it('should return an empty string without a branch name', () => {
+      expect(getBranchRef(undefined)).toBe('');
+      expect(getBranchRef('')).toBe('');
     });
   });
 

@@ -3,9 +3,10 @@ import { isTextFileType } from '@sveltia/utils/file';
 
 import { getBaseBranch } from '$lib/services/backends/branch-selection';
 import { fetchAllPages, fetchPages } from '$lib/services/backends/git/gitea/api';
-import { fetchRawFile } from '$lib/services/backends/git/gitea/blobs';
+import { requestRawBlob } from '$lib/services/backends/git/gitea/blobs';
 import { getBranchRepository, getWorkflowRepository } from '$lib/services/backends/git/gitea/fork';
 import { fetchBranchCommit, repository } from '$lib/services/backends/git/gitea/repository';
+import { fetchBlobSHAs } from '$lib/services/backends/git/gitea/trees';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
 import { fetchAPIOrUndefined } from '$lib/services/backends/git/shared/api-optional';
 import { toForkPullRequest } from '$lib/services/backends/git/shared/fork-requests';
@@ -24,6 +25,7 @@ import {
 import { deleteRemoteBranch } from '$lib/services/backends/git/shared/workflow';
 import { openReadCache } from '$lib/services/backends/git/shared/workflow-reads';
 import { getEntryFoldersByPath } from '$lib/services/contents/folders';
+import { getGitHashLike } from '$lib/services/utils/file';
 import mime from '$lib/services/utils/mime';
 import { runConcurrently } from '$lib/services/utils/scheduling';
 import { encodePathSegments } from '$lib/services/utils/url';
@@ -384,8 +386,8 @@ export const fetchPullRequestFileContent = async (pullRequest, file) => {
     )
   );
 
-  // The file may have been removed from the branch in the meantime
-  if (!result) {
+  // The file may have been removed from the branch in the meantime. A folder is returned as a list
+  if (!result || Array.isArray(result)) {
     file.deleted = true;
 
     return;
@@ -403,7 +405,12 @@ export const fetchPullRequestFileContent = async (pullRequest, file) => {
   // the next time the entry is saved. Only a text file is worth reading again; the media that make
   // up most of the oversized blobs have no text to store anyway
   if (!content && file.size && isTextFile(path)) {
-    file.text = await fetchRawFile(path, ref, repoPath);
+    const blob = await requestRawBlob({ owner: repoPath.owner, repo: repoPath.repo, path, ref });
+
+    // A tag or branch named like the commit can have appeared since the first request, so the SHA
+    // has to be that of the content shown, which the publish check goes by
+    file.sha = await getGitHashLike(blob, file.sha);
+    file.text = await blob.text();
   }
 
   cache.rememberFile(pullRequest, file);
@@ -620,45 +627,29 @@ const getSourcePath = ({ action, path, previousPath }) =>
   action === 'move' && previousPath ? previousPath : path;
 
 /**
- * Fetch the blob SHA of the given file on the given branch or commit.
- * @param {string} path File path.
- * @param {string} ref Branch or commit to read the file from.
- * @param {RepositoryPath} [repository] Repository to read the file from. Defaults to the one the
- * workflow branches live in, which is the contributor’s fork with Open Authoring.
- * @returns {Promise<string | undefined>} Blob SHA, or `undefined` if the file isn’t there.
- * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetContents
- */
-export const fetchFileSHA = async (path, ref, { owner, repo } = getWorkflowRepository()) => {
-  const result = /** @type {Record<string, any> | undefined} */ (
-    await fetchAPIOrUndefined(
-      `${getRepositoryPath({ owner, repo })}/contents/${encodePathSegments(path)}` +
-        `?ref=${encodeURIComponent(ref)}`,
-    )
-  );
-
-  return result?.sha;
-};
-
-/**
  * Fill in the blob SHA that each change needs on the branch it lands on. Gitea/Forgejo refuses a
  * commit that updates, moves or deletes a file without the file’s current SHA, and refuses it just
  * as firmly when the SHA is out of date. The SHAs the changes come with are those on the configured
  * branch, which a workflow branch has moved on from with every earlier save, so they’re read from
- * the branch the commit is about to land on. A save touches a handful of files, and only the ones
- * it doesn’t create need looking up.
+ * the branch the commit is about to land on. Only the files a save doesn’t create need looking up.
  *
  * A file the branch turns out not to have can’t be updated, moved or deleted there, whatever the
  * cache says. That’s what an Open Authoring fork looks like once it has fallen behind: the entry
  * the contributor is editing was added upstream after they forked. The change is reshaped to what
  * the branch can take — writing the file is a creation there, and removing it is nothing at all.
  * @param {FileChange[]} changes Changes to be committed.
- * @param {string} ref Branch the changes land on, or the commit the branch is expected to point
- * at.
- * @param {RepositoryPath} [repoPath] Repository to read the files from. Defaults to the one the
- * workflow branches live in, which is the contributor’s fork with Open Authoring.
+ * @param {object} source Where to read the SHAs: either the branch or the commit has to be given.
+ * @param {string} [source.branch] Branch the changes land on.
+ * @param {string} [source.commitSHA] Commit the branch is expected to point at.
+ * @param {RepositoryPath} [source.repoPath] Repository to read the files from. Defaults to the one
+ * the workflow branches live in, which is the contributor’s fork with Open Authoring.
  * @returns {Promise<FileChange[]>} Changes, with the SHA of each existing file filled in.
+ * @throws {Error} When neither a branch nor a commit is given, or the lookup failed.
  */
-export const resolveChangeSHAs = async (changes, ref, repoPath = getWorkflowRepository()) => {
+export const resolveChangeSHAs = async (
+  changes,
+  { branch, commitSHA, repoPath = getWorkflowRepository() },
+) => {
   const paths = unique(
     changes.filter(({ action }) => action !== 'create').map((change) => getSourcePath(change)),
   );
@@ -667,15 +658,15 @@ export const resolveChangeSHAs = async (changes, ref, repoPath = getWorkflowRepo
     return changes;
   }
 
-  /** @type {Map<string, string>} */
-  const shaMap = new Map();
+  // Every file would be taken for missing otherwise, which drops the deletions
+  if (!branch && !commitSHA) {
+    throw new Error('A branch or commit is required to look up the files.');
+  }
 
-  await runConcurrently(paths, async (path) => {
-    const sha = await fetchFileSHA(path, ref, repoPath);
-
-    if (sha) {
-      shaMap.set(path, sha);
-    }
+  const shaMap = await fetchBlobSHAs({
+    repoPath,
+    commitSHA: commitSHA ?? (await fetchBranchCommit(/** @type {string} */ (branch), repoPath))?.id,
+    paths,
   });
 
   return changes.flatMap((change) => {

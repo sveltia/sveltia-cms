@@ -452,11 +452,14 @@ describe('scopeBackendService()', () => {
     });
 
     it('should find the unchanged paths with paths relative to the repository root', async () => {
-      workflowMocks.fetchUnchangedPaths.mockResolvedValue(['apps/site/content/a.md']);
+      workflowMocks.fetchUnchangedPaths.mockResolvedValue({
+        identical: ['apps/site/content/a.md'],
+        missing: ['apps/site/content/b.md'],
+      });
 
       await expect(
         workflow.fetchUnchangedPaths({ headSHA: 'head', paths: ['content/a.md', 'content/b.md'] }),
-      ).resolves.toEqual(['content/a.md']);
+      ).resolves.toEqual({ identical: ['content/a.md'], missing: ['content/b.md'] });
       expect(workflowMocks.fetchUnchangedPaths).toHaveBeenCalledWith({
         headSHA: 'head',
         paths: ['apps/site/content/a.md', 'apps/site/content/b.md'],

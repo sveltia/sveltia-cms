@@ -391,7 +391,8 @@ describe('GitLab merge requests', () => {
       await fetchMergeRequestFileList(mergeRequest);
 
       expect(fetchAPI).toHaveBeenCalledWith(
-        `/projects/${PROJECT_ID}/repository/compare?from=main&to=def456&straight=false`,
+        `/projects/${PROJECT_ID}/repository/compare` +
+          '?from=refs%2Fheads%2Fmain&to=def456&straight=false',
       );
       // The branch head is the one on record, which the contents are read at
       expect(mergeRequest.headSHA).toBe('def456');

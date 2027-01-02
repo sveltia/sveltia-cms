@@ -37,6 +37,7 @@ import {
 } from '$lib/services/backends/git/shared/fork';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
 import { pollUntil } from '$lib/services/backends/git/shared/poll';
+import { getBranchRef } from '$lib/services/backends/git/shared/repository';
 import { getChangeSetFork } from '$lib/services/backends/git/shared/working-repository';
 import { user } from '$lib/services/user/account.svelte';
 import { getOrCreateAsync } from '$lib/services/utils/cache';
@@ -796,7 +797,7 @@ const fetchAvatarURL = async (email) => {
  */
 export const fetchFileCommits = async (paths, workflowRef) => {
   const source = resolveSourceRepository(repository, workflowRef?.branch);
-  const branch = workflowRef?.sha ?? source.branch;
+  const ref = workflowRef?.sha ?? getBranchRef(source.branch);
   const projectId = getProjectId(source);
 
   /** @type {FileCommit[]} */
@@ -806,7 +807,7 @@ export const fetchFileCommits = async (paths, workflowRef) => {
       /** @type {Promise<any[]>} */ (
         fetchAPI(
           `/projects/${projectId}/repository/commits` +
-            `?ref_name=${encodeURIComponent(branch ?? '')}` +
+            `?ref_name=${encodeURIComponent(ref)}` +
             `&path=${encodeURIComponent(path)}&per_page=${MAX_FILE_COMMITS}`,
         )
       ),

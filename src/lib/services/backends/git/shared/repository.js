@@ -69,6 +69,15 @@ export const getRepositoryPath = ({ owner, repo }) =>
   `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
 
 /**
+ * Get the full name of the Git ref of a branch. GitLab, Gitea and Forgejo can take a bare name as
+ * the tag of the same name, which anyone allowed to create tags could use to have the CMS read
+ * something else than the branch.
+ * @param {string | undefined} branch Branch name.
+ * @returns {string} Ref, e.g. `refs/heads/main`, or an empty string without a branch name.
+ */
+export const getBranchRef = (branch) => (branch ? `refs/heads/${branch}` : '');
+
+/**
  * Parse a full repository name returned by GitHub or Gitea/Forgejo, like `full_name` or
  * `nameWithOwner`, into the owner and name pair the CMS works with.
  * @param {string} fullName Full name, e.g. `owner/repo`.

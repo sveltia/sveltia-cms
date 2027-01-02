@@ -1518,7 +1518,10 @@ describe('workflow/merge-checks', () => {
     });
 
     /** Function to find the files the merge leaves as they are; none by default. */
-    const fetchUnchangedPaths = vi.fn(async () => /** @type {string[]} */ ([]));
+    const fetchUnchangedPaths = vi.fn(async () => ({
+      identical: /** @type {string[]} */ ([]),
+      missing: /** @type {string[]} */ ([]),
+    }));
 
     /**
      * Get the error the check throws, if any.
@@ -1641,10 +1644,69 @@ describe('workflow/merge-checks', () => {
       },
     );
 
+    test('refuses a submodule that isn’t reported as unchanged', async () => {
+      const error = await getError(createEntry(), {
+        ...state,
+        files: [...state.files, { path: 'vendor/theme', status: 'modified', mode: '160000' }],
+      });
+
+      expect(error.cause).toEqual({ reason: 'other_changes', paths: ['vendor/theme'] });
+      expect(fetchUnchangedPaths).toHaveBeenCalledWith({
+        headSHA: 'abc',
+        paths: ['vendor/theme'],
+      });
+    });
+
+    test('lets through a removed file that is missing from both sides', async () => {
+      fetchUnchangedPaths.mockResolvedValueOnce({ identical: [], missing: ['src/app.js'] });
+
+      expect(
+        await getError(createEntry(), {
+          ...state,
+          files: [...state.files, { path: 'src/app.js', status: 'removed' }],
+        }),
+      ).toBeUndefined();
+    });
+
+    test.each([
+      ['added', { path: 'src/app.js', status: 'added' }],
+      ['modified', { path: 'src/app.js', status: 'modified' }],
+      ['renamed to', { path: 'src/app.js', status: 'renamed', previousPath: 'src/old.js' }],
+    ])('refuses a file that is %s but missing from both sides', async (_label, file) => {
+      fetchUnchangedPaths.mockResolvedValueOnce({
+        identical: [],
+        missing: ['src/app.js', 'src/old.js'],
+      });
+
+      const error = await getError(createEntry(), {
+        ...state,
+        files: [...state.files, { ...file, mode: '100644' }],
+      });
+
+      expect(error.cause).toEqual({ reason: 'other_changes', paths: ['src/app.js'] });
+    });
+
+    test.each(['added', 'removed'])(
+      'refuses a file that is %s with a name that can’t be read, whatever the lookup finds',
+      async (status) => {
+        const path = 'content/\uFFFD.txt';
+        const files = [...state.files, { path, status, mode: '100644' }];
+
+        fetchUnchangedPaths.mockResolvedValueOnce({ identical: [path], missing: [] });
+        expect((await getError(createEntry(), { ...state, files })).cause.paths).toEqual([path]);
+
+        fetchUnchangedPaths.mockResolvedValueOnce({ identical: [], missing: [path] });
+        expect((await getError(createEntry(), { ...state, files })).cause.paths).toEqual([path]);
+      },
+    );
+
     test('lets through a change the configured branch already has', async () => {
       // The reference rewrite every pull request of a selection deleted at once carries, once the
       // first of them has been published: the merge leaves the file as it is
-      fetchUnchangedPaths.mockResolvedValueOnce(['content/pages/home.md']);
+      fetchUnchangedPaths.mockResolvedValueOnce({
+        identical: ['content/pages/home.md'],
+        missing: [],
+      });
 
       const error = await getError(createEntry(), {
         ...state,
@@ -1657,7 +1719,10 @@ describe('workflow/merge-checks', () => {
 
       expect(error.cause).toEqual({ reason: 'other_changes', paths: ['src/app.js'] });
 
-      fetchUnchangedPaths.mockResolvedValueOnce(['content/pages/home.md']);
+      fetchUnchangedPaths.mockResolvedValueOnce({
+        identical: ['content/pages/home.md'],
+        missing: [],
+      });
 
       expect(
         await getError(createEntry(), {

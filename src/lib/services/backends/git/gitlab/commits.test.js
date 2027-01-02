@@ -1911,7 +1911,7 @@ describe('GitLab commits service', () => {
       });
       expect(fetchAPI).toHaveBeenCalledWith(
         '/projects/test-owner%2Ftest-repo/repository/commits' +
-          '?ref_name=main&path=content%2Fen%2Fpost.md&per_page=100',
+          '?ref_name=refs%2Fheads%2Fmain&path=content%2Fen%2Fpost.md&per_page=100',
       );
       expect(fetchAPI).toHaveBeenCalledWith('/avatar?email=alice%40example.com&size=48');
       expect(fetchAPI).toHaveBeenCalledWith('/avatar?email=bob%40example.com&size=48');

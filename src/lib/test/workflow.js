@@ -19,7 +19,7 @@ export const workflowService = {
     files: [],
     complete: true,
   })),
-  fetchUnchangedPaths: vi.fn(),
+  fetchUnchangedPaths: vi.fn(async () => ({ identical: [], missing: [] })),
   publish: vi.fn(),
   discard: vi.fn(),
   fetchReviewStates: vi.fn(),

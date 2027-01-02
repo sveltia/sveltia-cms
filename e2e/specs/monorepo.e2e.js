@@ -103,6 +103,16 @@ const testImagePreview = async ({ cms, page, repository }) => {
  * @returns {boolean} Result.
  */
 const isTreeRequest = (request) => request.url().includes('/git/trees/');
+
+/**
+ * Tell whether a request lists a Git tree with its subtrees, which is how the file list is fetched
+ * from Gitea. The root directory is looked up with the same endpoint, one folder at a time.
+ * @param {Request} request Request.
+ * @returns {boolean} Result.
+ */
+const isRecursiveTreeRequest = (request) =>
+  isTreeRequest(request) && new URL(request.url()).searchParams.has('recursive');
+
 /**
  * Tell whether a request fetches a page of the file list from GitLab.
  * @param {Request} request Request.
@@ -634,7 +644,7 @@ test.describe('Gitea backend', () => {
       cms,
       page,
       repository: gitea,
-      isFileListRequest: isTreeRequest,
+      isFileListRequest: isRecursiveTreeRequest,
     });
   });
 

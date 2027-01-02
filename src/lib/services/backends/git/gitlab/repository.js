@@ -10,6 +10,7 @@ import {
 import {
   applyDefaultBranch,
   createBaseURLsGetter,
+  getBranchRef,
   REPOSITORY_INFO_PLACEHOLDER,
   updateBaseURLs,
 } from '$lib/services/backends/git/shared/repository';
@@ -277,7 +278,10 @@ export const fetchLastCommit = async () => {
 
   if (fork) {
     const forkResult = /** @type {FetchLastCommitResponse} */ (
-      await fetchGraphQL(FETCH_LAST_COMMIT_QUERY, { fullPath: getForkPath(fork) })
+      await fetchGraphQL(FETCH_LAST_COMMIT_QUERY, {
+        fullPath: getForkPath(fork),
+        branch: getBranchRef(branch),
+      })
     );
 
     // The branch of a contributor’s change set is only created with the first commit, until which
@@ -288,9 +292,9 @@ export const fetchLastCommit = async () => {
   }
 
   result ??= /** @type {FetchLastCommitResponse} */ (
-    await (fork
-      ? fetchGraphQL(FETCH_LAST_COMMIT_QUERY, { branch: getBaseBranch(repository) })
-      : fetchGraphQL(FETCH_LAST_COMMIT_QUERY))
+    await fetchGraphQL(FETCH_LAST_COMMIT_QUERY, {
+      branch: getBranchRef(fork ? getBaseBranch(repository) : branch),
+    })
   );
 
   if (!result.project) {

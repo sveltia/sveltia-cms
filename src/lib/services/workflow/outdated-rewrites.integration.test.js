@@ -147,10 +147,17 @@ Object.assign(git.workflow, {
   /**
    * Compare the branch with the configured one.
    * @param {any} args Arguments.
-   * @returns {Promise<string[]>} Paths.
+   * @returns {Promise<{ identical: string[], missing: string[] }>} Paths.
    */
-  fetchUnchangedPaths: async ({ paths }) =>
-    paths.filter((/** @type {string} */ path) => getHead().get(path) === git.branch.get(path)),
+  fetchUnchangedPaths: async ({ paths }) => ({
+    identical: paths.filter(
+      (/** @type {string} */ path) =>
+        git.branch.has(path) && getHead().get(path) === git.branch.get(path),
+    ),
+    missing: paths.filter(
+      (/** @type {string} */ path) => !git.branch.has(path) && !getHead().has(path),
+    ),
+  }),
   updateStatus: vi.fn(async (pullRequest, status) => ({ ...pullRequest, status })),
   publish: vi.fn(),
 });

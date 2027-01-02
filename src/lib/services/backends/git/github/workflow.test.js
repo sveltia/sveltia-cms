@@ -22,6 +22,7 @@ import { cmsConfig } from '$lib/services/config';
 import { user } from '$lib/services/user/account.svelte';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 import { createMockForkPullRequest } from '$lib/test/factories';
+import { PATH_STATES, UNCHANGED_PATHS } from '$lib/test/path-states';
 
 vi.mock('@sveltia/i18n', async () =>
   (await import('$lib/test/i18n')).createI18nMock({ values: true }),
@@ -766,7 +767,11 @@ describe('GitHub Editorial Workflow service', () => {
 
       expect(fetchAPI).toHaveBeenNthCalledWith(1, '/repos/owner/repo/pulls/1');
       // Pinned to the commit, so the list describes exactly what a merge pinned to it brings in
-      expect(fetchAPI).toHaveBeenNthCalledWith(2, '/repos/owner/repo/compare/main...abc123');
+      // The full ref, as a tag could have the same name as the branch
+      expect(fetchAPI).toHaveBeenNthCalledWith(
+        2,
+        '/repos/owner/repo/compare/refs/heads/main...abc123',
+      );
     });
 
     test('reads the modes of the files that remain from the trees holding them', async () => {
@@ -865,34 +870,73 @@ describe('GitHub Editorial Workflow service', () => {
   });
 
   describe('fetchUnchangedPaths', () => {
-    test('compares the blobs on the configured branch with those at the commit', async () => {
-      vi.mocked(fetchGraphQL).mockResolvedValue({
-        repository: {
-          // Rewritten the same way on both
-          file_0: { oid: 'b1' },
-          file_1: { oid: 'b1' },
-          // Changed
-          file_2: { oid: 'b2' },
-          file_3: { oid: 'b3' },
-          // Removed from both
-          file_4: null,
-          file_5: null,
-          // Added
-          file_7: { oid: 'b4' },
-        },
+    /**
+     * Answer the tree queries the way GitHub does, with the shared entries in the root folder and
+     * in `content/posts`, and `null` for a folder that isn’t there.
+     * @param {string} baseRef Full ref of the configured branch.
+     */
+    const mockTrees = (baseRef) => {
+      vi.mocked(fetchGraphQL).mockImplementation(async (query) => ({
+        repository: Object.fromEntries(
+          [...query.matchAll(/(tree_\d+):\s*object\(expression: "([^"]*)"\)/g)].map(
+            ([, alias, expression]) => {
+              const [ref, dir] = expression.split(':');
+              const side = ref === baseRef ? 0 : 1;
+
+              if (!['', 'content', 'content/posts'].includes(dir)) {
+                return [alias, null];
+              }
+
+              return [
+                alias,
+                {
+                  entries: [
+                    ...(dir === 'content' ? [{ name: 'posts', mode: 0o040000, oid: 't1' }] : []),
+                    ...Object.entries(PATH_STATES).flatMap(([name, sides]) => {
+                      const entry = sides[side];
+
+                      return entry ? [{ name, mode: parseInt(entry[0], 8), oid: entry[1] }] : [];
+                    }),
+                  ],
+                },
+              ];
+            },
+          ),
+        ),
+      }));
+    };
+
+    test.each([
+      ['at the root', ''],
+      ['in a nested folder', 'content/posts/'],
+    ])('compares the mode and object ID of each entry %s', async (_label, prefix) => {
+      mockTrees('refs/heads/main');
+
+      const paths = Object.keys(PATH_STATES).map((name) => `${prefix}${name}`);
+
+      await expect(fetchUnchangedPaths({ headSHA: 'abc123', paths })).resolves.toEqual({
+        identical: UNCHANGED_PATHS.identical.map((name) => `${prefix}${name}`),
+        missing: UNCHANGED_PATHS.missing.map((name) => `${prefix}${name}`),
       });
+
+      const queries = vi.mocked(fetchGraphQL).mock.calls.map(([query]) => query);
+      const dir = prefix.slice(0, -1);
+
+      expect(queries).toHaveLength(2);
+      expect(queries[0]).toContain(`object(expression: "refs/heads/main:${dir}")`);
+      expect(queries[1]).toContain(`object(expression: "abc123:${dir}")`);
+      expect(queries[0]).toMatch(/entries \{\s*name\s*mode\s*oid\s*\}/);
+    });
+
+    test('reports a file in a folder missing from both as missing', async () => {
+      mockTrees('refs/heads/main');
 
       await expect(
         fetchUnchangedPaths({
           headSHA: 'abc123',
-          paths: ['content/pages/home.md', 'src/app.js', 'content/old.md', 'src/new.js'],
+          paths: ['gone/old.md', 'content/posts/added.md'],
         }),
-      ).resolves.toEqual(['content/pages/home.md', 'content/old.md']);
-
-      const [[query]] = vi.mocked(fetchGraphQL).mock.calls;
-
-      expect(query).toContain('file_0: object(expression: "main:content/pages/home.md") { oid }');
-      expect(query).toContain('file_1: object(expression: "abc123:content/pages/home.md") { oid }');
+      ).resolves.toEqual({ identical: [], missing: ['gone/old.md'] });
     });
   });
 

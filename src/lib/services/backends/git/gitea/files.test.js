@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 
+import { getHash } from '@sveltia/utils/crypto';
 import { decodeBase64, getPathInfo } from '@sveltia/utils/file';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
@@ -14,6 +15,7 @@ import { checkInstanceVersion, instance } from '$lib/services/backends/git/gitea
 import {
   checkBranchAccess,
   checkRepositoryAccess,
+  fetchBranchCommit,
   fetchDefaultBranchName,
   fetchLastCommit,
   repository,
@@ -21,6 +23,7 @@ import {
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
 import { fetchAndParseFiles } from '$lib/services/backends/git/shared/fetch';
 import { dataLoadedProgress } from '$lib/services/contents';
+import { getGitHash } from '$lib/services/utils/file';
 import { forkedRepository, openAuthoringInitialized } from '$lib/services/workflow/open-authoring';
 
 import {
@@ -74,6 +77,7 @@ vi.mock('$lib/services/backends/git/gitea/repository', () => ({
   },
   checkBranchAccess: vi.fn(),
   checkRepositoryAccess: vi.fn(),
+  fetchBranchCommit: vi.fn(),
   fetchDefaultBranchName: vi.fn(),
   fetchLastCommit: vi.fn(),
   getBaseURLs: vi.fn(),
@@ -198,13 +202,9 @@ describe('Gitea Files Service', () => {
         _resetDirLookup();
         mockGetRootDir.mockReturnValue('apps/site');
         vi.mocked(getPathInfo).mockImplementation((path) => {
-          const index = path.lastIndexOf('/');
+          const basename = path.slice(path.lastIndexOf('/') + 1);
 
-          return {
-            dirname: index > -1 ? path.slice(0, index) : undefined,
-            basename: path.slice(index + 1),
-            filename: path.slice(index + 1),
-          };
+          return { dirname: undefined, basename, filename: basename };
         });
       });
 
@@ -212,12 +212,20 @@ describe('Gitea Files Service', () => {
         mockGetRootDir.mockReturnValue('');
       });
 
-      test('should list the tree of the root directory, found in its parent', async () => {
+      const TREES_PATH = '/repos/test-owner/test-repo/git/trees';
+      /**
+       * Make a listing of the root of the repository or the `apps` folder.
+       * @param {string} path Name of the only item.
+       * @param {string} type Object type.
+       * @param {string} sha Object ID.
+       * @returns {Record<string, any>} Response.
+       */
+      const list = (path, type, sha) => ({ tree: [{ path, type, sha, mode: '' }] });
+
+      test('should list the tree of the root directory, found from the root', async () => {
         vi.mocked(fetchAPI)
-          .mockResolvedValueOnce([
-            { type: 'file', name: 'site', sha: 'file-sha' },
-            { type: 'dir', name: 'site', sha: 'tree-sha' },
-          ])
+          .mockResolvedValueOnce(list('apps', 'tree', 'apps-sha'))
+          .mockResolvedValueOnce(list('site', 'tree', 'tree-sha'))
           .mockResolvedValueOnce({
             tree: [{ type: 'blob', path: 'content/a.md', sha: 'a', size: 1 }],
             truncated: false,
@@ -226,64 +234,65 @@ describe('Gitea Files Service', () => {
         await expect(fetchFileList('commit-sha')).resolves.toEqual([
           { path: 'apps/site/content/a.md', sha: 'a', size: 1, name: 'a.md' },
         ]);
-        expect(fetchAPI).toHaveBeenNthCalledWith(
-          1,
-          '/repos/test-owner/test-repo/contents/apps?ref=commit-sha',
-        );
-        expect(fetchAPI).toHaveBeenNthCalledWith(
-          2,
-          '/repos/test-owner/test-repo/git/trees/tree-sha?recursive=1&page=1',
-        );
+        // By object ID all the way: a tag can’t stand in for the commit, as it can when a folder is
+        // read by path
+        expect(vi.mocked(fetchAPI).mock.calls).toEqual([
+          [`${TREES_PATH}/commit-sha?page=1`],
+          [`${TREES_PATH}/apps-sha?page=1`],
+          [`${TREES_PATH}/tree-sha?recursive=1&page=1`],
+        ]);
       });
 
       test('should list the repository root to find a top-level root directory', async () => {
         mockGetRootDir.mockReturnValue('site');
         vi.mocked(fetchAPI)
-          .mockResolvedValueOnce([{ type: 'dir', name: 'site', sha: 'tree-sha' }])
+          .mockResolvedValueOnce(list('site', 'tree', 'tree-sha'))
           .mockResolvedValueOnce({ tree: [], truncated: false });
 
         await fetchFileList();
 
-        expect(fetchAPI).toHaveBeenNthCalledWith(
-          1,
-          '/repos/test-owner/test-repo/contents?ref=main',
-        );
+        expect(vi.mocked(fetchAPI).mock.calls).toEqual([
+          [`${TREES_PATH}/main?page=1`],
+          [`${TREES_PATH}/tree-sha?recursive=1&page=1`],
+        ]);
       });
 
       test('should reuse the directory looked up at the same commit', async () => {
         const commit = 'a'.repeat(40);
 
         vi.mocked(fetchAPI)
-          .mockResolvedValueOnce([{ type: 'dir', name: 'site', sha: 'tree-sha' }])
+          .mockResolvedValueOnce(list('apps', 'tree', 'apps-sha'))
+          .mockResolvedValueOnce(list('site', 'tree', 'tree-sha'))
           .mockResolvedValueOnce({ tree: [], truncated: false });
 
         // As the check for remote changes does, then the file list
         await expect(fetchDirSHA(commit, 'apps/site')).resolves.toBe('tree-sha');
         await fetchFileList(commit);
 
-        expect(fetchAPI).toHaveBeenCalledTimes(2);
-        expect(fetchAPI).toHaveBeenLastCalledWith(
-          '/repos/test-owner/test-repo/git/trees/tree-sha?recursive=1&page=1',
-        );
+        expect(fetchAPI).toHaveBeenCalledTimes(3);
+        expect(fetchAPI).toHaveBeenLastCalledWith(`${TREES_PATH}/tree-sha?recursive=1&page=1`);
       });
 
       test('should return an empty list when the root directory doesn’t exist', async () => {
-        vi.mocked(fetchAPI).mockResolvedValueOnce([{ type: 'dir', name: 'other', sha: 'x' }]);
+        vi.mocked(fetchAPI)
+          .mockResolvedValueOnce(list('apps', 'tree', 'apps-sha'))
+          .mockResolvedValueOnce(list('other', 'tree', 'x'));
 
         await expect(fetchFileList()).resolves.toEqual([]);
-        expect(fetchAPI).toHaveBeenCalledTimes(1);
+        expect(fetchAPI).toHaveBeenCalledTimes(2);
       });
 
       test('should return an empty list when the parent directory doesn’t exist', async () => {
-        vi.mocked(fetchAPI).mockRejectedValueOnce(
-          new Error('Not Found', { cause: { status: 404 } }),
-        );
+        vi.mocked(fetchAPI).mockResolvedValueOnce(list('other', 'tree', 'x'));
 
         await expect(fetchFileList()).resolves.toEqual([]);
+        expect(fetchAPI).toHaveBeenCalledOnce();
       });
 
-      test('should return an empty list when the parent is a file', async () => {
-        vi.mocked(fetchAPI).mockResolvedValueOnce({ type: 'file', name: 'apps', sha: 'x' });
+      test('should return an empty list when the root directory is a file', async () => {
+        vi.mocked(fetchAPI)
+          .mockResolvedValueOnce(list('apps', 'tree', 'apps-sha'))
+          .mockResolvedValueOnce(list('site', 'blob', 'x'));
 
         await expect(fetchFileList()).resolves.toEqual([]);
       });
@@ -514,9 +523,7 @@ describe('Gitea Files Service', () => {
 
         try {
           mockResponses({
-            '/repos/test-owner/test-repo/contents?ref=abc': [
-              { type: 'dir', name: 'site', sha: 't0' },
-            ],
+            'abc?page=1': { tree: [subtree('site', 't0')], truncated: false, total_count: 1 },
             't0?recursive=1&page=1': { tree: [blob('a.md')], truncated: true, total_count: 1 },
             't0?page=1': {
               tree: [blob('a.md'), subtree('posts', 't1')],
@@ -792,8 +799,8 @@ describe('Gitea Files Service', () => {
       ];
 
       const mockResults = [
-        { path: 'file1.md', content: 'SGVsbG8gd29ybGQ=', encoding: 'base64' },
-        { path: 'file2.txt', content: 'VGVzdCBjb250ZW50', encoding: 'base64' },
+        { path: 'file1.md', sha: 'abc123', content: 'SGVsbG8gd29ybGQ=', encoding: 'base64' },
+        { path: 'file2.txt', sha: 'def456', content: 'VGVzdCBjb250ZW50', encoding: 'base64' },
       ];
 
       // Mock API settings response
@@ -882,6 +889,7 @@ describe('Gitea Files Service', () => {
         .mockResolvedValueOnce(
           Array.from({ length: 30 }, (_, i) => ({
             path: `file${i}.md`,
+            sha: `sha${i}`,
             content: 'dGVzdA==',
             encoding: 'base64',
           })),
@@ -889,6 +897,7 @@ describe('Gitea Files Service', () => {
         .mockResolvedValueOnce(
           Array.from({ length: 5 }, (_, i) => ({
             path: `file${i + 30}.md`,
+            sha: `sha${i + 30}`,
             content: 'dGVzdA==',
             encoding: 'base64',
           })),
@@ -913,7 +922,9 @@ describe('Gitea Files Service', () => {
 
       vi.mocked(fetchAPI)
         .mockResolvedValueOnce({ default_paging_num: 30 })
-        .mockResolvedValueOnce([{ path: 'file1.md', content: 'dGVzdA==', encoding: 'base64' }]);
+        .mockResolvedValueOnce([
+          { path: 'file1.md', sha: 'abc123', content: 'dGVzdA==', encoding: 'base64' },
+        ]);
 
       vi.mocked(decodeBase64).mockResolvedValue('test');
 
@@ -945,8 +956,8 @@ describe('Gitea Files Service', () => {
       vi.mocked(fetchAPI)
         .mockResolvedValueOnce({ default_paging_num: 30 })
         .mockResolvedValueOnce([
-          { path: 'content/a.md', content: 'QQ==', encoding: 'base64' },
-          { path: '.gitattributes', content: 'Qg==', encoding: 'base64' },
+          { path: 'content/a.md', sha: 'sha1', content: 'QQ==', encoding: 'base64' },
+          { path: '.gitattributes', sha: 'sha3', content: 'Qg==', encoding: 'base64' },
         ]);
 
       vi.mocked(decodeBase64).mockImplementation(async (content) =>
@@ -962,12 +973,14 @@ describe('Gitea Files Service', () => {
     });
 
     test('should read an oversized blob from the raw endpoint', async () => {
+      const sha = await getGitHash('Complete content of large.md');
+
       /** @type {BaseFileListItem[]} */
       const fetchingFiles = [
         // @ts-ignore - Type compatibility in test
         { path: 'content/small.md', sha: 'sha1', size: 100, type: 'entry', name: 'small.md' },
         // @ts-ignore - Type compatibility in test
-        { path: 'content/large.md', sha: 'sha2', size: 2000, type: 'entry', name: 'large.md' },
+        { path: 'content/large.md', sha, size: 2000, type: 'entry', name: 'large.md' },
       ];
 
       vi.mocked(fetchAPI).mockImplementation(async (path) => {
@@ -976,10 +989,10 @@ describe('Gitea Files Service', () => {
         }
 
         if (path.startsWith('/repos/test-owner/test-repo/raw/')) {
-          return 'Complete content of large.md';
+          return new Blob(['Complete content of large.md']);
         }
 
-        return [{ path: 'content/small.md', content: 'QQ==', encoding: 'base64' }];
+        return [{ path: 'content/small.md', sha: 'sha1', content: 'QQ==', encoding: 'base64' }];
       });
 
       vi.mocked(decodeBase64).mockResolvedValue('Content of small.md');
@@ -994,12 +1007,12 @@ describe('Gitea Files Service', () => {
 
       expect(fetchAPI).toHaveBeenCalledWith(
         '/repos/test-owner/test-repo/raw/content/large.md?ref=main',
-        { responseType: 'text' },
+        { responseType: 'blob' },
       );
 
       expect(result['content/small.md'].text).toBe('Content of small.md');
       expect(result['content/large.md']).toEqual({
-        sha: 'sha2',
+        sha,
         size: 2000,
         text: 'Complete content of large.md',
         meta: {},
@@ -1021,7 +1034,7 @@ describe('Gitea Files Service', () => {
           return { default_max_blob_size: 1000 };
         }
 
-        return path.includes('/raw/') ? 'Content' : [];
+        return path.includes('/raw/') ? new Blob(['Content']) : [];
       });
 
       await fetchFileContents(fetchingFiles, 'last-commit-sha');
@@ -1034,21 +1047,23 @@ describe('Gitea Files Service', () => {
       );
       expect(fetchAPI).toHaveBeenCalledWith(
         '/repos/test-owner/test-repo/raw/content/large.md?ref=last-commit-sha',
-        { responseType: 'text' },
+        { responseType: 'blob' },
       );
     });
 
     test('should read an oversized blob at the commit on Forgejo too', async () => {
       vi.mocked(instance).isForgejo = true;
 
+      const sha = await getGitHash('Content');
+
       /** @type {BaseFileListItem[]} */
       const fetchingFiles = [
         // @ts-ignore - Type compatibility in test
-        { path: 'content/large.md', sha: 'sha2', size: 2000, type: 'entry', name: 'large.md' },
+        { path: 'content/large.md', sha, size: 2000, type: 'entry', name: 'large.md' },
       ];
 
       vi.mocked(fetchAPI).mockImplementation(async (path) =>
-        path === '/settings/api' ? { default_max_blob_size: 1000 } : 'Content',
+        path === '/settings/api' ? { default_max_blob_size: 1000 } : new Blob(['Content']),
       );
 
       const result = await fetchFileContents(fetchingFiles, 'last-commit-sha');
@@ -1056,7 +1071,7 @@ describe('Gitea Files Service', () => {
       // The raw endpoint goes by path, unlike the bulk one Forgejo reads by blob SHA
       expect(fetchAPI).toHaveBeenCalledWith(
         '/repos/test-owner/test-repo/raw/content/large.md?ref=last-commit-sha',
-        { responseType: 'text' },
+        { responseType: 'blob' },
       );
       expect(result['content/large.md'].text).toBe('Content');
     });
@@ -1069,14 +1084,14 @@ describe('Gitea Files Service', () => {
       ];
 
       vi.mocked(fetchAPI).mockImplementation(async (path) =>
-        path === '/settings/api' ? { default_max_blob_size: 1000 } : 'Content',
+        path === '/settings/api' ? { default_max_blob_size: 1000 } : new Blob(['Content']),
       );
 
       await fetchFileContents(fetchingFiles);
 
       expect(fetchAPI).toHaveBeenCalledWith(
         '/repos/test-owner/test-repo/raw/content/c%23/a%3Fb.md?ref=main',
-        { responseType: 'text' },
+        { responseType: 'blob' },
       );
     });
 
@@ -1137,16 +1152,18 @@ describe('Gitea Files Service', () => {
     });
 
     test('should skip the bulk request when every file is oversized', async () => {
+      const sha = await getGitHash('Complete content');
+
       /** @type {BaseFileListItem[]} */
       const fetchingFiles = [
         // @ts-ignore - Type compatibility in test
-        { path: 'content/large.md', sha: 'sha1', size: 2000, type: 'entry', name: 'large.md' },
+        { path: 'content/large.md', sha, size: 2000, type: 'entry', name: 'large.md' },
       ];
 
       vi.mocked(fetchAPI).mockImplementation(async (path) =>
         path === '/settings/api'
           ? { default_paging_num: 30, default_max_blob_size: 1000 }
-          : 'Complete content',
+          : new Blob(['Complete content']),
       );
 
       const result = await fetchFileContents(fetchingFiles);
@@ -1154,6 +1171,116 @@ describe('Gitea Files Service', () => {
       // The settings request and the raw one, with no bulk request in between
       expect(fetchAPI).toHaveBeenCalledTimes(2);
       expect(result['content/large.md'].text).toBe('Complete content');
+    });
+
+    describe('when Gitea reads another commit', () => {
+      /** @type {BaseFileListItem[]} */
+      // @ts-ignore - Type compatibility in test
+      const fetchingFiles = ['a', 'b', 'c'].map((name) => ({
+        path: `${name}.md`,
+        sha: `sha-${name}`,
+        size: 10,
+        type: 'entry',
+        name: `${name}.md`,
+      }));
+
+      /**
+       * Answer the requests, with the given results of the bulk endpoint.
+       * @param {any[]} results Results.
+       * @param {Record<string, any>} [blobs] Blobs, keyed by SHA.
+       */
+      const answer = (results, blobs = {}) => {
+        vi.mocked(fetchAPI).mockImplementation(async (path) => {
+          if (path === '/settings/api') {
+            return { default_max_blob_size: 1000 };
+          }
+
+          return path.includes('/git/blobs/') ? blobs[path.split('/').at(-1) ?? ''] : results;
+        });
+        vi.mocked(decodeBase64).mockImplementation(async (content) => atob(content));
+      };
+
+      test('should read the files that don’t match the file list by blob SHA', async () => {
+        answer(
+          [
+            { path: 'a.md', sha: 'sha-a', content: btoa('text a'), encoding: 'base64' },
+            // A tag named like the commit holds another version of a file, and lacks the other one
+            { path: 'b.md', sha: 'sha-x', content: btoa('forged'), encoding: 'base64' },
+            null,
+          ],
+          {
+            'sha-b': { sha: 'sha-b', content: btoa('text b'), encoding: 'base64' },
+            'sha-c': { sha: 'sha-c', content: btoa('text c'), encoding: 'base64' },
+          },
+        );
+
+        const result = await fetchFileContents(fetchingFiles, 'commit-sha');
+
+        expect(Object.values(result).map(({ sha, text }) => [sha, text])).toEqual([
+          ['sha-a', 'text a'],
+          ['sha-b', 'text b'],
+          ['sha-c', 'text c'],
+        ]);
+        // A file that matches isn’t read again
+        expect(
+          vi
+            .mocked(fetchAPI)
+            .mock.calls.flatMap(([path]) => (path.includes('/git/blobs/') ? [path] : [])),
+        ).toEqual([
+          '/repos/test-owner/test-repo/git/blobs/sha-b',
+          '/repos/test-owner/test-repo/git/blobs/sha-c',
+        ]);
+      });
+
+      test('should leave a file to be fetched again when its content is left out', async () => {
+        // The bulk endpoint can leave it out as well
+        answer([{ path: 'a.md', sha: 'sha-a', content: null }], {
+          'sha-a': { sha: 'sha-a', content: null, size: 10 },
+          'sha-b': { sha: 'sha-b', content: '', size: 0 },
+        });
+
+        const result = await fetchFileContents(
+          [fetchingFiles[0], { ...fetchingFiles[1], size: 0 }],
+          'commit-sha',
+        );
+
+        expect(result['a.md']).toEqual({
+          sha: 'sha-a',
+          size: 10,
+          text: undefined,
+          meta: undefined,
+        });
+        // An empty file has no content to leave out
+        expect(result['b.md']).toEqual({ sha: 'sha-b', size: 0, text: '', meta: {} });
+      });
+
+      test('should only take an oversized file with the SHA in the file list', async () => {
+        const text = 'Complete content';
+        const sha = await getGitHash(text);
+        // In a repository using SHA-256
+        const longSHA = await getHash(`blob ${text.length}\0${text}`, { algorithm: 'SHA-256' });
+
+        vi.mocked(fetchAPI).mockImplementation(async (path) =>
+          path === '/settings/api' ? { default_max_blob_size: 1000 } : new Blob([text]),
+        );
+
+        const result = await fetchFileContents(
+          [
+            { ...fetchingFiles[0], size: 2000, sha },
+            { ...fetchingFiles[1], size: 2000, sha: 'f'.repeat(40) },
+            { ...fetchingFiles[2], size: 2000, sha: longSHA },
+            { ...fetchingFiles[2], path: 'd.md', size: 2000, sha: 'f'.repeat(64) },
+          ],
+          'commit-sha',
+        );
+
+        expect(result['a.md'].text).toBe(text);
+        expect(result['b.md'].text).toBeUndefined();
+        expect(result['c.md'].text).toBe(text);
+        expect(result['d.md'].text).toBeUndefined();
+        // It’s requested again on the next load
+        expect(result['b.md'].meta).toBeUndefined();
+      });
     });
 
     test('should return empty object when no files to fetch', async () => {
@@ -1497,15 +1624,40 @@ describe('Gitea Files Service', () => {
       vi.mocked(checkInstanceVersion).mockResolvedValue();
     });
 
-    test('reads a file on the configured branch', async () => {
-      vi.mocked(fetchAPI).mockResolvedValue('app_title: Acme');
+    /**
+     * Answer the requests for a branch whose only file is `.sveltia/my config.yml`.
+     * @param {string} path Request path.
+     * @returns {Promise<any>} Response.
+     */
+    const answer = async (path) => {
+      const prefix = '/repos/test-owner/test-repo/git';
+
+      /** @type {Record<string, any>} */
+      const responses = {
+        [`${prefix}/trees/commit1?page=1`]: {
+          tree: [{ path: '.sveltia', type: 'tree', mode: '040000', sha: 'dir1' }],
+        },
+        [`${prefix}/trees/dir1?page=1`]: {
+          tree: [{ path: 'my config.yml', type: 'blob', mode: '100644', sha: 'blob1' }],
+        },
+        [`${prefix}/blobs/blob1`]: { content: btoa('app_title: Acme'), size: 15 },
+      };
+
+      return responses[path];
+    };
+
+    beforeEach(() => {
+      vi.mocked(fetchBranchCommit).mockResolvedValue({ id: 'commit1' });
+    });
+
+    test('reads a file at the head commit of the configured branch', async () => {
+      vi.mocked(fetchAPI).mockImplementation(answer);
 
       await expect(fetchFileText('.sveltia/my config.yml')).resolves.toBe('app_title: Acme');
-      expect(fetchAPI).toHaveBeenCalledWith(
-        '/repos/test-owner/test-repo/raw/.sveltia/my%20config.yml?ref=main',
-        { responseType: 'text' },
-      );
+      expect(fetchBranchCommit).toHaveBeenCalledWith('main');
       expect(fetchDefaultBranchName).not.toHaveBeenCalled();
+      // A tag with the same name could be read instead of the branch
+      vi.mocked(fetchAPI).mock.calls.forEach(([path]) => expect(path).not.toContain('main'));
     });
 
     test('looks up the default branch when none is configured', async () => {
@@ -1513,30 +1665,35 @@ describe('Gitea Files Service', () => {
 
       repository.branch = undefined;
       vi.mocked(fetchDefaultBranchName).mockResolvedValue('develop');
-      vi.mocked(fetchAPI).mockResolvedValue('');
+      vi.mocked(fetchAPI).mockImplementation(answer);
 
       try {
-        await fetchFileText('cms.yml');
+        await fetchFileText('.sveltia/my config.yml');
       } finally {
         repository.branch = branch;
       }
 
-      expect(fetchAPI).toHaveBeenCalledWith(
-        '/repos/test-owner/test-repo/raw/cms.yml?ref=develop',
-        expect.any(Object),
-      );
+      expect(fetchBranchCommit).toHaveBeenCalledWith('develop');
     });
 
     test('returns nothing for a missing file', async () => {
-      vi.mocked(fetchAPI).mockRejectedValue(new Error('Not Found', { cause: { status: 404 } }));
+      vi.mocked(fetchAPI).mockImplementation(answer);
 
       await expect(fetchFileText('cms.yml')).resolves.toBeUndefined();
       // A repository the user can’t read can look like a missing file
       expect(checkRepositoryAccess).toHaveBeenCalledOnce();
     });
 
+    test('reports a missing branch rather than a missing file', async () => {
+      vi.mocked(fetchBranchCommit).mockResolvedValue(undefined);
+      vi.mocked(fetchLastCommit).mockRejectedValueOnce(new Error('Branch not found'));
+
+      await expect(fetchFileText('cms.yml')).rejects.toThrow('Branch not found');
+      expect(fetchAPI).not.toHaveBeenCalled();
+    });
+
     test('reports a repository the user can’t read rather than a missing file', async () => {
-      vi.mocked(fetchAPI).mockRejectedValue(new Error('Not Found', { cause: { status: 404 } }));
+      vi.mocked(fetchBranchCommit).mockResolvedValue(undefined);
       vi.mocked(checkRepositoryAccess).mockRejectedValue(new Error('Not a collaborator'));
 
       await expect(fetchFileText('cms.yml')).rejects.toThrow('Not a collaborator');
@@ -1550,29 +1707,52 @@ describe('Gitea Files Service', () => {
   });
 
   describe('fetchFilesAtCommit', () => {
-    test('reads the files as they were at the commit, in the given order', async () => {
-      vi.mocked(fetchAPI).mockImplementation(async (path) => {
-        if (String(path).includes('gone.md')) {
-          throw new Error('Not Found', { cause: { status: 404 } });
-        }
+    /**
+     * Answer the requests for a commit with two files and a submodule in a folder.
+     * @param {string} path Request path.
+     * @returns {Promise<any>} Response.
+     */
+    const answer = async (path) => {
+      if (path.includes('/git/trees/abc123?')) {
+        return { tree: [{ path: 'content', type: 'tree', mode: '040000', sha: 'dir1' }] };
+      }
 
-        return `Text of ${path}`;
-      });
+      if (path.includes('/git/trees/dir1?')) {
+        return {
+          tree: [
+            { path: 'b.md', type: 'blob', mode: '100644', sha: 'blob-b' },
+            { path: 'my a.md', type: 'blob', mode: '100644', sha: 'blob-a' },
+            { path: 'module', type: 'commit', mode: '160000', sha: 'commit1' },
+          ],
+        };
+      }
 
-      const prefix = '/repos/test-owner/test-repo/raw';
+      const text = `Text of ${path}`;
+
+      return { content: new TextEncoder().encode(text).toBase64(), size: text.length };
+    };
+
+    test('reads the files by blob SHA, in the given order', async () => {
+      vi.mocked(fetchAPI).mockImplementation(answer);
+
+      const prefix = '/repos/test-owner/test-repo/git';
 
       await expect(
-        fetchFilesAtCommit('abc123', ['content/b.md', 'content/gone.md', 'content/my a.md']),
+        fetchFilesAtCommit('abc123', [
+          'content/b.md',
+          'content/gone.md',
+          'content/my a.md',
+          'content/module',
+        ]),
       ).resolves.toEqual([
-        `Text of ${prefix}/content/b.md?ref=abc123`,
+        `Text of ${prefix}/blobs/blob-b`,
         // Missing at the commit
         undefined,
-        `Text of ${prefix}/content/my%20a.md?ref=abc123`,
+        `Text of ${prefix}/blobs/blob-a`,
+        // Not a file
+        undefined,
       ]);
-      expect(fetchAPI).toHaveBeenCalledTimes(3);
-      expect(fetchAPI).toHaveBeenCalledWith(`${prefix}/content/b.md?ref=abc123`, {
-        responseType: 'text',
-      });
+      expect(fetchAPI).toHaveBeenCalledTimes(4);
       // Not the configured branch
       expect(fetchDefaultBranchName).not.toHaveBeenCalled();
     });
@@ -1589,11 +1769,15 @@ describe('Gitea Files Service', () => {
     });
 
     test('reads a commit of a workflow branch from the repository holding it', async () => {
-      vi.mocked(fetchAPI).mockResolvedValue('text');
+      vi.mocked(fetchAPI).mockImplementation(answer);
 
-      await fetchFilesAtCommit('abc123', ['content/a.md'], { branch: 'acme/site:cms/a' });
+      await fetchFilesAtCommit('abc123', ['content/b.md'], { branch: 'acme/site:cms/a' });
 
-      expect(vi.mocked(fetchAPI).mock.calls[0][0]).toContain('/repos/acme/site/');
+      expect(vi.mocked(fetchAPI).mock.calls.map(([path]) => path)).toEqual([
+        '/repos/acme/site/git/trees/abc123?page=1',
+        '/repos/acme/site/git/trees/dir1?page=1',
+        '/repos/acme/site/git/blobs/blob-b',
+      ]);
     });
   });
 });

@@ -769,11 +769,13 @@ const getRefusalReason = async (entry, files, paths) => {
  * {@link findUnexpectedChanges}, or be left as it is by the merge: a file the pull request has the
  * same as the configured branch already does publishes nothing. That’s the case of the reference
  * rewrite every pull request of a selection deleted at once carries, once the first of them has
- * been published.
+ * been published. A file found on neither is only left alone if the pull request removes it:
+ * otherwise, the lookup has failed, e.g. for a name that isn’t valid UTF-8.
  * @param {UnpublishedEntry} entry Unpublished entry being published.
  * @param {WorkflowMergeState} state Pull request state read right before the merge.
  * @param {WorkflowBackendService['fetchUnchangedPaths']} fetchUnchangedPaths Function to find the
- * files that are the same at the head commit as on the configured branch.
+ * files that are the same at the head commit as on the configured branch, and those missing from
+ * both.
  * @returns {Promise<string[]>} Paths of the files that aren’t accounted for.
  * @throws {Error} A `PUBLISH_REFUSED` error when the pull request can’t be merged, whatever its
  * files are.
@@ -789,12 +791,23 @@ export const findRefusedPaths = async (entry, state, fetchUnchangedPaths) => {
     return [];
   }
 
-  const unchanged = new Set(
-    // `assertMergeable()` has thrown if there is no head
-    await fetchUnchangedPaths({ headSHA: /** @type {string} */ (headSHA), paths: unexpected }),
+  // `assertMergeable()` has thrown if there is no head
+  const { identical, missing } = await fetchUnchangedPaths({
+    headSHA: /** @type {string} */ (headSHA),
+    paths: unexpected,
+  });
+
+  const keptPaths = new Set(
+    getPathChanges(state.files)
+      .filter(({ change }) => change !== 'removed')
+      .map(({ path }) => path),
   );
 
-  return unexpected.filter((path) => !unchanged.has(path));
+  const unchanged = new Set([...identical, ...missing.filter((path) => !keptPaths.has(path))]);
+
+  // The API has put a replacement character in place of what isn’t valid UTF-8 in a name, so the
+  // lookup by that name can have found another file
+  return unexpected.filter((path) => path.includes('\uFFFD') || !unchanged.has(path));
 };
 
 /**

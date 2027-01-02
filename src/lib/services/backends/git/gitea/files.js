@@ -1,10 +1,10 @@
 /* eslint-disable no-await-in-loop */
 
-import { decodeBase64, getPathInfo } from '@sveltia/utils/file';
+import { decodeBase64 } from '@sveltia/utils/file';
 
 import { isAdditionsEnabled } from '$lib/services/app/additions';
 import { getApiSettings } from '$lib/services/backends/git/gitea/api';
-import { getRawFilePath, requestRawFile } from '$lib/services/backends/git/gitea/blobs';
+import { fetchBlobText, requestRawBlob } from '$lib/services/backends/git/gitea/blobs';
 import {
   initOpenAuthoring,
   isOpenAuthoringConfigured,
@@ -13,13 +13,18 @@ import { checkInstanceVersion, instance } from '$lib/services/backends/git/gitea
 import {
   checkBranchAccess,
   checkRepositoryAccess,
+  fetchBranchCommit,
   fetchDefaultBranchName,
   fetchLastCommit,
   getBaseURLs,
   repository,
 } from '$lib/services/backends/git/gitea/repository';
+import {
+  fetchTreeEntries,
+  fetchTreePages,
+  isCutShort,
+} from '$lib/services/backends/git/gitea/trees';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
-import { fetchAPIOrUndefined } from '$lib/services/backends/git/shared/api-optional';
 import { createCachedDirSHALookup } from '$lib/services/backends/git/shared/dir-sha';
 import {
   fetchRepositoryFiles,
@@ -32,7 +37,7 @@ import { resolveWorkingRepository } from '$lib/services/backends/git/shared/work
 import { getRootDir } from '$lib/services/backends/root-dir';
 import { dataLoadedProgress } from '$lib/services/contents';
 import { splitIntoSizedChunks } from '$lib/services/utils/array';
-import { getDirPrefix } from '$lib/services/utils/file';
+import { getDirPrefix, getGitHashLike } from '$lib/services/utils/file';
 import { awaitLater, mapConcurrently, runConcurrently } from '$lib/services/utils/scheduling';
 import { encodePathSegments } from '$lib/services/utils/url';
 
@@ -42,22 +47,11 @@ import { encodePathSegments } from '$lib/services/utils/url';
  * BaseFileListItem,
  * BaseFileListItemProps,
  * RepositoryContentsMap,
+ * RepositoryPath,
  * WorkflowRef,
  * } from '$lib/types/private';
+ * @import { PartialGitEntry } from '$lib/services/backends/git/gitea/trees';
  * @import { RepositoryArgs } from '$lib/services/backends/git/shared/files';
- */
-
-/**
- * @typedef {{ type: string, path: string, sha: string, size: number }} PartialGitEntry
- */
-
-/**
- * A page of a tree listing.
- * @typedef {object} TreePage
- * @property {PartialGitEntry[] | null} tree Items on the page.
- * @property {boolean} truncated Whether there are more pages. On the last page, it depends on the
- * instance; see {@link isCutShort}.
- * @property {number} [total_count] Number of items on all the pages.
  */
 
 /**
@@ -77,39 +71,27 @@ import { encodePathSegments } from '$lib/services/utils/url';
  * @see https://docs.gitea.com/administration/config-cheat-sheet
  */
 const DEFAULT_MAX_BLOB_SIZE = 10485760;
-/**
- * First major version of Gitea that cuts a recursive tree listing short, at 100,000 entries or 7
- * MiB.
- * @see https://github.com/go-gitea/gitea/pull/40805
- */
-const FIRST_CAPPED_TREE_GITEA_VERSION = 29;
 
 /**
- * Look the tree SHA of a directory up, by listing the directory that holds it.
+ * Look the tree SHA of a directory up, by walking down to it from the root of the repository.
  * Gitea/Forgejo also resolve a `ref:path` expression in place of a tree SHA, but only with the
  * slashes in the path encoded as `%2F`, which a reverse proxy in front of a self-hosted instance
- * may decode, so the documented contents endpoint is used instead.
+ * may decode. The contents endpoint takes a path, but Gitea takes a tag or branch named like the
+ * commit SHA over the commit there. See {@link fetchTreeEntries}.
  * @param {string} ref Commit SHA or branch name.
  * @param {string} dirPath Directory path relative to the repository root.
  * @returns {Promise<string | undefined>} Tree SHA, or `undefined` if the directory doesn’t exist.
- * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetContentsList
  */
 const lookUpDirSHA = async (ref, dirPath) => {
-  const { dirname, basename } = getPathInfo(dirPath);
-  const parentPath = dirname ? `/${encodePathSegments(dirname)}` : '';
+  const [entries] = await fetchTreeEntries({
+    repoPath: resolveWorkingRepository(repository),
+    commitSHAs: [ref],
+    paths: [dirPath],
+  });
 
-  // Missing when the parent directory doesn’t exist either
-  const entries = /** @type {{ type: string, name: string, sha: string }[] | undefined} */ (
-    await fetchAPIOrUndefined(
-      `${getRepositoryPath(resolveWorkingRepository(repository))}/contents${parentPath}` +
-        `?ref=${encodeURIComponent(ref)}`,
-    )
-  );
+  const entry = entries.get(dirPath);
 
-  // A file is returned as a single item rather than a list
-  return Array.isArray(entries)
-    ? entries.find(({ type, name }) => type === 'dir' && name === basename)?.sha
-    : undefined;
+  return entry?.type === 'tree' ? entry.sha : undefined;
 };
 
 // The check for remote changes and the file list look the root directory up at the same commit,
@@ -120,74 +102,14 @@ export const { fetchDirSHA, resetDirLookups: _resetDirLookup } = createCachedDir
 );
 
 /**
- * Get the numbers of the pages left to fetch after the first page of a tree listing.
- * @param {TreePage} firstPage First page.
- * @returns {number[]} Page numbers. It’s empty if the instance doesn’t report the total.
- */
-const getRemainingPageNumbers = ({ tree, truncated, total_count: totalCount }) =>
-  tree?.length && truncated && totalCount
-    ? Array.from({ length: Math.ceil(totalCount / tree.length) - 1 }, (_, index) => index + 2)
-    : [];
-
-/**
- * Check if the instance has cut a tree listing short. The total only counts the entries the
- * instance is willing to list, so this is told by the `truncated` flag still being on for the last
- * page. Forgejo and older Gitea versions list everything, but some of them turn the flag on for
- * every page of a listing with more than one, so it says nothing there.
- * @param {TreePage[]} pages All the pages of the listing.
- * @returns {boolean} Result.
- */
-const isCutShort = (pages) =>
-  !instance.isForgejo &&
-  Number.parseInt(instance.version, 10) >= FIRST_CAPPED_TREE_GITEA_VERSION &&
-  !!pages.at(-1)?.truncated;
-
-/**
  * List the given trees, including all the pages of each listing.
  * @param {string[]} treeRefs Commit SHAs, branch names or tree SHAs.
  * @param {boolean} recursive Whether to list the subtrees as well.
  * @returns {Promise<{ entries: PartialGitEntry[], incomplete: boolean }[]>} Entries of each tree,
  * and whether the instance has left some of them out because the tree is too big.
- * @see https://docs.gitea.com/api/next/#tag/repository/operation/GetTree
  */
 const listTrees = async (treeRefs, recursive) => {
-  const workingPath = getRepositoryPath(resolveWorkingRepository(repository));
-  const query = recursive ? 'recursive=1&' : '';
-
-  /**
-   * Fetch a page of a tree, 1000 items per page by default.
-   * @param {string} treeRef Commit SHA, branch name or tree SHA.
-   * @param {number} page Page number.
-   * @returns {Promise<TreePage>} Page.
-   */
-  const fetchPage = async (treeRef, page) =>
-    /** @type {TreePage} */ (
-      await fetchAPI(`${workingPath}/git/trees/${encodePathSegments(treeRef)}?${query}page=${page}`)
-    );
-
-  const pageLists = await mapConcurrently(treeRefs, async (treeRef) => {
-    const pages = [await fetchPage(treeRef, 1)];
-
-    // An instance that doesn’t report the total is paged through until the last page
-    if (!pages[0].total_count) {
-      for (let page = 2; pages[page - 2].tree && pages[page - 2].truncated; page += 1) {
-        pages.push(await fetchPage(treeRef, page));
-      }
-    }
-
-    return pages;
-  });
-
-  // The trees are listed at a commit, so they can’t change between the requests: the number of
-  // pages is known from the first one, and the rest are fetched at the same time rather than one
-  // after the other. The pages of all the trees share the concurrency limit
-  const remainingPages = pageLists.flatMap((pages, index) =>
-    getRemainingPageNumbers(pages[0]).map((page) => ({ pages, treeRef: treeRefs[index], page })),
-  );
-
-  await mapConcurrently(remainingPages, async ({ pages, treeRef, page }) => {
-    pages[page - 1] = await fetchPage(treeRef, page);
-  });
+  const pageLists = await fetchTreePages(resolveWorkingRepository(repository), treeRefs, recursive);
 
   return pageLists.map((pages) => ({
     entries: pages.flatMap(({ tree }) => tree ?? []),
@@ -341,7 +263,9 @@ export const createBatches = (files, { maxItems, maxResponseSize }) =>
  * @param {string} [lastHash] The last commit’s SHA-1 hash, which the file list comes from. Gitea
  * reads the files by path, so they’re read at that commit rather than at the tip of the branch,
  * which may have moved on since, so a text is never cached under the blob SHA of another version
- * of the file. Forgejo reads them by blob SHA, which needs no commit. Default: the branch.
+ * of the file. Forgejo reads them by blob SHA, which needs no commit. Default: the branch. Gitea
+ * takes a tag or branch named like the commit SHA over the commit, so each file it returns is
+ * checked against the blob SHA in the file list, which can’t be mistaken for a name.
  * @returns {Promise<RepositoryContentsMap>} Fetched contents map.
  * @see https://github.com/go-gitea/gitea/pull/34139
  * @see https://codeberg.org/forgejo/forgejo/pulls/8139
@@ -404,9 +328,12 @@ export const fetchFileContents = async (fetchingFiles, lastHash) => {
 
     /** @type {Record<string, string>} */
     const oversizedTexts = {};
+    /** @type {BaseFileListItem[]} */
+    const unmatchedFiles = [];
 
     /**
-     * Fetch a batch of files with the bulk API endpoint.
+     * Fetch a batch of files with the bulk API endpoint. A file it returns without the content, or
+     * doesn’t return in the version in the file list, is left to {@link fetchUnmatchedFile}.
      * @param {BaseFileListItem[]} batch Files.
      */
     const fetchBatch = async (batch) => {
@@ -424,21 +351,48 @@ export const fetchFileContents = async (fetchingFiles, lastHash) => {
       batch.forEach((file) => {
         const item = itemMap.get(file[idField]);
 
-        if (item) {
+        if (item?.sha === file.sha && (item.content || !file.size)) {
           results[file.path] = item;
+        } else {
+          unmatchedFiles.push(file);
         }
       });
 
-      advanceProgress(batch.length);
+      advanceProgress(batch.filter(({ path }) => path in results).length);
     };
 
     /**
      * Fetch a file the bulk endpoints won’t return from the raw endpoint, which has no size cap.
      * It’s read at the same commit as the file list, on Forgejo too, as the endpoint goes by path.
+     * There’s no other way to read such a file, so if it turns out to be another version, it’s left
+     * without text rather than shown with the wrong one.
      * @param {BaseFileListItem} file File.
      */
-    const fetchOversizedFile = async ({ path }) => {
-      oversizedTexts[path] = await requestRawFile({ owner, repo, path, ref: commitRef });
+    const fetchOversizedFile = async ({ path, sha }) => {
+      const blob = await requestRawBlob({ owner, repo, path, ref: commitRef });
+
+      if ((await getGitHashLike(blob, sha)) === sha) {
+        oversizedTexts[path] = await blob.text();
+      }
+
+      advanceProgress(1);
+    };
+
+    /**
+     * Fetch a file by its blob SHA, if the bulk endpoint hasn’t returned it as expected. An item
+     * without the content is left out, so the file is requested again on the next load rather than
+     * taken for an empty one.
+     * @param {BaseFileListItem} file File.
+     */
+    const fetchUnmatchedFile = async ({ path, sha, size }) => {
+      const item = /** @type {PartialContentsListItem} */ (
+        await fetchAPI(`${workingPath}/git/blobs/${sha}`)
+      );
+
+      if (item?.content || !size) {
+        results[path] = item;
+      }
+
       advanceProgress(1);
     };
 
@@ -453,6 +407,9 @@ export const fetchFileContents = async (fetchingFiles, lastHash) => {
       ],
       (task) => task(),
     );
+
+    // Usually none
+    await runConcurrently(unmatchedFiles, fetchUnmatchedFile);
 
     const fileMap = await parseFileContents(fetchingFiles, results);
 
@@ -555,19 +512,23 @@ export const fetchBlob = async (asset) => {
 };
 
 /**
- * Read the text of a file at the given ref.
- * @param {string} path File path, relative to the repository root.
- * @param {string} ref Branch name or commit SHA.
- * @param {{ owner: string, repo: string }} [source] Repository to read from, if not the
- * configured one.
- * @returns {Promise<string | undefined>} File content, or `undefined` if the file doesn’t exist
- * there.
- * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetRawFile
+ * Read the text of the given files at a commit, by blob SHA, as Gitea takes a tag or branch named
+ * like the commit SHA over the commit when a file is read by path. See {@link fetchTreeEntries}.
+ * @param {RepositoryPath} repoPath Repository holding the commit.
+ * @param {string} sha Commit SHA.
+ * @param {string[]} paths File paths, relative to the repository root.
+ * @returns {Promise<(string | undefined)[]>} File contents, in the same order as `paths`. A file
+ * that doesn’t exist gives `undefined`.
  */
-const fetchRawText = (path, ref, { owner, repo } = repository) =>
-  /** @type {Promise<string | undefined>} */ (
-    fetchAPIOrUndefined(getRawFilePath({ owner, repo, path, ref }), { responseType: 'text' })
-  );
+const fetchTextsAtCommit = async (repoPath, sha, paths) => {
+  const [entries] = await fetchTreeEntries({ repoPath, commitSHAs: [sha], paths });
+
+  return mapConcurrently(paths, async (path) => {
+    const entry = entries.get(path);
+
+    return entry?.type === 'blob' ? fetchBlobText(entry.sha, repoPath) : undefined;
+  });
+};
 
 /**
  * Read the text of a single file on the configured branch, before the other files are fetched.
@@ -578,18 +539,25 @@ const fetchRawText = (path, ref, { owner, repo } = repository) =>
  * configured one, for a file that doesn’t govern the CMS.
  * @returns {Promise<string | undefined>} File content, or `undefined` if the file doesn’t exist.
  * @throws {Error} When the user can’t read the repository, or the file can’t be read.
- * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetRawFile
+ * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetBranch
  */
 export const fetchFileText = async (path, { working = false } = {}) =>
   fetchRepositoryFileText({
     ...getRepositoryArgs(),
     working,
     /**
-     * Read the file on the given branch.
-     * @param {string} ref Branch name.
-     * @returns {Promise<string | undefined>} File content, or `undefined` if it doesn’t exist.
+     * Read the file on the given branch. It’s read at the commit the branches endpoint gives, as
+     * Forgejo takes a tag with the same name over the branch when a file is read by path.
+     * @param {string} branch Branch name.
+     * @returns {Promise<string | undefined>} File content, or `undefined` if the file or the branch
+     * doesn’t exist.
      */
-    fetchText: (ref) => fetchRawText(path, ref),
+    fetchText: async (branch) => {
+      // Always the configured repository, even with a change set in a fork
+      const commit = await fetchBranchCommit(branch);
+
+      return commit ? (await fetchTextsAtCommit(repository, commit.id, [path]))[0] : undefined;
+    },
   });
 
 /**
@@ -601,11 +569,8 @@ export const fetchFileText = async (path, { working = false } = {}) =>
  * may be in a contributor’s fork.
  * @returns {Promise<(string | undefined)[]>} File contents, in the same order as `paths`.
  */
-export const fetchFilesAtCommit = async (sha, paths, workflowRef) => {
-  const source = resolveSourceRepository(repository, workflowRef?.branch);
-
-  return mapConcurrently(paths, (path) => fetchRawText(path, sha, source));
-};
+export const fetchFilesAtCommit = async (sha, paths, workflowRef) =>
+  fetchTextsAtCommit(resolveSourceRepository(repository, workflowRef?.branch), sha, paths);
 
 /**
  * List the paths of all the files in the repository.

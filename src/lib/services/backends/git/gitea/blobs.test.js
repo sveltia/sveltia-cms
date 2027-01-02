@@ -1,33 +1,17 @@
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
-import { fetchRawFile, getRawFilePath } from '$lib/services/backends/git/gitea/blobs';
-import { getWorkflowRepository } from '$lib/services/backends/git/gitea/fork';
-import { repository } from '$lib/services/backends/git/gitea/repository';
+import {
+  fetchBlobText,
+  getRawFilePath,
+  requestRawBlob,
+} from '$lib/services/backends/git/gitea/blobs';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
-
-vi.mock('$lib/services/backends/git/gitea/fork', () => ({
-  getWorkflowRepository: vi.fn(),
-}));
-
-vi.mock('$lib/services/backends/git/gitea/repository', () => ({
-  repository: {
-    owner: 'test-owner',
-    repo: 'test-repo',
-    branch: 'main',
-  },
-}));
 
 vi.mock('$lib/services/backends/git/shared/api', () => ({
   fetchAPI: vi.fn(),
 }));
 
 describe('Gitea blobs service', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    // A maintainer works on the configured repository unless a test says otherwise
-    vi.mocked(getWorkflowRepository).mockReturnValue({ owner: 'test-owner', repo: 'test-repo' });
-  });
-
   describe('getRawFilePath', () => {
     test('encodes the repository, each path segment and the ref', () => {
       expect(
@@ -43,55 +27,44 @@ describe('Gitea blobs service', () => {
     });
   });
 
-  describe('fetchRawFile', () => {
-    test('should read the file from the configured branch by default', async () => {
-      vi.mocked(fetchAPI).mockResolvedValue('# Hello');
+  describe('requestRawBlob', () => {
+    test('reads the file as a blob', async () => {
+      const blob = new Blob(['# Hello']);
 
-      await expect(fetchRawFile('content/posts/hello.md')).resolves.toBe('# Hello');
+      vi.mocked(fetchAPI).mockResolvedValue(blob);
 
-      expect(fetchAPI).toHaveBeenCalledWith(
-        '/repos/test-owner/test-repo/raw/content/posts/hello.md?ref=main',
-        { responseType: 'text' },
-      );
+      await expect(
+        requestRawBlob({ owner: 'alice', repo: 'website', path: 'a b.md', ref: 'abc123' }),
+      ).resolves.toBe(blob);
+      expect(fetchAPI).toHaveBeenCalledWith('/repos/alice/website/raw/a%20b.md?ref=abc123', {
+        responseType: 'blob',
+      });
+    });
+  });
+
+  describe('fetchBlobText', () => {
+    const repoPath = { owner: 'alice', repo: 'website' };
+
+    test('reads the text by the blob SHA', async () => {
+      vi.mocked(fetchAPI).mockResolvedValue({
+        content: new TextEncoder().encode('# Café').toBase64(),
+        size: 7,
+      });
+
+      await expect(fetchBlobText('abc123', repoPath)).resolves.toBe('# Café');
+      expect(fetchAPI).toHaveBeenCalledWith('/repos/alice/website/git/blobs/abc123');
     });
 
-    test('should read the file from the given branch', async () => {
-      vi.mocked(fetchAPI).mockResolvedValue('# Hello');
+    test.each(['', null])('takes an empty file as such when its content is %o', async (content) => {
+      vi.mocked(fetchAPI).mockResolvedValue({ content, size: 0 });
 
-      await fetchRawFile('content/posts/hello.md', 'cms/posts/hello');
-
-      expect(fetchAPI).toHaveBeenCalledWith(
-        '/repos/test-owner/test-repo/raw/content/posts/hello.md?ref=cms%2Fposts%2Fhello',
-        { responseType: 'text' },
-      );
+      await expect(fetchBlobText('abc123', repoPath)).resolves.toBe('');
     });
 
-    test('should read a workflow branch from the contributor’s fork', async () => {
-      vi.mocked(getWorkflowRepository).mockReturnValue({ owner: 'me', repo: 'fork' });
-      vi.mocked(fetchAPI).mockResolvedValue('# Hello');
+    test('throws when the instance leaves out the content', async () => {
+      vi.mocked(fetchAPI).mockResolvedValue({ content: '', size: 20000000 });
 
-      await fetchRawFile('content/posts/hello.md', 'cms/me/fork/posts/hello');
-
-      expect(fetchAPI).toHaveBeenCalledWith(
-        '/repos/me/fork/raw/content/posts/hello.md?ref=cms%2Fme%2Ffork%2Fposts%2Fhello',
-        { responseType: 'text' },
-      );
-    });
-
-    test('should fall back to an empty ref without a configured branch', async () => {
-      const { branch } = repository;
-
-      repository.branch = undefined;
-      vi.mocked(fetchAPI).mockResolvedValue('# Hello');
-
-      await fetchRawFile('content/posts/hello.md');
-
-      expect(fetchAPI).toHaveBeenCalledWith(
-        '/repos/test-owner/test-repo/raw/content/posts/hello.md?ref=',
-        { responseType: 'text' },
-      );
-
-      repository.branch = branch;
+      await expect(fetchBlobText('abc123', repoPath)).rejects.toThrow('too large');
     });
   });
 });

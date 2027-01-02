@@ -1,3 +1,5 @@
+import { unique } from '@sveltia/utils/array';
+
 import { getBaseBranch } from '$lib/services/backends/branch-selection';
 import { fetchAllPages } from '$lib/services/backends/git/gitea/api';
 import { commitChanges } from '$lib/services/backends/git/gitea/commits';
@@ -12,7 +14,6 @@ import {
   deleteBranch,
   fetchBranchHead,
   fetchChangedFiles,
-  fetchFileSHA,
   fetchPullRequestFileContents,
   fetchPullRequestFileList,
   findOpenPullRequest,
@@ -23,7 +24,7 @@ import {
   updateDraftState,
   updateLabels,
 } from '$lib/services/backends/git/gitea/pull-requests';
-import { repository } from '$lib/services/backends/git/gitea/repository';
+import { fetchBranchCommit, repository } from '$lib/services/backends/git/gitea/repository';
 import {
   addReviewComment,
   fetchReviewActivity,
@@ -34,13 +35,17 @@ import {
   setReviewerRequest,
   submitReview,
 } from '$lib/services/backends/git/gitea/reviews';
+import { fetchTreeEntries } from '$lib/services/backends/git/gitea/trees';
 import {
   fetchForkPullRequests,
   updateForkStatus,
 } from '$lib/services/backends/git/gitea/workflow-fork';
 import { fetchAPI } from '$lib/services/backends/git/shared/api';
+import { fetchAPIOrUndefined } from '$lib/services/backends/git/shared/api-optional';
 import { checkPublishAllowed } from '$lib/services/backends/git/shared/fork-requests';
+import { createEntryChangedRefusal } from '$lib/services/backends/git/shared/publish-refusal';
 import {
+  getBranchRef,
   getPullRequestPath,
   getRepositoryPath,
 } from '$lib/services/backends/git/shared/repository';
@@ -48,9 +53,10 @@ import {
   approvePullRequest,
   assertBranchAtHead,
   commitToNewWorkflowBranch,
+  comparePathStates,
   createRequestOpener,
   discardPullRequest,
-  getParentDirs,
+  fetchBaseBranchHead,
   isPullRequestMerged,
   isSquashMergeEnabled,
   resolveMergeState,
@@ -71,6 +77,7 @@ import { encodePathSegments } from '$lib/services/utils/url';
 import { getAllStatusLabels } from '$lib/services/workflow/labels';
 
 /**
+ * @import { TreeEntry } from '$lib/services/backends/git/gitea/trees';
  * @import {
  * CommitOptions,
  * CommitResults,
@@ -226,7 +233,7 @@ const commitToNewBranch = async (changes, options) => {
   const startBranch = /** @type {string} */ (getBaseBranch(repository));
   // A branch created from the start branch starts with the same files, so their SHAs are the ones
   // to commit against
-  const freshChanges = await resolveChangeSHAs(changes, startBranch);
+  const freshChanges = await resolveChangeSHAs(changes, { branch: startBranch });
 
   return commitToNewWorkflowBranch({
     branch,
@@ -242,7 +249,8 @@ const commitToNewBranch = async (changes, options) => {
      * one, so the SHAs come from the branch itself.
      * @returns {Promise<CommitResults>} Commit results.
      */
-    commitOnBranch: async () => commitChanges(await resolveChangeSHAs(changes, branch), options),
+    commitOnBranch: async () =>
+      commitChanges(await resolveChangeSHAs(changes, { branch }), options),
     /**
      * Look up a pull request open from the branch.
      * @returns {Promise<string | undefined>} Its reference, or `undefined` if there is none.
@@ -287,10 +295,13 @@ const commitToExistingBranch = async (changes, options, pullRequest) => {
   // The blob SHAs are read in the repository the branch lives in, where the commit lands. The head
   // goes along, so a commit that lands even though the request fails can be told apart from someone
   // else’s
-  return commitChanges(await resolveChangeSHAs(changes, headSHA, branchRepository), {
-    ...options,
-    headOid: headSHA,
-  });
+  return commitChanges(
+    await resolveChangeSHAs(changes, { commitSHA: headSHA, repoPath: branchRepository }),
+    {
+      ...options,
+      headOid: headSHA,
+    },
+  );
 };
 
 /**
@@ -380,55 +391,131 @@ const REST_FILE_STATUSES = {
 };
 
 /**
- * Map of the content types the REST API reports to Git file modes. The API doesn’t tell an
- * executable file from a regular one, which makes no difference here: both are regular files.
- * @type {Record<string, string>}
+ * Fetch the commit the base branch of the configured repository points at. See
+ * {@link fetchBaseBranchHead} for why the publish checks don’t go by the branch name.
+ * @returns {Promise<string>} Commit SHA.
  */
-const CONTENT_TYPE_MODES = {
-  file: '100644',
-  symlink: '120000',
-  submodule: '160000',
-  dir: '040000',
+const fetchBaseSHA = () =>
+  fetchBaseBranchHead({
+    repository,
+    /**
+     * Read the head of a branch of the configured repository, not of a contributor’s fork.
+     * @param {string} branch Branch name.
+     * @returns {Promise<string | undefined>} Commit SHA.
+     */
+    fetchBranchHead: async (branch) => (await fetchBranchCommit(branch, repository))?.id,
+  });
+
+/**
+ * Check whether the configured repository has a tag with the given name.
+ * @param {string} name Tag name.
+ * @returns {Promise<boolean>} Result.
+ * @throws {Error} When the request fails for any reason other than the tag not being found.
+ * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetTag
+ */
+const hasTag = async (name) =>
+  !!(await fetchAPIOrUndefined(
+    `${getRepositoryPath(repository)}/tags/${encodePathSegments(name)}`,
+  ));
+
+/**
+ * Check whether the configured repository has a tag or branch named like the given commit SHA,
+ * which an endpoint taking names would read instead of the commit.
+ * @param {string} sha Commit SHA.
+ * @returns {Promise<boolean>} Result.
+ */
+const isShadowed = async (sha) => {
+  const [tagged, branchCommit] = await Promise.all([
+    hasTag(sha),
+    fetchBranchCommit(sha, repository),
+  ]);
+
+  return tagged || !!branchCommit;
 };
 
 /**
- * Fetch the Git file modes of the given files at the given commit, which tell a regular file from
- * a symbolic link or a submodule. The changed file list leaves the mode out, so the folders holding
- * the files are listed instead.
- * @param {object} args Arguments.
- * @param {string} args.headSHA Git object ID of the commit.
- * @param {string[]} args.paths File paths.
- * @returns {Promise<Map<string, string>>} Map of file path to its mode as an octal string.
- * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetContentsList
+ * Return the given merge base only if it’s known to be on the base branch, as the caller takes
+ * anything in it as published. Gitea 1.24 stores a commit of the pull request as the merge base
+ * when the branch is pushed to while a tag has the base branch’s name, and keeps it after the tag
+ * is deleted. The comparison takes names, and a tag or branch named like either SHA would be
+ * compared instead of the commit, so there mustn’t be one.
+ * @param {string | undefined} mergeBase Merge base the instance reports.
+ * @returns {Promise<string | undefined>} Merge base SHA, or `undefined` if it can’t be trusted.
+ * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoCompareDiff
  */
-const fetchFileModes = async ({ headSHA, paths }) => {
-  /** @type {Map<string, string>} */
-  const modes = new Map();
+const verifyMergeBase = async (mergeBase) => {
+  if (!mergeBase) {
+    return undefined;
+  }
 
-  await runConcurrently(getParentDirs(paths), async (dir) => {
-    const entries = /** @type {Record<string, any>[]} */ (
-      await fetchAPI(
-        `${getRepositoryPath(repository)}/contents${dir ? `/${encodePathSegments(dir)}` : ''}` +
-          `?ref=${encodeURIComponent(headSHA)}`,
-      )
-    );
+  const baseSHA = await fetchBaseSHA();
 
-    entries.forEach(({ path, type }) => {
-      if (type in CONTENT_TYPE_MODES) {
-        modes.set(path, CONTENT_TYPE_MODES[type]);
-      }
-    });
+  if ((await Promise.all([baseSHA, mergeBase].map(isShadowed))).some(Boolean)) {
+    return undefined;
+  }
+
+  // The number of commits the merge base has that the base branch doesn’t
+  const { total_commits: ahead } = /** @type {{ total_commits?: number }} */ (
+    await fetchAPI(`${getRepositoryPath(repository)}/compare/${baseSHA}...${mergeBase}`)
+  );
+
+  return ahead === 0 ? mergeBase : undefined;
+};
+
+/**
+ * Make sure the files shown for the given pull request are those of its head commit. They’re read
+ * by path, and Gitea takes a tag or branch named like the commit SHA over the commit then, so what
+ * the user has reviewed can come from another commit.
+ * @param {WorkflowPullRequest} pullRequest Pull request.
+ * @param {Map<string, TreeEntry>} entries Tree entries at the head commit.
+ * @throws {Error} A `PUBLISH_REFUSED` error when a file differs.
+ */
+const assertShownFiles = ({ files }, entries) => {
+  const matches = files.every(({ path, sha, deleted }) => {
+    const entry = entries.get(path);
+
+    // A file the CMS has just committed can come without a SHA
+    return deleted ? !entry : !sha || entry?.sha === sha;
   });
 
-  return modes;
+  if (!matches) {
+    throw createEntryChangedRefusal();
+  }
+};
+
+/**
+ * List the files the given pull request changes, unless a tag has the base branch’s name, as the
+ * instance doesn’t list them properly then. The tag is looked up both before and after the list is
+ * read.
+ * @param {number} number Pull request number.
+ * @param {string} headSHA Head commit.
+ * @returns {Promise<{ files: Record<string, any>[], complete: boolean, conflictingTag?: string }>}
+ * Files, whether the list is complete, and the name of the tag, if there is one.
+ */
+const fetchUnambiguousFiles = async (number, headSHA) => {
+  const baseBranch = /** @type {string} */ (getBaseBranch(repository));
+  const conflict = { files: [], complete: false, conflictingTag: baseBranch };
+
+  if (await hasTag(baseBranch)) {
+    return conflict;
+  }
+
+  const list = await fetchChangedFiles(number, headSHA);
+
+  return (await hasTag(baseBranch)) ? conflict : list;
 };
 
 /**
  * Read the pull request afresh right before it’s merged: where it goes, the commit its branch
  * points at, and the files it changes as of that commit. The merge is pinned to the commit, so the
  * files describe exactly what the merge would bring in, even if the branch moves on meanwhile.
+ *
+ * A tag that keeps the files from being listed is reported, which refuses the merge: see
+ * {@link fetchUnambiguousFiles}. The merge base is only passed on once checked: see
+ * {@link verifyMergeBase}.
  * @param {WorkflowPullRequest} pullRequest Pull request.
  * @returns {Promise<WorkflowMergeState>} State.
+ * @throws {Error} See {@link assertShownFiles}.
  * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetPullRequest
  */
 export const fetchMergeState = async (pullRequest) => {
@@ -454,20 +541,41 @@ export const fetchMergeState = async (pullRequest) => {
     /**
      * List the files the pull request changes at the head commit.
      * @param {string} sha Head commit.
-     * @returns {Promise<Pick<WorkflowMergeState, 'files' | 'complete' | 'mergeBaseSHA'>>} Files,
-     * whether the list is complete, and the commit they’re compared with.
+     * @returns {Promise<Omit<WorkflowMergeState, 'headSHA' | 'onConfiguredBranches'>>} Files,
+     * whether the list is complete, the commit they’re compared with, and the tag in the way, if
+     * there is one.
      */
     listChangedFiles: async (sha) => {
-      const { files, complete } = await fetchChangedFiles(number, sha);
+      const { files, complete, conflictingTag } = await fetchUnambiguousFiles(number, sha);
+
+      if (conflictingTag) {
+        return { files: [], complete, conflictingTag };
+      }
 
       return {
         files: await toChangedFilesWithModes(files, {
           statusMap: REST_FILE_STATUSES,
           headSHA: sha,
-          fetchFileModes,
+          /**
+           * Get the modes of the files, which the changed file list leaves out, from the trees
+           * holding them, and check the files shown on the way.
+           * @param {{ paths: string[] }} args Arguments.
+           * @returns {Promise<Map<string, string>>} Map of file path to its mode.
+           */
+          fetchFileModes: async ({ paths }) => {
+            const [entries] = await fetchTreeEntries({
+              repoPath: repository,
+              commitSHAs: [sha],
+              paths: unique([...paths, ...pullRequest.files.map(({ path }) => path)]),
+            });
+
+            assertShownFiles(pullRequest, entries);
+
+            return new Map([...entries].map(([path, { mode }]) => [path, mode]));
+          },
         }),
         complete,
-        mergeBaseSHA: item.merge_base,
+        mergeBaseSHA: await verifyMergeBase(item.merge_base),
       };
     },
   });
@@ -475,30 +583,24 @@ export const fetchMergeState = async (pullRequest) => {
 
 /**
  * Find which of the given files are the same at the given commit as on the base branch, by
- * comparing the Git object IDs of their blobs. A file missing from both counts as the same.
+ * comparing both the mode and the Git object ID of their tree entries, so that a file turned into a
+ * symbolic link with the same blob isn’t missed. A submodule is compared the same way. Also find
+ * those missing from both. The trees are read by SHA: see {@link fetchTreeEntries}.
  * @param {object} args Arguments.
  * @param {string} args.headSHA Git object ID of the commit.
  * @param {string[]} args.paths File paths.
- * @returns {Promise<string[]>} Paths of the files that are the same.
- * @see https://docs.gitea.com/api/next/#tag/repository/operation/repoGetContents
+ * @returns {Promise<{ identical: string[], missing: string[] }>} See {@link comparePathStates}.
  */
 export const fetchUnchangedPaths = async ({ headSHA, paths }) => {
-  const branch = /** @type {string} */ (getBaseBranch(repository));
-  /** @type {Set<string>} */
-  const unchanged = new Set();
+  const baseSHA = await fetchBaseSHA();
 
-  await runConcurrently(paths, async (path) => {
-    const [base, head] = await Promise.all([
-      fetchFileSHA(path, branch, repository),
-      fetchFileSHA(path, headSHA, repository),
-    ]);
+  const [base, head] = (
+    await fetchTreeEntries({ repoPath: repository, commitSHAs: [baseSHA, headSHA], paths })
+  ).map(
+    (entries) => new Map([...entries].map(([path, { mode, sha }]) => [path, `${mode} ${sha}`])),
+  );
 
-    if (base === head) {
-      unchanged.add(path);
-    }
-  });
-
-  return paths.filter((path) => unchanged.has(path));
+  return comparePathStates(paths, base, head);
 };
 
 /**
@@ -582,7 +684,7 @@ export const discard = (pullRequest) =>
 export const createBranch = async (branch) => {
   await fetchAPI(`${getRepositoryPath(getWorkflowRepository())}/branches`, {
     method: 'POST',
-    body: { new_branch_name: branch, old_ref_name: getBaseBranch(repository) },
+    body: { new_branch_name: branch, old_ref_name: getBranchRef(getBaseBranch(repository)) },
   });
 };
 

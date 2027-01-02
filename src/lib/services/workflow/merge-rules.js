@@ -46,6 +46,10 @@ export const isAssetUpload = ({ path, change, mode }) =>
  * @throws {Error} A `PUBLISH_REFUSED` error when the pull request can’t be merged.
  */
 export const assertMergeable = ({ headSHA }, state) => {
+  if (state.conflictingTag) {
+    throw createRefusal({ reason: 'tag_conflict', paths: [], tag: state.conflictingTag });
+  }
+
   if (!state.onConfiguredBranches || !state.complete) {
     throw createRefusal({ reason: 'other_changes', paths: [] });
   }

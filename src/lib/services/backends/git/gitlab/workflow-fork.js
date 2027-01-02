@@ -23,6 +23,7 @@ import {
   updateForkStatusWith,
   warnIfForkBranchListCapped,
 } from '$lib/services/backends/git/shared/fork-requests';
+import { getBranchRef } from '$lib/services/backends/git/shared/repository';
 import { skipsFileContents } from '$lib/services/backends/git/shared/workflow-reads';
 import { user } from '$lib/services/user/account.svelte';
 import { runConcurrently } from '$lib/services/utils/scheduling';
@@ -193,15 +194,13 @@ export const parseForkBranch = (branchInfo, mergeRequest) => {
  * @see https://docs.gitlab.com/api/repositories/#compare-branches-tags-or-commits
  */
 export const fetchForkBranchFileList = async (pullRequest) => {
-  // The branch is resolved before the merge requests are listed
-  const baseBranch = /** @type {string} */ (getBaseBranch(repository));
-
   // The comparison runs on the project that holds the branch being compared — the fork — and names
   // the configured project as the one the base branch belongs to
   const { diffs = [] } = /** @type {{ diffs?: Record<string, any>[] }} */ (
     await fetchAPI(
       `/projects/${getProjectId(getWorkflowRepository())}/repository/compare` +
-        `?from=${encodeURIComponent(baseBranch)}&to=${encodeURIComponent(pullRequest.branch)}` +
+        `?from=${encodeURIComponent(getBranchRef(getBaseBranch(repository)))}` +
+        `&to=${encodeURIComponent(getBranchRef(pullRequest.branch))}` +
         `&from_project_id=${projectIds.base}`,
     )
   );

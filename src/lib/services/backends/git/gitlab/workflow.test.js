@@ -1,9 +1,10 @@
 import { sleep } from '@sveltia/utils/misc';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 
 import { fetchBlobNodes } from '$lib/services/backends/git/gitlab/blobs';
 import { commitChanges } from '$lib/services/backends/git/gitlab/commits';
 import { fetchPullRequests as fetchLabelledPullRequests } from '$lib/services/backends/git/gitlab/merge-requests';
+import { repository } from '$lib/services/backends/git/gitlab/repository';
 import gitlabWorkflow, {
   approve,
   discard,
@@ -22,6 +23,7 @@ import {
 import { fetchAPI, fetchGraphQL } from '$lib/services/backends/git/shared/api';
 import { cmsConfig } from '$lib/services/config';
 import { forkedRepository, openAuthoring } from '$lib/services/workflow/open-authoring';
+import { PATH_STATES, UNCHANGED_PATHS } from '$lib/test/path-states';
 
 vi.mock('@sveltia/i18n', async () =>
   (await import('$lib/test/i18n')).createI18nMock({ values: true }),
@@ -74,6 +76,8 @@ const FORK = { owner: 'contributor', repo: 'project' };
 const FORK_ID = encodeURIComponent('contributor/project');
 /** Branch prefix an Open Authoring contributor’s branches carry. */
 const FORK_PREFIX = 'cms/contributor/project/';
+/** Path to look up the configured branch. */
+const BASE_BRANCH_PATH = `/projects/${PROJECT_ID}/repository/branches/main`;
 /** Path to cancel the auto-merge on merge request !1. */
 const CANCEL_PATH = `/projects/${PROJECT_ID}/merge_requests/1/cancel_merge_when_pipeline_succeeds`;
 /**
@@ -527,7 +531,7 @@ describe('GitLab Editorial Workflow service', () => {
       headSHA: 'abc123',
     });
 
-    const COMPARE_QUERY = 'from=main&to=abc123&straight=false';
+    const COMPARE_QUERY = 'from=base000&to=abc123&straight=false';
     const COMPARE_PATH = `/projects/${PROJECT_ID}/repository/compare?${COMPARE_QUERY}`;
     const MR_PATH = `/projects/${PROJECT_ID}/merge_requests/1`;
     const BRANCH_PATH = `/projects/${PROJECT_ID}/repository/branches/cms%2Fposts%2Fhello`;
@@ -557,6 +561,10 @@ describe('GitLab Editorial Workflow service', () => {
           return items[Math.min(reads, items.length) - 1];
         }
 
+        if (path === BASE_BRANCH_PATH) {
+          return { commit: { id: 'base000' } };
+        }
+
         if (path === BRANCH_PATH) {
           if (branchHead === null) {
             throw new Error('Not Found', { cause: { status: 404 } });
@@ -572,6 +580,25 @@ describe('GitLab Editorial Workflow service', () => {
         throw new Error(`Unexpected request: ${path}`);
       });
     };
+
+    test('refuses to compare when the configured branch can’t be read', async () => {
+      vi.mocked(fetchAPI).mockImplementation(async (path) => {
+        if (path === MR_PATH) {
+          return createMergeRequest();
+        }
+
+        if (path === BRANCH_PATH) {
+          return { commit: { id: 'abc123' } };
+        }
+
+        throw new Error('Not Found', { cause: { status: 404 } });
+      });
+
+      await expect(fetchMergeState(pullRequest)).rejects.toThrow(
+        'Failed to retrieve the last commit hash.',
+      );
+      expect(fetchAPI).not.toHaveBeenCalledWith(expect.stringContaining('/repository/compare'));
+    });
 
     test('lists the files as of the head commit by comparing it with the configured branch', async () => {
       mockAPI({
@@ -632,8 +659,9 @@ describe('GitLab Editorial Workflow service', () => {
 
       expect(fetchAPI).toHaveBeenNthCalledWith(1, MR_PATH);
       expect(fetchAPI).toHaveBeenNthCalledWith(2, BRANCH_PATH);
+      expect(fetchAPI).toHaveBeenNthCalledWith(3, BASE_BRANCH_PATH);
       // Pinned to the commit, so the list describes exactly what a merge pinned to it brings in
-      expect(fetchAPI).toHaveBeenNthCalledWith(3, COMPARE_PATH);
+      expect(fetchAPI).toHaveBeenNthCalledWith(4, COMPARE_PATH);
       expect(sleep).not.toHaveBeenCalled();
     });
 
@@ -746,39 +774,61 @@ describe('GitLab Editorial Workflow service', () => {
   });
 
   describe('fetchUnchangedPaths', () => {
-    test('compares the blobs on the configured branch with those at the commit', async () => {
-      vi.mocked(fetchBlobNodes)
-        // On the configured branch
-        .mockResolvedValueOnce(
-          /** @type {any} */ ([
-            { path: 'content/pages/home.md', oid: 'b1' },
-            { path: 'src/app.js', oid: 'b2' },
-          ]),
-        )
-        // At the commit
-        .mockResolvedValueOnce(
-          /** @type {any} */ ([
-            { path: 'content/pages/home.md', oid: 'b1' },
-            { path: 'src/app.js', oid: 'b3' },
-            { path: 'src/new.js', oid: 'b4' },
-          ]),
+    test('compares the mode and object ID on the configured branch and at the commit', async () => {
+      vi.mocked(fetchBlobNodes).mockImplementation(async (paths, _query, variables) => {
+        const side = variables?.branch === 'base000' ? 0 : 1;
+
+        // Like GitLab, leave out a path that isn’t there
+        return /** @type {any} */ (
+          paths.flatMap((path) => {
+            const blob = PATH_STATES[path][side];
+
+            return blob ? [{ path, mode: blob[0], oid: blob[1] }] : [];
+          })
         );
-
-      await expect(
-        fetchUnchangedPaths({
-          headSHA: 'abc123',
-          paths: ['content/pages/home.md', 'src/app.js', 'content/old.md', 'src/new.js'],
-        }),
-      ).resolves.toEqual(['content/pages/home.md', 'content/old.md']);
-
-      const paths = ['content/pages/home.md', 'src/app.js', 'content/old.md', 'src/new.js'];
-
-      expect(fetchBlobNodes).toHaveBeenCalledWith(paths, expect.stringContaining('oid'), {
-        branch: 'main',
       });
-      expect(fetchBlobNodes).toHaveBeenCalledWith(paths, expect.stringContaining('oid'), {
-        branch: 'abc123',
+
+      vi.mocked(fetchAPI).mockResolvedValue({ commit: { id: 'base000' } });
+
+      const paths = Object.keys(PATH_STATES);
+
+      await expect(fetchUnchangedPaths({ headSHA: 'abc123', paths })).resolves.toEqual(
+        UNCHANGED_PATHS,
+      );
+
+      const query = expect.stringMatching(/oid\s+mode/);
+
+      expect(fetchAPI).toHaveBeenCalledExactlyOnceWith(BASE_BRANCH_PATH);
+      expect(fetchBlobNodes).toHaveBeenCalledWith(paths, query, { branch: 'base000' });
+      expect(fetchBlobNodes).toHaveBeenCalledWith(paths, query, { branch: 'abc123' });
+    });
+
+    test('looks up the base branch of the configured project, even with a fork', async () => {
+      signInAs(FORK);
+      Object.assign(repository, { baseBranch: 'production' });
+      onTestFinished(() => {
+        delete (/** @type {any} */ (repository).baseBranch);
       });
+      vi.mocked(fetchAPI).mockResolvedValue({ commit: { id: 'base000' } });
+      vi.mocked(fetchBlobNodes).mockResolvedValue([]);
+
+      await fetchUnchangedPaths({ headSHA: 'abc123', paths: ['same.md'] });
+
+      expect(fetchAPI).toHaveBeenCalledExactlyOnceWith(
+        `/projects/${PROJECT_ID}/repository/branches/production`,
+      );
+    });
+
+    test.each([
+      ['is gone', 404, 'Failed to retrieve the last commit hash.'],
+      ['can’t be read', 500, 'Server Error'],
+    ])('throws when the base branch %s', async (_label, status, message) => {
+      vi.mocked(fetchAPI).mockRejectedValue(new Error('Server Error', { cause: { status } }));
+
+      await expect(fetchUnchangedPaths({ headSHA: 'abc123', paths: ['same.md'] })).rejects.toThrow(
+        message,
+      );
+      expect(fetchBlobNodes).not.toHaveBeenCalled();
     });
   });
 
@@ -1427,7 +1477,8 @@ describe('GitLab Editorial Workflow service', () => {
 
       expect(fetchAPI).toHaveBeenCalledWith(
         expect.stringMatching(/branches$/),
-        expect.objectContaining({ method: 'POST' }),
+        // GitLab takes a bare name as the tag of the same name
+        { method: 'POST', body: { branch: 'cms/=changes/a', ref: 'refs/heads/main' } },
       );
     });
   });

@@ -182,7 +182,7 @@ const check = async (files) => {
       headSHA: 'head',
       files: getChanges(pullRequest),
     },
-    async () => [],
+    async () => ({ identical: [], missing: [] }),
   );
 
   if (refused.length) {

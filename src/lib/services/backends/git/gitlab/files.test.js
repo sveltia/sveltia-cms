@@ -813,7 +813,7 @@ describe('GitLab files service', () => {
       const result = await fetchBlob(asset);
 
       expect(fetchAPI).toHaveBeenCalledWith(
-        '/projects/test-owner%2Ftest-repo/repository/files/image.png/raw?lfs=true&ref=main',
+        '/projects/test-owner%2Ftest-repo/repository/files/image.png/raw?lfs=true&ref=refs%2Fheads%2Fmain',
         { responseType: 'blob' },
       );
       expect(result).toBe(mockBlob);
@@ -828,7 +828,7 @@ describe('GitLab files service', () => {
       await fetchBlob(asset);
 
       expect(fetchAPI).toHaveBeenCalledWith(
-        '/projects/test-owner%2Ftest-repo/repository/files/folder%2Fsub%20folder%2Ffile%20with%20spaces.jpg/raw?lfs=true&ref=main',
+        '/projects/test-owner%2Ftest-repo/repository/files/folder%2Fsub%20folder%2Ffile%20with%20spaces.jpg/raw?lfs=true&ref=refs%2Fheads%2Fmain',
         { responseType: 'blob' },
       );
     });
@@ -846,7 +846,7 @@ describe('GitLab files service', () => {
       const result = await fetchBlob(asset);
 
       expect(fetchAPI).toHaveBeenCalledWith(
-        '/projects/test-owner%2Ftest-repo/repository/files/content%2Fposts%2Fhello%2Fphoto.png/raw?lfs=true&ref=cms%2Fposts%2Fhello',
+        '/projects/test-owner%2Ftest-repo/repository/files/content%2Fposts%2Fhello%2Fphoto.png/raw?lfs=true&ref=refs%2Fheads%2Fcms%2Fposts%2Fhello',
         { responseType: 'blob' },
       );
       expect(result).toBe(mockBlob);
@@ -866,7 +866,7 @@ describe('GitLab files service', () => {
 
       expect(fetchAPI).toHaveBeenCalledWith(
         '/projects/contributor%2Ftest-repo/repository/files' +
-          '/images%2Fhero.png/raw?lfs=true&ref=cms%2Fcontributor%2Ftest-repo%2Fposts%2Fhello',
+          '/images%2Fhero.png/raw?lfs=true&ref=refs%2Fheads%2Fcms%2Fcontributor%2Ftest-repo%2Fposts%2Fhello',
         { responseType: 'blob' },
       );
     });
@@ -883,7 +883,7 @@ describe('GitLab files service', () => {
 
       expect(fetchAPI).toHaveBeenCalledWith(
         '/projects/alice%2Fwebsite/repository/files' +
-          '/images%2Fhero.png/raw?lfs=true&ref=cms%2Falice%2Fwebsite%2Fposts%2Fhello',
+          '/images%2Fhero.png/raw?lfs=true&ref=refs%2Fheads%2Fcms%2Falice%2Fwebsite%2Fposts%2Fhello',
         { responseType: 'blob' },
       );
     });
@@ -917,7 +917,7 @@ describe('GitLab files service', () => {
 
       await expect(fetchFileText('.sveltia/my config.yml')).resolves.toBe('app_title: Acme');
       expect(fetchAPI).toHaveBeenCalledWith(
-        '/projects/test-owner%2Ftest-repo/repository/files/.sveltia%2Fmy%20config.yml/raw?ref=main',
+        '/projects/test-owner%2Ftest-repo/repository/files/.sveltia%2Fmy%20config.yml/raw?ref=refs%2Fheads%2Fmain',
         { responseType: 'text' },
       );
       expect(fetchDefaultBranchName).not.toHaveBeenCalled();
@@ -937,7 +937,7 @@ describe('GitLab files service', () => {
       }
 
       expect(fetchAPI).toHaveBeenCalledWith(
-        '/projects/test-owner%2Ftest-repo/repository/files/cms.yml/raw?ref=develop',
+        '/projects/test-owner%2Ftest-repo/repository/files/cms.yml/raw?ref=refs%2Fheads%2Fdevelop',
         expect.any(Object),
       );
     });
@@ -1054,7 +1054,7 @@ describe('GitLab files of a contributor’s change set', () => {
 
     expect(fetchAPI).toHaveBeenCalledWith(
       '/projects/contributor%2Ftest-repo/repository/files/image.png/raw' +
-        '?lfs=true&ref=cms%2F%3Dchanges%2Fa',
+        '?lfs=true&ref=refs%2Fheads%2Fcms%2F%3Dchanges%2Fa',
       { responseType: 'blob' },
     );
   });

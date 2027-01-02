@@ -372,11 +372,12 @@ export class MockGitLab extends MockGitRepository {
   /**
    * List the files the given commit changes since it parted from the given branch, as diffs.
    * @param {MockCommit} head Commit.
-   * @param {string} targetBranch Branch to compare with.
+   * @param {string} target Branch name or commit SHA to compare with.
    * @returns {Record<string, any>[]} Diffs.
    */
-  diffCommit(head, targetBranch) {
-    const mergeBase = this.getMergeBase(head.oid, this.getHead(targetBranch).oid);
+  diffCommit(head, target) {
+    const targetOid = this.refs.has(target) ? this.getHead(target).oid : target;
+    const mergeBase = this.getMergeBase(head.oid, targetOid);
 
     return MockGitLab.diffTrees(mergeBase.tree, head.tree).map(({ path, changeType }) => ({
       old_path: path,
@@ -986,13 +987,13 @@ export class MockGitLab extends MockGitRepository {
       .split('/')
       .map((segment) => decodeURIComponent(segment));
 
-    // A comparison of a branch with a commit, from where they parted. One across projects is an
-    // Open Authoring draft’s, answered further down
+    // A comparison of a branch or commit with a commit, from where they parted. One across projects
+    // is an Open Authoring draft’s, answered further down
     if (method === 'GET' && resource === 'compare' && !searchParams.has('from_project_id')) {
-      const from = searchParams.get('from') ?? '';
+      const from = (searchParams.get('from') ?? '').replace(/^refs\/heads\//, '');
       const head = this.getCommit(searchParams.get('to') ?? '');
 
-      return head && this.refs.has(from)
+      return head && (this.refs.has(from) || this.getCommit(from))
         ? { json: { diffs: this.diffCommit(head, from) } }
         : { status: 404, json: { message: '404 Not Found' } };
     }
@@ -1047,10 +1048,14 @@ export class MockGitLab extends MockGitRepository {
 
     /**
      * Get the key a branch of the project being addressed has in {@link refs}.
-     * @param {string} branch Branch name.
+     * @param {string} branch Branch name or full ref, e.g. `refs/heads/main`.
      * @returns {string} Key.
      */
-    const toRef = (branch) => (onFork ? this.forkBranch(branch) : branch);
+    const toRef = (branch) => {
+      const name = branch.replace(/^refs\/heads\//, '');
+
+      return onFork ? this.forkBranch(name) : name;
+    };
 
     if (method === 'POST' && resource === 'branches') {
       const { branch, ref } = body ?? {};
@@ -1115,7 +1120,7 @@ export class MockGitLab extends MockGitRepository {
     // out what an Open Authoring draft holds: it has no merge request to list the files from
     // @see https://docs.gitlab.com/api/repositories/#compare-branches-tags-or-commits
     if (method === 'GET' && resource === 'compare') {
-      const from = searchParams.get('from') ?? '';
+      const from = (searchParams.get('from') ?? '').replace(/^refs\/heads\//, '');
       const to = searchParams.get('to') ?? '';
       const fromProjectId = Number(searchParams.get('from_project_id'));
       // `from` lives in `from_project_id`, `to` in the project the request was made on
@@ -1233,8 +1238,10 @@ export class MockGitLab extends MockGitRepository {
       return { data: { project: { repository: { rootRef: this.branch } } } };
     }
 
-    // The variable holds a branch name or, for the contents of a merge request, its head commit
-    const branch = onFork ? this.forkBranch(variables.branch) : variables.branch;
+    // The variable holds a branch name or ref or, for the contents of a merge request, its head
+    // commit
+    const branchName = variables.branch?.replace(/^refs\/heads\//, '');
+    const branch = onFork ? this.forkBranch(branchName) : branchName;
     const head = this.refs.has(branch) ? this.getHead(branch) : this.getCommit(variables.branch);
 
     if (query.includes('lastCommit')) {
@@ -1284,7 +1291,7 @@ export class MockGitLab extends MockGitRepository {
       };
     }
 
-    // The blob IDs of files, which GitLab leaves out for a path that isn’t on the branch
+    // The blob IDs and modes of files, which GitLab leaves out for a path that isn’t on the branch
     if (query.includes('blobs(ref:') && !query.includes('rawTextBlob')) {
       return {
         data: {
@@ -1294,7 +1301,8 @@ export class MockGitLab extends MockGitRepository {
                 nodes: /** @type {string[]} */ (variables.paths).flatMap((path) => {
                   const sha = head?.tree.get(path);
 
-                  return sha ? [{ path, oid: sha }] : [];
+                  // Every file in the mock is a regular one
+                  return sha ? [{ path, oid: sha, mode: '100644' }] : [];
                 }),
               },
             },

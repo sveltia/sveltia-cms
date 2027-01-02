@@ -225,13 +225,17 @@ const scopeWorkflow = (workflow) => {
     }),
     fetchUnchangedPaths: whenScoped(
       workflow.fetchUnchangedPaths,
-      async (rootDir, { headSHA, paths }) =>
-        (
-          await workflow.fetchUnchangedPaths({
-            headSHA,
-            paths: paths.map((path) => toRepoPath(path, rootDir)),
-          })
-        ).map((path) => fromRepoPath(path, rootDir)),
+      async (rootDir, { headSHA, paths }) => {
+        const { identical, missing } = await workflow.fetchUnchangedPaths({
+          headSHA,
+          paths: paths.map((path) => toRepoPath(path, rootDir)),
+        });
+
+        return {
+          identical: identical.map((path) => fromRepoPath(path, rootDir)),
+          missing: missing.map((path) => fromRepoPath(path, rootDir)),
+        };
+      },
     ),
     publish: whenScoped(workflow.publish, (rootDir, pullRequest) =>
       workflow.publish(toRepo(pullRequest, rootDir)),

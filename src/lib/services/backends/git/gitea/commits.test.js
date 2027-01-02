@@ -5,10 +5,11 @@ import { getWorkflowRepository } from '$lib/services/backends/git/gitea/fork';
 import { repository } from '$lib/services/backends/git/gitea/repository';
 import { SPLIT_COMMIT_COOLDOWN } from '$lib/services/backends/git/shared/commit-split';
 import { repositoryHead } from '$lib/services/backends/git/shared/head';
-import { getGitHash } from '$lib/services/utils/file';
+import { getGitHashLike } from '$lib/services/utils/file';
 import { FILE_READ_CONCURRENCY, MAX_CONCURRENT_REQUESTS } from '$lib/services/utils/scheduling';
 import { forkedRepository } from '$lib/services/workflow/open-authoring';
 import { createConcurrencyProbe } from '$lib/test/concurrency';
+import { answerTreeRequest } from '$lib/test/gitea-trees';
 
 import {
   _resetLandedFiles,
@@ -37,7 +38,7 @@ vi.mock('$lib/services/backends/git/shared/api', () => ({
 
 vi.mock('$lib/services/utils/file', async (importOriginal) => ({
   .../** @type {any} */ (await importOriginal()),
-  getGitHash: vi.fn(),
+  getGitHashLike: vi.fn(),
 }));
 vi.mock('@sveltia/utils/file', () => ({
   encodeBase64: encodeBase64Mock,
@@ -77,6 +78,16 @@ vi.mock('$lib/services/backends/git/gitea/fork', async () => {
 vi.mock('$lib/services/user/account.svelte', () => ({
   user: { account: { name: 'John Doe', email: 'john.doe@example.com' } },
 }));
+
+/**
+ * Make the files of a commit, all with the given blob SHA.
+ * @param {string} sha Blob SHA.
+ * @returns {Record<string, string>} Blob SHAs, keyed by path.
+ */
+const getFiles = (sha) =>
+  Object.fromEntries(
+    ['a b.md', 'a.md', 'dir/c#.md', 'old.md', 'file1.md'].map((path) => [path, sha]),
+  );
 
 describe('Gitea Commits Service', () => {
   const mockOwner = 'test-owner';
@@ -419,30 +430,44 @@ describe('Gitea Commits Service', () => {
       });
 
       test.each([
-        { action: 'update', path: 'a b.md', previousPath: undefined, lookupPath: 'a%20b.md' },
-        { action: 'update', path: 'a.md', previousSha: '', lookupPath: 'a.md' },
-        { action: 'delete', path: 'dir/c#.md', previousPath: undefined, lookupPath: 'dir/c%23.md' },
-        { action: 'move', path: 'new.md', previousPath: 'old.md', lookupPath: 'old.md' },
+        { action: 'update', path: 'a b.md', previousPath: undefined },
+        { action: 'update', path: 'a.md', previousSha: '' },
+        { action: 'delete', path: 'dir/c#.md', previousPath: undefined, trees: ['tree%3Adir'] },
+        { action: 'move', path: 'new.md', previousPath: 'old.md' },
       ])(
         'looks up a missing blob SHA for $action as of the loaded commit, not the branch head',
-        async ({ lookupPath, ...change }) => {
-          fetchAPIMock.mockResolvedValueOnce({ sha: 'known-at-head-sha' }).mockResolvedValueOnce({
-            commit: { sha: 'c1', created: '2023-01-01T00:00:00Z' },
-            files: [],
-          });
+        async ({ trees = [], ...change }) => {
+          fetchAPIMock.mockImplementation(
+            async (path) =>
+              answerTreeRequest(path, getFiles('known-at-head-sha')) ?? {
+                commit: { sha: 'c1', created: '2023-01-01T00:00:00Z' },
+                files: [],
+              },
+          );
 
           await commitChanges(
             [/** @type {FileChange} */ ({ slug: 'a', data: 'x', ...change })],
             options,
           );
 
-          expect(fetchAPIMock).toHaveBeenCalledTimes(2);
-          expect(fetchAPIMock.mock.calls[0]).toEqual([
-            `/repos/test-owner/test-repo/contents/${lookupPath}?ref=loaded-head-sha`,
-          ]);
-          expect(fetchAPIMock.mock.calls[1][1].body.files[0].sha).toBe('known-at-head-sha');
+          // By object ID: a tag named like the commit can’t stand in for it
+          expect(fetchAPIMock.mock.calls.slice(0, -1)).toEqual(
+            ['loaded-head-sha', ...trees].map((sha) => [
+              `/repos/test-owner/test-repo/git/trees/${sha}?page=1`,
+            ]),
+          );
+          expect(fetchAPIMock.mock.lastCall?.[1].body.files[0].sha).toBe('known-at-head-sha');
         },
       );
+
+      test('doesn’t commit a change to a file that isn’t in the loaded commit', async () => {
+        fetchAPIMock.mockImplementation(async (path) => answerTreeRequest(path, getFiles('sha')));
+
+        await expect(
+          commitChanges([{ action: 'update', slug: 'b', path: 'b.md', data: 'x' }], options),
+        ).rejects.toThrow('The last known version of b.md could not be determined.');
+        expect(fetchAPIMock).toHaveBeenCalledOnce();
+      });
 
       test('reports the parent the commit has been made on top of', async () => {
         fetchAPIMock.mockResolvedValue({
@@ -586,41 +611,63 @@ describe('Gitea Commits Service', () => {
           ...overrides,
         });
 
-        const postsFolder = [
-          { path: 'posts/a.md', sha: 'a-new-sha' },
-          { path: 'posts/b.md', sha: 'b-new-sha' },
-          { path: 'posts/e.md', sha: 'e-sha' },
-          { path: 'posts/f.md', sha: 'f-sha' },
-        ];
+        const savedFiles = {
+          'posts/a.md': 'a-new-sha',
+          'posts/b.md': 'b-new-sha',
+          'posts/e.md': 'e-sha',
+          'posts/f.md': 'f-sha',
+        };
+
+        /**
+         * Mock the API, with a commit request that fails, although the commit has been made.
+         * @param {object} args Arguments.
+         * @param {Error} args.error Error the commit request fails with.
+         * @param {Record<string, any>} [args.commit] Commit at the head of the branch.
+         * @param {Record<string, string>} [args.files] Blob SHAs at the commit, keyed by path.
+         */
+        const mockLandedCommit = ({ error, commit = getCommit(), files = savedFiles }) => {
+          fetchAPIMock.mockImplementation(async (path, init) => {
+            if (init?.method === 'POST') {
+              throw error;
+            }
+
+            if (path.includes('/branches/')) {
+              return { commit: { id: 'c1', message: '' } };
+            }
+
+            return answerTreeRequest(path, files) ?? commit;
+          });
+        };
 
         beforeEach(() => {
           createCommitMessageMock.mockReturnValue('Update posts');
         });
 
         test('reads the blob SHA of a file at the root from the root folder', async () => {
-          fetchAPIMock
-            .mockRejectedValueOnce(new Error('Failed to send the request'))
-            .mockResolvedValueOnce({ commit: { id: 'c1', message: '' } })
-            .mockResolvedValueOnce(getCommit({ files: [{ filename: 'README.md' }] }))
-            .mockResolvedValueOnce([{ path: 'README.md', sha: 'readme-sha' }]);
+          mockLandedCommit({
+            error: new Error('Failed to send the request'),
+            commit: getCommit({ files: [{ filename: 'README.md' }] }),
+            files: { 'README.md': 'readme-sha' },
+          });
 
           const result = await commitChanges(
             [{ action: 'create', slug: 'r', path: 'README.md', data: 'x' }],
             options,
           );
 
-          expect(fetchAPIMock.mock.calls[3][0]).toBe('/repos/test-owner/test-repo/contents?ref=c1');
+          expect(fetchAPIMock.mock.calls.slice(3)).toEqual([
+            ['/repos/test-owner/test-repo/git/trees/c1?page=1'],
+          ]);
           expect(result.files).toEqual({ 'README.md': { sha: 'readme-sha' } });
         });
 
         test('passes the failure on when a saved file is missing', async () => {
           const apiError = new Error('Failed to send the request');
 
-          fetchAPIMock
-            .mockRejectedValueOnce(apiError)
-            .mockResolvedValueOnce({ commit: { id: 'c1', message: '' } })
-            .mockResolvedValueOnce(getCommit())
-            .mockResolvedValueOnce(postsFolder.filter(({ path }) => path !== 'posts/e.md'));
+          mockLandedCommit({
+            error: apiError,
+            files: { 'posts/a.md': 'a-new-sha', 'posts/b.md': 'b-new-sha' },
+          });
 
           await expect(commitChanges(landedChanges, options)).rejects.toBe(apiError);
         });
@@ -639,25 +686,21 @@ describe('Gitea Commits Service', () => {
         });
 
         test('takes a refused repeat of a commit that landed for the commit', async () => {
-          fetchAPIMock
-            .mockRejectedValueOnce(
-              new Error('Server responded with an error', { cause: { status: 422 } }),
-            )
-            .mockResolvedValueOnce({ commit: { id: 'c1', message: '' } })
-            .mockResolvedValueOnce(getCommit())
-            .mockResolvedValueOnce(postsFolder);
+          mockLandedCommit({
+            error: new Error('Server responded with an error', { cause: { status: 422 } }),
+          });
 
           const result = await commitChanges(landedChanges, options);
 
           expect(fetchAPIMock.mock.calls[2][0]).toBe(
             '/repos/test-owner/test-repo/git/commits/c1?stat=false&verification=false',
           );
-          // The blob SHAs are read from the folder rather than computed, as a file tracked with
-          // Git LFS is stored as a pointer
-          expect(fetchAPIMock.mock.calls[3][0]).toBe(
-            '/repos/test-owner/test-repo/contents/posts?ref=c1',
-          );
-          expect(fetchAPIMock).toHaveBeenCalledTimes(4);
+          // The blob SHAs are looked up rather than computed, as a file tracked with Git LFS is
+          // stored as a pointer, and by object ID, as a tag can be named like the commit
+          expect(fetchAPIMock.mock.calls.slice(3)).toEqual([
+            ['/repos/test-owner/test-repo/git/trees/c1?page=1'],
+            ['/repos/test-owner/test-repo/git/trees/tree%3Aposts?page=1'],
+          ]);
           expect(result).toEqual({
             sha: 'c1',
             date: new Date('2026-11-01T12:00:00Z'),
@@ -673,11 +716,10 @@ describe('Gitea Commits Service', () => {
 
         test('takes a commit on a workflow branch for the commit after a network error', async () => {
           vi.mocked(getWorkflowRepository).mockReturnValue({ owner: 'fork', repo: 'repo' });
-          fetchAPIMock
-            .mockRejectedValueOnce(new Error('Failed to send the request'))
-            .mockResolvedValueOnce({ commit: { id: 'c1', message: '' } })
-            .mockResolvedValueOnce(getCommit({ parents: [{ sha: 'branch-head' }] }))
-            .mockResolvedValueOnce(postsFolder);
+          mockLandedCommit({
+            error: new Error('Failed to send the request'),
+            commit: getCommit({ parents: [{ sha: 'branch-head' }] }),
+          });
 
           const result = await commitChanges(landedChanges, {
             ...options,
@@ -967,10 +1009,13 @@ describe('Gitea Commits Service', () => {
     });
 
     test('should commit to a contributor’s branch in their fork, for a maintainer', async () => {
-      fetchAPIMock.mockResolvedValueOnce({ sha: 'fork-sha' }).mockResolvedValueOnce({
-        commit: { sha: 'workflow-sha', created: '2023-01-15T16:00:00Z' },
-        files: [{ path: 'file1.md', sha: 'sha1' }],
-      });
+      fetchAPIMock.mockImplementation(
+        async (path) =>
+          answerTreeRequest(path, getFiles('fork-sha')) ?? {
+            commit: { sha: 'workflow-sha', created: '2023-01-15T16:00:00Z' },
+            files: [{ path: 'file1.md', sha: 'sha1' }],
+          },
+      );
 
       await commitChanges(
         [{ action: /** @type {CommitAction} */ ('update'), path: 'file1.md', data: 'a' }],
@@ -983,10 +1028,14 @@ describe('Gitea Commits Service', () => {
       // A missing SHA is looked up on the branch in the fork, where the commit lands too
       expect(fetchAPIMock).toHaveBeenNthCalledWith(
         1,
-        '/repos/alice/website/contents/file1.md?ref=cms%2Falice%2Fwebsite%2Fposts%2Fhello',
+        '/repos/alice/website/branches/cms/alice/website/posts/hello',
       );
       expect(fetchAPIMock).toHaveBeenNthCalledWith(
         2,
+        '/repos/alice/website/git/trees/branch-head?page=1',
+      );
+      expect(fetchAPIMock).toHaveBeenNthCalledWith(
+        3,
         '/repos/alice/website/contents',
         expect.objectContaining({
           body: expect.objectContaining({ branch: 'cms/alice/website/posts/hello' }),
@@ -997,10 +1046,13 @@ describe('Gitea Commits Service', () => {
     test('should look a missing SHA up on the workflow branch in the fork', async () => {
       forkedRepository.current = { owner: 'me', repo: 'fork' };
       vi.mocked(getWorkflowRepository).mockReturnValue({ owner: 'me', repo: 'fork' });
-      fetchAPIMock.mockResolvedValueOnce({ sha: 'fork-sha' }).mockResolvedValueOnce({
-        commit: { sha: 'workflow-sha', created: '2023-01-15T16:00:00Z' },
-        files: [{ path: 'file1.md', sha: 'sha1' }],
-      });
+      fetchAPIMock.mockImplementation(
+        async (path) =>
+          answerTreeRequest(path, getFiles('fork-sha')) ?? {
+            commit: { sha: 'workflow-sha', created: '2023-01-15T16:00:00Z' },
+            files: [{ path: 'file1.md', sha: 'sha1' }],
+          },
+      );
 
       await commitChanges(
         [{ action: /** @type {CommitAction} */ ('update'), path: 'file1.md', data: 'a' }],
@@ -1009,9 +1061,13 @@ describe('Gitea Commits Service', () => {
 
       expect(fetchAPIMock).toHaveBeenNthCalledWith(
         1,
-        '/repos/me/fork/contents/file1.md?ref=cms%2Fme%2Ffork%2Fposts%2Fhello',
+        '/repos/me/fork/branches/cms/me/fork/posts/hello',
       );
-      expect(fetchAPIMock.mock.calls[1][1].body.files[0].sha).toBe('fork-sha');
+      expect(fetchAPIMock).toHaveBeenNthCalledWith(
+        2,
+        '/repos/me/fork/git/trees/branch-head?page=1',
+      );
+      expect(fetchAPIMock.mock.calls[2][1].body.files[0].sha).toBe('fork-sha');
       forkedRepository.current = undefined;
     });
 
@@ -1235,7 +1291,7 @@ describe('Gitea Commits Service', () => {
       let pending = 0;
       let maxPending = 0;
 
-      fetchAPIMock.mockImplementation(async (path, init) => {
+      fetchAPIMock.mockImplementation(async (_path, init) => {
         if (init?.method === 'POST') {
           return {
             commit: { sha: 'c1', created: '2026-11-01T12:00:00Z' },
@@ -1250,7 +1306,14 @@ describe('Gitea Commits Service', () => {
         });
         pending -= 1;
 
-        return { sha: `known-${path}` };
+        return {
+          tree: Array.from({ length: 25 }, (_, index) => ({
+            path: `${index}.md`,
+            type: 'blob',
+            mode: '100644',
+            sha: `known-${index}`,
+          })),
+        };
       });
 
       await commitChanges(
@@ -1483,7 +1546,7 @@ describe('Gitea Commits Service', () => {
 
       test('leaves out a file that landed with the same content', async () => {
         await failPartway([entry, image1, image2]);
-        vi.mocked(getGitHash).mockImplementation(async (data) =>
+        vi.mocked(getGitHashLike).mockImplementation(async (data) =>
           data === image1.data ? 'sha-gallery/x/001.jpg' : 'other',
         );
         mockAPI({ parents: { 1: 'c1' } });
@@ -1497,7 +1560,7 @@ describe('Gitea Commits Service', () => {
 
       test('updates a file that landed against its blob when it has changed since', async () => {
         await failPartway([entry, image1, image2]);
-        vi.mocked(getGitHash).mockResolvedValue('changed');
+        vi.mocked(getGitHashLike).mockResolvedValue('changed');
         mockAPI({ parents: { 1: 'c1' } });
 
         await commitChanges(/** @type {any} */ ([entry, image1, image2]), options);
@@ -1514,7 +1577,7 @@ describe('Gitea Commits Service', () => {
 
       test('makes no commit when every file has landed already', async () => {
         await failPartway([image1, image2]);
-        vi.mocked(getGitHash).mockResolvedValue('sha-gallery/x/001.jpg');
+        vi.mocked(getGitHashLike).mockResolvedValue('sha-gallery/x/001.jpg');
         fetchAPIMock.mockResolvedValue({ created: '2026-11-01T12:00:00Z' });
 
         // The image that failed has been removed before the retry
@@ -1547,7 +1610,7 @@ describe('Gitea Commits Service', () => {
         expect(
           getCommitBodies()[0].files.map((/** @type {any} */ { operation }) => operation),
         ).toEqual(['create', 'delete']);
-        expect(getGitHash).not.toHaveBeenCalled();
+        expect(getGitHashLike).not.toHaveBeenCalled();
       });
 
       test('doesn’t keep track of the files that landed on a workflow branch', async () => {
@@ -1563,7 +1626,7 @@ describe('Gitea Commits Service', () => {
         await commitChanges(/** @type {any} */ ([image1]), options);
 
         expect(getCommitBodies()[0].files[0].operation).toBe('create');
-        expect(getGitHash).not.toHaveBeenCalled();
+        expect(getGitHashLike).not.toHaveBeenCalled();
       });
     });
   });
@@ -1644,7 +1707,7 @@ describe('Gitea Commits Service', () => {
       const probe = createConcurrencyProbe();
       const paths = Array.from({ length: FILE_READ_CONCURRENCY * 3 }, (_, index) => `${index}.md`);
 
-      vi.mocked(getGitHash).mockImplementation(probe.track(async () => 'landed'));
+      vi.mocked(getGitHashLike).mockImplementation(probe.track(async () => 'landed'));
 
       const { savedShas } = await buildCommitFiles({
         changes: paths.map((path) => ({ action: 'create', slug: path, path, data: 'a' })),
@@ -1676,7 +1739,7 @@ describe('Gitea Commits Service', () => {
     });
 
     test('accounts for the files a failed save has left behind', async () => {
-      vi.mocked(getGitHash).mockImplementation(async (data) =>
+      vi.mocked(getGitHashLike).mockImplementation(async (data) =>
         data === 'same' ? 'landed-same' : 'other',
       );
 
@@ -1707,11 +1770,17 @@ describe('Gitea Commits Service', () => {
       expect(files[3]).toMatchObject({ operation: 'create', sha: undefined });
       expect(queue.map(({ index }) => index)).toEqual([1, 3]);
       expect(lastIndexes).toEqual([2]);
-      expect(getGitHash).toHaveBeenCalledTimes(2);
+      // In the object format of the blob that landed, as the repository may use SHA-256
+      expect(vi.mocked(getGitHashLike).mock.calls).toEqual([
+        ['same', 'landed-same'],
+        ['changed', 'landed-changed'],
+      ]);
     });
 
     test('looks up a missing blob SHA on the workflow branch', async () => {
-      fetchAPIMock.mockResolvedValue({ sha: 'branch-blob-sha' });
+      fetchAPIMock.mockImplementation(async (path) =>
+        answerTreeRequest(path, getFiles('branch-blob-sha')),
+      );
 
       /** @type {FileChange[]} */
       const changes = [{ action: 'update', slug: 'a', path: 'a.md', data: 'x' }];
@@ -1722,9 +1791,10 @@ describe('Gitea Commits Service', () => {
         landed: new Map(),
       });
 
-      expect(fetchAPIMock).toHaveBeenCalledWith(
-        `/repos/${mockOwner}/${mockRepo}/contents/a.md?ref=cms%2Fposts%2Fa`,
-      );
+      expect(fetchAPIMock.mock.calls).toEqual([
+        [`/repos/${mockOwner}/${mockRepo}/branches/cms/posts/a`],
+        [`/repos/${mockOwner}/${mockRepo}/git/trees/branch-head?page=1`],
+      ]);
       expect(files[0].sha).toBe('branch-blob-sha');
     });
   });
@@ -1794,7 +1864,7 @@ describe('Gitea Commits Service', () => {
         date: new Date('2024-05-01T10:00:00Z'),
       });
       expect(fetchAPIMock).toHaveBeenCalledWith(
-        '/repos/test-owner/test-repo/commits?sha=main&path=content%2Fen%2Fpost.md&limit=100&page=1',
+        '/repos/test-owner/test-repo/commits?sha=refs%2Fheads%2Fmain&path=content%2Fen%2Fpost.md&limit=100&page=1',
         { responseType: 'raw' },
       );
     });
@@ -1827,7 +1897,7 @@ describe('Gitea Commits Service', () => {
       expect(result).toHaveLength(62);
       expect(fetchAPIMock).toHaveBeenCalledTimes(2);
       expect(fetchAPIMock).toHaveBeenLastCalledWith(
-        '/repos/test-owner/test-repo/commits?sha=main&path=file.md&limit=100&page=2',
+        '/repos/test-owner/test-repo/commits?sha=refs%2Fheads%2Fmain&path=file.md&limit=100&page=2',
         { responseType: 'raw' },
       );
     });
