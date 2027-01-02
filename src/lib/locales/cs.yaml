@@ -2354,6 +2354,8 @@ swap_panes: Prohodit panely
 # {$locale} is the localized language name for the current content pane, e.g., English
 edit_x_locale: Upravit obsah v jazyce {$locale}
 preview_x_locale: Náhled obsahu v jazyce {$locale}
+# Option to show the preview in a pane of a multilingual entry, next to the locales to edit
+preview_in_locale: Náhled ({$locale})
 # The content of a monolingual entry, which has no locale to name
 edit_content: Upravit obsah
 preview_content: Náhled obsahu

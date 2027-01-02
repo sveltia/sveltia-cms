@@ -481,10 +481,10 @@ describe('PaneHeader', () => {
     await renderHeader({ thatPane: createRawState(null) });
 
     await expect.element(page.getByRole('radio', { name: 'French' })).toBeVisible();
-    expect(page.getByRole('radio', { name: 'Preview' }).elements()).toHaveLength(0);
+    expect(page.getByRole('radio', { name: /^Preview/ }).elements()).toHaveLength(0);
 
     entryEditorSettings.current = { showPreview: true };
-    await expect.element(page.getByRole('radio', { name: 'Preview' })).toBeVisible();
+    await expect.element(page.getByRole('radio', { name: /^Preview/ })).toBeVisible();
   });
 
   test('offers the preview toggle with i18n on a medium screen', async () => {

@@ -797,7 +797,7 @@ describe('QuickAddDialog', () => {
     await title.fill('Travel');
     expect(getFieldsLocale()).toBe('en');
     // The dialog has nowhere to show a preview
-    expect(dialog.getByRole('radio', { name: 'Preview' }).elements()).toHaveLength(0);
+    expect(dialog.getByRole('radio', { name: /^Preview/ }).elements()).toHaveLength(0);
     await dialog.getByRole('radio', { name: 'French' }).click();
     await expect.element(title).toHaveValue('');
     expect(getFieldsLocale()).toBe('fr');

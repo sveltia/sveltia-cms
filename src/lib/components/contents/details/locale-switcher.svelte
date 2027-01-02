@@ -12,7 +12,7 @@
   import { createRawState } from '$lib/services/utils/state.svelte';
 
   /**
-   * @import { EntryEditorPane } from '$lib/types/private';
+   * @import { EntryEditorPane, InternalLocaleCode } from '$lib/types/private';
    */
 
   /**
@@ -49,6 +49,17 @@
       (thatPane.current?.mode === 'edit' &&
         canPreview &&
         !!entryEditorSettings.current?.showPreview),
+  );
+  // The preview follows the locale edited in the other pane. Without one, this pane previews the
+  // locale it edits
+  /* v8 ignore next -- there’s a pane whenever the preview is offered */
+  const previewLocale = $derived((thatPane.current ?? thisPane.current)?.locale);
+  // Name the locale, as the one edited in the other pane is left out of the options, so a plain
+  // “Preview” next to another locale would look like the preview of that one
+  const previewLabel = $derived(
+    hasMultipleLocales && previewLocale
+      ? _('preview_in_locale', { values: { locale: getLocaleName(previewLocale) } })
+      : _('preview'),
   );
   const hasAnyError = $derived(
     Object.entries(validities).some(
@@ -122,16 +133,13 @@
         <OptionComponent
           {variant}
           {size}
-          label={_('preview')}
+          label={previewLabel}
           value="preview"
           selected={thisPane.current?.mode === 'preview'}
           data-mode="preview"
           onSelect={() => {
-            // Read the locale now: the other pane may change while the updates land. Without one,
-            // this pane previews the locale it edits
-            const { locale } = /** @type {EntryEditorPane} */ (
-              thatPane.current ?? thisPane.current
-            );
+            // Read the locale now: the other pane may change while the updates land
+            const locale = /** @type {InternalLocaleCode} */ (previewLocale);
 
             afterPendingFieldUpdates(() => {
               thisPane.current = { mode: 'preview', locale };

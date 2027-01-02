@@ -2534,6 +2534,8 @@ swap_panes: تبديل اللوحات
 # {$locale} is the localized language name for the current content pane, e.g., English
 edit_x_locale: تحرير محتوى {$locale}
 preview_x_locale: معاينة محتوى {$locale}
+# Option to show the preview in a pane of a multilingual entry, next to the locales to edit
+preview_in_locale: معاينة ({$locale})
 # The content of a monolingual entry, which has no locale to name
 edit_content: تحرير المحتوى
 preview_content: معاينة المحتوى

@@ -2306,6 +2306,8 @@ swap_panes: Byt paneler
 # {$locale} is the localized language name for the current content pane, e.g., English
 edit_x_locale: Redigera {$locale}-innehåll
 preview_x_locale: Förhandsgranska {$locale}-innehåll
+# Option to show the preview in a pane of a multilingual entry, next to the locales to edit
+preview_in_locale: Förhandsgranska ({$locale})
 # The content of a monolingual entry, which has no locale to name
 edit_content: Redigera innehåll
 preview_content: Förhandsgranska innehåll

@@ -2226,6 +2226,8 @@ swap_panes: ペインを入れ替える
 # {$locale} is the localized language name for the current content pane, e.g., English
 edit_x_locale: '{$locale} コンテンツを編集'
 preview_x_locale: '{$locale} コンテンツをプレビュー'
+# Option to show the preview in a pane of a multilingual entry, next to the locales to edit
+preview_in_locale: プレビュー ({$locale})
 # The content of a monolingual entry, which has no locale to name
 edit_content: コンテンツを編集
 preview_content: コンテンツをプレビュー

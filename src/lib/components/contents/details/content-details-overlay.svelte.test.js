@@ -219,7 +219,7 @@ describe('ContentDetailsOverlay', () => {
     expect(editor.getByRole('button', { name: 'Swap Panes' }).elements()).toHaveLength(0);
 
     // The preview takes turns with the editor in the only pane
-    await editor.getByRole('radio', { name: 'Preview' }).click();
+    await editor.getByRole('radio', { name: /^Preview/ }).click();
     await expect
       .element(editor.getByRole('group', { name: 'Preview \u2068English\u2069 Content' }))
       .toBeInTheDocument();

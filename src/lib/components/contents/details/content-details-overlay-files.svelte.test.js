@@ -214,12 +214,12 @@ describe('ContentDetailsOverlay with companion files', () => {
     await expect
       .element(editor.getByRole('group', { name: 'Edit \u2068French\u2069 Content' }))
       .toBeVisible();
-    expect(editor.getByRole('radio', { name: 'Preview' }).elements()).toHaveLength(0);
+    expect(editor.getByRole('radio', { name: /^Preview/ }).elements()).toHaveLength(0);
     await editor.getByRole('button', { name: 'Swap Panes' }).click();
     await expect.element(tab('Notes')).toHaveAttribute('aria-selected', 'true');
     // The main file keeps its own panes
     await tab('Application').click();
-    await expect.element(editor.getByRole('radio', { name: 'Preview' })).toBeVisible();
+    await expect.element(editor.getByRole('radio', { name: /^Preview/ })).toBeVisible();
   });
 
   test('highlights a field in a file that hasn’t been shown', async () => {

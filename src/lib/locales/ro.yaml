@@ -2359,6 +2359,8 @@ swap_panes: Interschimbă panourile
 # {$locale} is the localized language name for the current content pane, e.g., English
 edit_x_locale: Editează conținutul în {$locale}
 preview_x_locale: Previzualizează conținutul în {$locale}
+# Option to show the preview in a pane of a multilingual entry, next to the locales to edit
+preview_in_locale: Previzualizare ({$locale})
 # The content of a monolingual entry, which has no locale to name
 edit_content: Editează conținutul
 preview_content: Previzualizează conținutul

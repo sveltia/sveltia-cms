@@ -2306,6 +2306,8 @@ swap_panes: पैनल आपस में बदलें
 # {$locale} is the localized language name for the current content pane, e.g., English
 edit_x_locale: '{$locale} सामग्री संपादित करें'
 preview_x_locale: '{$locale} सामग्री का पूर्वावलोकन'
+# Option to show the preview in a pane of a multilingual entry, next to the locales to edit
+preview_in_locale: पूर्वावलोकन ({$locale})
 # The content of a monolingual entry, which has no locale to name
 edit_content: सामग्री संपादित करें
 preview_content: सामग्री का पूर्वावलोकन

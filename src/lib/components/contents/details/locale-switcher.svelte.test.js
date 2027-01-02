@@ -106,10 +106,24 @@ describe('LocaleSwitcher', () => {
         .getByRole('radio')
         .elements()
         .map((el) => el.textContent?.trim()),
-    ).toEqual(['French', 'German', 'Preview']);
+    ).toEqual(['French', 'German', 'Preview (\u2068English\u2069)']);
 
-    await group.getByRole('radio', { name: 'Preview' }).click();
+    await group.getByRole('radio', { name: /^Preview/ }).click();
     expect(thisPane.current).toEqual({ mode: 'preview', locale: 'en' });
+  });
+
+  test('names the locale previewed, following the one edited in the other pane', async () => {
+    const { thatPane } = await renderSwitcher({
+      thisPane: createRawState({ mode: 'preview', locale: 'en' }),
+      thatPane: createRawState({ mode: 'edit', locale: 'en' }),
+    });
+
+    const preview = page.getByRole('radio', { name: /^Preview/ });
+
+    await expect.element(preview).toHaveTextContent('Preview (\u2068English\u2069)');
+
+    thatPane.current = { mode: 'edit', locale: 'fr' };
+    await expect.element(preview).toHaveTextContent('Preview (\u2068French\u2069)');
   });
 
   test('marks the disabled and invalid locales', async () => {
@@ -166,7 +180,7 @@ describe('LocaleSwitcher', () => {
 
     // The selected option has a check icon
     expect(options.elements().map((el) => el.textContent?.trim().replace(/\s*check$/, ''))).toEqual(
-      ['English', 'French', 'error German', 'Preview'],
+      ['English', 'French', 'error German', 'Preview (\u2068English\u2069)'],
     );
 
     await page.getByRole('option', { name: 'German (error)' }).click();
@@ -208,12 +222,12 @@ describe('LocaleSwitcher', () => {
         .getByRole('radio')
         .elements()
         .map((el) => el.textContent?.trim()),
-    ).toEqual(['English', 'French', 'German', 'Preview']);
+    ).toEqual(['English', 'French', 'German', 'Preview (\u2068French\u2069)']);
 
     // The pane previews the locale it was editing
-    await group.getByRole('radio', { name: 'Preview' }).click();
+    await group.getByRole('radio', { name: /^Preview/ }).click();
     expect(thisPane.current).toEqual({ mode: 'preview', locale: 'fr' });
-    await expect.element(group.getByRole('radio', { name: 'Preview' })).toBeChecked();
+    await expect.element(group.getByRole('radio', { name: /^Preview/ })).toBeChecked();
 
     await group.getByRole('radio', { name: 'German' }).click();
     expect(thisPane.current).toEqual({ mode: 'edit', locale: 'de' });
@@ -224,7 +238,7 @@ describe('LocaleSwitcher', () => {
     await renderSwitcher({ thatPane: createRawState(null) });
 
     await expect.element(page.getByRole('radio', { name: 'German' })).toBeVisible();
-    expect(page.getByRole('radio', { name: 'Preview' }).elements()).toHaveLength(0);
+    expect(page.getByRole('radio', { name: /^Preview/ }).elements()).toHaveLength(0);
   });
 
   test('switches between the editor and the preview without i18n', async () => {

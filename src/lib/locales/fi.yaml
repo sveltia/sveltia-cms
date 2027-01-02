@@ -2306,6 +2306,8 @@ swap_panes: Vaihda paneelien paikkaa
 # {$locale} is the localized language name for the current content pane, e.g., English
 edit_x_locale: Muokkaa kielen {$locale} sisältöä
 preview_x_locale: Esikatsele kielen {$locale} sisältöä
+# Option to show the preview in a pane of a multilingual entry, next to the locales to edit
+preview_in_locale: Esikatselu ({$locale})
 # The content of a monolingual entry, which has no locale to name
 edit_content: Muokkaa sisältöä
 preview_content: Esikatsele sisältöä

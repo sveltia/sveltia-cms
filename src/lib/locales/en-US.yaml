@@ -2315,6 +2315,8 @@ swap_panes: Swap Panes
 # {$locale} is the localized language name for the current content pane, e.g., English
 edit_x_locale: Edit {$locale} Content
 preview_x_locale: Preview {$locale} Content
+# Option to show the preview in a pane of a multilingual entry, next to the locales to edit
+preview_in_locale: Preview ({$locale})
 # The content of a monolingual entry, which has no locale to name
 edit_content: Edit Content
 preview_content: Preview Content

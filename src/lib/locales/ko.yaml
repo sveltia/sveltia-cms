@@ -2209,6 +2209,8 @@ swap_panes: 창 위치 바꾸기
 # {$locale} is the localized language name for the current content pane, e.g., English
 edit_x_locale: '{$locale} 콘텐츠 편집'
 preview_x_locale: '{$locale} 콘텐츠 미리 보기'
+# Option to show the preview in a pane of a multilingual entry, next to the locales to edit
+preview_in_locale: 미리 보기({$locale})
 # The content of a monolingual entry, which has no locale to name
 edit_content: 콘텐츠 편집
 preview_content: 콘텐츠 미리 보기

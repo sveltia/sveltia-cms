@@ -2369,6 +2369,8 @@ swap_panes: החלפת צד בין החלוניות
 # {$locale} is the localized language name for the current content pane, e.g., English
 edit_x_locale: עריכת התוכן ב{$locale}
 preview_x_locale: תצוגה מקדימה ב{$locale}
+# Option to show the preview in a pane of a multilingual entry, next to the locales to edit
+preview_in_locale: תצוגה מקדימה ({$locale})
 # The content of a monolingual entry, which has no locale to name
 edit_content: עריכת התוכן
 preview_content: תצוגה מקדימה של התוכן

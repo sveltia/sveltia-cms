@@ -2280,6 +2280,8 @@ swap_panes: Bölmeleri Değiştir
 # {$locale} is the localized language name for the current content pane, e.g., English
 edit_x_locale: '{$locale} İçeriğini Düzenle'
 preview_x_locale: '{$locale} İçeriğini Önizle'
+# Option to show the preview in a pane of a multilingual entry, next to the locales to edit
+preview_in_locale: Önizleme ({$locale})
 # The content of a monolingual entry, which has no locale to name
 edit_content: İçeriği Düzenle
 preview_content: İçeriği Önizle

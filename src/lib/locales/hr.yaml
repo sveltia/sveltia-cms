@@ -2384,6 +2384,8 @@ swap_panes: Zamijeni okna
 # {$locale} is the localized language name for the current content pane, e.g., English
 edit_x_locale: Uredi sadržaj na jeziku {$locale}
 preview_x_locale: Pretpregledaj sadržaj na jeziku {$locale}
+# Option to show the preview in a pane of a multilingual entry, next to the locales to edit
+preview_in_locale: Pretpregled ({$locale})
 # The content of a monolingual entry, which has no locale to name
 edit_content: Uredi sadržaj
 preview_content: Pretpregledaj sadržaj

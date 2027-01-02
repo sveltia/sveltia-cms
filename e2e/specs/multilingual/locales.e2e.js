@@ -29,8 +29,16 @@ test('switches the locale in both panes, and swaps them', async ({ page }) => {
   // Once the second pane edits a locale, the other pane doesn’t offer it, but offers the preview
   const arabic = await showLocale(page, 1, 'Arabic');
 
-  await expect(switchers.nth(0).getByRole('radio')).toHaveText(['French', 'English', 'Preview']);
-  await expect(switchers.nth(1).getByRole('radio')).toHaveText(['English', 'Arabic', 'Preview']);
+  await expect(switchers.nth(0).getByRole('radio')).toHaveText([
+    'French',
+    'English',
+    'Preview (\u2068Arabic\u2069)',
+  ]);
+  await expect(switchers.nth(1).getByRole('radio')).toHaveText([
+    'English',
+    'Arabic',
+    'Preview (\u2068French\u2069)',
+  ]);
   await expect(arabic.getByRole('textbox', { name: 'Title' })).toHaveValue(
     'عطلة نهاية الأسبوع في ليون',
   );
